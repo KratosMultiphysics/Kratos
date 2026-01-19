@@ -19,6 +19,9 @@
 // ------------------------------------------------------------------------------
 // Project includes
 // ------------------------------------------------------------------------------
+#include "includes/model_part.h"
+#include "spatial_containers/spatial_containers.h"
+#include "mapper_base.h"
 
 
 // ==============================================================================
@@ -60,7 +63,16 @@ public:
     typedef Node NodeType;
     typedef Node ::Pointer NodeTypePointer;
     typedef std::vector<NodeType::Pointer> NodeVector;
+    typedef std::vector<NodeType::Pointer>::iterator NodeIterator;
+    typedef std::vector<double>::iterator DoubleVectorIterator;
+    typedef ModelPart::ConditionsContainerType ConditionsArrayType;
 
+    // Type definitions for tree-search
+    typedef Bucket< 3, NodeType, NodeVector, NodeTypePointer, NodeIterator, DoubleVectorIterator > BucketType;
+    typedef Tree< KDTreePartition<BucketType> > KDTree;
+
+    /// Pointer definition of MorphologicalOpenClose
+    KRATOS_CLASS_POINTER_DEFINITION(MorphologicalOpenClose);
 
     ///@}
     ///@name Life Cycle
@@ -95,7 +107,45 @@ public:
     // --------------------------------------------------------------------------
     void Map( const Variable<double> &rOriginVariable, const Variable<double> &rDestinationVariable) override;
 
-    
+    // --------------------------------------------------------------------------
+    void InverseMap(const Variable<double> &rDestinationVariable, const Variable<double> &rOriginVariable) override;
+
+    // --------------------------------------------------------------------------
+    // void Update() override;
+
+    /// Turn back information as a string.
+    virtual std::string Info() const override
+    {
+        return "MorphologicalOpenClose";
+    }
+
+    /// Print information about this object.
+    virtual void PrintInfo(std::ostream& rOStream) const override
+    {
+        rOStream << "MorphologicalOpenClose";
+    }
+
+    /// Print object's data.
+    virtual void PrintData(std::ostream& rOStream) const override
+    {
+    }
+
+protected:
+    ///@name Protected static Member Variables
+    ///@{
+
+
+    ///@}
+    ///@name Protected member Variables
+    ///@{
+
+    // Initialized by class constructor
+    ModelPart& mrOriginModelPart;
+    ModelPart& mrDestinationModelPart;
+    Parameters mMapperSettings;
+    bool mIsMappingInitialized = false;
+
+    ///@}
 
 private:
     ///@name Static Member Variables
@@ -112,7 +162,6 @@ private:
     KDTree::Pointer mpSearchTree;
 
     // Variables for mapping
-    SparseMatrixType mMappingMatrix;
     std::vector<Vector> mValuesOrigin;
     std::vector<Vector> mValuesDestination;
     double mStructuringElementRadius;
@@ -125,6 +174,12 @@ private:
     ///@}
     ///@name Private Operations
     ///@{
+
+    // --------------------------------------------------------------------------
+    void CreateListOfNodesInOriginModelPart();
+
+    // --------------------------------------------------------------------------
+    void CreateSearchTreeWithAllNodesInOriginModelPart();
 
 }; // Class MorphologicalOpenClose
 
