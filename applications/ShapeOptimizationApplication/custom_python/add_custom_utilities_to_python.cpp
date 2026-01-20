@@ -31,6 +31,7 @@
 #include "custom_utilities/mapping/mapper_vertex_morphing_improved_integration.h"
 #include "custom_utilities/mapping/mapper_vertex_morphing_symmetric.h"
 #include "custom_utilities/mapping/mapper_vertex_morphing_adaptive_radius.h"
+#include "custom_utilities/mapping/morphological_open_close.h"
 #include "custom_utilities/damping/damping_utilities.h"
 #include "custom_utilities/damping/direction_damping_utilities.h"
 #include "custom_utilities/mesh_controller_utilities.h"
@@ -169,6 +170,12 @@ void  AddCustomUtilitiesToPython(pybind11::module& m)
         .def("Map", MapVector<MapperVertexMorphingAdaptiveRadius<MapperVertexMorphingSymmetric>>)
         .def("InverseMap", InverseMapScalar<MapperVertexMorphingAdaptiveRadius<MapperVertexMorphingSymmetric>>)
         .def("InverseMap", InverseMapVector<MapperVertexMorphingAdaptiveRadius<MapperVertexMorphingSymmetric>>)
+        ;
+    py::class_<MorphologicalOpenClose >(m, "MorphologicalOpenClose")
+        .def(py::init<ModelPart&, ModelPart&, Parameters>())
+        .def("Initialize", &MorphologicalOpenClose::Initialize)
+        .def("Map", MapScalar<MorphologicalOpenClose>)
+        .def("InverseMap", InverseMapScalar<MorphologicalOpenClose>)
         ;
 
     // ================================================================

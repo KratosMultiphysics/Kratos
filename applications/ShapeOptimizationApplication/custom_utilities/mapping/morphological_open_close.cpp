@@ -43,8 +43,6 @@ void MorphologicalOpenClose::Initialize()
     CreateListOfNodesInOriginModelPart();
     mIsMappingInitialized = true;
 
-    // Update();
-
     KRATOS_INFO("ShapeOpt") << "Finished initialization of mapper in " << timer.ElapsedSeconds() << " s." << std::endl;
 }
 
