@@ -104,6 +104,8 @@ public:
 
     void ProjectNodalVariableOnDirection( const Variable<array_3d> &rNodalVariable, const Variable<array_3d> &rDirectionVariable);
 
+    void ProjectNodalVariableOnDirectionMagnitude( const Variable<array_3d> &rNodalVariable, const Variable<array_3d> &rDirectionVariable, const Variable<double> &rResultVariable);
+    
     void ProjectNodalVariableOnTangentPlane( const Variable<array_3d> &rNodalVariable, const Variable<array_3d> &rPlaneNormalVariable);
 
     void ExtractBoundaryNodes( std::string const& rBoundarySubModelPartName );

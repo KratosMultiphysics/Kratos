@@ -81,6 +81,21 @@ void GeometryUtilities::ProjectNodalVariableOnDirection( const Variable<array_3d
     KRATOS_CATCH("");
 }
 
+void GeometryUtilities::ProjectNodalVariableOnDirectionMagnitude( const Variable<array_3d> &rNodalVariable, const Variable<array_3d> &rDirectionVariable, const Variable<double> &rResultVariable)
+{
+    KRATOS_TRY;
+
+    for (ModelPart::NodeIterator node_i = mrModelPart.NodesBegin(); node_i != mrModelPart.NodesEnd(); ++node_i)
+    {
+        array_3d &nodal_variable = node_i->FastGetSolutionStepValue(rNodalVariable);
+        array_3d &node_normal = node_i->FastGetSolutionStepValue(rDirectionVariable);
+
+        node_i->FastGetSolutionStepValue(rResultVariable) = inner_prod(nodal_variable, node_normal);
+    }
+
+    KRATOS_CATCH("");
+}
+
 void GeometryUtilities::ProjectNodalVariableOnTangentPlane( const Variable<array_3d> &rNodalVariable, const Variable<array_3d> &rPlaneNormalVariable)
 {
     KRATOS_TRY;
