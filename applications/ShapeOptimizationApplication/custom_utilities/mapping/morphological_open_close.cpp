@@ -68,18 +68,18 @@ void MorphologicalOpenClose::Map( const Variable<double> &rOriginVariable, const
         double temp_min_value = std::numeric_limits<double>::max();
 
         NodeVector neighbor_nodes( max_number_of_neighbors );
-        std::vector<double> resulting_squared_distances( max_number_of_neighbors );
+
         unsigned int number_of_neighbors = mpSearchTree->SearchInRadius( node_i,
                                                                             mStructuringElementRadius,
                                                                             neighbor_nodes.begin(),
-                                                                            resulting_squared_distances.begin(),
                                                                             max_number_of_neighbors );
         if(number_of_neighbors >= max_number_of_neighbors)
             KRATOS_WARNING("ShapeOpt::MorphologicalOpenClose") << "For node " << node_i.Id() << " and specified filter radius, maximum number of neighbor nodes (=" << max_number_of_neighbors << " nodes) reached!" << std::endl;
         
-        for(auto& neighb_node_i : neighbor_nodes)
+        for(unsigned int neighbor_itr = 0 ; neighbor_itr<number_of_neighbors ; neighbor_itr++)
         {
-            nodal_value = neighb_node_i->FastGetSolutionStepValue(rOriginVariable);
+            ModelPart::NodeType& neighbor_node = *neighbor_nodes[neighbor_itr];
+            nodal_value = neighbor_node.FastGetSolutionStepValue(rOriginVariable);
             temp_min_value = std::min(temp_min_value, nodal_value);
         }
         // save minimum value in neighbourhood of node_i
@@ -93,15 +93,16 @@ void MorphologicalOpenClose::Map( const Variable<double> &rOriginVariable, const
         double temp_max_value = std::numeric_limits<double>::min();
         
         NodeVector neighbor_nodes( max_number_of_neighbors );
-        std::vector<double> resulting_squared_distances( max_number_of_neighbors );
+
         unsigned int number_of_neighbors = mpSearchTree->SearchInRadius( node_i,
                                                                             mStructuringElementRadius,
                                                                             neighbor_nodes.begin(),
-                                                                            resulting_squared_distances.begin(),
                                                                             max_number_of_neighbors );
-        for(auto& neighb_node_i : neighbor_nodes)
+
+        for(unsigned int neighbor_itr = 0 ; neighbor_itr<number_of_neighbors ; neighbor_itr++)
         {
-            nodal_value = temp_erosion_variable_data_open[neighb_node_i->GetId()]; // get value of neighb_node_i in temp_erosion_variable_data
+            ModelPart::NodeType& neighbor_node = *neighbor_nodes[neighbor_itr];
+            nodal_value = temp_erosion_variable_data_open[neighbor_node.GetId()]; // get value of neighbor_node in temp_erosion_variable_data
             temp_max_value = std::max(temp_max_value, nodal_value);
         }
         // save minimum value in neighbourhood of node_i
@@ -115,15 +116,16 @@ void MorphologicalOpenClose::Map( const Variable<double> &rOriginVariable, const
         double temp_max_value = std::numeric_limits<double>::min();
         
         NodeVector neighbor_nodes( max_number_of_neighbors );
-        std::vector<double> resulting_squared_distances( max_number_of_neighbors );
+
         unsigned int number_of_neighbors = mpSearchTree->SearchInRadius( node_i,
                                                                             mStructuringElementRadius,
                                                                             neighbor_nodes.begin(),
-                                                                            resulting_squared_distances.begin(),
                                                                             max_number_of_neighbors );
-        for(auto& neighb_node_i : neighbor_nodes)
+
+        for(unsigned int neighbor_itr = 0 ; neighbor_itr<number_of_neighbors ; neighbor_itr++)
         {
-            nodal_value = temp_dilation_variable_data_open[neighb_node_i->GetId()]; // get value of neighb_node_i in temp_erosion_variable_data
+            ModelPart::NodeType& neighbor_node = *neighbor_nodes[neighbor_itr];
+            nodal_value = temp_dilation_variable_data_open[neighbor_node.GetId()]; // get value of neighb_node_i in temp_erosion_variable_data
             temp_max_value = std::max(temp_max_value, nodal_value);
         }
         // save minimum value in neighbourhood of node_i
@@ -137,18 +139,18 @@ void MorphologicalOpenClose::Map( const Variable<double> &rOriginVariable, const
         double temp_min_value = std::numeric_limits<double>::max();
         
         NodeVector neighbor_nodes( max_number_of_neighbors );
-        std::vector<double> resulting_squared_distances( max_number_of_neighbors );
+
         unsigned int number_of_neighbors = mpSearchTree->SearchInRadius( node_i,
                                                                             mStructuringElementRadius,
                                                                             neighbor_nodes.begin(),
-                                                                            resulting_squared_distances.begin(),
                                                                             max_number_of_neighbors );
         if(number_of_neighbors >= max_number_of_neighbors)
             KRATOS_WARNING("ShapeOpt::MorphologicalOpenClose") << "For node " << node_i.Id() << " and specified filter radius, maximum number of neighbor nodes (=" << max_number_of_neighbors << " nodes) reached!" << std::endl;
         
-        for(auto& neighb_node_i : neighbor_nodes)
+        for(unsigned int neighbor_itr = 0 ; neighbor_itr<number_of_neighbors ; neighbor_itr++)
         {
-            nodal_value = neighb_node_i->FastGetSolutionStepValue(rOriginVariable);
+            ModelPart::NodeType& neighbor_node = *neighbor_nodes[neighbor_itr];
+            nodal_value = neighbor_node.FastGetSolutionStepValue(rOriginVariable);
             temp_min_value = std::min(temp_min_value, nodal_value);
         }
         // save minimum value in neighbourhood of node_i
@@ -166,37 +168,59 @@ void MorphologicalOpenClose::Map( const Variable<double> &rOriginVariable, const
 
 void MorphologicalOpenClose::InverseMap( const Variable<double> &rDestinationVariable, const Variable<double> &rOriginVariable )
 {
+    if (mIsMappingInitialized == false)
+        Initialize();
+
     // Compute morphological gradient g = Dilation - Erosion
+    // MOC - Morphological open close
+
+    BuiltinTimer timer;
+    KRATOS_INFO("") << std::endl;
+    KRATOS_INFO("ShapeOpt") << "MOC :: Starting inverse mapping of " << rDestinationVariable.Name() << "..." << std::endl;
+
+    CreateSearchTreeWithAllNodesInOriginModelPart();
 
     double epsilon = 1e-8;
     unsigned int max_number_of_neighbors = mMapperSettings["max_nodes_in_filter_radius"].GetInt();
     double nodal_value;
 
+    // parallelizable
+// #pragma omp parallel for
     for(auto& node_i : mrOriginModelPart.Nodes())
     {
         double temp_min_value = std::numeric_limits<double>::max();
         double temp_max_value = std::numeric_limits<double>::min();
 
         NodeVector neighbor_nodes( max_number_of_neighbors );
-        std::vector<double> resulting_squared_distances( max_number_of_neighbors );
+
         unsigned int number_of_neighbors = mpSearchTree->SearchInRadius( node_i,
                                                                             mStructuringElementRadius,
                                                                             neighbor_nodes.begin(),
-                                                                            resulting_squared_distances.begin(),
                                                                             max_number_of_neighbors );
+        // KRATOS_INFO("ShapeOpt") << "SearchInRadius finished with number_of_neighbors " << number_of_neighbors << std::endl;
+        // KRATOS_INFO("ShapeOpt") << "neighbor_nodes.size" << neighbor_nodes.size() << std::endl;
+
         if(number_of_neighbors >= max_number_of_neighbors)
             KRATOS_WARNING("ShapeOpt::MorphologicalOpenClose") << "For node " << node_i.Id() << " and specified filter radius, maximum number of neighbor nodes (=" << max_number_of_neighbors << " nodes) reached!" << std::endl;
         
-        for(auto& neighb_node_i : neighbor_nodes)
+        for(unsigned int neighbor_itr = 0 ; neighbor_itr<number_of_neighbors ; neighbor_itr++)
         {
-            nodal_value = neighb_node_i->FastGetSolutionStepValue(rDestinationVariable);
+            ModelPart::NodeType& neighbor_node = *neighbor_nodes[neighbor_itr];
+            // KRATOS_INFO("ShapeOpt") << "inner loop call rOriginVariable for neighbor_node.Id()" << neighbor_node.Id() << std::endl;
+            nodal_value = neighbor_node.FastGetSolutionStepValue(rDestinationVariable);
             // Dilation
             temp_max_value = std::max(temp_max_value, nodal_value);
             // Erosion
             temp_min_value = std::min(temp_min_value, nodal_value);
+
+            // KRATOS_INFO("ShapeOpt") << "temp_max_value " << temp_max_value << std::endl;
+            // KRATOS_INFO("ShapeOpt") << "temp_min_value " << temp_min_value << std::endl;
         }
+        // KRATOS_INFO("ShapeOpt") << "outer loop call rOriginVariable for node_i.Id()" << node_i.Id() << std::endl;
         node_i.FastGetSolutionStepValue(rOriginVariable) = temp_max_value - temp_min_value + epsilon;
     }
+
+    KRATOS_INFO("ShapeOpt") << "Finished mapping in " << timer.ElapsedSeconds() << " s." << std::endl;
 }
 
 
@@ -213,6 +237,7 @@ void MorphologicalOpenClose::CreateListOfNodesInOriginModelPart()
 
 void MorphologicalOpenClose::CreateSearchTreeWithAllNodesInOriginModelPart()
 {
+    mpSearchTree.reset();
     mpSearchTree = Kratos::shared_ptr<KDTree>(new KDTree(mListOfNodesInOriginModelPart.begin(), mListOfNodesInOriginModelPart.end(), mBucketSize));
 }
 
