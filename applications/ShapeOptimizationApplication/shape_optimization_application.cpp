@@ -88,6 +88,18 @@ namespace Kratos
     KRATOS_CREATE_VARIABLE(double,DLDALPHA);
     KRATOS_CREATE_3D_VARIABLE_WITH_COMPONENTS(BEAD_DIRECTION);
 
+    // For engineering features (morphological operations with vertex morphing)
+    KRATOS_CREATE_3D_VARIABLE_WITH_COMPONENTS(DJDX);        // physical gradients
+    KRATOS_CREATE_VARIABLE(double,DJDX_PROJECTED);          // gradients projected onto nodal normal or bead direction (ebad direction already defined above)
+    KRATOS_CREATE_VARIABLE(double,DJDX_DXDS);               // physical gradients mapped backwards by vertex morphing
+    KRATOS_CREATE_VARIABLE(double,DSDP);                    // morphological gradient g
+    KRATOS_CREATE_VARIABLE(double,DJDX_DXDS_DSDP);          // multiplication of mapped gradients with g
+    KRATOS_CREATE_VARIABLE(double,P);                       // design control variables morphological operator
+    KRATOS_CREATE_VARIABLE(double,P_UPDATE);                // design control variables update
+    KRATOS_CREATE_VARIABLE(double,S);                       // design control variables vertex morphing
+    KRATOS_CREATE_VARIABLE(double,X);                       // smooth mapped height field in parametric space
+    KRATOS_CREATE_3D_VARIABLE_WITH_COMPONENTS(X_PROJECTED); // physical smooth height field (parametric height multiplied by bead height)
+
     // For shape fraction optimization
     KRATOS_CREATE_3D_VARIABLE_WITH_COMPONENTS(DP1DX);
     KRATOS_CREATE_3D_VARIABLE_WITH_COMPONENTS(DPF1DX);
@@ -222,6 +234,18 @@ namespace Kratos
         KRATOS_REGISTER_VARIABLE(DPDALPHA_MAPPED);
         KRATOS_REGISTER_VARIABLE(DLDALPHA);
         KRATOS_REGISTER_3D_VARIABLE_WITH_COMPONENTS(BEAD_DIRECTION);
+
+        // For engineering features (morphological operations with vertex morphing)
+        KRATOS_CREATE_3D_VARIABLE_WITH_COMPONENTS(DJDX);
+        KRATOS_REGISTER_VARIABLE(DJDX_PROJECTED);
+        KRATOS_REGISTER_VARIABLE(DJDX_DXDS);
+        KRATOS_REGISTER_VARIABLE(DSDP);
+        KRATOS_REGISTER_VARIABLE(DJDX_DXDS_DSDP);
+        KRATOS_REGISTER_VARIABLE(P);
+        KRATOS_REGISTER_VARIABLE(P_UPDATE);
+        KRATOS_REGISTER_VARIABLE(S);
+        KRATOS_REGISTER_VARIABLE(X);
+        KRATOS_CREATE_3D_VARIABLE_WITH_COMPONENTS(X_PROJECTED);
 
         // For shape fraction optimization
         KRATOS_REGISTER_3D_VARIABLE_WITH_COMPONENTS(DP1DX);
