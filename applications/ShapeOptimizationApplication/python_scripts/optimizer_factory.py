@@ -39,8 +39,8 @@ class Optimizer:
         self.analyzer = analyzer_factory.CreateAnalyzer(optimization_settings, self.model_part_controller, external_analyzer)
         self.communicator = communicator_factory.CreateCommunicator(optimization_settings)
 
-        if not optimization_settings["design_variables"]["type"].GetString() == "vertex_morphing":
-            raise NameError("The following type of design variables is not supported by the optimizer: " + variable_type)
+        if optimization_settings["design_variables"]["type"].GetString() not in ["vertex_morphing", "morphological_operation"]:
+            raise NameError("The following type of design variables is not supported by the optimizer: " + optimization_settings["design_variables"]["type"].GetString())
 
         self.__AddVariablesToBeUsedByAllAlgorithms()
         self.__AddVariablesToBeUsedByDesignVariables()
@@ -80,6 +80,10 @@ class Optimizer:
             self.__AddVariablesToBeUsedBySensitivityHeatmap()
 
     def __AddVariablesToBeUsedByDesignVariables(self):
+
+        if self.optimization_settings["design_variables"]["type"].GetString() == "morphological_operation":
+            return
+            
         if self.optimization_settings["design_variables"]["filter"].Has("in_plane_morphing") and \
             self.optimization_settings["design_variables"]["filter"]["in_plane_morphing"].GetBool():
                 model_part = self.model_part_controller.GetOptimizationModelPart()
