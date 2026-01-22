@@ -4,39 +4,43 @@
 #  License:         BSD License
 #                   license: ShapeOptimizationApplication/license.txt
 #
-#  Main authors:    Baumgaertner Daniel, https://github.com/dbaumgaertner
-#                   Geiser Armin, https://github.com/armingeiser
+#  Main authors:    Bastian Devresse
 #
 # ==============================================================================
-
 
 # Kratos Core and Apps
 import KratosMultiphysics as KM
 import KratosMultiphysics.ShapeOptimizationApplication as KSO
 
 # Additional imports
-from KratosMultiphysics.ShapeOptimizationApplication.algorithms.algorithm_steepest_descent import AlgorithmSteepestDescent
+from KratosMultiphysics.ShapeOptimizationApplication.algorithms.algorithm_base import OptimizationAlgorithm
+# from KratosMultiphysics.ShapeOptimizationApplication.algorithms.algorithm_steepest_descent import AlgorithmSteepestDescent
 from KratosMultiphysics.ShapeOptimizationApplication import mapper_factory
 from KratosMultiphysics.ShapeOptimizationApplication.loggers import data_logger_factory
 from KratosMultiphysics.ShapeOptimizationApplication.utilities.custom_timer import Timer
 from KratosMultiphysics.ShapeOptimizationApplication.utilities.custom_variable_utilities import WriteDictionaryDataOnNodalVariable
 
 # ==============================================================================
-class AlgorithmEngineeringFeatures(AlgorithmSteepestDescent):
+class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
     # --------------------------------------------------------------------------
     def __init__(self, optimization_settings, analyzer, communicator, model_part_controller):
         default_algorithm_settings = KM.Parameters("""
         {
             "name"               : "engineering_features",
+            "structuring_element_radius"    : 0.15,
+            "bead_height"                   : 0.05,
+            "bead_direction"                : [0.0, 0.0, 1.0],
+            "bead_side"                     : "both",
             "max_iterations"     : 100,
             "relative_tolerance" : 1e-3,
             "gradient_tolerance" : 1e-5,
+            "gradient_aggregation"          : false,
+            "update_aggregation"            : false,
             "line_search" : {
                 "line_search_type"           : "manual_stepping",
                 "normalize_search_direction" : true,
                 "step_size"                  : 0.1,
-                "estimation_tolerance"       : 0.1,
-                "momentum"                   : true,
+                "momentum"                   : false,
                 "beta_1"                     : 0.9,
                 "beta_2"                     : 0.9
             }
@@ -45,18 +49,22 @@ class AlgorithmEngineeringFeatures(AlgorithmSteepestDescent):
         self.algorithm_settings.RecursivelyValidateAndAssignDefaults(default_algorithm_settings)
 
         self.optimization_settings = optimization_settings
-        self.mapper_vm_type = optimization_settings["design_variables"]["vertex_morphing"]
-        self.mapper_mo_type = optimization_settings["design_variables"]["morphological_operation"]
-        self.mapper_settings_vm = optimization_settings["design_variables"]["filter"]
-        self.mapper_settings_mo = optimization_settings["design_variables"]["filter"]
+        self.mapper_vm_type = "vertex_morphing"
+        self.mapper_mo_type = optimization_settings["design_variables"]["type"]
+        self.mapper_settings_vm = optimization_settings["design_variables"]["vertex_morphing_filter"]
+        self.mapper_settings_mo = optimization_settings["design_variables"]["morphological_filter"]
 
         self.analyzer = analyzer
         self.communicator = communicator
         self.model_part_controller = model_part_controller
+        # first try with only one model part controller
+        # self.model_part_controller_vm = model_part_controller
+        # self.model_part_controller_mo = copy.copy(model_part_controller)
 
-        self.initial_surface = None
+        # self.initial_surface = None
         self.design_surface = None
         self.mapper_vm = None
+        self.mapper_mo = None
         self.data_logger = None
         self.optimization_utilities = None
 
@@ -69,24 +77,38 @@ class AlgorithmEngineeringFeatures(AlgorithmSteepestDescent):
         self.relative_tolerance = self.algorithm_settings["relative_tolerance"].GetDouble()
         self.gradient_tolerance = self.algorithm_settings["gradient_tolerance"].GetDouble()
         self.line_search_type = self.algorithm_settings["line_search"]["line_search_type"].GetString()
-        self.estimation_tolerance = self.algorithm_settings["line_search"]["estimation_tolerance"].GetDouble()
         self.step_size = self.algorithm_settings["line_search"]["step_size"].GetDouble()
-        self.increase_factor = self.algorithm_settings["line_search"]["increase_factor"].GetDouble()
-        self.max_step_size = self.step_size*self.algorithm_settings["line_search"]["max_increase_factor"].GetDouble()
+        self.bead_direction = self.algorithm_settings["bead_direction"].GetVector()
+        self.bead_height = self.algorithm_settings["bead_height"].GetDouble()
 
         self.optimization_model_part = model_part_controller.GetOptimizationModelPart()
-        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.SEARCH_DIRECTION)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.DJDX)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.DJDX_PROJECTED)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.DJDX_DXDS)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.DSDP)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.DJDX_DXDS_DSDP)        
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.P)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.P_UPDATE)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.S)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.X)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.X_PROJECTED)
+
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.BEAD_DIRECTION)
+
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.SHAPE_UPDATE)
 
     # --------------------------------------------------------------------------
     def CheckApplicability(self):
         if self.objectives.size() > 1:
-            raise RuntimeError("Steepest descent algorithm only supports one objective function!")
+            raise RuntimeError("Engineering features algorithm only supports one objective function currently!")
         if self.constraints.size() > 0:
-            raise RuntimeError("Steepest descent algorithm does not allow for any constraints!")
+            raise RuntimeError("Engineering features algorithm does not allow for any constraints yet!")
 
     # --------------------------------------------------------------------------
     def InitializeOptimizationLoop(self):
         self.model_part_controller.Initialize()
+        # self.model_part_controller_vm.Initialize()
+        # self.model_part_controller_mo.Initialize()
 
         self.analyzer.InitializeBeforeOptimizationLoop()
 
@@ -95,16 +117,21 @@ class AlgorithmEngineeringFeatures(AlgorithmSteepestDescent):
         # no need since we don't update mapper
         # self.initial_surface = self.__saveInitialSurface()
 
-        self.mapper_vm = mapper_factory.CreateMapper(self.initial_surface, self.design_surface, self.mapper_settings_vm)
+        self.mapper_vm = mapper_factory.CreateMapper(self.design_surface, self.design_surface, self.mapper_settings_vm)
         self.mapper_vm.Initialize()
 
-        self.mapper_mo = KSO.MorphologicalOpenClose()
+        self.mapper_mo = KSO.MorphologicalOpenClose(self.design_surface, self.design_surface, self.mapper_settings_mo)
+        self.mapper_mo.Initialize()
 
         self.model_part_controller.InitializeDamping()
         self.data_logger = data_logger_factory.CreateDataLogger(self.model_part_controller, self.communicator, self.optimization_settings)
         self.data_logger.InitializeDataLogging()
 
         self.optimization_utilities = KSO.OptimizationUtilities
+
+
+        for node in self.design_surface.Nodes:
+            node.SetSolutionStepValue(KSO.BEAD_DIRECTION, self.bead_direction)
 
     # --------------------------------------------------------------------------
     def RunOptimizationLoop(self):
@@ -122,9 +149,6 @@ class AlgorithmEngineeringFeatures(AlgorithmSteepestDescent):
             self.__initializeNewShape()
 
             self.__analyzeShape()
-
-            if self.line_search_type == "adaptive_stepping" and self.optimization_iteration > 1:
-                self.__adjustStepSize()
 
             self.__computeShapeUpdate()
 
@@ -163,65 +187,113 @@ class AlgorithmEngineeringFeatures(AlgorithmSteepestDescent):
         self.analyzer.AnalyzeDesignAndReportToCommunicator(self.optimization_model_part, self.optimization_iteration, self.communicator)
 
         objGradientDict = self.communicator.getStandardizedGradient(self.objectives[0]["identifier"].GetString())
-        WriteDictionaryDataOnNodalVariable(objGradientDict, self.optimization_model_part, KSO.DF1DX)
+        WriteDictionaryDataOnNodalVariable(objGradientDict, self.optimization_model_part, KSO.DJDX)
 
-        if self.objectives[0]["project_gradient_on_surface_normals"].GetBool():
-            self.model_part_controller.ComputeUnitSurfaceNormals()
-            self.model_part_controller.ProjectNodalVariableOnUnitSurfaceNormals(KSO.DF1DX)
+        # project physical gradients on bead direction
+        self.model_part_controller.ProjectNodalVariableOnDirectionMagnitude(KSO.DJDX, KSO.BEAD_DIRECTION, KSO.DJDX_PROJECTED)
+        # mutliply with bead height
+        for node in self.design_surface.Nodes:
+            gradients_projected_magnitude = node.GetSolutionStepValue(KSO.DJDX_PROJECTED)
+            node.SetSolutionStepValue(KSO.DJDX_PROJECTED, gradients_projected_magnitude * self.bead_height)
 
-        self.model_part_controller.DampNodalSensitivityVariableIfSpecified(KSO.DF1DX)
+        self.model_part_controller.DampNodalSensitivityVariableIfSpecified(KSO.DJDX_PROJECTED)
 
     # --------------------------------------------------------------------------
-    def __adjustStepSize(self):
-        current_a = self.step_size
+    def __checkVariableBounds(self):
+        """
+        Make sure the update of the variables leads to values inside the variable bounds.
+        If this is not the case, the variables updates are cut off.
+        """
+        upper_bound = 1.0 #self.bead_height
+        lower_bound = -1.0 #* self.bead_height
 
-        # Compare actual and estimated improvement using linear information from the previos step
-        dfda1 = 0.0
+        max_norm_without_bounded_nodes = 0.0
         for node in self.design_surface.Nodes:
-            # The following variables are not yet updated and therefore contain the information from the previos step
-            s1 = node.GetSolutionStepValue(KSO.SEARCH_DIRECTION)
-            dfds1 = node.GetSolutionStepValue(KSO.DF1DX_MAPPED)
-            dfda1 += s1[0]*dfds1[0] + s1[1]*dfds1[1] + s1[2]*dfds1[2]
-
-        f2 = self.communicator.getStandardizedValue(self.objectives[0]["identifier"].GetString())
-        f1 = self.previos_objective_value
-
-        df_actual = f2 - f1
-        df_estimated = current_a*dfda1
-
-        # Adjust step size if necessary
-        if f2 < f1:
-            estimation_error = (df_actual-df_estimated)/df_actual
-
-            # Increase step size if estimation based on linear extrapolation matches the actual improvement within a specified tolerance
-            if estimation_error < self.estimation_tolerance:
-                new_a = min(current_a*self.increase_factor, self.max_step_size)
-
-            # Leave step size unchanged if a nonliner change in the objective is observed but still a descent direction is obtained
+            p_variable = node.GetSolutionStepValue(KSO.P)
+            p_update = node.GetSolutionStepValue(KSO.P_UPDATE)
+            if ( abs(p_variable) == 1.0 ):
+                continue
             else:
-                new_a = current_a
-        else:
-            # Search approximation of optimal step using interpolation
-            a = current_a
-            corrected_step_size = - 0.5 * dfda1 * a**2 / (f2 - f1 - dfda1 * a )
+                max_norm_without_bounded_nodes = max( max_norm_without_bounded_nodes, abs(p_update) )
+        
+        max_norm_p_update = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.P_UPDATE)
 
-            # Starting from the new design, and assuming an opposite gradient direction, the step size to the approximated optimum behaves reciprocal
-            new_a = current_a-corrected_step_size
-
-        self.step_size = new_a
+        if max_norm_without_bounded_nodes != 0.0:
+            for node in self.design_surface.Nodes:
+                p_update = node.GetSolutionStepValue(KSO.P_UPDATE)
+                p_update *= max_norm_p_update / max_norm_without_bounded_nodes
+                node.SetSolutionStepValue(KSO.P_UPDATE, p_update)
+        
+        for node in self.design_surface.Nodes:
+            p_variable = node.GetSolutionStepValue(KSO.P)
+            p_update = node.GetSolutionStepValue(KSO.P_UPDATE)
+            new_p = p_variable + p_update
+            new_p = max(lower_bound, min(upper_bound, new_p))
+            p_update = new_p - p_variable
+            node.SetSolutionStepValue(KSO.P_UPDATE, p_update)
 
     # --------------------------------------------------------------------------
     def __computeShapeUpdate(self):
-        self.mapper_vm.Update()
-        self.mapper_vm.InverseMap(KSO.DF1DX, KSO.DF1DX_MAPPED)
+        
+        # apply backward mapping by vertex morphing
+        # self.mapper_vm.Update() # avoid update sice we want to use initial mapper throughout optimization
+        self.mapper_vm.InverseMap(KSO.DJDX_PROJECTED, KSO.DJDX_DXDS)
 
-        self.optimization_utilities.ComputeSearchDirectionSteepestDescent(self.design_surface)
-        normalize = self.algorithm_settings["line_search"]["normalize_search_direction"].GetBool()
-        self.optimization_utilities.ComputeControlPointUpdate(self.design_surface, self.step_size, normalize)
+        # apply morphological gradient to design control variables KSO.P
+        # this mapper should first be updated to compute on current configuration
+        # self.mapper_mo.Update()   # not yet implemented
+        self.mapper_mo.InverseMap(KSO.P, KSO.DSDP)
 
-        self.mapper_vm.Map(KSO.CONTROL_POINT_UPDATE, KSO.SHAPE_UPDATE)
-        self.model_part_controller.DampNodalUpdateVariableIfSpecified(KSO.SHAPE_UPDATE)
+        # multiply KSO.DJDX_DXDS with KSO.DSDP to get KSO.DJDX_DXDS_DSDP
+        for node in self.design_surface.Nodes:
+            dJdX_dXdS = node.GetSolutionStepValue(KSO.DJDX_DXDS)
+            dSdP = node.GetSolutionStepValue(KSO.DSDP)
+            node.SetSolutionStepValue(KSO.DJDX_DXDS_DSDP, dJdX_dXdS * dSdP)
 
+        # TODO perform gradient aggregation
+
+        # TODO apply adam momentum
+
+        for node in self.design_surface.Nodes:
+            # search direction is negative gradient
+            max_grad_norm = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.DJDX_DXDS_DSDP)
+            p_update = - node.GetSolutionStepValue(KSO.DJDX_DXDS_DSDP) / max_grad_norm * self.step_size
+            node.SetSolutionStepValue(KSO.P_UPDATE, p_update)
+
+            # TODO perform update aggregation
+            
+        # self.__checkVariableBounds()
+        
+        for node in self.design_surface.Nodes:
+            # apply update to compute SHAPE_UPDATE
+            p_variable = node.GetSolutionStepValue(KSO.P)
+            node.SetSolutionStepValue(KSO.P, p_variable + p_update)
+        
+        # get vertex morphing variables KSO.S
+        self.mapper_mo.Map(KSO.P, KSO.S)
+
+        # get smooth height values KSO.X
+        self.mapper_vm.Map(KSO.S, KSO.X)
+
+        # get actual geometry by mutliplying smooth height with self.bead_direction
+        for node in self.design_surface.Nodes:
+            smooth_height = node.GetSolutionStepValue(KSO.X)
+            bead_direction = node.GetSolutionStepValue(KSO.BEAD_DIRECTION)
+            shape_change_previous = node.GetSolutionStepValue(KSO.SHAPE_CHANGE)
+            new_configuration = smooth_height * bead_direction * self.bead_height
+            node.SetSolutionStepValue(KSO.X_PROJECTED, new_configuration)
+            node.SetSolutionStepValue(KSO.SHAPE_CHANGE, new_configuration)
+            
+            # determine shape change / update
+            # shape_update = node.GetSolutionStepValue(KSO.SHAPE_UPDATE)
+            shape_update = new_configuration - shape_change_previous
+            # shape_update[0] -= node.X
+            # shape_update[1] -= node.Y
+            # shape_update[2] -= node.Z
+            node.SetSolutionStepValue(KSO.SHAPE_UPDATE, shape_update)
+
+            # import pdb
+            # pdb.set_trace()
     # --------------------------------------------------------------------------
     def __logCurrentOptimizationStep(self):
 
@@ -231,7 +303,7 @@ class AlgorithmEngineeringFeatures(AlgorithmSteepestDescent):
         additional_values_to_log = {}
         additional_values_to_log["step_size"] = self.step_size
         additional_values_to_log["norm_objective_gradient"] = self.norm_objective_gradient
-        self.data_logger.LogSensitivityHeatmap(self.optimization_iteration, self.mapper)
+        # self.data_logger.LogSensitivityHeatmap(self.optimization_iteration, self.mapper)
         self.data_logger.LogCurrentValues(self.optimization_iteration, additional_values_to_log)
         self.data_logger.LogCurrentDesign(self.optimization_iteration)
 
@@ -263,7 +335,7 @@ class AlgorithmEngineeringFeatures(AlgorithmSteepestDescent):
 
     # --------------------------------------------------------------------------
     def __determineAbsoluteChanges(self):
-        self.optimization_utilities.AddFirstVariableToSecondVariable(self.design_surface, KSO.CONTROL_POINT_UPDATE, KSO.CONTROL_POINT_CHANGE)
-        self.optimization_utilities.AddFirstVariableToSecondVariable(self.design_surface, KSO.SHAPE_UPDATE, KSO.SHAPE_CHANGE)
-
+        # self.optimization_utilities.AddFirstVariableToSecondVariable(self.design_surface, KSO.CONTROL_POINT_UPDATE, KSO.CONTROL_POINT_CHANGE)
+        # self.optimization_utilities.AddFirstVariableToSecondVariable(self.design_surface, KSO.SHAPE_UPDATE, KSO.SHAPE_CHANGE)
+        pass
 # ==============================================================================
