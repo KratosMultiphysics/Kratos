@@ -173,6 +173,14 @@ class ModelPartController:
         KSO.GeometryUtilities(self.GetDesignSurface()).ProjectNodalVariableOnUnitSurfaceNormals(variable)
 
     # --------------------------------------------------------------------------
+    def ProjectNodalVariableOnDirection(self, variable, direction_vector):
+        KSO.GeometryUtilities(self.GetDesignSurface()).ProjectNodalVariableOnDirection(variable, direction_vector)
+
+    # --------------------------------------------------------------------------
+    def ProjectNodalVariableOnDirectionMagnitude(self, variable, direction_vector, magnitude_variable):
+        KSO.GeometryUtilities(self.GetDesignSurface()).ProjectNodalVariableOnDirectionMagnitude(variable, direction_vector, magnitude_variable)
+
+    # --------------------------------------------------------------------------
     def __ImportOptimizationModelPart(self):
         input_type = self.model_settings["model_import_settings"]["input_type"].GetString()
         if input_type != "mdpa":
