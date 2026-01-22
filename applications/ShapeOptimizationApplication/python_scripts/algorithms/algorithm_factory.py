@@ -44,6 +44,12 @@ def CreateOptimizationAlgorithm(optimization_settings, analyzer, communicator, m
                                          analyzer,
                                          communicator,
                                          model_part_controller)
+    elif algorithm_name == "engineering_features":
+        from .algorithm_engineering_feaures import AlgorithmEngineeringFeatures
+        return AlgorithmEngineeringFeatures(optimization_settings,
+                                         analyzer,
+                                         communicator,
+                                         model_part_controller)
     elif algorithm_name == "relaxed_gradient_projection":
         from .algorithm_relaxed_gradient_projection import AlgorithmRelaxedGradientProjection
         return AlgorithmRelaxedGradientProjection(optimization_settings,
