@@ -70,7 +70,7 @@ class DataLogger():
     # -----------------------------------------------------------------------------
     def __CreateValueLogger( self ):
         AlgorithmName = self.OptimizationSettings["optimization_algorithm"]["name"].GetString()
-        if AlgorithmName == "steepest_descent":
+        if AlgorithmName in ["steepest_descent", "engineering_features"]:
             return ValueLoggerSteepestDescent( self.Communicator, self.OptimizationSettings )
         elif AlgorithmName == "penalized_projection":
             return ValueLoggerPenalizedProjection( self.Communicator, self.OptimizationSettings )
