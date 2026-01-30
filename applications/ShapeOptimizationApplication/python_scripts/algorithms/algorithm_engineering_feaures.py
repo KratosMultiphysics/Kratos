@@ -262,10 +262,11 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
 
             # TODO perform update aggregation
             
-        # self.__checkVariableBounds()
+        self.__checkVariableBounds()
         
         for node in self.design_surface.Nodes:
             # apply update to compute SHAPE_UPDATE
+            p_update = node.GetSolutionStepValue(KSO.P_UPDATE)
             p_variable = node.GetSolutionStepValue(KSO.P)
             node.SetSolutionStepValue(KSO.P, p_variable + p_update)
         
