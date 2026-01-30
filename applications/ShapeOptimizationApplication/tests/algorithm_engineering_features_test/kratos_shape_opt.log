@@ -1,0 +1,4511 @@
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:34:31 2026 : Starting optimization iteration  1 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  1 
+::[KSM Simulation]:: : TIME:  1.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 13.66 s 
+StrainEnergyResponse: Time needed for calculating the response value 0.81 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 11.28 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00187475 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.481142 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.490753 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.14098217702537e-15 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.37318 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00261981 s.
+ 
+ShapeOpt: Current value of objective =   7.77349E-03 
+ShapeOpt: Absolut change of objective =   0.00000E+00  [%] 
+ShapeOpt: Relative change of objective =   0.00000E+00  [%]
+ 
+[WARNING] DJDX: Variable "DJDX" is not suitable for VtkOutput, skipping it
+ 
+ShapeOpt: Time needed for current optimization step =  31.706 s 
+ShapeOpt: Time needed for total optimization so far =  31.707 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:35:03 2026 : Starting optimization iteration  2 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  2 
+::[KSM Simulation]:: : TIME:  2.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.96 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.44 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.0019015 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.483276 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.49169 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 2.4802446850478603e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.4631 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.0025644 s.
+ 
+ShapeOpt: Current value of objective =   7.31411E-03 
+ShapeOpt: Absolut change of objective =  -5.90966E+00  [%] 
+ShapeOpt: Relative change of objective =  -5.90966E+00  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.041 s 
+ShapeOpt: Time needed for total optimization so far =  64.747 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:35:36 2026 : Starting optimization iteration  3 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  3 
+::[KSM Simulation]:: : TIME:  3.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.92 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.84 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00179565 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.47866 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.487826 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 2.127418387818067e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.10000000000000003 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.44904 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00274884 s.
+ 
+ShapeOpt: Current value of objective =   5.75703E-03 
+ShapeOpt: Absolut change of objective =  -2.59402E+01  [%] 
+ShapeOpt: Relative change of objective =  -2.00305E+01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.324 s 
+ShapeOpt: Time needed for total optimization so far =  98.072 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:36:09 2026 : Starting optimization iteration  4 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  4 
+::[KSM Simulation]:: : TIME:  4.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.55 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.08 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.67 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00216464 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.484183 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484873 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 4.236378855246284e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.34472 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00254361 s.
+ 
+ShapeOpt: Current value of objective =   4.54300E-03 
+ShapeOpt: Absolut change of objective =  -4.15579E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.56177E+01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.798 s 
+ShapeOpt: Time needed for total optimization so far =  130.87 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:36:42 2026 : Starting optimization iteration  5 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  5 
+::[KSM Simulation]:: : TIME:  5.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.59 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.06 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.54 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00194849 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.479297 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.48572 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 5.517556713056726e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.36201 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00249033 s.
+ 
+ShapeOpt: Current value of objective =   3.76972E-03 
+ShapeOpt: Absolut change of objective =  -5.15054E+01  [%] 
+ShapeOpt: Relative change of objective =  -9.94756E+00  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.688 s 
+ShapeOpt: Time needed for total optimization so far =  163.558 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:37:15 2026 : Starting optimization iteration  6 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  6 
+::[KSM Simulation]:: : TIME:  6.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.63 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.46 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00181433 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.486172 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.488986 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 5.9076841401875634e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.43673 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.0025027 s.
+ 
+ShapeOpt: Current value of objective =   3.19848E-03 
+ShapeOpt: Absolut change of objective =  -5.88540E+01  [%] 
+ShapeOpt: Relative change of objective =  -7.34853E+00  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.722 s 
+ShapeOpt: Time needed for total optimization so far =  196.281 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:37:48 2026 : Starting optimization iteration  7 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  7 
+::[KSM Simulation]:: : TIME:  7.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 13.47 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.19 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 14.7 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00284579 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.513675 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.515773 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 5.664934535628335e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.59012 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00326852 s.
+ 
+ShapeOpt: Current value of objective =   2.75555E-03 
+ShapeOpt: Absolut change of objective =  -6.45519E+01  [%] 
+ShapeOpt: Relative change of objective =  -5.69798E+00  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  35.226 s 
+ShapeOpt: Time needed for total optimization so far =  231.507 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:38:23 2026 : Starting optimization iteration  8 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  8 
+::[KSM Simulation]:: : TIME:  8.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 13.49 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.1 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.41 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00183643 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.481586 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.487366 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 5.105245431762663e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.43518 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00261554 s.
+ 
+ShapeOpt: Current value of objective =   2.40332E-03 
+ShapeOpt: Absolut change of objective =  -6.90831E+01  [%] 
+ShapeOpt: Relative change of objective =  -4.53114E+00  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.58 s 
+ShapeOpt: Time needed for total optimization so far =  265.087 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:38:56 2026 : Starting optimization iteration  9 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  9 
+::[KSM Simulation]:: : TIME:  9.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 13.16 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.23 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00212406 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.478372 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484888 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 4.382836498564032e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.30371 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00273372 s.
+ 
+ShapeOpt: Current value of objective =   2.11670E-03 
+ShapeOpt: Absolut change of objective =  -7.27703E+01  [%] 
+ShapeOpt: Relative change of objective =  -3.68723E+00  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.875 s 
+ShapeOpt: Time needed for total optimization so far =  297.963 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:39:29 2026 : Starting optimization iteration  10 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  10 
+::[KSM Simulation]:: : TIME:  10.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 13.0 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.05 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.39 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00181048 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.479256 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.486372 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 3.604552061018731e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.30412 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00255014 s.
+ 
+ShapeOpt: Current value of objective =   1.87858E-03 
+ShapeOpt: Absolut change of objective =  -7.58336E+01  [%] 
+ShapeOpt: Relative change of objective =  -3.06325E+00  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.88 s 
+ShapeOpt: Time needed for total optimization so far =  330.842 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:40:02 2026 : Starting optimization iteration  11 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  11 
+::[KSM Simulation]:: : TIME:  11.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 13.0 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.23 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00216124 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.478287 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.485567 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 2.8323788017546672e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.08935250698455444 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.33747 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00261173 s.
+ 
+ShapeOpt: Current value of objective =   1.67525E-03 
+ShapeOpt: Absolut change of objective =  -7.84492E+01  [%] 
+ShapeOpt: Relative change of objective =  -2.61563E+00  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.745 s 
+ShapeOpt: Time needed for total optimization so far =  363.587 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:40:35 2026 : Starting optimization iteration  12 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  12 
+::[KSM Simulation]:: : TIME:  12.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.93 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.67 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00244499 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.511025 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.495009 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.8746469734601344e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09207000646923169 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.33312 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00252214 s.
+ 
+ShapeOpt: Current value of objective =   1.49574E-03 
+ShapeOpt: Absolut change of objective =  -8.07585E+01  [%] 
+ShapeOpt: Relative change of objective =  -2.30927E+00  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.196 s 
+ShapeOpt: Time needed for total optimization so far =  396.784 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:41:08 2026 : Starting optimization iteration  13 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  13 
+::[KSM Simulation]:: : TIME:  13.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.55 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.41 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00185266 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.477996 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484719 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.058944638209911e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.33025 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00254342 s.
+ 
+ShapeOpt: Current value of objective =   1.30002E-03 
+ShapeOpt: Absolut change of objective =  -8.32762E+01  [%] 
+ShapeOpt: Relative change of objective =  -2.51772E+00  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.391 s 
+ShapeOpt: Time needed for total optimization so far =  429.175 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:41:41 2026 : Starting optimization iteration  14 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  14 
+::[KSM Simulation]:: : TIME:  14.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.68 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.47 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00180265 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.480416 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.486089 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.832507225519145e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.42511 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00261578 s.
+ 
+ShapeOpt: Current value of objective =   1.12247E-03 
+ShapeOpt: Absolut change of objective =  -8.55603E+01  [%] 
+ShapeOpt: Relative change of objective =  -2.28408E+00  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.735 s 
+ShapeOpt: Time needed for total optimization so far =  461.909 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:42:13 2026 : Starting optimization iteration  15 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  15 
+::[KSM Simulation]:: : TIME:  15.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.34 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.25 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00177433 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.480852 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.486139 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 6.518744430303805e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.27648 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00309779 s.
+ 
+ShapeOpt: Current value of objective =   9.84365E-04 
+ShapeOpt: Absolut change of objective =  -8.73369E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.77663E+00  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.064 s 
+ShapeOpt: Time needed for total optimization so far =  493.973 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:42:45 2026 : Starting optimization iteration  16 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  16 
+::[KSM Simulation]:: : TIME:  16.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.92 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.16 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.66 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00179785 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.478105 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.488372 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 5.664718754698647e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.23597 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00243262 s.
+ 
+ShapeOpt: Current value of objective =   8.84441E-04 
+ShapeOpt: Absolut change of objective =  -8.86224E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.28545E+00  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.106 s 
+ShapeOpt: Time needed for total optimization so far =  527.08 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:43:18 2026 : Starting optimization iteration  17 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  17 
+::[KSM Simulation]:: : TIME:  17.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.71 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.19 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.43 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00178684 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.480438 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.486009 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.275266322604594e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.35566 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00257629 s.
+ 
+ShapeOpt: Current value of objective =   8.10493E-04 
+ShapeOpt: Absolut change of objective =  -8.95736E+01  [%] 
+ShapeOpt: Relative change of objective =  -9.51282E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.774 s 
+ShapeOpt: Time needed for total optimization so far =  559.854 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:43:51 2026 : Starting optimization iteration  18 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  18 
+::[KSM Simulation]:: : TIME:  18.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.76 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.16 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.37 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00184534 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.480785 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.483992 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 8.226172038759661e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.34605 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.0025897 s.
+ 
+ShapeOpt: Current value of objective =   7.68468E-04 
+ShapeOpt: Absolut change of objective =  -9.01143E+01  [%] 
+ShapeOpt: Relative change of objective =  -5.40622E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.766 s 
+ShapeOpt: Time needed for total optimization so far =  592.62 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:44:24 2026 : Starting optimization iteration  19 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  19 
+::[KSM Simulation]:: : TIME:  19.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.48 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.1 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.62 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00191612 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.484302 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.495255 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 8.328465681056787e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.39606 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00266026 s.
+ 
+ShapeOpt: Current value of objective =   7.55659E-04 
+ShapeOpt: Absolut change of objective =  -9.02790E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.64780E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.756 s 
+ShapeOpt: Time needed for total optimization so far =  625.377 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:44:57 2026 : Starting optimization iteration  20 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  20 
+::[KSM Simulation]:: : TIME:  20.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.44 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.07 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.71 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00183777 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.478054 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.483068 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.433625260562756e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.20124 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00256686 s.
+ 
+ShapeOpt: Current value of objective =   7.72922E-04 
+ShapeOpt: Absolut change of objective =  -9.00570E+01  [%] 
+ShapeOpt: Relative change of objective =   2.22083E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.57 s 
+ShapeOpt: Time needed for total optimization so far =  657.947 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:45:29 2026 : Starting optimization iteration  21 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  21 
+::[KSM Simulation]:: : TIME:  21.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.35 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.76 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00191761 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.539605 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.501128 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.0153702374817275e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.22156 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00265294 s.
+ 
+ShapeOpt: Current value of objective =   8.02506E-04 
+ShapeOpt: Absolut change of objective =  -8.96764E+01  [%] 
+ShapeOpt: Relative change of objective =   3.80576E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.568 s 
+ShapeOpt: Time needed for total optimization so far =  690.514 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:46:02 2026 : Starting optimization iteration  22 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  22 
+::[KSM Simulation]:: : TIME:  22.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.52 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.05 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 14.39 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.0019001 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.476901 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484186 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.2461531012183209e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.39916 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.0025802 s.
+ 
+ShapeOpt: Current value of objective =   8.18075E-04 
+ShapeOpt: Absolut change of objective =  -8.94761E+01  [%] 
+ShapeOpt: Relative change of objective =   2.00277E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.502 s 
+ShapeOpt: Time needed for total optimization so far =  724.016 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:46:35 2026 : Starting optimization iteration  23 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  23 
+::[KSM Simulation]:: : TIME:  23.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.48 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.62 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00314093 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.492373 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.493434 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.4048059202162123e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.35417 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00251992 s.
+ 
+ShapeOpt: Current value of objective =   8.20608E-04 
+ShapeOpt: Absolut change of objective =  -8.94435E+01  [%] 
+ShapeOpt: Relative change of objective =   3.25933E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.711 s 
+ShapeOpt: Time needed for total optimization so far =  756.727 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:47:08 2026 : Starting optimization iteration  24 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  24 
+::[KSM Simulation]:: : TIME:  24.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.35 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.36 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00212637 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.480202 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484749 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.5405001082271525e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09788725014801836 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.31794 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00255328 s.
+ 
+ShapeOpt: Current value of objective =   8.19023E-04 
+ShapeOpt: Absolut change of objective =  -8.94639E+01  [%] 
+ShapeOpt: Relative change of objective =  -2.03904E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.199 s 
+ShapeOpt: Time needed for total optimization so far =  788.926 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:47:40 2026 : Starting optimization iteration  25 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  25 
+::[KSM Simulation]:: : TIME:  25.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.48 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.57 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00205282 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.478907 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.483418 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.62929685662341e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09694587491752671 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.30955 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00260038 s.
+ 
+ShapeOpt: Current value of objective =   8.15535E-04 
+ShapeOpt: Absolut change of objective =  -8.95088E+01  [%] 
+ShapeOpt: Relative change of objective =  -4.48696E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.54 s 
+ShapeOpt: Time needed for total optimization so far =  821.466 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:48:13 2026 : Starting optimization iteration  26 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  26 
+::[KSM Simulation]:: : TIME:  26.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.46 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.84 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00189675 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.479089 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484735 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.6656112425869988e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09735867467949111 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.34523 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00277325 s.
+ 
+ShapeOpt: Current value of objective =   8.12321E-04 
+ShapeOpt: Absolut change of objective =  -8.95501E+01  [%] 
+ShapeOpt: Relative change of objective =  -4.13459E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.814 s 
+ShapeOpt: Time needed for total optimization so far =  854.281 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:48:46 2026 : Starting optimization iteration  27 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  27 
+::[KSM Simulation]:: : TIME:  27.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.29 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.1 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.82 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00184048 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.476884 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.483831 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.6279606852982114e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09343398729355279 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.3136 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00252975 s.
+ 
+ShapeOpt: Current value of objective =   7.92192E-04 
+ShapeOpt: Absolut change of objective =  -8.98091E+01  [%] 
+ShapeOpt: Relative change of objective =  -2.58948E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.637 s 
+ShapeOpt: Time needed for total optimization so far =  886.917 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:49:18 2026 : Starting optimization iteration  28 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  28 
+::[KSM Simulation]:: : TIME:  28.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.62 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.16 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.46 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00187818 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.485827 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.493102 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.5698243539443074e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09413006302188265 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.30366 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.002497 s.
+ 
+ShapeOpt: Current value of objective =   7.68402E-04 
+ShapeOpt: Absolut change of objective =  -9.01151E+01  [%] 
+ShapeOpt: Relative change of objective =  -3.06044E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.697 s 
+ShapeOpt: Time needed for total optimization so far =  919.614 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:49:51 2026 : Starting optimization iteration  29 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  29 
+::[KSM Simulation]:: : TIME:  29.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.73 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.1 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.53 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00183229 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.485681 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.493927 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.5039841872122364e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09328405249496374 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.33452 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00253718 s.
+ 
+ShapeOpt: Current value of objective =   7.43424E-04 
+ShapeOpt: Absolut change of objective =  -9.04364E+01  [%] 
+ShapeOpt: Relative change of objective =  -3.21327E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.866 s 
+ShapeOpt: Time needed for total optimization so far =  952.481 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:50:24 2026 : Starting optimization iteration  30 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  30 
+::[KSM Simulation]:: : TIME:  30.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 13.17 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.23 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00179907 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.477555 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.483668 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.4674737446253079e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09201492782144938 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.38959 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00247837 s.
+ 
+ShapeOpt: Current value of objective =   7.18290E-04 
+ShapeOpt: Absolut change of objective =  -9.07598E+01  [%] 
+ShapeOpt: Relative change of objective =  -3.23325E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.938 s 
+ShapeOpt: Time needed for total optimization so far =  985.419 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:50:57 2026 : Starting optimization iteration  31 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  31 
+::[KSM Simulation]:: : TIME:  31.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.77 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.14 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.44 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00185566 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.477793 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.548033 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.4058240762177955e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.08943793581682224 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.71644 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00478802 s.
+ 
+ShapeOpt: Current value of objective =   6.94691E-04 
+ShapeOpt: Absolut change of objective =  -9.10633E+01  [%] 
+ShapeOpt: Relative change of objective =  -3.03581E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.359 s 
+ShapeOpt: Time needed for total optimization so far =  1018.779 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:51:30 2026 : Starting optimization iteration  32 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.01 s 
+::[KSM Simulation]:: : STEP:  32 
+::[KSM Simulation]:: : TIME:  32.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.42 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.3 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00176518 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.474812 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484073 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.3568736143782314e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.47405 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00319198 s.
+ 
+ShapeOpt: Current value of objective =   6.73910E-04 
+ShapeOpt: Absolut change of objective =  -9.13307E+01  [%] 
+ShapeOpt: Relative change of objective =  -2.67335E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.372 s 
+ShapeOpt: Time needed for total optimization so far =  1051.15 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:52:02 2026 : Starting optimization iteration  33 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  33 
+::[KSM Simulation]:: : TIME:  33.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.47 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.07 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.34 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00181726 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.477544 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.485601 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.3130619052449725e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09530401682591694 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.31709 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.0024966 s.
+ 
+ShapeOpt: Current value of objective =   6.55325E-04 
+ShapeOpt: Absolut change of objective =  -9.15698E+01  [%] 
+ShapeOpt: Relative change of objective =  -2.39079E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.329 s 
+ShapeOpt: Time needed for total optimization so far =  1083.479 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:52:35 2026 : Starting optimization iteration  34 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  34 
+::[KSM Simulation]:: : TIME:  34.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.37 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 14.08 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00187452 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.478669 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.501297 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.273892891259816e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.0901863041833032 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.44331 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00282904 s.
+ 
+ShapeOpt: Current value of objective =   6.38552E-04 
+ShapeOpt: Absolut change of objective =  -9.17855E+01  [%] 
+ShapeOpt: Relative change of objective =  -2.15772E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.207 s 
+ShapeOpt: Time needed for total optimization so far =  1116.685 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:53:08 2026 : Starting optimization iteration  35 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  35 
+::[KSM Simulation]:: : TIME:  35.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.53 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.08 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.28 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00179569 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.48085 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484492 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.2456392150349683e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09147582783264707 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.57897 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00299219 s.
+ 
+ShapeOpt: Current value of objective =   6.23297E-04 
+ShapeOpt: Absolut change of objective =  -9.19818E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.96242E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.671 s 
+ShapeOpt: Time needed for total optimization so far =  1149.357 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:53:41 2026 : Starting optimization iteration  36 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  36 
+::[KSM Simulation]:: : TIME:  36.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.65 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.31 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00180938 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.492166 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.501277 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.2056805493596885e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.29851 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00266181 s.
+ 
+ShapeOpt: Current value of objective =   6.07215E-04 
+ShapeOpt: Absolut change of objective =  -9.21886E+01  [%] 
+ShapeOpt: Relative change of objective =  -2.06881E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.396 s 
+ShapeOpt: Time needed for total optimization so far =  1181.753 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:54:13 2026 : Starting optimization iteration  37 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  37 
+::[KSM Simulation]:: : TIME:  37.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.34 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.65 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00183982 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.528073 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.559481 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.1619610267139932e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.08184896157607979 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.36781 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00260936 s.
+ 
+ShapeOpt: Current value of objective =   5.91453E-04 
+ShapeOpt: Absolut change of objective =  -9.23914E+01  [%] 
+ShapeOpt: Relative change of objective =  -2.02772E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.722 s 
+ShapeOpt: Time needed for total optimization so far =  1214.474 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:54:46 2026 : Starting optimization iteration  38 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  38 
+::[KSM Simulation]:: : TIME:  38.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.3 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.11 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.69 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00181526 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.492091 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.533959 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.1248156717559684e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09586821467782569 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.27625 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00247983 s.
+ 
+ShapeOpt: Current value of objective =   5.80965E-04 
+ShapeOpt: Absolut change of objective =  -9.25263E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.34915E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.574 s 
+ShapeOpt: Time needed for total optimization so far =  1247.048 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:55:18 2026 : Starting optimization iteration  39 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  39 
+::[KSM Simulation]:: : TIME:  39.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.37 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.05 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.56 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00281329 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.493562 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.498095 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.0728543831559688e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.28695 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00286259 s.
+ 
+ShapeOpt: Current value of objective =   5.67355E-04 
+ShapeOpt: Absolut change of objective =  -9.27014E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.75088E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.471 s 
+ShapeOpt: Time needed for total optimization so far =  1279.52 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:55:51 2026 : Starting optimization iteration  40 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  40 
+::[KSM Simulation]:: : TIME:  40.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.27 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.02 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.7 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00423611 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.547146 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.486782 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.0463653230404333e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.081437307053002 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.43071 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00275003 s.
+ 
+ShapeOpt: Current value of objective =   5.58486E-04 
+ShapeOpt: Absolut change of objective =  -9.28155E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.14087E-01  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.71 s 
+ShapeOpt: Time needed for total optimization so far =  1312.23 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:56:24 2026 : Starting optimization iteration  41 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  41 
+::[KSM Simulation]:: : TIME:  41.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.81 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.26 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00178463 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.478933 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484277 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.0338899793836394e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.37475 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00280377 s.
+ 
+ShapeOpt: Current value of objective =   5.51496E-04 
+ShapeOpt: Absolut change of objective =  -9.29054E+01  [%] 
+ShapeOpt: Relative change of objective =  -8.99283E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.636 s 
+ShapeOpt: Time needed for total optimization so far =  1344.867 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:56:56 2026 : Starting optimization iteration  42 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  42 
+::[KSM Simulation]:: : TIME:  42.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.45 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.28 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00182998 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.477742 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.4852 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.0150704397340545e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.36507 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00254438 s.
+ 
+ShapeOpt: Current value of objective =   5.43993E-04 
+ShapeOpt: Absolut change of objective =  -9.30019E+01  [%] 
+ShapeOpt: Relative change of objective =  -9.65136E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.265 s 
+ShapeOpt: Time needed for total optimization so far =  1377.132 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:57:28 2026 : Starting optimization iteration  43 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  43 
+::[KSM Simulation]:: : TIME:  43.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.41 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.78 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.0018814 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.477345 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484865 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.0066848875439095e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.08759438831992772 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.30603 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00253425 s.
+ 
+ShapeOpt: Current value of objective =   5.36996E-04 
+ShapeOpt: Absolut change of objective =  -9.30920E+01  [%] 
+ShapeOpt: Relative change of objective =  -9.00080E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.592 s 
+ShapeOpt: Time needed for total optimization so far =  1409.723 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:58:01 2026 : Starting optimization iteration  44 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  44 
+::[KSM Simulation]:: : TIME:  44.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.33 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.74 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00183576 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.482233 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.486169 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.0003715989002693e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.48494 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00307402 s.
+ 
+ShapeOpt: Current value of objective =   5.29619E-04 
+ShapeOpt: Absolut change of objective =  -9.31869E+01  [%] 
+ShapeOpt: Relative change of objective =  -9.49085E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.744 s 
+ShapeOpt: Time needed for total optimization so far =  1442.467 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:58:34 2026 : Starting optimization iteration  45 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  45 
+::[KSM Simulation]:: : TIME:  45.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.34 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.91 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00220016 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.480756 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.50582 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.909512161324363e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.34237 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00254629 s.
+ 
+ShapeOpt: Current value of objective =   5.23563E-04 
+ShapeOpt: Absolut change of objective =  -9.32648E+01  [%] 
+ShapeOpt: Relative change of objective =  -7.78968E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.917 s 
+ShapeOpt: Time needed for total optimization so far =  1475.384 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:59:07 2026 : Starting optimization iteration  46 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  46 
+::[KSM Simulation]:: : TIME:  46.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.31 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.67 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00270453 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.497198 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.50261 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.786993200581004e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.0991415253752107 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.43151 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00282162 s.
+ 
+ShapeOpt: Current value of objective =   5.20247E-04 
+ShapeOpt: Absolut change of objective =  -9.33074E+01  [%] 
+ShapeOpt: Relative change of objective =  -4.26658E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.726 s 
+ShapeOpt: Time needed for total optimization so far =  1508.11 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 11:59:39 2026 : Starting optimization iteration  47 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  47 
+::[KSM Simulation]:: : TIME:  47.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.37 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.68 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00264909 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.500812 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.487476 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.697885533759387e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.26987 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00260699 s.
+ 
+ShapeOpt: Current value of objective =   5.18342E-04 
+ShapeOpt: Absolut change of objective =  -9.33319E+01  [%] 
+ShapeOpt: Relative change of objective =  -2.45033E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.496 s 
+ShapeOpt: Time needed for total optimization so far =  1540.607 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:00:12 2026 : Starting optimization iteration  48 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  48 
+::[KSM Simulation]:: : TIME:  48.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.37 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.72 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00286208 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.513888 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.500898 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.613299472701056e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.29754 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00251915 s.
+ 
+ShapeOpt: Current value of objective =   5.16919E-04 
+ShapeOpt: Absolut change of objective =  -9.33502E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.83075E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.667 s 
+ShapeOpt: Time needed for total optimization so far =  1573.274 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:00:45 2026 : Starting optimization iteration  49 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  49 
+::[KSM Simulation]:: : TIME:  49.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.35 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.67 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.0017853 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.509026 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.525795 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.51439099927826e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.07105534046582751 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.4015 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00292295 s.
+ 
+ShapeOpt: Current value of objective =   5.16001E-04 
+ShapeOpt: Absolut change of objective =  -9.33620E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.18019E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.716 s 
+ShapeOpt: Time needed for total optimization so far =  1605.99 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:01:17 2026 : Starting optimization iteration  50 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  50 
+::[KSM Simulation]:: : TIME:  50.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.77 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.49 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00182003 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.491269 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.488228 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.39063266599237e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.33108 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00250825 s.
+ 
+ShapeOpt: Current value of objective =   5.15266E-04 
+ShapeOpt: Absolut change of objective =  -9.33715E+01  [%] 
+ShapeOpt: Relative change of objective =  -9.46553E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.79 s 
+ShapeOpt: Time needed for total optimization so far =  1638.781 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:01:50 2026 : Starting optimization iteration  51 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  51 
+::[KSM Simulation]:: : TIME:  51.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.57 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.09 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.35 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00191466 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.474493 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.48408 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.190163445748174e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.5644 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00307421 s.
+ 
+ShapeOpt: Current value of objective =   5.14173E-04 
+ShapeOpt: Absolut change of objective =  -9.33856E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.40531E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.762 s 
+ShapeOpt: Time needed for total optimization so far =  1671.543 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:02:23 2026 : Starting optimization iteration  52 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  52 
+::[KSM Simulation]:: : TIME:  52.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.61 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.49 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00183026 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.491144 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.492664 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 8.966085577870812e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.069456975576341 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.2641 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00256095 s.
+ 
+ShapeOpt: Current value of objective =   5.13879E-04 
+ShapeOpt: Absolut change of objective =  -9.33893E+01  [%] 
+ShapeOpt: Relative change of objective =  -3.78246E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.648 s 
+ShapeOpt: Time needed for total optimization so far =  1704.191 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:02:56 2026 : Starting optimization iteration  53 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  53 
+::[KSM Simulation]:: : TIME:  53.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.35 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.27 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00204042 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.475462 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484411 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 8.888041058581871e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.08962105003535048 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.26461 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00256052 s.
+ 
+ShapeOpt: Current value of objective =   5.14394E-04 
+ShapeOpt: Absolut change of objective =  -9.33827E+01  [%] 
+ShapeOpt: Relative change of objective =   6.62426E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.046 s 
+ShapeOpt: Time needed for total optimization so far =  1736.237 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:03:28 2026 : Starting optimization iteration  54 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  54 
+::[KSM Simulation]:: : TIME:  54.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.69 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.39 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00185139 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.478851 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.483199 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 8.582736846228615e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.38386 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00259319 s.
+ 
+ShapeOpt: Current value of objective =   5.13452E-04 
+ShapeOpt: Absolut change of objective =  -9.33948E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.21234E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.601 s 
+ShapeOpt: Time needed for total optimization so far =  1768.838 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:04:00 2026 : Starting optimization iteration  55 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  55 
+::[KSM Simulation]:: : TIME:  55.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.69 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.4 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00175494 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.479038 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.492976 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 8.305869760176639e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.28645 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00291069 s.
+ 
+ShapeOpt: Current value of objective =   5.12567E-04 
+ShapeOpt: Absolut change of objective =  -9.34062E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.13751E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.553 s 
+ShapeOpt: Time needed for total optimization so far =  1801.391 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:04:33 2026 : Starting optimization iteration  56 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  56 
+::[KSM Simulation]:: : TIME:  56.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.68 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.46 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00203162 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.477429 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.48488 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.930708862038672e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.37047 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00264553 s.
+ 
+ShapeOpt: Current value of objective =   5.09666E-04 
+ShapeOpt: Absolut change of objective =  -9.34435E+01  [%] 
+ShapeOpt: Relative change of objective =  -3.73248E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.683 s 
+ShapeOpt: Time needed for total optimization so far =  1834.074 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:05:05 2026 : Starting optimization iteration  57 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  57 
+::[KSM Simulation]:: : TIME:  57.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.71 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.31 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00184606 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.47907 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.489223 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 8.287320459292977e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.27675 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00255099 s.
+ 
+ShapeOpt: Current value of objective =   5.12112E-04 
+ShapeOpt: Absolut change of objective =  -9.34121E+01  [%] 
+ShapeOpt: Relative change of objective =   3.14614E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.393 s 
+ShapeOpt: Time needed for total optimization so far =  1866.467 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:05:38 2026 : Starting optimization iteration  58 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  58 
+::[KSM Simulation]:: : TIME:  58.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.83 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.43 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.0018943 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.475816 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.482755 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.588291565228411e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.20291 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00260131 s.
+ 
+ShapeOpt: Current value of objective =   5.06050E-04 
+ShapeOpt: Absolut change of objective =  -9.34901E+01  [%] 
+ShapeOpt: Relative change of objective =  -7.79801E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.626 s 
+ShapeOpt: Time needed for total optimization so far =  1899.093 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:06:10 2026 : Starting optimization iteration  59 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  59 
+::[KSM Simulation]:: : TIME:  59.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.74 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.97 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00180491 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.477534 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.482853 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.855788616811191e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.27819 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00288622 s.
+ 
+ShapeOpt: Current value of objective =   5.08327E-04 
+ShapeOpt: Absolut change of objective =  -9.34608E+01  [%] 
+ShapeOpt: Relative change of objective =   2.92866E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.135 s 
+ShapeOpt: Time needed for total optimization so far =  1932.228 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:06:44 2026 : Starting optimization iteration  60 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  60 
+::[KSM Simulation]:: : TIME:  60.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.37 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.1 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.55 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00182242 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.476212 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.483498 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.902783756201918e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.28292 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00262887 s.
+ 
+ShapeOpt: Current value of objective =   5.08221E-04 
+ShapeOpt: Absolut change of objective =  -9.34621E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.36303E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.429 s 
+ShapeOpt: Time needed for total optimization so far =  1964.657 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:07:16 2026 : Starting optimization iteration  61 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  61 
+::[KSM Simulation]:: : TIME:  61.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.46 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.29 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00179276 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.484077 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.532697 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.858434551183597e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.21574 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00252315 s.
+ 
+ShapeOpt: Current value of objective =   5.07027E-04 
+ShapeOpt: Absolut change of objective =  -9.34775E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.53605E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.194 s 
+ShapeOpt: Time needed for total optimization so far =  1996.851 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:07:48 2026 : Starting optimization iteration  62 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  62 
+::[KSM Simulation]:: : TIME:  62.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 13.03 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.12 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.49 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00179319 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.476956 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484058 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.765514182953438e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.36131 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.0027074 s.
+ 
+ShapeOpt: Current value of objective =   5.05586E-04 
+ShapeOpt: Absolut change of objective =  -9.34960E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.85363E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.065 s 
+ShapeOpt: Time needed for total optimization so far =  2029.916 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:08:21 2026 : Starting optimization iteration  63 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  63 
+::[KSM Simulation]:: : TIME:  63.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.72 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.28 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00182923 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.485552 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.491614 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.662471202150776e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.20946 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00256449 s.
+ 
+ShapeOpt: Current value of objective =   5.04180E-04 
+ShapeOpt: Absolut change of objective =  -9.35141E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.80769E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.413 s 
+ShapeOpt: Time needed for total optimization so far =  2062.329 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:08:54 2026 : Starting optimization iteration  64 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  64 
+::[KSM Simulation]:: : TIME:  64.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.81 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.29 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00183711 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.479841 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.485294 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.584244445941919e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09818821116481058 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.29354 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00252153 s.
+ 
+ShapeOpt: Current value of objective =   5.02905E-04 
+ShapeOpt: Absolut change of objective =  -9.35305E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.64028E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.556 s 
+ShapeOpt: Time needed for total optimization so far =  2094.885 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:09:26 2026 : Starting optimization iteration  65 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  65 
+::[KSM Simulation]:: : TIME:  65.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.74 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.34 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00184957 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.477382 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484992 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.4937722733975e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09669197503511107 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.23188 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00253008 s.
+ 
+ShapeOpt: Current value of objective =   5.01839E-04 
+ShapeOpt: Absolut change of objective =  -9.35442E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.37129E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.486 s 
+ShapeOpt: Time needed for total optimization so far =  2127.371 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:09:59 2026 : Starting optimization iteration  66 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  66 
+::[KSM Simulation]:: : TIME:  66.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.89 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.22 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00200837 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.478447 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.482761 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.431646986895855e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09763255473037902 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.18491 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00247738 s.
+ 
+ShapeOpt: Current value of objective =   5.01321E-04 
+ShapeOpt: Absolut change of objective =  -9.35509E+01  [%] 
+ShapeOpt: Relative change of objective =  -6.66688E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.4 s 
+ShapeOpt: Time needed for total optimization so far =  2159.771 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:10:31 2026 : Starting optimization iteration  67 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  67 
+::[KSM Simulation]:: : TIME:  67.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.89 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.07 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.26 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00180375 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.489553 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.486198 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.39033873420927e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09635109270385755 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.23377 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00251363 s.
+ 
+ShapeOpt: Current value of objective =   5.01552E-04 
+ShapeOpt: Absolut change of objective =  -9.35479E+01  [%] 
+ShapeOpt: Relative change of objective =   2.96462E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.604 s 
+ShapeOpt: Time needed for total optimization so far =  2192.375 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:11:04 2026 : Starting optimization iteration  68 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  68 
+::[KSM Simulation]:: : TIME:  68.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.86 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.9 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00209759 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.475703 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484586 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.699153552665823e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09625607796120372 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.34663 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00294894 s.
+ 
+ShapeOpt: Current value of objective =   5.02363E-04 
+ShapeOpt: Absolut change of objective =  -9.35375E+01  [%] 
+ShapeOpt: Relative change of objective =   1.04436E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.294 s 
+ShapeOpt: Time needed for total optimization so far =  2225.669 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:11:37 2026 : Starting optimization iteration  69 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  69 
+::[KSM Simulation]:: : TIME:  69.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.73 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.53 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00185847 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.477981 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484487 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 7.89975366242835e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09702684654667848 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.36904 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00270888 s.
+ 
+ShapeOpt: Current value of objective =   5.03853E-04 
+ShapeOpt: Absolut change of objective =  -9.35183E+01  [%] 
+ShapeOpt: Relative change of objective =   1.91594E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.805 s 
+ShapeOpt: Time needed for total optimization so far =  2258.475 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:12:10 2026 : Starting optimization iteration  70 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  70 
+::[KSM Simulation]:: : TIME:  70.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.93 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.13 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.72 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00182744 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.476692 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.484459 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 8.584426556504307e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09784044193484775 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.22096 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00261798 s.
+ 
+ShapeOpt: Current value of objective =   5.06156E-04 
+ShapeOpt: Absolut change of objective =  -9.34887E+01  [%] 
+ShapeOpt: Relative change of objective =   2.96287E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.072 s 
+ShapeOpt: Time needed for total optimization so far =  2291.547 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:12:43 2026 : Starting optimization iteration  71 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  71 
+::[KSM Simulation]:: : TIME:  71.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.6 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.15 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.44 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00182574 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.478192 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.485666 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 8.720413960196254e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09588992143054498 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.40053 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.0027313 s.
+ 
+ShapeOpt: Current value of objective =   5.07692E-04 
+ShapeOpt: Absolut change of objective =  -9.34689E+01  [%] 
+ShapeOpt: Relative change of objective =   1.97646E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.72 s 
+ShapeOpt: Time needed for total optimization so far =  2324.267 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:13:16 2026 : Starting optimization iteration  72 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  72 
+::[KSM Simulation]:: : TIME:  72.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.65 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.2 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.42 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.0018596 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.476427 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.483928 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.077380340520761e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09422909136304747 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.25074 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00280089 s.
+ 
+ShapeOpt: Current value of objective =   5.07541E-04 
+ShapeOpt: Absolut change of objective =  -9.34709E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.94581E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.57 s 
+ShapeOpt: Time needed for total optimization so far =  2356.836 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:13:48 2026 : Starting optimization iteration  73 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  73 
+::[KSM Simulation]:: : TIME:  73.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.54 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.15 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.37 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00184451 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.491275 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.504567 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 8.899282969618942e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09936761741539779 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.28686 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00257711 s.
+ 
+ShapeOpt: Current value of objective =   5.06757E-04 
+ShapeOpt: Absolut change of objective =  -9.34810E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.00838E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.474 s 
+ShapeOpt: Time needed for total optimization so far =  2389.311 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:14:21 2026 : Starting optimization iteration  74 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  74 
+::[KSM Simulation]:: : TIME:  74.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.5 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.69 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00186736 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.477665 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.485695 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.195677309091306e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09456114030694796 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.27278 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00280672 s.
+ 
+ShapeOpt: Current value of objective =   5.06468E-04 
+ShapeOpt: Absolut change of objective =  -9.34847E+01  [%] 
+ShapeOpt: Relative change of objective =  -3.71864E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.625 s 
+ShapeOpt: Time needed for total optimization so far =  2421.935 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:14:53 2026 : Starting optimization iteration  75 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  75 
+::[KSM Simulation]:: : TIME:  75.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.49 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.84 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00184984 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.479753 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.491065 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 8.932541867663407e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09761258812377838 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.28288 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00257979 s.
+ 
+ShapeOpt: Current value of objective =   5.05386E-04 
+ShapeOpt: Absolut change of objective =  -9.34986E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.39158E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.815 s 
+ShapeOpt: Time needed for total optimization so far =  2454.751 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:15:26 2026 : Starting optimization iteration  76 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  76 
+::[KSM Simulation]:: : TIME:  76.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.41 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.71 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.0018025 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.477266 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.473784 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.190300694125757e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09123076541140451 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.20143 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00255971 s.
+ 
+ShapeOpt: Current value of objective =   5.05092E-04 
+ShapeOpt: Absolut change of objective =  -9.35024E+01  [%] 
+ShapeOpt: Relative change of objective =  -3.78220E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.403 s 
+ShapeOpt: Time needed for total optimization so far =  2487.154 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:15:58 2026 : Starting optimization iteration  77 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  77 
+::[KSM Simulation]:: : TIME:  77.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.54 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 14.05 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00266164 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.565095 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.534242 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 8.992687311948616e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09712224005801673 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.40969 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00253146 s.
+ 
+ShapeOpt: Current value of objective =   5.04153E-04 
+ShapeOpt: Absolut change of objective =  -9.35145E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.20868E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.408 s 
+ShapeOpt: Time needed for total optimization so far =  2520.562 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:16:32 2026 : Starting optimization iteration  78 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  78 
+::[KSM Simulation]:: : TIME:  78.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.6 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.34 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00262976 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.500024 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.511269 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.233993280870953e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09744028868801402 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.3369 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00250566 s.
+ 
+ShapeOpt: Current value of objective =   5.03885E-04 
+ShapeOpt: Absolut change of objective =  -9.35179E+01  [%] 
+ShapeOpt: Relative change of objective =  -3.44491E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.576 s 
+ShapeOpt: Time needed for total optimization so far =  2553.139 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:17:04 2026 : Starting optimization iteration  79 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  79 
+::[KSM Simulation]:: : TIME:  79.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.47 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.45 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00183607 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.483892 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.486468 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.003651994856788e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.0929179057412165 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.33566 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00261121 s.
+ 
+ShapeOpt: Current value of objective =   5.02819E-04 
+ShapeOpt: Absolut change of objective =  -9.35316E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.37116E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.432 s 
+ShapeOpt: Time needed for total optimization so far =  2585.571 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:17:37 2026 : Starting optimization iteration  80 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  80 
+::[KSM Simulation]:: : TIME:  80.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.5 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 14.11 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00185091 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.480138 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.477029 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.208154800742875e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09748986434246176 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.31954 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00272845 s.
+ 
+ShapeOpt: Current value of objective =   5.02596E-04 
+ShapeOpt: Absolut change of objective =  -9.35345E+01  [%] 
+ShapeOpt: Relative change of objective =  -2.86972E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.092 s 
+ShapeOpt: Time needed for total optimization so far =  2618.663 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:18:10 2026 : Starting optimization iteration  81 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  81 
+::[KSM Simulation]:: : TIME:  81.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.47 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.04 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.87 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00250171 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.504146 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.477991 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 8.997322487989949e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.37433 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00255347 s.
+ 
+ShapeOpt: Current value of objective =   5.01927E-04 
+ShapeOpt: Absolut change of objective =  -9.35431E+01  [%] 
+ShapeOpt: Relative change of objective =  -8.61070E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.96 s 
+ShapeOpt: Time needed for total optimization so far =  2651.623 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:18:43 2026 : Starting optimization iteration  82 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  82 
+::[KSM Simulation]:: : TIME:  82.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.52 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.03 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.8 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00179411 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.47783 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.477112 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.174976646097216e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.0947644054565685 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.30318 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00264991 s.
+ 
+ShapeOpt: Current value of objective =   5.01836E-04 
+ShapeOpt: Absolut change of objective =  -9.35443E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.16962E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.777 s 
+ShapeOpt: Time needed for total optimization so far =  2684.401 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:19:16 2026 : Starting optimization iteration  83 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  83 
+::[KSM Simulation]:: : TIME:  83.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.33 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.06 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.81 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00181063 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.477287 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.477586 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 9.440263915718179e-07 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.095616145642063 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.3455 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00244103 s.
+ 
+ShapeOpt: Current value of objective =   5.03505E-04 
+ShapeOpt: Absolut change of objective =  -9.35228E+01  [%] 
+ShapeOpt: Relative change of objective =   2.14700E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.594 s 
+ShapeOpt: Time needed for total optimization so far =  2716.994 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:19:48 2026 : Starting optimization iteration  84 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  84 
+::[KSM Simulation]:: : TIME:  84.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.48 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.13 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.32 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00174874 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.476125 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.474714 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.0010592065384356e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09390580463357823 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.25369 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00244086 s.
+ 
+ShapeOpt: Current value of objective =   5.05577E-04 
+ShapeOpt: Absolut change of objective =  -9.34961E+01  [%] 
+ShapeOpt: Relative change of objective =   2.66541E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.312 s 
+ShapeOpt: Time needed for total optimization so far =  2749.306 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 12:20:21 2026 : Starting optimization iteration  85 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  85 
+::[KSM Simulation]:: : TIME:  85.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.67 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.17 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.53 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00181944 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.480028 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.476364 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.0271970123631932e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09854176659353531 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.31938 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00284138 s.
+ 
+ShapeOpt: Current value of objective =   5.08302E-04 
+ShapeOpt: Absolut change of objective =  -9.34611E+01  [%] 
+ShapeOpt: Relative change of objective =   3.50605E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.737 s 
+ShapeOpt: Time needed for total optimization so far =  11709.435 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:49:41 2026 : Starting optimization iteration  86 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.01 s 
+::[KSM Simulation]:: : STEP:  86 
+::[KSM Simulation]:: : TIME:  86.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 17.33 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.33 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 16.2 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.0023647 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.495298 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.499697 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.0738503846014989e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09666001203079755 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.31067 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00312663 s.
+ 
+ShapeOpt: Current value of objective =   5.11540E-04 
+ShapeOpt: Absolut change of objective =  -9.34194E+01  [%] 
+ShapeOpt: Relative change of objective =   4.16484E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  40.513 s 
+ShapeOpt: Time needed for total optimization so far =  11749.949 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:50:21 2026 : Starting optimization iteration  87 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  87 
+::[KSM Simulation]:: : TIME:  87.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 13.19 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.05 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.63 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00184595 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.486532 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.494869 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.1232432721078639e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09658098068800691 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.39395 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00281335 s.
+ 
+ShapeOpt: Current value of objective =   5.15212E-04 
+ShapeOpt: Absolut change of objective =  -9.33722E+01  [%] 
+ShapeOpt: Relative change of objective =   4.72464E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.468 s 
+ShapeOpt: Time needed for total optimization so far =  11783.417 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:50:55 2026 : Starting optimization iteration  88 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  88 
+::[KSM Simulation]:: : TIME:  88.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 13.21 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.05 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.53 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.002949 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.498998 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.491059 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.1720691965063165e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09528933265337236 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.57959 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00277778 s.
+ 
+ShapeOpt: Current value of objective =   5.19115E-04 
+ShapeOpt: Absolut change of objective =  -9.33220E+01  [%] 
+ShapeOpt: Relative change of objective =   5.02021E-02  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.578 s 
+ShapeOpt: Time needed for total optimization so far =  11816.995 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:51:28 2026 : Starting optimization iteration  89 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  89 
+::[KSM Simulation]:: : TIME:  89.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.69 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.07 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.78 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00273505 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.510527 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.507676 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.1679435016365084e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09375998826551513 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.36544 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00301216 s.
+ 
+ShapeOpt: Current value of objective =   5.19262E-04 
+ShapeOpt: Absolut change of objective =  -9.33201E+01  [%] 
+ShapeOpt: Relative change of objective =   1.88837E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.182 s 
+ShapeOpt: Time needed for total optimization so far =  11850.178 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:52:02 2026 : Starting optimization iteration  90 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  90 
+::[KSM Simulation]:: : TIME:  90.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.65 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.05 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 14.31 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00184422 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.484952 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.493394 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.1684218360455377e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.30396 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00262288 s.
+ 
+ShapeOpt: Current value of objective =   5.19518E-04 
+ShapeOpt: Absolut change of objective =  -9.33168E+01  [%] 
+ShapeOpt: Relative change of objective =   3.29259E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.483 s 
+ShapeOpt: Time needed for total optimization so far =  11883.661 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:52:35 2026 : Starting optimization iteration  91 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  91 
+::[KSM Simulation]:: : TIME:  91.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.56 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.05 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 15.01 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00185621 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.484884 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.490153 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.1829492676818217e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09765008649736928 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.54758 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00278123 s.
+ 
+ShapeOpt: Current value of objective =   5.20160E-04 
+ShapeOpt: Absolut change of objective =  -9.33085E+01  [%] 
+ShapeOpt: Relative change of objective =   8.26392E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  34.334 s 
+ShapeOpt: Time needed for total optimization so far =  11917.995 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:53:09 2026 : Starting optimization iteration  92 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  92 
+::[KSM Simulation]:: : TIME:  92.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.72 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.05 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.6 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00266468 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.517842 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.532004 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.1876883866327924e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09693581585305078 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.43769 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00260003 s.
+ 
+ShapeOpt: Current value of objective =   5.20653E-04 
+ShapeOpt: Absolut change of objective =  -9.33022E+01  [%] 
+ShapeOpt: Relative change of objective =   6.34627E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.169 s 
+ShapeOpt: Time needed for total optimization so far =  11951.164 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:53:42 2026 : Starting optimization iteration  93 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  93 
+::[KSM Simulation]:: : TIME:  93.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.54 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.05 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.67 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00184356 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.491867 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.512674 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.1929104815815494e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09488778753176419 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.43614 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00271561 s.
+ 
+ShapeOpt: Current value of objective =   5.21100E-04 
+ShapeOpt: Absolut change of objective =  -9.32965E+01  [%] 
+ShapeOpt: Relative change of objective =   5.74157E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.913 s 
+ShapeOpt: Time needed for total optimization so far =  11984.076 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:54:15 2026 : Starting optimization iteration  94 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  94 
+::[KSM Simulation]:: : TIME:  94.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.57 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.07 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 14.03 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00196094 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.496388 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.495412 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.1977492423489245e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09251366928649574 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.35407 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00271318 s.
+ 
+ShapeOpt: Current value of objective =   5.21529E-04 
+ShapeOpt: Absolut change of objective =  -9.32909E+01  [%] 
+ShapeOpt: Relative change of objective =   5.51991E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.235 s 
+ShapeOpt: Time needed for total optimization so far =  12017.312 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:54:49 2026 : Starting optimization iteration  95 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  95 
+::[KSM Simulation]:: : TIME:  95.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.77 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.11 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.81 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00181433 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.483563 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.489364 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.2027312098912446e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09824715298591025 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.31625 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00278265 s.
+ 
+ShapeOpt: Current value of objective =   5.21959E-04 
+ShapeOpt: Absolut change of objective =  -9.32854E+01  [%] 
+ShapeOpt: Relative change of objective =   5.53769E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.176 s 
+ShapeOpt: Time needed for total optimization so far =  12050.488 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:55:22 2026 : Starting optimization iteration  96 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  96 
+::[KSM Simulation]:: : TIME:  96.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.95 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.05 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.5 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00227945 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.482879 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.488224 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.2076019859198934e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.29903 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00274486 s.
+ 
+ShapeOpt: Current value of objective =   5.22411E-04 
+ShapeOpt: Absolut change of objective =  -9.32796E+01  [%] 
+ShapeOpt: Relative change of objective =   5.81026E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.881 s 
+ShapeOpt: Time needed for total optimization so far =  12083.37 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:55:55 2026 : Starting optimization iteration  97 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  97 
+::[KSM Simulation]:: : TIME:  97.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 13.33 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.1 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.54 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00193085 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.483739 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.494455 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.2105674861940859e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09851296392280329 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.60733 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00276589 s.
+ 
+ShapeOpt: Current value of objective =   5.22846E-04 
+ShapeOpt: Absolut change of objective =  -9.32740E+01  [%] 
+ShapeOpt: Relative change of objective =   5.59319E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.762 s 
+ShapeOpt: Time needed for total optimization so far =  12117.132 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:56:28 2026 : Starting optimization iteration  98 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  98 
+::[KSM Simulation]:: : TIME:  98.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.81 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.05 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.53 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00216027 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.490786 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.497297 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.2158827992244271e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09171933746197414 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.378 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00266214 s.
+ 
+ShapeOpt: Current value of objective =   5.23120E-04 
+ShapeOpt: Absolut change of objective =  -9.32705E+01  [%] 
+ShapeOpt: Relative change of objective =   3.52978E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  32.952 s 
+ShapeOpt: Time needed for total optimization so far =  12150.084 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:57:01 2026 : Starting optimization iteration  99 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  99 
+::[KSM Simulation]:: : TIME:  99.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.81 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.09 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 13.6 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00189672 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.48384 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.49188 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.21434108915438e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09235149845954593 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.34317 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00299591 s.
+ 
+ShapeOpt: Current value of objective =   5.23212E-04 
+ShapeOpt: Absolut change of objective =  -9.32693E+01  [%] 
+ShapeOpt: Relative change of objective =   1.17731E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  33.001 s 
+ShapeOpt: Time needed for total optimization so far =  12183.084 s 
+ 
+=============================================================================== 
+ShapeOpt:  Fri Jan 30 14:57:34 2026 : Starting optimization iteration  100 
+===============================================================================
+ 
+ 
+ShapeOpt: Starting to update the mesh 
+ShapeOpt: Time needed for updating the mesh =  0.0 s 
+::[KSM Simulation]:: : STEP:  100 
+::[KSM Simulation]:: : TIME:  100.0 
+StrainEnergyResponse: Starting primal analysis for response strain_energy 
+StrainEnergyResponse: Time needed for solving the primal analysis 12.62 s 
+StrainEnergyResponse: Time needed for calculating the response value 1.05 s 
+StrainEnergyResponse: Starting gradient calculation for response strain_energy 
+StrainEnergyResponse: Time needed for calculating gradients 14.28 s 
+
+ShapeOpt: VM :: Starting inverse mapping of DJDX_PROJECTED...
+ShapeOpt: Finished mapping in 0.00270898 s.
+
+ShapeOpt: MOC :: Starting inverse mapping of P...
+ShapeOpt: Finished mapping in 0.544258 s.
+
+ShapeOpt: Starting aggregation of DJDX_DXDS_DSDP...
+ShapeOpt: Finished aggregating in 0.554001 s.
+ShapeOpt: Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: 1.1793671136717913e-06 
+ShapeOpt: Max norm of KSO.P_UPDATE: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.1 
+Starting: __checkVariableBounds 
+ShapeOpt: Max norm of KSO.P_UPDATE_AGGREGATED: 0.09999999999999998 
+Finished: __checkVariableBounds 
+
+ShapeOpt: Starting mapping of P...
+ShapeOpt: Finished mapping in 3.83679 s.
+
+ShapeOpt: Starting mapping of S...
+ShapeOpt: Finished mapping in 0.00284837 s.
+ 
+ShapeOpt: Current value of objective =   5.23069E-04 
+ShapeOpt: Absolut change of objective =  -9.32711E+01  [%] 
+ShapeOpt: Relative change of objective =  -1.83518E-03  [%]
+ 
+ 
+ShapeOpt: Time needed for current optimization step =  34.384 s 
+ShapeOpt: Time needed for total optimization so far =  12217.468 s 
+::[KSM Simulation]:: : Analysis -END-  
+ 
+=============================================================================== 
+ShapeOpt: Finished optimization 
+===============================================================================
+ 
+Deregistering LinearSolversApplication
+Deregistering KratosMultiphysics
+Deregistering ShapeOptimizationApplication
+Deregistering StructuralMechanicsApplication

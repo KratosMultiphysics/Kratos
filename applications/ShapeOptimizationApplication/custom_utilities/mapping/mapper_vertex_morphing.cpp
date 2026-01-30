@@ -185,7 +185,7 @@ void MapperVertexMorphing::InverseMap(const Variable<double> &rDestinationVariab
 
     BuiltinTimer timer;
     KRATOS_INFO("") << std::endl;
-    KRATOS_INFO("ShapeOpt") << "Starting inverse mapping of " << rDestinationVariable.Name() << "..." << std::endl;
+    KRATOS_INFO("ShapeOpt") << "VM :: Starting inverse mapping of " << rDestinationVariable.Name() << "..." << std::endl;
 
     // Prepare vectors for mapping
     mValuesOrigin[0].clear();

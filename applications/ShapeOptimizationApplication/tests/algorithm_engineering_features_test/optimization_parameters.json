@@ -24,48 +24,58 @@
                 "primal_settings"        : "analysis_parameters.json",
                 "gradient_mode"          : "semi_analytic",
                 "step_size"              : 1e-7
-            },
-            "project_gradient_on_surface_normals" : false
+            }
         }],
         "constraints" : [],
         "design_variables" : {
-            "type"                           : "vertex_morphing",
-            "filter" : {
+            "type"                           : "morphological_operation",
+            "vertex_morphing_filter" : {
                 "filter_function_type"       : "linear",
-                "filter_radius"              : 0.2,
+                "filter_radius"              : 0.05,
+                "max_nodes_in_filter_radius" : 1000
+            },
+            "morphological_filter" : {
+                "structuring_element_radius" : 0.15,
+                "morphological_operator"     : "open_close",
                 "max_nodes_in_filter_radius" : 1000
             }
         },
         "optimization_algorithm" : {
-            "name"                          : "bead_optimization",
+            "name"                          : "engineering_features",
+            "structuring_element_radius"    : 0.15,
             "bead_height"                   : 0.05,
-            "bead_direction"                : [],
+            "bead_direction"                : [0.0, 0.0, 1.0],
             "bead_side"                     : "both",
-            "fix_boundaries"                : ["corner_points"],
-            "estimated_lagrange_multiplier" : 1.0,
-            "filter_penalty_term"           : false,
-            "max_outer_iterations"          : 2,
-            "max_inner_iterations"          : 3,
-            "min_inner_iterations"          : 1,
-            "inner_iteration_tolerance"     : 1e-3,
             "line_search" : {
-                "step_size"                  : 0.3
-            }
+                "step_size"                 : 0.1
+            },
+            "gradient_aggregation"          : false,
+            "update_aggregation"            : false
         },
         "output" : {
+            "output_directory"          : "Optimization_Results",
+            "optimization_log_filename" : "optimization_log",
             "design_output_mode"      : "write_design_surface",
-            "nodal_results"           : [ "NORMALIZED_SURFACE_NORMAL",
-                                          "DF1DX",
-                                          "DF1DALPHA",
-                                          "DF1DALPHA_MAPPED",
-                                          "DPDALPHA",
-                                          "ALPHA",
-                                          "ALPHA_MAPPED",
-                                          "CONTROL_POINT_CHANGE",
+            "nodal_results"           : [ "DJDX",
+                                          "DJDX_PROJECTED",
+                                          "DJDX_DXDS",
+                                          "DSDP",
+                                          "DJDX_DXDS_DSDP",
+                                          "DJDX_DXDS_DSDP_AGGREGATED",
+                                          "P",
+                                          "P_UPDATE",
+                                          "P_UPDATE_AGGREGATED",
+                                          "S",
+                                          "OPEN_EROSION",
+                                          "OPEN_DILATION",
+                                          "CLOSE_DILATION",
+                                          "CLOSE_EROSION",
+                                          "X",
+                                          "X_PROJECTED",
                                           "SHAPE_UPDATE",
                                           "SHAPE_CHANGE" ],
             "output_format" : {
-                "name" : "gid"
+                "name" : "vtk"
             }
         }
     }

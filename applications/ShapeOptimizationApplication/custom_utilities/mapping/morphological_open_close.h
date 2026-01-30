@@ -124,6 +124,9 @@ public:
     }
 
     // --------------------------------------------------------------------------
+    void AggregateField(const Variable<double> &rDestinationVariable, const Variable<double> &rOriginVariable);
+
+    // --------------------------------------------------------------------------
     // does nothing
     void Update() override
     {

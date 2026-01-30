@@ -20,6 +20,8 @@ from KratosMultiphysics.ShapeOptimizationApplication.loggers import data_logger_
 from KratosMultiphysics.ShapeOptimizationApplication.utilities.custom_timer import Timer
 from KratosMultiphysics.ShapeOptimizationApplication.utilities.custom_variable_utilities import WriteDictionaryDataOnNodalVariable
 
+from KratosMultiphysics import Logger
+
 # ==============================================================================
 class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
     # --------------------------------------------------------------------------
@@ -81,13 +83,16 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         self.bead_direction = self.algorithm_settings["bead_direction"].GetVector()
         self.bead_height = self.algorithm_settings["bead_height"].GetDouble()
 
+        # register or initialize variables
         self.optimization_model_part = model_part_controller.GetOptimizationModelPart()
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.DJDX)
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.DJDX_PROJECTED)
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.DJDX_DXDS)
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.DSDP)
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.DJDX_DXDS_DSDP)        
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.DJDX_DXDS_DSDP_AGGREGATED)        
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.P)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.P_UPDATE_AGGREGATED)
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.P_UPDATE)
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.S)
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.X)
@@ -96,6 +101,11 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.BEAD_DIRECTION)
 
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.SHAPE_UPDATE)
+
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.OPEN_EROSION)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.OPEN_DILATION)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.CLOSE_DILATION)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.CLOSE_EROSION)
 
     # --------------------------------------------------------------------------
     def CheckApplicability(self):
@@ -126,6 +136,9 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         self.model_part_controller.InitializeDamping()
         self.data_logger = data_logger_factory.CreateDataLogger(self.model_part_controller, self.communicator, self.optimization_settings)
         self.data_logger.InitializeDataLogging()
+
+        #logs everything
+        KM.Logger.AddOutput(KM.FileLoggerOutput("kratos_shape_opt.log"))
 
         self.optimization_utilities = KSO.OptimizationUtilities
 
@@ -204,33 +217,41 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         Make sure the update of the variables leads to values inside the variable bounds.
         If this is not the case, the variables updates are cut off.
         """
+        Logger.PrintInfo("Starting","__checkVariableBounds")
+        
         upper_bound = 1.0 #self.bead_height
         lower_bound = -1.0 #* self.bead_height
 
         max_norm_without_bounded_nodes = 0.0
         for node in self.design_surface.Nodes:
             p_variable = node.GetSolutionStepValue(KSO.P)
-            p_update = node.GetSolutionStepValue(KSO.P_UPDATE)
+            p_update = node.GetSolutionStepValue(KSO.P_UPDATE_AGGREGATED)
             if ( abs(p_variable) == 1.0 ):
                 continue
             else:
                 max_norm_without_bounded_nodes = max( max_norm_without_bounded_nodes, abs(p_update) )
         
-        max_norm_p_update = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.P_UPDATE)
+        max_norm_p_update = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.P_UPDATE_AGGREGATED)
 
         if max_norm_without_bounded_nodes != 0.0:
             for node in self.design_surface.Nodes:
-                p_update = node.GetSolutionStepValue(KSO.P_UPDATE)
+                p_update = node.GetSolutionStepValue(KSO.P_UPDATE_AGGREGATED)
                 p_update *= max_norm_p_update / max_norm_without_bounded_nodes
-                node.SetSolutionStepValue(KSO.P_UPDATE, p_update)
+                node.SetSolutionStepValue(KSO.P_UPDATE_AGGREGATED, p_update)
         
         for node in self.design_surface.Nodes:
             p_variable = node.GetSolutionStepValue(KSO.P)
-            p_update = node.GetSolutionStepValue(KSO.P_UPDATE)
+            p_update = node.GetSolutionStepValue(KSO.P_UPDATE_AGGREGATED)
             new_p = p_variable + p_update
             new_p = max(lower_bound, min(upper_bound, new_p))
             p_update = new_p - p_variable
-            node.SetSolutionStepValue(KSO.P_UPDATE, p_update)
+            node.SetSolutionStepValue(KSO.P_UPDATE_AGGREGATED, p_update)
+
+        max_grad_norm = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.P_UPDATE_AGGREGATED)
+        # print("Max norm of KSO.P_UPDATE_AGGREGATED:", max_grad_norm)
+        KM.Logger.PrintInfo("ShapeOpt", "Max norm of KSO.P_UPDATE_AGGREGATED: {}".format(max_grad_norm))
+        
+        Logger.PrintInfo("Finished","__checkVariableBounds")
 
     # --------------------------------------------------------------------------
     def __computeShapeUpdate(self):
@@ -251,25 +272,47 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
             node.SetSolutionStepValue(KSO.DJDX_DXDS_DSDP, dJdX_dXdS * dSdP)
 
         # TODO perform gradient aggregation
+        self.mapper_mo.AggregateField(KSO.DJDX_DXDS_DSDP, KSO.DJDX_DXDS_DSDP_AGGREGATED)
 
         # TODO apply adam momentum
 
+        max_grad_norm = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.DJDX_DXDS_DSDP_AGGREGATED)
+        # print("Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED:", max_grad_norm)
+        KM.Logger.PrintInfo("ShapeOpt", "Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: {}".format(max_grad_norm))
         for node in self.design_surface.Nodes:
             # search direction is negative gradient
-            max_grad_norm = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.DJDX_DXDS_DSDP)
-            p_update = - node.GetSolutionStepValue(KSO.DJDX_DXDS_DSDP) / max_grad_norm * self.step_size
+            p_update = - node.GetSolutionStepValue(KSO.DJDX_DXDS_DSDP_AGGREGATED) / max_grad_norm * self.step_size
             node.SetSolutionStepValue(KSO.P_UPDATE, p_update)
+            node.SetSolutionStepValue(KSO.P_UPDATE_AGGREGATED, p_update)
+        
+        max_grad_norm = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.P_UPDATE)
+        # print("Max norm of KSO.P_UPDATE:", max_grad_norm)
+        KM.Logger.PrintInfo("ShapeOpt", "Max norm of KSO.P_UPDATE: {}".format(max_grad_norm))
 
-            # TODO perform update aggregation
+        # TODO perform update aggregation
+        # self.mapper_mo.AggregateField(KSO.P_UPDATE, KSO.P_UPDATE_AGGREGATED)
+        # KM.VariableUtils.CopyVariable(KSO.P_UPDATE, KSO.P_UPDATE_AGGREGATED, self.design_surface.Nodes)
+        
+
+        max_grad_norm = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.P_UPDATE_AGGREGATED)
+        # print("Max norm of KSO.P_UPDATE_AGGREGATED:", max_grad_norm)
+        KM.Logger.PrintInfo("ShapeOpt", "Max norm of KSO.P_UPDATE_AGGREGATED: {}".format(max_grad_norm))
+        for node in self.design_surface.Nodes:
+            p_update = node.GetSolutionStepValue(KSO.P_UPDATE_AGGREGATED) / max_grad_norm * self.step_size
+            node.SetSolutionStepValue(KSO.P_UPDATE_AGGREGATED, p_update)
+
+        max_grad_norm = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.P_UPDATE_AGGREGATED)
+        # print("Max norm of KSO.P_UPDATE_AGGREGATED:", max_grad_norm)
+        KM.Logger.PrintInfo("ShapeOpt", "Max norm of KSO.P_UPDATE_AGGREGATED: {}".format(max_grad_norm))
             
         self.__checkVariableBounds()
         
         for node in self.design_surface.Nodes:
             # apply update to compute SHAPE_UPDATE
-            p_update = node.GetSolutionStepValue(KSO.P_UPDATE)
+            p_update = node.GetSolutionStepValue(KSO.P_UPDATE_AGGREGATED)
             p_variable = node.GetSolutionStepValue(KSO.P)
             node.SetSolutionStepValue(KSO.P, p_variable + p_update)
-        
+
         # get vertex morphing variables KSO.S
         self.mapper_mo.Map(KSO.P, KSO.S)
 
@@ -286,12 +329,15 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
             node.SetSolutionStepValue(KSO.SHAPE_CHANGE, new_configuration)
             
             # determine shape change / update
-            # shape_update = node.GetSolutionStepValue(KSO.SHAPE_UPDATE)
             shape_update = new_configuration - shape_change_previous
-            # shape_update[0] -= node.X
-            # shape_update[1] -= node.Y
-            # shape_update[2] -= node.Z
             node.SetSolutionStepValue(KSO.SHAPE_UPDATE, shape_update)
+
+
+            # undo update of design variables, it's done in the beginning of next iteration
+            # p_update = node.GetSolutionStepValue(KSO.P_UPDATE)
+            # p_new = node.GetSolutionStepValue(KSO.P)
+            # node.SetSolutionStepValue(KSO.P, p_new - p_update)
+
 
             # import pdb
             # pdb.set_trace()

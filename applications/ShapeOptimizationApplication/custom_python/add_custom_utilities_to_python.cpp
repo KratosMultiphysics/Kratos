@@ -90,6 +90,14 @@ inline void AssembleMatrixForVariableList(
     return OptimizationUtilities::AssembleMatrix(rModelPart, rMatrix, variables_vector);
 }
 
+template<typename TMapper>
+inline void AggregateField(TMapper& mapper,
+                       const Variable< double >& origin_variable,
+                       const Variable< double >& destination_variable)
+{
+    mapper.AggregateField(origin_variable, destination_variable);
+}
+
 
 // ==============================================================================
 void  AddCustomUtilitiesToPython(pybind11::module& m)
@@ -176,6 +184,7 @@ void  AddCustomUtilitiesToPython(pybind11::module& m)
         .def("Initialize", &MorphologicalOpenClose::Initialize)
         .def("Map", MapScalar<MorphologicalOpenClose>)
         .def("InverseMap", InverseMapScalar<MorphologicalOpenClose>)
+        .def("AggregateField", AggregateField<MorphologicalOpenClose>)
         ;
 
     // ================================================================
