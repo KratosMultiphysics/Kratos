@@ -22,6 +22,9 @@ from KratosMultiphysics.ShapeOptimizationApplication.utilities.custom_variable_u
 
 from KratosMultiphysics import Logger
 
+# external imports
+import numpy as np
+
 # ==============================================================================
 class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
     # --------------------------------------------------------------------------
@@ -41,11 +44,11 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
             "line_search" : {
                 "line_search_type"           : "manual_stepping",
                 "normalize_search_direction" : true,
-                "step_size"                  : 0.1,
-                "momentum"                   : false,
-                "beta_1"                     : 0.9,
-                "beta_2"                     : 0.9
-            }
+                "step_size"                  : 0.1
+            },
+            "momentum"                   : false,
+            "beta_1"                     : 0.9,
+            "beta_2"                     : 0.9
         }""")
         self.algorithm_settings =  optimization_settings["optimization_algorithm"]
         self.algorithm_settings.RecursivelyValidateAndAssignDefaults(default_algorithm_settings)
@@ -63,7 +66,7 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         # self.model_part_controller_vm = model_part_controller
         # self.model_part_controller_mo = copy.copy(model_part_controller)
 
-        # self.initial_surface = None
+        self.initial_surface = None
         self.design_surface = None
         self.mapper_vm = None
         self.mapper_mo = None
@@ -82,6 +85,10 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         self.step_size = self.algorithm_settings["line_search"]["step_size"].GetDouble()
         self.bead_direction = self.algorithm_settings["bead_direction"].GetVector()
         self.bead_height = self.algorithm_settings["bead_height"].GetDouble()
+        self.beta_1 = self.algorithm_settings["beta_1"].GetDouble()
+        self.beta_2 = self.algorithm_settings["beta_2"].GetDouble()
+        self.gradient_aggregation = self.algorithm_settings["gradient_aggregation"].GetBool()
+        self.update_aggregation = self.algorithm_settings["update_aggregation"].GetBool()
 
         # register or initialize variables
         self.optimization_model_part = model_part_controller.GetOptimizationModelPart()
@@ -91,6 +98,7 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.DSDP)
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.DJDX_DXDS_DSDP)        
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.DJDX_DXDS_DSDP_AGGREGATED)        
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.SEARCH_DIRECTION_P)
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.P)
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.P_UPDATE_AGGREGATED)
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.P_UPDATE)
@@ -106,6 +114,9 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.OPEN_DILATION)
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.CLOSE_DILATION)
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.CLOSE_EROSION)
+
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.FIRST_MOMENT_ESTIMATE)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.SECOND_MOMENT_ESTIMATE)
 
     # --------------------------------------------------------------------------
     def CheckApplicability(self):
@@ -123,11 +134,9 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         self.analyzer.InitializeBeforeOptimizationLoop()
 
         self.design_surface = self.model_part_controller.GetDesignSurface()
+        self.initial_surface = self.model_part_controller.initial_design
         
-        # no need since we don't update mapper
-        # self.initial_surface = self.__saveInitialSurface()
-
-        self.mapper_vm = mapper_factory.CreateMapper(self.design_surface, self.design_surface, self.mapper_settings_vm)
+        self.mapper_vm = mapper_factory.CreateMapper(self.initial_surface, self.design_surface, self.mapper_settings_vm)
         self.mapper_vm.Initialize()
 
         self.mapper_mo = KSO.MorphologicalOpenClose(self.design_surface, self.design_surface, self.mapper_settings_mo)
@@ -271,17 +280,48 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
             dSdP = node.GetSolutionStepValue(KSO.DSDP)
             node.SetSolutionStepValue(KSO.DJDX_DXDS_DSDP, dJdX_dXdS * dSdP)
 
-        # TODO perform gradient aggregation
-        self.mapper_mo.AggregateField(KSO.DJDX_DXDS_DSDP, KSO.DJDX_DXDS_DSDP_AGGREGATED)
+        # perform gradient aggregation
+        if self.gradient_aggregation:
+            self.mapper_mo.AggregateField(KSO.DJDX_DXDS_DSDP, KSO.DJDX_DXDS_DSDP_AGGREGATED)
+        else:
+            # copy data into aggregated variable
+            for node in self.design_surface.Nodes:
+                node.SetSolutionStepValue(KSO.DJDX_DXDS_DSDP_AGGREGATED, node.GetSolutionStepValue(KSO.DJDX_DXDS_DSDP))
 
         # TODO apply adam momentum
+        if self.optimization_iteration > 1:
+            KM.Logger.PrintInfo("ShapeOpt", "Applying Adam momentum with beta_1: {}, and beta_2: {} ".format(self.beta_1,self.beta_2))
+            for node in self.design_surface.Nodes:
+                gt = node.GetSolutionStepValue(KSO.DJDX_DXDS_DSDP_AGGREGATED)
+                previous_mt = node.GetSolutionStepValue(KSO.FIRST_MOMENT_ESTIMATE)
+                previous_vt = node.GetSolutionStepValue(KSO.SECOND_MOMENT_ESTIMATE)
 
-        max_grad_norm = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.DJDX_DXDS_DSDP_AGGREGATED)
+                new_mt = self.beta_1 * previous_mt + (1 - self.beta_1) * gt
+                new_vt = self.beta_2 * previous_vt + (1 - self.beta_2) * gt**2
+
+                node.SetSolutionStepValue(KSO.FIRST_MOMENT_ESTIMATE, new_mt)
+                node.SetSolutionStepValue(KSO.SECOND_MOMENT_ESTIMATE, new_vt)
+
+                # bias-corrected moments
+                mt_corr = new_mt / (1 - self.beta_1**self.optimization_iteration)
+                vt_corr = new_vt / (1 - self.beta_2**self.optimization_iteration)
+
+                node.SetSolutionStepValue(KSO.SEARCH_DIRECTION_P, - mt_corr/np.sqrt(vt_corr + 1e-8))
+        else:
+            for node in self.design_surface.Nodes:
+                gt = node.GetSolutionStepValue(KSO.DJDX_DXDS_DSDP_AGGREGATED)
+                
+                node.SetSolutionStepValue(KSO.FIRST_MOMENT_ESTIMATE, gt)
+                node.SetSolutionStepValue(KSO.SECOND_MOMENT_ESTIMATE, gt**2)
+
+                node.SetSolutionStepValue(KSO.SEARCH_DIRECTION_P, - gt)
+
+        max_grad_norm = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.SEARCH_DIRECTION_P)
         # print("Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED:", max_grad_norm)
-        KM.Logger.PrintInfo("ShapeOpt", "Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED: {}".format(max_grad_norm))
+        KM.Logger.PrintInfo("ShapeOpt", "Max norm of KSO.SEARCH_DIRECTION_P: {}".format(max_grad_norm))
         for node in self.design_surface.Nodes:
             # search direction is negative gradient
-            p_update = - node.GetSolutionStepValue(KSO.DJDX_DXDS_DSDP_AGGREGATED) / max_grad_norm * self.step_size
+            p_update = node.GetSolutionStepValue(KSO.SEARCH_DIRECTION_P) / max_grad_norm * self.step_size
             node.SetSolutionStepValue(KSO.P_UPDATE, p_update)
             node.SetSolutionStepValue(KSO.P_UPDATE_AGGREGATED, p_update)
         
@@ -290,7 +330,14 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         KM.Logger.PrintInfo("ShapeOpt", "Max norm of KSO.P_UPDATE: {}".format(max_grad_norm))
 
         # TODO perform update aggregation
-        # self.mapper_mo.AggregateField(KSO.P_UPDATE, KSO.P_UPDATE_AGGREGATED)
+        if self.update_aggregation:
+            self.mapper_mo.AggregateField(KSO.P_UPDATE, KSO.P_UPDATE_AGGREGATED)
+        else:
+            # copy data into aggregated variable
+            for node in self.design_surface.Nodes:
+                node.SetSolutionStepValue(KSO.P_UPDATE_AGGREGATED, node.GetSolutionStepValue(KSO.P_UPDATE))
+
+
         # KM.VariableUtils.CopyVariable(KSO.P_UPDATE, KSO.P_UPDATE_AGGREGATED, self.design_surface.Nodes)
         
 

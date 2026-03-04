@@ -161,10 +161,6 @@ void MorphologicalOpenClose::Map( const Variable<double> &rOriginVariable, const
         // save minimum value in neighbourhood of node_i
         temp_erosion_variable_data_close[node_i.GetId()] = temp_min_value;
         node_i.FastGetSolutionStepValue(CLOSE_EROSION) = temp_min_value;
-
-        // node_i.FastGetSolutionStepValue(rOriginVariable) = temp_min_value;
-        node_i.FastGetSolutionStepValue(rDestinationVariable) = temp_min_value;
-
     }
 
     // Assign results to nodal variable
