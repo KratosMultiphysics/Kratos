@@ -74,7 +74,7 @@ for i, row in enumerate(rows):
 #         'size': 12,
 #         }
 
-max_iter = 200
+max_iter = 300
 # plt.plot(iterations[:max_iter], total_objective[:max_iter])
 axs_obj.plot(total_objective[:max_iter], linewidth=1.0, color="black")
 axs_obj.set_ylim(-105,5)
@@ -85,5 +85,5 @@ axs_obj.set_ylim(-105,5)
 
 # plt.show()
 fig.tight_layout()
-plt.savefig("shapeOptPlateTest.pdf", format='pdf')
+plt.savefig("shapeOptPlateTestAdam04-02-2026.pdf", format='pdf')
 plt.close(fig)

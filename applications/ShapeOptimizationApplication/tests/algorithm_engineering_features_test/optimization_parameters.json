@@ -46,10 +46,15 @@
             "bead_height"                   : 0.05,
             "bead_direction"                : [0.0, 0.0, 1.0],
             "bead_side"                     : "both",
+            "max_iterations"                : 300,
+            "relative_tolerance" : 1e-6,
+            "gradient_tolerance" : 1e-6,
             "line_search" : {
                 "step_size"                 : 0.1
             },
-            "gradient_aggregation"          : false,
+            "beta_1"                        : 0.9,
+            "beta_2"                        : 0.9,
+            "gradient_aggregation"          : true,
             "update_aggregation"            : false
         },
         "output" : {
@@ -62,6 +67,7 @@
                                           "DSDP",
                                           "DJDX_DXDS_DSDP",
                                           "DJDX_DXDS_DSDP_AGGREGATED",
+                                          "SEARCH_DIRECTION_P",
                                           "P",
                                           "P_UPDATE",
                                           "P_UPDATE_AGGREGATED",

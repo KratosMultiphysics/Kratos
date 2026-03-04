@@ -1,0 +1,88 @@
+{
+    "optimization_settings" : {
+        "model_settings" : {
+            "domain_size"           : 3,
+            "model_part_name"       : "plate",
+            "model_import_settings" : {
+                "input_type"     : "mdpa",
+                "input_filename" : "plate"
+            },
+            "design_surface_sub_model_part_name" : "design_surface",
+            "damping" : {
+                "apply_damping" : false
+            },
+            "mesh_motion" : {
+                "apply_mesh_solver" : false
+            }
+        },
+        "objectives" : [{
+            "identifier" : "strain_energy",
+            "type"       : "minimization",
+            "analyzer"   : "kratos",
+            "response_settings" :{
+                "response_type"          : "strain_energy",
+                "primal_settings"        : "analysis_parameters.json",
+                "gradient_mode"          : "semi_analytic",
+                "step_size"              : 1e-7
+            }
+        }],
+        "constraints" : [],
+        "design_variables" : {
+            "type"                           : "morphological_operation",
+            "vertex_morphing_filter" : {
+                "filter_function_type"       : "linear",
+                "filter_radius"              : 0.05,
+                "max_nodes_in_filter_radius" : 1000
+            },
+            "morphological_filter" : {
+                "structuring_element_radius" : 0.15,
+                "morphological_operator"     : "open_close",
+                "max_nodes_in_filter_radius" : 1000
+            }
+        },
+        "optimization_algorithm" : {
+            "name"                          : "engineering_features",
+            "structuring_element_radius"    : 0.15,
+            "bead_height"                   : 0.05,
+            "bead_direction"                : [0.0, 0.0, 1.0],
+            "bead_side"                     : "both",
+            "max_iterations"                : 300,
+            "relative_tolerance" : 1e-6,
+            "gradient_tolerance" : 1e-6,
+            "line_search" : {
+                "step_size"                 : 0.1
+            },
+            "beta_1"                        : 0.9,
+            "beta_2"                        : 0.9,
+            "gradient_aggregation"          : true,
+            "update_aggregation"            : true
+        },
+        "output" : {
+            "output_directory"          : "Optimization_Results",
+            "optimization_log_filename" : "optimization_log",
+            "design_output_mode"      : "write_design_surface",
+            "nodal_results"           : [ "DJDX",
+                                          "DJDX_PROJECTED",
+                                          "DJDX_DXDS",
+                                          "DSDP",
+                                          "DJDX_DXDS_DSDP",
+                                          "DJDX_DXDS_DSDP_AGGREGATED",
+                                          "SEARCH_DIRECTION_P",
+                                          "P",
+                                          "P_UPDATE",
+                                          "P_UPDATE_AGGREGATED",
+                                          "S",
+                                          "OPEN_EROSION",
+                                          "OPEN_DILATION",
+                                          "CLOSE_DILATION",
+                                          "CLOSE_EROSION",
+                                          "X",
+                                          "X_PROJECTED",
+                                          "SHAPE_UPDATE",
+                                          "SHAPE_CHANGE" ],
+            "output_format" : {
+                "name" : "vtk"
+            }
+        }
+    }
+}
