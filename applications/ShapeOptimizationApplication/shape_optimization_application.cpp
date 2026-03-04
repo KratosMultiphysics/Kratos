@@ -95,6 +95,9 @@ namespace Kratos
     KRATOS_CREATE_VARIABLE(double,DSDP);                    // morphological gradient g
     KRATOS_CREATE_VARIABLE(double,DJDX_DXDS_DSDP);          // multiplication of mapped gradients with g
     KRATOS_CREATE_VARIABLE(double,DJDX_DXDS_DSDP_AGGREGATED);          // multiplication of mapped gradients with g
+    KRATOS_CREATE_VARIABLE(double,FIRST_MOMENT_ESTIMATE);          // multiplication of mapped gradients with g
+    KRATOS_CREATE_VARIABLE(double,SECOND_MOMENT_ESTIMATE);          // multiplication of mapped gradients with g
+    KRATOS_CREATE_VARIABLE(double,SEARCH_DIRECTION_P);
     KRATOS_CREATE_VARIABLE(double,P);                       // design control variables morphological operator
     KRATOS_CREATE_VARIABLE(double,P_UPDATE_AGGREGATED);                       // design control variables morphological operator
     KRATOS_CREATE_VARIABLE(double,P_UPDATE);                // design control variables update
@@ -249,6 +252,9 @@ namespace Kratos
         KRATOS_REGISTER_VARIABLE(DSDP);
         KRATOS_REGISTER_VARIABLE(DJDX_DXDS_DSDP);
         KRATOS_REGISTER_VARIABLE(DJDX_DXDS_DSDP_AGGREGATED);
+        KRATOS_REGISTER_VARIABLE(FIRST_MOMENT_ESTIMATE);
+        KRATOS_REGISTER_VARIABLE(SECOND_MOMENT_ESTIMATE);
+        KRATOS_REGISTER_VARIABLE(SEARCH_DIRECTION_P);
         KRATOS_REGISTER_VARIABLE(P);
         KRATOS_REGISTER_VARIABLE(P_UPDATE_AGGREGATED);
         KRATOS_REGISTER_VARIABLE(P_UPDATE);
