@@ -72,6 +72,7 @@ class ModelPartController:
             self.mesh_controller = MeshControllerBasicUpdating(self.optimization_model_part)
 
         self.design_surface = None
+        self.initial_design = None
         self.damping_utility = None
         self.direction_dampings = []
 
@@ -79,6 +80,7 @@ class ModelPartController:
     def Initialize(self):
         self.__ImportOptimizationModelPart()
         self.__IdentifyDesignSurface()
+        self.__SaveInitialDesign()
 
         self.mesh_controller.Initialize()
 
@@ -201,5 +203,10 @@ class ModelPartController:
             KM.Logger.PrintInfo("ShapeOpt", "The following design surface was defined:\n\n",self.design_surface)
         else:
             raise ValueError("The following sub-model part (design surface) specified for shape optimization does not exist: ",nameOfDesignSurface)
+        
+    # --------------------------------------------------------------------------
+    def __SaveInitialDesign(self):
+        nameOfDesignSurface = self.model_settings["design_surface_sub_model_part_name"].GetString()
+        self.initial_design = self.optimization_model_part.GetSubModelPart(nameOfDesignSurface)
 
 # ==============================================================================
