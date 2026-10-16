@@ -169,4 +169,15 @@ void DampingUtilities::DampNodalVariable( const Variable<array_3d> &rNodalVariab
     });
 }
 
+void DampingUtilities::DampNodalScalarVariable( const Variable<double> &rNodalVariable )
+{
+    block_for_each(mrModelPartToDamp.Nodes(), [&](ModelPart::NodeType& rNode) {
+        const array_3d& damping_factor = rNode.GetValue(DAMPING_FACTOR);
+        double& nodalVariable = rNode.FastGetSolutionStepValue(rNodalVariable);
+
+        // using damping facor for X coord
+        nodalVariable *= damping_factor[0]; 
+    });
+}
+
 } // namespace Kratos

@@ -193,6 +193,7 @@ void  AddCustomUtilitiesToPython(pybind11::module& m)
     py::class_<DampingUtilities >(m, "DampingUtilities")
         .def(py::init<ModelPart&, Parameters>())
         .def("DampNodalVariable", &DampingUtilities::DampNodalVariable)
+        .def("DampNodalScalarVariable", &DampingUtilities::DampNodalScalarVariable)
         ;
 
     py::class_<DirectionDampingUtilities >(m, "DirectionDampingUtilities")

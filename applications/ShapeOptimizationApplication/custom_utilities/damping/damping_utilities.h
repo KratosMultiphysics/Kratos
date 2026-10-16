@@ -119,6 +119,9 @@ public:
     // --------------------------------------------------------------------------
     void DampNodalVariable( const Variable<array_3d> &rNodalVariable );
 
+    // --------------------------------------------------------------------------
+    void DampNodalScalarVariable( const Variable<double> &rNodalVariable );
+
     // ==============================================================================
 
     ///@}

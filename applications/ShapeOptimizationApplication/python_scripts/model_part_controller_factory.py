@@ -152,19 +152,35 @@ class ModelPartController:
 
     # --------------------------------------------------------------------------
     def DampNodalSensitivityVariableIfSpecified(self, variable):
+        
+        KM.Logger.PrintInfo("ShapeOpt", f"Applying Damping to variable {variable.Name()}")
+
         if self.model_settings["damping"]["apply_damping"].GetBool():
-            self.damping_utility.DampNodalVariable(variable)
+            if variable.Name() in ['DJDX_PROJECTED', 
+                                   'DJDX_DXDS', 
+                                   'DSDP', 
+                                   'DJDX_DXDS_DSDP', 
+                                   'DJDX_DXDS_DSDP_AGGREGATED']:
+                self.damping_utility.DampNodalScalarVariable(variable)
+            else:
+                self.damping_utility.DampNodalVariable(variable)
 
         for direction_damping in reversed(self.direction_dampings):
             direction_damping.DampNodalVariable(variable)
 
     # --------------------------------------------------------------------------
     def DampNodalUpdateVariableIfSpecified(self, variable):
+
+        KM.Logger.PrintInfo("ShapeOpt", f"Applying Damping to variable {variable.Name()}")
+
         for direction_damping in self.direction_dampings:
             direction_damping.DampNodalVariable(variable)
 
         if self.model_settings["damping"]["apply_damping"].GetBool():
-            self.damping_utility.DampNodalVariable(variable)
+            if variable.Name() in ['SEARCH_DIRECTION_P', 'P', 'P_UPDATE_AGGREGATED', 'S', 'X']:
+                self.damping_utility.DampNodalScalarVariable(variable)
+            else:
+                self.damping_utility.DampNodalVariable(variable)
 
     # --------------------------------------------------------------------------
     def ComputeUnitSurfaceNormals(self):
