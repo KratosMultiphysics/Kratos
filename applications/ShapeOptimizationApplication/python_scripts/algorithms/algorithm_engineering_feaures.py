@@ -11,6 +11,7 @@
 # Kratos Core and Apps
 import KratosMultiphysics as KM
 import KratosMultiphysics.ShapeOptimizationApplication as KSO
+import KratosMultiphysics.StructuralMechanicsApplication as KSM
 
 # Additional imports
 from KratosMultiphysics.ShapeOptimizationApplication.algorithms.algorithm_base import OptimizationAlgorithm
@@ -83,7 +84,9 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         self.gradient_tolerance = self.algorithm_settings["gradient_tolerance"].GetDouble()
         self.line_search_type = self.algorithm_settings["line_search"]["line_search_type"].GetString()
         self.step_size = self.algorithm_settings["line_search"]["step_size"].GetDouble()
+        # set bead direction to null vector when normals should be used (normals not working yet)
         self.bead_direction = self.algorithm_settings["bead_direction"].GetVector()
+        self.bead_side = self.algorithm_settings["bead_side"].GetString()
         self.bead_height = self.algorithm_settings["bead_height"].GetDouble()
         self.beta_1 = self.algorithm_settings["beta_1"].GetDouble()
         self.beta_2 = self.algorithm_settings["beta_2"].GetDouble()
@@ -118,6 +121,14 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.FIRST_MOMENT_ESTIMATE)
         self.optimization_model_part.AddNodalSolutionStepVariable(KSO.SECOND_MOMENT_ESTIMATE)
 
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSM.SHELL_ELEMENT_MEMBRANE_ENERGY)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSM.SHELL_ELEMENT_BENDING_ENERGY)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSM.SHELL_ELEMENT_SHEAR_ENERGY)
+
+        self.optimization_model_part.ProcessInfo.SetValue(KM.DOMAIN_SIZE, 3)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KM.NORMAL)
+        self.optimization_model_part.AddNodalSolutionStepVariable(KSO.NORMALIZED_SURFACE_NORMAL)
+
     # --------------------------------------------------------------------------
     def CheckApplicability(self):
         if self.objectives.size() > 1:
@@ -147,13 +158,48 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         self.data_logger.InitializeDataLogging()
 
         #logs everything
+        KM.Logger.GetDefaultOutput().SetSeverity(KM.Logger.Severity.INFO)
         KM.Logger.AddOutput(KM.FileLoggerOutput("kratos_shape_opt.log"))
 
         self.optimization_utilities = KSO.OptimizationUtilities
 
+        # KM.NormalCalculationUtils().CalculateOnSimplex(
+        #     self.design_surface,
+        #     self.design_surface.ProcessInfo[KM.DOMAIN_SIZE]
+        # )
+        self.CalculateNodalNormals()
+        for node in self.design_surface.Nodes:
+            if np.linalg.norm(self.bead_direction) > 1e-6:
+                self.bead_direction /= np.linalg.norm(self.bead_direction)
+                node.SetSolutionStepValue(KSO.BEAD_DIRECTION, self.bead_direction)
+            else: # use normals
+                node_normal = node.GetValue(KM.NORMAL)
+                node.SetSolutionStepValue(KSO.BEAD_DIRECTION, node_normal)
+                # import pdb
+                # pdb.set_trace()
+
+    # --------------------------------------------------------------------------
+    def CalculateNodalNormals(self):
+        node_normals = {}
+        for elem in self.design_surface.Elements:
+            geom = elem.GetGeometry()
+            area = geom.Area()
+            elem_normal = geom.UnitNormal()
+            for node in geom:
+                id = node.Id
+
+                node_normals[id] = elem_normal * area / len(geom)
+        
+        # import pdb
+        # pdb.set_trace()
 
         for node in self.design_surface.Nodes:
-            node.SetSolutionStepValue(KSO.BEAD_DIRECTION, self.bead_direction)
+            id = node.Id
+            normal = node_normals[id]
+            node_normals[id] = normal / np.linalg.norm(normal)
+
+            node.SetValue(KM.NORMAL, node_normals[id])
+            node.SetValue(KSO.BEAD_DIRECTION, node_normals[id])
 
     # --------------------------------------------------------------------------
     def RunOptimizationLoop(self):
@@ -175,6 +221,18 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
             self.__computeShapeUpdate()
 
             self.__logCurrentOptimizationStep()
+
+            # debug
+            # elem = self.optimization_model_part.GetElement(500)
+            # print( "Python OptLoop: \n",
+            #     "Element ", elem.Id,
+            #     "\nMEMBRANE_ENERGY ", elem.GetValue(KSM.SHELL_ELEMENT_MEMBRANE_ENERGY),
+            #     "\nMEMBRANE_ENERGY_FRACTION ", elem.GetValue(KSM.SHELL_ELEMENT_MEMBRANE_ENERGY_FRACTION),
+            #     "\nBENDING_ENERGY ", elem.GetValue(KSM.SHELL_ELEMENT_BENDING_ENERGY),
+            #     "\nBENDING_ENERGY_FRACTION ", elem.GetValue(KSM.SHELL_ELEMENT_BENDING_ENERGY_FRACTION),
+            #     "\nSHEAR_ENERGY ", elem.GetValue(KSM.SHELL_ELEMENT_SHEAR_ENERGY),
+            #     "\nSHEAR_ENERGY_FRACTION ", elem.GetValue(KSM.SHELL_ELEMENT_SHEAR_ENERGY_FRACTION),
+            # )
 
             KM.Logger.Print("")
             KM.Logger.PrintInfo("ShapeOpt", "Time needed for current optimization step = ", timer.GetLapTime(), "s")
@@ -211,6 +269,8 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         objGradientDict = self.communicator.getStandardizedGradient(self.objectives[0]["identifier"].GetString())
         WriteDictionaryDataOnNodalVariable(objGradientDict, self.optimization_model_part, KSO.DJDX)
 
+        # damping before mapping in bead direction?
+        self.model_part_controller.DampNodalSensitivityVariableIfSpecified(KSO.DJDX)
         # project physical gradients on bead direction
         self.model_part_controller.ProjectNodalVariableOnDirectionMagnitude(KSO.DJDX, KSO.BEAD_DIRECTION, KSO.DJDX_PROJECTED)
         # mutliply with bead height
@@ -218,7 +278,6 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
             gradients_projected_magnitude = node.GetSolutionStepValue(KSO.DJDX_PROJECTED)
             node.SetSolutionStepValue(KSO.DJDX_PROJECTED, gradients_projected_magnitude * self.bead_height)
 
-        self.model_part_controller.DampNodalSensitivityVariableIfSpecified(KSO.DJDX_PROJECTED)
 
     # --------------------------------------------------------------------------
     def __checkVariableBounds(self):
@@ -227,9 +286,14 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         If this is not the case, the variables updates are cut off.
         """
         Logger.PrintInfo("Starting","__checkVariableBounds")
-        
+
+        # bead_side == "both"
         upper_bound = 1.0 #self.bead_height
-        lower_bound = -1.0 #* self.bead_height
+        lower_bound = -1.0 #* self.bead_height<
+        if self.bead_side == "positive":
+            lower_bound = 0.0 
+        if self.bead_side == "negative":
+            upper_bound = 0.0         
 
         max_norm_without_bounded_nodes = 0.0
         for node in self.design_surface.Nodes:
@@ -258,7 +322,7 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
 
         max_grad_norm = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.P_UPDATE_AGGREGATED)
         # print("Max norm of KSO.P_UPDATE_AGGREGATED:", max_grad_norm)
-        KM.Logger.PrintInfo("ShapeOpt", "Max norm of KSO.P_UPDATE_AGGREGATED: {}".format(max_grad_norm))
+        KM.Logger.PrintInfo("ShapeOpt", f"Max norm of KSO.P_UPDATE_AGGREGATED: {max_grad_norm}")
         
         Logger.PrintInfo("Finished","__checkVariableBounds")
 
@@ -288,9 +352,12 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
             for node in self.design_surface.Nodes:
                 node.SetSolutionStepValue(KSO.DJDX_DXDS_DSDP_AGGREGATED, node.GetSolutionStepValue(KSO.DJDX_DXDS_DSDP))
 
-        # TODO apply adam momentum
+        # damping before evaluating search direction
+        self.model_part_controller.DampNodalSensitivityVariableIfSpecified(KSO.DJDX_DXDS_DSDP_AGGREGATED)
+
+        # apply adam momentum
         if self.optimization_iteration > 1:
-            KM.Logger.PrintInfo("ShapeOpt", "Applying Adam momentum with beta_1: {}, and beta_2: {} ".format(self.beta_1,self.beta_2))
+            KM.Logger.PrintInfo("ShapeOpt", f"Applying Adam momentum with beta_1: {self.beta_1}, and beta_2: {self.beta_2}")
             for node in self.design_surface.Nodes:
                 gt = node.GetSolutionStepValue(KSO.DJDX_DXDS_DSDP_AGGREGATED)
                 previous_mt = node.GetSolutionStepValue(KSO.FIRST_MOMENT_ESTIMATE)
@@ -314,11 +381,13 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
                 node.SetSolutionStepValue(KSO.FIRST_MOMENT_ESTIMATE, gt)
                 node.SetSolutionStepValue(KSO.SECOND_MOMENT_ESTIMATE, gt**2)
 
-                node.SetSolutionStepValue(KSO.SEARCH_DIRECTION_P, - gt)
+                node.SetSolutionStepValue(KSO.SEARCH_DIRECTION_P, -gt)
 
         max_grad_norm = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.SEARCH_DIRECTION_P)
+        if abs(max_grad_norm) < 1e-12:
+            max_grad_norm = 1.0
         # print("Max norm of KSO.DJDX_DXDS_DSDP_AGGREGATED:", max_grad_norm)
-        KM.Logger.PrintInfo("ShapeOpt", "Max norm of KSO.SEARCH_DIRECTION_P: {}".format(max_grad_norm))
+        KM.Logger.PrintInfo("ShapeOpt", f"Max norm of KSO.SEARCH_DIRECTION_P: {max_grad_norm}")
         for node in self.design_surface.Nodes:
             # search direction is negative gradient
             p_update = node.GetSolutionStepValue(KSO.SEARCH_DIRECTION_P) / max_grad_norm * self.step_size
@@ -327,7 +396,7 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         
         max_grad_norm = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.P_UPDATE)
         # print("Max norm of KSO.P_UPDATE:", max_grad_norm)
-        KM.Logger.PrintInfo("ShapeOpt", "Max norm of KSO.P_UPDATE: {}".format(max_grad_norm))
+        KM.Logger.PrintInfo("ShapeOpt", f"Max norm of KSO.P_UPDATE: {max_grad_norm}")
 
         # TODO perform update aggregation
         if self.update_aggregation:
@@ -340,17 +409,18 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
 
         # KM.VariableUtils.CopyVariable(KSO.P_UPDATE, KSO.P_UPDATE_AGGREGATED, self.design_surface.Nodes)
         
+        self.model_part_controller.DampNodalUpdateVariableIfSpecified(KSO.P_UPDATE_AGGREGATED)
 
         max_grad_norm = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.P_UPDATE_AGGREGATED)
         # print("Max norm of KSO.P_UPDATE_AGGREGATED:", max_grad_norm)
-        KM.Logger.PrintInfo("ShapeOpt", "Max norm of KSO.P_UPDATE_AGGREGATED: {}".format(max_grad_norm))
+        KM.Logger.PrintInfo("ShapeOpt", f"Max norm of KSO.P_UPDATE_AGGREGATED: {max_grad_norm}")
         for node in self.design_surface.Nodes:
             p_update = node.GetSolutionStepValue(KSO.P_UPDATE_AGGREGATED) / max_grad_norm * self.step_size
             node.SetSolutionStepValue(KSO.P_UPDATE_AGGREGATED, p_update)
 
         max_grad_norm = self.optimization_utilities.ComputeMaxNormOfNodalVariable(self.design_surface, KSO.P_UPDATE_AGGREGATED)
         # print("Max norm of KSO.P_UPDATE_AGGREGATED:", max_grad_norm)
-        KM.Logger.PrintInfo("ShapeOpt", "Max norm of KSO.P_UPDATE_AGGREGATED: {}".format(max_grad_norm))
+        KM.Logger.PrintInfo("ShapeOpt", f"Max norm of KSO.P_UPDATE_AGGREGATED: {max_grad_norm}")
             
         self.__checkVariableBounds()
         
@@ -359,6 +429,10 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
             p_update = node.GetSolutionStepValue(KSO.P_UPDATE_AGGREGATED)
             p_variable = node.GetSolutionStepValue(KSO.P)
             node.SetSolutionStepValue(KSO.P, p_variable + p_update)
+
+        # import pdb
+        # pdb.set_trace()
+        self.model_part_controller.DampNodalUpdateVariableIfSpecified(KSO.P)
 
         # get vertex morphing variables KSO.S
         self.mapper_mo.Map(KSO.P, KSO.S)
@@ -379,15 +453,9 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
             shape_update = new_configuration - shape_change_previous
             node.SetSolutionStepValue(KSO.SHAPE_UPDATE, shape_update)
 
+        # damp updates
+        self.model_part_controller.DampNodalUpdateVariableIfSpecified(KSO.SHAPE_UPDATE)
 
-            # undo update of design variables, it's done in the beginning of next iteration
-            # p_update = node.GetSolutionStepValue(KSO.P_UPDATE)
-            # p_new = node.GetSolutionStepValue(KSO.P)
-            # node.SetSolutionStepValue(KSO.P, p_new - p_update)
-
-
-            # import pdb
-            # pdb.set_trace()
     # --------------------------------------------------------------------------
     def __logCurrentOptimizationStep(self):
 
@@ -395,6 +463,17 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         self.norm_objective_gradient = self.optimization_utilities.ComputeL2NormOfNodalVariable(self.design_surface, KSO.DF1DX_MAPPED)
 
         additional_values_to_log = {}
+
+        if self.optimization_iteration > -1:
+            # log energy fractions
+            self.__computeEnergyFractions()
+            additional_values_to_log["membrane_energy"] = self.membrane_energy
+            additional_values_to_log["bending_energy"] = self.bending_energy
+            additional_values_to_log["shear_energy"] = self.shear_energy
+            additional_values_to_log["membrane_energy_fraction"] = self.total_membrane_energy_fraction
+            additional_values_to_log["bending_energy_fraction"] = self.total_bending_energy_fraction
+            additional_values_to_log["shear_energy_fraction"] = self.total_shear_energy_fraction
+
         additional_values_to_log["step_size"] = self.step_size
         additional_values_to_log["norm_objective_gradient"] = self.norm_objective_gradient
         # self.data_logger.LogSensitivityHeatmap(self.optimization_iteration, self.mapper)
@@ -432,4 +511,56 @@ class AlgorithmEngineeringFeatures(OptimizationAlgorithm):
         # self.optimization_utilities.AddFirstVariableToSecondVariable(self.design_surface, KSO.CONTROL_POINT_UPDATE, KSO.CONTROL_POINT_CHANGE)
         # self.optimization_utilities.AddFirstVariableToSecondVariable(self.design_surface, KSO.SHAPE_UPDATE, KSO.SHAPE_CHANGE)
         pass
+
+    # --------------------------------------------------------------------------
+    def __computeEnergyFractions(self):
+
+        KM.Logger.PrintInfo("ShapeOpt", "Computing shell energy fractions ...")
+
+        only_membrane_and_bending = False
+
+        membrane_energy_tot = 0.0
+        bending_energy_tot = 0.0
+        shear_energy_tot = 0.0
+
+        membrane_energy_fraction = 0.0
+        bending_energy_fraction = 0.0
+        shear_energy_fraction = 0.0
+
+        for elem in self.optimization_model_part.Elements:
+            # by now the energies should have been calculated through the gauss point process
+            membrane_energy_tot += elem.GetValue(KSM.SHELL_ELEMENT_MEMBRANE_ENERGY)
+            bending_energy_tot += elem.GetValue(KSM.SHELL_ELEMENT_BENDING_ENERGY)
+            shear_energy_tot += elem.GetValue(KSM.SHELL_ELEMENT_SHEAR_ENERGY)
+
+        if only_membrane_and_bending:
+            total_energy = membrane_energy_tot + bending_energy_tot
+            if total_energy == 0.0: 
+                total_energy = 1.0  # avoid division by zero, not final solution TODO
+            membrane_energy_fraction = membrane_energy_tot / total_energy
+            bending_energy_fraction = bending_energy_tot / total_energy
+            shear_energy_fraction = 0.0
+        else:
+            total_energy = membrane_energy_tot + bending_energy_tot + shear_energy_tot
+            if total_energy == 0.0: 
+                total_energy = 1.0  # avoid division by zero, not final solution TODO
+            membrane_energy_fraction = membrane_energy_tot / total_energy
+            bending_energy_fraction = bending_energy_tot / total_energy
+            shear_energy_fraction = shear_energy_tot / total_energy
+
+        self.membrane_energy = membrane_energy_tot
+        self.bending_energy = bending_energy_tot
+        self.shear_energy = shear_energy_tot
+
+        if abs(total_energy) > 1e-16:
+            self.total_membrane_energy_fraction = membrane_energy_fraction
+            self.total_bending_energy_fraction = bending_energy_fraction
+            self.total_shear_energy_fraction = shear_energy_fraction
+        else:
+            self.total_membrane_energy_fraction = 0.0
+            self.total_bending_energy_fraction = 0.0
+            self.total_shear_energy_fraction = 0.0
+
+        return
+
 # ==============================================================================

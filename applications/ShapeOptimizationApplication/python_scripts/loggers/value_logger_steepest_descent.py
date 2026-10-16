@@ -33,6 +33,13 @@ class ValueLoggerSteepestDescent( ValueLogger ):
             row.append("{:>13s}".format("norm_df"))
             row.append("{:>13s}".format("step_size"))
             row.append("{:>25s}".format("time_stamp"))
+            # output shell energy fractions
+            row.append("{:>25s}".format("membrane_energy"))
+            row.append("{:>25s}".format("bending_energy"))
+            row.append("{:>25s}".format("shear_energy"))
+            row.append("{:>25s}".format("membrane_energy_fraction"))
+            row.append("{:>25s}".format("bending_energy_fraction"))
+            row.append("{:>25s}".format("shear_energy_fraction"))
             historyWriter.writerow(row)
 
     # --------------------------------------------------------------------------
@@ -59,6 +66,13 @@ class ValueLoggerSteepestDescent( ValueLogger ):
             row.append(" {:> .5E}".format(self.history["norm_objective_gradient"][self.current_index]))
             row.append(" {:> .5E}".format(self.history["step_size"][self.current_index]))
             row.append("{:>25}".format(Timer().GetTimeStamp()))
+            # output shell energy fractions
+            row.append(" {:> .5E}".format(self.history["membrane_energy"][self.current_index]))
+            row.append(" {:> .5E}".format(self.history["bending_energy"][self.current_index]))
+            row.append(" {:> .5E}".format(self.history["shear_energy"][self.current_index]))
+            row.append(" {:> .5E}".format(self.history["membrane_energy_fraction"][self.current_index]))
+            row.append(" {:> .5E}".format(self.history["bending_energy_fraction"][self.current_index]))
+            row.append(" {:> .5E}".format(self.history["shear_energy_fraction"][self.current_index]))
             historyWriter.writerow(row)
 
 # ==============================================================================

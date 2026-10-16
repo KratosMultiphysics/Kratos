@@ -12,6 +12,7 @@
 
 # Kratos Core and Apps
 import KratosMultiphysics as KM
+import KratosMultiphysics.StructuralMechanicsApplication as KSM
 import KratosMultiphysics.ShapeOptimizationApplication as KSO
 
 # Additional imports
@@ -215,6 +216,19 @@ class AlgorithmSteepestDescent(OptimizationAlgorithm):
         self.norm_objective_gradient = self.optimization_utilities.ComputeL2NormOfNodalVariable(self.design_surface, KSO.DF1DX_MAPPED)
 
         additional_values_to_log = {}
+
+        if self.optimization_iteration > -1:
+                    # log energy fractions
+                    self.__computeEnergyFractions()
+                    additional_values_to_log["membrane_energy"] = self.membrane_energy
+                    additional_values_to_log["bending_energy"] = self.bending_energy
+                    additional_values_to_log["shear_energy"] = self.shear_energy
+                    additional_values_to_log["membrane_energy_fraction"] = self.total_membrane_energy_fraction
+                    additional_values_to_log["bending_energy_fraction"] = self.total_bending_energy_fraction
+                    additional_values_to_log["shear_energy_fraction"] = self.total_shear_energy_fraction
+                    # import pdb
+                    # pdb.set_trace()
+
         additional_values_to_log["step_size"] = self.step_size
         additional_values_to_log["norm_objective_gradient"] = self.norm_objective_gradient
         self.data_logger.LogSensitivityHeatmap(self.optimization_iteration, self.mapper)
@@ -251,5 +265,57 @@ class AlgorithmSteepestDescent(OptimizationAlgorithm):
     def __determineAbsoluteChanges(self):
         self.optimization_utilities.AddFirstVariableToSecondVariable(self.design_surface, KSO.CONTROL_POINT_UPDATE, KSO.CONTROL_POINT_CHANGE)
         self.optimization_utilities.AddFirstVariableToSecondVariable(self.design_surface, KSO.SHAPE_UPDATE, KSO.SHAPE_CHANGE)
+
+
+    # --------------------------------------------------------------------------
+    def __computeEnergyFractions(self):
+
+        KM.Logger.PrintInfo("ShapeOpt", "Computing shell energy fractions ...")
+
+        only_membrane_and_bending = True
+
+        membrane_energy_tot = 0.0
+        bending_energy_tot = 0.0
+        shear_energy_tot = 0.0
+
+        membrane_energy_fraction = 0.0
+        bending_energy_fraction = 0.0
+        shear_energy_fraction = 0.0
+
+        for elem in self.optimization_model_part.Elements:
+            # by now the energies should have been calculated through the gauss point process
+            membrane_energy_tot += elem.GetValue(KSM.SHELL_ELEMENT_MEMBRANE_ENERGY)
+            bending_energy_tot += elem.GetValue(KSM.SHELL_ELEMENT_BENDING_ENERGY)
+            shear_energy_tot += elem.GetValue(KSM.SHELL_ELEMENT_SHEAR_ENERGY)
+
+        if only_membrane_and_bending:
+            total_energy = membrane_energy_tot + bending_energy_tot
+            # avoid division by zero, not final solution
+            if total_energy == 0.0: 
+                total_energy = 1.0  # avoid division by zero, not final solution TODO
+            membrane_energy_fraction = membrane_energy_tot / total_energy
+            bending_energy_fraction = bending_energy_tot / total_energy
+            shear_energy_fraction = 0.0
+        else:
+            total_energy = membrane_energy_tot + bending_energy_tot + shear_energy_tot
+            # avoid division by zero, not final solution
+            if total_energy == 0.0: 
+                total_energy = 1.0  # avoid division by zero, not final solution TODO
+            membrane_energy_fraction = membrane_energy_tot / total_energy
+            bending_energy_fraction = bending_energy_tot / total_energy
+            shear_energy_fraction = shear_energy_tot / total_energy
+
+        self.membrane_energy = membrane_energy_tot
+        self.bending_energy = bending_energy_tot
+        self.shear_energy = shear_energy_tot
+
+        if abs(total_energy) > 1e-16:
+            self.total_membrane_energy_fraction = membrane_energy_fraction
+            self.total_bending_energy_fraction = bending_energy_fraction
+            self.total_shear_energy_fraction = shear_energy_fraction
+        else:
+            self.total_membrane_energy_fraction = 0.0
+            self.total_bending_energy_fraction = 0.0
+            self.total_shear_energy_fraction = 0.0
 
 # ==============================================================================

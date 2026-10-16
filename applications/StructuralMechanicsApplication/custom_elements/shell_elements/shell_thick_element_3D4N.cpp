@@ -13,6 +13,7 @@
 
 #include <string>
 #include <iomanip>
+#include <cmath>
 
 namespace Kratos
 {
@@ -295,12 +296,17 @@ void ShellThickElement3D4N<TKinematics>::EASOperator::ComputeModfiedTangentAndRe
         Vector& rRightHandSideVector,
         EASOperatorStorage& storage)
 {
-    // invert H
-    Matrix Hcopy(storage.Hinv);
-    permutation_matrix<Matrix::size_type> pm(5);
+    // invert H (the ublas LU machinery works on ublas dynamic matrices, so
+    // the inverse is computed on a local copy and assigned back)
+    DenseMatrix<double> Hcopy(5, 5);
+    for (std::size_t i = 0; i < 5; ++i)
+        for (std::size_t j = 0; j < 5; ++j)
+            Hcopy(i, j) = storage.Hinv(i, j);
+    permutation_matrix<DenseMatrix<double>::size_type> pm(5);
     lu_factorize(Hcopy, pm);
-    noalias(storage.Hinv) = IdentityMatrix(5);
-    lu_substitute(Hcopy, pm, storage.Hinv);
+    DenseMatrix<double> h_inverse = IdentityMatrix(5);
+    lu_substitute(Hcopy, pm, h_inverse);
+    noalias(storage.Hinv) = h_inverse;
 
     // compute L' * H^-1
     Matrix LTHinv(24, 5);
@@ -659,6 +665,202 @@ void ShellThickElement3D4N<TKinematics>::CalculateOnIntegrationPoints(const Vari
             rValues[i] = min_tsai_wu;
 
         }//Gauss loop
+
+    } else if (rVariable == SHELL_ELEMENT_MEMBRANE_ENERGY ||
+               rVariable == SHELL_ELEMENT_MEMBRANE_ENERGY_FRACTION ||
+               rVariable == SHELL_ELEMENT_BENDING_ENERGY ||
+               rVariable == SHELL_ELEMENT_BENDING_ENERGY_FRACTION ||
+               rVariable == SHELL_ELEMENT_SHEAR_ENERGY ||
+               rVariable == SHELL_ELEMENT_SHEAR_ENERGY_FRACTION) {
+        
+        // KRATOS_INFO("ShellThickElement3D4N")
+        // << "CalculateShellElementEnergy called for element "
+        // << this->Id() << " and " << rVariable << std::endl;
+
+        // Energy calcs - these haven't been verified or tested yet.
+        SizeType num_gp = 4;
+
+        // resize rValues because we output only one value for an element
+        // whereas itis supposed to output the value of every GP
+        rValues.resize(num_gp);
+
+        // Get some references.
+        const PropertiesType& props = GetProperties();
+        const GeometryType& geom = GetGeometry();
+        const Matrix& shapeFunctions = geom.ShapeFunctionsValues();
+        Vector iN(shapeFunctions.size2());
+
+        // Compute the local coordinate system.
+        ShellQ4_LocalCoordinateSystem localCoordinateSystem(
+            this->mpCoordinateTransformation->CreateLocalCoordinateSystem());
+        ShellQ4_LocalCoordinateSystem referenceCoordinateSystem(
+            this->mpCoordinateTransformation->CreateReferenceCoordinateSystem());
+
+        // Prepare all the parameters needed for the MITC formulation.
+        // This is to be done here outside the Gauss Loop.
+        MITC4Params shearParameters(referenceCoordinateSystem);
+
+        // Instantiate the Jacobian Operator.
+        ShellUtilities::JacobianOperator jacOp;
+
+        // Instantiate all strain-displacement matrices.
+        Matrix B(8, 24, 0.0);
+        Vector Bdrilling(24, 0.0);
+
+        // Instantiate all section tangent matrices.
+        Matrix D(8, 8, 0.0);
+
+        // Instantiate strain and stress-resultant vectors
+        Vector generalizedStrains(8);
+        Vector generalizedStresses(8);
+
+        // Get the current displacements in global coordinate system
+        Vector globalDisplacements(24);
+        this->GetValuesVector(globalDisplacements, 0);
+
+        // Get the current displacements in local coordinate system
+        Vector localDisplacements(
+            this->mpCoordinateTransformation->CalculateLocalDisplacements(localCoordinateSystem, globalDisplacements));
+
+        // Instantiate the EAS Operator.
+        // This will apply the Enhanced Assumed Strain Method for the calculation
+        // of the membrane contribution.
+        EASOperator EASOp(referenceCoordinateSystem, mEASStorage);
+
+        // Initialize parameters for the cross section calculation
+        ShellCrossSection::SectionParameters parameters(geom, props, rCurrentProcessInfo);
+        parameters.SetGeneralizedStrainVector(generalizedStrains);
+        parameters.SetGeneralizedStressVector(generalizedStresses);
+        parameters.SetConstitutiveMatrix(D);
+        Flags& options = parameters.GetOptions();
+        options.Set(ConstitutiveLaw::COMPUTE_STRESS, true);
+        options.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, true);
+        
+        double membrane_energy = 0.0;
+        double bending_energy = 0.0;
+        double shear_energy = 0.0;
+                        
+        // Gauss Loop
+        for (unsigned int i = 0; i < num_gp; i++) {
+            // get a reference of the current integration point and shape functions
+            const GeometryType::IntegrationPointType& ip = geom.IntegrationPoints()[i];
+            noalias(iN) = row(shapeFunctions, i);
+
+            // Compute Jacobian, Inverse of Jacobian, Determinant of Jacobian
+            // and Shape functions derivatives in the local coordinate system
+            jacOp.Calculate(referenceCoordinateSystem, geom.ShapeFunctionLocalGradient(i));
+
+            // Compute all strain-displacement matrices
+            CalculateBMatrix(ip.X(), ip.Y(), jacOp, shearParameters, iN, B, Bdrilling);
+
+            // Calculate strain vectors in local coordinate system
+            noalias(generalizedStrains) = prod(B, localDisplacements);
+
+            // Apply the EAS method to modify the membrane part of the strains computed above.
+            EASOp.GaussPointComputation_Step1(ip.X(), ip.Y(), jacOp, generalizedStrains, mEASStorage);
+
+            // Calculate the response of the Cross Section
+            ShellCrossSection::Pointer& section = this->mSections[i];
+
+            //add in shear stabilization
+            double shearStabilisation = CalculateStenbergShearStabilization(referenceCoordinateSystem, section->GetThickness(GetProperties()));
+            parameters.SetStenbergShearStabilization(shearStabilisation);
+            //double shearStabilisation = (hMean*hMean) / (hMean*hMean + 0.1*h_e*h_e);
+
+            // calculate force resultants
+            parameters.SetShapeFunctionsValues(iN);
+            parameters.SetShapeFunctionsDerivatives(jacOp.XYDerivatives());
+            section->CalculateSectionResponse(parameters, ConstitutiveLaw::StressMeasure_PK2);
+
+            
+            // calculate energies
+            const double dA = jacOp.Determinant() * ip.Weight();
+            // membrane energy
+            for (SizeType j = 0; j < 3; ++j) {
+                membrane_energy = generalizedStresses[j] * generalizedStrains[j] * dA;
+            }
+            // bending energy
+            for (SizeType j = 3; j < 6; ++j) {
+                bending_energy = generalizedStresses[j] * generalizedStrains[j] * dA;
+            }
+            // shear energy
+            for (SizeType j = 6; j < 8; ++j) {
+                shear_energy = generalizedStresses[j] * generalizedStrains[j] * dA;
+            }
+            
+            if (rVariable == SHELL_ELEMENT_MEMBRANE_ENERGY || rVariable == SHELL_ELEMENT_MEMBRANE_ENERGY_FRACTION) {
+                rValues[i] = membrane_energy;
+            }
+            
+            else if (rVariable == SHELL_ELEMENT_BENDING_ENERGY || rVariable == SHELL_ELEMENT_BENDING_ENERGY_FRACTION) {
+                rValues[i] = bending_energy;
+            }
+            
+            else if (rVariable == SHELL_ELEMENT_SHEAR_ENERGY || rVariable == SHELL_ELEMENT_SHEAR_ENERGY_FRACTION) {
+                rValues[i] = shear_energy;
+            }
+            
+            
+            if (rVariable == SHELL_ELEMENT_MEMBRANE_ENERGY_FRACTION ||
+                rVariable == SHELL_ELEMENT_BENDING_ENERGY_FRACTION ||
+                rVariable == SHELL_ELEMENT_SHEAR_ENERGY_FRACTION) {
+                double totalEnergy = membrane_energy + bending_energy + shear_energy;
+                rValues[i] /= totalEnergy;
+            }
+                
+            // if (this->Id()==500){
+            //     KRATOS_INFO("ShellEnergy")
+            //         << "GP " << i
+            //         << "\n  strain = " << generalizedStrains
+            //         << "\n  stress = " << generalizedStresses
+            //         << "\n  dA = " << dA
+            //         << std::endl;
+            // }
+            // rValues[i] = rResult;
+            // KRATOS_INFO("ShellThickElement3D4N")
+            // << " GP " << i
+            // << " generalizedStresses " << generalizedStresses
+            // << " generalizedStrains " << generalizedStrains << std::endl;
+        }//Gauss loop
+        // KRATOS_INFO("ShellThickElement3D4N")
+        // << " element " << this->Id()
+        // << " membrane_energy " << membrane_energy
+        // << " bending_energy " << bending_energy
+        // << " shear_energy " << shear_energy << std::endl;
+
+        // KRATOS_ERROR << "debug" << std::endl;
+
+        double totalEnergy = 1.0;
+        double rResult = 0.0;
+        bool is_fraction_calc = false;
+
+        if (rVariable == SHELL_ELEMENT_MEMBRANE_ENERGY_FRACTION ||
+            rVariable == SHELL_ELEMENT_BENDING_ENERGY_FRACTION ||
+            rVariable == SHELL_ELEMENT_SHEAR_ENERGY_FRACTION) {
+            totalEnergy = membrane_energy + bending_energy + shear_energy;
+            is_fraction_calc = true;
+        }
+
+        if (rVariable == SHELL_ELEMENT_MEMBRANE_ENERGY || rVariable == SHELL_ELEMENT_MEMBRANE_ENERGY_FRACTION) {
+            this->SetValue(rVariable, membrane_energy);
+            rResult = membrane_energy;
+        }
+
+        else if (rVariable == SHELL_ELEMENT_BENDING_ENERGY || rVariable == SHELL_ELEMENT_BENDING_ENERGY_FRACTION) {
+            this->SetValue(rVariable, bending_energy);
+            rResult = bending_energy;
+        }
+
+        else if (rVariable == SHELL_ELEMENT_SHEAR_ENERGY || rVariable == SHELL_ELEMENT_SHEAR_ENERGY_FRACTION) {
+            this->SetValue(rVariable, shear_energy);
+            rResult = shear_energy;
+        }
+
+        if (is_fraction_calc && totalEnergy > 1e-16) {
+            this->SetValue(rVariable, rResult / totalEnergy);
+            rResult /= totalEnergy;
+        }
+
     } else {
         std::vector<double> temp(size);
 
@@ -1130,7 +1332,19 @@ void ShellThickElement3D4N<TKinematics>::CalculateBMatrix(double xi, double eta,
     // transform the strain-displacement matrix from natural
     // to local coordinate system taking into account the element distortion
 
+#ifdef KRATOS_USE_EIGEN_BACKEND
+    // Same "virtual row swap" as the uBLAS slice(7, -1, 2) projection below:
+    // row 0 of the product goes to row 7 of B and row 1 to row 6.
+    {
+        const Matrix transformed_BN = prod(mitc_params.Transformation, BN);
+        for (std::size_t j = 0; j < transformed_BN.size2(); ++j) {
+            B(7, j) = transformed_BN(0, j);
+            B(6, j) = transformed_BN(1, j);
+        }
+    }
+#else
     project(B, slice(7, -1, 2), slice::all()) = prod(mitc_params.Transformation, BN);
+#endif
 
     // Explanation of the 'slice':
     // The MITC4Params class and the first part of this method were coded
