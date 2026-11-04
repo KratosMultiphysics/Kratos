@@ -151,6 +151,7 @@ public:
         bool ReformDofSetAtEachStep = false,
         bool MoveMeshFlag = false)
         : BaseType(rModelPart, pScheme, pLinearSolver, pConvergenceCriteria, CalculateReactions, ReformDofSetAtEachStep, false, MoveMeshFlag)
+        , mMaxIteration(MaxIterations)
     {
         KRATOS_TRY
 
