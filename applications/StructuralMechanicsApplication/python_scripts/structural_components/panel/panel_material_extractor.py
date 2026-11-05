@@ -1,6 +1,5 @@
 import KratosMultiphysics
-from KratosMultiphysics.StructuralMechanicsApplication.structural_components.panel.laminate import Laminate
-
+from KratosMultiphysics.StructuralMechanicsApplication.sections.laminate import Laminate
 import KratosMultiphysics.StructuralMechanicsApplication as SMA
 import numpy as np
 
