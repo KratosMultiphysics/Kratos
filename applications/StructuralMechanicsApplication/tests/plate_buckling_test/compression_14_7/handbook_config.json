@@ -5,9 +5,9 @@
             "submodelpart": "Shell_Auto1",
             "boundary_conditions": "SSSS",
             "material_type": "composite",
-            "analysis_methods": [
+            "analysis_methods": {
                 "plate_buckling": {}
-            ]
+            }
         }
     ]
 }
