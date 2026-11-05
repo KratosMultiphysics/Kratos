@@ -6,6 +6,20 @@ def FibreFracture(sigma_1, R_pa_t, R_pa_c):
     mode = np.where(sigma_1 < 0.0, "FF Compression", "FF Tension")
     return f_E, mode
 
+def FibreFractureRefined(sigma_1, sigma_2, sigma_3, nu_trpa_ply, nu_trpa_fibre, E_pa, E_pa_fibre, R_pa_t, R_pa_c, m_sigma_f):
+    """Stress exposure and failure mode for fibre fracture with transverse stress influence (Knops Eq. 21).
+
+    nu_trpa, nu_trpa_f: major Poisson's ratio of ply and fibre (contraction perpendicular to the fibres from a
+                        stress parallel to them, VDI 2014 notation)
+    E_pa, E_pa_f:       Young's modulus parallel to the fibres of ply and fibre
+    m_sigma_f:          magnification of the transverse stress in the fibres (Knops: CFRP 1.1, GFRP 1.3)
+    """
+    numerator = sigma_1 - (nu_trpa_ply - (nu_trpa_fibre*m_sigma_f*(E_pa/E_pa_fibre)))*(sigma_2 + sigma_3)
+    strength = np.where(numerator < 0.0, R_pa_c, R_pa_t)
+    f_E_FF = np.abs(numerator/strength)
+    mode = np.where(numerator < 0.0, "FF Compression", "FF Tension")
+    return f_E_FF, mode
+
 def InterFibreFracture(sigma_2, tau_21, R_tr_t, R_tr_c, R_trpa, p_trpa_t, p_trpa_c):
     root = np.sqrt(1.0 + 2.0 * p_trpa_c * R_tr_c / R_trpa)
     R_trtr_A = R_trpa / (2.0 * p_trpa_c) * (root - 1.0)
