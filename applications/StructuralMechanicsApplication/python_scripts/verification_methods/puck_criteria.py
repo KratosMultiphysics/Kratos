@@ -10,7 +10,7 @@ def FibreFractureRefined(sigma_1, sigma_2, sigma_3, nu_trpa_ply, nu_trpa_fibre, 
     """Stress exposure and failure mode for fibre fracture with transverse stress influence (Knops Eq. 21).
 
     nu_trpa, nu_trpa_f: major Poisson's ratio of ply and fibre (contraction perpendicular to the fibres from a
-                        stress parallel to them, VDI 2014 notation)
+                        stress parallel to them)
     E_pa, E_pa_f:       Young's modulus parallel to the fibres of ply and fibre
     m_sigma_f:          magnification of the transverse stress in the fibres (Knops: CFRP 1.1, GFRP 1.3)
     """
