@@ -1,24 +1,20 @@
 import numpy as np
 
-def FibreFracture(sigma_1, R_pa_t, R_pa_c):
-    strength = np.where(sigma_1 < 0.0, R_pa_c, R_pa_t)
-    f_E = np.abs(sigma_1 / strength)
-    mode = np.where(sigma_1 < 0.0, "FF Compression", "FF Tension")
-    return f_E, mode
-
-def FibreFractureRefined(sigma_1, sigma_2, sigma_3, nu_trpa_ply, nu_trpa_fibre, E_pa, E_pa_fibre, R_pa_t, R_pa_c, m_sigma_f):
+def FibreFracture(sigma_1, sigma_2, sigma_3, R_pa_t, R_pa_c, nu_trpa, E_pa, nu_trpa_f, E_pa_f, m_sigma_f):
     """Stress exposure and failure mode for fibre fracture with transverse stress influence (Knops Eq. 21).
 
-    nu_trpa, nu_trpa_f: major Poisson's ratio of ply and fibre (contraction perpendicular to the fibres from a
-                        stress parallel to them)
-    E_pa, E_pa_f:       Young's modulus parallel to the fibres of ply and fibre
+    The transverse stresses change the fibre stress through the different lateral contraction of fibre and matrix;
+    for sigma_2 = sigma_3 = 0 this is the maximum stress criterion f_E = |sigma_1| / R_pa (Knops Eq. 15).
+
+    nu_trpa, E_pa:      major Poisson's ratio and Young's modulus parallel to the fibres of the ply
+    nu_trpa_f, E_pa_f:  the same for the fibre
     m_sigma_f:          magnification of the transverse stress in the fibres (Knops: CFRP 1.1, GFRP 1.3)
     """
-    numerator = sigma_1 - (nu_trpa_ply - (nu_trpa_fibre*m_sigma_f*(E_pa/E_pa_fibre)))*(sigma_2 + sigma_3)
-    strength = np.where(numerator < 0.0, R_pa_c, R_pa_t)
-    f_E_FF = np.abs(numerator/strength)
-    mode = np.where(numerator < 0.0, "FF Compression", "FF Tension")
-    return f_E_FF, mode
+    sigma_1_effective = sigma_1 - (nu_trpa - nu_trpa_f * m_sigma_f * E_pa / E_pa_f) * (sigma_2 + sigma_3)
+    compression = sigma_1_effective < 0.0
+    f_E = np.abs(sigma_1_effective) / np.where(compression, R_pa_c, R_pa_t)
+    mode = np.where(compression, "FF Compression", "FF Tension")
+    return f_E, mode
 
 def InterFibreFracture(sigma_2, tau_21, R_tr_t, R_tr_c, R_trpa, p_trpa_t, p_trpa_c):
     root = np.sqrt(1.0 + 2.0 * p_trpa_c * R_tr_c / R_trpa)

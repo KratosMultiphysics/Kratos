@@ -23,10 +23,10 @@ class Schema_Validation:
                 "submodelpart": {"type": "string"},
                 "boundary_conditions": {"enum": ["SSSS"]},
                 "material_type": {"enum": ["isotropic", "composite"]},
-                "analysis_methods": {"type": "array", "items": {"type": "string"}},
-                "metadata": {"type": "object"}
+                "analysis_methods": {"type": "object", "additionalProperties": {"type": "object"}}
             },
-            "required": ["type", "submodelpart", "boundary_conditions", "material_type"]
+            "required": ["type", "submodelpart", "boundary_conditions", "material_type", "analysis_methods"],
+            "additionalProperties": False
         }
 
         self.column_schema = {
@@ -35,7 +35,7 @@ class Schema_Validation:
                 "type": {"const": "Column"},
                 "submodelpart": {"type": "string"},
                 "euler_case": {"type": "array", "items" : {"type" : "number"}},
-                "analysis_methods": {"type": "array", "items": {"type": "string"}}
+                "analysis_methods": {"type": "object", "additionalProperties": {"type": "object"}}
             },
             "required": ["type", "submodelpart", "analysis_methods"]
         }

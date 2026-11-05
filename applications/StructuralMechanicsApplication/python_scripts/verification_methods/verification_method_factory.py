@@ -6,8 +6,8 @@ _METHOD_TYPES = {
     "puck": PuckAnalysis
 }
 
-def CreateVerificationMethod(name: str):
-    try:
-        return _METHOD_TYPES[name]()
-    except KeyError as exc:
-        raise ValueError(f"Unsupported verification method: {name!r}") from exc
+def CreateVerificationMethod(name: str, settings):
+    """settings: Kratos.Parameters of the method from 'analysis_methods' (may be empty)."""
+    if name not in _METHOD_TYPES:
+        raise ValueError(f"Unsupported verification method: {name!r}")
+    return _METHOD_TYPES[name](settings)

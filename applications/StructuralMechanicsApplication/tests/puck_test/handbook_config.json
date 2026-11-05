@@ -1,26 +1,16 @@
 {
-    "Structural_Components"   :   [{
-        "type"  :   "Panel",
+    "Structural_Components": [{
+        "type": "Panel",
         "submodelpart": "Shell_gesamt",
-        "boundary_conditions" : "SSSS",
+        "boundary_conditions": "SSSS",
         "material_type": "composite",
-        "analysis_methods"   :   ["puck"],
-        "metadata" : {
-            "criterion" : "last_ply_failure",
-
-            "puck_parameters": {
-            "p_trtr_c" : 0.25,
-            "p_trpa_t" : 0.25,
-            "p_trpa_c" : 0.25},
-
-            "degradation_factors": {
-            "E_tr_A" : 0.0,
-            "G_patr_A" : 0.0,
-            "E_tr_B" : 0.5,
-            "G_patr_B" : 0.5
+        "analysis_methods": {
+            "puck": {
+                "criterion": "last_ply_failure",
+                "inclination_parameters": {"p_trpa_t": 0.25, "p_trpa_c": 0.25},
+                "fibre_parameters": {"E_pa_f": 230000.0, "nu_trpa_f": 0.2, "m_sigma_f": 1.1},
+                "degradation_factors": {"E_tr_A": 0.03, "G_patr_A": 0.25, "E_tr_B": 0.5, "G_patr_B": 0.5}
             }
         }
- 
-        }]
+    }]
 }
-

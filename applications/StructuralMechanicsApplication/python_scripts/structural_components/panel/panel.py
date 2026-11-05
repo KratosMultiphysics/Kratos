@@ -12,8 +12,8 @@ class Panel(StructuralComponent):
     The data is extracted by dedicated classes; verification methods evaluate it.
     """
 
-    def __init__(self, sub_model_part, boundary_conditions: str, material_type: str, metadata):
-        super().__init__(sub_model_part, metadata)
+    def __init__(self, sub_model_part, boundary_conditions: str, material_type: str):
+        super().__init__(sub_model_part)
         self.boundary_conditions = boundary_conditions
         self.material_type = material_type
         self.geometry = None
@@ -22,11 +22,9 @@ class Panel(StructuralComponent):
 
     @classmethod
     def FromKratosParametersObject(cls, sub_model_part, data):
-        metadata = data["metadata"] if data.Has("metadata") else None
         return cls(sub_model_part,
                    data["boundary_conditions"].GetString(),
-                   data["material_type"].GetString(),
-                   metadata)
+                   data["material_type"].GetString())
 
     def Initialize(self) -> None:
         """Once per analysis: the mesh does not change."""

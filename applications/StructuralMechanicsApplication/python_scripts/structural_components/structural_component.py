@@ -2,9 +2,8 @@ from abc import ABC, abstractmethod
 
 class StructuralComponent(ABC):
 
-    def __init__(self, sub_model_part, metadata):
+    def __init__(self, sub_model_part):
         self.sub_model_part = sub_model_part
-        self.metadata = metadata
 
     @property
     def name(self) -> str:

@@ -35,9 +35,6 @@ class PlateBuckling(VerificationMethod):
         if component.boundary_conditions != "SSSS":
             raise ValueError(f"{self.name}: boundary conditions '{component.boundary_conditions}' are not supported, only SSSS.")
 
-    def IsApplicable(self, component) -> bool:
-        return True
-
     def Evaluate(self, component) -> AnalysisResult:
         if not component.laminate.IsSymmetric():
             raise RuntimeError(f"{self.name}: laminate of '{component.name}' is not symmetric (B != 0).")

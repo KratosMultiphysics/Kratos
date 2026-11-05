@@ -23,7 +23,7 @@ class TestPuck(KratosUnittest.TestCase):
         with open("handbook_config.json", "r") as handbook_file:
             handbook_settings = KratosMultiphysics.Parameters(handbook_file.read())
 
-        handbook_settings["Structural_Components"][0]["metadata"]["criterion"].SetString(criterion)
+        handbook_settings["Structural_Components"][0]["analysis_methods"]["puck"]["criterion"].SetString(criterion)
 
         process_settings = parameters["processes"]["custom_processes"][0]
         process_settings.RemoveValue("Parameters")
@@ -91,11 +91,11 @@ class TestPuck(KratosUnittest.TestCase):
             indices = [0, 27, 62, 84, 121]
 
             expected_RF_FF = [
-                1.3761517610369765,
-                3.644381497707182,
-                1.3000970265279104,
-                3.9012832872427974,
-                2.3958006885442122
+                1.3782070854709805,
+                3.696026220545115,
+                1.2992504139492242,
+                3.962862265325644,
+                2.3246189562430137
             ]
 
             expected_RF_IFF = [
@@ -107,19 +107,19 @@ class TestPuck(KratosUnittest.TestCase):
             ]
 
             expected_PuckDegradationIFF = [
-                4.686103513446605,
-                float("inf"),
-                4.709971846671217,
-                float("inf"),
-                float("inf")
+                4.136164344360859,
+                4.267877415766975,
+                4.710293826008798,
+                4.263611351298424,
+                11.7410924017328
             ]
 
             expected_PuckDegradationFF = [
-                1.1898674777487814,
-                3.355294616026732,
-                1.1168049005964544,
-                3.599349043407229,
-                1.8172274680886131
+                1.2215690458026536,
+                3.3706919603117043,
+                1.1479517828435164,
+                3.6120101219908487,
+                1.9472351493103
             ]
 
             self._CheckPuckRF_IFF(
