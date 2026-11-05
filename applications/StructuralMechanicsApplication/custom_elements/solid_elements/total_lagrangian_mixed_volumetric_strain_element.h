@@ -191,8 +191,8 @@ public:
         : BaseType(rOther)
         , mMinShearModulusVector(rOther.mMinShearModulusVector)
         , mThisIntegrationMethod(rOther.mThisIntegrationMethod)
+        , mConstitutiveLawVector(CloneConstitutiveLaws(rOther.mConstitutiveLawVector))
     {
-        CloneConstitutiveLaws(rOther.mConstitutiveLawVector);
     }
 
     // Destructor
@@ -205,13 +205,20 @@ public:
 
     TotalLagrangianMixedVolumetricStrainElement& operator=(const TotalLagrangianMixedVolumetricStrainElement& rOther)
     {
+        KRATOS_TRY
+
         if (this != &rOther) {
+            Vector min_shear_moduli(rOther.mMinShearModulusVector);
+            auto constitutive_laws = CloneConstitutiveLaws(rOther.mConstitutiveLawVector);
+
             BaseType::operator=(rOther);
-            mMinShearModulusVector = rOther.mMinShearModulusVector;
             mThisIntegrationMethod = rOther.mThisIntegrationMethod;
-            CloneConstitutiveLaws(rOther.mConstitutiveLawVector);
+            mMinShearModulusVector.swap(min_shear_moduli);
+            mConstitutiveLawVector.swap(constitutive_laws);
         }
         return *this;
+
+        KRATOS_CATCH("While assigning a TotalLagrangianMixedVolumetricStrainElement.");
     }
 
     ///@}
@@ -475,12 +482,15 @@ private:
      * @brief Clones the constitutive laws in integration point order.
      * @param rConstitutiveLawVector Constitutive laws to clone
      */
-    void CloneConstitutiveLaws(const std::vector<ConstitutiveLaw::Pointer>& rConstitutiveLawVector)
+    static std::vector<ConstitutiveLaw::Pointer> CloneConstitutiveLaws(
+        const std::vector<ConstitutiveLaw::Pointer>& rConstitutiveLawVector)
     {
-        mConstitutiveLawVector.resize(rConstitutiveLawVector.size());
-        for (IndexType i = 0; i < rConstitutiveLawVector.size(); ++i) {
-            mConstitutiveLawVector[i] = rConstitutiveLawVector[i]->Clone();
+        std::vector<ConstitutiveLaw::Pointer> constitutive_laws;
+        constitutive_laws.reserve(rConstitutiveLawVector.size());
+        for (const auto& p_law : rConstitutiveLawVector) {
+            constitutive_laws.push_back(p_law->Clone());
         }
+        return constitutive_laws;
     }
 
     /**

@@ -104,7 +104,7 @@ Element::Pointer TotalLagrangianMixedVolumetricStrainElement<TDim>::Clone(
     p_new_elem->SetIntegrationMethod(mThisIntegrationMethod);
 
     p_new_elem->mMinShearModulusVector = mMinShearModulusVector;
-    p_new_elem->CloneConstitutiveLaws(mConstitutiveLawVector);
+    p_new_elem->mConstitutiveLawVector = CloneConstitutiveLaws(mConstitutiveLawVector);
 
     return p_new_elem;
 
