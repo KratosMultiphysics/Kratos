@@ -189,9 +189,11 @@ public:
     // Copy constructor
     TotalLagrangianMixedVolumetricStrainElement(TotalLagrangianMixedVolumetricStrainElement const& rOther)
         : BaseType(rOther)
+        , mMinShearModulusVector(rOther.mMinShearModulusVector)
         , mThisIntegrationMethod(rOther.mThisIntegrationMethod)
-        , mConstitutiveLawVector(rOther.mConstitutiveLawVector)
-    {};
+    {
+        CloneConstitutiveLaws(rOther.mConstitutiveLawVector);
+    }
 
     // Destructor
     ~TotalLagrangianMixedVolumetricStrainElement() override
@@ -200,6 +202,17 @@ public:
     ///@}
     ///@name Operators
     ///@{
+
+    TotalLagrangianMixedVolumetricStrainElement& operator=(const TotalLagrangianMixedVolumetricStrainElement& rOther)
+    {
+        if (this != &rOther) {
+            BaseType::operator=(rOther);
+            mMinShearModulusVector = rOther.mMinShearModulusVector;
+            mThisIntegrationMethod = rOther.mThisIntegrationMethod;
+            CloneConstitutiveLaws(rOther.mConstitutiveLawVector);
+        }
+        return *this;
+    }
 
     ///@}
     ///@name Operations
@@ -437,7 +450,7 @@ private:
 
     Vector mMinShearModulusVector; /// Gauss pt. minimum historical shear modulus
 
-    IntegrationMethod mThisIntegrationMethod; /// Currently selected integration methods
+    IntegrationMethod mThisIntegrationMethod = GeometryData::IntegrationMethod::GI_GAUSS_2; /// Currently selected integration method
 
     std::vector<ConstitutiveLaw::Pointer> mConstitutiveLawVector; /// The vector containing the constitutive laws
 
@@ -459,12 +472,15 @@ private:
     }
 
     /**
-     * @brief Sets the used constitutive laws
-     * @param ThisConstitutiveLawVector Constitutive laws used
+     * @brief Clones the constitutive laws in integration point order.
+     * @param rConstitutiveLawVector Constitutive laws to clone
      */
-    void SetConstitutiveLawVector(const std::vector<ConstitutiveLaw::Pointer>& ThisConstitutiveLawVector)
+    void CloneConstitutiveLaws(const std::vector<ConstitutiveLaw::Pointer>& rConstitutiveLawVector)
     {
-        mConstitutiveLawVector = ThisConstitutiveLawVector;
+        mConstitutiveLawVector.resize(rConstitutiveLawVector.size());
+        for (IndexType i = 0; i < rConstitutiveLawVector.size(); ++i) {
+            mConstitutiveLawVector[i] = rConstitutiveLawVector[i]->Clone();
+        }
     }
 
     /**
