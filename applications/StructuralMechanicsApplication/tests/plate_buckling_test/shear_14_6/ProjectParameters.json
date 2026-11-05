@@ -1,0 +1,296 @@
+{
+    "problem_data"     : {
+        "problem_name"  : "buckling_14_6",
+        "parallel_type" : "OpenMP",
+        "echo_level"    : 1,
+        "start_time"    : 0.0,
+        "end_time"      : 1.0
+    },
+    "solver_settings"  : {
+        "time_stepping"                        : {
+            "time_step" : 1.1
+        },
+        "solver_type"                          : "Static",
+        "model_part_name"                      : "Structure",
+        "domain_size"                          : 3,
+        "echo_level"                           : 0,
+        "analysis_type"                        : "non_linear",
+        "material_import_settings"             : {
+            "materials_filename" : "StructuralMaterials.json"
+        },
+        "line_search"                          : false,
+        "convergence_criterion"                : "residual_criterion",
+        "displacement_relative_tolerance"      : 0.0001,
+        "displacement_absolute_tolerance"      : 1e-9,
+        "residual_relative_tolerance"          : 0.0001,
+        "residual_absolute_tolerance"          : 1e-9,
+        "max_iteration"                        : 10,
+        "use_old_stiffness_in_first_iteration" : false,
+        "model_import_settings"                : {
+            "input_type" : "use_input_model_part"
+        },
+        "rotation_dofs"                        : true,
+        "strain_dofs"                          : false,
+        "volumetric_strain_dofs"               : false
+    },
+    "processes"        : {
+        "constraints_process_list" : [
+            {
+                "python_module": "project_vector_on_surface_process",
+                "kratos_module": "StructuralMechanicsApplication",
+                "Parameters": {
+                    "model_part_name": "Structure.Shell_Auto1",
+                    "projection_type": "planar",
+                    "global_direction": [
+                        1,
+                        0,
+                        0
+                    ],
+                    "variable_name": "LOCAL_MATERIAL_AXIS_1"
+                }
+            },
+            {
+            "python_module" : "assign_vector_variable_process",
+            "kratos_module" : "KratosMultiphysics",
+            "process_name"  : "AssignVectorVariableProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.origin_node",
+                "variable_name"   : "DISPLACEMENT",
+                "interval"        : [0.0,"End"],
+                "constrained"     : [true,true,true],
+                "value"           : [0.0,0.0,0.0]
+            }
+        },{
+            "python_module" : "assign_vector_variable_process",
+            "kratos_module" : "KratosMultiphysics",
+            "process_name"  : "AssignVectorVariableProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.left_bc",
+                "variable_name"   : "DISPLACEMENT",
+                "interval"        : [0.0,"End"],
+                "constrained"     : [true,false,true],
+                "value"           : [0.0,null,0.0]
+            }
+        },{
+            "python_module" : "assign_vector_variable_process",
+            "kratos_module" : "KratosMultiphysics",
+            "process_name"  : "AssignVectorVariableProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.z_bc",
+                "variable_name"   : "DISPLACEMENT",
+                "interval"        : [0.0,"End"],
+                "constrained"     : [false,false,true],
+                "value"           : [null,null,0.0]
+            }
+        }],
+        "loads_process_list"       : [{
+            "python_module" : "assign_vector_by_direction_to_condition_process",
+            "kratos_module" : "KratosMultiphysics",
+            "check"         : "DirectorVectorNonZero direction",
+            "process_name"  : "AssignVectorByDirectionToConditionProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.top_interior",
+                "variable_name"   : "POINT_LOAD",
+                "interval"        : [0.0,"End"],
+                "modulus"         : 6.67,
+                "direction"       : [1.0,0.0,0.0]
+            }
+        },{
+            "python_module" : "assign_vector_by_direction_to_condition_process",
+            "kratos_module" : "KratosMultiphysics",
+            "check"         : "DirectorVectorNonZero direction",
+            "process_name"  : "AssignVectorByDirectionToConditionProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.tl_node",
+                "variable_name"   : "POINT_LOAD",
+                "interval"        : [0.0,"End"],
+                "modulus"         : 3.33,
+                "direction"       : [1.0,0.0,0.0]
+            }
+        },{
+            "python_module" : "assign_vector_by_direction_to_condition_process",
+            "kratos_module" : "KratosMultiphysics",
+            "check"         : "DirectorVectorNonZero direction",
+            "process_name"  : "AssignVectorByDirectionToConditionProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.tr_node",
+                "variable_name"   : "POINT_LOAD",
+                "interval"        : [0.0,"End"],
+                "modulus"         : 333.0,
+                "direction"       : [1.0,0.0,0.0]
+            }
+        },{
+            "python_module" : "assign_vector_by_direction_to_condition_process",
+            "kratos_module" : "KratosMultiphysics",
+            "check"         : "DirectorVectorNonZero direction",
+            "process_name"  : "AssignVectorByDirectionToConditionProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.bot_interior",
+                "variable_name"   : "POINT_LOAD",
+                "interval"        : [0.0,"End"],
+                "modulus"         : 6.67,
+                "direction"       : [-1.0,0.0,0.0]
+            }
+        },{
+            "python_module" : "assign_vector_by_direction_to_condition_process",
+            "kratos_module" : "KratosMultiphysics",
+            "check"         : "DirectorVectorNonZero direction",
+            "process_name"  : "AssignVectorByDirectionToConditionProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.origin_node",
+                "variable_name"   : "POINT_LOAD",
+                "interval"        : [0.0,"End"],
+                "modulus"         : 3.33,
+                "direction"       : [-1.0,0.0,0.0]
+            }
+        },{
+            "python_module" : "assign_vector_by_direction_to_condition_process",
+            "kratos_module" : "KratosMultiphysics",
+            "check"         : "DirectorVectorNonZero direction",
+            "process_name"  : "AssignVectorByDirectionToConditionProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.br_node",
+                "variable_name"   : "POINT_LOAD",
+                "interval"        : [0.0,"End"],
+                "modulus"         : 3.33,
+                "direction"       : [-1.0,0.0,0.0]
+            }
+        },{
+            "python_module" : "assign_vector_by_direction_to_condition_process",
+            "kratos_module" : "KratosMultiphysics",
+            "check"         : "DirectorVectorNonZero direction",
+            "process_name"  : "AssignVectorByDirectionToConditionProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.right_interior",
+                "variable_name"   : "POINT_LOAD",
+                "interval"        : [0.0,"End"],
+                "modulus"         : 10.0,
+                "direction"       : [0.0,1.0,0.0]
+            }
+        },{
+            "python_module" : "assign_vector_by_direction_to_condition_process",
+            "kratos_module" : "KratosMultiphysics",
+            "check"         : "DirectorVectorNonZero direction",
+            "process_name"  : "AssignVectorByDirectionToConditionProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.br_node",
+                "variable_name"   : "POINT_LOAD",
+                "interval"        : [0.0,"End"],
+                "modulus"         : 5.0,
+                "direction"       : [0.0,1.0,0.0]
+            }
+        },{
+            "python_module" : "assign_vector_by_direction_to_condition_process",
+            "kratos_module" : "KratosMultiphysics",
+            "check"         : "DirectorVectorNonZero direction",
+            "process_name"  : "AssignVectorByDirectionToConditionProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.tr_node",
+                "variable_name"   : "POINT_LOAD",
+                "interval"        : [0.0,"End"],
+                "modulus"         : 5.0,
+                "direction"       : [0.0,1.0,0.0]
+            }
+        },{
+            "python_module" : "assign_vector_by_direction_to_condition_process",
+            "kratos_module" : "KratosMultiphysics",
+            "check"         : "DirectorVectorNonZero direction",
+            "process_name"  : "AssignVectorByDirectionToConditionProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.origin_node",
+                "variable_name"   : "POINT_LOAD",
+                "interval"        : [0.0,"End"],
+                "modulus"         : 5.0,
+                "direction"       : [0.0,-1.0,0.0]
+            }
+        },{
+            "python_module" : "assign_vector_by_direction_to_condition_process",
+            "kratos_module" : "KratosMultiphysics",
+            "check"         : "DirectorVectorNonZero direction",
+            "process_name"  : "AssignVectorByDirectionToConditionProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.left_interior",
+                "variable_name"   : "POINT_LOAD",
+                "interval"        : [0.0,"End"],
+                "modulus"         : 10.0,
+                "direction"       : [0.0,-1.0,0.0]
+            }
+        },{
+            "python_module" : "assign_vector_by_direction_to_condition_process",
+            "kratos_module" : "KratosMultiphysics",
+            "check"         : "DirectorVectorNonZero direction",
+            "process_name"  : "AssignVectorByDirectionToConditionProcess",
+            "Parameters"    : {
+                "model_part_name" : "Structure.tl_node",
+                "variable_name"   : "POINT_LOAD",
+                "interval"        : [0.0,"End"],
+                "modulus"         : 5.0,
+                "direction"       : [0.0,-1.0,0.0]
+            }
+        }],
+        "custom_processes": [
+            {
+                "kratos_module": "KratosMultiphysics.StructuralMechanicsApplication",
+                "python_module": "structural_verification_process",
+                "Parameters": {
+                    "@include_json": "handbook_config.json"
+                }
+            }
+        ],
+        "list_other_processes"     : []
+    },
+    "output_processes" : {},
+    "modelers"         : [{
+        "name"       : "Modelers.KratosMultiphysics.ImportMDPAModeler",
+        "parameters" : {
+            "input_filename"  : "buckling_14_6",
+            "model_part_name" : "Structure"
+        }
+    },{
+        "name"       : "Modelers.KratosMultiphysics.CreateEntitiesFromGeometriesModeler",
+        "parameters" : {
+            "elements_list"   : [{
+                "model_part_name" : "Structure.Shell_Auto1",
+                "element_name"    : "LegacyThickShellElement3D4N"
+            }],
+            "conditions_list" : [{
+                "model_part_name" : "Structure.top_interior",
+                "condition_name"  : "PointLoadCondition3D1N"
+            },{
+                "model_part_name" : "Structure.tl_node",
+                "condition_name"  : "PointLoadCondition3D1N"
+            },{
+                "model_part_name" : "Structure.tr_node",
+                "condition_name"  : "PointLoadCondition3D1N"
+            },{
+                "model_part_name" : "Structure.bot_interior",
+                "condition_name"  : "PointLoadCondition3D1N"
+            },{
+                "model_part_name" : "Structure.origin_node",
+                "condition_name"  : "PointLoadCondition3D1N"
+            },{
+                "model_part_name" : "Structure.br_node",
+                "condition_name"  : "PointLoadCondition3D1N"
+            },{
+                "model_part_name" : "Structure.right_interior",
+                "condition_name"  : "PointLoadCondition3D1N"
+            },{
+                "model_part_name" : "Structure.br_node",
+                "condition_name"  : "PointLoadCondition3D1N"
+            },{
+                "model_part_name" : "Structure.tr_node",
+                "condition_name"  : "PointLoadCondition3D1N"
+            },{
+                "model_part_name" : "Structure.origin_node",
+                "condition_name"  : "PointLoadCondition3D1N"
+            },{
+                "model_part_name" : "Structure.left_interior",
+                "condition_name"  : "PointLoadCondition3D1N"
+            },{
+                "model_part_name" : "Structure.tl_node",
+                "condition_name"  : "PointLoadCondition3D1N"
+            }]
+        }
+    }],
+    "analysis_stage"   : "KratosMultiphysics.StructuralMechanicsApplication.structural_mechanics_analysis"
+}
