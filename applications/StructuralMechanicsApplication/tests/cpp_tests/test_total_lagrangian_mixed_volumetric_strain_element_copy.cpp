@@ -55,9 +55,11 @@ public:
 
     void FinalizeMaterialResponseCauchy(Parameters& rValues) override
     {
-        // Exactly one Gauss point in each simplex has N[0] > 0.5.
-        if (rValues.GetShapeFunctionsValues()[0] > 0.5) {
-            mHistory += rValues.GetProcessInfo()[DELTA_TIME];
+        // Each simplex node's shape function exceeds 0.5 at exactly one Gauss point.
+        const auto& r_process_info = rValues.GetProcessInfo();
+        const int node_index = r_process_info[STEP];
+        if (rValues.GetShapeFunctionsValues()[node_index] > 0.5) {
+            mHistory += r_process_info[DELTA_TIME];
         }
     }
 
@@ -155,8 +157,10 @@ struct MixedVolumetricCopyTestData
         return p_source;
     }
 
-    void advance(Element& rElement, double Increment)
+    void advance(Element& rElement, double Increment, int DominantNodeIndex = 0)
     {
+        // The test law uses STEP to select the Gauss point to advance.
+        mrProcessInfo[STEP] = DominantNodeIndex;
         mrProcessInfo[DELTA_TIME] = Increment;
         rElement.InitializeSolutionStep(mrProcessInfo);
         rElement.FinalizeSolutionStep(mrProcessInfo);
@@ -187,42 +191,36 @@ struct MixedVolumetricCopyTestData
     {
         SCOPED_TRACE(TDim);
         constexpr double tolerance = 1.0e-12;
-        const auto original = history(rSource);
-        KRATOS_EXPECT_EQ(original.size(), TDim + 1);
-        const auto copied = history(rCopy);
-        KRATOS_EXPECT_VECTOR_NEAR(copied, original, tolerance);
-        advance(rCopy, 5.0);
-        const auto advanced_copy = history(rCopy);
-        expect_one_point_advanced(original, advanced_copy, 5.0);
-        const auto source_before_advance = history(rSource);
-        KRATOS_EXPECT_VECTOR_NEAR(source_before_advance, original, tolerance);
+        auto expected_source = history(rSource);
+        ASSERT_EQ(expected_source.size(), TDim + 1);
+        auto expected_copy = expected_source;
+        KRATOS_EXPECT_VECTOR_NEAR(history(rCopy), expected_copy, tolerance);
 
-        advance(rSource, 9.0);
-        expect_one_point_advanced(source_before_advance, history(rSource), 9.0);
-        const auto copy_after_advancing_source = history(rCopy);
-        KRATOS_EXPECT_VECTOR_NEAR(copy_after_advancing_source, advanced_copy, tolerance);
+        const auto& r_shape_values = rSource.GetGeometry().ShapeFunctionsValues(rSource.GetIntegrationMethod());
+        ASSERT_EQ(r_shape_values.size1(), expected_source.size());
+        for (std::size_t point_index = 0; point_index < expected_source.size(); ++point_index) {
+            SCOPED_TRACE(point_index);
+            std::size_t node_index = 0;
+            while (node_index < r_shape_values.size2() && r_shape_values(point_index, node_index) <= 0.5) {
+                ++node_index;
+            }
+            ASSERT_LT(node_index, r_shape_values.size2());
+
+            advance(rCopy, 5.0, static_cast<int>(node_index));
+            expected_copy[point_index] += 5.0;
+            KRATOS_EXPECT_VECTOR_NEAR(history(rCopy), expected_copy, tolerance);
+            KRATOS_EXPECT_VECTOR_NEAR(history(rSource), expected_source, tolerance);
+
+            advance(rSource, 9.0, static_cast<int>(node_index));
+            expected_source[point_index] += 9.0;
+            KRATOS_EXPECT_VECTOR_NEAR(history(rSource), expected_source, tolerance);
+            KRATOS_EXPECT_VECTOR_NEAR(history(rCopy), expected_copy, tolerance);
+        }
     }
 
     Model mModel;
     ModelPart& mrModelPart = mModel.CreateModelPart("Part");
     ProcessInfo& mrProcessInfo = mrModelPart.GetProcessInfo();
-
-private:
-    static void expect_one_point_advanced(
-        const std::vector<double>& rBefore,
-        const std::vector<double>& rAfter,
-        double Increment)
-    {
-        ASSERT_EQ(rBefore.size(), rAfter.size());
-        std::size_t changed_points = 0;
-        for (std::size_t i = 0; i < rBefore.size(); ++i) {
-            if (rBefore[i] != rAfter[i]) {
-                ++changed_points;
-                KRATOS_EXPECT_NEAR(rAfter[i] - rBefore[i], Increment, 1.0e-12);
-            }
-        }
-        KRATOS_EXPECT_EQ(changed_points, 1);
-    }
 };
 
 template<std::size_t TDim>
@@ -470,5 +468,37 @@ KRATOS_TEST_CASE_IN_SUITE(TotalLagrangianMixedVolumetricStrainElementCopyAssignm
     KRATOS_EXPECT_FALSE(target.IsDefined(BOUNDARY));
     data.expect_same_lhs(*p_source, target);
     data.expect_independent_history(*p_source, target);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(TotalLagrangianMixedVolumetricStrainElementCopyAfterPartialInitialization, KratosStructuralMechanicsFastSuite)
+{
+    MixedVolumetricCopyTestData<2> data;
+    using ElementType = MixedVolumetricCopyTestData<2>::ElementType;
+    const auto p_properties = data.make_properties(1, 10.0);
+    const auto p_clones_until_throw = Kratos::make_shared<std::size_t>(2);
+    p_properties->SetValue(CONSTITUTIVE_LAW,
+        Kratos::make_shared<ThrowingMixedVolumetricCopyTestLaw>(p_clones_until_throw));
+    ElementType source(1, data.make_geometry(1), p_properties);
+    ElementType target(2, data.make_geometry(11), data.make_properties(2, 5.0));
+    target.Initialize(data.mrProcessInfo);
+
+    const auto use_count_before = p_clones_until_throw.use_count();
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(source.Initialize(data.mrProcessInfo), "Test material Clone failure.");
+    // Only the first integration point was initialized. Each copy clones that law.
+    KRATOS_EXPECT_EQ(p_clones_until_throw.use_count(), use_count_before + 1);
+    ElementType copy(source);
+    KRATOS_EXPECT_EQ(p_clones_until_throw.use_count(), use_count_before + 2);
+    target = source;
+    KRATOS_EXPECT_EQ(p_clones_until_throw.use_count(), use_count_before + 3);
+    const auto p_clone = source.Clone(3, source.GetGeometry().Points());
+    KRATOS_EXPECT_EQ(p_clones_until_throw.use_count(), use_count_before + 4);
+
+    source.Initialize(data.mrProcessInfo);
+    const auto source_history = data.history(source);
+    KRATOS_EXPECT_EQ(source_history.size(), 3);
+    for (auto* p_element : {static_cast<Element*>(&copy), static_cast<Element*>(&target), p_clone.get()}) {
+        p_element->Initialize(data.mrProcessInfo);
+        KRATOS_EXPECT_VECTOR_NEAR(data.history(*p_element), source_history, 1.0e-12);
+    }
 }
 } // namespace Kratos::Testing

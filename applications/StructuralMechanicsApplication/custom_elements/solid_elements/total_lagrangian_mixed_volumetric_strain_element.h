@@ -488,7 +488,7 @@ private:
         std::vector<ConstitutiveLaw::Pointer> constitutive_laws;
         constitutive_laws.reserve(rConstitutiveLawVector.size());
         for (const auto& p_law : rConstitutiveLawVector) {
-            constitutive_laws.push_back(p_law->Clone());
+            constitutive_laws.push_back(p_law ? p_law->Clone() : nullptr);
         }
         return constitutive_laws;
     }
