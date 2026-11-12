@@ -42,14 +42,16 @@ always the bare CL stress, independent of earlier prestress values. Not applied 
 ### Process lifecycle
 1. `ExecuteFinalize` (stage N): capture stresses (with stage-N properties, prestress removed) and
    store the snapshot on each element.
-2. `ExecuteInitialize` (stage N+1): if the element has a snapshot, use it. Otherwise capture as today
-   (prestress removed), which keeps backward compatibility.
-3. `ExecuteBeforeSolutionLoop` (stage N+1): apply the `InitialState` as today, then erase the snapshot
-   so a stale one is never used in a later stage that does not list the process.
+2. `ExecuteInitialize` (stage N+1): if the element has a snapshot, use it. Otherwise, if the element's
+   CLs exist, capture as today (prestress removed), which keeps backward compatibility. If there is
+   no snapshot and any CL pointer is null (elements not yet initialized, i.e. the first stage), skip
+   the element: there is no previous state to carry over. Check the CLs before requesting
+   `PK2_STRESS_VECTOR`, because truss elements dereference their CL when computing it.
+3. `ExecuteBeforeSolutionLoop` (stage N+1): apply the `InitialState` only to captured elements, then
+   erase the snapshot so a stale one is never used in a later stage that does not list the process.
 
 Users opt in to correct material-change handling by also listing the process in the earlier stage.
-If the process is listed in stage 1, the fallback applies stage-1 starting stresses (prestress
-removed) as the initial state. This is accepted behaviour.
+If the process is listed in stage 1, no initial state is applied in stage 1, only the snapshot is taken.
 
 ### Error handling
 The existing `CheckRetrievedElementData` checks (non-empty, sizes match the number of CLs) apply to
@@ -61,11 +63,15 @@ Unit tests (`tests/cpp_tests/custom_processes/test_apply_final_stresses_of_previ
 2. `ExecuteFinalize` stores a snapshot, and a new process instance's `ExecuteInitialize` uses it even
    after the properties change.
 3. The snapshot is erased after `ExecuteBeforeSolutionLoop`.
+4. An element without a snapshot and with null CLs is skipped: no exception is thrown and no initial
+   state is applied.
 
-Integration test (multi-stage truss, modelled on `tests/truss_with_reset_totals`):
-- (a) Unchanged prestress: the stage-2 stress equals the stage-1 stress.
-- (b) Prestress P1 → P2: the stress shifts by P2 − P1.
-- (c) Young's modulus changed, process in both stages: the carried-over stress equals the stage-1 stress.
+Integration test (multi-stage truss, modelled on `tests/truss_with_reset_totals`, constant load F,
+`reset_totals: true`). The truss is statically determinate, so the total stress is always F/A; the
+observable is the stage-2 displacement `u_x(x) = Δε·x`:
+- (a) Unchanged prestress P: `Δε = 0`.
+- (b) Prestress P1 → P2: `Δε = (P1 − P2)/E`.
+- (c) Young's modulus E1 → E2, process in both stages: `Δε = 0`.
 
 ## Documentation
 Fix the process section in `custom_processes/README.md`, which currently describes displacements.
