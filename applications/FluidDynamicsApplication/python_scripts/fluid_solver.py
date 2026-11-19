@@ -26,7 +26,7 @@ class FluidSolver(PythonSolver):
     _CreateBuilderAndSolver
     _CreateSolutionStrategy
 
-    The solution strategy, builder_and_solver, etc. should alway be retrieved
+    The solution strategy, builder_and_solver, etc. should always be retrieved
     using the getter functions _GetSolutionStrategy, _GetBuilderAndSolver,
     etc. from this base class.
 
@@ -45,7 +45,7 @@ class FluidSolver(PythonSolver):
         self.element_name = None
         self.condition_name = None
         self.min_buffer_size = 3
-        self._enforce_element_and_conditions_replacement = False #TODO: Remove once we remove the I/O from the solver
+        self._enforce_element_and_conditions_replacement = self.settings["enforce_element_and_conditions_replacement"].GetBool() #TODO: Remove once we remove the I/O from the solver
 
         # Either retrieve the model part from the model or create a new one
         model_part_name = self.settings["model_part_name"].GetString()
@@ -94,8 +94,7 @@ class FluidSolver(PythonSolver):
             if not materials_imported:
                 KratosMultiphysics.Logger.PrintWarning(self.__class__.__name__, "Material properties have not been imported. Check \'material_import_settings\' in your ProjectParameters.json.")
             ## Replace default elements and conditions
-            use_input_model_part = self.settings["model_import_settings"]["input_type"].GetString() == "use_input_model_part"
-            if not (use_input_model_part and self._enforce_element_and_conditions_replacement):
+            if self._enforce_element_and_conditions_replacement:
                 self._ReplaceElementsAndConditions()
             ## Set and fill buffer
             self._SetAndFillBuffer()
@@ -162,30 +161,26 @@ class FluidSolver(PythonSolver):
         cond_num_nodes = self._GetConditionNumNodes()
         domain_size = self.main_model_part.ProcessInfo[KratosMultiphysics.DOMAIN_SIZE]
 
-        ## If there are no elements and/or conditions, default to triangles/tetra meshes to avoid breaking the ReplaceElementsAndConditionsProcess
-        ## This only affects the input name (if there are no elements or conditions to replace, nothing is replaced).
-        if elem_num_nodes == 0:
-            elem_num_nodes = domain_size + 1
-        if cond_num_nodes == 0:
-            cond_num_nodes = domain_size
-
-        ## Complete the element name
-        if (self.element_name is not None):
-            new_elem_name = self.element_name + str(int(domain_size)) + "D" + str(int(elem_num_nodes)) + "N"
-        else:
-            raise Exception("There is no element name. Define the self.element_name string variable in your derived solver.")
-
-        ## Complete the condition name
-        if (self.condition_name is not None):
-            new_cond_name = self.condition_name + str(int(domain_size)) + "D" + str(int(cond_num_nodes)) + "N"
-        else:
-            raise Exception("There is no condition name. Define the self.condition_name string variable in your derived solver.")
-
         ## Set the element and condition names in the Json parameters
-        #self.settings["element_replace_settings"] = KratosMultiphysics.Parameters("""{}""")
         self.settings.AddValue("element_replace_settings", KratosMultiphysics.Parameters("""{}"""))
-        self.settings["element_replace_settings"].AddEmptyValue("element_name").SetString(new_elem_name)
-        self.settings["element_replace_settings"].AddEmptyValue("condition_name").SetString(new_cond_name)
+
+        ## If there are no elements and/or conditions, we keep ReplaceElementsAndConditionsProcess settings empty
+        ## Note that if there are no element_name or condition_name replace settings, nothing is done internally
+        if elem_num_nodes != 0:
+            ## Complete the element name
+            if (self.element_name is not None):
+                new_elem_name = self.element_name + str(int(domain_size)) + "D" + str(int(elem_num_nodes)) + "N"
+            else:
+                raise Exception("There is no element name. Define the self.element_name string variable in your derived solver.")
+            self.settings["element_replace_settings"].AddEmptyValue("element_name").SetString(new_elem_name)
+
+        if cond_num_nodes != 0:
+            ## Complete the condition name
+            if (self.condition_name is not None):
+                new_cond_name = self.condition_name + str(int(domain_size)) + "D" + str(int(cond_num_nodes)) + "N"
+            else:
+                raise Exception("There is no condition name. Define the self.condition_name string variable in your derived solver.")
+            self.settings["element_replace_settings"].AddEmptyValue("condition_name").SetString(new_cond_name)
 
         ## Call the replace elements and conditions process
         KratosMultiphysics.ReplaceElementsAndConditionsProcess(self.main_model_part, self.settings["element_replace_settings"]).Execute()
@@ -314,9 +309,17 @@ class FluidSolver(PythonSolver):
         if self.element_integrates_in_time:
             # "Fake" scheme for those cases in where the element manages the time integration
             # It is required to perform the nodal update once the current time step is solved
-            scheme = KratosMultiphysics.ResidualBasedIncrementalUpdateStaticSchemeSlip(
-                domain_size,
-                domain_size + 1)
+            scheme_settings = KratosMultiphysics.Parameters("""{
+                "block_size" : 0,
+                "domain_size" : 0,
+                "rotation_dof_position" : 0,
+                "rotation_flag_name" : "SLIP"
+            }""")
+            domain_size = self.GetComputingModelPart().ProcessInfo[KratosMultiphysics.DOMAIN_SIZE]
+            scheme_settings["domain_size"].SetInt(domain_size)
+            scheme_settings["block_size"].SetInt(domain_size + 1)
+            scheme = KratosCFD.IncrementalUpdateRotationScheme(scheme_settings)
+
             # In case the BDF2 scheme is used inside the element, the BDF time discretization utility is required to update the BDF coefficients
             if (self.settings["time_scheme"].GetString() == "bdf2"):
                 time_order = 2

@@ -15,9 +15,8 @@
 
 // Project includes
 #include "includes/checks.h"
-#include "includes/define.h"
 #include "includes/kratos_flags.h"
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 #include "includes/variables.h"
 #include "includes/convection_diffusion_settings.h"
 #include "utilities/geometry_utilities.h"
@@ -366,7 +365,7 @@ std::vector<std::size_t> MixedLaplacianShiftedBoundaryElement<TDim>::GetSurrogat
     auto& r_neigh_elems = this->GetValue(NEIGHBOUR_ELEMENTS);
 
     // Check the current element faces
-    // Note that we relly on the fact that the neighbours are sorted according to the faces
+    // Note that we rely on the fact that the neighbours are sorted according to the faces
     std::vector<std::size_t> surrogate_faces_ids;
     for (std::size_t i_face = 0; i_face < n_faces; ++i_face) {
         auto p_neigh_elem = r_neigh_elems(i_face).get();

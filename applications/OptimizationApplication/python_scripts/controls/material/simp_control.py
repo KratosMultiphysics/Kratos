@@ -1,14 +1,14 @@
 import typing
+import numpy
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.OptimizationApplication as KratosOA
 from KratosMultiphysics.OptimizationApplication.controls.control import Control
 from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem import OptimizationProblem
-from KratosMultiphysics.OptimizationApplication.utilities.union_utilities import ContainerExpressionTypes
 from KratosMultiphysics.OptimizationApplication.utilities.union_utilities import SupportedSensitivityFieldVariableTypes
 from KratosMultiphysics.OptimizationApplication.utilities.model_part_utilities import ModelPartOperation
-from KratosMultiphysics.OptimizationApplication.utilities.helper_utilities import IsSameContainerExpression
 from KratosMultiphysics.OptimizationApplication.utilities.component_data_view import ComponentDataView
 from KratosMultiphysics.OptimizationApplication.filtering.filter import Factory as FilterFactory
+from KratosMultiphysics.OptimizationApplication.utilities.opt_projection import CreateProjection
 
 def Factory(model: Kratos.Model, parameters: Kratos.Parameters, optimization_problem: OptimizationProblem) -> Control:
     if not parameters.Has("name"):
@@ -24,9 +24,9 @@ class Materials:
             "young_modulus": 1.0
         }""")
 
-        self.__list_of_densities: 'list[float]' = [0.0]
-        self.__list_of_young_modulus: 'list[float]' = [0.0]
-        self.__phi: 'list[float]' = [0.0]
+        self.__list_of_densities: 'list[float]' = []
+        self.__list_of_young_modulus: 'list[float]' = []
+        self.__phi: 'list[float]' = []
 
         data: 'list[tuple[float, float]]' = []
         for params in parameters:
@@ -42,7 +42,7 @@ class Materials:
                 raise RuntimeError("Young modulus and densities are not in the ascending order.")
 
         for i, (density, young_modulus) in enumerate(data):
-            self.__phi.append(i+1)
+            self.__phi.append(i)
             self.__list_of_densities.append(density)
             self.__list_of_young_modulus.append(young_modulus)
 
@@ -64,27 +64,23 @@ class SimpControl(Control):
         self.optimization_problem = optimization_problem
 
         default_settings = Kratos.Parameters("""{
-            "controlled_model_part_names": [""],
-            "simp_power_fac"   : 3,
-            "output_all_fields": true,
-            "echo_level"       : 0,
-            "list_of_materials": [
+            "controlled_model_part_names"       : [""],
+            "output_all_fields"                 : true,
+            "echo_level"                        : 0,
+            "consider_recursive_property_update": false,
+            "density_projection_settings"       : {},
+            "young_modulus_projection_settings" : {},
+            "filter_settings"                   : {},
+            "list_of_materials"                 : [
                 {
                     "density"      : 1.0,
                     "young_modulus": 1.0
                 }
-            ],
-            "beta_settings": {
-                "initial_value": 5,
-                "max_value"    : 30,
-                "adaptive"     : true,
-                "increase_fac" : 1.05,
-                "update_period": 50
-            },
-            "filter_settings"            : {}
+            ]
         }""")
+
         parameters.ValidateAndAssignDefaults(default_settings)
-        self.simp_power_fac = parameters["simp_power_fac"].GetInt()
+
         self.output_all_fields = parameters["output_all_fields"].GetBool()
         self.echo_level = parameters["echo_level"].GetInt()
 
@@ -92,21 +88,16 @@ class SimpControl(Control):
 
         self.materials = Materials(parameters["list_of_materials"].values())
 
-        # beta settings
-        beta_settings = parameters["beta_settings"]
-        beta_settings.ValidateAndAssignDefaults(default_settings["beta_settings"])
-        self.beta = beta_settings["initial_value"].GetDouble()
-        self.beta_max = beta_settings["max_value"].GetDouble()
-        self.beta_adaptive = beta_settings["adaptive"].GetBool()
-        self.beta_increase_frac = beta_settings["increase_fac"].GetDouble()
-        self.beta_update_period = beta_settings["update_period"].GetInt()
-        self.beta_computed_step = 1
+        self.density_projection = CreateProjection(parameters["density_projection_settings"], self.optimization_problem)
+        self.young_modulus_projection = CreateProjection(parameters["young_modulus_projection_settings"], self.optimization_problem)
 
         controlled_model_names_parts = parameters["controlled_model_part_names"].GetStringArray()
         if len(controlled_model_names_parts) == 0:
             raise RuntimeError(f"No model parts are provided for SimpControl. [ control name = \"{self.GetName()}\"]")
         self.model_part_operation = ModelPartOperation(self.model, ModelPartOperation.OperationType.UNION, f"control_{self.GetName()}", controlled_model_names_parts, False)
         self.model_part: 'typing.Optional[Kratos.ModelPart]' = None
+
+        self.consider_recursive_property_update = parameters["consider_recursive_property_update"].GetBool()
 
         # filtering settings
         self.filter = FilterFactory(self.model, self.model_part_operation.GetModelPartFullName(), Kratos.DENSITY, Kratos.Globals.DataLocation.Element, parameters["filter_settings"])
@@ -119,16 +110,34 @@ class SimpControl(Control):
 
         # Creating element specific properties for Youngs Modulus and Density
         if not KratosOA.OptAppModelPartUtils.CheckModelPartStatus(self.model_part, "element_specific_properties_created"):
-            KratosOA.OptimizationUtils.CreateEntitySpecificPropertiesForContainer(self.model_part, self.model_part.Elements)
+            KratosOA.OptimizationUtils.CreateEntitySpecificPropertiesForContainer(self.model_part, self.model_part.Elements, self.consider_recursive_property_update)
             KratosOA.OptAppModelPartUtils.LogModelPartStatus(self.model_part, "element_specific_properties_created")
 
         self.filter.SetComponentDataView(ComponentDataView(self, self.optimization_problem))
         self.filter.Initialize()
 
-        # calculate phi from existing density
-        density = Kratos.Expression.ElementExpression(self.model_part)
-        KratosOA.PropertiesVariableExpressionIO.Read(density, Kratos.DENSITY)
-        self.simp_physical_phi = KratosOA.ControlUtils.SigmoidalProjectionUtils.ProjectBackward(density, self.materials.GetPhi(), self.materials.GetDensities(), self.beta, 1)
+        # initialize the projections
+        self.density_projection.SetProjectionSpaces(self.materials.GetPhi(), self.materials.GetDensities())
+        self.young_modulus_projection.SetProjectionSpaces(self.materials.GetPhi(), self.materials.GetYoungModulus())
+
+        # check if the density or Young's modulus is defined
+        element: Kratos.Element
+        for element in self.model_part.Elements:
+            break
+        is_density_defined = element.Properties.Has(Kratos.DENSITY)
+        is_youngs_modulus_defined = element.Properties.Has(Kratos.YOUNG_MODULUS)
+        if is_density_defined:
+            if is_youngs_modulus_defined:
+                Kratos.Logger.PrintWarning(self.__class__.__name__, f"Elements of {self.model_part.FullName()} defines both DENSITY and YOUNG_MODULUS. Using DENSITY for initial field calculation and ignoring YOUNG_MODULUS.")
+            density = KratosOA.TensorAdaptors.PropertiesVariableTensorAdaptor(self.model_part.Elements, Kratos.DENSITY)
+            density.CollectData()
+            self.simp_physical_phi = self.density_projection.ProjectBackward(density)
+        elif is_youngs_modulus_defined:
+            young_modulus = KratosOA.TensorAdaptors.PropertiesVariableTensorAdaptor(self.model_part.Elements, Kratos.YOUNG_MODULUS)
+            young_modulus.CollectData()
+            self.simp_physical_phi = self.young_modulus_projection.ProjectBackward(young_modulus)
+        else:
+            raise RuntimeError(f"Elements of {self.model_part.FullName()} does not define either DENSITY or YOUNG_MODULUS.")
 
         # get the control field
         self.control_phi = self.filter.UnfilterField(self.simp_physical_phi)
@@ -144,76 +153,77 @@ class SimpControl(Control):
     def GetPhysicalKratosVariables(self) -> 'list[SupportedSensitivityFieldVariableTypes]':
         return self.controlled_physical_variables
 
-    def GetEmptyField(self) -> ContainerExpressionTypes:
-        field = Kratos.Expression.ElementExpression(self.model_part)
-        Kratos.Expression.LiteralExpressionIO.SetData(field, 0.0)
-        return field
+    def GetEmptyField(self) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
+        field = Kratos.TensorAdaptors.VariableTensorAdaptor(self.model_part.Elements, Kratos.DENSITY)
+        field.data[:] = 0.0
+        return Kratos.TensorAdaptors.DoubleTensorAdaptor(field, copy=False)
 
-    def GetControlField(self) -> ContainerExpressionTypes:
-        return self.control_phi.Clone()
+    def GetControlField(self) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
+        return Kratos.TensorAdaptors.DoubleTensorAdaptor(self.control_phi) # returning a copy
 
-    def MapGradient(self, physical_gradient_variable_container_expression_map: 'dict[SupportedSensitivityFieldVariableTypes, ContainerExpressionTypes]') -> ContainerExpressionTypes:
-        keys = physical_gradient_variable_container_expression_map.keys()
+    def MapGradient(self, physical_variable_gradient_map: 'dict[SupportedSensitivityFieldVariableTypes, Kratos.TensorAdaptors.DoubleTensorAdaptor]') -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
+        keys = physical_variable_gradient_map.keys()
         if len(keys) != 2:
             raise RuntimeError(f"Not provided required gradient fields for control \"{self.GetName()}\". Following are the variables:\n\t" + "\n\t".join([k.Name() for k in keys]))
         if  Kratos.DENSITY not in keys or Kratos.YOUNG_MODULUS not in keys:
             raise RuntimeError(f"The required gradient for control \"{self.GetName()}\" w.r.t. DENSITY or YOUNG_MODULUS not found. Followings are the variables:\n\t" + "\n\t".join([k.Name() for k in keys]))
 
         # first calculate the density partial sensitivity of the response function
-        d_j_d_density = physical_gradient_variable_container_expression_map[Kratos.DENSITY]
+        d_j_d_density = physical_variable_gradient_map[Kratos.DENSITY]
 
         # second calculate the young modulus partial sensitivity of the response function
-        d_j_d_youngs = physical_gradient_variable_container_expression_map[Kratos.YOUNG_MODULUS]
+        d_j_d_youngs = physical_variable_gradient_map[Kratos.YOUNG_MODULUS]
 
         # now compute response function total sensitivity w.r.t. phi
-        d_j_d_phi = d_j_d_density * self.d_density_d_phi + d_j_d_youngs * self.d_young_modulus_d_phi
+        d_j_d_phi = Kratos.TensorAdaptors.DoubleTensorAdaptor(d_j_d_density)
+        d_j_d_phi.data = d_j_d_density.data * self.d_density_d_phi.data + d_j_d_youngs.data * self.d_young_modulus_d_phi.data
 
         return self.filter.BackwardFilterIntegratedField(d_j_d_phi)
 
-    def Update(self, control_field: ContainerExpressionTypes) -> bool:
-        if not IsSameContainerExpression(control_field, self.GetEmptyField()):
-            raise RuntimeError(f"Updates for the required element container not found for control \"{self.GetName()}\". [ required model part name: {self.model_part.FullName()}, given model part name: {control_field.GetModelPart().FullName()} ]")
+    def Update(self, control_field: Kratos.TensorAdaptors.DoubleTensorAdaptor) -> bool:
+        if control_field.GetContainer() != self.model_part.Elements:
+            raise RuntimeError(f"Updates for the required element container not found for control \"{self.GetName()}\". [ required model part name: {self.model_part.FullName()} ]")
 
-        update = control_field - self.control_phi
-        if Kratos.Expression.Utils.NormL2(update) > 1e-15:
-            self.control_phi = control_field
+        update = Kratos.TensorAdaptors.DoubleTensorAdaptor(control_field)
+        update.data = control_field.data - self.control_phi.data
+        if numpy.linalg.norm(update.data) > 1e-15:
+            self.control_phi.data[:] = control_field.data[:]
             self._UpdateAndOutputFields(update)
-            self.filter.Update()
+            self.density_projection.Update()
+            self.young_modulus_projection.Update()
+            return True
 
-        self.__UpdateBeta()
+        self.density_projection.Update()
+        self.young_modulus_projection.Update()
+        return False
 
-    def __UpdateBeta(self) -> None:
-        if self.beta_adaptive:
-            step = self.optimization_problem.GetStep()
-            if step % self.beta_update_period == 0 and self.beta_computed_step != step:
-                self.beta_computed_step = step
-                self.beta = min(self.beta * self.beta_increase_frac, self.beta_max)
-                if self.echo_level > 0:
-                    Kratos.Logger.PrintInfo(f"::{self.GetName()}::", f"Increased beta to {self.beta}.")
-
-    def _UpdateAndOutputFields(self, update: ContainerExpressionTypes) -> None:
+    def _UpdateAndOutputFields(self, update: Kratos.TensorAdaptors.DoubleTensorAdaptor) -> None:
         # filter the control field
         physical_phi_update = self.filter.ForwardFilterField(update)
-        self.simp_physical_phi = Kratos.Expression.Utils.Collapse(self.simp_physical_phi + physical_phi_update)
+        self.simp_physical_phi.data += physical_phi_update.data
 
-        density =  KratosOA.ControlUtils.SigmoidalProjectionUtils.ProjectForward(self.simp_physical_phi, self.materials.GetPhi(), self.materials.GetDensities(), self.beta, 1)
-        KratosOA.PropertiesVariableExpressionIO.Write(density, Kratos.DENSITY)
-        self.un_buffered_data.SetValue("DENSITY", density.Clone(), overwrite=True)
+        density = self.density_projection.ProjectForward(self.simp_physical_phi)
+        KratosOA.TensorAdaptors.PropertiesVariableTensorAdaptor(density, Kratos.DENSITY, copy=False).StoreData()
+        if self.consider_recursive_property_update:
+            KratosOA.OptimizationUtils.UpdatePropertiesVariableWithRootValueRecursively(density.GetContainer(), Kratos.DENSITY)
+        self.un_buffered_data.SetValue("DENSITY", density, overwrite=True)
 
-        youngs_modulus =  KratosOA.ControlUtils.SigmoidalProjectionUtils.ProjectForward(self.simp_physical_phi, self.materials.GetPhi(), self.materials.GetYoungModulus(), self.beta, self.simp_power_fac)
-        KratosOA.PropertiesVariableExpressionIO.Write(youngs_modulus, Kratos.YOUNG_MODULUS)
-        self.un_buffered_data.SetValue("YOUNG_MODULUS", youngs_modulus.Clone(), overwrite=True)
+        youngs_modulus = self.young_modulus_projection.ProjectForward(self.simp_physical_phi)
+        KratosOA.TensorAdaptors.PropertiesVariableTensorAdaptor(youngs_modulus, Kratos.YOUNG_MODULUS, copy=False).StoreData()
+        if self.consider_recursive_property_update:
+            KratosOA.OptimizationUtils.UpdatePropertiesVariableWithRootValueRecursively(youngs_modulus.GetContainer(), Kratos.YOUNG_MODULUS)
+        self.un_buffered_data.SetValue("YOUNG_MODULUS", youngs_modulus, overwrite=True)
 
         # now calculate the total sensitivities of density w.r.t. phi
-        self.d_density_d_phi = KratosOA.ControlUtils.SigmoidalProjectionUtils.CalculateForwardProjectionGradient(self.simp_physical_phi, self.materials.GetPhi(), self.materials.GetDensities(), self.beta, 1)
+        self.d_density_d_phi = self.density_projection.ForwardProjectionGradient(self.simp_physical_phi)
 
         # now calculate the total sensitivities of young modulus w.r.t. simp_physical_phi
-        self.d_young_modulus_d_phi = KratosOA.ControlUtils.SigmoidalProjectionUtils.CalculateForwardProjectionGradient(self.simp_physical_phi, self.materials.GetPhi(), self.materials.GetYoungModulus(), self.beta, self.simp_power_fac)
+        self.d_young_modulus_d_phi = self.young_modulus_projection.ForwardProjectionGradient(self.simp_physical_phi)
 
         # now output the fields
         un_buffered_data = ComponentDataView(self, self.optimization_problem).GetUnBufferedData()
         un_buffered_data.SetValue(f"{self.GetName()}", self.simp_physical_phi.Clone(),overwrite=True)
         if self.output_all_fields:
-            un_buffered_data.SetValue(f"{self.GetName()}_update", physical_phi_update.Clone(), overwrite=True)
+            un_buffered_data.SetValue(f"{self.GetName()}_update", physical_phi_update, overwrite=True)
             un_buffered_data.SetValue(f"dDENSITY_d{self.GetName()}", self.d_density_d_phi.Clone(), overwrite=True)
             un_buffered_data.SetValue(f"dYOUNG_MODULUS_d{self.GetName()}", self.d_young_modulus_d_phi.Clone(), overwrite=True)

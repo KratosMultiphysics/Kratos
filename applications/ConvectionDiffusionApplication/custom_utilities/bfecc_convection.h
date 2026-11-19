@@ -85,7 +85,7 @@ public:
             rNode.SetValue(rVar, 0.0);
         });
 
-        mLimiter.resize(nparticles);
+        mLimiter.resize(nparticles, false);
         if (mActivateLimiter){
             CalculateLimiter(rModelPart, rVar);
         } else{
@@ -285,7 +285,7 @@ public:
 
     // ************************************************************************************************************
     // See [Kuzmin et al., Comput. Methods Appl. Mech. Engrg., 322 (2017) 23–41] for more info about this limiter
-    // Befor calling make sure that non-historical variable "DISTANCE_GRADIENT" contains the nodal gradient of rVar
+    // Before calling make sure that non-historical variable "DISTANCE_GRADIENT" contains the nodal gradient of rVar
     void CalculateLimiter(
         ModelPart& rModelPart,
         const Variable< double >& rVar)
@@ -296,8 +296,8 @@ public:
         const int nparticles = rModelPart.Nodes().size();
 
         if(static_cast<int>(mSigmaPlus.size()) != nparticles){
-            mSigmaPlus.resize(nparticles);
-            mSigmaMinus.resize(nparticles);
+            mSigmaPlus.resize(nparticles, false);
+            mSigmaMinus.resize(nparticles, false);
         }
 
         auto& r_default_comm = rModelPart.GetCommunicator().GetDataCommunicator();

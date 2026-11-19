@@ -9,6 +9,7 @@ include(pybind11Tools)
 
 include_directories( ${OPENSUBDIV_INCLUDE_DIR} )
 include_directories( ${KRATOS_SOURCE_DIR}/kratos )
+include_directories( ${KRATOS_SOURCE_DIR}/external_libraries/nanoflann )
 
 ## Optimization core sources
 file( GLOB_RECURSE KRATOS_OPTIMIZATION_APPLICATION_CORE
@@ -34,10 +35,11 @@ file( GLOB_RECURSE KRATOS_OPTIMIZATION_APPLICATION_PYTHON_INTERFACE
 # Optimization testing sources
 if(${KRATOS_BUILD_TESTING} MATCHES ON)
     file(GLOB_RECURSE KRATOS_OPTIMIZATION_APPLICATION_TESTING_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/cpp_tests/*.cpp)
+    kratos_add_gtests(TARGET KratosOptimizationCore SOURCES "${KRATOS_OPTIMIZATION_APPLICATION_TESTING_SOURCES}" USE_CUSTOM_MAIN)
 endif(${KRATOS_BUILD_TESTING} MATCHES ON)
 
-add_library(KratosOptimizationCore SHARED ${KRATOS_OPTIMIZATION_APPLICATION_CORE} ${KRATOS_OPTIMIZATION_APPLICATION_TESTING_SOURCES})
-target_link_libraries(KratosOptimizationCore PUBLIC KratosCore PRIVATE ${OPENSUBDIV_LIBRARIES})
+add_library(KratosOptimizationCore SHARED ${KRATOS_OPTIMIZATION_APPLICATION_CORE})
+target_link_libraries(KratosOptimizationCore PUBLIC KratosCore)
 set_target_properties(KratosOptimizationCore PROPERTIES COMPILE_DEFINITIONS "OPTIMIZATION_APPLICATION=EXPORT,API")
 
 ###############################################################

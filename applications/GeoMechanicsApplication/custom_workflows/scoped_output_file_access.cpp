@@ -11,7 +11,7 @@
 //
 
 #include "scoped_output_file_access.h"
-#include "strategy_wrapper.hpp"
+#include "strategy_wrapper.h"
 
 namespace Kratos
 {
@@ -22,9 +22,6 @@ ScopedOutputFileAccess::ScopedOutputFileAccess(StrategyWrapper& rStrategyWrapper
     mrStrategyWrapper.InitializeOutput();
 }
 
-ScopedOutputFileAccess::~ScopedOutputFileAccess()
-{
-    mrStrategyWrapper.FinalizeOutput();
-}
+ScopedOutputFileAccess::~ScopedOutputFileAccess() { mrStrategyWrapper.FinalizeOutput(); }
 
 } // namespace Kratos

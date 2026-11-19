@@ -11,9 +11,13 @@
 //                   Jonathan Nuttall
 
 #include "apply_constant_phreatic_multi_line_pressure_process.h"
+#include "geo_mechanics_application_variables.h"
+#include "includes/kratos_flags.h"
+#include "includes/model_part.h"
 
 namespace Kratos
 {
+using namespace std::string_literals;
 
 ApplyConstantPhreaticMultiLinePressureProcess::ApplyConstantPhreaticMultiLinePressureProcess(ModelPart& model_part,
                                                                                              Parameters rParameters)
@@ -26,7 +30,6 @@ ApplyConstantPhreaticMultiLinePressureProcess::ApplyConstantPhreaticMultiLinePre
     mVariableName          = rParameters["variable_name"].GetString();
     mIsFixed               = rParameters["is_fixed"].GetBool();
     mIsFixedProvided       = rParameters.Has("is_fixed");
-    mIsSeepage             = rParameters["is_seepage"].GetBool();
     mSpecificWeight        = rParameters["specific_weight"].GetDouble();
     mPressureTensionCutOff = rParameters["pressure_tension_cut_off"].GetDouble();
     mOutOfPlaneDirection   = rParameters["out_of_plane_direction"].GetInt();
@@ -40,22 +43,21 @@ ApplyConstantPhreaticMultiLinePressureProcess::ApplyConstantPhreaticMultiLinePre
     KRATOS_CATCH("")
 }
 
-void ApplyConstantPhreaticMultiLinePressureProcess::InitializeParameters(Parameters& rParameters) const
+void ApplyConstantPhreaticMultiLinePressureProcess::InitializeParameters(Parameters& rParameters)
 {
     Parameters default_parameters(R"(
             {
                 "model_part_name":"PLEASE_CHOOSE_MODEL_PART_NAME",
                 "variable_name": "PLEASE_PRESCRIBE_VARIABLE_NAME",
                 "is_fixed": false,
-                "is_seepage": false,
                 "gravity_direction": 1,
                 "out_of_plane_direction": 2,
-                "x_coordinates":           [0.0,1.0],
-                "y_coordinates":           [1.0,0.5],
-				"z_coordinates":           [0.0,0.0],
+                "x_coordinates":           [0.0, 1.0],
+                "y_coordinates":           [1.0, 0.5],
+                "z_coordinates":           [0.0, 0.0],
                 "specific_weight" : 10000.0,
                 "pressure_tension_cut_off" : 0.0,
-                "table" : [0,1]
+                "table" : [0, 0]
             }  )");
 
     // Some values are mandatory, since no meaningful default value exist. For this reason try
@@ -80,6 +82,13 @@ void ApplyConstantPhreaticMultiLinePressureProcess::ValidateCoordinates(const Pa
     if (!std::is_sorted(HorizontalDirectionCoordinates().begin(), HorizontalDirectionCoordinates().end())) {
         KRATOS_ERROR << "The Horizontal Elements Coordinates are not ordered." << rParameters << std::endl;
     }
+
+    KRATOS_ERROR_IF(GravityDirectionCoordinates().size() < 2)
+        << "At least two coordinates in gravity direction must be given, but got "
+        << GravityDirectionCoordinates().size() << std::endl;
+    KRATOS_ERROR_IF(HorizontalDirectionCoordinates().size() < 2)
+        << "At least two coordinates in horizontal direction must be given, but got "
+        << HorizontalDirectionCoordinates().size() << std::endl;
 }
 
 void ApplyConstantPhreaticMultiLinePressureProcess::InitializeCoordinates(const Parameters& rParameters)
@@ -139,19 +148,10 @@ void ApplyConstantPhreaticMultiLinePressureProcess::ExecuteInitialize()
 
     block_for_each(mrModelPart.Nodes(), [&var, this](Node& rNode) {
         const double pressure = CalculatePressure(rNode);
-        if (IsSeepage()) {
-            if (pressure < PORE_PRESSURE_SIGN_FACTOR * PressureTensionCutOff()) {
-                rNode.FastGetSolutionStepValue(var) = pressure;
-                if (IsFixed()) rNode.Fix(var);
-            } else {
-                if (IsFixedProvided()) rNode.Free(var);
-            }
-        } else {
-            if (IsFixed()) rNode.Fix(var);
-            else if (IsFixedProvided()) rNode.Free(var);
-            rNode.FastGetSolutionStepValue(var) =
-                std::min(pressure, PORE_PRESSURE_SIGN_FACTOR * PressureTensionCutOff());
-        }
+        if (IsFixed()) rNode.Fix(var);
+        else if (IsFixedProvided()) rNode.Free(var);
+        rNode.FastGetSolutionStepValue(var) =
+            std::min(pressure, PORE_PRESSURE_SIGN_FACTOR * PressureTensionCutOff());
     });
 
     KRATOS_CATCH("")
@@ -159,12 +159,12 @@ void ApplyConstantPhreaticMultiLinePressureProcess::ExecuteInitialize()
 
 std::string ApplyConstantPhreaticMultiLinePressureProcess::Info() const
 {
-    return "ApplyConstantPhreaticMultiLinePressureProcess";
+    return "ApplyConstantPhreaticMultiLinePressureProcess"s;
 }
 
 void ApplyConstantPhreaticMultiLinePressureProcess::PrintInfo(std::ostream& rOStream) const
 {
-    rOStream << "ApplyConstantPhreaticMultiLinePressureProcess";
+    rOStream << Info();
 }
 
 const std::string& ApplyConstantPhreaticMultiLinePressureProcess::VariableName() const
@@ -178,8 +178,6 @@ bool ApplyConstantPhreaticMultiLinePressureProcess::IsFixedProvided() const
 {
     return mIsFixedProvided;
 }
-
-bool ApplyConstantPhreaticMultiLinePressureProcess::IsSeepage() const { return mIsSeepage; }
 
 unsigned int ApplyConstantPhreaticMultiLinePressureProcess::GravityDirection() const
 {
@@ -241,7 +239,7 @@ int ApplyConstantPhreaticMultiLinePressureProcess::findIndex(const Node& rNode) 
         }
     }
 
-    return number_of_coordinates - 1;
+    return number_of_coordinates - 2;
 }
 
 double ApplyConstantPhreaticMultiLinePressureProcess::CalculatePressure(const Node& rNode,

@@ -18,7 +18,7 @@
 
 // Application includes
 #include "symbolic_stokes.h"
-#include "custom_utilities/symbolic_stokes_data.h"
+#include "data_containers/stokes/stokes_data.h"
 #include "custom_utilities/fluid_element_utilities.h"
 
 namespace Kratos
@@ -206,7 +206,7 @@ void SymbolicStokes<TElementData>::AddBoundaryTraction(
 
     // Compute some Gauss pt. auxiliar matrices
     const BoundedMatrix<double, Dim, StrainSize> aux_matrix_AC = prod(voigt_normal_projection_matrix, rData.C);
-    const BoundedMatrix<double, StrainSize, LocalSize> aux_matrix_ACB = prod(aux_matrix_AC, B_matrix);
+    const BoundedMatrix<double, Dim, LocalSize> aux_matrix_ACB = prod(aux_matrix_AC, B_matrix);
 
     // Fill the pressure to Voigt notation operator matrix
     BoundedMatrix<double, StrainSize, LocalSize> pres_to_voigt_matrix_op = ZeroMatrix(StrainSize, LocalSize);
@@ -224,7 +224,7 @@ void SymbolicStokes<TElementData>::AddBoundaryTraction(
         }
     }
 
-    // Contribution coming fron the shear stress operator
+    // Contribution coming from the shear stress operator
     noalias(rData.lhs) = prod(N_aux_trans, aux_matrix_ACB);
 
     // Contribution coming from the pressure terms

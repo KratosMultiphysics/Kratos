@@ -23,14 +23,16 @@
 #include "linear_solvers/bicgstab_solver.h"
 #include "linear_solvers/tfqmr_solver.h"
 #include "includes/dof.h"
-#include "spaces/ublas_space.h"
 #include "includes/ublas_complex_interface.h"
 
+#include "linear_solvers/linear_solver.h"
+#include "spaces/default_spaces.h"
 #include "linear_solvers/reorderer.h"
 #include "linear_solvers/direct_solver.h"
 #include "linear_solvers/skyline_lu_factorization_solver.h"
 #include "linear_solvers/skyline_lu_custom_scalar_solver.h"
 #include "linear_solvers/scaling_solver.h"
+#include "linear_solvers/fallback_linear_solver.h"
 
 #include "linear_solvers/preconditioner.h"
 #include "linear_solvers/diagonal_preconditioner.h"
@@ -43,40 +45,41 @@
 namespace Kratos::Python
 {
     template <class TDataType>
-    using TSpaceType = UblasSpace<TDataType, boost::numeric::ublas::compressed_matrix<TDataType>, boost::numeric::ublas::vector<TDataType>>;
+    using TSpaceType = TDefaultSparseSpace<TDataType>;
     template <class TDataType>
-    using TLocalSpaceType = UblasSpace<TDataType, DenseMatrix<TDataType>, DenseVector<TDataType>>;
+    using TLocalSpaceType = TDefaultDenseSpace<TDataType>;
     template <class TDataType, class TOtherDataType>
     using TLinearSolverType = LinearSolver<TSpaceType<TDataType>, TLocalSpaceType<TOtherDataType>>;
     template <class TDataType>
-    using TDirectSolverType = DirectSolver<TUblasSparseSpace<TDataType>, TUblasDenseSpace<TDataType>>;
+    using TDirectSolverType = DirectSolver<TSpaceType<TDataType>, TLocalSpaceType<TDataType>>;
 
 void  AddLinearSolversToPython(pybind11::module& m)
 {
     namespace py = pybind11;
 
-    typedef UblasSpace<double, CompressedMatrix, boost::numeric::ublas::vector<double>> SpaceType;
-    typedef UblasSpace<double, Matrix, Vector> LocalSpaceType;
-    typedef TUblasSparseSpace<std::complex<double>> ComplexSpaceType;
-    typedef TUblasDenseSpace<std::complex<double>> ComplexLocalSpaceType;
+    using SpaceType = DefaultSparseSpaceType;
+    using LocalSpaceType = DefaultLocalSpaceType;
+    using ComplexSpaceType = DefaultComplexSparseSpaceType;
+    using ComplexLocalSpaceType = DefaultComplexLocalSpaceType;
 
-    typedef LinearSolver<SpaceType,  LocalSpaceType> LinearSolverType;
-    typedef IterativeSolver<SpaceType,  LocalSpaceType> IterativeSolverType;
-    typedef CGSolver<SpaceType,  LocalSpaceType> CGSolverType;
-    typedef DeflatedCGSolver<SpaceType,  LocalSpaceType> DeflatedCGSolverType;
-    typedef BICGSTABSolver<SpaceType,  LocalSpaceType> BICGSTABSolverType;
-    typedef TFQMRSolver<SpaceType,  LocalSpaceType> TFQMRSolverType;
-    typedef ScalingSolver<SpaceType,  LocalSpaceType> ScalingSolverType;
-    typedef PowerIterationEigenvalueSolver<SpaceType, LocalSpaceType, LinearSolverType> PowerIterationEigenvalueSolverType;
-    typedef PowerIterationHighestEigenvalueSolver<SpaceType, LocalSpaceType, LinearSolverType> PowerIterationHighestEigenvalueSolverType;
-    typedef RayleighQuotientIterationEigenvalueSolver<SpaceType, LocalSpaceType, LinearSolverType> RayleighQuotientIterationEigenvalueSolverType;
+    using LinearSolverType = LinearSolver<SpaceType, LocalSpaceType>;
+    using IterativeSolverType = IterativeSolver<SpaceType, LocalSpaceType>;
+    using CGSolverType = CGSolver<SpaceType, LocalSpaceType>;
+    using DeflatedCGSolverType = DeflatedCGSolver<SpaceType, LocalSpaceType>;
+    using BICGSTABSolverType = BICGSTABSolver<SpaceType, LocalSpaceType>;
+    using TFQMRSolverType = TFQMRSolver<SpaceType, LocalSpaceType>;
+    using ScalingSolverType = ScalingSolver<SpaceType, LocalSpaceType>;
+    using PowerIterationEigenvalueSolverType = PowerIterationEigenvalueSolver<SpaceType, LocalSpaceType, LinearSolverType>;
+    using PowerIterationHighestEigenvalueSolverType = PowerIterationHighestEigenvalueSolver<SpaceType, LocalSpaceType, LinearSolverType>;
+    using RayleighQuotientIterationEigenvalueSolverType = RayleighQuotientIterationEigenvalueSolver<SpaceType, LocalSpaceType, LinearSolverType>;
 
-    typedef TLinearSolverType<std::complex<double>, std::complex<double>> ComplexLinearSolverType;
-    typedef TLinearSolverType<double, std::complex<double>> MixedLinearSolverType;
-    typedef TDirectSolverType<std::complex<double>> ComplexDirectSolverType;
-    typedef SkylineLUCustomScalarSolver<ComplexSpaceType, ComplexLocalSpaceType> ComplexSkylineLUSolverType;
+    using ComplexLinearSolverType = TLinearSolverType<std::complex<double>, std::complex<double>>;
+    using MixedLinearSolverType = TLinearSolverType<double, std::complex<double>>;
+    using ComplexDirectSolverType = TDirectSolverType<std::complex<double>>;
+    using ComplexSkylineLUSolverType = SkylineLUCustomScalarSolver<ComplexSpaceType, ComplexLocalSpaceType>;
 
     bool (LinearSolverType::*pointer_to_solve)(LinearSolverType::SparseMatrixType& rA, LinearSolverType::VectorType& rX, LinearSolverType::VectorType& rB) = &LinearSolverType::Solve;
+    bool (LinearSolverType::*pointer_to_multi_solve)(LinearSolverType::SparseMatrixType& rA,LinearSolverType::DenseMatrixType& rX, LinearSolverType::DenseMatrixType& rB) = &LinearSolverType::Solve;
     void (LinearSolverType::*pointer_to_solve_eigen)(LinearSolverType::SparseMatrixType& rK, LinearSolverType::SparseMatrixType& rM,LinearSolverType::DenseVectorType& Eigenvalues, LinearSolverType::DenseMatrixType& Eigenvectors) = &LinearSolverType::Solve;
     bool (ComplexLinearSolverType::*pointer_to_complex_solve)(ComplexLinearSolverType::SparseMatrixType& rA, ComplexLinearSolverType::VectorType& rX, ComplexLinearSolverType::VectorType& rB) = &ComplexLinearSolverType::Solve;
     void (ComplexLinearSolverType::*pointer_to_complex_solve_eigen)(ComplexLinearSolverType::SparseMatrixType& rK, ComplexLinearSolverType::SparseMatrixType& rM, ComplexLinearSolverType::DenseVectorType& Eigenvalues, ComplexLinearSolverType::DenseMatrixType& Eigenvectors) = &ComplexLinearSolverType::Solve;
@@ -85,26 +88,26 @@ void  AddLinearSolversToPython(pybind11::module& m)
     //****************************************************************************************************
     //preconditioners
     //****************************************************************************************************
-    typedef Preconditioner<SpaceType,  LocalSpaceType> PreconditionerType;
+    using PreconditionerType = Preconditioner<SpaceType,  LocalSpaceType>;
 
     py::class_<PreconditionerType, PreconditionerType::Pointer>(m,"Preconditioner")
     .def(py::init< >() )
     .def("__str__", PrintObject<PreconditionerType>)
     ;
 
-    typedef DiagonalPreconditioner<SpaceType,  LocalSpaceType> DiagonalPreconditionerType;
+    using DiagonalPreconditionerType = DiagonalPreconditioner<SpaceType,  LocalSpaceType>;
     py::class_<DiagonalPreconditionerType, DiagonalPreconditionerType::Pointer, PreconditionerType>(m,"DiagonalPreconditioner")
     .def(py::init< >() )
     .def("__str__", PrintObject<DiagonalPreconditionerType>)
     ;
 
-    typedef ILUPreconditioner<SpaceType,  LocalSpaceType> ILUPreconditionerType;
+    using ILUPreconditionerType = ILUPreconditioner<SpaceType,  LocalSpaceType>;
     py::class_<ILUPreconditionerType, ILUPreconditionerType::Pointer, PreconditionerType>(m,"ILUPreconditioner")
     .def(py::init< >() )
     .def("__str__", PrintObject<ILUPreconditionerType>)
     ;
 
-    typedef ILU0Preconditioner<SpaceType,  LocalSpaceType> ILU0PreconditionerType;
+    using ILU0PreconditionerType = ILU0Preconditioner<SpaceType,  LocalSpaceType>;
     py::class_<ILU0PreconditionerType, ILU0PreconditionerType::Pointer, PreconditionerType>(m,"ILU0Preconditioner")
     .def(py::init< >() )
     .def("__str__", PrintObject<ILU0PreconditionerType>)
@@ -118,6 +121,7 @@ void  AddLinearSolversToPython(pybind11::module& m)
     .def("Initialize",&LinearSolverType::Initialize)
     .def("Solve",pointer_to_solve)
     .def("Solve",pointer_to_solve_eigen)
+    .def("Solve",pointer_to_multi_solve)
     .def("Clear",&LinearSolverType::Clear)
     .def("__str__", PrintObject<LinearSolverType>)
     .def( "GetIterationsNumber",&LinearSolverType::GetIterationsNumber)
@@ -191,9 +195,9 @@ void  AddLinearSolversToPython(pybind11::module& m)
     .def(py::init<Parameters, LinearSolverType::Pointer>())
     ;
 
-    typedef Reorderer<SpaceType,  LocalSpaceType > ReordererType;
-    typedef DirectSolver<SpaceType,  LocalSpaceType, ReordererType > DirectSolverType;
-    typedef SkylineLUFactorizationSolver<SpaceType,  LocalSpaceType, ReordererType > SkylineLUFactorizationSolverType;
+    using ReordererType = Reorderer<SpaceType, LocalSpaceType>;
+    using DirectSolverType = DirectSolver<SpaceType, LocalSpaceType, ReordererType>;
+    using SkylineLUFactorizationSolverType = SkylineLUFactorizationSolver<SpaceType, LocalSpaceType, ReordererType>;
 
     py::class_<ReordererType, ReordererType::Pointer>(m,"Reorderer")
     .def(py::init< >() )
@@ -235,6 +239,25 @@ void  AddLinearSolversToPython(pybind11::module& m)
 // 		  .def(py::init<double, unsigned int,  PreconditionerType::Pointer, ModelPart*>())
     //.def("",&LinearSolverType::)
     .def("__str__", PrintObject<DeflatedCGSolverType>)
+    ;
+
+    using FallbackLinearSolverType = FallbackLinearSolver<SpaceType, LocalSpaceType>;
+    py::class_<FallbackLinearSolverType, FallbackLinearSolverType::Pointer, LinearSolverType>(m, "FallbackLinearSolver")
+    .def(py::init<Parameters>())
+    .def(py::init<const std::vector<LinearSolverType::Pointer>&, Parameters>())
+    // .def("AddSolver", [](FallbackLinearSolverType& rSelf, LinearSolverType::Pointer pSolver) {
+    //     rSelf.AddSolver(pSolver);
+    // })
+    // .def("AddSolver", [](FallbackLinearSolverType& rSelf, const Parameters ThisParameters) {
+    //     rSelf.AddSolver(ThisParameters);
+    // })
+    .def("GetSolvers", &FallbackLinearSolverType::GetSolvers)
+    // .def("SetSolvers", &FallbackLinearSolverType::SetSolvers)
+    .def("GetResetSolverEachTry", &FallbackLinearSolverType::GetResetSolverEachTry)
+    // .def("SetResetSolverIndexEachTry", &FallbackLinearSolverType::SetResetSolverIndexEachTry)
+    .def("GetParameters", &FallbackLinearSolverType::GetParameters)
+    .def("GetCurrentSolverIndex", &FallbackLinearSolverType::GetCurrentSolverIndex)
+    .def("ClearCurrentSolverIndex", &FallbackLinearSolverType::ClearCurrentSolverIndex)
     ;
 
 }

@@ -152,7 +152,7 @@ public:
         mShapeFunctionsU.ResizeDataContainers(PolynomialDegreeU, DerivativeOrder);
         mShapeFunctionsV.ResizeDataContainers(PolynomialDegreeV, DerivativeOrder);
         mShapeFunctionsW.ResizeDataContainers(PolynomialDegreeW, DerivativeOrder);
-        mShapeFunctionValues.resize(number_of_nonzero_control_points * number_of_shape_function_rows);
+        mShapeFunctionValues.resize(number_of_nonzero_control_points * number_of_shape_function_rows, false);
         // mWeightedSums.resize(number_of_shape_function_rows);
 
         mDerivativeOrder = DerivativeOrder;
@@ -418,7 +418,7 @@ public:
     {
         // Check input
         KRATOS_WARNING("NURBSVolumeShapeFunctions: ComputeNurbsShapeFunctionValuesAtSpan")
-            << "The NURBS weights are not yet imlemented. "
+            << "The NURBS weights are not yet implemented. "
             << "Therefore the 'ComputeBSplineShapeFunctionValuesAtSpan' is invoked." << std::endl;
 
         // Compute B-Spline shape functions

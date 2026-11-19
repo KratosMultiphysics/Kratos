@@ -15,18 +15,29 @@ file(GLOB_RECURSE KRATOS_MPI_SOURCES
 ## Kratos MPI extension Python interface
 file(GLOB_RECURSE KRATOS_MPI_PYTHON_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/python/*.cpp)
 
-## Kratos MPI test sources.
+## Kratos tests sources. Enabled by default
 if(${KRATOS_BUILD_TESTING} MATCHES ON)
-    file(GLOB_RECURSE KRATOS_MPI_TEST_SOURCES 
-      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_utilities/*.cpp
-      ${CMAKE_CURRENT_SOURCE_DIR}/tests/cpp_tests/*.cpp
-    )
+    file(GLOB_RECURSE KRATOS_MPI_TEST_UTILITIES_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_utilities/*.cpp)
+    file(GLOB_RECURSE KRATOS_MPI_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/cpp_tests/*.cpp)
+
+    add_library(KratosMPICoreTestUtilities SHARED ${KRATOS_MPI_TEST_UTILITIES_SOURCES})
+    add_executable(KratosMPICoreTest ${KRATOS_MPI_TEST_SOURCES} ${CMAKE_CURRENT_SOURCE_DIR}/testing/mpi_testing.cpp)
+
+    target_link_libraries(KratosMPICoreTestUtilities PUBLIC KratosMPICore KratosCoreTestUtilities)
+    target_link_libraries(KratosMPICoreTest PUBLIC KratosMPICoreTestUtilities)
+
+    # Discover mechanism for mpi tests in not implemented in gtest. We can wrapp the execution in a custom command
+    # but installing and calling it would be best for this case.
+
+    # gtest_discover_tests(KratosMPICoreTest)
+    install(TARGETS KratosMPICoreTestUtilities DESTINATION libs)
+    install(TARGETS KratosMPICoreTest DESTINATION test)
 endif(${KRATOS_BUILD_TESTING} MATCHES ON)
 
 ###############################################################################
 
 ## Define library for the C++ layer
-add_library(KratosMPICore SHARED ${KRATOS_MPI_SOURCES} ${KRATOS_MPI_TEST_SOURCES})
+add_library(KratosMPICore SHARED ${KRATOS_MPI_SOURCES})
 target_link_libraries(KratosMPICore PUBLIC KratosCore ${MPI_LIBRARIES} )
 #set_target_properties(KratosMPICore PROPERTIES COMPILE_DEFINITIONS "KRATOS_MPI_CORE=IMPORT,API")
 
@@ -37,7 +48,7 @@ target_link_libraries(KratosMPI PRIVATE KratosMPICore KratosCore )
 # set_target_properties(KratosMPI PROPERTIES PREFIX "")
 
 # Install library
-install(TARGETS KratosMPICore DESTINATION libs )
+install(TARGETS KratosMPICore DESTINATION libs)
 install(TARGETS KratosMPI DESTINATION libs)
 
 # Define custom targets
@@ -59,4 +70,14 @@ if(${INSTALL_TESTING_FILES} MATCHES ON )
     PATTERN "*.cpp" EXCLUDE
     PATTERN "*.hpp" EXCLUDE
   )
+
+  if(${KRATOS_USE_FUTURE} MATCHES ON)
+    install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/future/tests DESTINATION kratos/future/mpi
+      PATTERN "*.git" EXCLUDE
+      PATTERN "*.c" EXCLUDE
+      PATTERN "*.h" EXCLUDE
+      PATTERN "*.cpp" EXCLUDE
+      PATTERN "*.hpp" EXCLUDE
+    )
+  endif(${KRATOS_USE_FUTURE} MATCHES ON)
 endif(${INSTALL_TESTING_FILES} MATCHES ON)

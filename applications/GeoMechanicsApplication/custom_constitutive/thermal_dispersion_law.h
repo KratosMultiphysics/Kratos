@@ -30,21 +30,15 @@ public:
 
     explicit GeoThermalDispersionLaw(SizeType NumberOfDimensions);
 
-    Matrix CalculateThermalDispersionMatrix(const Properties& rProp, const ProcessInfo& rProcessInfo) const override;
+    [[nodiscard]] Matrix CalculateThermalDispersionMatrix(const Properties& rProp) const override;
 
 private:
     std::size_t mNumberOfDimensions = 2;
 
     friend class Serializer;
 
-    void save(Serializer& rSerializer) const override
-    {
-        rSerializer.save("NumberOfDimensions", mNumberOfDimensions);
-    }
+    void save(Serializer& rSerializer) const override;
 
-    void load(Serializer& rSerializer) override
-    {
-        rSerializer.load("NumberOfDimensions", mNumberOfDimensions);
-    }
+    void load(Serializer& rSerializer) override;
 };
 } // namespace Kratos.

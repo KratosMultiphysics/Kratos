@@ -19,13 +19,15 @@
 // System includes
 #include <cmath>
 #include <type_traits>
+#include <numeric>
 
 // External includes
 
 // Project includes
 #include "input_output/logger.h"
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 #include "includes/global_variables.h"
+#include "containers/array_1d.h"
 
 namespace Kratos
 {
@@ -40,6 +42,20 @@ namespace Kratos
 ///@}
 ///@name  Enum's
 ///@{
+
+/**
+ * @brief Enum class that defines the possible scenarios for the clamp function
+ * @details This enum class defines the possible scenarios for the clamp function
+ * WITHIN: The value is within the limits
+ * MINIMUM: The value is below the minimum
+ * MAXIMUM: The value is above the maximum
+ */
+enum class ClampScenario
+{
+    WITHIN_BOUNDS,
+    BELOW_MINIMUM,
+    ABOVE_MAXIMUM
+};
 
 ///@}
 ///@name  Functions
@@ -78,7 +94,7 @@ public:
     using IndexType = std::size_t;
 
     /// The indirect array type
-    using IndirectArrayType = boost::numeric::ublas::indirect_array<DenseVector<std::size_t>>;
+    using IndirectArrayType = indirect_array<DenseVector<std::size_t>>;
 
     /// The machine precision
     static constexpr double ZeroTolerance = std::numeric_limits<double>::epsilon();
@@ -161,7 +177,7 @@ public:
             if (k != j)
                 ia2(j_sub++) = k;
 
-        boost::numeric::ublas::matrix_indirect<const TMatrixType, IndirectArrayType> sub_mat(rMat, ia1, ia2);
+        matrix_indirect<const TMatrixType, IndirectArrayType> sub_mat(rMat, ia1, ia2);
         const double first_minor = Det(sub_mat);
         return ((i + j) % 2) ? -first_minor : first_minor;
     }
@@ -227,7 +243,7 @@ public:
     }
 
     /**
-     * @brief This method checks the condition number of  amtrix
+     * @brief This method checks the condition number of matrix
      * @param rInputMatrix Is the input matrix (unchanged at output)
      * @param rInvertedMatrix Is the inverse of the input matrix
      * @param Tolerance The maximum tolerance considered
@@ -236,7 +252,7 @@ public:
     static inline bool CheckConditionNumber(
         const TMatrix1& rInputMatrix,
         TMatrix2& rInvertedMatrix,
-        const double Tolerance = std::numeric_limits<double>::epsilon(),
+        const double Tolerance = ZeroTolerance,
         const bool ThrowError = true
         )
     {
@@ -607,7 +623,6 @@ public:
                 return Det4(rA);
             default:
                 double det = 1.0;
-                using namespace boost::numeric::ublas;
                 typedef permutation_matrix<SizeType> pmatrix;
                 Matrix Aux(rA);
                 pmatrix pm(Aux.size1());
@@ -656,7 +671,23 @@ public:
         const Vector& b
         )
     {
+        KRATOS_DEBUG_ERROR_IF_NOT(a.size() == 3) << "The size of the first vector is not 3. Size: " << a.size() << std::endl;
+        KRATOS_DEBUG_ERROR_IF_NOT(b.size() == 3) << "The size of the second vector is not 3. Size: " << b.size() << std::endl;
         return (a[0]*b[0] + a[1]*b[1] + a[2]*b[2]);
+    }
+
+    /**
+     * @brief Computes the dot product of two 1D arrays of doubles with size 3.
+     * @param rA The first array.
+     * @param rB The second array.
+     * @return double The dot product of the two arrays.
+     */
+    static inline double Dot3(
+        const array_1d<double, 3>& rA,
+        const array_1d<double, 3>& rB
+        )
+    {
+        return (rA[0]*rB[0] + rA[1]*rB[1] + rA[2]*rB[2]);
     }
 
     /**
@@ -666,19 +697,82 @@ public:
      * @param rSecondVector Second input vector
      * @return The resulting norm
      */
-    static inline double Dot(
-        const Vector& rFirstVector,
-        const Vector& rSecondVector
+    template<class TVector1, class TVector2>
+    static inline TDataType Dot(
+        const TVector1& rFirstVector,
+        const TVector2& rSecondVector
         )
     {
-        Vector::const_iterator i = rFirstVector.begin();
-        Vector::const_iterator j = rSecondVector.begin();
-        double temp = 0.0;
-        while(i != rFirstVector.end()) {
-            temp += *i++ * *j++;
+        TDataType temp {};
+        for (std::size_t i=0; i<static_cast<std::size_t>(rFirstVector.size()); ++i){
+            temp += rFirstVector[i] * rSecondVector[i];
         }
         return temp;
-        //return std::inner_product(rFirstVector.begin(), rFirstVector.end(), rSecondVector.begin(), 0.0);
+    }
+
+    /**
+    * @brief Clamps a value between a minimum and maximum range.
+    * @details This function ensures that the given value `rX` lies within the specified
+    * range `[rMinimum, rMaximum]`. If `rX` is less than `rMinimum`, it returns
+    * `rMinimum`. If `rX` is greater than `rMaximum`, it returns `rMaximum`.
+    * Otherwise, it returns `rX`.
+    * @tparam T The type of the value and bounds, typically a numeric type.
+    * @param rX The value to clamp.
+    * @param rMinimum The minimum bound.
+    * @param rMaximum The maximum bound.
+    * @param Tolerance The tolerance value to consider for clamping, defaults to 0.
+    * @return The clamped value.
+    */
+    template <typename T>
+    static T Clamp(
+        const T& rX,
+        const T& rMinimum,
+        const T& rMaximum,
+        const T Tolerance = 0.0
+        )
+    {
+        if (rX < rMinimum - Tolerance) {
+            return rMinimum;
+        } else if (rX > rMaximum + Tolerance) {
+            return rMaximum;
+        } else {
+            return rX;
+        }
+    }
+
+    /**
+    * @brief Clamps a value between a minimum and maximum range with a scenario.
+    * @details This function ensures that the given value `rX` lies within the specified
+    * range `[rMinimum, rMaximum]`. If `rX` is less than `rMinimum`, it returns
+    * `rMinimum`. If `rX` is greater than `rMaximum`, it returns `rMaximum`.
+    * Otherwise, it returns `rX`. It also returns a scenario indicating if the value is below the minimum, above the maximum or within the bounds.
+    * @tparam T The type of the value and bounds, typically a numeric type.
+    * @param rX The value to clamp.
+    * @param rMinimum The minimum bound.
+    * @param rMaximum The maximum bound.
+    * @param rScenario The scenario where the value is clamped. It can be BELOW_MINIMUM, ABOVE_MAXIMUM or WITHIN_BOUNDS.
+    * @param Tolerance The tolerance value to consider for clamping, defaults to 0.
+    * @return The clamped value.
+    */
+    template <typename T>
+    static T Clamp(
+        const T& rX,
+        const T& rMinimum,
+        const T& rMaximum,
+        ClampScenario& rScenario,
+        const T Tolerance = 0.0
+        )
+    {
+        if (rX < rMinimum - Tolerance) {
+            rScenario = ClampScenario::BELOW_MINIMUM;
+            return rMinimum;
+        } else if (rX > rMaximum + Tolerance) {
+            rScenario = ClampScenario::ABOVE_MAXIMUM;
+            return rMaximum;
+        } else {
+            rScenario = ClampScenario::WITHIN_BOUNDS;
+            return rX;
+        }
     }
 
     /**
@@ -688,9 +782,9 @@ public:
      * @return The resulting norm
      */
     template<class TVectorType>
-    static inline double Norm3(const TVectorType& a)
+    static inline double Norm3(const TVectorType& rA)
     {
-        double temp = std::pow(a[0],2) + std::pow(a[1],2) + std::pow(a[2],2);
+        double temp = rA[0] * rA[0] + rA[1] * rA[1] + rA[2] * rA[2];
         temp = std::sqrt(temp);
         return temp;
     }
@@ -889,13 +983,13 @@ public:
     static inline void OrthonormalBasisFrisvad(const T1& c,T2& a,T3& b ){
         KRATOS_DEBUG_ERROR_IF(norm_2(c) < (1.0 - 1.0e-3) || norm_2(c) > (1.0 + 1.0e-3)) << "Input should be a normal vector" << std::endl;
         if ((c[2] + 1.0) > 1.0e4 * ZeroTolerance) {
-            a[0] = 1.0 - std::pow(c[0], 2)/(1.0 + c[2]);
+            a[0] = 1.0 - (c[0] * c[0])/(1.0 + c[2]);
             a[1] = - (c[0] * c[1])/(1.0 + c[2]);
             a[2] = - c[0];
             const double norm_a = norm_2(a);
             a /= norm_a;
             b[0] = - (c[0] * c[1])/(1.0 + c[2]);
-            b[1] = 1.0 - std::pow(c[1], 2)/(1.0 + c[2]);
+            b[1] = 1.0 - (c[1] * c[1])/(1.0 + c[2]);
             b[2] = -c[1];
             const double norm_b = norm_2(b);
             b /= norm_b;
@@ -1018,7 +1112,7 @@ public:
     {
         KRATOS_TRY
 
-        for(IndexType i = 0; i < rInputVector.size(); ++i) {
+        for(IndexType i = 0; i < static_cast<IndexType>(rInputVector.size()); ++i) {
             rDestination[InitialIndex+i] += rInputVector[i];
         }
         KRATOS_CATCH("")
@@ -1821,7 +1915,7 @@ public:
     }
 
 
-    static double DegreesToRadians(double AngleInDegrees)
+    constexpr static double DegreesToRadians(double AngleInDegrees)
     {
         return (AngleInDegrees * Globals::Pi) / 180.0;
     }

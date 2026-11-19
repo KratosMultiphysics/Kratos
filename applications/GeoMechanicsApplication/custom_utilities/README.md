@@ -54,9 +54,17 @@ File transport_equation_utilities.hpp includes
 ### Mass Matrix (M)
 
 The mathematical definition is:
-$$M = \int_\Omega N_{u}^T \rho N_u d\Omega$$
+$$M = \int_\Omega \rho N_{u}^T N_u d\Omega$$
 
-Where $\Omega$ is the domain, $N_u$ is the displacement shape function and $\rho$ is the density matrix that holds density for all directions.
+Where $\Omega$ is the domain, $N_u$ is the displacement shape function and $\rho$ is the density.
+
+### Stiffness Matrix (K)
+
+The mathematical definition is:
+$$K = \int_\Omega B^T C_{constitutive} B d\Omega$$
+
+Where $\Omega$ is the domain, $B$ is the B-matrix and $C_{constitutive}$ is the constitutive matrix.
+
 
 ### Damping Matrix (D)
 
@@ -67,6 +75,8 @@ Where $M$ and $K$ are the mass and stiffness  matrices respectively and $\alpha_
 
 File equation_of_motion_utilities.hpp includes 
 -  CalculateMassMatrix function
+-  CalculateStiffnessMatrixGPoint provides a stiffness matrix for a specific integration point
+-  CalculateStiffnessMatrix provides a stiffness matrix for an element
 -  CalculateDampingMatrix function
 -  CalculateIntegrationCoefficientsInitialConfiguration function that calculates integration coefficient for all integration points
 
@@ -141,3 +151,25 @@ $$q_{mc} = \frac{3}{\sqrt{3}\cos \bar{\theta}_s - \sin \bar{\theta}_s \sin \phi 
 Assessment of how the current stress utilizes the capacity as defined by the Mohr Coulomb yield surface.
 
 $$(q_{mc} - q)\frac{3 \sin{\phi}}{\sqrt{3} \cos{\bar{\theta}_s} - \sin{\bar{\theta}_s} \sin{\phi}}$$
+
+## Extrapolation utilities
+
+### CalculateExtrapolationMatrix  function
+This function calculates an extrapolation matrix that is used to extrapolate data from integration points of an element to its nodes. The matrix is used to perform linear interpolation. 
+
+### CalculateNodalVectors function
+This function uses the extrapolation matrix to extrapolate vector inputs, for example, stress vectors from the integration points to the element nodes that are provided as input.
+
+## String utilities
+
+### `ToLower` function
+This function converts a given string to lowercase.
+
+### `Join` function
+This function joins a vector of strings into a single string, with a specified separator between each element.
+
+## Convergence criterion factory
+Class template `ConvergenceCriteriaFactory` provides a blueprint for factories that produce various kinds of convergence criteria based on the given convergence criterion type. It allows for the creation of different convergence criteria, such as displacement-based, residual-based, or water pressure-based criteria. The factory pattern makes it relatively easy to add new convergence criterion types.
+
+## Seepage boundary utilities
+The utility functions provided by class `SeepageBoundaryUtilities` implement the logic that is being used by the [Newton-Raphson strategy with seepage](../custom_strategies/strategies/README.md).

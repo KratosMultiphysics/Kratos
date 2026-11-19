@@ -31,7 +31,7 @@ namespace Kratos
 ///@name Kratos Classes
 ///@{
 
-class KRATOS_API(DIGITAL_TWIN_APPLICATION) StrainSensor : public Sensor
+class KRATOS_API(SYSTEM_IDENTIFICATION_APPLICATION) StrainSensor : public Sensor
 {
 public:
     ///@name Type Definitions
@@ -64,22 +64,33 @@ public:
     /// Constructor.
     StrainSensor(
         const std::string& rName,
-        const Point& rLocation,
+        Node::Pointer pNode,
         const Variable<Matrix>& rStrainVariable,
         const StrainType& rStrainType,
         const Element& rElement,
-        const double Weight);
+        const double Weight,
+        const double ErrorThreshold = Sensor::DefaultErrorThreshold);
 
     /// Destructor.
     ~StrainSensor() override = default;
 
     ///@}
-    ///@name Operations
+    ///@name Static operations
     ///@{
+
+    static Sensor::Pointer Create(
+        ModelPart& rDomainModelPart,
+        ModelPart& rSensorModelPart,
+        const IndexType Id,
+        Parameters SensorParameters);
 
     static Parameters GetDefaultParameters();
 
-    const Parameters GetSensorParameters() const override;
+    ///@}
+    ///@name Operations
+    ///@{
+
+    Parameters GetSensorParameters() const override;
 
     double CalculateValue(ModelPart& rModelPart) override;
 
@@ -166,6 +177,8 @@ private:
     const IndexType mElementId;
 
     StrainType mStrainType;
+
+    IndexType mStrainIndex;
 
     Point mLocalPoint;
 

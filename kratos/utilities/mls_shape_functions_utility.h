@@ -20,8 +20,7 @@
 
 // Project includes
 #include "containers/array_1d.h"
-#include "includes/define.h"
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 
 namespace Kratos
 {
@@ -31,7 +30,7 @@ namespace Kratos
  * This class uses a linear polynomial basis and an exponential kernel to calculate
  * the shape function values and gradients in a given point using a Moving Least-Squares minimization
  */
-class MLSShapeFunctionsUtility
+class KRATOS_API(KRATOS_CORE) MLSShapeFunctionsUtility
 {
 
 public:

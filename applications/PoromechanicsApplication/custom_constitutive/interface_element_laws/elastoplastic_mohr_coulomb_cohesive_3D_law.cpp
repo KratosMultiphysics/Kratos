@@ -89,14 +89,15 @@ int ElastoPlasticMohrCoulombCohesive3DLaw::Check(const Properties& rMaterialProp
 
 void ElastoPlasticMohrCoulombCohesive3DLaw::InitializeMaterial( const Properties& rMaterialProperties,const GeometryType& rElementGeometry,const Vector& rShapeFunctionsValues )
 {
-    mPlasticStrainVector.resize(3);
-    mOldPlasticStrainVector.resize(3);
+    mPlasticStrainVector.resize(3, false);
+    mOldPlasticStrainVector.resize(3, false);
     mPlasticStrainVector[0]    = 0.0;
     mPlasticStrainVector[1]    = 0.0;
     mPlasticStrainVector[2]    = 0.0;
     mOldPlasticStrainVector[0] = 0.0;
     mOldPlasticStrainVector[1] = 0.0;
     mOldPlasticStrainVector[2] = 0.0;
+    mSlipTendency = 0.0;
 }
 
 //----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -181,6 +182,18 @@ void ElastoPlasticMohrCoulombCohesive3DLaw::FinalizeMaterialResponseCauchy (Para
 
 //----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
+double& ElastoPlasticMohrCoulombCohesive3DLaw::GetValue( const Variable<double>& rThisVariable, double& rValue )
+{
+    if (rThisVariable == SLIP_TENDENCY) 
+    {
+        rValue = mSlipTendency;
+    }
+    
+    return rValue;
+}
+
+//----------------------------------------------------------------------------------------
+
 Vector& ElastoPlasticMohrCoulombCohesive3DLaw::GetValue( const Variable<Vector>& rThisVariable, Vector& rValue )
 {
     rValue = mPlasticStrainVector;
@@ -221,8 +234,8 @@ void ElastoPlasticMohrCoulombCohesive3DLaw::InitializeElastoPlasticConstitutiveL
     rEPlasticVariables.YieldFunction_MC     = 0.0;
     rEPlasticVariables.YieldFunction_CutOff = 0.0;
     // Initialize the size of the vectors to the yield surface and plastic potential surface of the Mohr-Coulomb criteria
-    rEPlasticVariables.n_MC.resize(VoigtSize);
-    rEPlasticVariables.np_MC.resize(VoigtSize);
+    rEPlasticVariables.n_MC.resize(VoigtSize, false);
+    rEPlasticVariables.np_MC.resize(VoigtSize, false);
     // Initialize the size of the vectors to the yield surface and plastic potential surface of the cut-off criteria
     rEPlasticVariables.n_TC  = ZeroVector(VoigtSize);
     rEPlasticVariables.np_TC = ZeroVector(VoigtSize);
@@ -269,7 +282,10 @@ double ElastoPlasticMohrCoulombCohesive3DLaw::GetShearResultantStressVector(Vect
 // This method computes the traction vector and the plastic multiplier based on a Backward-Euler integration scheme.
 // The implementation does not consider any softening or hardening rule.
 
-void ElastoPlasticMohrCoulombCohesive3DLaw::ReturnMapping(Vector& rStressVector, Matrix& rConstitutiveMatrix, Vector& TrialStressVector, Matrix& ElasticConstitutiveMatrix, ConstitutiveLawVariables& rVariables, ElastoPlasticConstitutiveLawVariables& rEPlasticVariables, Parameters& rValues)
+void ElastoPlasticMohrCoulombCohesive3DLaw::ReturnMapping(Vector& rStressVector, Matrix& rConstitutiveMatrix, 
+                                                          Vector& TrialStressVector, Matrix& ElasticConstitutiveMatrix, 
+                                                          ConstitutiveLawVariables& rVariables, ElastoPlasticConstitutiveLawVariables& rEPlasticVariables, 
+                                                          Parameters& rValues)
 {
     // Get the size of the strain vector
     const Vector& StrainVector = rValues.GetStrainVector();
@@ -298,7 +314,10 @@ void ElastoPlasticMohrCoulombCohesive3DLaw::ReturnMapping(Vector& rStressVector,
     rStressVector = TrialStressVector;             
 
     // Get the shear resultant
-    double ts = this->GetShearResultantStressVector(rStressVector);                
+    double ts = this->GetShearResultantStressVector(rStressVector);
+
+    // Get the normal component of the stress vector
+    double tn = rStressVector[VoigtSize-1];              
     
     // Compute the normal to the plastic potential surface (np) and its derivative wrt to the stress vector
     this->DerivativesPlasticPotentialSurface(rStressVector, rVariables, rEPlasticVariables, rValues);
@@ -327,6 +346,14 @@ void ElastoPlasticMohrCoulombCohesive3DLaw::ReturnMapping(Vector& rStressVector,
             rConstitutiveMatrix(VoigtSize-1, VoigtSize-1) = 0.0;
         }  
 
+        // Compute the slip tendency
+        if (rEPlasticVariables.YieldFunction_MC == 0.0) {
+            mSlipTendency = 1.0;        
+        }
+        else {
+            mSlipTendency = abs(ts) / abs(c - tn*tanPhi);
+        }
+
     } else if ((rEPlasticVariables.YieldFunction_MC > 0.0) && (rEPlasticVariables.YieldFunction_CutOff < 0.0)){ // ------ Return to the Mohr-Coulomb surface
         
         // Result from the product between n^T * Tel * np
@@ -352,6 +379,9 @@ void ElastoPlasticMohrCoulombCohesive3DLaw::ReturnMapping(Vector& rStressVector,
             noalias(rConstitutiveMatrix) = ElasticConstitutiveMatrix - outer_prod(Tel_np,Tel_n) / n_Tel_np;
         }
 
+        // Compute the slip tendency
+        mSlipTendency = 1.0;
+
     }else{ // ------------------------------------------------------------------------------------------- Return to the point which both surfaces intersect
 
         // Compute the plastic multipliers
@@ -371,6 +401,9 @@ void ElastoPlasticMohrCoulombCohesive3DLaw::ReturnMapping(Vector& rStressVector,
         if(Options.Is(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR)){
             this->ConstitutiveMatrixInstersectionYieldSurfaces(rStressVector,rConstitutiveMatrix, rVariables);
         }
+
+        // Compute the slip tendency
+        mSlipTendency = 1.0;
     }
 
 }

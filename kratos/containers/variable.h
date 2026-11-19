@@ -13,17 +13,13 @@
 //
 //
 
-#if !defined(KRATOS_VARIABLE_H_INCLUDED )
-#define  KRATOS_VARIABLE_H_INCLUDED
+#pragma once
 
 // System includes
-#include <string>
-#include <iostream>
 
 // External includes
 
 // Project includes
-#include "includes/define.h"
 #include "includes/registry.h"
 #include "variable_data.h"
 #include "utilities/stl_vector_io.h"
@@ -69,13 +65,13 @@ public:
     KRATOS_CLASS_POINTER_DEFINITION(Variable);
 
     /// type of this variable
-    typedef TDataType Type;
+    using Type = TDataType;
 
     // Type used for key values which defined in VariableData
-    typedef VariableData::KeyType KeyType;
+    using KeyType = VariableData::KeyType;
 
     // Type of this varible with given TDataType
-    typedef Variable<TDataType> VariableType;
+    using VariableType = Variable<TDataType>;
 
     ///@}
     ///@name Life Cycle
@@ -84,53 +80,26 @@ public:
     /**
      * @brief Constructor with specific name and zero value
      * @param NewName The name to be assigned to the new variable
-     * @param Zero The value to be assigned to the variable as zero. In case of not definition will take the value given by the constructor of the time
      * @param pTimeDerivativeVariable Pointer to the time derivative variable
      */
-    explicit Variable(
-        const std::string& NewName,
-        const TDataType Zero = TDataType(),
-        const VariableType* pTimeDerivativeVariable = nullptr
-        )
+    constexpr explicit Variable(
+        const std::string_view& NewName,
+        const VariableType* pTimeDerivativeVariable = nullptr)
         : VariableData(NewName, sizeof(TDataType)),
-          mZero(Zero),
           mpTimeDerivativeVariable(pTimeDerivativeVariable)
-    {
-        RegisterThisVariable();
-    }
-    /**
-     * @brief Constructor with specific name and zero value
-     * @param NewName The name to be assigned to the new variable
-     * @param pTimeDerivativeVariable Pointer to the time derivative variable
-     */
-    explicit Variable(
-        const std::string& NewName,
-        const VariableType* pTimeDerivativeVariable
-        )
-        : VariableData(NewName, sizeof(TDataType)),
-          mZero(TDataType()),
-          mpTimeDerivativeVariable(pTimeDerivativeVariable)
-    {
-         RegisterThisVariable();
-   }
+    {}
 
     /**
      * @brief Constructor for creating a component of other variable
      * @param rNewName The name to be assigned to the compoenent
-     * @param Zero The value to be assigned to the variable as zero. In case of not definition will take the value given by the constructor of the time
      */
-    template<typename TSourceVariableType>
-    explicit Variable(
-        const std::string& rNewName,
-        TSourceVariableType* pSourceVariable,
-        char ComponentIndex,
-        const TDataType Zero = TDataType()
-        )
-        : VariableData(rNewName, sizeof(TDataType), pSourceVariable, ComponentIndex),
-          mZero(Zero)
-    {
-        RegisterThisVariable();
-    }
+    template <typename TSourceVariableType>
+    constexpr explicit Variable(
+        const std::string_view& NewName,
+        const TSourceVariableType* pSourceVariable,
+        char ComponentIndex)
+        : VariableData(NewName, sizeof(TDataType), pSourceVariable, ComponentIndex)
+    {}
 
     /**
      * @brief Constructor for creating a component of other variable
@@ -138,36 +107,31 @@ public:
      * @param pTimeDerivativeVariable Pointer to the time derivative variable
      * @param Zero The value to be assigned to the variable as zero. In case of not definition will take the value given by the constructor of the time
      */
-    template<typename TSourceVariableType>
-    explicit Variable(
-        const std::string& rNewName,
+    template <typename TSourceVariableType>
+    constexpr explicit Variable(
+        const std::string_view& NewName,
         TSourceVariableType* pSourceVariable,
         char ComponentIndex,
-        const VariableType* pTimeDerivativeVariable,
-        const TDataType Zero = TDataType()
-        )
-        : VariableData(rNewName, sizeof(TDataType), pSourceVariable, ComponentIndex),
-          mZero(Zero),
+        const VariableType* pTimeDerivativeVariable)
+        : VariableData(NewName, sizeof(TDataType), pSourceVariable, ComponentIndex),
           mpTimeDerivativeVariable(pTimeDerivativeVariable)
-    {
-        RegisterThisVariable();
-    }
+    {}
 
     /**
      * Copy constructor.
      * @brief Copy constructor.
      * @param rOtherVariable The old variable to be copied
      */
-    explicit Variable(const VariableType& rOtherVariable) :
-        VariableData(rOtherVariable),
-        mZero(rOtherVariable.mZero),
-        mpTimeDerivativeVariable(rOtherVariable.mpTimeDerivativeVariable)
+    constexpr explicit Variable(
+        const VariableType& rOtherVariable)
+        : VariableData(rOtherVariable),
+          mpTimeDerivativeVariable(rOtherVariable.mpTimeDerivativeVariable)
     {
         // Here we don't register as we asume that the origin is already registered
     }
 
     /// Destructor.
-    ~Variable() override {}
+    constexpr ~Variable() override {}
 
     ///@}
     ///@name Operators
@@ -325,6 +289,19 @@ public:
         return GetValueByIndex(static_cast<TDataType*>(pSource),GetComponentIndex());
     }
 
+    /// Add the variable to the Kratos Registry
+    void Register() const {
+        const std::string variable_path("variables.all."+Name());
+        if (!Registry::HasItem(variable_path)) {
+            Registry::AddItem<VariableType>(variable_path, *this);
+            Registry::AddItem<VariableType>("variables."+Registry::GetCurrentSource()+"."+Name(), *this);
+        } else if(!Registry::GetItem(variable_path).IsSameType(*this)) {
+            KRATOS_ERROR << "Attempting to register " << Name()
+                << " but a variable with the same name and different type already exists"
+                << std::endl;
+        }
+    }
+
     ///@}
     ///@name Access
     ///@{
@@ -437,13 +414,11 @@ private:
     ///@name Static Member Variables
     ///@{
 
-    static const VariableType msStaticObject;               /// Definition of the static variable
+    static const inline TDataType mZero = TDataType{};      /// The zero type contains the null value of the current variable type
 
     ///@}
     ///@name Member Variables
     ///@{
-
-    TDataType mZero;                                        /// The zero type contains the null value of the current variable type
 
     const VariableType* mpTimeDerivativeVariable = nullptr; /// Definition of the pointer to the variable for the time derivative
 
@@ -471,41 +446,6 @@ private:
         return *static_cast<const TDataType*>(pValue + index);
     }
 
-    void RegisterThisVariable(){
-        std::string variable_path = "variables.all." + Name();
-        if(!Registry::HasItem(variable_path)){
-            Registry::AddItem<VariableType>(variable_path, *this);
-        }
-    }
-
-    ///@}
-    ///@name Serialization
-    ///@{
-
-    friend class Serializer;
-
-    /**
-     * The save operation which copies the database of the class
-     * @param rSerializer The serializer used to preserve the information
-     */
-    void save(Serializer& rSerializer) const override
-    {
-        KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, VariableData );
-        rSerializer.save("Zero",mZero);
-        rSerializer.save("TimeDerivativeVariable",mpTimeDerivativeVariable);
-    }
-
-    /**
-     * The load operation which restores the database of the class
-     * @param rSerializer The serializer used to preserve the information
-     */
-    void load(Serializer& rSerializer) override
-    {
-        KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, VariableData );
-        rSerializer.load("Zero",mZero);
-        rSerializer.load("TimeDerivativeVariable",mpTimeDerivativeVariable);
-    }
-
     ///@}
     ///@name Private  Access
     ///@{
@@ -522,7 +462,7 @@ private:
 
     /** Default constructor is un accessible due to the fact that
     each variable must have a name defined.*/
-    Variable() {}
+    constexpr Variable() {}
 
     ///@}
 
@@ -557,5 +497,3 @@ inline std::ostream& operator << (std::ostream& rOStream,
 ///@}
 
 }  // namespace Kratos.
-
-#endif // KRATOS_VARIABLE_H_INCLUDED  defined

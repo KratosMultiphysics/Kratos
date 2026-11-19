@@ -24,6 +24,7 @@
 #include "custom_python/add_custom_operations_to_python.h"
 #include "custom_python/add_custom_response_functions_to_python.h"
 #include "custom_python/add_custom_utilities_to_python.h"
+#include "custom_python/add_custom_strategies_to_python.h"
 
 namespace Kratos
 {
@@ -43,6 +44,7 @@ PYBIND11_MODULE(KratosCompressiblePotentialFlowApplication, m)
     AddCustomProcessesToPython(m);
     AddCustomOperationsToPython(m);
     AddCustomUtilitiesToPython(m);
+    AddCustomStrategiesToPython(m);
 
     //registering variables in python
     // Degrees of freedom
@@ -104,6 +106,7 @@ PYBIND11_MODULE(KratosCompressiblePotentialFlowApplication, m)
     KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, WAKE);
     KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, KUTTA);
     KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, WING_TIP);
+    KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, WING_ROOT);
     KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, TRAILING_EDGE);
     KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, UPPER_SURFACE);
     KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, LOWER_SURFACE);

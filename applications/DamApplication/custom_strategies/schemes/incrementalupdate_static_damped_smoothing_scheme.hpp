@@ -11,6 +11,7 @@
 // Application includes
 //~ #include "solving_strategies/schemes/residualbased_incrementalupdate_static_scheme.h"
 #include "custom_strategies/schemes/incrementalupdate_static_smoothing_scheme.hpp"
+#include "custom_utilities/dam_initial_stress_utilities.hpp"
 #include "dam_application_variables.h"
 
 namespace Kratos
@@ -65,11 +66,6 @@ public:
         int ierr = Scheme<TSparseSpace,TDenseSpace>::Check(r_model_part);
         if(ierr != 0) return ierr;
 
-        if ( RAYLEIGH_ALPHA.Key() == 0 )
-            KRATOS_THROW_ERROR( std::invalid_argument, "RAYLEIGH_ALPHA has Key zero! (check if the application is correctly registered", "" )
-        if ( RAYLEIGH_BETA.Key() == 0 )
-            KRATOS_THROW_ERROR( std::invalid_argument, "RAYLEIGH_BETA has Key zero! (check if the application is correctly registered", "" )
-
         // Check rayleigh coefficients
         if( mRayleighAlpha < 0.0 || mRayleighBeta < 0.0 )
             KRATOS_THROW_ERROR( std::invalid_argument,"Some of the rayleigh coefficients has an invalid value ", "" )
@@ -103,6 +99,9 @@ public:
         r_model_part.GetProcessInfo()[RAYLEIGH_ALPHA] = mRayleighAlpha;
         r_model_part.GetProcessInfo()[RAYLEIGH_BETA] = mRayleighBeta;
 
+        // Initialize INITIAL_STRESS_TENSOR
+        DamInitialStressUtilities::EnsureInitialStressTensorStorage(r_model_part);
+
         mSchemeIsInitialized = true;
 
         KRATOS_CATCH("")
@@ -124,10 +123,6 @@ public:
         //const double DeltaTime = rModelPart.GetProcessInfo()[DELTA_TIME];
 
         // Updating time derivatives (nodally for efficiency)
-        const unsigned int NumThreads = ParallelUtilities::GetNumThreads();
-        OpenMPUtils::PartitionVector NodePartition;
-        OpenMPUtils::DivideInPartitions(rModelPart.Nodes().size(), NumThreads, NodePartition);
-
         const int nnodes = static_cast<int>( rModelPart.Nodes().size() );
         NodesArrayType::iterator NodeBegin = rModelPart.Nodes().begin();
 
@@ -167,8 +162,6 @@ public:
     {
         KRATOS_TRY;
 
-        int NumThreads = ParallelUtilities::GetNumThreads();
-
         // Initialize
         block_for_each(rDofSet, [&Dx](auto& dof)
             {
@@ -181,9 +174,6 @@ public:
         );
 
         // Updating time derivatives (nodally for efficiency)
-        OpenMPUtils::PartitionVector NodePartition;
-        OpenMPUtils::DivideInPartitions(rModelPart.Nodes().size(), NumThreads, NodePartition);
-
         const int nnodes = static_cast<int>(rModelPart.Nodes().size());
         NodesArrayType::iterator NodeBegin = rModelPart.Nodes().begin();
 

@@ -200,18 +200,21 @@ public:
     }
 
     /**
-     * @brief Equality comparison operator to check if two GlobalPointersVector objects are equal.
-     * @details This function checks if the sizes are equal and then compares the elements for equality
-     * using the EqualKeyTo() function.
-     * @param r The GlobalPointersVector to compare with.
-     * @return True if the containers are equal, false otherwise.
+     * @brief Equality comparison operator to check if two @å GlobalPointersVector objects are equal.
+     * @details This function checks if the sizes are equal and then compares the elements using @a operator==.
+     * @param rRhs The GlobalPointersVector to compare with.
+     * @return True if the containers have identical sizes and store identical items in the exact same order.
      */
-    bool operator==(const GlobalPointersVector& r) const // nothrow
+    bool operator==(const GlobalPointersVector& rRhs) const noexcept
     {
-        if (size() != r.size())
-            return false;
-        else
-            return std::equal(mData.begin(), mData.end(), r.mData.begin(), this->EqualKeyTo());
+        return this->size() == rRhs.size() && std::equal(
+            mData.begin(),
+            mData.end(),
+            rRhs.begin(),
+            [](const data_type& rLhs, const data_type& rRhs) -> bool {
+                return rLhs == rRhs;
+            }
+        );
     }
 
     ///@}
@@ -501,11 +504,10 @@ private:
         std::size_t size;
 
         rSerializer.load("Size", size);
+        this->resize(size);
 
         for (std::size_t i = 0; i < size; i++) {
-            GlobalPointer<TDataType> p(nullptr);
-            rSerializer.load("Data", p);
-            this->push_back(p);
+            rSerializer.load("Data", this->operator()(i));
         }
     }
 

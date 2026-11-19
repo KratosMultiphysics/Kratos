@@ -12,11 +12,74 @@
 //
 
 // Application includes
-#include "custom_elements/U_Pw_small_strain_FIC_element.hpp"
-#include "custom_utilities/math_utilities.h"
+#include "custom_elements/U_Pw_small_strain_FIC_element.h"
+#include "custom_utilities/constitutive_law_utilities.h"
+#include "custom_utilities/equation_of_motion_utilities.hpp"
+#include "custom_utilities/extrapolation_utilities.h"
+
+#include "custom_utilities/math_utilities.hpp"
+#include "custom_utilities/stress_strain_utilities.h"
+#include "custom_utilities/transport_equation_utilities.hpp"
+#include "geo_mechanics_application_variables.h"
+
+namespace
+{
+auto CalculateSquareExtrapolationMatrix(const Kratos::Element* pElement)
+{
+    const auto extrapolation_matrix = Kratos::ExtrapolationUtilities::CalculateExtrapolationMatrix(*pElement);
+    if (extrapolation_matrix.size1() != extrapolation_matrix.size2()) {
+        KRATOS_ERROR << "Extrapolation matrix is not square for element id " << pElement->Id() << std::endl;
+    }
+    return extrapolation_matrix;
+}
+
+// Helper: contracts GradNpT(l,k) with a nodal tensor container indexed by l
+template <unsigned int TNumNodes>
+inline double ContractGradWithNodal(const Kratos::Matrix&                      rGradNpT,
+                                    const Kratos::array_1d<double, TNumNodes>& rNodalTensor,
+                                    const unsigned int                         k)
+{
+    double result = 0.0;
+    for (unsigned int l = 0; l < TNumNodes; ++l) {
+        result += rGradNpT(l, k) * rNodalTensor[l];
+    }
+    return result;
+}
+} // namespace
 
 namespace Kratos
 {
+
+template <unsigned int TDim, unsigned int TNumNodes>
+UPwSmallStrainFICElement<TDim, TNumNodes>::UPwSmallStrainFICElement(IndexType             NewId,
+                                                                    const NodesArrayType& ThisNodes,
+                                                                    std::unique_ptr<StressStatePolicy> pStressStatePolicy,
+                                                                    std::unique_ptr<IntegrationCoefficientModifier> pCoefficientModifier)
+    : UPwSmallStrainElement<TDim, TNumNodes>(
+          NewId, ThisNodes, std::move(pStressStatePolicy), std::move(pCoefficientModifier))
+{
+}
+
+template <unsigned int TDim, unsigned int TNumNodes>
+UPwSmallStrainFICElement<TDim, TNumNodes>::UPwSmallStrainFICElement(IndexType             NewId,
+                                                                    GeometryType::Pointer pGeometry,
+                                                                    std::unique_ptr<StressStatePolicy> pStressStatePolicy,
+                                                                    std::unique_ptr<IntegrationCoefficientModifier> pCoefficientModifier)
+    : UPwSmallStrainElement<TDim, TNumNodes>(
+          NewId, pGeometry, std::move(pStressStatePolicy), std::move(pCoefficientModifier))
+{
+}
+
+template <unsigned int TDim, unsigned int TNumNodes>
+UPwSmallStrainFICElement<TDim, TNumNodes>::UPwSmallStrainFICElement(IndexType             NewId,
+                                                                    GeometryType::Pointer pGeometry,
+                                                                    PropertiesType::Pointer pProperties,
+                                                                    std::unique_ptr<StressStatePolicy> pStressStatePolicy,
+                                                                    std::unique_ptr<IntegrationCoefficientModifier> pCoefficientModifier)
+    : UPwSmallStrainElement<TDim, TNumNodes>(
+          NewId, pGeometry, pProperties, std::move(pStressStatePolicy), std::move(pCoefficientModifier))
+{
+}
 
 template <unsigned int TDim, unsigned int TNumNodes>
 Element::Pointer UPwSmallStrainFICElement<TDim, TNumNodes>::Create(IndexType             NewId,
@@ -24,10 +87,9 @@ Element::Pointer UPwSmallStrainFICElement<TDim, TNumNodes>::Create(IndexType    
                                                                    PropertiesType::Pointer pProperties) const
 {
     return Element::Pointer(new UPwSmallStrainFICElement(
-        NewId, this->GetGeometry().Create(ThisNodes), pProperties, this->GetStressStatePolicy().Clone()));
+        NewId, this->GetGeometry().Create(ThisNodes), pProperties,
+        this->GetStressStatePolicy().Clone(), this->CloneIntegrationCoefficientModifier()));
 }
-
-//----------------------------------------------------------------------------------------
 
 template <unsigned int TDim, unsigned int TNumNodes>
 Element::Pointer UPwSmallStrainFICElement<TDim, TNumNodes>::Create(IndexType             NewId,
@@ -35,17 +97,18 @@ Element::Pointer UPwSmallStrainFICElement<TDim, TNumNodes>::Create(IndexType    
                                                                    PropertiesType::Pointer pProperties) const
 {
     return Element::Pointer(new UPwSmallStrainFICElement(NewId, pGeom, pProperties,
-                                                         this->GetStressStatePolicy().Clone()));
+                                                         this->GetStressStatePolicy().Clone(),
+                                                         this->CloneIntegrationCoefficientModifier()));
 }
 
-//----------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::Initialize(const ProcessInfo& rCurrentProcessInfo)
 {
     KRATOS_TRY
 
-    UPwBaseElement<TDim, TNumNodes>::Initialize(rCurrentProcessInfo);
+    UPwBaseElement::Initialize(rCurrentProcessInfo);
 
+    const auto VoigtSize = this->GetStressStatePolicy().GetVoigtSize();
     for (unsigned int i = 0; i < TDim; ++i) {
         mNodalConstitutiveTensor[i].resize(VoigtSize);
 
@@ -63,79 +126,48 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::Initialize(const ProcessInfo& rC
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 int UPwSmallStrainFICElement<TDim, TNumNodes>::Check(const ProcessInfo& rCurrentProcessInfo) const
 {
     KRATOS_TRY
 
-    // Verify generic variables
     int ierr = UPwSmallStrainElement<TDim, TNumNodes>::Check(rCurrentProcessInfo);
     if (ierr != 0) return ierr;
 
-    const PropertiesType& Prop = this->GetProperties();
-
-    // Verify specific properties
-    if (Prop[IGNORE_UNDRAINED])
-        KRATOS_ERROR << "IGNORE_UNDRAINED cannot be used in FIC elements. Use "
-                        "Non FIC elements instead"
-                     << this->Id() << std::endl;
+    KRATOS_ERROR_IF(ConstitutiveLawUtilities::IsConstantWaterPressure(this->GetProperties()))
+        << "Constant water pressure fields cannot be used in FIC elements. "
+           "Use Non FIC elements instead"
+        << this->Id() << std::endl;
 
     return ierr;
 
-    KRATOS_CATCH("");
-}
-
-//----------------------------------------------------------------------------------------------------
-template <unsigned int TDim, unsigned int TNumNodes>
-void UPwSmallStrainFICElement<TDim, TNumNodes>::InitializeSolutionStep(const ProcessInfo& rCurrentProcessInfo)
-{
-    KRATOS_TRY;
-
-    UPwSmallStrainElement<TDim, TNumNodes>::InitializeSolutionStep(rCurrentProcessInfo);
-
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------------------
-template <unsigned int TDim, unsigned int TNumNodes>
-void UPwSmallStrainFICElement<TDim, TNumNodes>::FinalizeSolutionStep(const ProcessInfo& rCurrentProcessInfo)
-{
-    KRATOS_TRY;
-
-    UPwSmallStrainElement<TDim, TNumNodes>::FinalizeSolutionStep(rCurrentProcessInfo);
-
-    KRATOS_CATCH("")
-}
-
-//----------------------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::InitializeNonLinearIteration(const ProcessInfo& rCurrentProcessInfo)
 {
-    KRATOS_TRY;
+    KRATOS_TRY
 
-    // Defining necessary variables
     const GeometryType& Geom       = this->GetGeometry();
     const SizeType      NumGPoints = Geom.IntegrationPointsNumber(mThisIntegrationMethod);
 
-    // Create constitutive law parameters:
     ConstitutiveLaw::Parameters ConstitutiveParameters(Geom, this->GetProperties(), rCurrentProcessInfo);
     ConstitutiveParameters.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR);
     ConstitutiveParameters.Set(ConstitutiveLaw::USE_ELEMENT_PROVIDED_STRAIN);
-    ConstitutiveParameters.Set(ConstitutiveLaw::INITIALIZE_MATERIAL_RESPONSE); // Note: this is for nonlocal damage
+    ConstitutiveParameters.Set(ConstitutiveLaw::INITIALIZE_MATERIAL_RESPONSE);
 
-    // Element variables
     ElementVariables Variables;
     this->InitializeElementVariables(Variables, rCurrentProcessInfo);
 
-    // Extrapolation variables
     array_1d<Matrix, TDim> ConstitutiveTensorContainer;
     for (unsigned int i = 0; i < TDim; ++i) {
         ConstitutiveTensorContainer[i].resize(NumGPoints, Variables.ConstitutiveMatrix.size1(), false);
     }
     Matrix DtStressContainer(NumGPoints, TDim);
 
-    Vector StressVector(VoigtSize);
+    const auto VoigtSize = this->GetStressStatePolicy().GetVoigtSize();
+    Vector     StressVector(VoigtSize);
 
     const auto b_matrices = this->CalculateBMatrices(Variables.DN_DXContainer, Variables.NContainer);
     const auto deformation_gradients = this->CalculateDeformationGradients();
@@ -146,7 +178,6 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::InitializeNonLinearIteration(con
                                          Variables.NContainer, Variables.DN_DXContainer,
                                          strain_vectors, mStressVector, constitutive_matrices);
 
-    // Loop over integration points
     for (unsigned int GPoint = 0; GPoint < NumGPoints; ++GPoint) {
         this->CalculateKinematics(Variables, GPoint);
         Variables.B                  = b_matrices[GPoint];
@@ -155,7 +186,6 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::InitializeNonLinearIteration(con
 
         this->SaveGPConstitutiveTensor(ConstitutiveTensorContainer, Variables.ConstitutiveMatrix, GPoint);
 
-        // Compute DtStress
         noalias(Variables.StrainVector) = prod(Variables.B, Variables.VelocityVector);
         noalias(StressVector) = prod(Variables.ConstitutiveMatrix, Variables.StrainVector);
 
@@ -168,29 +198,26 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::InitializeNonLinearIteration(con
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::FinalizeNonLinearIteration(const ProcessInfo& rCurrentProcessInfo)
 {
-    KRATOS_TRY;
+    KRATOS_TRY
 
-    // Defining necessary variables
     const GeometryType& Geom       = this->GetGeometry();
     const SizeType      NumGPoints = Geom.IntegrationPointsNumber(mThisIntegrationMethod);
 
     ConstitutiveLaw::Parameters ConstitutiveParameters(Geom, this->GetProperties(), rCurrentProcessInfo);
     ConstitutiveParameters.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR);
     ConstitutiveParameters.Set(ConstitutiveLaw::USE_ELEMENT_PROVIDED_STRAIN);
-    ConstitutiveParameters.Set(ConstitutiveLaw::INITIALIZE_MATERIAL_RESPONSE); // Note: this is for nonlocal damage
+    ConstitutiveParameters.Set(ConstitutiveLaw::INITIALIZE_MATERIAL_RESPONSE);
 
-    // Element variables
     ElementVariables Variables;
     this->InitializeElementVariables(Variables, rCurrentProcessInfo);
 
-    // Containers for extrapolation variables
     Matrix DtStressContainer(NumGPoints, TDim);
 
-    Vector StressVector(VoigtSize);
+    const auto VoigtSize = this->GetStressStatePolicy().GetVoigtSize();
+    Vector     StressVector(VoigtSize);
 
     const auto b_matrices = this->CalculateBMatrices(Variables.DN_DXContainer, Variables.NContainer);
     const auto deformation_gradients = this->CalculateDeformationGradients();
@@ -201,14 +228,12 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::FinalizeNonLinearIteration(const
                                          Variables.NContainer, Variables.DN_DXContainer,
                                          strain_vectors, mStressVector, constitutive_matrices);
 
-    // Loop over integration points
     for (unsigned int GPoint = 0; GPoint < NumGPoints; ++GPoint) {
         this->CalculateKinematics(Variables, GPoint);
         Variables.B                  = b_matrices[GPoint];
         Variables.F                  = deformation_gradients[GPoint];
         Variables.ConstitutiveMatrix = constitutive_matrices[GPoint];
 
-        // Compute DtStress
         noalias(Variables.StrainVector) = prod(Variables.B, Variables.VelocityVector);
         noalias(StressVector) = prod(Variables.ConstitutiveMatrix, Variables.StrainVector);
         this->SaveGPDtStress(DtStressContainer, StressVector, GPoint);
@@ -219,13 +244,12 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::FinalizeNonLinearIteration(const
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::SaveGPConstitutiveTensor(array_1d<Matrix, TDim>& rConstitutiveTensorContainer,
                                                                          const Matrix& ConstitutiveMatrix,
                                                                          const unsigned int& GPoint)
 {
-    KRATOS_TRY;
+    KRATOS_TRY
 
     for (unsigned int i = 0; i < TDim; ++i) {
         for (unsigned int j = 0; j < ConstitutiveMatrix.size1(); j++) {
@@ -233,19 +257,18 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::SaveGPConstitutiveTensor(array_1
         }
     }
 
-    /* INFO: (Quadrilateral_2D_4 with GI_GAUSS_2)
-     *
-     *                                ( |D00-0 D01-0 D02-0|   |D10-0 D11-0 D12-0| )
-     * rConstitutiveTensorContainer = ( |D00-1 D01-1 D02-1|   |D10-1 D11-1 D12-1| )
-     *                                ( |D00-2 D01-2 D02-2|   |D10-2 D11-2 D12-2| )
-     *                                ( |D00-3 D01-3 D02-3| , |D10-3 D11-3 D12-3| )
-     *
-     * D00-0 = D(0,0) at GP 0
-     */
+    // rConstitutiveTensorContainer stores constitutive entries by spatial
+    // direction i (container index), integration point g (row), and Voigt
+    // index j (column):
+    //
+    //   For each spatial direction i, row g stores the Voigt components j
+    //   of the constitutive matrix evaluated at integration point g.
+    //
+    // Rows are ordered by integration point.
+
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::SaveGPDtStress(Matrix&       rDtStressContainer,
                                                                const Vector& StressVector,
@@ -257,20 +280,18 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::SaveGPDtStress(Matrix&       rDt
         rDtStressContainer(GPoint, i) = StressVector[i];
     }
 
-    /* INFO: (Quadrilateral_2D_4 with GI_GAUSS_2)
-     *
-     *                      |S0-0 S1-0|
-     * rDtStressContainer = |S0-1 S1-1|
-     *                      |S0-2 S1-2|
-     *                      |S0-3 S1-3|
-     *
-     * S0-0 = S[0] at GP 0
-     */
+    // rDtStressContainer stores the following values by integration point (rows)
+    // and stress component (columns):
+    //
+    //  row 0: S0-0 S1-0 ... S(TDim-1)-0
+    //  row 1: S0-1 S1-1 ... S(TDim-1)-1
+    //  ...
+    //
+    // where S0-0 is StressVector[0] at GP 0.
 
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 3>::ExtrapolateGPConstitutiveTensor(const array_1d<Matrix, 2>& ConstitutiveTensorContainer)
 {
@@ -280,33 +301,26 @@ void UPwSmallStrainFICElement<2, 3>::ExtrapolateGPConstitutiveTensor(const array
     const SizeType Dim      = 2;
     const SizeType NumNodes = 3;
 
-    BoundedMatrix<double, NumNodes, NumNodes> ExtrapolationMatrix;
-    this->CalculateExtrapolationMatrix(ExtrapolationMatrix);
+    const auto ExtrapolationMatrix = CalculateSquareExtrapolationMatrix(this);
 
-    BoundedMatrix<double, NumNodes, VoigtSize> AuxNodalConstitutiveTensor;
-
+    Matrix AuxNodalConstitutiveTensor(NumNodes, this->GetStressStatePolicy().GetVoigtSize());
     for (unsigned int i = 0; i < Dim; ++i) {
         noalias(AuxNodalConstitutiveTensor) = prod(ExtrapolationMatrix, ConstitutiveTensorContainer[i]);
 
-        for (unsigned int j = 0; j < VoigtSize; j++)
+        for (unsigned int j = 0; j < this->GetStressStatePolicy().GetVoigtSize(); j++)
             noalias(mNodalConstitutiveTensor[i][j]) = column(AuxNodalConstitutiveTensor, j);
     }
 
-    // clang-format off
-    /* INFO:
-     *
-     *                            [ ( |D00-0|   |D01-0|   |D02-0| )   ( |D10-0|   |D11-0|   |D12-0| ) ]
-     * mNodalConstitutiveTensor = [ ( |D00-1|   |D01-1|   |D02-1| )   ( |D10-1|   |D11-1|   |D12-1| ) ]
-     *                            [ ( |D00-2| , |D01-2| , |D02-2| ) , ( |D10-2| , |D11-2| , |D12-2| ) ]
-     *
-     * D00-0 = D(0,0) at node 0
-     */
-    // clang-format on
+    // mNodalConstitutiveTensor stores extrapolated constitutive entries by
+    // spatial direction i, Voigt index j, and node n:
+    //
+    // It contains one value per spatial direction, Voigt component, and node.
+    //
+    // The first stored entry corresponds to the first direction, first
+    // constitutive component, and first node.
 
     KRATOS_CATCH("")
 }
-
-//----------------------------------------------------------------------------------------
 
 template <>
 void UPwSmallStrainFICElement<2, 4>::ExtrapolateGPConstitutiveTensor(const array_1d<Matrix, 2>& ConstitutiveTensorContainer)
@@ -317,10 +331,9 @@ void UPwSmallStrainFICElement<2, 4>::ExtrapolateGPConstitutiveTensor(const array
     const SizeType Dim      = 2;
     const SizeType NumNodes = 4;
 
-    BoundedMatrix<double, NumNodes, NumNodes> ExtrapolationMatrix;
-    this->CalculateExtrapolationMatrix(ExtrapolationMatrix);
-
-    BoundedMatrix<double, NumNodes, VoigtSize> AuxNodalConstitutiveTensor;
+    const auto ExtrapolationMatrix = CalculateSquareExtrapolationMatrix(this);
+    const auto VoigtSize           = this->GetStressStatePolicy().GetVoigtSize();
+    Matrix     AuxNodalConstitutiveTensor(NumNodes, VoigtSize);
 
     for (unsigned int i = 0; i < Dim; ++i) {
         noalias(AuxNodalConstitutiveTensor) = prod(ExtrapolationMatrix, ConstitutiveTensorContainer[i]);
@@ -331,8 +344,6 @@ void UPwSmallStrainFICElement<2, 4>::ExtrapolateGPConstitutiveTensor(const array
 
     KRATOS_CATCH("")
 }
-
-//----------------------------------------------------------------------------------------
 
 template <>
 void UPwSmallStrainFICElement<3, 4>::ExtrapolateGPConstitutiveTensor(const array_1d<Matrix, 3>& ConstitutiveTensorContainer)
@@ -343,10 +354,9 @@ void UPwSmallStrainFICElement<3, 4>::ExtrapolateGPConstitutiveTensor(const array
     const SizeType Dim      = 3;
     const SizeType NumNodes = 4;
 
-    BoundedMatrix<double, NumNodes, NumNodes> ExtrapolationMatrix;
-    this->CalculateExtrapolationMatrix(ExtrapolationMatrix);
-
-    BoundedMatrix<double, NumNodes, VoigtSize> AuxNodalConstitutiveTensor;
+    const auto ExtrapolationMatrix = CalculateSquareExtrapolationMatrix(this);
+    const auto VoigtSize           = this->GetStressStatePolicy().GetVoigtSize();
+    Matrix     AuxNodalConstitutiveTensor(NumNodes, VoigtSize);
 
     for (unsigned int i = 0; i < Dim; ++i) {
         noalias(AuxNodalConstitutiveTensor) = prod(ExtrapolationMatrix, ConstitutiveTensorContainer[i]);
@@ -358,7 +368,6 @@ void UPwSmallStrainFICElement<3, 4>::ExtrapolateGPConstitutiveTensor(const array
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<3, 8>::ExtrapolateGPConstitutiveTensor(const array_1d<Matrix, 3>& ConstitutiveTensorContainer)
 {
@@ -368,10 +377,9 @@ void UPwSmallStrainFICElement<3, 8>::ExtrapolateGPConstitutiveTensor(const array
     const SizeType Dim      = 3;
     const SizeType NumNodes = 8;
 
-    BoundedMatrix<double, NumNodes, NumNodes> ExtrapolationMatrix;
-    this->CalculateExtrapolationMatrix(ExtrapolationMatrix);
-
-    BoundedMatrix<double, NumNodes, VoigtSize> AuxNodalConstitutiveTensor;
+    const auto ExtrapolationMatrix = CalculateSquareExtrapolationMatrix(this);
+    const auto VoigtSize           = this->GetStressStatePolicy().GetVoigtSize();
+    Matrix     AuxNodalConstitutiveTensor(NumNodes, VoigtSize);
 
     for (unsigned int i = 0; i < Dim; ++i) {
         noalias(AuxNodalConstitutiveTensor) = prod(ExtrapolationMatrix, ConstitutiveTensorContainer[i]);
@@ -383,34 +391,28 @@ void UPwSmallStrainFICElement<3, 8>::ExtrapolateGPConstitutiveTensor(const array
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::ExtrapolateGPDtStress(const Matrix& DtStressContainer)
 {
     KRATOS_TRY
 
-    BoundedMatrix<double, TNumNodes, TNumNodes> ExtrapolationMatrix;
-    this->CalculateExtrapolationMatrix(ExtrapolationMatrix);
-
+    const auto ExtrapolationMatrix = CalculateSquareExtrapolationMatrix(this);
     BoundedMatrix<double, TNumNodes, TDim> AuxNodalDtStress;
     noalias(AuxNodalDtStress) = prod(ExtrapolationMatrix, DtStressContainer);
 
     for (unsigned int i = 0; i < TDim; ++i)
         noalias(mNodalDtStress[i]) = column(AuxNodalDtStress, i);
 
-    /* INFO:
-     *
-     *                  ( |S0-0|   |S1-0| )
-     * mNodalDtStress = ( |S0-1|   |S1-1| )
-     *                  ( |S0-2| , |S1-2| )
-     *
-     * S0-0 = S[0] at node 0
-     */
+    // mNodalDtStress stores extrapolated DtStress by stress component i and
+    // node n:
+    //
+    // It contains one value per stress component and node.
+    //
+    // The first stored entry corresponds to the first component at the first node.
 
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAll(MatrixType& rLeftHandSideMatrix,
                                                              VectorType& rRightHandSideVector,
@@ -420,45 +422,51 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAll(MatrixType& rLeftHa
 {
     KRATOS_TRY
 
-    // Previous definitions
     const PropertiesType&                           Prop = this->GetProperties();
     const GeometryType&                             Geom = this->GetGeometry();
     const GeometryType::IntegrationPointsArrayType& IntegrationPoints =
         Geom.IntegrationPoints(mThisIntegrationMethod);
     const SizeType NumGPoints = IntegrationPoints.size();
 
-    // Constitutive Law parameters
     ConstitutiveLaw::Parameters ConstitutiveParameters(Geom, Prop, CurrentProcessInfo);
     ConstitutiveParameters.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR);
     if (CalculateResidualVectorFlag) ConstitutiveParameters.Set(ConstitutiveLaw::COMPUTE_STRESS);
     ConstitutiveParameters.Set(ConstitutiveLaw::USE_ELEMENT_PROVIDED_STRAIN);
 
-    // Element variables
     ElementVariables Variables;
     this->InitializeElementVariables(Variables, CurrentProcessInfo);
 
     FICElementVariables FICVariables;
     this->InitializeFICElementVariables(FICVariables, Variables.DN_DXContainer, Geom, Prop, CurrentProcessInfo);
 
-    // create general parameters of retention law
-    RetentionLaw::Parameters RetentionParameters(this->GetProperties(), CurrentProcessInfo);
-
-    const bool hasBiotCoefficient = Prop.Has(BIOT_COEFFICIENT);
-
     const auto b_matrices = this->CalculateBMatrices(Variables.DN_DXContainer, Variables.NContainer);
     const auto integration_coefficients =
         this->CalculateIntegrationCoefficients(IntegrationPoints, Variables.detJContainer);
+    const auto det_Js_initial_configuration =
+        GeoEquationOfMotionUtilities::CalculateDetJsInitialConfiguration(Geom, this->GetIntegrationMethod());
+    const auto integration_coefficients_on_initial_configuration =
+        this->CalculateIntegrationCoefficients(IntegrationPoints, det_Js_initial_configuration);
+
     const auto deformation_gradients = this->CalculateDeformationGradients();
     auto       strain_vectors        = StressStrainUtilities::CalculateStrains(
-        deformation_gradients, b_matrices, Variables.DisplacementVector, Variables.UseHenckyStrain, VoigtSize);
+        deformation_gradients, b_matrices, Variables.DisplacementVector, Variables.UseHenckyStrain,
+        this->GetStressStatePolicy().GetVoigtSize());
     std::vector<Matrix> constitutive_matrices;
     this->CalculateAnyOfMaterialResponse(deformation_gradients, ConstitutiveParameters,
                                          Variables.NContainer, Variables.DN_DXContainer,
                                          strain_vectors, mStressVector, constitutive_matrices);
+    const auto biot_coefficients =
+        GeoTransportEquationUtilities::CalculateBiotCoefficients(constitutive_matrices, Prop);
+    const auto fluid_pressures = GeoTransportEquationUtilities::CalculateFluidPressures(
+        Variables.NContainer, Variables.PressureVector);
+    const auto relative_permeability_values = this->CalculateRelativePermeabilityValues(fluid_pressures);
+    const auto degrees_of_saturation     = this->CalculateDegreesOfSaturation(fluid_pressures);
+    const auto derivatives_of_saturation = this->CalculateDerivativesOfSaturation(fluid_pressures);
+    const auto biot_moduli_inverse = GeoTransportEquationUtilities::CalculateInverseBiotModuli(
+        biot_coefficients, degrees_of_saturation, derivatives_of_saturation, Prop);
+    const auto bishop_coefficients = this->CalculateBishopCoefficients(fluid_pressures);
 
-    // Loop over integration points
     for (unsigned int GPoint = 0; GPoint < NumGPoints; ++GPoint) {
-        // Compute Np, GradNpT, B and StrainVector
         this->CalculateKinematics(Variables, GPoint);
         Variables.B                  = b_matrices[GPoint];
         Variables.F                  = deformation_gradients[GPoint];
@@ -469,30 +477,26 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAll(MatrixType& rLeftHa
         GeoElementUtilities::InterpolateVariableWithComponents<TDim, TNumNodes>(
             Variables.BodyAcceleration, Variables.NContainer, Variables.VolumeAcceleration, GPoint);
 
-        // Compute ShapeFunctionsSecondOrderGradients
         this->CalculateShapeFunctionsSecondOrderGradients(FICVariables, Variables);
+        Variables.RelativePermeability = relative_permeability_values[GPoint];
+        Variables.BishopCoefficient    = bishop_coefficients[GPoint];
 
-        this->CalculateRetentionResponse(Variables, RetentionParameters, GPoint);
-
-        // set shear modulus from stiffness matrix
         FICVariables.ShearModulus = CalculateShearModulus(Variables.ConstitutiveMatrix);
 
-        // calculate Bulk modulus from stiffness matrix
-        this->InitializeBiotCoefficients(Variables, hasBiotCoefficient);
+        Variables.BiotCoefficient    = biot_coefficients[GPoint];
+        Variables.BiotModulusInverse = biot_moduli_inverse[GPoint];
+        Variables.DegreeOfSaturation = degrees_of_saturation[GPoint];
 
         Variables.IntegrationCoefficient = integration_coefficients[GPoint];
-
-        Variables.IntegrationCoefficientInitialConfiguration = this->CalculateIntegrationCoefficient(
-            IntegrationPoints[GPoint], Variables.detJInitialConfiguration);
+        Variables.IntegrationCoefficientInitialConfiguration =
+            integration_coefficients_on_initial_configuration[GPoint];
 
         if (CalculateStiffnessMatrixFlag) {
-            // Contributions to the left hand side
             this->CalculateAndAddLHS(rLeftHandSideMatrix, Variables);
             this->CalculateAndAddLHSStabilization(rLeftHandSideMatrix, Variables, FICVariables);
         }
 
         if (CalculateResidualVectorFlag) {
-            // Contributions to the right hand side
             this->CalculateAndAddRHS(rRightHandSideVector, Variables, GPoint);
             this->CalculateAndAddRHSStabilization(rRightHandSideVector, Variables, FICVariables);
         }
@@ -501,15 +505,13 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAll(MatrixType& rLeftHa
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 double UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateShearModulus(const Matrix& ConstitutiveMatrix) const
 {
-    const int IndexG = ConstitutiveMatrix.size1() - 1;
+    const auto IndexG = ConstitutiveMatrix.size1() - 1;
     return ConstitutiveMatrix(IndexG, IndexG);
 }
 
-//----------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::InitializeFICElementVariables(
     FICElementVariables&                             rFICVariables,
@@ -520,29 +522,24 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::InitializeFICElementVariables(
 {
     KRATOS_TRY
 
-    // Nodal Variables
     this->ExtrapolateShapeFunctionsGradients(rFICVariables.NodalShapeFunctionsGradients, DN_DXContainer);
 
-    // General Variables
     this->CalculateElementLength(rFICVariables.ElementLength, Geom);
 
-    // Variables computed at each GP
     this->InitializeSecondOrderTerms(rFICVariables);
 
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 3>::ExtrapolateShapeFunctionsGradients(
     array_1d<array_1d<double, 6>, 3>&                rNodalShapeFunctionsGradients,
     const GeometryType::ShapeFunctionsGradientsType& DN_DXContainer)
 {
     // Triangle_2d_3 with GI_GAUSS_2
-    // No necessary
+    // Not needed for this element type.
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 4>::ExtrapolateShapeFunctionsGradients(
     array_1d<array_1d<double, 8>, 4>&                rNodalShapeFunctionsGradients,
@@ -554,10 +551,10 @@ void UPwSmallStrainFICElement<2, 4>::ExtrapolateShapeFunctionsGradients(
     BoundedMatrix<double, 4, 8> ShapeFunctionsGradientsContainer; // NumGPoints X TDim*TNumNodes
     unsigned int                index;
 
-    for (unsigned int i = 0; i < 4; ++i) // NumGPoints
-    {
-        for (unsigned int j = 0; j < 4; j++) // TNumNodes
-        {
+    constexpr auto number_integration_points = std::size_t{4};
+    constexpr auto number_of_nodes           = std::size_t{4};
+    for (unsigned int i = 0; i < number_integration_points; ++i) {
+        for (unsigned int j = 0; j < number_of_nodes; j++) {
             index = j * 2;
 
             ShapeFunctionsGradientsContainer(i, index)     = DN_DXContainer[i](j, 0);
@@ -565,14 +562,11 @@ void UPwSmallStrainFICElement<2, 4>::ExtrapolateShapeFunctionsGradients(
         }
     }
 
-    BoundedMatrix<double, 4, 4> ExtrapolationMatrix;
-    this->CalculateExtrapolationMatrix(ExtrapolationMatrix);
-
+    const auto                  ExtrapolationMatrix = CalculateSquareExtrapolationMatrix(this);
     BoundedMatrix<double, 4, 8> AuxNodalShapeFunctionsGradients;
     noalias(AuxNodalShapeFunctionsGradients) = prod(ExtrapolationMatrix, ShapeFunctionsGradientsContainer);
 
-    for (unsigned int i = 0; i < 4; ++i) // TNumNodes
-    {
+    for (unsigned int i = 0; i < number_of_nodes; ++i) {
         index = i * 2;
 
         rNodalShapeFunctionsGradients[i][0] = AuxNodalShapeFunctionsGradients(0, index);
@@ -585,33 +579,24 @@ void UPwSmallStrainFICElement<2, 4>::ExtrapolateShapeFunctionsGradients(
         rNodalShapeFunctionsGradients[i][7] = AuxNodalShapeFunctionsGradients(3, index + 1);
     }
 
-    /* INFO:
-     *
-     *                                 ( |N0x-0|   |N1x-0|   |N2x-0|   |N3x-0| )
-     *                                 ( |N0y-0|   |N1y-0|   |N2y-0|   |N3y-0| )
-     *                                 ( |N0x-1|   |N1x-1|   |N2x-1|   |N3x-1| )
-     * rNodalShapeFunctionsGradients = ( |N0y-1|   |N1y-1|   |N2y-1|   |N3y-1| )
-     *                                 ( |N0x-2|   |N1x-2|   |N2x-2|   |N3x-2| )
-     *                                 ( |N0y-2|   |N1y-2|   |N2y-2|   |N3y-2| )
-     *                                 ( |N0x-3|   |N1x-3|   |N2x-3|   |N3x-3| )
-     *                                 ( |N0y-3| , |N1y-3| , |N2y-3| , |N3y-3| )
-     *
-     * N0x-0 = aN0/ax at node 0
-     */
+    // For each node n, rNodalShapeFunctionsGradients[n] packs extrapolated
+    // shape-function gradients from all 4 GPs in this order:
+    //
+    // Values are ordered by integration point, and within each point by
+    // x-derivative first and y-derivative second.
+
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<3, 4>::ExtrapolateShapeFunctionsGradients(
     array_1d<array_1d<double, 12>, 4>&               rNodalShapeFunctionsGradients,
     const GeometryType::ShapeFunctionsGradientsType& DN_DXContainer)
 {
     // Tetrahedra_3d_4 with GI_GAUSS_2
-    // No necessary
+    // Not needed for this element type.
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<3, 8>::ExtrapolateShapeFunctionsGradients(
     array_1d<array_1d<double, 24>, 8>&               rNodalShapeFunctionsGradients,
@@ -623,10 +608,10 @@ void UPwSmallStrainFICElement<3, 8>::ExtrapolateShapeFunctionsGradients(
     BoundedMatrix<double, 8, 24> ShapeFunctionsGradientsContainer; // NumGPoints X TDim*TNumNodes
     unsigned int                 index;
 
-    for (unsigned int i = 0; i < 8; ++i) // NumGPoints
-    {
-        for (unsigned int j = 0; j < 8; j++) // TNumNodes
-        {
+    constexpr auto number_integration_points = std::size_t{8};
+    constexpr auto number_of_nodes           = std::size_t{8};
+    for (unsigned int i = 0; i < number_integration_points; ++i) {
+        for (unsigned int j = 0; j < number_of_nodes; j++) {
             index = j * 3;
 
             ShapeFunctionsGradientsContainer(i, index)     = DN_DXContainer[i](j, 0);
@@ -635,14 +620,11 @@ void UPwSmallStrainFICElement<3, 8>::ExtrapolateShapeFunctionsGradients(
         }
     }
 
-    BoundedMatrix<double, 8, 8> ExtrapolationMatrix;
-    this->CalculateExtrapolationMatrix(ExtrapolationMatrix);
-
+    const auto                   ExtrapolationMatrix = CalculateSquareExtrapolationMatrix(this);
     BoundedMatrix<double, 8, 24> AuxNodalShapeFunctionsGradients;
     noalias(AuxNodalShapeFunctionsGradients) = prod(ExtrapolationMatrix, ShapeFunctionsGradientsContainer);
 
-    for (unsigned int i = 0; i < 8; ++i) // TNumNodes
-    {
+    for (unsigned int i = 0; i < number_of_nodes; ++i) {
         index = i * 3;
 
         rNodalShapeFunctionsGradients[i][0]  = AuxNodalShapeFunctionsGradients(0, index);
@@ -674,35 +656,30 @@ void UPwSmallStrainFICElement<3, 8>::ExtrapolateShapeFunctionsGradients(
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 3>::CalculateElementLength(double& rElementLength, const GeometryType& Geom)
 {
     rElementLength = sqrt(4.0 * Geom.Area() / Globals::Pi);
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 4>::CalculateElementLength(double& rElementLength, const GeometryType& Geom)
 {
     rElementLength = sqrt(4.0 * Geom.Area() / Globals::Pi);
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<3, 4>::CalculateElementLength(double& rElementLength, const GeometryType& Geom)
 {
     rElementLength = pow((6.0 * Geom.Volume() / Globals::Pi), (1.0 / 3.0));
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<3, 8>::CalculateElementLength(double& rElementLength, const GeometryType& Geom)
 {
     rElementLength = pow((6.0 * Geom.Volume() / Globals::Pi), (1.0 / 3.0));
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 3>::InitializeSecondOrderTerms(FICElementVariables& rFICVariables)
 {
@@ -710,6 +687,7 @@ void UPwSmallStrainFICElement<2, 3>::InitializeSecondOrderTerms(FICElementVariab
 
     const SizeType Dim = 2;
 
+    const auto VoigtSize = this->GetStressStatePolicy().GetVoigtSize();
     for (unsigned int i = 0; i < Dim; ++i)
         rFICVariables.ConstitutiveTensorGradients[i].resize(VoigtSize);
 
@@ -718,7 +696,6 @@ void UPwSmallStrainFICElement<2, 3>::InitializeSecondOrderTerms(FICElementVariab
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 4>::InitializeSecondOrderTerms(FICElementVariables& rFICVariables)
 {
@@ -726,7 +703,7 @@ void UPwSmallStrainFICElement<2, 4>::InitializeSecondOrderTerms(FICElementVariab
     const SizeType Dim      = 2;
     const SizeType NumNodes = 4;
 
-    // Voigt identity matrix
+    const auto VoigtSize = this->GetStressStatePolicy().GetVoigtSize();
     rFICVariables.VoigtMatrix.resize(VoigtSize, VoigtSize, false);
     noalias(rFICVariables.VoigtMatrix) = ZeroMatrix(VoigtSize, VoigtSize);
     rFICVariables.VoigtMatrix(0, 0)    = 1.0;
@@ -744,14 +721,13 @@ void UPwSmallStrainFICElement<2, 4>::InitializeSecondOrderTerms(FICElementVariab
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<3, 4>::InitializeSecondOrderTerms(FICElementVariables& rFICVariables)
 {
     KRATOS_TRY
 
-    const SizeType Dim = 3;
-
+    const SizeType Dim       = 3;
+    const auto     VoigtSize = this->GetStressStatePolicy().GetVoigtSize();
     for (unsigned int i = 0; i < Dim; ++i)
         rFICVariables.ConstitutiveTensorGradients[i].resize(VoigtSize);
 
@@ -760,7 +736,6 @@ void UPwSmallStrainFICElement<3, 4>::InitializeSecondOrderTerms(FICElementVariab
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<3, 8>::InitializeSecondOrderTerms(FICElementVariables& rFICVariables)
 {
@@ -769,7 +744,7 @@ void UPwSmallStrainFICElement<3, 8>::InitializeSecondOrderTerms(FICElementVariab
     const SizeType Dim      = 3;
     const SizeType NumNodes = 8;
 
-    // Voigt identity matrix
+    const auto VoigtSize = this->GetStressStatePolicy().GetVoigtSize();
     rFICVariables.VoigtMatrix.resize(VoigtSize, VoigtSize, false);
     noalias(rFICVariables.VoigtMatrix) = ZeroMatrix(VoigtSize, VoigtSize);
     rFICVariables.VoigtMatrix(0, 0)    = 1.0;
@@ -790,15 +765,13 @@ void UPwSmallStrainFICElement<3, 8>::InitializeSecondOrderTerms(FICElementVariab
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 3>::CalculateShapeFunctionsSecondOrderGradients(FICElementVariables& rFICVariables,
                                                                                  ElementVariables& rVariables)
 {
-    // Not necessary
+    // Not needed for this element type.
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 4>::CalculateShapeFunctionsSecondOrderGradients(FICElementVariables& rFICVariables,
                                                                                  ElementVariables& rVariables)
@@ -806,10 +779,9 @@ void UPwSmallStrainFICElement<2, 4>::CalculateShapeFunctionsSecondOrderGradients
     KRATOS_TRY
 
     noalias(rVariables.UVoigtMatrix) = prod(trans(rVariables.B), rFICVariables.VoigtMatrix);
-    unsigned int index;
-    for (unsigned int i = 0; i < 4; ++i) // TNumNodes
-    {
-        index = 2 * i;
+    constexpr auto number_of_nodes   = std::size_t{4};
+    for (unsigned int i = 0; i < number_of_nodes; ++i) {
+        const auto index = 2 * i;
 
         noalias(rFICVariables.ShapeFunctionsSecondOrderGradients[i]) =
             prod(trans(rVariables.UVoigtMatrix), rFICVariables.NodalShapeFunctionsGradients[i]);
@@ -825,27 +797,20 @@ void UPwSmallStrainFICElement<2, 4>::CalculateShapeFunctionsSecondOrderGradients
         rFICVariables.StrainGradients(1, index) = rFICVariables.StrainGradients(0, index + 1);
     }
 
-    /* INFO:
-     *
-     *                                                    ( |N0xx|   |N1xx|   |N2xx|   |N3xx| )
-     * rFICVariables.ShapeFunctionsSecondOrderGradients = ( |N0yy|   |N1yy|   |N2yy|   |N3yy| )
-     *                                                    ( |N0xy| , |N1xy| , |N2xy| , |N3xy| )
-     *
-     * N0xx = a2N0/ax2 at current GP
-     */
+    // For each node n at the current GP:
+    // It stores the second derivatives of the shape function in the two
+    // principal directions and their mixed derivative.
 
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<3, 4>::CalculateShapeFunctionsSecondOrderGradients(FICElementVariables& rFICVariables,
                                                                                  ElementVariables& rVariables)
 {
-    // No necessary
+    // Not needed for this element type.
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<3, 8>::CalculateShapeFunctionsSecondOrderGradients(FICElementVariables& rFICVariables,
                                                                                  ElementVariables& rVariables)
@@ -853,10 +818,9 @@ void UPwSmallStrainFICElement<3, 8>::CalculateShapeFunctionsSecondOrderGradients
     KRATOS_TRY
 
     noalias(rVariables.UVoigtMatrix) = prod(trans(rVariables.B), rFICVariables.VoigtMatrix);
-    unsigned int index;
-    for (unsigned int i = 0; i < 8; ++i) // TNumNodes
-    {
-        index = 3 * i;
+    constexpr auto number_of_nodes   = std::size_t{8};
+    for (unsigned int i = 0; i < number_of_nodes; ++i) {
+        const auto index = 3 * i;
 
         noalias(rFICVariables.ShapeFunctionsSecondOrderGradients[i]) =
             prod(trans(rVariables.UVoigtMatrix), rFICVariables.NodalShapeFunctionsGradients[i]);
@@ -887,13 +851,11 @@ void UPwSmallStrainFICElement<3, 8>::CalculateShapeFunctionsSecondOrderGradients
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
-//----------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAndAddLHSStabilization(
     MatrixType& rLeftHandSideMatrix, ElementVariables& rVariables, FICElementVariables& rFICVariables)
 {
-    KRATOS_TRY;
+    KRATOS_TRY
 
     this->CalculateAndAddStrainGradientMatrix(rLeftHandSideMatrix, rVariables, rFICVariables);
 
@@ -904,70 +866,63 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAndAddLHSStabilization(
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 3>::CalculateAndAddStrainGradientMatrix(MatrixType& rLeftHandSideMatrix,
-                                                                         ElementVariables& rVariables,
-                                                                         FICElementVariables& rFICVariables)
+                                                                         const ElementVariables& rVariables,
+                                                                         const FICElementVariables& rFICVariables)
 {
-    // No necessary
+    // Not needed for this element type.
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 4>::CalculateAndAddStrainGradientMatrix(MatrixType& rLeftHandSideMatrix,
-                                                                         ElementVariables& rVariables,
-                                                                         FICElementVariables& rFICVariables)
+                                                                         const ElementVariables& rVariables,
+                                                                         const FICElementVariables& rFICVariables)
 {
     KRATOS_TRY
 
-    noalias(rVariables.PUMatrix) =
+    const BoundedMatrix<double, 4, 4 * 2> coupling_matrix =
         PORE_PRESSURE_SIGN_FACTOR * rVariables.VelocityCoefficient * 0.25 *
         rFICVariables.ElementLength * rFICVariables.ElementLength * rVariables.BiotCoefficient *
         prod(rVariables.GradNpT, rFICVariables.StrainGradients) * rVariables.IntegrationCoefficient;
 
     // Distribute strain gradient matrix into the elemental matrix
-    GeoElementUtilities::AssemblePUBlockMatrix(rLeftHandSideMatrix, rVariables.PUMatrix);
+    GeoElementUtilities::AssemblePUBlockMatrix(rLeftHandSideMatrix, coupling_matrix);
 
     KRATOS_CATCH("")
 }
-
-//----------------------------------------------------------------------------------------
 
 template <>
 void UPwSmallStrainFICElement<3, 4>::CalculateAndAddStrainGradientMatrix(MatrixType& rLeftHandSideMatrix,
-                                                                         ElementVariables& rVariables,
-                                                                         FICElementVariables& rFICVariables)
+                                                                         const ElementVariables& rVariables,
+                                                                         const FICElementVariables& rFICVariables)
 {
-    // No necessary
+    // Not needed for this element type.
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<3, 8>::CalculateAndAddStrainGradientMatrix(MatrixType& rLeftHandSideMatrix,
-                                                                         ElementVariables& rVariables,
-                                                                         FICElementVariables& rFICVariables)
+                                                                         const ElementVariables& rVariables,
+                                                                         const FICElementVariables& rFICVariables)
 {
     KRATOS_TRY
 
-    noalias(rVariables.PUMatrix) =
+    const BoundedMatrix<double, 8, 8 * 3> strain_gradient_matrix =
         PORE_PRESSURE_SIGN_FACTOR * rVariables.VelocityCoefficient * 0.25 *
         rFICVariables.ElementLength * rFICVariables.ElementLength * rVariables.BiotCoefficient *
         prod(rVariables.GradNpT, rFICVariables.StrainGradients) * rVariables.IntegrationCoefficient;
 
     // Distribute strain gradient matrix into the elemental matrix
-    GeoElementUtilities::AssemblePUBlockMatrix(rLeftHandSideMatrix, rVariables.PUMatrix);
+    GeoElementUtilities::AssemblePUBlockMatrix(rLeftHandSideMatrix, strain_gradient_matrix);
 
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
-
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAndAddDtStressGradientMatrix(
-    MatrixType& rLeftHandSideMatrix, ElementVariables& rVariables, FICElementVariables& rFICVariables)
+    MatrixType& rLeftHandSideMatrix, const ElementVariables& rVariables, FICElementVariables& rFICVariables)
 {
-    KRATOS_TRY;
+    KRATOS_TRY
 
     this->CalculateConstitutiveTensorGradients(rFICVariables, rVariables);
 
@@ -975,92 +930,75 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAndAddDtStressGradientM
                                     rFICVariables.ElementLength * rVariables.BiotCoefficient /
                                     (8.0 * rFICVariables.ShearModulus);
 
-    noalias(rVariables.PUMatrix) = -rVariables.VelocityCoefficient * StabilizationParameter / 3.0 *
-                                   prod(rVariables.GradNpT, rFICVariables.DimUMatrix) *
-                                   rVariables.IntegrationCoefficient;
+    const BoundedMatrix<double, TNumNodes, TNumNodes * TDim> dt_stress_gradient_matrix =
+        -rVariables.VelocityCoefficient * StabilizationParameter / 3.0 *
+        prod(rVariables.GradNpT, rFICVariables.DimUMatrix) * rVariables.IntegrationCoefficient;
 
     // Distribute DtStressGradient Matrix into the elemental matrix
-    GeoElementUtilities::AssemblePUBlockMatrix(rLeftHandSideMatrix, rVariables.PUMatrix);
+    GeoElementUtilities::AssemblePUBlockMatrix(rLeftHandSideMatrix, dt_stress_gradient_matrix);
 
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 3>::CalculateConstitutiveTensorGradients(FICElementVariables& rFICVariables,
                                                                           const ElementVariables& Variables)
 {
     KRATOS_TRY
 
-    const SizeType Dim      = 2;
-    const SizeType NumNodes = 3;
+    constexpr auto dimension       = SizeType{2};
+    constexpr auto number_of_nodes = SizeType{3};
 
-    for (unsigned int i = 0; i < Dim; ++i) {
-        for (unsigned int j = 0; j < VoigtSize; j++) {
-            for (unsigned int k = 0; k < Dim; k++) {
-                rFICVariables.ConstitutiveTensorGradients[i][j][k] = 0.0;
-
-                for (unsigned int l = 0; l < NumNodes; l++)
-                    (rFICVariables.ConstitutiveTensorGradients[i][j][k]) +=
-                        Variables.GradNpT(l, k) * (mNodalConstitutiveTensor[i][j][l]);
+    for (unsigned int i = 0; i < dimension; ++i) {
+        for (unsigned int j = 0; j < this->GetStressStatePolicy().GetVoigtSize(); j++) {
+            for (unsigned int k = 0; k < dimension; k++) {
+                rFICVariables.ConstitutiveTensorGradients[i][j][k] = ContractGradWithNodal<number_of_nodes>(
+                    Variables.GradNpT, mNodalConstitutiveTensor[i][j], k);
             }
         }
     }
 
-    for (unsigned int i = 0; i < Dim; ++i) {
-        for (unsigned int j = 0; j < VoigtSize; j++) {
+    for (unsigned int i = 0; i < dimension; ++i) {
+        for (unsigned int j = 0; j < this->GetStressStatePolicy().GetVoigtSize(); j++) {
             rFICVariables.DimVoigtMatrix(i, j) = 0.0;
 
-            for (unsigned int k = 0; k < Dim; k++)
+            for (unsigned int k = 0; k < dimension; k++)
                 rFICVariables.DimVoigtMatrix(i, j) += rFICVariables.ConstitutiveTensorGradients[k][j][i];
         }
     }
 
     noalias(rFICVariables.DimUMatrix) = prod(rFICVariables.DimVoigtMatrix, Variables.B);
 
-    // clang-format off
-    /* INFO:
-     *
-     * rFICVariables.ConstitutiveTensorGradients = [ ( |D00x|   |D01x|   |D02x| )   ( |D10x|   |D11x|   |D12x| ) ]
-     *                                             [ ( |D00y| , |D01y| , |D02y| ) , ( |D10y| , |D11y| , |D12y| ) ]
-     *
-     * rFICVariables.DimVoigtMatrix = |D00x+D10x D01x+D11x D02x+D12x|
-     *                                |D00y+D10y D01y+D11y D02y+D12y|
-     *
-     * D00x = aD(0,0)/ax at current GP
-     */
-    // clang-format on
+    // ConstitutiveTensorGradients stores spatial derivatives of constitutive
+    // entries at the current integration point.
+    // DimVoigtMatrix stores the directional sums of those derivatives.
 
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 4>::CalculateConstitutiveTensorGradients(FICElementVariables& rFICVariables,
                                                                           const ElementVariables& Variables)
 {
     KRATOS_TRY
 
-    const SizeType Dim      = 2;
-    const SizeType NumNodes = 4;
+    constexpr auto dimension       = 2u;
+    constexpr auto number_of_nodes = SizeType{4};
 
-    for (unsigned int i = 0; i < Dim; ++i) {
-        for (unsigned int j = 0; j < VoigtSize; j++) {
-            for (unsigned int k = 0; k < Dim; k++) {
-                rFICVariables.ConstitutiveTensorGradients[i][j][k] = 0.0;
-
-                for (unsigned int l = 0; l < NumNodes; l++)
-                    rFICVariables.ConstitutiveTensorGradients[i][j][k] +=
-                        Variables.GradNpT(l, k) * mNodalConstitutiveTensor[i][j][l];
+    for (unsigned int i = 0; i < dimension; ++i) {
+        for (unsigned int j = 0; j < this->GetStressStatePolicy().GetVoigtSize(); j++) {
+            for (unsigned int k = 0; k < dimension; k++) {
+                rFICVariables.ConstitutiveTensorGradients[i][j][k] = ContractGradWithNodal<number_of_nodes>(
+                    Variables.GradNpT, mNodalConstitutiveTensor[i][j], k);
             }
         }
     }
 
-    for (unsigned int i = 0; i < Dim; ++i) {
-        for (unsigned int j = 0; j < VoigtSize; j++) {
+    for (unsigned int i = 0; i < dimension; ++i) {
+        for (unsigned int j = 0; j < this->GetStressStatePolicy().GetVoigtSize(); j++) {
             rFICVariables.DimVoigtMatrix(i, j) = 0.0;
 
-            for (unsigned int k = 0; k < Dim; k++)
+            for (unsigned int k = 0; k < dimension; k++)
                 rFICVariables.DimVoigtMatrix(i, j) += rFICVariables.ConstitutiveTensorGradients[k][j][i];
         }
     }
@@ -1068,10 +1006,9 @@ void UPwSmallStrainFICElement<2, 4>::CalculateConstitutiveTensorGradients(FICEle
     noalias(rFICVariables.DimUMatrix) = prod(rFICVariables.DimVoigtMatrix, Variables.B);
 
     // Adding ShapeFunctionsSecondOrderGradients terms
-    unsigned int index;
 
-    for (unsigned int i = 0; i < NumNodes; ++i) {
-        index = Dim * i;
+    for (unsigned int i = 0; i < number_of_nodes; ++i) {
+        const auto index = dimension * i;
 
         rFICVariables.DimUMatrix(0, index) +=
             rFICVariables.ShapeFunctionsSecondOrderGradients[i][0] *
@@ -1098,33 +1035,29 @@ void UPwSmallStrainFICElement<2, 4>::CalculateConstitutiveTensorGradients(FICEle
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<3, 4>::CalculateConstitutiveTensorGradients(FICElementVariables& rFICVariables,
                                                                           const ElementVariables& Variables)
 {
     KRATOS_TRY
 
-    const SizeType Dim      = 3;
-    const SizeType NumNodes = 4;
+    constexpr auto dimension       = SizeType{3};
+    constexpr auto number_of_nodes = SizeType{4};
 
-    for (unsigned int i = 0; i < Dim; ++i) {
-        for (unsigned int j = 0; j < VoigtSize; j++) {
-            for (unsigned int k = 0; k < Dim; k++) {
-                rFICVariables.ConstitutiveTensorGradients[i][j][k] = 0.0;
-
-                for (unsigned int l = 0; l < NumNodes; l++)
-                    rFICVariables.ConstitutiveTensorGradients[i][j][k] +=
-                        Variables.GradNpT(l, k) * mNodalConstitutiveTensor[i][j][l];
+    for (unsigned int i = 0; i < dimension; ++i) {
+        for (unsigned int j = 0; j < this->GetStressStatePolicy().GetVoigtSize(); j++) {
+            for (unsigned int k = 0; k < dimension; k++) {
+                rFICVariables.ConstitutiveTensorGradients[i][j][k] = ContractGradWithNodal<number_of_nodes>(
+                    Variables.GradNpT, mNodalConstitutiveTensor[i][j], k);
             }
         }
     }
 
-    for (unsigned int i = 0; i < Dim; ++i) {
-        for (unsigned int j = 0; j < VoigtSize; j++) {
+    for (unsigned int i = 0; i < dimension; ++i) {
+        for (unsigned int j = 0; j < this->GetStressStatePolicy().GetVoigtSize(); j++) {
             rFICVariables.DimVoigtMatrix(i, j) = 0.0;
 
-            for (unsigned int k = 0; k < Dim; k++)
+            for (unsigned int k = 0; k < dimension; k++)
                 rFICVariables.DimVoigtMatrix(i, j) += rFICVariables.ConstitutiveTensorGradients[k][j][i];
         }
     }
@@ -1134,33 +1067,29 @@ void UPwSmallStrainFICElement<3, 4>::CalculateConstitutiveTensorGradients(FICEle
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<3, 8>::CalculateConstitutiveTensorGradients(FICElementVariables& rFICVariables,
                                                                           const ElementVariables& Variables)
 {
     KRATOS_TRY
 
-    const SizeType Dim      = 3;
-    const SizeType NumNodes = 8;
+    constexpr auto dimension       = 3u;
+    constexpr auto number_of_nodes = SizeType{8};
 
-    for (unsigned int i = 0; i < Dim; ++i) {
-        for (unsigned int j = 0; j < VoigtSize; j++) {
-            for (unsigned int k = 0; k < Dim; k++) {
-                rFICVariables.ConstitutiveTensorGradients[i][j][k] = 0.0;
-
-                for (unsigned int l = 0; l < NumNodes; l++)
-                    rFICVariables.ConstitutiveTensorGradients[i][j][k] +=
-                        Variables.GradNpT(l, k) * mNodalConstitutiveTensor[i][j][l];
+    for (unsigned int i = 0; i < dimension; ++i) {
+        for (unsigned int j = 0; j < this->GetStressStatePolicy().GetVoigtSize(); j++) {
+            for (unsigned int k = 0; k < dimension; k++) {
+                rFICVariables.ConstitutiveTensorGradients[i][j][k] = ContractGradWithNodal<number_of_nodes>(
+                    Variables.GradNpT, mNodalConstitutiveTensor[i][j], k);
             }
         }
     }
 
-    for (unsigned int i = 0; i < Dim; ++i) {
-        for (unsigned int j = 0; j < VoigtSize; j++) {
+    for (unsigned int i = 0; i < dimension; ++i) {
+        for (unsigned int j = 0; j < this->GetStressStatePolicy().GetVoigtSize(); j++) {
             rFICVariables.DimVoigtMatrix(i, j) = 0.0;
 
-            for (unsigned int k = 0; k < Dim; k++)
+            for (unsigned int k = 0; k < dimension; k++)
                 rFICVariables.DimVoigtMatrix(i, j) += rFICVariables.ConstitutiveTensorGradients[k][j][i];
         }
     }
@@ -1168,10 +1097,9 @@ void UPwSmallStrainFICElement<3, 8>::CalculateConstitutiveTensorGradients(FICEle
     noalias(rFICVariables.DimUMatrix) = prod(rFICVariables.DimVoigtMatrix, Variables.B);
 
     // Adding ShapeFunctionsSecondOrderGradients terms
-    unsigned int index;
 
-    for (unsigned int i = 0; i < NumNodes; ++i) {
-        index = Dim * i;
+    for (unsigned int i = 0; i < number_of_nodes; ++i) {
+        const auto index = dimension * i;
 
         rFICVariables.DimUMatrix(0, index) +=
             rFICVariables.ShapeFunctionsSecondOrderGradients[i][0] *
@@ -1268,37 +1196,34 @@ void UPwSmallStrainFICElement<3, 8>::CalculateConstitutiveTensorGradients(FICEle
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAndAddPressureGradientMatrix(
-    MatrixType& rLeftHandSideMatrix, ElementVariables& rVariables, FICElementVariables& rFICVariables)
+    MatrixType& rLeftHandSideMatrix, const ElementVariables& rVariables, const FICElementVariables& rFICVariables)
 {
-    KRATOS_TRY;
+    KRATOS_TRY
 
     const double SignBiotCoefficient = -PORE_PRESSURE_SIGN_FACTOR * rVariables.BiotCoefficient;
 
     const double StabilizationParameter = rFICVariables.ElementLength * rFICVariables.ElementLength *
                                           SignBiotCoefficient / (8.0 * rFICVariables.ShearModulus);
 
-    noalias(rVariables.PPMatrix) =
+    const BoundedMatrix<double, TNumNodes, TNumNodes> compressibility_matrix =
         rVariables.DtPressureCoefficient * StabilizationParameter *
         (SignBiotCoefficient - 2.0 * rFICVariables.ShearModulus * rVariables.BiotModulusInverse /
                                    (3.0 * SignBiotCoefficient)) *
         prod(rVariables.GradNpT, trans(rVariables.GradNpT)) * rVariables.IntegrationCoefficient;
 
     // Distribute pressure gradient block matrix into the elemental matrix
-    GeoElementUtilities::AssemblePPBlockMatrix(rLeftHandSideMatrix, rVariables.PPMatrix);
+    GeoElementUtilities::AssemblePPBlockMatrix(rLeftHandSideMatrix, compressibility_matrix);
 
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
-//----------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAndAddRHSStabilization(
     VectorType& rRightHandSideVector, ElementVariables& rVariables, FICElementVariables& rFICVariables)
 {
-    KRATOS_TRY;
+    KRATOS_TRY
 
     this->CalculateAndAddStrainGradientFlow(rRightHandSideVector, rVariables, rFICVariables);
 
@@ -1309,72 +1234,67 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAndAddRHSStabilization(
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 3>::CalculateAndAddStrainGradientFlow(VectorType& rRightHandSideVector,
-                                                                       ElementVariables& rVariables,
-                                                                       FICElementVariables& rFICVariables)
+                                                                       const ElementVariables& rVariables,
+                                                                       const FICElementVariables& rFICVariables)
 {
-    // No necessary
+    // Not needed for this element type.
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<2, 4>::CalculateAndAddStrainGradientFlow(VectorType& rRightHandSideVector,
-                                                                       ElementVariables& rVariables,
-                                                                       FICElementVariables& rFICVariables)
+                                                                       const ElementVariables& rVariables,
+                                                                       const FICElementVariables& rFICVariables)
 {
     KRATOS_TRY
 
-    noalias(rVariables.PUMatrix) = 0.25 * rFICVariables.ElementLength * rFICVariables.ElementLength *
-                                   rVariables.BiotCoefficient * (-PORE_PRESSURE_SIGN_FACTOR) *
-                                   prod(rVariables.GradNpT, rFICVariables.StrainGradients) *
-                                   rVariables.IntegrationCoefficient;
+    const BoundedMatrix<double, 4, 4 * 2> transposed_coupling_matrix =
+        0.25 * rFICVariables.ElementLength * rFICVariables.ElementLength *
+        rVariables.BiotCoefficient * (-PORE_PRESSURE_SIGN_FACTOR) *
+        prod(rVariables.GradNpT, rFICVariables.StrainGradients) * rVariables.IntegrationCoefficient;
 
-    noalias(rVariables.PVector) = prod(rVariables.PUMatrix, rVariables.VelocityVector);
+    array_1d<double, 4> strain_gradient_flow = prod(transposed_coupling_matrix, rVariables.VelocityVector);
 
     // Distribute Strain Gradient vector into elemental vector
-    GeoElementUtilities::AssemblePBlockVector(rRightHandSideVector, rVariables.PVector);
+    GeoElementUtilities::AssemblePBlockVector(rRightHandSideVector, strain_gradient_flow);
 
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<3, 4>::CalculateAndAddStrainGradientFlow(VectorType& rRightHandSideVector,
-                                                                       ElementVariables& rVariables,
-                                                                       FICElementVariables& rFICVariables)
+                                                                       const ElementVariables& rVariables,
+                                                                       const FICElementVariables& rFICVariables)
 {
-    // Not necessary
+    // Not needed for this element type.
 }
 
-//----------------------------------------------------------------------------------------
 template <>
 void UPwSmallStrainFICElement<3, 8>::CalculateAndAddStrainGradientFlow(VectorType& rRightHandSideVector,
-                                                                       ElementVariables& rVariables,
-                                                                       FICElementVariables& rFICVariables)
+                                                                       const ElementVariables& rVariables,
+                                                                       const FICElementVariables& rFICVariables)
 {
     KRATOS_TRY
 
-    noalias(rVariables.PUMatrix) = 0.25 * rFICVariables.ElementLength * rFICVariables.ElementLength *
-                                   rVariables.BiotCoefficient * (-PORE_PRESSURE_SIGN_FACTOR) *
-                                   prod(rVariables.GradNpT, rFICVariables.StrainGradients) *
-                                   rVariables.IntegrationCoefficient;
+    const BoundedMatrix<double, 8, 8 * 3> strain_gradient_matrix =
+        0.25 * rFICVariables.ElementLength * rFICVariables.ElementLength *
+        rVariables.BiotCoefficient * (-PORE_PRESSURE_SIGN_FACTOR) *
+        prod(rVariables.GradNpT, rFICVariables.StrainGradients) * rVariables.IntegrationCoefficient;
 
-    noalias(rVariables.PVector) = prod(rVariables.PUMatrix, rVariables.VelocityVector);
+    array_1d<double, 8> strain_gradient_flow = prod(strain_gradient_matrix, rVariables.VelocityVector);
 
     // Distribute Strain Gradient vector into elemental vector
-    GeoElementUtilities::AssemblePBlockVector(rRightHandSideVector, rVariables.PVector);
+    GeoElementUtilities::AssemblePBlockVector(rRightHandSideVector, strain_gradient_flow);
 
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAndAddDtStressGradientFlow(
-    VectorType& rRightHandSideVector, ElementVariables& rVariables, FICElementVariables& rFICVariables)
+    VectorType& rRightHandSideVector, const ElementVariables& rVariables, FICElementVariables& rFICVariables)
 {
-    KRATOS_TRY;
+    KRATOS_TRY
 
     this->CalculateDtStressGradients(rFICVariables, rVariables);
 
@@ -1382,22 +1302,21 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAndAddDtStressGradientF
                                     (rVariables.BiotCoefficient * (-PORE_PRESSURE_SIGN_FACTOR)) /
                                     (8.0 * rFICVariables.ShearModulus);
 
-    noalias(rVariables.PVector) = StabilizationParameter / 3.0 *
-                                  prod(rVariables.GradNpT, rFICVariables.DimVector) *
-                                  rVariables.IntegrationCoefficient;
+    const array_1d<double, TNumNodes> stress_gradient_flow =
+        StabilizationParameter / 3.0 * prod(rVariables.GradNpT, rFICVariables.DimVector) *
+        rVariables.IntegrationCoefficient;
 
     // Distribute DtStressGradient block vector into elemental vector
-    GeoElementUtilities::AssemblePBlockVector(rRightHandSideVector, rVariables.PVector);
+    GeoElementUtilities::AssemblePBlockVector(rRightHandSideVector, stress_gradient_flow);
 
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateDtStressGradients(FICElementVariables& rFICVariables,
                                                                            const ElementVariables& Variables)
 {
-    KRATOS_TRY;
+    KRATOS_TRY
 
     for (unsigned int i = 0; i < TDim; ++i) {
         for (unsigned int j = 0; j < TDim; j++) {
@@ -1415,46 +1334,63 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateDtStressGradients(FICEl
             rFICVariables.DimVector[i] += rFICVariables.DtStressGradients[j][i];
     }
 
-    /* INFO: (2D)
-     *
-     * rFICVariables.DtStressGradients = ( |S0x|   |S1x| )
-     *                                   ( |S0y| , |S1y| )
-     *
-     * rFICVariables.DimVector = |S0x+S1x|
-     *                           |S0y+S1y|
-     *
-     * S0x = aS[0]/ax at current GP
-     */
+    // DtStressGradients stores spatial derivatives of stress-rate components
+    // at the current integration point.
+    // DimVector stores directional sums of those derivatives.
 
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAndAddPressureGradientFlow(
-    VectorType& rRightHandSideVector, ElementVariables& rVariables, FICElementVariables& rFICVariables)
+    VectorType& rRightHandSideVector, const ElementVariables& rVariables, const FICElementVariables& rFICVariables)
 {
-    KRATOS_TRY;
+    KRATOS_TRY
 
     double SignBiotCoefficient    = -PORE_PRESSURE_SIGN_FACTOR * rVariables.BiotCoefficient;
     double StabilizationParameter = rFICVariables.ElementLength * rFICVariables.ElementLength *
                                     SignBiotCoefficient / (8.0 * rFICVariables.ShearModulus);
 
-    noalias(rVariables.PPMatrix) =
+    const BoundedMatrix<double, TNumNodes, TNumNodes> pressure_gradient_matrix =
         StabilizationParameter *
         (SignBiotCoefficient - 2.0 * rFICVariables.ShearModulus * rVariables.BiotModulusInverse /
                                    (3.0 * SignBiotCoefficient)) *
         prod(rVariables.GradNpT, trans(rVariables.GradNpT)) * rVariables.IntegrationCoefficient;
 
-    noalias(rVariables.PVector) = -1.0 * prod(rVariables.PPMatrix, rVariables.DtPressureVector);
+    const array_1d<double, TNumNodes> pressure_gradient_flow =
+        -1.0 * prod(pressure_gradient_matrix, rVariables.DtPressureVector);
 
     // Distribute PressureGradient block vector into elemental vector
-    GeoElementUtilities::AssemblePBlockVector(rRightHandSideVector, rVariables.PVector);
+    GeoElementUtilities::AssemblePBlockVector(rRightHandSideVector, pressure_gradient_flow);
 
     KRATOS_CATCH("")
 }
 
-//----------------------------------------------------------------------------------------------------
+template <unsigned int TDim, unsigned int TNumNodes>
+std::string UPwSmallStrainFICElement<TDim, TNumNodes>::Info() const
+{
+    const std::string constitutive_info =
+        !mConstitutiveLawVector.empty() ? mConstitutiveLawVector[0]->Info() : "not defined";
+    return "U-Pw smal strain FIC Element #" + std::to_string(this->Id()) + "\nConstitutive law: " + constitutive_info;
+}
+
+template <unsigned int TDim, unsigned int TNumNodes>
+void UPwSmallStrainFICElement<TDim, TNumNodes>::PrintInfo(std::ostream& rOStream) const
+{
+    rOStream << Info();
+}
+
+template <unsigned int TDim, unsigned int TNumNodes>
+void UPwSmallStrainFICElement<TDim, TNumNodes>::save(Serializer& rSerializer) const
+{
+    KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, Element)
+}
+
+template <unsigned int TDim, unsigned int TNumNodes>
+void UPwSmallStrainFICElement<TDim, TNumNodes>::load(Serializer& rSerializer)
+{
+    KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, Element)
+}
 
 template class UPwSmallStrainFICElement<2, 3>;
 template class UPwSmallStrainFICElement<2, 4>;

@@ -10,17 +10,14 @@
 #define  KRATOS_BEAM_POINT_RIGID_CONTACT_CONDITION_H_INCLUDED
 
 
-
 // System includes
 
 // External includes
-#include "boost/smart_ptr.hpp"
 
 // Project includes
-#include "includes/define.h"
 #include "includes/serializer.h"
 #include "includes/condition.h"
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 #include "includes/variables.h"
 #include "utilities/beam_math_utilities.hpp"
 
@@ -312,7 +309,7 @@ public:
      * it is designed so that rLHSvariables and rRHSvariables are passed TO the condition
      * thus telling what is the desired output
      * @param rLeftHandSideMatrices: container with the output left hand side matrices
-     * @param rLHSVariables: paramter describing the expected LHSs
+     * @param rLHSVariables: parameter describing the expected LHSs
      * @param rRightHandSideVectors: container for the desired RHS output
      * @param rRHSVariables: parameter describing the expected RHSs
      */

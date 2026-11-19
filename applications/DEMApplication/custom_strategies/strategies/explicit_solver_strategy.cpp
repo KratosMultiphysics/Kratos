@@ -459,6 +459,9 @@ namespace Kratos {
         if (is_time_to_print_results && r_process_info[CONTACT_MESH_OPTION] == 1) {
             CreateContactElements();
             InitializeContactElements();
+        }else if (r_process_info[IS_TIME_TO_UPDATE_CONTACT_ELEMENT] && r_process_info[CONTACT_MESH_OPTION] == 1) {
+            CreateContactElements();
+            InitializeContactElements();
         }
 
         //RebuildPropertiesProxyPointers(mListOfSphericParticles);
@@ -659,6 +662,10 @@ namespace Kratos {
 
         if (r_process_info[DOMAIN_IS_PERIODIC]) {
             mpParticleCreatorDestructor->MoveParticlesOutsideBoundingBoxBackInside(r_model_part);
+            if (is_time_to_mark_and_remove){ //in "periodic" condition, we should also could delete particles
+                mpParticleCreatorDestructor->DestroyParticles<Cluster3D>(*mpCluster_model_part);
+                mpParticleCreatorDestructor->DestroyParticles<SphericParticle>(r_model_part);
+            }
         } else if (is_time_to_mark_and_remove) {
             mpParticleCreatorDestructor->DestroyParticlesOutsideBoundingBox<Cluster3D>(*mpCluster_model_part);
             mpParticleCreatorDestructor->DestroyParticlesOutsideBoundingBox<SphericParticle>(r_model_part);
@@ -937,7 +944,7 @@ namespace Kratos {
             double node_area = rNode.FastGetSolutionStepValue(DEM_NODAL_AREA);
             double& shear_stress = rNode.FastGetSolutionStepValue(SHEAR_STRESS);
             array_1d<double, 3>& node_rhs_tang = rNode.FastGetSolutionStepValue(TANGENTIAL_ELASTIC_FORCES);
-            
+
             if (node_area > 0.0){
                 node_pressure = node_pressure / node_area;
                 shear_stress = GeometryFunctions::module(node_rhs_tang) / node_area;
@@ -947,7 +954,7 @@ namespace Kratos {
         KRATOS_CATCH("")
     }
 
-    void ExplicitSolverStrategy::SetFlagAndVariableToNodes(const Kratos::Flags& r_flag_name, ComponentOf3ComponentsVariableType& r_variable_to_set, const double value, NodesArrayType& r_nodes_array) {
+    void ExplicitSolverStrategy::SetFlagAndVariableToNodes(const Kratos::Flags& r_flag_name, const ComponentOf3ComponentsVariableType& r_variable_to_set, const double value, NodesArrayType& r_nodes_array) {
         KRATOS_TRY
 
         block_for_each(r_nodes_array, [&](ModelPart::NodeType& rNode) {
@@ -957,7 +964,7 @@ namespace Kratos {
         KRATOS_CATCH("")
     }
 
-    void ExplicitSolverStrategy::SetVariableToNodes(ComponentOf3ComponentsVariableType& r_variable_to_set, const double value, NodesArrayType& r_nodes_array) {
+    void ExplicitSolverStrategy::SetVariableToNodes(const ComponentOf3ComponentsVariableType& r_variable_to_set, const double value, NodesArrayType& r_nodes_array) {
         KRATOS_TRY
         block_for_each(r_nodes_array, [&](ModelPart::NodeType& rNode) {
             rNode.FastGetSolutionStepValue(r_variable_to_set) = value;
@@ -1291,8 +1298,28 @@ namespace Kratos {
         KRATOS_TRY
 
         int number_of_elements = r_model_part.GetCommunicator().LocalMesh().ElementsArray().end() - r_model_part.GetCommunicator().LocalMesh().ElementsArray().begin();
-        IndexPartition<unsigned int>(number_of_elements).for_each([&](unsigned int i) {
-            mListOfSphericParticles[i]->SetSearchRadius(amplification * (added_search_distance + mListOfSphericParticles[i]->GetRadius()));
+        if (GetDeltaOption() == 3){
+            // In this case, the parameter "added_search_distance" is actually a multiplier for getting the added_search_distance
+            const double search_radius_multiplier = added_search_distance;
+            IndexPartition<unsigned int>(number_of_elements).for_each([&](unsigned int i) {
+                mListOfSphericParticles[i]->SetSearchRadius(amplification * ((1 + search_radius_multiplier) *  mListOfSphericParticles[i]->GetRadius()));
+            });
+        }
+        else{
+            IndexPartition<unsigned int>(number_of_elements).for_each([&](unsigned int i) {
+                mListOfSphericParticles[i]->SetSearchRadius(amplification * (added_search_distance + mListOfSphericParticles[i]->GetRadius()));
+            });
+        }
+
+        KRATOS_CATCH("")
+    }
+
+    void ExplicitSolverStrategy::SetNormalRadiiOnAllParticlesBeforeInitilization(ModelPart& r_model_part) {
+        KRATOS_TRY
+        int number_of_elements = r_model_part.GetCommunicator().LocalMesh().ElementsArray().end() - r_model_part.GetCommunicator().LocalMesh().ElementsArray().begin();
+
+        IndexPartition<unsigned int>(number_of_elements).for_each([&](unsigned int i){
+            mListOfSphericParticles[i]->SetRadius();
         });
 
         KRATOS_CATCH("")
@@ -1300,11 +1327,82 @@ namespace Kratos {
 
     void ExplicitSolverStrategy::SetNormalRadiiOnAllParticles(ModelPart& r_model_part) {
         KRATOS_TRY
+
         int number_of_elements = r_model_part.GetCommunicator().LocalMesh().ElementsArray().end() - r_model_part.GetCommunicator().LocalMesh().ElementsArray().begin();
+        bool is_radius_expansion = GetModelPart().GetProcessInfo()[IS_RADIUS_EXPANSION];
+
+        if (!is_radius_expansion) {
+            IndexPartition<unsigned int>(number_of_elements).for_each([&](unsigned int i){
+                mListOfSphericParticles[i]->SetRadius();
+            });
+        }
+        else {
+            SetExpandedRadiiOnAllParticles(number_of_elements);
+        }
+
+        KRATOS_CATCH("")
+    }
+
+    void ExplicitSolverStrategy::SetExpandedRadiiOnAllParticles(int number_of_elements) {
+        KRATOS_TRY
+
+        ProcessInfo& r_process_info = GetModelPart().GetProcessInfo();
+        double radius_expansion_rate = r_process_info[RADIUS_EXPANSION_RATE];
+        double radius_multiplier_start_time = r_process_info[RADIUS_MULTIPLIER_START_TIME];
+        double radius_multiplier_max = r_process_info[RADIUS_MULTIPLIER_MAX];
+        double radius_multiplier;
+        double radius_multiplier_old;
+        bool is_radius_expansion = true;
+
+        CalculateRadiusExpansionVariables(is_radius_expansion, radius_expansion_rate, radius_multiplier_start_time, radius_multiplier_max, radius_multiplier, radius_multiplier_old);
 
         IndexPartition<unsigned int>(number_of_elements).for_each([&](unsigned int i){
-            mListOfSphericParticles[i]->SetRadius();
+            mListOfSphericParticles[i]->SetRadius(is_radius_expansion, radius_expansion_rate, radius_multiplier_max, radius_multiplier, radius_multiplier_old);
         });
+
+        KRATOS_CATCH("")
+    }
+
+    void ExplicitSolverStrategy::CalculateRadiusExpansionVariables(bool& is_radius_expansion,
+                                                                   double& radius_expansion_rate,
+                                                                   double& radius_multiplier_start_time,
+                                                                   double& radius_multiplier_max,
+                                                                   double& radius_multiplier,
+                                                                   double& radius_multiplier_old) {
+        KRATOS_TRY
+
+        ProcessInfo& r_process_info = GetModelPart().GetProcessInfo();
+        bool is_radius_expansion_rate_change = r_process_info[IS_RADIUS_EXPANSION_RATE_CHANGE];
+        const double time = r_process_info[TIME];
+        const double delta_time = r_process_info[DELTA_TIME];
+
+        if (is_radius_expansion_rate_change){
+            double radius_expansion_acceleration = r_process_info[RADIUS_EXPANSION_ACCELERATION];
+            double radius_expansion_rate_min = r_process_info[RADIUS_EXPANSION_RATE_MIN];
+            double radius_expansion_rate_ini = radius_expansion_rate;
+            double radius_expansion_rate_old = radius_expansion_rate + radius_expansion_acceleration * (time - delta_time);
+            radius_expansion_rate += radius_expansion_acceleration * time;
+
+            if (radius_expansion_rate > radius_expansion_rate_min) {
+                radius_multiplier = 1.0 + time * (radius_expansion_rate + radius_expansion_rate_ini) * 0.5;
+                radius_multiplier_old = 1.0 + (time - delta_time) * (radius_expansion_rate_old + radius_expansion_rate_ini) * 0.5;
+            }
+            else {
+                double time_needed = (radius_expansion_rate_min - radius_expansion_rate_ini) / radius_expansion_acceleration;
+                double radius_multiplier_part_1 = time_needed * (radius_expansion_rate_min + radius_expansion_rate_ini) * 0.5;
+                double radius_multiplier_part_2 = (time - time_needed) * radius_expansion_rate_min;
+                radius_multiplier = 1.0 + radius_multiplier_part_1 + radius_multiplier_part_2;
+                radius_multiplier_old = radius_multiplier - delta_time * radius_expansion_rate_min;
+            }
+        }
+        else {
+            radius_multiplier = 1.0 + time * radius_expansion_rate;
+            radius_multiplier_old = 1.0 + (time - delta_time) * radius_expansion_rate;
+        }
+
+        if (time < radius_multiplier_start_time || radius_multiplier > radius_multiplier_max) {
+            is_radius_expansion = false;
+        }
 
         KRATOS_CATCH("")
     }
@@ -1785,7 +1883,7 @@ namespace Kratos {
     }
 
     double ExplicitSolverStrategy::ComputeCoordinationNumber(double& standard_dev) {
-        
+
         KRATOS_TRY
 
         return 0.0;

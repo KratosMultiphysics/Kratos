@@ -1,12 +1,12 @@
 # import Kratos
 import KratosMultiphysics
 import KratosMultiphysics.ConvectionDiffusionApplication
-import run_cpp_unit_tests
 
 # Import Kratos "wrapper" for unittests
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 
 ##### SELF-CONTAINED TESTS #####
+from test_discontinuity_propagation import DiscontinuityPropagationUnitSquareTest
 from bfecc_convection_test import BFECCConvectionTest
 from source_term_test import SourceTermTest
 from thermal_coupling_test import ThermalCouplingTest
@@ -29,7 +29,7 @@ def AssembleTestSuites():
     ''' Populates the test suites to run.
 
     Populates the test suites to run. At least, it should populate the suites:
-    "small", "nighlty" and "all"
+    "small", "nightly" and "all"
 
     Return
     ------
@@ -47,6 +47,7 @@ def AssembleTestSuites():
     nightSuite = suites['nightly'] # These tests are executed in the nightly build
 
     ### Adding the self-contained tests
+    smallSuite.addTest(DiscontinuityPropagationUnitSquareTest('testDiscontinuityPropagation'))
     smallSuite.addTest(SourceTermTest('testPureDiffusion'))
     smallSuite.addTest(SourceTermTest('testDiffusionDominated'))
     smallSuite.addTest(SourceTermTest('testConvectionDominated'))
@@ -91,9 +92,6 @@ def AssembleTestSuites():
 
 if __name__ == '__main__':
     KratosMultiphysics.Logger.GetDefaultOutput().SetSeverity(KratosMultiphysics.Logger.Severity.WARNING)
-    KratosMultiphysics.Logger.PrintInfo("Unittests", "\nRunning cpp unit tests ...")
-    run_cpp_unit_tests.run()
-    KratosMultiphysics.Logger.PrintInfo("Unittests", "Finished running cpp unit tests!")
 
     KratosMultiphysics.Logger.PrintInfo("Unittests", "\nRunning python tests ...")
     KratosUnittest.runTests(AssembleTestSuites())

@@ -13,6 +13,7 @@
 //  Contributors:    Hoang Giang Bui
 //                   Josep Maria Carbonell
 //                   Vicente Mataix Ferrandiz
+//                   Alejandro Cornejo
 //
 
 #pragma once
@@ -26,7 +27,7 @@
 #include "geometries/plane_3d.h"
 #include "geometries/line_3d_2.h"
 #include "integration/triangle_gauss_legendre_integration_points.h"
-#include "integration/triangle_collocation_integration_points.h"
+#include "integration/triangle_gauss_lobatto_integration_points.h"
 #include "utilities/geometry_utilities.h"
 #include "utilities/geometrical_projection_utilities.h"
 #include "utilities/intersection_utilities.h"
@@ -209,23 +210,13 @@ public:
     ShapeFunctionsThirdDerivativesType;
 
     /**
-     * Type of the normal vector used for normal to edges in geomety.
+     * Type of the normal vector used for normal to edges in geometry.
      */
     typedef typename BaseType::NormalType NormalType;
 
     ///@}
     ///@name Life Cycle
     ///@{
-
-//     Triangle3D3( const PointType& FirstPoint,
-//                  const PointType& SecondPoint,
-//                  const PointType& ThirdPoint )
-//         : BaseType( PointsArrayType(), &msGeometryData )
-//     {
-//         this->Points().push_back( typename PointType::Pointer( new PointType( FirstPoint ) ) );
-//         this->Points().push_back( typename PointType::Pointer( new PointType( SecondPoint ) ) );
-//         this->Points().push_back( typename PointType::Pointer( new PointType( ThirdPoint ) ) );
-//     }
 
     Triangle3D3( typename PointType::Pointer pFirstPoint,
                  typename PointType::Pointer pSecondPoint,
@@ -279,7 +270,7 @@ public:
      * Copy constructor from a geometry with other point type.
      * Construct this geometry as a copy of given geometry which
      * has different type of points. The given goemetry's
-     * TOtherPointType* must be implicity convertible to this
+     * TOtherPointType* must be implicitly convertible to this
      * geometry PointType.
      *
      * @note This copy constructor does not copy the points and new
@@ -297,14 +288,34 @@ public:
      */
     ~Triangle3D3() override {}
 
+    /**
+     * @brief Gets the geometry family.
+     * @details This function returns the family type of the geometry. The geometry family categorizes the geometry into a broader classification, aiding in its identification and processing.
+     * @return GeometryData::KratosGeometryFamily The geometry family.
+     */
     GeometryData::KratosGeometryFamily GetGeometryFamily() const override
     {
         return GeometryData::KratosGeometryFamily::Kratos_Triangle;
     }
 
+    /**
+     * @brief Gets the geometry type.
+     * @details This function returns the specific type of the geometry. The geometry type provides a more detailed classification of the geometry.
+     * @return GeometryData::KratosGeometryType The specific geometry type.
+     */
     GeometryData::KratosGeometryType GetGeometryType() const override
     {
         return GeometryData::KratosGeometryType::Kratos_Triangle3D3;
+    }
+
+    /**
+     * @brief Gets the geometry order type.
+     * @details This function returns the order type of the geometry. The order type relates to the polynomial degree of the geometry.
+     * @return GeometryData::KratosGeometryOrderType The geometry order type.
+     */
+    GeometryData::KratosGeometryOrderType GetGeometryOrderType() const override
+    {
+        return GeometryData::KratosGeometryOrderType::Kratos_Linear_Order;
     }
 
     ///@}
@@ -413,14 +424,12 @@ public:
      */
     Matrix& PointsLocalCoordinates( Matrix& rResult ) const override
     {
-        rResult.resize( 3, 2 ,false);
-        noalias( rResult ) = ZeroMatrix( 3, 2 );
-        rResult( 0, 0 ) =  0.0;
-        rResult( 0, 1 ) =  0.0;
-        rResult( 1, 0 ) =  1.0;
-        rResult( 1, 1 ) =  0.0;
-        rResult( 2, 0 ) =  0.0;
-        rResult( 2, 1 ) =  1.0;
+        if (rResult.size1() != 3 || rResult.size2() != 2) {
+            rResult.resize(3, 2, false);
+        }
+        rResult.clear();
+        rResult(1, 0) = 1.0;
+        rResult(2, 1) = 1.0;
         return rResult;
     }
 
@@ -437,8 +446,8 @@ public:
         const typename BaseType::LumpingMethods LumpingMethod = BaseType::LumpingMethods::ROW_SUM
         )  const override
     {
-        rResult.resize( 3, false );
-        std::fill( rResult.begin(), rResult.end(), 1.00 / 3.00 );
+        rResult.resize(3, false);
+        std::fill(rResult.begin(), rResult.end(), 1.0 / 3.0);
         return rResult;
     }
 
@@ -471,7 +480,7 @@ public:
     }
 
     /**
-     * @brief This method calculates and returns area or surface area of this geometry depending to it's dimension.
+     * @brief This method calculates and returns area or surface area of this geometry depending on its dimension.
      * @details For one dimensional geometry it returns zero, for two dimensional it gives area
      * and for three dimensional geometries it gives surface area.
      * @return double value contains area or surface area
@@ -481,13 +490,13 @@ public:
      */
     double Area() const override
     {
-        const double a = MathUtils<double>::Norm3(this->GetPoint(0)-this->GetPoint(1));
-        const double b = MathUtils<double>::Norm3(this->GetPoint(1)-this->GetPoint(2));
-        const double c = MathUtils<double>::Norm3(this->GetPoint(2)-this->GetPoint(0));
+        const double a = MathUtils<double>::Norm3(this->GetPoint(0) - this->GetPoint(1));
+        const double b = MathUtils<double>::Norm3(this->GetPoint(1) - this->GetPoint(2));
+        const double c = MathUtils<double>::Norm3(this->GetPoint(2) - this->GetPoint(0));
 
-        const double s = (a+b+c) / 2.0;
+        const double s = (a + b + c) / 2.0;
 
-        return std::sqrt(s*(s-a)*(s-b)*(s-c));
+        return std::sqrt(s * (s - a) * (s - b) * (s - c));
     }
 
     // TODO: Code activated in June 2023
@@ -505,7 +514,7 @@ public:
     // }
 
     /**
-     * @brief This method calculates and returns length, area or volume of this geometry depending to it's dimension.
+     * @brief This method calculates and returns length, area or volume of this geometry depending on its dimension.
      * @details For one dimensional geometry it returns its length, for two dimensional it gives area and for three dimensional geometries it gives its volume.
      * @return double value contains length, area or volume.
      * @see Length()
@@ -533,9 +542,9 @@ public:
         const array_1d<double, 3> b = this->GetPoint(1) - this->GetPoint(2);
         const array_1d<double, 3> c = this->GetPoint(2) - this->GetPoint(0);
 
-        const double sa = (a[0]*a[0])+(a[1]*a[1])+(a[2]*a[2]);
-        const double sb = (b[0]*b[0])+(b[1]*b[1])+(b[2]*b[2]);
-        const double sc = (c[0]*c[0])+(c[1]*c[1])+(c[2]*c[2]);
+        const double sa = (a[0] * a[0]) + (a[1] * a[1]) + (a[2] * a[2]);
+        const double sb = (b[0] * b[0]) + (b[1] * b[1]) + (b[2] * b[2]);
+        const double sc = (c[0] * c[0]) + (c[1] * c[1]) + (c[2] * c[2]);
 
         return CalculateMinEdgeLength(sa, sb, sc);
     }
@@ -554,9 +563,9 @@ public:
         const array_1d<double, 3> b = this->GetPoint(1) - this->GetPoint(2);
         const array_1d<double, 3> c = this->GetPoint(2) - this->GetPoint(0);
 
-        const double sa = (a[0]*a[0])+(a[1]*a[1])+(a[2]*a[2]);
-        const double sb = (b[0]*b[0])+(b[1]*b[1])+(b[2]*b[2]);
-        const double sc = (c[0]*c[0])+(c[1]*c[1])+(c[2]*c[2]);
+        const double sa = (a[0] * a[0]) + (a[1] * a[1]) + (a[2] * a[2]);
+        const double sb = (b[0] * b[0]) + (b[1] * b[1]) + (b[2] * b[2]);
+        const double sc = (c[0] * c[0]) + (c[1] * c[1]) + (c[2] * c[2]);
 
         return CalculateMaxEdgeLength(sa, sb, sc);
     }
@@ -572,10 +581,9 @@ public:
     double AverageEdgeLength() const override
     {
         return CalculateAvgEdgeLength(
-        MathUtils<double>::Norm3(this->GetPoint(0)-this->GetPoint(1)),
-        MathUtils<double>::Norm3(this->GetPoint(1)-this->GetPoint(2)),
-        MathUtils<double>::Norm3(this->GetPoint(2)-this->GetPoint(0))
-        );
+            MathUtils<double>::Norm3(this->GetPoint(0) - this->GetPoint(1)),
+            MathUtils<double>::Norm3(this->GetPoint(1) - this->GetPoint(2)),
+            MathUtils<double>::Norm3(this->GetPoint(2) - this->GetPoint(0)));
     }
 
     /** Calculates the circumradius of the geometry.
@@ -588,10 +596,9 @@ public:
     double Circumradius() const override
     {
         return CalculateCircumradius(
-        MathUtils<double>::Norm3(this->GetPoint(0)-this->GetPoint(1)),
-        MathUtils<double>::Norm3(this->GetPoint(1)-this->GetPoint(2)),
-        MathUtils<double>::Norm3(this->GetPoint(2)-this->GetPoint(0))
-        );
+            MathUtils<double>::Norm3(this->GetPoint(0) - this->GetPoint(1)),
+            MathUtils<double>::Norm3(this->GetPoint(1) - this->GetPoint(2)),
+            MathUtils<double>::Norm3(this->GetPoint(2) - this->GetPoint(0)));
     }
 
     /** Calculates the inradius of the geometry.
@@ -604,10 +611,9 @@ public:
     double Inradius() const override
     {
         return CalculateInradius(
-        MathUtils<double>::Norm3(this->GetPoint(0)-this->GetPoint(1)),
-        MathUtils<double>::Norm3(this->GetPoint(1)-this->GetPoint(2)),
-        MathUtils<double>::Norm3(this->GetPoint(2)-this->GetPoint(0))
-        );
+            MathUtils<double>::Norm3(this->GetPoint(0) - this->GetPoint(1)),
+            MathUtils<double>::Norm3(this->GetPoint(1) - this->GetPoint(2)),
+            MathUtils<double>::Norm3(this->GetPoint(2) - this->GetPoint(0)));
     }
 
 
@@ -621,25 +627,23 @@ public:
         double du2 = Distances[2];
 
         // coplanarity robustness check //
-        if (std::abs(du0)<epsilon) du0 = 0.0;
-        if (std::abs(du1)<epsilon) du1 = 0.0;
-        if (std::abs(du2)<epsilon) du2 = 0.0;
+        if (std::abs(du0) < epsilon) du0 = 0.0;
+        if (std::abs(du1) < epsilon) du1 = 0.0;
+        if (std::abs(du2) < epsilon) du2 = 0.0;
 
-        const double du0du1 = du0*du1;
-        const double du0du2 = du0*du2;
+        const double du0du1 = du0 * du1;
+        const double du0du2 = du0 * du2;
 
-        if (du0du1>0.00 && du0du2>0.00)// same sign on all of them + not equal 0 ? //
+        if (du0du1 > 0.0 && du0du2 > 0.0)// same sign on all of them + not equal 0 ? //
             return true;                   // no intersection occurs //
-
         return false;
-
 	}
 
 	int GetMajorAxis(array_1d<double, 3> const& V) const
     {
         int index = static_cast<int>(std::abs(V[0]) < std::abs(V[1]));
         return (std::abs(V[index]) > std::abs(V[2])) ? index : 2;
-	}
+    }
 
     /**
      * @brief Test the intersection with another geometry
@@ -652,16 +656,16 @@ public:
 
         if (geometry_type == GeometryData::KratosGeometryType::Kratos_Line3D2) {
             return LineTriangleOverlap(rThisGeometry[0], rThisGeometry[1]);
-        }
-        else if(geometry_type == GeometryData::KratosGeometryType::Kratos_Triangle3D3) {
+        } else if (geometry_type == GeometryData::KratosGeometryType::Kratos_Triangle3D3) {
             return TriangleTriangleOverlap(rThisGeometry[0], rThisGeometry[1], rThisGeometry[2]);
-        }
-        else if(geometry_type == GeometryData::KratosGeometryType::Kratos_Quadrilateral3D4) {
-            if      ( TriangleTriangleOverlap(rThisGeometry[0], rThisGeometry[1], rThisGeometry[2]) ) return true;
-            else if ( TriangleTriangleOverlap(rThisGeometry[2], rThisGeometry[3], rThisGeometry[0]) ) return true;
-            else return false;
-        }
-        else {
+        } else if (geometry_type == GeometryData::KratosGeometryType::Kratos_Quadrilateral3D4) {
+            if (TriangleTriangleOverlap(rThisGeometry[0], rThisGeometry[1], rThisGeometry[2]))
+                return true;
+            else if (TriangleTriangleOverlap(rThisGeometry[2], rThisGeometry[3], rThisGeometry[0]))
+                return true;
+            else
+                return false;
+        } else {
             KRATOS_ERROR << "Triangle3D3::HasIntersection : Geometry cannot be identified, please, check the intersecting geometry type." << std::endl;
         }
     }
@@ -690,7 +694,7 @@ public:
         box_half_size[1] = 0.5 * std::abs(rHighPoint[1] - rLowPoint[1]);
         box_half_size[2] = 0.5 * std::abs(rHighPoint[2] - rLowPoint[2]);
 
-        return TriBoxOverlap(box_center, box_half_size);
+        return GeometryUtils::TriangleBoxOverlap(box_center, box_half_size, this->GetPoint(0), this->GetPoint(1), this->GetPoint(2));
     }
 
     /// Quality functions
@@ -707,13 +711,11 @@ public:
      */
     double InradiusToCircumradiusQuality() const override
     {
-        constexpr double normFactor = 1.0;
+        const double a = MathUtils<double>::Norm3(this->GetPoint(0) - this->GetPoint(1));
+        const double b = MathUtils<double>::Norm3(this->GetPoint(1) - this->GetPoint(2));
+        const double c = MathUtils<double>::Norm3(this->GetPoint(2) - this->GetPoint(0));
 
-        const double a = MathUtils<double>::Norm3(this->GetPoint(0)-this->GetPoint(1));
-        const double b = MathUtils<double>::Norm3(this->GetPoint(1)-this->GetPoint(2));
-        const double c = MathUtils<double>::Norm3(this->GetPoint(2)-this->GetPoint(0));
-
-        return normFactor * CalculateInradius(a,b,c) / CalculateCircumradius(a,b,c);
+        return CalculateInradius(a, b, c) / CalculateCircumradius(a, b, c);
     };
 
     /** Calculates the inradius to longest edge quality metric.
@@ -728,17 +730,16 @@ public:
      */
     double InradiusToLongestEdgeQuality() const override
     {
-        constexpr double normFactor = 1.0; // TODO: This normalization coeficient is not correct.
 
         const array_1d<double, 3> a = this->GetPoint(0) - this->GetPoint(1);
         const array_1d<double, 3> b = this->GetPoint(1) - this->GetPoint(2);
         const array_1d<double, 3> c = this->GetPoint(2) - this->GetPoint(0);
 
-        const double sa = (a[0]*a[0])+(a[1]*a[1])+(a[2]*a[2]);
-        const double sb = (b[0]*b[0])+(b[1]*b[1])+(b[2]*b[2]);
-        const double sc = (c[0]*c[0])+(c[1]*c[1])+(c[2]*c[2]);
+        const double sa = (a[0] * a[0]) + (a[1] * a[1]) + (a[2] * a[2]);
+        const double sb = (b[0] * b[0]) + (b[1] * b[1]) + (b[2] * b[2]);
+        const double sc = (c[0] * c[0]) + (c[1] * c[1]) + (c[2] * c[2]);
 
-        return normFactor * CalculateInradius(std::sqrt(sa),std::sqrt(sb),std::sqrt(sc)) / CalculateMaxEdgeLength(sa,sb,sc);
+        return CalculateInradius(std::sqrt(sa), std::sqrt(sb), std::sqrt(sc)) / CalculateMaxEdgeLength(sa, sb, sc);
     }
 
     /** Calculates the area to edge length quality metric.
@@ -754,17 +755,16 @@ public:
      */
     double AreaToEdgeLengthRatio() const override
     {
-        constexpr double normFactor = 1.0;
 
         const array_1d<double, 3> a = this->GetPoint(0) - this->GetPoint(1);
         const array_1d<double, 3> b = this->GetPoint(1) - this->GetPoint(2);
         const array_1d<double, 3> c = this->GetPoint(2) - this->GetPoint(0);
 
-        const double sa = (a[0]*a[0])+(a[1]*a[1])+(a[2]*a[2]);
-        const double sb = (b[0]*b[0])+(b[1]*b[1])+(b[2]*b[2]);
-        const double sc = (c[0]*c[0])+(c[1]*c[1])+(c[2]*c[2]);
+        const double sa = (a[0] * a[0]) + (a[1] * a[1]) + (a[2] * a[2]);
+        const double sb = (b[0] * b[0]) + (b[1] * b[1]) + (b[2] * b[2]);
+        const double sc = (c[0] * c[0]) + (c[1] * c[1]) + (c[2] * c[2]);
 
-        return normFactor * Area() / (sa+sb+sc);
+        return Area() / (sa + sb + sc);
     }
 
     /** Calculates the shortest altitude to edge length quality metric.
@@ -779,20 +779,19 @@ public:
      * @return The shortest altitude to edge length quality metric.
      */
     double ShortestAltitudeToEdgeLengthRatio() const override {
-      constexpr double normFactor = 1.0;
 
-      const array_1d<double, 3> a = this->GetPoint(0) - this->GetPoint(1);
-      const array_1d<double, 3> b = this->GetPoint(1) - this->GetPoint(2);
-      const array_1d<double, 3> c = this->GetPoint(2) - this->GetPoint(0);
+        const array_1d<double, 3> a = this->GetPoint(0) - this->GetPoint(1);
+        const array_1d<double, 3> b = this->GetPoint(1) - this->GetPoint(2);
+        const array_1d<double, 3> c = this->GetPoint(2) - this->GetPoint(0);
 
-      const double sa = (a[0]*a[0])+(a[1]*a[1])+(a[2]*a[2]);
-      const double sb = (b[0]*b[0])+(b[1]*b[1])+(b[2]*b[2]);
-      const double sc = (c[0]*c[0])+(c[1]*c[1])+(c[2]*c[2]);
+        const double sa = (a[0] * a[0]) + (a[1] * a[1]) + (a[2] * a[2]);
+        const double sb = (b[0] * b[0]) + (b[1] * b[1]) + (b[2] * b[2]);
+        const double sc = (c[0] * c[0]) + (c[1] * c[1]) + (c[2] * c[2]);
 
-      // Shortest altitude is the one intersecting the largest base.
-      double base = CalculateMaxEdgeLength(sa,sb,sc);
+        // Shortest altitude is the one intersecting the largest base.
+        double base = CalculateMaxEdgeLength(sa, sb, sc);
 
-      return normFactor * (Area() * 2 / base ) / std::sqrt(sa+sb+sc);
+        return (Area() * 2.0 / base) / std::sqrt(sa + sb + sc);
     }
 
     /** Calculates the area to edge length quality metric.
@@ -807,13 +806,12 @@ public:
      * @return The Inradius to Circumradius Quality metric.
      */
     virtual double AreaToEdgeLengthSquareRatio() const {
-      constexpr double normFactor = 1.0;
 
-      const double a = MathUtils<double>::Norm3(this->GetPoint(0)-this->GetPoint(1));
-      const double b = MathUtils<double>::Norm3(this->GetPoint(1)-this->GetPoint(2));
-      const double c = MathUtils<double>::Norm3(this->GetPoint(2)-this->GetPoint(0));
+        const double a = MathUtils<double>::Norm3(this->GetPoint(0) - this->GetPoint(1));
+        const double b = MathUtils<double>::Norm3(this->GetPoint(1) - this->GetPoint(2));
+        const double c = MathUtils<double>::Norm3(this->GetPoint(2) - this->GetPoint(0));
 
-      return normFactor * Area() / std::pow(a+b+c, 2);
+        return Area() / std::pow(a + b + c, 2);
     }
 
     /** Calculates the shortest altitude to longest edge.
@@ -829,7 +827,6 @@ public:
      */
     virtual double ShortestAltitudeToLongestEdge() const
     {
-        constexpr double normFactor = 1.0;
 
         const array_1d<double, 3> a = this->GetPoint(0) - this->GetPoint(1);
         const array_1d<double, 3> b = this->GetPoint(1) - this->GetPoint(2);
@@ -842,7 +839,7 @@ public:
         // Shortest altitude is the one intersecting the largest base (or edge).
         const double base = CalculateMaxEdgeLength(sa,sb,sc);
 
-        return normFactor * (Area() * 2 / base ) / base;
+        return (Area() * 2.0 / base ) / base;
     }
 
     /**
@@ -897,8 +894,8 @@ public:
 
         PointLocalCoordinates( rResult, point_projected );
 
-        if ( (rResult[0] >= (0.0-Tolerance)) && (rResult[0] <= (1.0+Tolerance)) ) {
-            if ( (rResult[1] >= (0.0-Tolerance)) && (rResult[1] <= (1.0+Tolerance)) ) {
+        if ( (rResult[0] >= (-Tolerance)) && (rResult[0] <= (1.0+Tolerance)) ) {
+            if ( (rResult[1] >= (-Tolerance)) && (rResult[1] <= (1.0+Tolerance)) ) {
                 if ( (rResult[0] + rResult[1]) <= (1.0+Tolerance) ) {
                     return true;
                 }
@@ -919,55 +916,7 @@ public:
         const CoordinatesArrayType& rPoint
         ) const override
     {
-        // Initialize
-        noalias(rResult) = ZeroVector(3);
-
-        // Tangent vectors
-        array_1d<double, 3> tangent_xi  = this->GetPoint(1) - this->GetPoint(0);
-        tangent_xi /= norm_2(tangent_xi);
-        array_1d<double, 3> tangent_eta = this->GetPoint(2) - this->GetPoint(0);
-        tangent_eta /= norm_2(tangent_eta);
-
-        // The center of the geometry
-        const auto center = this->Center();
-
-        // Computation of the rotation matrix
-        BoundedMatrix<double, 3, 3> rotation_matrix = ZeroMatrix(3, 3);
-        for (IndexType i = 0; i < 3; ++i) {
-            rotation_matrix(0, i) = tangent_xi[i];
-            rotation_matrix(1, i) = tangent_eta[i];
-        }
-
-        // Destination point rotated
-        CoordinatesArrayType aux_point_to_rotate, destination_point_rotated;
-        noalias(aux_point_to_rotate) = rPoint - center.Coordinates();
-        noalias(destination_point_rotated) = prod(rotation_matrix, aux_point_to_rotate) + center.Coordinates();
-
-        // Points of the geometry
-        array_1d<CoordinatesArrayType, 3> points_rotated;
-        for (IndexType i = 0; i < 3; ++i) {
-            noalias(aux_point_to_rotate) = this->GetPoint(i).Coordinates() - center.Coordinates();
-            noalias(points_rotated[i]) = prod(rotation_matrix, aux_point_to_rotate) + center.Coordinates();
-        }
-
-        // Compute the Jacobian matrix and its determinant
-        BoundedMatrix<double, 2, 2> J;
-        J(0,0) = points_rotated[1][0] - points_rotated[0][0];
-        J(0,1) = points_rotated[2][0] - points_rotated[0][0];
-        J(1,0) = points_rotated[1][1] - points_rotated[0][1];
-        J(1,1) = points_rotated[2][1] - points_rotated[0][1];
-        const double det_J = J(0,0)*J(1,1) - J(0,1)*J(1,0);
-
-        // Compute eta and xi
-        const double eta = (J(1,0)*(points_rotated[0][0] - destination_point_rotated[0]) +
-                            J(0,0)*(destination_point_rotated[1] - points_rotated[0][1])) / det_J;
-        const double xi  = (J(1,1)*(destination_point_rotated[0] - points_rotated[0][0]) +
-                            J(0,1)*(points_rotated[0][1] - destination_point_rotated[1])) / det_J;
-
-        rResult(0) = xi;
-        rResult(1) = eta;
-
-        return rResult;
+        return GeometryUtils::PointLocalCoordinatesStraightEdgesTriangle(*this, rResult, rPoint);
     }
 
     ///@}
@@ -1050,10 +999,10 @@ public:
             }
             sum_coordinates += rProjectionPointLocalCoordinates[i];
         }
-        
+
         // Clipping to line y=1-x
-        if (sum_coordinates>1.0){
-            for(unsigned int i = 0 ; i < 2 ; i++){ 
+        if (sum_coordinates > 1.0){
+            for(unsigned int i = 0 ; i < 2 ; i++){
                 rProjectionPointLocalCoordinates[i] /= sum_coordinates;
             }
         }
@@ -1137,23 +1086,20 @@ public:
     JacobiansType& Jacobian( JacobiansType& rResult,
                                      IntegrationMethod ThisMethod ) const override
     {
-        Matrix jacobian( 3, 2 );
-        jacobian( 0, 0 ) = -( BaseType::GetPoint( 0 ).X() ) + ( BaseType::GetPoint( 1 ).X() ); //on the Gauss points (J is constant at each element)
-        jacobian( 1, 0 ) = -( BaseType::GetPoint( 0 ).Y() ) + ( BaseType::GetPoint( 1 ).Y() );
-        jacobian( 2, 0 ) = -( BaseType::GetPoint( 0 ).Z() ) + ( BaseType::GetPoint( 1 ).Z() );
-        jacobian( 0, 1 ) = -( BaseType::GetPoint( 0 ).X() ) + ( BaseType::GetPoint( 2 ).X() );
-        jacobian( 1, 1 ) = -( BaseType::GetPoint( 0 ).Y() ) + ( BaseType::GetPoint( 2 ).Y() );
-        jacobian( 2, 1 ) = -( BaseType::GetPoint( 0 ).Z() ) + ( BaseType::GetPoint( 2 ).Z() );
+        Matrix jacobian(3, 2);
+        jacobian(0, 0) = -(BaseType::GetPoint(0).X()) + (BaseType::GetPoint(1).X()); // on the Gauss points (J is constant at each element)
+        jacobian(1, 0) = -(BaseType::GetPoint(0).Y()) + (BaseType::GetPoint(1).Y());
+        jacobian(2, 0) = -(BaseType::GetPoint(0).Z()) + (BaseType::GetPoint(1).Z());
+        jacobian(0, 1) = -(BaseType::GetPoint(0).X()) + (BaseType::GetPoint(2).X());
+        jacobian(1, 1) = -(BaseType::GetPoint(0).Y()) + (BaseType::GetPoint(2).Y());
+        jacobian(2, 1) = -(BaseType::GetPoint(0).Z()) + (BaseType::GetPoint(2).Z());
 
-        if ( rResult.size() != this->IntegrationPointsNumber( ThisMethod ) )
-        {
+        if ( rResult.size() != this->IntegrationPointsNumber( ThisMethod ) ) {
             // KLUDGE: While there is a bug in ublas vector resize, I have to put this beside resizing!!
-            JacobiansType temp( this->IntegrationPointsNumber( ThisMethod ) );
-            rResult.swap( temp );
+            JacobiansType temp(this->IntegrationPointsNumber(ThisMethod));
+            rResult.swap(temp);
         }
-
-        std::fill( rResult.begin(), rResult.end(), jacobian );
-
+        std::fill(rResult.begin(), rResult.end(), jacobian);
         return rResult;
     }
 
@@ -1179,23 +1125,20 @@ public:
                                      IntegrationMethod ThisMethod,
 				     Matrix & DeltaPosition ) const override
     {
-        Matrix jacobian( 3, 2 );
-        jacobian( 0, 0 ) = -( BaseType::GetPoint( 0 ).X() - DeltaPosition(0,0) ) + ( BaseType::GetPoint( 1 ).X() - DeltaPosition(1,0) ); //on the Gauss points (J is constant at each element)
-        jacobian( 1, 0 ) = -( BaseType::GetPoint( 0 ).Y() - DeltaPosition(0,1) ) + ( BaseType::GetPoint( 1 ).Y() - DeltaPosition(1,1) );
-        jacobian( 2, 0 ) = -( BaseType::GetPoint( 0 ).Z() - DeltaPosition(0,2) ) + ( BaseType::GetPoint( 1 ).Z() - DeltaPosition(1,2) );
-        jacobian( 0, 1 ) = -( BaseType::GetPoint( 0 ).X() - DeltaPosition(0,0) ) + ( BaseType::GetPoint( 2 ).X() - DeltaPosition(2,0) );
-        jacobian( 1, 1 ) = -( BaseType::GetPoint( 0 ).Y() - DeltaPosition(0,1) ) + ( BaseType::GetPoint( 2 ).Y() - DeltaPosition(2,1) );
-        jacobian( 2, 1 ) = -( BaseType::GetPoint( 0 ).Z() - DeltaPosition(0,2) ) + ( BaseType::GetPoint( 2 ).Z() - DeltaPosition(2,2) );
+        Matrix jacobian(3, 2);
+        jacobian(0, 0) = -(BaseType::GetPoint(0).X() - DeltaPosition(0, 0)) + (BaseType::GetPoint(1).X() - DeltaPosition(1, 0)); // on the Gauss points (J is constant at each element)
+        jacobian(1, 0) = -(BaseType::GetPoint(0).Y() - DeltaPosition(0, 1)) + (BaseType::GetPoint(1).Y() - DeltaPosition(1, 1));
+        jacobian(2, 0) = -(BaseType::GetPoint(0).Z() - DeltaPosition(0, 2)) + (BaseType::GetPoint(1).Z() - DeltaPosition(1, 2));
+        jacobian(0, 1) = -(BaseType::GetPoint(0).X() - DeltaPosition(0, 0)) + (BaseType::GetPoint(2).X() - DeltaPosition(2, 0));
+        jacobian(1, 1) = -(BaseType::GetPoint(0).Y() - DeltaPosition(0, 1)) + (BaseType::GetPoint(2).Y() - DeltaPosition(2, 1));
+        jacobian(2, 1) = -(BaseType::GetPoint(0).Z() - DeltaPosition(0, 2)) + (BaseType::GetPoint(2).Z() - DeltaPosition(2, 2));
 
-        if ( rResult.size() != this->IntegrationPointsNumber( ThisMethod ) )
-        {
+        if ( rResult.size() != this->IntegrationPointsNumber( ThisMethod ) ) {
             // KLUDGE: While there is a bug in ublas vector resize, I have to put this beside resizing!!
             JacobiansType temp( this->IntegrationPointsNumber( ThisMethod ) );
             rResult.swap( temp );
         }
-
         std::fill( rResult.begin(), rResult.end(), jacobian );
-
         return rResult;
     }
 
@@ -1204,7 +1147,7 @@ public:
      */
     /**
      * Jacobian in specific integration point of given integration
-     * method. This method calculate jacobian matrix in given
+     * method. This method calculates jacobian matrix in given
      * integration point of given integration method.
      *
      * @param IntegrationPointIndex index of integration point which jacobians has to
@@ -1224,13 +1167,13 @@ public:
                               IndexType IntegrationPointIndex,
                               IntegrationMethod ThisMethod ) const override
     {
-        rResult.resize( 3, 2,false );
-        rResult( 0, 0 ) = -( BaseType::GetPoint( 0 ).X() ) + ( BaseType::GetPoint( 1 ).X() ); //on the Gauss points (J is constant at each element)
-        rResult( 1, 0 ) = -( BaseType::GetPoint( 0 ).Y() ) + ( BaseType::GetPoint( 1 ).Y() );
-        rResult( 2, 0 ) = -( BaseType::GetPoint( 0 ).Z() ) + ( BaseType::GetPoint( 1 ).Z() );
-        rResult( 0, 1 ) = -( BaseType::GetPoint( 0 ).X() ) + ( BaseType::GetPoint( 2 ).X() );
-        rResult( 1, 1 ) = -( BaseType::GetPoint( 0 ).Y() ) + ( BaseType::GetPoint( 2 ).Y() );
-        rResult( 2, 1 ) = -( BaseType::GetPoint( 0 ).Z() ) + ( BaseType::GetPoint( 2 ).Z() );
+        rResult.resize(3, 2, false);
+        rResult(0, 0) = -(BaseType::GetPoint(0).X()) + (BaseType::GetPoint(1).X()); // on the Gauss points (J is constant at each element)
+        rResult(1, 0) = -(BaseType::GetPoint(0).Y()) + (BaseType::GetPoint(1).Y());
+        rResult(2, 0) = -(BaseType::GetPoint(0).Z()) + (BaseType::GetPoint(1).Z());
+        rResult(0, 1) = -(BaseType::GetPoint(0).X()) + (BaseType::GetPoint(2).X());
+        rResult(1, 1) = -(BaseType::GetPoint(0).Y()) + (BaseType::GetPoint(2).Y());
+        rResult(2, 1) = -(BaseType::GetPoint(0).Z()) + (BaseType::GetPoint(2).Z());
         return rResult;
     }
 
@@ -1238,7 +1181,7 @@ public:
      * TODO: implemented but not yet tested
      */
     /**
-       * Jacobian in given point. This method calculate jacobian
+       * Jacobian in given point. This method calculates jacobian
        * matrix in given point.
        *
        * @param rPoint point which jacobians has to
@@ -1251,13 +1194,13 @@ public:
      */
     Matrix& Jacobian( Matrix& rResult, const CoordinatesArrayType& rPoint ) const override
     {
-        rResult.resize( 3, 2 ,false);
-        rResult( 0, 0 ) = -( BaseType::GetPoint( 0 ).X() ) + ( BaseType::GetPoint( 1 ).X() );
-        rResult( 1, 0 ) = -( BaseType::GetPoint( 0 ).Y() ) + ( BaseType::GetPoint( 1 ).Y() );
-        rResult( 2, 0 ) = -( BaseType::GetPoint( 0 ).Z() ) + ( BaseType::GetPoint( 1 ).Z() );
-        rResult( 0, 1 ) = -( BaseType::GetPoint( 0 ).X() ) + ( BaseType::GetPoint( 2 ).X() );
-        rResult( 1, 1 ) = -( BaseType::GetPoint( 0 ).Y() ) + ( BaseType::GetPoint( 2 ).Y() );
-        rResult( 2, 1 ) = -( BaseType::GetPoint( 0 ).Z() ) + ( BaseType::GetPoint( 2 ).Z() );
+        rResult.resize(3, 2, false);
+        rResult(0, 0) = -(BaseType::GetPoint(0).X()) + (BaseType::GetPoint(1).X());
+        rResult(1, 0) = -(BaseType::GetPoint(0).Y()) + (BaseType::GetPoint(1).Y());
+        rResult(2, 0) = -(BaseType::GetPoint(0).Z()) + (BaseType::GetPoint(1).Z());
+        rResult(0, 1) = -(BaseType::GetPoint(0).X()) + (BaseType::GetPoint(2).X());
+        rResult(1, 1) = -(BaseType::GetPoint(0).Y()) + (BaseType::GetPoint(2).Y());
+        rResult(2, 1) = -(BaseType::GetPoint(0).Z()) + (BaseType::GetPoint(2).Z());
         return rResult;
     }
 
@@ -1276,15 +1219,13 @@ public:
     Vector& DeterminantOfJacobian( Vector& rResult, IntegrationMethod ThisMethod ) const override
     {
         const unsigned int integration_points_number = msGeometryData.IntegrationPointsNumber( ThisMethod );
-        if(rResult.size() != integration_points_number)
-        {
+        if(rResult.size() != integration_points_number) {
             rResult.resize(integration_points_number,false);
         }
 
-        const double detJ = 2.0*(this->Area());
+        const double detJ = 2.0 * (this->Area());
 
-        for ( unsigned int pnt = 0; pnt < integration_points_number; pnt++ )
-        {
+        for (unsigned int pnt = 0; pnt < integration_points_number; pnt++) {
             rResult[pnt] = detJ;
         }
         return rResult;
@@ -1292,7 +1233,7 @@ public:
 
     /**
      * Determinant of jacobian in specific integration point of
-     * given integration method. This method calculate determinant
+     * given integration method. This method calculates determinant
      * of jacobian in given integration point of given integration
      * method.
      *
@@ -1309,15 +1250,14 @@ public:
      * @see Jacobian
      * @see InverseOfJacobian
      */
-    double DeterminantOfJacobian( IndexType IntegrationPoint,
-                                          IntegrationMethod ThisMethod ) const override
+    double DeterminantOfJacobian(IndexType IntegrationPoint, IntegrationMethod ThisMethod) const override
     {
-        return 2.0*(this->Area());
+        return 2.0 * (this->Area());
     }
 
     /**
      * Determinant of jacobian in given point.
-     * This method calculate determinant of jacobian
+     * This method calculates determinant of jacobian
      * matrix in given point.
      * @param rPoint point which determinant of jacobians has to
      * be calculated in it.
@@ -1328,9 +1268,9 @@ public:
      * @see DeterminantOfJacobian
      * @see InverseOfJacobian
      */
-    double DeterminantOfJacobian( const CoordinatesArrayType& rPoint ) const override
+    double DeterminantOfJacobian(const CoordinatesArrayType& rPoint) const override
     {
-        return 2.0*(this->Area());
+        return 2.0 * (this->Area());
     }
 
     ///@}
@@ -1340,7 +1280,7 @@ public:
     /**
      * @brief This method gives you number of all edges of this geometry.
      * @details For example, for a hexahedron, this would be 12
-     * @return SizeType containes number of this geometry edges.
+     * @return SizeType contains number of this geometry edges.
      * @see EdgesNumber()
      * @see Edges()
      * @see GenerateEdges()
@@ -1357,16 +1297,16 @@ public:
      * @brief This method gives you all edges of this geometry.
      * @details This method will gives you all the edges with one dimension less than this geometry.
      * For example a triangle would return three lines as its edges or a tetrahedral would return four triangle as its edges but won't return its six edge lines by this method.
-     * @return GeometriesArrayType containes this geometry edges.
+     * @return GeometriesArrayType contains this geometry edges.
      * @see EdgesNumber()
      * @see Edge()
      */
     GeometriesArrayType GenerateEdges() const override
     {
         GeometriesArrayType edges = GeometriesArrayType();
-        edges.push_back( Kratos::make_shared<EdgeType>( this->pGetPoint( 1 ), this->pGetPoint( 2 ) ) );
-        edges.push_back( Kratos::make_shared<EdgeType>( this->pGetPoint( 2 ), this->pGetPoint( 0 ) ) );
-        edges.push_back( Kratos::make_shared<EdgeType>( this->pGetPoint( 0 ), this->pGetPoint( 1 ) ) );
+        edges.push_back(Kratos::make_shared<EdgeType>(this->pGetPoint(1), this->pGetPoint(2)));
+        edges.push_back(Kratos::make_shared<EdgeType>(this->pGetPoint(2), this->pGetPoint(0)));
+        edges.push_back(Kratos::make_shared<EdgeType>(this->pGetPoint(0), this->pGetPoint(1)));
         return edges;
     }
 
@@ -1389,7 +1329,7 @@ public:
     /**
      * @brief Returns all faces of the current geometry.
      * @details This is only implemented for 3D geometries, since 2D geometries only have edges but no faces
-     * @return GeometriesArrayType containes this geometry faces.
+     * @return GeometriesArrayType contains this geometry faces.
      * @see EdgesNumber
      * @see GenerateEdges
      * @see FacesNumber
@@ -1398,41 +1338,39 @@ public:
     {
         GeometriesArrayType faces = GeometriesArrayType();
 
-        faces.push_back( Kratos::make_shared<FaceType>( this->pGetPoint( 0 ), this->pGetPoint( 1 ), this->pGetPoint( 2 )) );
+        faces.push_back(Kratos::make_shared<FaceType>(this->pGetPoint(0), this->pGetPoint(1), this->pGetPoint(2)));
         return faces;
     }
 
     //Connectivities of faces required
     void NumberNodesInFaces (DenseVector<unsigned int>& NumberNodesInFaces) const override
     {
-        if(NumberNodesInFaces.size() != 3 )
-            NumberNodesInFaces.resize(3,false);
+        if (NumberNodesInFaces.size() != 3)
+            NumberNodesInFaces.resize(3, false);
         // Linear Triangles have elements of 2 nodes as faces
-        NumberNodesInFaces[0]=2;
-        NumberNodesInFaces[1]=2;
-        NumberNodesInFaces[2]=2;
-
+        NumberNodesInFaces[0] = 2;
+        NumberNodesInFaces[1] = 2;
+        NumberNodesInFaces[2] = 2;
     }
 
     void NodesInFaces (DenseMatrix<unsigned int>& NodesInFaces) const override
     {
         // faces in columns
-        if(NodesInFaces.size1() != 3 || NodesInFaces.size2() != 3)
-            NodesInFaces.resize(3,3,false);
+        if (NodesInFaces.size1() != 3 || NodesInFaces.size2() != 3)
+            NodesInFaces.resize(3, 3, false);
 
-        //face 1
-        NodesInFaces(0,0)=0;//contrary node to the face
-        NodesInFaces(1,0)=1;
-        NodesInFaces(2,0)=2;
-        //face 2
-        NodesInFaces(0,1)=1;//contrary node to the face
-        NodesInFaces(1,1)=2;
-        NodesInFaces(2,1)=0;
-        //face 3
-        NodesInFaces(0,2)=2;//contrary node to the face
-        NodesInFaces(1,2)=0;
-        NodesInFaces(2,2)=1;
-
+        // face 1
+        NodesInFaces(0, 0) = 0; // contrary node to the face
+        NodesInFaces(1, 0) = 1;
+        NodesInFaces(2, 0) = 2;
+        // face 2
+        NodesInFaces(0, 1) = 1; // contrary node to the face
+        NodesInFaces(1, 1) = 2;
+        NodesInFaces(2, 1) = 0;
+        // face 3
+        NodesInFaces(0, 2) = 2; // contrary node to the face
+        NodesInFaces(1, 2) = 0;
+        NodesInFaces(2, 2) = 1;
     }
 
 
@@ -1466,14 +1404,14 @@ public:
     double ShapeFunctionValue( IndexType ShapeFunctionIndex,
                                        const CoordinatesArrayType& rPoint ) const override
     {
-        switch ( ShapeFunctionIndex )
+        switch (ShapeFunctionIndex)
         {
         case 0:
-            return( 1.0 -rPoint[0] - rPoint[1] );
+            return (1.0 - rPoint[0] - rPoint[1]);
         case 1:
-            return( rPoint[0] );
+            return (rPoint[0]);
         case 2:
-            return( rPoint[1] );
+            return (rPoint[1]);
         default:
             KRATOS_ERROR << "Wrong index of shape function!" << *this << std::endl;
         }
@@ -1495,14 +1433,13 @@ public:
 
     Vector& ShapeFunctionsValues (Vector &rResult, const CoordinatesArrayType& rCoordinates) const override
     {
-        if(rResult.size() != 3)
-        {
-            rResult.resize(3,false);
+        if (rResult.size() != 3) {
+            rResult.resize(3, false);
         }
 
-        rResult[0] =  1.0 -rCoordinates[0] - rCoordinates[1];
-        rResult[1] =  rCoordinates[0] ;
-        rResult[2] =  rCoordinates[1] ;
+        rResult[0] = 1.0 - rCoordinates[0] - rCoordinates[1];
+        rResult[1] = rCoordinates[0];
+        rResult[2] = rCoordinates[1];
 
         return rResult;
     }
@@ -1510,6 +1447,12 @@ public:
     ///@}
     ///@name Input and output
     ///@{
+
+    /// @copydoc Geometry::Name
+    std::string Name() const override
+    {
+        return "Triangle3D3N";
+    }
 
     /**
      * Turn back information as a string.
@@ -1569,14 +1512,11 @@ public:
     virtual ShapeFunctionsGradientsType ShapeFunctionsLocalGradients(
         IntegrationMethod ThisMethod )
     {
-        ShapeFunctionsGradientsType localGradients
-        = CalculateShapeFunctionsIntegrationPointsLocalGradients( ThisMethod );
-        const int integration_points_number
-        = msGeometryData.IntegrationPointsNumber( ThisMethod );
-        ShapeFunctionsGradientsType Result( integration_points_number );
+        ShapeFunctionsGradientsType localGradients = CalculateShapeFunctionsIntegrationPointsLocalGradients(ThisMethod);
+        const int integration_points_number = msGeometryData.IntegrationPointsNumber(ThisMethod);
+        ShapeFunctionsGradientsType Result(integration_points_number);
 
-        for ( int pnt = 0; pnt < integration_points_number; pnt++ )
-        {
+        for (int pnt = 0; pnt < integration_points_number; pnt++) {
             Result[pnt] = localGradients[pnt];
         }
 
@@ -1590,14 +1530,11 @@ public:
     virtual ShapeFunctionsGradientsType ShapeFunctionsLocalGradients()
     {
         IntegrationMethod ThisMethod = msGeometryData.DefaultIntegrationMethod();
-        ShapeFunctionsGradientsType localGradients
-        = CalculateShapeFunctionsIntegrationPointsLocalGradients( ThisMethod );
-        const int integration_points_number
-        = msGeometryData.IntegrationPointsNumber( ThisMethod );
-        ShapeFunctionsGradientsType Result( integration_points_number );
+        ShapeFunctionsGradientsType localGradients = CalculateShapeFunctionsIntegrationPointsLocalGradients(ThisMethod);
+        const int integration_points_number = msGeometryData.IntegrationPointsNumber(ThisMethod);
+        ShapeFunctionsGradientsType Result(integration_points_number);
 
-        for ( int pnt = 0; pnt < integration_points_number; pnt++ )
-        {
+        for (int pnt = 0; pnt < integration_points_number; pnt++) {
             Result[pnt] = localGradients[pnt];
         }
 
@@ -1616,14 +1553,14 @@ public:
     Matrix& ShapeFunctionsLocalGradients( Matrix& rResult,
             const CoordinatesArrayType& rPoint ) const override
     {
-        rResult.resize( 3, 2 ,false);
-        noalias( rResult ) = ZeroMatrix( 3, 2 );
-        rResult( 0, 0 ) = -1.0;
-        rResult( 0, 1 ) = -1.0;
-        rResult( 1, 0 ) =  1.0;
-        rResult( 1, 1 ) =  0.0;
-        rResult( 2, 0 ) =  0.0;
-        rResult( 2, 1 ) =  1.0;
+        if (rResult.size1() != 3 || rResult.size2() != 2) {
+            rResult.resize(3, 2, false);
+        }
+        rResult.clear();
+        rResult(0, 0) = -1.0;
+        rResult(0, 1) = -1.0;
+        rResult(1, 0) = 1.0;
+        rResult(2, 1) = 1.0;
         return rResult;
     }
 
@@ -1640,14 +1577,14 @@ public:
      */
     virtual Matrix& ShapeFunctionsGradients( Matrix& rResult, PointType& rPoint )
     {
-        rResult.resize( 3, 2,false );
-        noalias( rResult ) = ZeroMatrix( 3, 2 );
-        rResult( 0, 0 ) = -1.0;
-        rResult( 0, 1 ) = -1.0;
-        rResult( 1, 0 ) =  1.0;
-        rResult( 1, 1 ) =  0.0;
-        rResult( 2, 0 ) =  0.0;
-        rResult( 2, 1 ) =  1.0;
+        if (rResult.size1() != 3 || rResult.size2() != 2) {
+            rResult.resize(3, 2, false);
+        }
+        rResult.clear();
+        rResult(0, 0) = -1.0;
+        rResult(0, 1) = -1.0;
+        rResult(1, 0) = 1.0;
+        rResult(2, 1) = 1.0;
         return rResult;
     }
 
@@ -1663,26 +1600,22 @@ public:
         {
             // KLUDGE: While there is a bug in
             // ublas vector resize, I have to put this beside resizing!!
-            ShapeFunctionsGradientsType temp( this->PointsNumber() );
-            rResult.swap( temp );
+            ShapeFunctionsGradientsType temp(this->PointsNumber());
+            rResult.swap(temp);
         }
 
-        rResult[0].resize( 2, 2 ,false);
-
-        rResult[1].resize( 2, 2 ,false);
-        rResult[2].resize( 2, 2 ,false);
-        rResult[0]( 0, 0 ) = 0.0;
-        rResult[0]( 0, 1 ) = 0.0;
-        rResult[0]( 1, 0 ) = 0.0;
-        rResult[0]( 1, 1 ) = 0.0;
-        rResult[1]( 0, 0 ) = 0.0;
-        rResult[1]( 0, 1 ) = 0.0;
-        rResult[1]( 1, 0 ) = 0.0;
-        rResult[1]( 1, 1 ) = 0.0;
-        rResult[2]( 0, 0 ) = 0.0;
-        rResult[2]( 0, 1 ) = 0.0;
-        rResult[2]( 1, 0 ) = 0.0;
-        rResult[2]( 1, 1 ) = 0.0;
+        if (rResult[0].size1() != 2 || rResult[0].size2() != 2) {
+            rResult[0].resize(2, 2, false);
+        }
+        if (rResult[1].size1() != 2 || rResult[1].size2() != 2) {
+            rResult[1].resize(2, 2, false);
+        }
+        if (rResult[2].size1() != 2 || rResult[2].size2() != 2) {
+            rResult[2].resize(2, 2, false);
+        }
+        rResult[0].clear();
+        rResult[1].clear();
+        rResult[2].clear();
         return rResult;
     }
 
@@ -1694,39 +1627,28 @@ public:
      */
     ShapeFunctionsThirdDerivativesType& ShapeFunctionsThirdDerivatives( ShapeFunctionsThirdDerivativesType& rResult, const CoordinatesArrayType& rPoint ) const override
     {
-        if ( rResult.size() != this->PointsNumber() )
-        {
+        if ( rResult.size() != this->PointsNumber() ) {
             // KLUDGE: While there is a bug in
             // ublas vector resize, I have to put this beside resizing!!
-//                 ShapeFunctionsGradientsType
             ShapeFunctionsThirdDerivativesType temp( this->PointsNumber() );
-            rResult.swap( temp );
+            rResult.swap(temp);
         }
 
-        for ( IndexType i = 0; i < rResult.size(); i++ )
-        {
-            DenseVector<Matrix> temp( this->PointsNumber() );
-            rResult[i].swap( temp );
+        for ( IndexType i = 0; i < rResult.size(); i++ ) {
+            DenseVector<Matrix> temp(this->PointsNumber());
+            rResult[i].swap(temp);
         }
 
-        rResult[0][0].resize( 2, 2 ,false);
+        rResult[0][0].resize(2, 2, false);
+        rResult[0][1].resize(2, 2, false);
+        rResult[1][0].resize(2, 2, false);
+        rResult[1][1].resize(2, 2, false);
+        rResult[2][0].resize(2, 2, false);
+        rResult[2][1].resize(2, 2, false);
 
-        rResult[0][1].resize( 2, 2 ,false);
-        rResult[1][0].resize( 2, 2 ,false);
-        rResult[1][1].resize( 2, 2 ,false);
-        rResult[2][0].resize( 2, 2 ,false);
-        rResult[2][1].resize( 2, 2 ,false);
-
-        for ( int i = 0; i < 3; i++ )
-        {
-            rResult[i][0]( 0, 0 ) = 0.0;
-            rResult[i][0]( 0, 1 ) = 0.0;
-            rResult[i][0]( 1, 0 ) = 0.0;
-            rResult[i][0]( 1, 1 ) = 0.0;
-            rResult[i][1]( 0, 0 ) = 0.0;
-            rResult[i][1]( 0, 1 ) = 0.0;
-            rResult[i][1]( 1, 0 ) = 0.0;
-            rResult[i][1]( 1, 1 ) = 0.0;
+        for (int i = 0; i < 3; i++) {
+            rResult[i][0].clear();
+            rResult[i][1].clear();
         }
 
         return rResult;
@@ -1801,18 +1723,14 @@ private:
         //number of nodes in current geometry
         const int points_number = 3;
         //setting up return matrix
-        Matrix shape_function_values( integration_points_number, points_number );
+        Matrix shape_function_values(integration_points_number, points_number);
         //loop over all integration points
 
-        for ( int pnt = 0; pnt < integration_points_number; pnt++ )
-        {
-            row( shape_function_values, pnt )[0] = 1.0
-                                                   - integration_points[pnt].X()
-                                                   - integration_points[pnt].Y();
-            row( shape_function_values, pnt )[1] = integration_points[pnt].X();
-            row( shape_function_values, pnt )[2] = integration_points[pnt].Y();
+        for (int pnt = 0; pnt < integration_points_number; pnt++) {
+            row(shape_function_values, pnt)[0] = 1.0 - integration_points[pnt].X() - integration_points[pnt].Y();
+            row(shape_function_values, pnt)[1] = integration_points[pnt].X();
+            row(shape_function_values, pnt)[2] = integration_points[pnt].Y();
         }
-
         return shape_function_values;
     }
 
@@ -1835,28 +1753,22 @@ private:
         //number of integration points
         const int integration_points_number = integration_points.size();
         ShapeFunctionsGradientsType d_shape_f_values( integration_points_number );
-        //initialising container
-        //std::fill(d_shape_f_values.begin(), d_shape_f_values.end(), Matrix(4,2));
         //loop over all integration points
 
-        for ( int pnt = 0; pnt < integration_points_number; pnt++ )
-        {
-            Matrix result( 3, 2 );
-            result( 0, 0 ) = -1.0;
-            result( 0, 1 ) = -1.0;
-            result( 1, 0 ) =  1.0;
-            result( 1, 1 ) =  0.0;
-            result( 2, 0 ) =  0.0;
-            result( 2, 1 ) =  1.0;
+        Matrix result(3, 2);
+        result.clear();
+        result(0, 0) = -1.0;
+        result(0, 1) = -1.0;
+        result(1, 0) = 1.0;
+        result(2, 1) = 1.0;
+
+        for ( int pnt = 0; pnt < integration_points_number; pnt++ ) {
             d_shape_f_values[pnt] = result;
         }
 
         return d_shape_f_values;
     }
 
-    /**
-     * TODO: testing
-     */
     static const IntegrationPointsContainerType AllIntegrationPoints()
     {
         IntegrationPointsContainerType integration_points =
@@ -1867,11 +1779,7 @@ private:
                 Quadrature<TriangleGaussLegendreIntegrationPoints3, 2, IntegrationPoint<3> >::GenerateIntegrationPoints(),
                 Quadrature<TriangleGaussLegendreIntegrationPoints4, 2, IntegrationPoint<3> >::GenerateIntegrationPoints(),
                 Quadrature<TriangleGaussLegendreIntegrationPoints5, 2, IntegrationPoint<3> >::GenerateIntegrationPoints(),
-                Quadrature<TriangleCollocationIntegrationPoints1, 2, IntegrationPoint<3> >::GenerateIntegrationPoints(),
-                Quadrature<TriangleCollocationIntegrationPoints2, 2, IntegrationPoint<3> >::GenerateIntegrationPoints(),
-                Quadrature<TriangleCollocationIntegrationPoints3, 2, IntegrationPoint<3> >::GenerateIntegrationPoints(),
-                Quadrature<TriangleCollocationIntegrationPoints4, 2, IntegrationPoint<3> >::GenerateIntegrationPoints(),
-                Quadrature<TriangleCollocationIntegrationPoints5, 2, IntegrationPoint<3> >::GenerateIntegrationPoints()
+                Quadrature<TriangleGaussLobattoIntegrationPoints1, 2, IntegrationPoint<3> >::GenerateIntegrationPoints()
             }
         };
         return integration_points;
@@ -1895,16 +1803,8 @@ private:
                     GeometryData::IntegrationMethod::GI_GAUSS_4 ),
                 Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsValues(
                     GeometryData::IntegrationMethod::GI_GAUSS_5 ),
-                 Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsValues(
-                     GeometryData::IntegrationMethod::GI_EXTENDED_GAUSS_1 ),
-                 Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsValues(
-                     GeometryData::IntegrationMethod::GI_EXTENDED_GAUSS_2 ),
-                 Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsValues(
-                     GeometryData::IntegrationMethod::GI_EXTENDED_GAUSS_3 ),
-                 Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsValues(
-                     GeometryData::IntegrationMethod::GI_EXTENDED_GAUSS_4 ),
-                 Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsValues(
-                     GeometryData::IntegrationMethod::GI_EXTENDED_GAUSS_5 )
+                Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsValues(
+                    GeometryData::IntegrationMethod::GI_LOBATTO_1 )
             }
         };
         return shape_functions_values;
@@ -1924,11 +1824,7 @@ private:
                 Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsLocalGradients( GeometryData::IntegrationMethod::GI_GAUSS_3 ),
                 Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsLocalGradients( GeometryData::IntegrationMethod::GI_GAUSS_4 ),
                 Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsLocalGradients( GeometryData::IntegrationMethod::GI_GAUSS_5 ),
-                Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsLocalGradients( GeometryData::IntegrationMethod::GI_EXTENDED_GAUSS_1 ),
-                Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsLocalGradients( GeometryData::IntegrationMethod::GI_EXTENDED_GAUSS_2 ),
-                Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsLocalGradients( GeometryData::IntegrationMethod::GI_EXTENDED_GAUSS_3 ),
-                Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsLocalGradients( GeometryData::IntegrationMethod::GI_EXTENDED_GAUSS_4 ),
-                Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsLocalGradients( GeometryData::IntegrationMethod::GI_EXTENDED_GAUSS_5 )
+                Triangle3D3<TPointType>::CalculateShapeFunctionsIntegrationPointsLocalGradients( GeometryData::IntegrationMethod::GI_LOBATTO_1 )
             }
         };
         return shape_functions_local_gradients;
@@ -1944,7 +1840,7 @@ private:
      * @return   The minimum edge length of the geometry with edges a,b,c
      */
     inline double CalculateMinEdgeLength(const double a, const double b, const double c) const {
-      return std::sqrt(std::min({a, b, c}));
+        return std::sqrt(std::min({a, b, c}));
     }
 
     /** Implements the calculus of the maximum edge length
@@ -1957,7 +1853,7 @@ private:
      * @return   The maximum edge length of the geometry with edges a,b,c
      */
     inline double CalculateMaxEdgeLength(const double a, const double b, const double c) const {
-      return std::sqrt(std::max({a, b, c}));
+        return std::sqrt(std::max({a, b, c}));
     }
 
     /** Implements the calculus of the average edge length
@@ -1970,8 +1866,8 @@ private:
      * @return   The average edge length of the geometry with edges a,b,c
      */
     inline double CalculateAvgEdgeLength(const double a, const double b, const double c) const {
-      constexpr double onethird = 1.0 / 3.0;
-      return (a+b+c) * onethird;
+        constexpr double onethird = 1.0 / 3.0;
+        return (a + b + c) * onethird;
     }
 
     /** Implements the calculus of the circumradius
@@ -1984,7 +1880,7 @@ private:
      * @return   The circumradius of the geometry with edges a,b,c
      */
     inline double CalculateCircumradius(const double a, const double b, const double c) const {
-      return (a*b*c) / std::sqrt((a+b+c) * (b+c-a) * (c+a-b) * (a+b-c));
+        return (a * b * c) / std::sqrt((a + b + c) * (b + c - a) * (c + a - b) * (a + b - c));
     }
 
     /** Implements the calculus of the inradius
@@ -1997,7 +1893,7 @@ private:
      * @return   The inradius of the geometry with edges a,b,c
      */
     inline double CalculateInradius(const double a, const double b, const double c) const {
-      return 0.5 * std::sqrt((b+c-a) * (c+a-b) * (a+b-c) / (a+b+c));
+        return 0.5 * std::sqrt((b + c - a) * (c + a - b) * (a + b - c) / (a + b + c));
     }
 
     bool LineTriangleOverlap(
@@ -2298,205 +2194,13 @@ private:
         return false;
     }
 
-    /**
-     * @see HasIntersection
-     * use separating axis theorem to test overlap between triangle and box
-     * need to test for overlap in these directions:
-     * 1) the {x,y,(z)}-directions
-     * 2) normal of the triangle
-     * 3) crossproduct (edge from tri, {x,y,z}-direction) gives 3x3=9 more tests
-     */
-    inline bool TriBoxOverlap(Point& rBoxCenter, Point& rBoxHalfSize) const
-    {
-        double abs_ex, abs_ey, abs_ez, distance;
-        array_1d<double,3 > vert0, vert1, vert2;
-        array_1d<double,3 > edge0, edge1, edge2, normal;
-        std::pair<double, double> min_max;
-
-        // move everything so that the boxcenter is in (0,0,0)
-        noalias(vert0) = this->GetPoint(0) - rBoxCenter;
-        noalias(vert1) = this->GetPoint(1) - rBoxCenter;
-        noalias(vert2) = this->GetPoint(2) - rBoxCenter;
-
-        // compute triangle edges
-        noalias(edge0) = vert1 - vert0;
-        noalias(edge1) = vert2 - vert1;
-        noalias(edge2) = vert0 - vert2;
-
-        // Bullet 3:
-        // test the 9 tests first (this was faster)
-        abs_ex = std::abs(edge0[0]);
-        abs_ey = std::abs(edge0[1]);
-        abs_ez = std::abs(edge0[2]);
-        if (AxisTestX(edge0[1],edge0[2],abs_ey,abs_ez,vert0,vert2,rBoxHalfSize)) return false;
-        if (AxisTestY(edge0[0],edge0[2],abs_ex,abs_ez,vert0,vert2,rBoxHalfSize)) return false;
-        if (AxisTestZ(edge0[0],edge0[1],abs_ex,abs_ey,vert0,vert2,rBoxHalfSize)) return false;
-
-        abs_ex = std::abs(edge1[0]);
-        abs_ey = std::abs(edge1[1]);
-        abs_ez = std::abs(edge1[2]);
-        if (AxisTestX(edge1[1],edge1[2],abs_ey,abs_ez,vert1,vert0,rBoxHalfSize)) return false;
-        if (AxisTestY(edge1[0],edge1[2],abs_ex,abs_ez,vert1,vert0,rBoxHalfSize)) return false;
-        if (AxisTestZ(edge1[0],edge1[1],abs_ex,abs_ey,vert1,vert0,rBoxHalfSize)) return false;
-
-        abs_ex = std::abs(edge2[0]);
-        abs_ey = std::abs(edge2[1]);
-        abs_ez = std::abs(edge2[2]);
-        if (AxisTestX(edge2[1],edge2[2],abs_ey,abs_ez,vert2,vert1,rBoxHalfSize)) return false;
-        if (AxisTestY(edge2[0],edge2[2],abs_ex,abs_ez,vert2,vert1,rBoxHalfSize)) return false;
-        if (AxisTestZ(edge2[0],edge2[1],abs_ex,abs_ey,vert2,vert1,rBoxHalfSize)) return false;
-
-        // Bullet 1:
-        //  first test overlap in the {x,y,z}-directions
-        //  find min, max of the triangle for each direction, and test for
-        //  overlap in that direction -- this is equivalent to testing a minimal
-        //  AABB around the triangle against the AABB
-
-        // test in X-direction
-        min_max = std::minmax({vert0[0], vert1[0], vert2[0]});
-        if(min_max.first>rBoxHalfSize[0] || min_max.second<-rBoxHalfSize[0]) return false;
-
-        // test in Y-direction
-        min_max = std::minmax({vert0[1], vert1[1], vert2[1]});
-        if(min_max.first>rBoxHalfSize[1] || min_max.second<-rBoxHalfSize[1]) return false;
-
-        // test in Z-direction
-        min_max = std::minmax({vert0[2], vert1[2], vert2[2]});
-        if(min_max.first>rBoxHalfSize[2] || min_max.second<-rBoxHalfSize[2]) return false;
-
-        // Bullet 2:
-        //  test if the box intersects the plane of the triangle
-        //  compute plane equation of triangle: normal*x+distance=0
-        MathUtils<double>::CrossProduct(normal, edge0, edge1);
-        distance = -inner_prod(normal, vert0);
-        if(!PlaneBoxOverlap(normal, distance, rBoxHalfSize)) return false;
-
-        return true;  // box and triangle overlaps
-    }
-
-    /**
-     * Check if a plane intersects a box
-     * @see TriBoxOverlap
-     *
-     * @return bool intersection flagg
-     * @param rNormal the plane normal
-     * @param rDist   distance to origin
-     * @param rMaxBox box corner from the origin
-     *
-     * plane equation: rNormal*x+rDist=0
-     */
-    bool PlaneBoxOverlap(const array_1d<double,3>& rNormal, const double& rDist, const array_1d<double,3>& rMaxBox) const
-    {
-        array_1d<double,3> vmin, vmax;
-        for(int q = 0; q < 3; q++)
-        {
-            if(rNormal[q] > 0.00)
-            {
-                vmin[q] = -rMaxBox[q];
-                vmax[q] =  rMaxBox[q];
-            }
-            else
-            {
-                vmin[q] =  rMaxBox[q];
-                vmax[q] = -rMaxBox[q];
-            }
-        }
-        if(inner_prod(rNormal, vmin) + rDist >  0.00) return false;
-        if(inner_prod(rNormal, vmax) + rDist >= 0.00) return true;
-
-        return false;
-    }
-
-    /** AxisTestX
-     * This method returns true if there is a separating axis
-     *
-     * @param rEdgeY, rEdgeZ: i-edge corrdinates
-     * @param rAbsEdgeY, rAbsEdgeZ: i-edge abs coordinates
-     * @param rVertA: i   vertex
-     * @param rVertB: i+1 vertex (omitted, proj_a = proj_b)
-     * @param rVertC: i+2 vertex
-     * @param rBoxHalfSize
-     */
-    bool AxisTestX(double& rEdgeY, double& rEdgeZ,
-                   double& rAbsEdgeY, double& rAbsEdgeZ,
-                   array_1d<double,3>& rVertA,
-                   array_1d<double,3>& rVertC,
-                   Point& rBoxHalfSize) const
-    {
-        double proj_a, proj_c, rad;
-        proj_a = rEdgeY*rVertA[2] - rEdgeZ*rVertA[1];
-        proj_c = rEdgeY*rVertC[2] - rEdgeZ*rVertC[1];
-        std::pair<double, double> min_max = std::minmax(proj_a, proj_c);
-
-        rad = rAbsEdgeZ*rBoxHalfSize[1] + rAbsEdgeY*rBoxHalfSize[2];
-
-        if(min_max.first>rad || min_max.second<-rad) return true;
-        else return false;
-    }
-
-    /** AxisTestY
-     * This method returns true if there is a separating axis
-     *
-     * @param rEdgeX, rEdgeZ: i-edge corrdinates
-     * @param rAbsEdgeX, rAbsEdgeZ: i-edge fabs coordinates
-     * @param rVertA: i   vertex
-     * @param rVertB: i+1 vertex (omitted, proj_a = proj_b)
-     * @param rVertC: i+2 vertex
-     * @param rBoxHalfSize
-     */
-    bool AxisTestY(double& rEdgeX, double& rEdgeZ,
-                   double& rAbsEdgeX, double& rAbsEdgeZ,
-                   array_1d<double,3>& rVertA,
-                   array_1d<double,3>& rVertC,
-                   Point& rBoxHalfSize) const
-    {
-        double proj_a, proj_c, rad;
-        proj_a = rEdgeZ*rVertA[0] - rEdgeX*rVertA[2];
-        proj_c = rEdgeZ*rVertC[0] - rEdgeX*rVertC[2];
-        std::pair<double, double> min_max = std::minmax(proj_a, proj_c);
-
-        rad = rAbsEdgeZ*rBoxHalfSize[0] + rAbsEdgeX*rBoxHalfSize[2];
-
-        if(min_max.first>rad || min_max.second<-rad) return true;
-        else return false;
-    }
-
-    /** AxisTestZ
-     * This method returns true if there is a separating axis
-     *
-     * @param rEdgeX, rEdgeY: i-edge corrdinates
-     * @param rAbsEdgeX, rAbsEdgeY: i-edge fabs coordinates
-     * @param rVertA: i   vertex
-     * @param rVertB: i+1 vertex (omitted, proj_a = proj_b)
-     * @param rVertC: i+2 vertex
-     * @param rBoxHalfSize
-     */
-    bool AxisTestZ(double& rEdgeX, double& rEdgeY,
-                   double& rAbsEdgeX, double& rAbsEdgeY,
-                   array_1d<double,3>& rVertA,
-                   array_1d<double,3>& rVertC,
-                   Point& rBoxHalfSize) const
-    {
-        double proj_a, proj_c, rad;
-        proj_a = rEdgeX*rVertA[1] - rEdgeY*rVertA[0];
-        proj_c = rEdgeX*rVertC[1] - rEdgeY*rVertC[0];
-        std::pair<double, double> min_max = std::minmax(proj_a, proj_c);
-
-        rad = rAbsEdgeY*rBoxHalfSize[0] + rAbsEdgeX*rBoxHalfSize[1];
-
-        if(min_max.first>rad || min_max.second<-rad) return true;
-        else return false;
-    }
-
     ///@}
     ///@name Private  Access
     ///@{
 
-
     ///@}
     ///@name Private Inquiry
     ///@{
-
 
     ///@}
     ///@name Private Friends
@@ -2508,15 +2212,12 @@ private:
     ///@name Un accessible methods
     ///@{
 
-
-
     ///@}
 }; // Class Geometry
 
 ///@}
 ///@name Type Definitions
 ///@{
-
 
 ///@}
 ///@name Input and output

@@ -1,5 +1,6 @@
 import abc
 import typing
+import numpy
 
 # Importing the Kratos Library
 import KratosMultiphysics
@@ -127,9 +128,11 @@ class HelmholtzSolverBase(PythonSolver):
 
     def Initialize(self) -> None:
         self._GetSolutionStrategy().Initialize()
-        neighbours_exp = KratosMultiphysics.Expression.NodalExpression(self.helmholtz_model_part)
-        KOA.ExpressionUtils.ComputeNumberOfNeighbourElements(neighbours_exp)
-        KratosMultiphysics.Expression.VariableExpressionIO.Write(neighbours_exp, KratosMultiphysics.NUMBER_OF_NEIGHBOUR_ELEMENTS, False)
+        neighbours_ta_int = KratosMultiphysics.TensorAdaptors.Utils.CreateNodalElementNeighboursCountTensorAdaptor(self.helmholtz_model_part)
+
+        writing_ta = KratosMultiphysics.TensorAdaptors.VariableTensorAdaptor(neighbours_ta_int.GetContainer(), KratosMultiphysics.NUMBER_OF_NEIGHBOUR_ELEMENTS)
+        writing_ta.SetData(neighbours_ta_int.data)
+        writing_ta.StoreData()
         KratosMultiphysics.Logger.PrintInfo("::[HelmholtzSolverBase]:: Finished initialization.")
 
     def InitializeSolutionStep(self) -> None:
@@ -242,7 +245,7 @@ class HelmholtzSolverBase(PythonSolver):
         else:
             # the model part needs to be created.
             self.helmholtz_model_part = self.model.CreateModelPart(computing_model_part_name)
-            KOA.OptimizationUtils.CopySolutionStepVariablesList(self.helmholtz_model_part, self.GetOriginRootModelPart())
+            KOA.OptimizationUtils.SetSolutionStepVariablesList(self.helmholtz_model_part, self.GetOriginRootModelPart())
 
             # now fill with the appropriate elements and conditions
             self._FillComputingModelPart()

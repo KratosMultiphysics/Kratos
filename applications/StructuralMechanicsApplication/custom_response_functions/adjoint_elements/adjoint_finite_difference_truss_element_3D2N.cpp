@@ -15,8 +15,8 @@
 #include "custom_response_functions/response_utilities/stress_response_definitions.h"
 #include "custom_utilities/structural_mechanics_element_utilities.h"
 #include "includes/checks.h"
-#include "custom_elements/truss_element_3D2N.hpp"
-#include "custom_elements/truss_element_linear_3D2N.hpp"
+#include "custom_elements/truss_elements/truss_element_3D2N.hpp"
+#include "custom_elements/truss_elements/truss_element_linear_3D2N.hpp"
 
 
 
@@ -37,7 +37,7 @@ void AdjointFiniteDifferenceTrussElement<TPrimalElement>::CalculateStressDisplac
         const SizeType num_dofs = num_nodes * dimension;
         const SizeType num_GP = (this->mpPrimalElement->GetGeometry().IntegrationPoints()).size();
         if ( (rOutput.size1() != num_dofs) || (rOutput.size2() != num_GP ) )
-            rOutput.resize(num_dofs, num_GP);
+            rOutput.resize(num_dofs, num_GP, false);
 
         double derivative_pre_factor;
         this->GetDerivativePreFactor(derivative_pre_factor, rCurrentProcessInfo);

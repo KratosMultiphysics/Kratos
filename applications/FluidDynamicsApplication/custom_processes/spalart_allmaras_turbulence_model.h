@@ -66,7 +66,7 @@ namespace Kratos
 ///@name Kratos Classes
 ///@{
 
-/// An impelementation of the Spalart-Allmaras turbulence model for incompressible flows.
+/// An implementation of the Spalart-Allmaras turbulence model for incompressible flows.
 /** Detail class definition.
  */
 template<class TSparseSpace,
@@ -158,7 +158,7 @@ public:
             mrSpalartModelPart.Elements().push_back(p_element);
         }
 
-        // pointer types for the solution strategy construcion
+        // pointer types for the solution strategy construction
         typedef typename Scheme< TSparseSpace, TDenseSpace >::Pointer SchemePointerType;
         typedef typename ConvergenceCriteria< TSparseSpace, TDenseSpace >::Pointer ConvergenceCriteriaPointerType;
         typedef typename BuilderAndSolver<TSparseSpace, TDenseSpace, TLinearSolver>::Pointer BuilderSolverTypePointer;
@@ -442,7 +442,7 @@ private:
             double coeff = 1.0 / (Dt * rho * rho + Dt * rho);
 
             Vector& BDFcoeffs = rCurrentProcessInfo[BDF_COEFFICIENTS];
-            BDFcoeffs.resize(3);
+            BDFcoeffs.resize(3, false);
             BDFcoeffs[0] = coeff * (rho * rho + 2.0 * rho); //coefficient for step n+1
             BDFcoeffs[1] = -coeff * (rho * rho + 2.0 * rho + 1.0); //coefficient for step n
             BDFcoeffs[2] = coeff;
@@ -450,7 +450,7 @@ private:
         else
         {
             Vector& BDFcoeffs = rCurrentProcessInfo[BDF_COEFFICIENTS];
-            BDFcoeffs.resize(2);
+            BDFcoeffs.resize(2, false);
             BDFcoeffs[0] = 1.0 / Dt; //coefficient for step n+1
             BDFcoeffs[1] = -1.0 / Dt; //coefficient for step n
         }

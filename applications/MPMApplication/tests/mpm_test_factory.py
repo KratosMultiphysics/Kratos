@@ -4,7 +4,7 @@ import KratosMultiphysics
 
 # Import KratosUnittest
 import KratosMultiphysics.KratosUnittest as KratosUnittest
-from KratosMultiphysics.MPMApplication.particle_mechanics_analysis import ParticleMechanicsAnalysis
+from KratosMultiphysics.MPMApplication.mpm_analysis import MpmAnalysis
 
 class MPMTestFactory(KratosUnittest.TestCase):
     def setUp(self):
@@ -23,7 +23,7 @@ class MPMTestFactory(KratosUnittest.TestCase):
 
             # Creating the test
             model = KratosMultiphysics.Model()
-            self.test = ParticleMechanicsAnalysis(model, ProjectParameters)
+            self.test = MpmAnalysis(model, ProjectParameters)
             self.test.Initialize()
 
     def modify_parameters(self, project_parameters):
@@ -78,6 +78,9 @@ class CooksMembraneCompressibleTest(MPMTestFactory):
 class CooksMembraneUPCompressibleTest(MPMTestFactory):
     file_name = "cooks_membrane_tests/UP_compressible_cook_membrane_2D_test"
 
+class CooksMembraneUPCompressibleQuadsTest(MPMTestFactory):
+    file_name = "cooks_membrane_tests/UP_compressible_cook_membrane_2D_quads_test"
+
 class CooksMembraneUPIncompressibleTest(MPMTestFactory):
     file_name = "cooks_membrane_tests/UP_incompressible_cook_membrane_2D_test"
 
@@ -87,6 +90,12 @@ class CLLinearElastic3DQuadTest(MPMTestFactory):
 
 class CLDispNewtonianFluidTest(MPMTestFactory):
     file_name = "cl_tests/fluid_cl/newtonian_fluid_test"
+
+
+### Friction tests
+class FrictionConformingTest(MPMTestFactory):
+    file_name = "friction_tests/conforming/friction_conforming_test"
+
 
 ### Gravity Application Tests
 class GravityApplicationTest(MPMTestFactory):
@@ -100,9 +109,23 @@ class GravityTimeStepTableTest(MPMTestFactory):
 class PenaltyImpositionBeamCantileverStaticHyperelasticSelfWeightLoad2DQuadTest(MPMTestFactory):
     file_name = "beam_tests/hyperelastic_cantilever_beam/penalty_self_weight_load_2D_quad_test"
 
+### Lagrange Imposition Tests
+class LagrangeImpositionBeamCantileverStaticHyperelasticSelfWeightLoad2DQuadTest(MPMTestFactory):
+    file_name = "beam_tests/hyperelastic_cantilever_beam/lagrange_self_weight_load_2D_quad_test"
+
+class LagrangeCenterImpositionBeamCantileverQuasiStaticHyperelasticSelfWeightLoad2DQuadTest(MPMTestFactory):
+    file_name = "beam_tests/hyperelastic_cantilever_beam/lagrange_center_self_weight_load_2D_quad_test"
+
+### Perturbed Lagrange Imposition Tests
+class PerturbedLagrangeImpositionBeamCantileverStaticHyperelasticSelfWeightLoad2DQuadTest(MPMTestFactory):
+    file_name = "beam_tests/hyperelastic_cantilever_beam/perturbed_lagrange_self_weight_load_2D_quad_test"
+
 ### Slip Boundary Tests
 class SlipBoundaryTest(MPMTestFactory):
-    file_name = "slip_tests/slip_boundary_test"
+    file_name = "slip_tests/conforming/slip_boundary_test"
+
+class PenaltyBasedSlipTest(MPMTestFactory):
+    file_name = "slip_tests/particle_based/particle_based_slip_test"
 
 ### Explicit time integration tests
 class ExplicitOscillatingPointUSLTest(MPMTestFactory):
@@ -147,3 +170,7 @@ class PQMPMExplicitTriTest(MPMTestFactory):
 
 class PQMPMExplicitHexTest(MPMTestFactory):
     file_name = "pqmpm_tests/pqmpm_explicit_hex_test"
+    
+### Initial condition tests
+class InitialConditionPrescribedVelocityTest(MPMTestFactory):
+    file_name = "initial_condition_tests/prescribed_initial_velocity_test"

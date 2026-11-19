@@ -1,4 +1,5 @@
 
+import numpy
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.OptimizationApplication as KratosOA
 
@@ -22,12 +23,9 @@ class TestShellThicknessControl(kratos_unittest.TestCase):
                 "filter_type"  : "implicit_filter",
                 "filter_radius": 0.2
             },
-            "beta_settings": {
-                "initial_value": 25,
-                "max_value"    : 30,
-                "adaptive"     : false,
-                "increase_fac" : 1.05,
-                "update_period": 50
+            "thickness_projection_settings": {
+                "type": "sigmoidal_projection",
+                "beta_value": 25
             }
         }""")
 
@@ -54,11 +52,11 @@ class TestShellThicknessControl(kratos_unittest.TestCase):
         Kratos.ReadMaterialsUtility(cls.model).ReadMaterials(material_params)
 
         cls.thickness_control.Initialize()
-        cls.initial_thickness = Kratos.Expression.ElementExpression(cls.model_part)
-        KratosOA.PropertiesVariableExpressionIO.Read(cls.initial_thickness, Kratos.THICKNESS)
+        cls.initial_thickness = KratosOA.TensorAdaptors.PropertiesVariableTensorAdaptor(cls.model_part.Elements, Kratos.THICKNESS)
+        cls.initial_thickness.CollectData()
 
     def setUp(self) -> None:
-        KratosOA.PropertiesVariableExpressionIO.Write(self.initial_thickness, Kratos.THICKNESS)
+        self.initial_thickness.StoreData()
 
     @classmethod
     def tearDownClass(cls):
@@ -67,28 +65,28 @@ class TestShellThicknessControl(kratos_unittest.TestCase):
 
     def test_GetControlField(self):
         control_field = self.thickness_control.GetControlField()
-        self.assertAlmostEqual(Kratos.Expression.Utils.NormInf(control_field), 0.5, 4)
+        self.assertAlmostEqual(numpy.linalg.norm(control_field.data, ord=numpy.inf), 0.35, 4)
 
     def test_GetPhysicalField(self):
         thickness_field = self.thickness_control.GetPhysicalField()
-        self.assertAlmostEqual(Kratos.Expression.Utils.NormL2(thickness_field), 0.03, 4)
+        self.assertAlmostEqual(numpy.linalg.norm(thickness_field.data), 0.03, 4)
 
     def test_MapGradient(self):
         physical_gradient = self.thickness_control.GetEmptyField()
         for element in physical_gradient.GetContainer():
             element.SetValue(KratosOA.THICKNESS_SENSITIVITY, element.GetGeometry().DomainSize())
-        Kratos.Expression.VariableExpressionIO.Read(physical_gradient, KratosOA.THICKNESS_SENSITIVITY)
+        Kratos.TensorAdaptors.VariableTensorAdaptor(physical_gradient, KratosOA.THICKNESS_SENSITIVITY, copy=False).CollectData()
         mapped_gradient = self.thickness_control.MapGradient({Kratos.THICKNESS: physical_gradient})
-        self.assertAlmostEqual(Kratos.Expression.Utils.NormL2(mapped_gradient), 0.5625, 4)
+        self.assertAlmostEqual(numpy.linalg.norm(mapped_gradient.data), 0.5625, 4)
 
     def test_Update(self):
         update_field = self.thickness_control.GetEmptyField()
-        Kratos.Expression.LiteralExpressionIO.SetData(update_field, 0.75)
+        update_field.data[:] = 0.75
         self.thickness_control.Update(update_field)
         control_field = self.thickness_control.GetControlField()
         thickness_field = self.thickness_control.GetPhysicalField()
-        self.assertAlmostEqual(Kratos.Expression.Utils.NormInf(control_field), 0.75, 4)
-        self.assertAlmostEqual(Kratos.Expression.Utils.NormInf(thickness_field), 0.019999962733607157, 10)
+        self.assertAlmostEqual(numpy.linalg.norm(control_field.data, ord=numpy.inf), 0.75, 4)
+        self.assertAlmostEqual(numpy.linalg.norm(thickness_field.data, ord=numpy.inf), 0.019999999998375886, 10)
 
     def test_AdaptiveBeta(self):
         parameters = Kratos.Parameters("""{
@@ -98,10 +96,10 @@ class TestShellThicknessControl(kratos_unittest.TestCase):
                 "filter_type"  : "implicit_filter",
                 "filter_radius": 0.2
             },
-            "beta_settings": {
+            "thickness_projection_settings": {
+                "type": "adaptive_sigmoidal_projection",
                 "initial_value": 0.01,
                 "max_value"    : 30,
-                "adaptive"     : true,
                 "increase_fac" : 1.05,
                 "update_period": 3
             }
@@ -113,12 +111,12 @@ class TestShellThicknessControl(kratos_unittest.TestCase):
         control_field = thickness_control.GetControlField()
         thickness_control.Update(control_field)
         for i in range(20):
-            control_field *= 1.2
-            thickness_control.Update(control_field)
+            control_field.data *= 1.2
+            self.assertTrue(thickness_control.Update(control_field), msg=f"Failed at iteration = {i} with update = {control_field.data}, control_field = {thickness_control.GetControlField().data}")
             self.optimization_problem.AdvanceStep()
 
-        self.assertAlmostEqual(thickness_control.beta, 0.01157625)
-        self.assertAlmostEqual(Kratos.Expression.Utils.NormL2(thickness_control.GetPhysicalField()), 0.031173377425432858)
+        self.assertAlmostEqual(thickness_control.thickness_projection.beta, 0.014071004226562506)
+        self.assertAlmostEqual(numpy.linalg.norm(thickness_control.GetPhysicalField().data), 0.03204326420888321)
 
 if __name__ == "__main__":
     kratos_unittest.main()

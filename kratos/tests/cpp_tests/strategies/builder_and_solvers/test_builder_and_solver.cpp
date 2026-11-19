@@ -21,7 +21,7 @@
 
 /* Utility includes */
 #include "containers/model.h"
-#include "spaces/ublas_space.h"
+#include "spaces/default_spaces.h"
 #include "utilities/condition_number_utility.h"
 
 /* Element include */
@@ -47,8 +47,8 @@ namespace Kratos::Testing
 {
     /// Initial definitons
     using GeometryType = Geometry<Node>;
-    using SparseSpaceType = UblasSpace<double, CompressedMatrix, Vector>;
-    using LocalSpaceType = UblasSpace<double, Matrix, Vector>;
+    using SparseSpaceType = TDefaultSparseSpace<double>;
+    using LocalSpaceType = TDefaultDenseSpace<double>;
 
     /// The direct solver
     using ReordererType = Reorderer<SparseSpaceType,  LocalSpaceType>;
@@ -403,6 +403,7 @@ namespace Kratos::Testing
         SparseSpaceType::MatrixPointerType pA; /// The LHS matrix of the system of equations
 
         pBuilderAndSolver->SetUpDofSet(pScheme, rModelPart);
+        KRATOS_EXPECT_TRUE(pBuilderAndSolver->GetDofSetIsInitializedFlag())
         pBuilderAndSolver->SetUpSystem(rModelPart);
         pBuilderAndSolver->ResizeAndInitializeVectors(pScheme, pA, pDx, pb, rModelPart);
 

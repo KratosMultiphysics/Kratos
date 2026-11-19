@@ -12,7 +12,9 @@
 #define  KRATOS_IGA_TEST_CREATION_UTILITY
 
 #include "geometries/geometry.h"
+#include "geometries/nurbs_volume_geometry.h"
 #include "geometries/nurbs_surface_geometry.h"
+#include "geometries/nurbs_curve_on_surface_geometry.h"
 
 #include "iga_application_variables.h"
 
@@ -30,6 +32,7 @@ namespace TestCreationUtility
     typedef PointerVector<NodeType> NodeVector;
     typedef Geometry<NodeType> GeometryType;
     typedef NurbsSurfaceGeometry<3, NodeVector> NurbsSurfaceType;
+    typedef NurbsVolumeGeometry<NodeVector> NurbsVolumeType;
 
     ///@}
     ///@name Operations
@@ -50,7 +53,9 @@ namespace TestCreationUtility
         }
     }
 
-    inline typename NurbsSurfaceType::Pointer GenerateNurbsSurface(ModelPart& rModelPart, SizeType PolynomialDegree)
+    inline typename NurbsSurfaceType::Pointer GenerateNurbsSurface(
+        ModelPart& rModelPart, 
+        SizeType PolynomialDegree)
     {
         SizeType p = PolynomialDegree;
         SizeType q = 1;
@@ -114,7 +119,9 @@ namespace TestCreationUtility
     }
 
     inline typename Geometry<NodeType>::Pointer GetQuadraturePointGeometry(
-        ModelPart& rModelPart, SizeType PolynomialDegree, IntegrationPoint<3> IntegrationPoint)
+        ModelPart& rModelPart, 
+        SizeType PolynomialDegree, 
+        IntegrationPoint<3> IntegrationPoint)
     {
         typename GeometryType::IntegrationPointsArrayType integration_points(1);
         integration_points[0] = IntegrationPoint;
@@ -126,6 +133,108 @@ namespace TestCreationUtility
         p_nurbs_surface->CreateQuadraturePointGeometries(
                 result_geometries, 3, integration_points, integration_info);
         rModelPart.AddGeometry(p_nurbs_surface);
+
+        return result_geometries(0);
+    }
+
+
+    inline typename Geometry<NodeType>::Pointer GetQuadraturePointGeometryOnCurve(
+        ModelPart& rModelPart,
+        SizeType PolynomialDegree,
+        IntegrationPoint<3> IntegrationPoint)
+    {
+        typedef typename GeometryType::IntegrationPointsArrayType IntegrationPointsArrayType;
+        IntegrationPointsArrayType integration_points(1);
+        integration_points[0] = IntegrationPoint;
+        typedef typename Geometry<NodeType>::GeometriesArrayType GeometriesArrayType;
+
+        GeometriesArrayType result_geometries;
+
+        // Create the BrepCurve in Surface
+        // Assign the points belonging to the curve
+        PointerVector<Node> points_curve;
+        points_curve.push_back(Node::Pointer(new Node(1, 0.0, 0.05)));
+        points_curve.push_back(Node::Pointer(new Node(2, 1.0, 0.05)));
+        // Assign the curve's knot vector
+        Vector knot_vector_curve = ZeroVector(4);
+        knot_vector_curve[0] = 0.0;
+        knot_vector_curve[1] = 0.0;
+        knot_vector_curve[2] = 1.0;
+        knot_vector_curve[3] = 1.0;
+        // Polynomial degree of the curve
+        int p_curve = 1;
+        // Create the 2D embedded curve
+        auto curve = Kratos::make_shared<NurbsCurveGeometry<2, PointerVector<Node>>>(points_curve, p_curve, knot_vector_curve);
+
+        auto p_nurbs_surface = GenerateNurbsSurface(rModelPart, 3);
+        p_nurbs_surface->SetId(1);
+        IntegrationInfo integration_info_surface = p_nurbs_surface->GetDefaultIntegrationInfo();
+        p_nurbs_surface->CreateQuadraturePointGeometries(
+                result_geometries, 3, integration_points, integration_info_surface);
+
+        auto p_curve_nurbs_surface = Kratos::make_shared<NurbsCurveOnSurfaceGeometry<3, PointerVector<NodeType>, PointerVector<NodeType>>>(p_nurbs_surface, curve);
+
+        p_curve_nurbs_surface->SetId(2);
+        IntegrationInfo integration_info = p_curve_nurbs_surface->GetDefaultIntegrationInfo();
+        
+        p_curve_nurbs_surface->CreateQuadraturePointGeometries(result_geometries, 3, integration_points, integration_info);
+
+        rModelPart.AddGeometry(p_nurbs_surface);
+        rModelPart.AddGeometry(p_curve_nurbs_surface);
+
+        return result_geometries(0);
+    }
+
+    inline typename NurbsVolumeType::Pointer GenerateRectangularNurbsVolumeP2(
+        ModelPart& rModelPart,
+        const double LengthX = 2.0,
+        const double LengthY = 1.0,
+        const double LengthZ = 0.5)
+    {
+        constexpr SizeType polynomial_degree = 2;
+        Vector knot_u = ZeroVector(2 * (polynomial_degree + 1));
+        Vector knot_v = ZeroVector(2 * (polynomial_degree + 1));
+        Vector knot_w = ZeroVector(2 * (polynomial_degree + 1));
+
+        for (IndexType i = polynomial_degree + 1; i < knot_u.size(); ++i) {
+            knot_u[i] = 1.0;
+            knot_v[i] = 1.0;
+            knot_w[i] = 1.0;
+        }
+
+        NodeVector points((polynomial_degree + 1) * (polynomial_degree + 1) * (polynomial_degree + 1));
+
+        IndexType node_id = 1;
+        for (IndexType k = 0; k < polynomial_degree + 1; ++k) {
+            for (IndexType j = 0; j < polynomial_degree + 1; ++j) {
+                for (IndexType i = 0; i < polynomial_degree + 1; ++i) {
+                    const double x = LengthX * static_cast<double>(i) / static_cast<double>(polynomial_degree);
+                    const double y = LengthY * static_cast<double>(j) / static_cast<double>(polynomial_degree);
+                    const double z = LengthZ * static_cast<double>(k) / static_cast<double>(polynomial_degree);
+                    points(node_id - 1) = rModelPart.CreateNewNode(node_id, x, y, z);
+                    ++node_id;
+                }
+            }
+        }
+
+        return Kratos::make_shared<NurbsVolumeType>(
+            points, polynomial_degree, polynomial_degree, polynomial_degree, knot_u, knot_v, knot_w);
+    }
+
+    inline typename Geometry<NodeType>::Pointer GetQuadraturePointGeometryFromRectangularVolumeP2(
+        ModelPart& rModelPart,
+        IntegrationPoint<3> IntegrationPoint)
+    {
+        typename GeometryType::IntegrationPointsArrayType integration_points(1);
+        integration_points[0] = IntegrationPoint;
+        typename GeometryType::GeometriesArrayType result_geometries;
+
+        auto p_nurbs_volume = GenerateRectangularNurbsVolumeP2(rModelPart);
+        p_nurbs_volume->SetId(1);
+        IntegrationInfo integration_info = p_nurbs_volume->GetDefaultIntegrationInfo();
+        p_nurbs_volume->CreateQuadraturePointGeometries(
+            result_geometries, 2, integration_points, integration_info);
+        rModelPart.AddGeometry(p_nurbs_volume);
 
         return result_geometries(0);
     }

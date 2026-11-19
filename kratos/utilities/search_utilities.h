@@ -130,7 +130,7 @@ struct DistributedSearchInformation
  * @author Philipp Bucher (MappingUtilities methods)
  * @author Vicente Mataix Ferrandiz
  */
-class SearchUtilities
+class KRATOS_API(KRATOS_CORE) SearchUtilities
 {
 public:
     ///@name Type Definitions
@@ -225,17 +225,19 @@ public:
         const double Tolerance
         )
     {
+        // Check if the tolerance is negative, if negative we don't even check
+        if (Tolerance < 0) {
+            return false;
+        }
+
         // Get the bounding box points
         auto max_point = rBoundingBox.GetMaxPoint();
         auto min_point = rBoundingBox.GetMinPoint();
 
-        // Apply Tolerances (only in non zero BB cases)
-        const double epsilon = std::numeric_limits<double>::epsilon();
-        if (norm_2(max_point) > epsilon && norm_2(min_point) > epsilon) {
-            for (unsigned int i=0; i<3; ++i) {
-                max_point[i] += Tolerance;
-                min_point[i] -= Tolerance;
-            }
+        // Apply Tolerances
+        for (unsigned int i = 0; i < 3; ++i) {
+            max_point[i] += Tolerance;
+            min_point[i] -= Tolerance;
         }
 
         // The Bounding Box check
@@ -259,6 +261,18 @@ public:
         );
 
     /**
+     * @brief Compute the bounding boxes of the given bounding boxes from a given tolerance
+     * @param rBoundingBoxes The bounding boxes
+     * @param Tolerance The tolerance
+     * @param rBoundingBoxesWithTolerance The resulting bounding boxes with the applied tolerance
+     */
+    static void ComputeBoundingBoxesWithTolerance(
+        const std::vector<BoundingBox<Point>>& rBoundingBoxes,
+        const double Tolerance,
+        std::vector<BoundingBox<Point>>& rBoundingBoxesWithTolerance
+        );
+
+    /**
      * @brief Compute the bounding boxes of the given bounding boxes from a given tolerance, additionally checking if the bounding boxes are initialized
      * @details This method is used when the bounding boxes are not initialized
      * @param rBoundingBoxes The bounding boxes
@@ -269,6 +283,19 @@ public:
         const std::vector<double>& rBoundingBoxes,
         const double Tolerance,
         std::vector<double>& rBoundingBoxesWithTolerance
+        );
+
+    /**
+     * @brief Compute the bounding boxes of the given bounding boxes from a given tolerance, additionally checking if the bounding boxes are initialized
+     * @details This method is used when the bounding boxes are not initialized
+     * @param rBoundingBoxes The bounding boxes
+     * @param Tolerance The tolerance
+     * @param rBoundingBoxesWithTolerance The resulting bounding boxes with the applied tolerance
+     */
+    static void ComputeBoundingBoxesWithToleranceCheckingNullBB(
+        const std::vector<BoundingBox<Point>>& rBoundingBoxes,
+        const double Tolerance,
+        std::vector<BoundingBox<Point>>& rBoundingBoxesWithTolerance
         );
 
     /**
@@ -565,7 +592,7 @@ private:
     ///@{
 
     /**
-     * @details Synchronizes points between different processes. 
+     * @details Synchronizes points between different processes.
      * @details Synchonously
      * @param itPointBegin Iterator pointing to the beginning of the range of points
      * @param itPointEnd Iterator pointing to the end of the range of points

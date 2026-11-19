@@ -19,8 +19,7 @@
 // External includes
 
 // Project includes
-#include "includes/define.h"
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 #include "utilities/openmp_utils.h"
 
 // Application includes
@@ -191,7 +190,7 @@ private:
         const Matrix& rDampingMatrix,
         const Matrix& rMassMatrix) const
     {
-        // multipling time scheme factor
+        // multiplying time scheme factor
         rLHS *= ma1;
 
         // adding mass contribution to the dynamic stiffness

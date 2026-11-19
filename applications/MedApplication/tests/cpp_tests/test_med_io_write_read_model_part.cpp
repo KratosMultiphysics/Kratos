@@ -61,14 +61,14 @@ void MedWriteReadModelPart(
 
 KRATOS_TEST_CASE_IN_SUITE(WriteReadMedEmpty, KratosMedFastSuite)
 {
-    MedWriteReadModelPart(this->Name(), [](ModelPart& rModelPart){
+    MedWriteReadModelPart(std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()), [](ModelPart& rModelPart){
         // deliberately do not create any entities
     });
 }
 
 KRATOS_TEST_CASE_IN_SUITE(WriteReadMedNodes, KratosMedFastSuite)
 {
-    MedWriteReadModelPart(this->Name(), [](ModelPart& rModelPart){
+    MedWriteReadModelPart(std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()), [](ModelPart& rModelPart){
         int node_id = 0;
         for (int x=0; x<20; ++x) {
             for (int y=0; y<10; ++y) {
@@ -82,7 +82,7 @@ KRATOS_TEST_CASE_IN_SUITE(WriteReadMedNodes, KratosMedFastSuite)
 
 KRATOS_TEST_CASE_IN_SUITE(WriteReadMedNodesNonConsecutiveNodeIds, KratosMedFastSuite)
 {
-    MedWriteReadModelPart(this->Name(), [](ModelPart& rModelPart){
+    MedWriteReadModelPart(std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()), [](ModelPart& rModelPart){
         int node_id = 1;
         for (int x=0; x<20; ++x) {
             for (int y=0; y<10; ++y) {
@@ -97,33 +97,33 @@ KRATOS_TEST_CASE_IN_SUITE(WriteReadMedNodesNonConsecutiveNodeIds, KratosMedFastS
 
 KRATOS_TEST_CASE_IN_SUITE(WriteRead2DLineMesh, KratosMedFastSuite)
 {
-    MedWriteReadModelPart(this->Name(), [](ModelPart& rModelPart){
+    MedWriteReadModelPart(std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()), [](ModelPart& rModelPart){
         constexpr std::size_t num_nodes = 10;
         for (std::size_t i=0; i<num_nodes; ++i) {
             rModelPart.CreateNewNode(i+1, i,0,0);
         }
         for (std::size_t i=0; i<num_nodes-1; ++i) {
-            rModelPart.CreateNewGeometry("Line3D2", std::vector<ModelPart::IndexType>{i+1, i+2});
+            rModelPart.CreateNewGeometry("Line3D2", i+1, std::vector<ModelPart::IndexType>{i+1, i+2});
         }
     });
 }
 
 KRATOS_TEST_CASE_IN_SUITE(WriteRead2DLineMeshNonConsecutiveNodeIds, KratosMedFastSuite)
 {
-    MedWriteReadModelPart(this->Name(), [](ModelPart& rModelPart){
+    MedWriteReadModelPart(std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()), [](ModelPart& rModelPart){
         constexpr std::size_t num_nodes = 10;
         for (std::size_t i=0; i<num_nodes; ++i) {
             rModelPart.CreateNewNode(i*10+1, i,0,0)->Id();
         }
         for (std::size_t i=0; i<num_nodes-1; ++i) {
-            rModelPart.CreateNewGeometry("Line3D2", std::vector<ModelPart::IndexType>{i*10+1, (i+1)*10+1});
+            rModelPart.CreateNewGeometry("Line3D2", i*5+1, std::vector<ModelPart::IndexType>{i*10+1, (i+1)*10+1});
         }
     });
 }
 
 KRATOS_TEST_CASE_IN_SUITE(WriteRead2DTriangularMesh, KratosMedFastSuite)
 {
-    MedWriteReadModelPart(this->Name(), [](ModelPart& rModelPart){
+    MedWriteReadModelPart(std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()), [](ModelPart& rModelPart){
         auto p_point_1 = Kratos::make_intrusive<Node>(1, 0.0, 0.0, 0.0);
         auto p_point_2 = Kratos::make_intrusive<Node>(2, 0.0, 1.0, 0.0);
         auto p_point_3 = Kratos::make_intrusive<Node>(3, 1.0, 1.0, 0.0);
@@ -141,13 +141,13 @@ KRATOS_TEST_CASE_IN_SUITE(WriteRead2DTriangularMesh, KratosMedFastSuite)
 
         StructuredMeshGeneratorProcess(geometry, rModelPart, mesher_parameters).Execute();
         // create geometries!
-        MedTestingUtilities::AddGeometriesFromElements(rModelPart);
+        MedTestingUtilities::AddGeometriesFromElementsAndConditions(rModelPart);
     });
 }
 
 KRATOS_TEST_CASE_IN_SUITE(WriteRead2DQuadrilateralMesh, KratosMedFastSuite)
 {
-    MedWriteReadModelPart(this->Name(), [](ModelPart& rModelPart){
+    MedWriteReadModelPart(std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()), [](ModelPart& rModelPart){
         constexpr std::size_t num_quads = 10;
         int node_id = 0;
         for (std::size_t i=0; i<num_quads+1; ++i) {
@@ -156,7 +156,7 @@ KRATOS_TEST_CASE_IN_SUITE(WriteRead2DQuadrilateralMesh, KratosMedFastSuite)
         }
 
         for (std::size_t i=0; i<num_quads; ++i) {
-            rModelPart.CreateNewGeometry("Quadrilateral3D4", std::vector<ModelPart::IndexType>{
+            rModelPart.CreateNewGeometry("Quadrilateral3D4", i+1, std::vector<ModelPart::IndexType>{
                 (i*2)+1,
                 (i*2)+3,
                 (i*2)+4,
@@ -168,7 +168,7 @@ KRATOS_TEST_CASE_IN_SUITE(WriteRead2DQuadrilateralMesh, KratosMedFastSuite)
 
 KRATOS_TEST_CASE_IN_SUITE(WriteRead2DTriAndQuadMesh, KratosMedFastSuite)
 {
-    MedWriteReadModelPart(this->Name(), [](ModelPart& rModelPart){
+    MedWriteReadModelPart(std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()), [](ModelPart& rModelPart){
         constexpr std::size_t num_quads = 10;
         int node_id = 0;
         for (std::size_t i=0; i<num_quads+1; ++i) {
@@ -178,7 +178,7 @@ KRATOS_TEST_CASE_IN_SUITE(WriteRead2DTriAndQuadMesh, KratosMedFastSuite)
 
         // first writing all quads
         for (std::size_t i=0; i<num_quads; ++i) {
-            rModelPart.CreateNewGeometry("Quadrilateral3D4", std::vector<ModelPart::IndexType>{
+            rModelPart.CreateNewGeometry("Quadrilateral3D4", i+1, std::vector<ModelPart::IndexType>{
                 (i*2)+1,
                 (i*2)+3,
                 (i*2)+4,
@@ -189,7 +189,7 @@ KRATOS_TEST_CASE_IN_SUITE(WriteRead2DTriAndQuadMesh, KratosMedFastSuite)
         // then writing all triangles
         for (std::size_t i=0; i<num_quads; ++i) {
             rModelPart.CreateNewNode(++node_id, i*1+0.5,1,0);
-            rModelPart.CreateNewGeometry("Triangle3D3", std::vector<ModelPart::IndexType>{
+            rModelPart.CreateNewGeometry("Triangle3D3", num_quads+i+1, std::vector<ModelPart::IndexType>{
                 (i*2)+4,
                 static_cast<ModelPart::IndexType>(node_id),
                 (i*2)+2
@@ -200,7 +200,7 @@ KRATOS_TEST_CASE_IN_SUITE(WriteRead2DTriAndQuadMesh, KratosMedFastSuite)
 
 KRATOS_TEST_CASE_IN_SUITE(WriteRead3DTetraMesh, KratosMedFastSuite)
 {
-    MedWriteReadModelPart(this->Name(), [](ModelPart& rModelPart){
+    MedWriteReadModelPart(std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()), [](ModelPart& rModelPart){
         const double max_x = 1.0;
         const double min_x = 0.0;
         const double max_y = 1.0;
@@ -227,13 +227,13 @@ KRATOS_TEST_CASE_IN_SUITE(WriteRead3DTetraMesh, KratosMedFastSuite)
 
         StructuredMeshGeneratorProcess(geometry, rModelPart, mesher_parameters).Execute();
         // create geometries!
-        MedTestingUtilities::AddGeometriesFromElements(rModelPart);
+        MedTestingUtilities::AddGeometriesFromElementsAndConditions(rModelPart);
     });
 }
 
 KRATOS_TEST_CASE_IN_SUITE(WriteRead3DHexa, KratosMedFastSuite)
 {
-    MedWriteReadModelPart(this->Name(), [](ModelPart& rModelPart){
+    MedWriteReadModelPart(std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()), [](ModelPart& rModelPart){
         const double max_x = 1.0;
         const double min_x = 0.0;
         const double max_y = 1.0;

@@ -23,19 +23,13 @@ class KRATOS_API(GEO_MECHANICS_APPLICATION) GeoThermalFilterLaw : public GeoTher
 public:
     KRATOS_CLASS_POINTER_DEFINITION(GeoThermalFilterLaw);
 
-    Matrix CalculateThermalDispersionMatrix(const Properties& rProp, const ProcessInfo&) const override;
+    [[nodiscard]] Matrix CalculateThermalDispersionMatrix(const Properties& rProp) const override;
 
 private:
     friend class Serializer;
 
-    void save(Serializer&) const override
-    {
-        // Nothing to serialize, since there are no data members, and its base class is abstract
-    }
+    void save(Serializer&) const override;
 
-    void load(Serializer&) override
-    {
-        // Nothing to serialize, since there are no data members, and its base class is abstract
-    }
+    void load(Serializer&) override;
 };
 } // namespace Kratos.

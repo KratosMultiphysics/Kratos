@@ -9,9 +9,9 @@ import KratosMultiphysics.RomApplication.rom_testing_utilities as rom_testing_ut
 if kratos_utilities.CheckIfApplicationsAvailable("ConvectionDiffusionApplication"):
     import KratosMultiphysics.ConvectionDiffusionApplication
 from KratosMultiphysics.RomApplication.rom_manager import RomManager
+from pathlib import Path
 
-
-def CustomizeSimulation(cls, global_model, parameters):
+def CustomizeSimulation(cls, global_model, parameters, mu = None):
 
     class CustomSimulation(cls):
 
@@ -48,7 +48,7 @@ class TestThermalLSPGRom(KratosUnittest.TestCase):
             nodal_area = rom_manager.QoI_Run_ROM[0]["nodal_area"]
             expected_output = np.load(expected_output_filename)
 
-            l2 = np.sqrt((sum(nodal_area*((1 - obtained_output/expected_output )**2)))/(sum(nodal_area)))*100
+            l2 = rom_testing_utilities.GetRelativeL2Error(expected_output, obtained_output, nodal_area)
             self.assertLess(l2, self.relative_tolerance)
 
     def testConvDiffDynamicRom2D(self):
@@ -96,7 +96,7 @@ class TestThermalLSPGRom(KratosUnittest.TestCase):
             nodal_area = rom_testing_utilities.GetNodalAreaVector(self.simulation._GetSolver().GetComputingModelPart())
 
             for i in range (n_snapshots):
-                l2 = np.sqrt((sum(nodal_area*((1 - obtained_snapshot_matrix[:,i]/expected_output[:,i] )**2)))/(sum(nodal_area)))*100
+                l2 = rom_testing_utilities.GetRelativeL2Error(expected_output[:,i], obtained_snapshot_matrix[:,i], nodal_area)
                 self.assertLess(l2, self.relative_tolerance)
 
     def tearDown(self):
@@ -105,6 +105,10 @@ class TestThermalLSPGRom(KratosUnittest.TestCase):
             for file_name in os.listdir():
                 if file_name.endswith(".time"):
                     kratos_utilities.DeleteFileIfExisting(file_name)
+        workfolders = ["thermal_static_test_files/LSPGROM/"]
+        for workfolder in workfolders:
+            with KratosUnittest.WorkFolderScope(workfolder, __file__):
+                kratos_utilities.DeleteDirectoryIfExisting(Path('./rom_data/rom_database'))
 
 ##########################################################################################
 

@@ -35,19 +35,13 @@ file(GLOB_RECURSE KRATOS_MESHING_APPLICATION_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/custom_python/*.cpp
 )
 
-if(${KRATOS_BUILD_TESTING} MATCHES ON)
-    file(GLOB KRATOS_MESHING_APPLICATION_TESTING_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/cpp_tests/*.cpp)
-endif(${KRATOS_BUILD_TESTING} MATCHES ON)
-
 if(${INCLUDE_MMG} MATCHES ON)
     file( GLOB KRATOS_MESHING_APPLICATION_CORE ${KRATOS_MESHING_APPLICATION_CORE}
         ${CMAKE_CURRENT_SOURCE_DIR}/custom_utilities/mmg/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/custom_processes/mmg/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/custom_io/mmg/*.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/custom_modelers/mmg/*.cpp
     )
-    if(${KRATOS_BUILD_TESTING} MATCHES ON)
-        file(GLOB_RECURSE KRATOS_MESHING_APPLICATION_TESTING_SOURCES ${KRATOS_MESHING_APPLICATION_TESTING_SOURCES} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cpp_tests/mmg/*.cpp)
-    endif(${KRATOS_BUILD_TESTING} MATCHES ON)
 
     IF (MMG_ROOT)
         set(MMG_BUILDDIR ${MMG_ROOT})
@@ -88,6 +82,17 @@ if(${INCLUDE_MMG} MATCHES ON)
 
         INSTALL(FILES ${RESOLVED_FILES_LIBS} DESTINATION ${CMAKE_INSTALL_PREFIX}/libs  COMPONENT libraries)
     ENDFOREACH (FILE ${ALL_MMG_LIBRARIES})
+
+    # On Windows, MMG places its runtime DLLs in <MMG_ROOT>/bin while the
+    # import libraries used above are in <MMG_ROOT>/lib. Install both so the
+    # Python extension can resolve its MMG dependencies at load time.
+    if(WIN32)
+        file(TO_CMAKE_PATH "${MMG_BUILDDIR}/bin" MMG_RUNTIME_DIR)
+        file(GLOB MMG_RUNTIME_DLLS "${MMG_RUNTIME_DIR}/mmg*.dll")
+        if(MMG_RUNTIME_DLLS)
+            install(FILES ${MMG_RUNTIME_DLLS} DESTINATION ${CMAKE_INSTALL_PREFIX}/libs COMPONENT libraries)
+        endif()
+    endif()
 
     message(STATUS "Compilation with MMG: ${MMG_LIBRARIES} ${MMG_INCLUDE_DIRS}")
     message(STATUS "Compilation with MMG2D: ${MMG2D_LIBRARIES} ${MMG2D_INCLUDE_DIRS}")
@@ -179,7 +184,12 @@ if(${INCLUDE_PMMG} MATCHES ON)
     message("... and MMG3D = " ${MMG3D_LIBRARIES})
 endif(${INCLUDE_PMMG} MATCHES ON)
 
-add_library(KratosMeshingCore SHARED ${KRATOS_MESHING_APPLICATION_CORE} ${KRATOS_MESHING_APPLICATION_TESTING_SOURCES})
+if(${KRATOS_BUILD_TESTING} MATCHES ON)
+    file(GLOB_RECURSE KRATOS_MESHING_APPLICATION_TESTING_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/cpp_tests/*.cpp)
+    kratos_add_gtests(TARGET KratosMeshingCore SOURCES "${KRATOS_MESHING_APPLICATION_TESTING_SOURCES}" USE_CUSTOM_MAIN)
+endif(${KRATOS_BUILD_TESTING} MATCHES ON)
+
+add_library(KratosMeshingCore SHARED ${KRATOS_MESHING_APPLICATION_CORE})
 target_link_libraries(KratosMeshingCore PUBLIC KratosCore ${KRATOS_MESHING_APPLICATION_EXTRA_LIBS})
 
 set_target_properties(KratosMeshingCore PROPERTIES COMPILE_DEFINITIONS "MESHING_APPLICATION=EXPORT,API")

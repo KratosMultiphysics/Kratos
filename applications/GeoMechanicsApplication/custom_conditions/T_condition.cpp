@@ -13,9 +13,10 @@
 //
 
 #include "custom_conditions/T_condition.h"
-#include "custom_utilities/dof_utilities.h"
+#include "custom_utilities/dof_utilities.hpp"
 
-namespace Kratos {
+namespace Kratos
+{
 
 template <unsigned int TDim, unsigned int TNumNodes>
 GeoTCondition<TDim, TNumNodes>::GeoTCondition() : Condition()
@@ -29,15 +30,20 @@ GeoTCondition<TDim, TNumNodes>::GeoTCondition(IndexType NewId, GeometryType::Poi
 }
 
 template <unsigned int TDim, unsigned int TNumNodes>
-GeoTCondition<TDim, TNumNodes>::GeoTCondition(IndexType NewId,
-                                              GeometryType::Pointer pGeometry,
+GeoTCondition<TDim, TNumNodes>::GeoTCondition(IndexType               NewId,
+                                              GeometryType::Pointer   pGeometry,
                                               PropertiesType::Pointer pProperties)
     : Condition(NewId, pGeometry, pProperties)
 {
 }
 
 template <unsigned int TDim, unsigned int TNumNodes>
-GeoTCondition<TDim, TNumNodes>::~GeoTCondition() = default;
+Condition::Pointer GeoTCondition<TDim, TNumNodes>::Create(IndexType               NewId,
+                                                          NodesArrayType const&   rThisNodes,
+                                                          PropertiesType::Pointer pProperties) const
+{
+    return Kratos::make_intrusive<GeoTCondition>(NewId, GetGeometry().Create(rThisNodes), pProperties);
+}
 
 template <unsigned int TDim, unsigned int TNumNodes>
 void GeoTCondition<TDim, TNumNodes>::GetDofList(DofsVectorType& rConditionDofList, const ProcessInfo&) const
@@ -46,13 +52,13 @@ void GeoTCondition<TDim, TNumNodes>::GetDofList(DofsVectorType& rConditionDofLis
 }
 
 template <unsigned int TDim, unsigned int TNumNodes>
-void GeoTCondition<TDim, TNumNodes>::CalculateLocalSystem(MatrixType& rLeftHandSideMatrix,
-                                                          VectorType& rRightHandSideVector,
+void GeoTCondition<TDim, TNumNodes>::CalculateLocalSystem(Matrix&            rLeftHandSideMatrix,
+                                                          Vector&            rRightHandSideVector,
                                                           const ProcessInfo& rCurrentProcessInfo)
 {
     KRATOS_TRY
 
-    rLeftHandSideMatrix = ZeroMatrix(TNumNodes, TNumNodes);
+    rLeftHandSideMatrix  = ZeroMatrix(TNumNodes, TNumNodes);
     rRightHandSideVector = ZeroVector(TNumNodes);
 
     CalculateAll(rLeftHandSideMatrix, rRightHandSideVector, rCurrentProcessInfo);
@@ -67,16 +73,15 @@ void GeoTCondition<TDim, TNumNodes>::EquationIdVector(EquationIdVectorType& rRes
 }
 
 template <unsigned int TDim, unsigned int TNumNodes>
-void GeoTCondition<TDim, TNumNodes>::CalculateAll(MatrixType& rLeftHandSideMatrix,
-                                                  VectorType& rRightHandSideVector,
+void GeoTCondition<TDim, TNumNodes>::CalculateAll(Matrix&            rLeftHandSideMatrix,
+                                                  Vector&            rRightHandSideVector,
                                                   const ProcessInfo& rCurrentProcessInfo)
 {
     CalculateRHS(rRightHandSideVector, rCurrentProcessInfo);
 }
 
 template <unsigned int TDim, unsigned int TNumNodes>
-void GeoTCondition<TDim, TNumNodes>::CalculateRHS(VectorType& rRightHandSideVector,
-                                                  const ProcessInfo& rCurrentProcessInfo)
+void GeoTCondition<TDim, TNumNodes>::CalculateRHS(Vector& rRightHandSideVector, const ProcessInfo& rCurrentProcessInfo)
 {
     KRATOS_TRY
 
@@ -91,6 +96,24 @@ template <unsigned int TDim, unsigned int TNumNodes>
 Condition::DofsVectorType GeoTCondition<TDim, TNumNodes>::GetDofs() const
 {
     return Geo::DofUtilities::ExtractDofsFromNodes(this->GetGeometry(), TEMPERATURE);
+}
+
+template <unsigned int TDim, unsigned int TNumNodes>
+std::string GeoTCondition<TDim, TNumNodes>::Info() const
+{
+    return "GeoTCondition";
+}
+
+template <unsigned int TDim, unsigned int TNumNodes>
+void GeoTCondition<TDim, TNumNodes>::save(Serializer& rSerializer) const
+{
+    KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, Condition)
+}
+
+template <unsigned int TDim, unsigned int TNumNodes>
+void GeoTCondition<TDim, TNumNodes>::load(Serializer& rSerializer)
+{
+    KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, Condition)
 }
 
 template class GeoTCondition<2, 1>;

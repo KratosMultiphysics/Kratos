@@ -22,7 +22,7 @@
 #include "utilities/variable_utils.h"
 #include "utilities/constraint_utilities.h"
 #include "utilities/parallel_utilities.h"
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 #include "includes/variables.h"
 
 namespace Kratos {
@@ -505,9 +505,6 @@ private:
             // If we consider rotation dofs
             const bool has_dof_for_rot_z = (r_nodes.begin())->HasDofFor(ROTATION_Z);
 
-            // Auxiliary values
-            const array_1d<double,3> zero_array = ZeroVector(3);
-
             // Getting
             const auto it_node_begin = r_nodes.begin();
             const IndexType disppos = it_node_begin->GetDofPosition(DISPLACEMENT_X);
@@ -521,15 +518,15 @@ private:
 
                 if (rNode.GetDof(DISPLACEMENT_X, disppos).IsFixed()) {
                     double& r_reaction = rNode.FastGetSolutionStepValue(REACTION_X);
-                    r_reaction = force_residual[0];
+                    r_reaction = -force_residual[0];
                 }
                 if (rNode.GetDof(DISPLACEMENT_Y, disppos + 1).IsFixed()) {
                     double& r_reaction = rNode.FastGetSolutionStepValue(REACTION_Y);
-                    r_reaction = force_residual[1];
+                    r_reaction = -force_residual[1];
                 }
                 if (rNode.GetDof(DISPLACEMENT_Z, disppos + 2).IsFixed()) {
                     double& r_reaction = rNode.FastGetSolutionStepValue(REACTION_Z);
-                    r_reaction = force_residual[2];
+                    r_reaction = -force_residual[2];
                 }
             };
 
@@ -539,15 +536,15 @@ private:
                     const auto moment_residual = rNode.FastGetSolutionStepValue(MOMENT_RESIDUAL);
                     if (rNode.GetDof(ROTATION_X, rotppos).IsFixed()) {
                         double& r_reaction = rNode.FastGetSolutionStepValue(REACTION_MOMENT_X);
-                        r_reaction = moment_residual[0];
+                        r_reaction = -moment_residual[0];
                     }
                     if (rNode.GetDof(ROTATION_Y, rotppos + 1).IsFixed()) {
                         double& r_reaction = rNode.FastGetSolutionStepValue(REACTION_MOMENT_Y);
-                        r_reaction = moment_residual[1];
+                        r_reaction = -moment_residual[1];
                     }
                     if (rNode.GetDof(ROTATION_Z, rotppos + 2).IsFixed()) {
                         double& r_reaction = rNode.FastGetSolutionStepValue(REACTION_MOMENT_Z);
-                        r_reaction = moment_residual[2];
+                        r_reaction = -moment_residual[2];
                     }
                 };
             } else {

@@ -18,7 +18,7 @@
 #include "includes/define.h"
 #include "processes/process.h"
 #include "custom_python/add_custom_utilities_to_python.h"
-#include "spaces/ublas_space.h"
+#include "spaces/default_spaces.h"
 #include "custom_utilities/feti_dynamic_coupling_utilities.h"
 #include "custom_utilities/conversion_utilities.h"
 
@@ -26,8 +26,8 @@ namespace Kratos::Python {
 
     void  AddCustomUtilitiesToPython(pybind11::module& m)
     {
-        typedef UblasSpace<double, CompressedMatrix, boost::numeric::ublas::vector<double>> SparseSpaceType;
-        typedef UblasSpace<double, Matrix, Vector> LocalSpaceType;
+        typedef TDefaultSparseSpace<double> SparseSpaceType;
+        typedef TDefaultDenseSpace<double> LocalSpaceType;
 
         typedef FetiDynamicCouplingUtilities<SparseSpaceType, LocalSpaceType> FetiDynamicCouplingUtilitiesType;
         typedef FetiDynamicCouplingUtilitiesType::SolverIndex FetiSolverIndexType;
@@ -56,8 +56,14 @@ namespace Kratos::Python {
             ;
 
         pybind11::class_< ConversionUtilities>(m, "ConversionUtilities")
-            .def_static("ConvertElementalDataToNodalData",
-                &ConversionUtilities::ConvertElementalDataToNodalData)
+            .def_static("ConvertElementalDataToNodalDataTranspose", &ConversionUtilities::ConvertElementalDataToNodalDataTranspose<double>)
+            .def_static("ConvertElementalDataToNodalDataTranspose", &ConversionUtilities::ConvertElementalDataToNodalDataTranspose<array_1d<double, 3>>)
+            .def_static("ConvertElementalDataToNodalDataDirect", &ConversionUtilities::ConvertElementalDataToNodalDataDirect<double>)
+            .def_static("ConvertElementalDataToNodalDataDirect", &ConversionUtilities::ConvertElementalDataToNodalDataDirect<array_1d<double, 3>>)
+            .def_static("ConvertNodalDataToElementalDataDirect", &ConversionUtilities::ConvertNodalDataToElementalDataDirect<double>)
+            .def_static("ConvertNodalDataToElementalDataDirect", &ConversionUtilities::ConvertNodalDataToElementalDataDirect<array_1d<double, 3>>)
+            .def_static("ConvertNodalDataToElementalDataTranspose", &ConversionUtilities::ConvertNodalDataToElementalDataTranspose<double>)
+            .def_static("ConvertNodalDataToElementalDataTranspose", &ConversionUtilities::ConvertNodalDataToElementalDataTranspose<array_1d<double, 3>>)
             ;
 
     }

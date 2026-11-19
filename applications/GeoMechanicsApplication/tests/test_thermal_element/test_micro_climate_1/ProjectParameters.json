@@ -28,11 +28,9 @@
     "compute_reactions"                  : false,
     "move_mesh_flag"                     : false,
     "reform_dofs_at_each_step"           : false,
-    "nodal_smoothing"                    : false,
     "block_builder"                      : true,
     "solution_type"                      : "Transient_Heat_Transfer",
     "scheme_type"                        : "Backward_Euler",
-    "reset_displacements"                : true,
     "newmark_beta"                       : 0.25,
     "newmark_gamma"                      : 0.5,
     "newmark_theta"                      : 0.5,
@@ -58,7 +56,6 @@
     "min_alpha"                          : 0.1,
     "max_alpha"                          : 2.0,
     "line_search_tolerance"              : 0.5,
-    "rotation_dofs"                      : true,
     "linear_solver_settings" : {
       "solver_type"                      : "bicgstab",
       "tolerance"                        : 1.0e-6,
@@ -67,7 +64,6 @@
       "preconditioner_type"              : "ilu0"
     },
     "problem_domain_sub_model_part_list" : ["soil1"],
-    "processes_sub_model_part_list"      : ["start","observation_point","top_boundary","bot_boundary"],
     "body_domain_sub_model_part_list"    : ["soil1"]
   },
   "output_processes" : {
@@ -203,7 +199,6 @@
         "value"                          : 0.0,
         "table"                          : 5
       }
-    }],
-    "auxiliar_process_list" : []
+    }]
   }
 }

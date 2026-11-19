@@ -15,15 +15,12 @@
 #include <iomanip>
 
 // External includes
-#include "boost/smart_ptr.hpp"
-
 
 // Project includes
-#include "includes/define.h"
 #include "includes/element.h"
 #include "includes/serializer.h"
 #include "includes/condition.h"
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 #include "includes/variables.h"
 #include "includes/constitutive_law.h"
 #include "includes/condition.h"
@@ -125,7 +122,7 @@ protected:
        //The stabilization parameter and penalty parameter
         double          StabilizationFactor;
 
-        //Contact condition conectivities
+        //Contact condition connectivities
         std::vector<unsigned int> nodes;
         std::vector<unsigned int> order;
         std::vector<unsigned int> slaves;
@@ -296,7 +293,7 @@ public:
     void InitializeNonLinearIteration(const ProcessInfo& CurrentProcessInfo) override;
 
     /**
-     * Called at the end of eahc solution step
+     * Called at the end of each solution step
      */
     void FinalizeSolutionStep(const ProcessInfo& CurrentProcessInfo) override;
 

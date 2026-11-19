@@ -17,6 +17,7 @@
 #include "includes/element.h"
 
 // Application includes
+#include "custom_utilities/dam_initial_stress_utilities.hpp"
 #include "dam_application_variables.h"
 
 namespace Kratos
@@ -59,18 +60,6 @@ public:
     {
         KRATOS_TRY
 
-        //check for variables keys (verify that the variables are correctly initialized)
-        if(PRESSURE.Key() == 0)
-            KRATOS_THROW_ERROR( std::invalid_argument, "PRESSURE has Key zero! (check if the application is correctly registered", "" )
-        if(Dt_PRESSURE.Key() == 0)
-            KRATOS_THROW_ERROR( std::invalid_argument, "Dt_PRESSURE has Key zero! (check if the application is correctly registered", "" )
-        if(Dt2_PRESSURE.Key() == 0)
-            KRATOS_THROW_ERROR( std::invalid_argument, "Dt2_PRESSURE has Key zero! (check if the application is correctly registered", "" )
-        if ( VELOCITY_PRESSURE_COEFFICIENT.Key() == 0 )
-            KRATOS_THROW_ERROR( std::invalid_argument, "VELOCITY_PRESSURE_COEFFICIENT has Key zero! (check if the application is correctly registered", "" )
-        if ( ACCELERATION_PRESSURE_COEFFICIENT.Key() == 0 )
-            KRATOS_THROW_ERROR( std::invalid_argument, "ACCELERATION_PRESSURE_COEFFICIENT has Key zero! (check if the application is correctly registered", "" )
-
         //check that variables are correctly allocated
         for(ModelPart::NodesContainerType::iterator it=r_model_part.NodesBegin(); it!=r_model_part.NodesEnd(); it++)
         {
@@ -107,6 +96,9 @@ public:
         mDeltaTime = r_model_part.GetProcessInfo()[DELTA_TIME];
         r_model_part.GetProcessInfo()[VELOCITY_PRESSURE_COEFFICIENT] = mGamma/(mBeta*mDeltaTime);
         r_model_part.GetProcessInfo()[ACCELERATION_PRESSURE_COEFFICIENT] = 1.0/(mBeta*mDeltaTime*mDeltaTime);
+
+        // Initialize INITIAL_STRESS_TENSOR
+        DamInitialStressUtilities::EnsureInitialStressTensorStorage(r_model_part);
 
         BaseType::mSchemeIsInitialized = true;
 

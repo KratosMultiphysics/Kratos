@@ -20,8 +20,7 @@
 #include "containers/model.h"
 #include "containers/global_pointers_vector.h"
 #include "includes/checks.h"
-#include "includes/model_part.h"
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 #include "includes/cfd_variables.h"
 
 // Application includes
@@ -238,16 +237,16 @@ void CheckElementsAndConditions(
 }
 
 // template instantiations
-template void TestEquationIdVector<ModelPart::ElementsContainerType>(
+template KRATOS_API(RANS_APPLICATION) void TestEquationIdVector<ModelPart::ElementsContainerType>(
     ModelPart&);
-template void TestEquationIdVector<ModelPart::ConditionsContainerType>(
+template KRATOS_API(RANS_APPLICATION) void TestEquationIdVector<ModelPart::ConditionsContainerType>(
     ModelPart&);
 
-template void TestGetDofList<ModelPart::ElementsContainerType>(
+template KRATOS_API(RANS_APPLICATION) void TestGetDofList<ModelPart::ElementsContainerType>(
     ModelPart&,
     const Variable<double>&);
 
-template void TestGetDofList<ModelPart::ConditionsContainerType>(
+template KRATOS_API(RANS_APPLICATION) void TestGetDofList<ModelPart::ConditionsContainerType>(
     ModelPart&,
     const Variable<double>&);
 

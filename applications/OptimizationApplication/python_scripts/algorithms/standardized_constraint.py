@@ -1,17 +1,18 @@
 import KratosMultiphysics as Kratos
-import KratosMultiphysics.OptimizationApplication as KratosOA
 from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem import OptimizationProblem
 from KratosMultiphysics.OptimizationApplication.responses.response_routine import ResponseRoutine
 from KratosMultiphysics.OptimizationApplication.controls.master_control import MasterControl
 from KratosMultiphysics.OptimizationApplication.utilities.component_data_view import ComponentDataView
 from KratosMultiphysics.OptimizationApplication.utilities.logger_utilities import DictLogger
 from KratosMultiphysics.OptimizationApplication.utilities.logger_utilities import TimeLogger
+from KratosMultiphysics.OptimizationApplication.utilities.response_utilities import EvaluateResponseExpression
+from KratosMultiphysics.kratos_utilities import IssueDeprecationWarning
 
 class StandardizedConstraint(ResponseRoutine):
     """Standardized constraint response function
 
-    This class creates instances to standardize any response function for the specified type of the contraint.
-    Supported contraint types:
+    This class creates instances to standardize any response function for the specified type of the constraint.
+    Supported constraint types:
         "=",
         "<",
         "<=,
@@ -22,8 +23,14 @@ class StandardizedConstraint(ResponseRoutine):
 
     """
     def __init__(self, parameters: Kratos.Parameters, master_control: MasterControl, optimization_problem: OptimizationProblem, required_buffer_size: int = 2):
+        # backward compatibility
+        if parameters.Has("response_name"):
+            IssueDeprecationWarning(self.__class__.__name__, "\"response_name\" is deprecated. Please use \"response_expression\".")
+            parameters.AddString("response_expression", parameters["response_name"].GetString())
+            parameters.RemoveValue("response_name")
+
         default_parameters = Kratos.Parameters("""{
-            "response_name"       : "",
+            "response_expression" : "",
             "type"                : "",
             "scaling"             : 1.0,
             "violation_scaling"   : 1.0,
@@ -35,7 +42,7 @@ class StandardizedConstraint(ResponseRoutine):
 
         parameters.ValidateAndAssignDefaults(default_parameters)
 
-        response = optimization_problem.GetResponse(parameters["response_name"].GetString())
+        response = EvaluateResponseExpression(parameters["response_expression"].GetString(), optimization_problem)
 
         super().__init__(master_control, response)
 
@@ -84,7 +91,7 @@ class StandardizedConstraint(ResponseRoutine):
             else:
                 raise RuntimeError(f"Response value for {self.GetResponseName()} is not calculated yet.")
 
-    def CalculateStandardizedValue(self, control_field: KratosOA.CollectiveExpression, save_value: bool = True) -> float:
+    def CalculateStandardizedValue(self, control_field: Kratos.TensorAdaptors.DoubleCombinedTensorAdaptor, save_value: bool = True) -> float:
         with TimeLogger(f"StandardizedConstraint::Calculate {self.GetResponseName()} value", None, "Finished"):
             response_value = self.CalculateValue(control_field)
             standardized_response_value = response_value * self.__scaling
@@ -96,35 +103,41 @@ class StandardizedConstraint(ResponseRoutine):
 
             if save_value:
                 if self.__buffered_data.HasValue("value"): del self.__buffered_data["value"]
+                if self.__buffered_data.HasValue("std_value"): del self.__buffered_data["std_value"]
                 self.__buffered_data["value"] = response_value
+                self.__buffered_data["std_value"] = standardized_response_value
 
             DictLogger("Constraint info",self.GetInfo())
 
         return standardized_response_value
 
-    def CalculateStandardizedGradient(self, save_field: bool = True) -> KratosOA.CollectiveExpression:
+    def IsActive(self):
+        return self.GetStandardizedValue() > 0.0
+
+    def CalculateStandardizedGradient(self, save_field: bool = True) -> Kratos.TensorAdaptors.DoubleCombinedTensorAdaptor:
 
         with TimeLogger(f"StandardizedConstraint::Calculate {self.GetResponseName()} gradients", None, "Finished"):
-            gradient_collective_expression = self.CalculateGradient()
+            gradient_cta = self.CalculateGradient()
             if save_field:
                 # save the physical gradients for post processing in unbuffered data container.
                 for physical_var, physical_gradient in self.GetRequiredPhysicalGradients().items():
                     variable_name = f"d{self.GetResponseName()}_d{physical_var.Name()}"
-                    for physical_gradient_expression in physical_gradient.GetContainerExpressions():
-                        if self.__unbuffered_data.HasValue(variable_name): del self.__unbuffered_data[variable_name]
-                        # cloning is a cheap operation, it only moves underlying pointers
-                        # does not create additional memory.
-                        self.__unbuffered_data[variable_name] = physical_gradient_expression.Clone()
+                    if self.__unbuffered_data.HasValue(variable_name): del self.__unbuffered_data[variable_name]
+                    # cloning is a cheap operation, it only moves underlying pointers
+                    # does not create additional memory.
+                    self.__unbuffered_data[variable_name] = Kratos.TensorAdaptors.DoubleCombinedTensorAdaptor(physical_gradient)
 
                 # save the filtered gradients for post processing in unbuffered data container.
-                for gradient_container_expression, control in zip(gradient_collective_expression.GetContainerExpressions(), self.GetMasterControl().GetListOfControls()):
+                for gradient_ta, control in zip(gradient_cta.GetTensorAdaptors(), self.GetMasterControl().GetListOfControls()):
                     variable_name = f"d{self.GetResponseName()}_d{control.GetName()}"
                     if self.__unbuffered_data.HasValue(variable_name): del self.__unbuffered_data[variable_name]
                     # cloning is a cheap operation, it only moves underlying pointers
                     # does not create additional memory.
-                    self.__unbuffered_data[variable_name] = gradient_container_expression.Clone()
+                    self.__unbuffered_data[variable_name] = Kratos.TensorAdaptors.DoubleTensorAdaptor(gradient_ta)
 
-        return gradient_collective_expression * self.__scaling
+        gradient_cta.data[:] *= self.__scaling
+        Kratos.TensorAdaptors.DoubleCombinedTensorAdaptor(gradient_cta, perform_store_data_recursively=False, copy=False).StoreData()
+        return gradient_cta
 
     def GetValue(self, step_index: int = 0) -> float:
         return self.__buffered_data.GetValue("value", step_index)

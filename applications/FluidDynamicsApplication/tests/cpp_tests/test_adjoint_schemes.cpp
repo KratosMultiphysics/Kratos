@@ -23,8 +23,7 @@
 #include "includes/define.h"
 #include "includes/model_part.h"
 #include "solving_strategies/schemes/scheme.h"
-#include "spaces/ublas_space.h"
-#include "testing/testing.h"
+#include "spaces/default_spaces.h"
 #include "utilities/normal_calculation_utils.h"
 #include "utilities/variable_utils.h"
 
@@ -37,6 +36,7 @@
 #include "custom_strategies/schemes/simple_steady_sensitivity_builder_scheme.h"
 #include "custom_strategies/schemes/velocity_bossak_sensitivity_builder_scheme.h"
 #include "fluid_dynamics_application_variables.h"
+#include "tests/cpp_tests/fluid_dynamics_fast_suite.h"
 
 namespace Kratos
 {
@@ -46,7 +46,7 @@ namespace Testing
 void SetModelPartOldValues(
     ModelPart& rModelPart)
 {
-    // this correspods to t = t - 1 time step in forward time
+    // this corresponds to t = t - 1 time step in forward time
     const double p_1 = 2.3;
     const double p_2 = 3.5;
     const double p_3 = 6.2;
@@ -72,7 +72,7 @@ void SetModelPartOldValues(
 void SetModelPartCurrentValues(
     ModelPart& rModelPart)
 {
-    // this correspods to t = t time step in forward time
+    // this corresponds to t = t time step in forward time
     // this is where we calculate testing derivatives
     const double p_1 = 1.5;
     const double p_2 = 2.7;
@@ -99,9 +99,9 @@ void SetModelPartCurrentValues(
 void SetModelPartNextalues(
     ModelPart& rModelPart)
 {
-    // this correspods to t = t + 1 time step in forward time
+    // this corresponds to t = t + 1 time step in forward time
     // this is required for adjoints since adjoints are calculated backwards in time,
-    // hence these values are loaded to fille the buffer of adjoint model part
+    // hence these values are loaded to fill the buffer of adjoint model part
     const double p_1 = 7.5;
     const double p_2 = 9.7;
     const double p_3 = 2.9;
@@ -339,9 +339,8 @@ void EvaluateSystemContributions(
 Vector EvaluateSteadyResidual(
     ModelPart& rModelPart)
 {
-    using SparseSpaceType =
-        UblasSpace<double, CompressedMatrix, boost::numeric::ublas::vector<double>>;
-    using LocalSpaceType = UblasSpace<double, Matrix, Vector>;
+    using SparseSpaceType = TDefaultSparseSpace<double>;
+    using LocalSpaceType = TDefaultDenseSpace<double>;
 
     ResidualBasedSimpleSteadyScheme<SparseSpaceType, LocalSpaceType> primal_scheme(
         1.0, 1.0, 2);
@@ -356,9 +355,8 @@ Vector EvaluateSteadyResidual(
 Vector EvaluateBossakResidual(
     ModelPart& rModelPart)
 {
-    using SparseSpaceType =
-        UblasSpace<double, CompressedMatrix, boost::numeric::ublas::vector<double>>;
-    using LocalSpaceType = UblasSpace<double, Matrix, Vector>;
+    using SparseSpaceType = TDefaultSparseSpace<double>;
+    using LocalSpaceType = TDefaultDenseSpace<double>;
 
     ResidualBasedPredictorCorrectorVelocityBossakSchemeTurbulent<SparseSpaceType, LocalSpaceType> primal_scheme(
         -0.3, 0.0, 2);
@@ -426,14 +424,14 @@ void ResizeOutput(
     Matrix& rOutput,
     const unsigned int Size)
 {
-    rOutput.resize(Size, 9);
+    rOutput.resize(Size, 9, false);
 }
 
 void ResizeOutput(
     Vector& rOutput,
     const unsigned int Size)
 {
-    rOutput.resize(Size);
+    rOutput.resize(Size, false);
 }
 
 template<class TOutputType, class TResponseFunctor>
@@ -522,9 +520,8 @@ KRATOS_TEST_CASE_IN_SUITE(SimpleSteadySensitivityBuilderScheme, FluidDynamicsApp
 
 KRATOS_TEST_CASE_IN_SUITE(SimpleSteadyAdjointScheme, FluidDynamicsApplicationFastSuite)
 {
-    using SparseSpaceType =
-        UblasSpace<double, CompressedMatrix, boost::numeric::ublas::vector<double>>;
-    using LocalSpaceType = UblasSpace<double, Matrix, Vector>;
+    using SparseSpaceType = TDefaultSparseSpace<double>;
+    using LocalSpaceType = TDefaultDenseSpace<double>;
 
     Model model;
 
@@ -607,9 +604,8 @@ KRATOS_TEST_CASE_IN_SUITE(VelocityBossakSensitivityBuilderScheme, FluidDynamicsA
 
 KRATOS_TEST_CASE_IN_SUITE(VelocityBossakAdjointSchemeLHS, FluidDynamicsApplicationFastSuite)
 {
-    using SparseSpaceType =
-        UblasSpace<double, CompressedMatrix, boost::numeric::ublas::vector<double>>;
-    using LocalSpaceType = UblasSpace<double, Matrix, Vector>;
+    using SparseSpaceType = TDefaultSparseSpace<double>;
+    using LocalSpaceType = TDefaultDenseSpace<double>;
 
     Model model;
 
@@ -674,9 +670,8 @@ KRATOS_TEST_CASE_IN_SUITE(VelocityBossakAdjointSchemeLHS, FluidDynamicsApplicati
 
 KRATOS_TEST_CASE_IN_SUITE(VelocityBossakAdjointSchemeRHS, FluidDynamicsApplicationFastSuite)
 {
-    using SparseSpaceType =
-        UblasSpace<double, CompressedMatrix, boost::numeric::ublas::vector<double>>;
-    using LocalSpaceType = UblasSpace<double, Matrix, Vector>;
+    using SparseSpaceType = TDefaultSparseSpace<double>;
+    using LocalSpaceType = TDefaultDenseSpace<double>;
 
     Model model;
 

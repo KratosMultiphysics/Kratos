@@ -14,12 +14,13 @@
 
 #include "custom_utilities/input_utility.h"
 
-namespace Kratos {
+namespace Kratos
+{
 
 class StubInputUtility : public InputUtility
 {
 public:
-    explicit StubInputUtility(const std::string& rParameterJsonString);
+    explicit StubInputUtility(std::string ParameterJsonString);
 
     [[nodiscard]] Parameters ProjectParametersFromFile(const std::filesystem::path& rProjectFilePath) const override;
     void ReadModelFromFile(const std::filesystem::path& rModelPartFilePath, ModelPart& rModelPart) const override;
@@ -29,9 +30,9 @@ public:
     int NumberOfMaterialCalls() const;
 
 private:
-    mutable int mNumberOfReadCalls = 0;
+    mutable int mNumberOfReadCalls     = 0;
     mutable int mNumberOfMaterialCalls = 0;
     std::string mParameterJsonString;
 };
 
-} // Kratos
+} // namespace Kratos

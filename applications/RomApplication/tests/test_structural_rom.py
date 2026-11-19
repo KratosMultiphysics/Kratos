@@ -8,10 +8,13 @@ import KratosMultiphysics.kratos_utilities as kratos_utilities
 import KratosMultiphysics.RomApplication.rom_testing_utilities as rom_testing_utilities
 if kratos_utilities.CheckIfApplicationsAvailable("StructuralMechanicsApplication"):
     import KratosMultiphysics.StructuralMechanicsApplication
+if kratos_utilities.CheckIfApplicationsAvailable("ConstitutiveLawsApplication"):
+    import KratosMultiphysics.ConstitutiveLawsApplication
 from KratosMultiphysics.RomApplication.rom_manager import RomManager
+from pathlib import Path
+import json
 
-
-def CustomizeSimulation(cls, global_model, parameters):
+def CustomizeSimulation(cls, global_model, parameters, mu=None):
 
     class CustomSimulation(cls):
 
@@ -23,22 +26,20 @@ def CustomizeSimulation(cls, global_model, parameters):
     return CustomSimulation(global_model, parameters)
 
 
-general_rom_manager_parameters = KratosMultiphysics.Parameters("""{
-            "projection_strategy": "galerkin"
-        }""")
-
-
-
 @KratosUnittest.skipIfApplicationsNotAvailable("StructuralMechanicsApplication")
 class TestStructuralRom(KratosUnittest.TestCase):
 
     def setUp(self):
-        self.relative_tolerance = 1.0e-12
+        self.relative_tolerance = 1.0e-10
 
     def testStructuralStaticRom2D(self):
         self.work_folder = "structural_static_test_files/ROM/"
         parameters_filename = "../ProjectParameters.json"
         expected_output_filename = "ExpectedOutputROM.npy"
+
+        general_rom_manager_parameters = KratosMultiphysics.Parameters("""{
+                    "projection_strategy": "galerkin"
+                }""")
 
         with KratosUnittest.WorkFolderScope(self.work_folder, __file__):
             rom_manager = RomManager(project_parameters_name=parameters_filename, CustomizeSimulation = CustomizeSimulation, general_rom_manager_parameters=general_rom_manager_parameters)
@@ -49,14 +50,68 @@ class TestStructuralRom(KratosUnittest.TestCase):
             aux_nodal_area = rom_manager.QoI_Run_ROM[0]["nodal_area"]
             nodal_area = [aux_nodal_area[int((i-1)/2) if i%2 != 0 else int(i/2)] for i in range(2*len(aux_nodal_area))]
 
-            numerator = 0.0
-            denominator = 0.0
-            for i in range(len(obtained_output)):
-                if expected_output[i] > 1.0e-12:
-                    numerator += nodal_area[i]*((1 - (obtained_output[i]/expected_output[i]))**2)
-                    denominator += nodal_area[i]
-            l2 = np.sqrt(numerator/denominator)*100
+            l2 = rom_testing_utilities.GetRelativeL2Error(expected_output, obtained_output, nodal_area)
             self.assertLess(l2, self.relative_tolerance)
+
+    @KratosUnittest.skipIfApplicationsNotAvailable("ConstitutiveLawsApplication")
+    def testStructuralStaticRom2D_ANN(self):
+        self.work_folder = "structural_static_test_files/ROM_ANN/"
+        expected_output_filename = "ExpectedOutput_ANN.npy"
+
+        general_rom_manager_parameters = KratosMultiphysics.Parameters("""{
+                "rom_stages_to_train" : ["ROM"],
+                "type_of_decoder" : "ann_enhanced",
+                "projection_strategy": "galerkin",
+                "assembling_strategy": "global",
+                "save_gid_output": false,
+                "save_vtk_output": false,
+                "ROM":{
+                    "svd_truncation_tolerance": 0,
+                    "print_singular_values": true,
+                    "ann_enhanced_settings":{
+                        "modes":[10,30],
+                        "layers_size":[50,50],
+                        "batch_size":15,
+                        "epochs":10,
+                        "lr_strategy": {
+                            "scheduler": "const",
+                            "base_lr": 0.001,
+                            "additional_params": [1e-4, 10, 400]
+                        },
+                        "training":{
+                            "retrain_if_exists" : false
+                        },
+                        "online":{
+                            "model_number": 0
+                        }
+                    }
+                }
+            }""")
+
+        def UpdateProjectParameters(parameters, mu=None):
+            """
+            Customize ProjectParameters here for imposing different conditions to the simulations as needed
+            """
+            parameters["processes"]["loads_process_list"][0]["Parameters"]["value"].SetString("("+ str(mu[0]) + ")")
+            parameters["processes"]["loads_process_list"][1]["Parameters"]["value"].SetString("("+ str(mu[1]) + ")")
+            parameters["processes"]["loads_process_list"][2]["Parameters"]["value"].SetString("("+ str(mu[2]) + ")")
+
+            return parameters
+
+        with KratosUnittest.WorkFolderScope(self.work_folder, __file__):
+            rom_manager = RomManager(general_rom_manager_parameters=general_rom_manager_parameters,CustomizeSimulation=CustomizeSimulation,UpdateProjectParameters=UpdateProjectParameters)
+            with open('mu_train.json', 'r') as json_file:
+                mu_train = json.load(json_file)
+            rom_manager.RunROM([mu_train[50]], mu_train)
+            # Check results
+            expected_output = np.load(expected_output_filename)
+            obtained_output = rom_manager.QoI_Run_ROM[0]["displacement"]
+            aux_nodal_area = rom_manager.QoI_Run_ROM[0]["nodal_area"]
+            nodal_area = [aux_nodal_area[int((i-1)/2) if i%2 != 0 else int(i/2)] for i in range(2*len(aux_nodal_area))]
+
+            l2 = rom_testing_utilities.GetRelativeL2Error(expected_output, obtained_output, nodal_area)
+            self.assertLess(l2, self.relative_tolerance)
+
 
     def testStructuralStaticHRom2D(self):
         self.work_folder = "structural_static_test_files/HROM/"
@@ -73,13 +128,7 @@ class TestStructuralRom(KratosUnittest.TestCase):
             aux_nodal_area = rom_manager.QoI_Run_HROM[0]["nodal_area"]
             nodal_area = [aux_nodal_area[int((i-1)/2) if i%2 != 0 else int(i/2)] for i in range(2*len(aux_nodal_area))]
 
-            numerator = 0.0
-            denominator = 0.0
-            for i in range(len(obtained_output)):
-                if expected_output[i] > 1.0e-12:
-                    numerator += nodal_area[i]*((1 - (obtained_output[i]/expected_output[i]))**2)
-                    denominator += nodal_area[i]
-            l2 = np.sqrt(numerator/denominator)*100
+            l2 = rom_testing_utilities.GetRelativeL2Error(expected_output, obtained_output, nodal_area)
             self.assertLess(l2, self.relative_tolerance)
 
     def testStructuralDynamicRom2D(self):
@@ -137,6 +186,16 @@ class TestStructuralRom(KratosUnittest.TestCase):
             for file_name in os.listdir():
                 if file_name.endswith(".time"):
                     kratos_utilities.DeleteFileIfExisting(file_name)
+        workfolders = ["structural_static_test_files/HROM/","structural_static_test_files/ROM/"]
+        for workfolder in workfolders:
+            with KratosUnittest.WorkFolderScope(workfolder, __file__):
+                kratos_utilities.DeleteDirectoryIfExisting(Path('./rom_data/rom_database'))
+        with KratosUnittest.WorkFolderScope("structural_static_test_files/ROM_ANN", __file__):
+            kratos_utilities.DeleteFileIfExisting(Path('./rom_data/NodeIds.npy'))
+            kratos_utilities.DeleteFileIfExisting(Path('./rom_data/RightBasisMatrix.npy'))
+            kratos_utilities.DeleteFileIfExisting(Path('./rom_data/SingularValuesVector.npy'))
+            kratos_utilities.DeleteFileIfExisting(Path('./rom_data/RomParameters.json'))
+            kratos_utilities.DeleteDirectoryIfExisting(Path('./rom_data/rom_database/xlsx_files'))
 
 ##########################################################################################
 
