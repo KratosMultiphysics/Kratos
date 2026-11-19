@@ -47,11 +47,11 @@ target_link_libraries(KratosOptimizationApplication PRIVATE KratosOptimizationCo
 set_target_properties(KratosOptimizationApplication PROPERTIES PREFIX "")
 
 # Compiling the fcpw library
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/custom_external_libraries/fcpw)
-target_link_libraries(KratosOptimizationCore fcpw)
-target_include_directories(KratosOptimizationCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/custom_external_libraries/fcpw/include)
-target_include_directories(KratosOptimizationCore PRIVATE ${FCPW_EIGEN_INCLUDES})
-target_include_directories(KratosOptimizationCore PRIVATE ${FCPW_ENOKI_INCLUDES})
+# add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/custom_external_libraries/fcpw)
+# target_link_libraries(KratosOptimizationCore fcpw)
+# target_include_directories(KratosOptimizationCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/custom_external_libraries/fcpw/include)
+# target_include_directories(KratosOptimizationCore PRIVATE ${FCPW_EIGEN_INCLUDES})
+# target_include_directories(KratosOptimizationCore PRIVATE ${FCPW_ENOKI_INCLUDES})
 
 # Set batch size in the unity build
 IF(CMAKE_UNITY_BUILD MATCHES ON)
