@@ -53,7 +53,8 @@ class MasterControl:
                     physical_variable_containers_dict[physical_variable] = []
 
                 # check whether the container for that physical variable is already there.
-                control_ta = control.GetEmptyField()
+                # control_ta = control.GetEmptyField()
+                control_ta = control.GetEmptyPhysicalField()
                 if control_ta.GetContainer() not in physical_variable_containers_dict[physical_variable]:
                     physical_variable_containers_dict[physical_variable].append(control_ta.GetContainer())
 
@@ -133,7 +134,8 @@ class MasterControl:
             control_physical_sensitivities_tensor_adaptor_map: 'dict[SupportedSensitivityFieldVariableTypes, Kratos.TensorAdaptors.DoubleTensorAdaptor]' = {}
             for physical_control_variable in control.GetPhysicalKratosVariables():
                 # first assume the gradients for this physical_control_variable is zero, hence get the zero valued tensor adaptor.
-                control_ta = control.GetEmptyField()
+                # control_ta = control.GetEmptyField()
+                control_ta = control.GetEmptyPhysicalField()
 
                 # get the required physical variables from control.
                 if physical_control_variable in physical_space_gradient_variable_and_combined_tensor_adaptor_map.keys():

@@ -75,6 +75,21 @@ class Control(ABC):
         """
         pass
 
+    def GetEmptyPhysicalField(self) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
+        """Returns a new empty data field holder in the physical space of this control.
+
+        The physical space is the space in which the responses compute their gradients (e.g. the nodes of the FE mesh
+        for the SHAPE variable). In most controls the control space and the physical space live on the same container,
+        which is why the default implementation returns @ref GetEmptyField. Controls whose design variables are not
+        defined on the physical container (e.g. the control polygon of a subdivision surface, whose control points are
+        not FE nodes) override this method, so that the responses compute their gradients on the physical container
+        while the optimization algorithm works on the control container.
+
+        Returns:
+            Kratos.TensorAdaptors.DoubleTensorAdaptor: Empty @ref Kratos.TensorAdaptor on the physical container.
+        """
+        return self.GetEmptyField()
+
     @abstractmethod
     def GetControlField(self) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
         """Returns the current control field of the control.

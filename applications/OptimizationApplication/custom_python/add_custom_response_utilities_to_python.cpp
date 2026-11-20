@@ -56,10 +56,10 @@ void  AddCustomResponseUtilitiesToPython(pybind11::module& m)
     //     .def("CalculateGradient", &FaceAngleResponseUtils::CalculateGradient)
     //     ;
     // TODO: make face_angle member functions static:
-    m.def_submodule("FaceAngleResponseUtils")
-        .def("CalculateValue", &FaceAngleResponseUtils::CalculateValue, py::arg("model_part_to_compute_response"), py::arg("consider_only_initially_feasible"), py::arg("main_direction"), py::arg("sin_min_angle"))
-        .def("CalculateGradient", &FaceAngleResponseUtils::CalculateGradient, py::arg("list_of_gradient_variables"), py::arg("list_of_gradient_required_model_parts"), py::arg("list_of_gradient_computed_model_parts"), py::arg("list_of_container_expressions"), py::arg("consider_only_initially_feasible"),  py::arg("main_direction"),  py::arg("sin_min_angle"),  py::arg("perturbation_size"))
-        ;
+    // m.def_submodule("FaceAngleResponseUtils")
+    //     .def("CalculateValue", &FaceAngleResponseUtils::CalculateValue, py::arg("model_part_to_compute_response"), py::arg("consider_only_initially_feasible"), py::arg("main_direction"), py::arg("sin_min_angle"))
+    //     .def("CalculateGradient", &FaceAngleResponseUtils::CalculateGradient, py::arg("list_of_gradient_variables"), py::arg("list_of_gradient_required_model_parts"), py::arg("list_of_gradient_computed_model_parts"), py::arg("list_of_container_expressions"), py::arg("consider_only_initially_feasible"),  py::arg("main_direction"),  py::arg("sin_min_angle"),  py::arg("perturbation_size"))
+    //     ;
 
 }
 

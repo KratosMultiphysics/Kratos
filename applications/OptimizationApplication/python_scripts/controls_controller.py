@@ -12,7 +12,8 @@
 import KratosMultiphysics as KM 
 import KratosMultiphysics.OptimizationApplication.controls.shape.explicit_vertex_morphing as evm
 import KratosMultiphysics.OptimizationApplication.controls.shape.implicit_vertex_morphing as ivm
-import KratosMultiphysics.OptimizationApplication.controls.shape.subdivision_surface_control as sds
+# import KratosMultiphysics.OptimizationApplication.controls.shape.subdivision_surface_control as sds
+import KratosMultiphysics.OptimizationApplication.controls.shape.subdivision_shape_control as sds
 import KratosMultiphysics.OptimizationApplication.controls.thickness.helmholtz_thickness as hlt
 import KratosMultiphysics.OptimizationApplication.controls.material.helmholtz_material as hlm
 import KratosMultiphysics.OptimizationApplication.controls.material.helmholtz_partition as hlp
@@ -53,7 +54,7 @@ class ControlsController:
             self.controls_settings[itr]["settings"].ValidateAndAssignDefaults(default_settings["settings"])  
 
 
-        self.supported_control_types_techniques = {"shape":["explicit_vertex_morphing","implicit_vertex_morphing","subdivision_surface_control"],"material":["helmholtz_material","helmholtz_partition"],"thickness":["helmholtz_thickness"]}
+        self.supported_control_types_techniques = {"shape":["explicit_vertex_morphing","implicit_vertex_morphing","subdivision_shape_control"],"material":["helmholtz_material","helmholtz_partition"],"thickness":["helmholtz_thickness"]}
         # sanity checks
         self.controls_types_vars_dict = {"shape":[],"material":[],"thickness":[]}
         self.controls = {}
@@ -96,8 +97,8 @@ class ControlsController:
                     control = evm.ExplicitVertexMorphing(control_name,model,control_settings["settings"])   
                 elif control_technique == "implicit_vertex_morphing":
                     control = ivm.ImplicitVertexMorphing(control_name,model,control_settings["settings"])  
-                elif control_technique == "subdivision_surface_control":
-                    control = sds.SubdivisionSurfaceControl(control_name,model,control_settings["settings"])
+                elif control_technique == "subdivision_shape_control":
+                    control = sds.SubdivisionShapeControl(control_name,model,control_settings["settings"])
             elif control_type == "thickness":
                 if control_technique == "helmholtz_thickness":
                     control = hlt.HelmholtzThickness(control_name,model,control_settings["settings"])    

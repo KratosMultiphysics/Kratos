@@ -1,0 +1,157 @@
+{
+    "problem_data": {
+        "parallel_type": "OpenMP",
+        "echo_level": 0
+    },
+    "model_parts": [
+        {
+            "settings": {
+                "model_part_name": "sds_beam_cage",
+                "domain_size": 3,
+                "input_filename": "beam_cage"
+            }
+        },
+        {
+            "settings": {
+                "model_part_name": "beam_fem_model",
+                "domain_size": 3,
+                "input_filename": "beam_model_smp"
+            }
+        }
+    ],
+    "analyses": [
+        {
+            "name": "Structure_static",
+            "type": "kratos_analysis_execution_policy",
+            "settings": {
+                "model_part_names": [
+                    "beam_fem_model"
+                ],
+                "analysis_module": "KratosMultiphysics.StructuralMechanicsApplication",
+                "analysis_type": "StructuralMechanicsAnalysis",
+                "analysis_settings": {
+                    "@include_json": "primal_parameters.json"
+                },
+                "analysis_output_settings": {
+                    "nodal_solution_step_data_variables": [],
+                    "nodal_data_value_variables": [],
+                    "element_data_value_variables": [],
+                    "condition_data_value_variables": []
+                }
+            }
+        }
+    ],
+    "responses": [
+        {
+            "name": "strain_energy",
+            "type": "linear_strain_energy_response_function",
+            "settings": {
+                "evaluated_model_part_names": [
+                    "beam_fem_model"
+                ],
+                "primal_analysis_name": "Structure_static",
+                "perturbation_size": 1e-6
+            }
+        }
+    ],
+    "controls": [
+        {
+            "name": "sds_shape_control",
+            "type": "shape.subdivision_shape_control",
+            "settings": {
+                "controlled_model_part_names": [
+                    "beam_fem_model"
+                ],
+                "control_polygon_model_part_name": "sds_beam_cage",
+                "subdivision_settings": {
+                    "boundary_interpolation": "edge_and_corner",
+                    "isolation_level"       : 3
+                },
+                "anchoring_settings": {
+                    "number_of_candidate_faces": 4,
+                    "samples_per_face"         : 4,
+                    "max_anchor_distance"      : -1.0
+                },
+                "sensitivity_weighting": {
+                    "fe_area_weighting": false,
+                    "cp_weighting"     : true,
+                    "cp_weighting_type": "lumped",
+                    "cp_weight_floor"  : 1e-8
+                },
+                "fixed_nodes_settings": {
+                    "model_part_names": [],
+                    "fixed_directions": [true, true, true]
+                },
+                "fixed_control_point_model_part_names": [],
+                "output_all_fields"                  : false
+            }
+        }
+    ],
+    "algorithm_settings": {
+        "type": "algorithm_steepest_descent",
+        "settings": {
+            "echo_level": 0,
+            "line_search": {
+                "type": "const_step",
+                "init_step": 0.1,
+                "gradient_scaling": "inf_norm"
+            },
+            "conv_settings": {
+                "max_iter": 50
+            }
+        },
+        "controls": [
+            "sds_shape_control"
+        ],
+        "objective": {
+            "response_name": "strain_energy",
+            "type": "minimization",
+            "scaling": 1.0
+        }
+    },
+    "processes": {
+        "kratos_processes": {},
+        "optimization_data_processes": {
+            "output_processes": [
+                {
+                    "type": "optimization_problem_ascii_output_process",
+                    "module": "KratosMultiphysics.OptimizationApplication.processes",
+                    "settings": {
+                        "output_file_name": "summary.csv",
+                        "write_kratos_version": true,
+                        "write_time_stamp": true,
+                        "list_of_output_components": [
+                            "all"
+                        ],
+                        "format_info": {
+                            "int_length": 7,
+                            "float_precision": 6,
+                            "bool_values": [
+                                "no",
+                                "yes"
+                            ],
+                            "string_length": 10
+                        }
+                    }
+                },
+                {
+                    "type": "optimization_problem_vtu_output_process",
+                    "module": "KratosMultiphysics.OptimizationApplication.processes",
+                    "settings": {
+                        "file_name": "<model_part_full_name>_<step>",
+                        "file_format": "binary",
+                        "output_path": "Optimization_Results",
+                        "save_output_files_in_folder": true,
+                        "write_deformed_configuration": false,
+                        "list_of_output_components": [
+                            "all"
+                        ],
+                        "output_precision": 7,
+                        "output_interval": 1,
+                        "echo_level": 0
+                    }
+                }
+            ]
+        }
+    }
+}

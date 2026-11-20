@@ -27,7 +27,7 @@ class CatmullClarkLimit:
         boundary  : 'none' | 'edge_only' | 'edge_and_corner'  (open control meshes)
         isolation : adaptive refinement depth for patch construction (3 is a good default)
         """
-        print("+++ Constructing CatmullClarkLimit instance ...")
+        print("+++ CatmullClarkLimit :: Constructing CatmullClarkLimit instance ...")
         start = time.time()
         counts = np.array([len(f) for f in faces], dtype=np.int32)
         flat = np.concatenate([np.asarray(f, dtype=np.int32) for f in faces])
@@ -42,7 +42,7 @@ class CatmullClarkLimit:
         self.n_ptex = self._core.n_ptex
         self.face_to_ptex = np.concatenate([[0], np.cumsum(np.where(counts == 4, 1, counts))[:-1]])
         self._S = self._compose_point_matrix()      # (n_points x n_ctrl)
-        print(f"+++ Finished constructing CatmullClarkLimit instance! Time passed: {round(time.time() - start, 1)}")
+        print(f"+++ CatmullClarkLimit :: Finished constructing CatmullClarkLimit instance! Time passed: {round(time.time() - start, 1)}")
 
     def _compose_point_matrix(self):
         """Matrix expressing every OpenSubdiv point (control | refined | local) via control vertices."""

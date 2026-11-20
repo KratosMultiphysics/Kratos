@@ -1,0 +1,308 @@
+"""
+Requires a locally compiled version of OpenSubdiv (3.6.0) and sds 
+mapper python implementation with pybind to use OpenSubdiv as library.
+Then add location to PYTHONPATh.
+
+Added by Bastian Devresse (gh: bdevresse)
+"""
+
+import math
+import numpy
+from typing import Optional
+
+import KratosMultiphysics as Kratos
+import KratosMultiphysics.OptimizationApplication as KratosOA
+from KratosMultiphysics.OptimizationApplication.controls.control import Control
+from KratosMultiphysics.OptimizationApplication.utilities.union_utilities import SupportedSensitivityFieldVariableTypes
+from KratosMultiphysics.OptimizationApplication.utilities.model_part_utilities import ModelPartOperation
+from KratosMultiphysics.OptimizationApplication.utilities.component_data_view import ComponentDataView
+from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem import OptimizationProblem
+from KratosMultiphysics.OptimizationApplication.utilities.logger_utilities import time_decorator
+
+def Factory(model: Kratos.Model, parameters: Kratos.Parameters, optimization_problem: OptimizationProblem) -> Control:
+    if not parameters.Has("name"):
+        raise RuntimeError(f"SubdivisionShapeControl instantiation requires a \"name\" in parameters [ parameters = {parameters}].")
+    if not parameters.Has("settings"):
+        raise RuntimeError(f"SubdivisionShapeControl instantiation requires a \"settings\" in parameters [ parameters = {parameters}].")
+
+    return SubdivisionShapeControl(parameters["name"].GetString(), model, parameters["settings"], optimization_problem)
+
+class SubdivisionShapeControl(Control):
+    """Shape control with the control polygon of a Catmull-Clark subdivision surface as design space
+
+    The design variables are the control points of a (coarse) control polygon. The FE surface nodes are anchored
+    once on the limit surface (face, u, v), which makes the FE node positions a linear function of the control points
+        X = P C + D.
+    Hence a control point update dC moves the FE nodes by P dC, and a physical gradient g is mapped back with the
+    transpose, P^T g, followed by switchable sensitivity weighting stages:
+        1. "fe_area_weighting": g -> A g   (nodal areas; only for gradients given as density per unit area)
+        2. "cp_weighting"     : P^T g -> W^-1 P^T g   (Kiendl-type weighting with the shape function integrals
+                                 W_j = int N_j dGamma, removes the dependency on the control polygon discretization)
+    Fixed FE nodes (supports) and fixed control points are handled by a constrained (projected) gradient.
+
+    The control space is the control polygon (nodes of "control_polygon_model_part_name"), the physical space is the
+    FE surface (nodes of "controlled_model_part_names"). This is why this control overrides GetEmptyPhysicalField.
+
+    The control field is the accumulated displacement of the control points w.r.t. their initial position (zero
+    at the start), in line with the explicit vertex morphing control.
+
+    Requires the python package "subd_shape" (and its compiled module "_osd_cc", see its README) on the python path.
+    """
+    def __init__(self, name: str, model: Kratos.Model, parameters: Kratos.Parameters, optimization_problem: OptimizationProblem):
+        super().__init__(name)
+
+        self.parameters = parameters
+        self.model = model
+        self.optimization_problem = optimization_problem
+
+        default_settings = Kratos.Parameters("""{
+            "controlled_model_part_names"        : [],
+            "control_polygon_model_part_name"    : "",
+            "subdivision_settings": {
+                "boundary_interpolation": "edge_and_corner",
+                "isolation_level"       : 3
+            },
+            "anchoring_settings": {
+                "number_of_candidate_faces": 4,
+                "samples_per_face"         : 4,
+                "max_anchor_distance"      : -1.0
+            },
+            "sensitivity_weighting": {
+                "fe_area_weighting": false,
+                "cp_weighting"     : true,
+                "cp_weighting_type": "lumped",
+                "cp_weight_floor"  : 1e-8
+            },
+            "fixed_nodes_settings": {
+                "model_part_names": [],
+                "fixed_directions": [true, true, true]
+            },
+            "fixed_control_point_model_part_names": [],
+            "output_all_fields"                  : false
+        }""")
+        self.parameters.RecursivelyValidateAndAssignDefaults(default_settings)
+
+        controlled_model_part_names = self.parameters["controlled_model_part_names"].GetStringArray()
+        if len(controlled_model_part_names) == 0:
+            raise RuntimeError(f"No model parts are provided for SubdivisionShapeControl. [ control name = \"{self.GetName()}\"]")
+        self.control_polygon_model_part_name = self.parameters["control_polygon_model_part_name"].GetString()
+        if self.control_polygon_model_part_name == "":
+            raise RuntimeError(f"\"control_polygon_model_part_name\" is required for SubdivisionShapeControl. [ control name = \"{self.GetName()}\"]")
+
+        cp_weighting_type = self.parameters["sensitivity_weighting"]["cp_weighting_type"].GetString()
+        if cp_weighting_type not in ["lumped", "consistent"]:
+            raise RuntimeError(f"Unsupported \"cp_weighting_type\" = \"{cp_weighting_type}\". Supported types are: lumped, consistent")
+        boundary = self.parameters["subdivision_settings"]["boundary_interpolation"].GetString()
+        if boundary not in ["none", "edge_only", "edge_and_corner"]:
+            raise RuntimeError(f"Unsupported \"boundary_interpolation\" = \"{boundary}\". Supported types are: none, edge_only, edge_and_corner")
+
+        self.output_all_fields = self.parameters["output_all_fields"].GetBool()
+
+        self.model_part_operation = ModelPartOperation(self.model, ModelPartOperation.OperationType.UNION, f"control_{self.GetName()}", controlled_model_part_names, False)
+        self.model_part: 'Optional[Kratos.ModelPart]' = None                    # union of the controlled (FE) model parts
+        self.control_polygon_model_part: 'Optional[Kratos.ModelPart]' = None
+        self.fe_nodes: 'Optional[Kratos.NodesArray]' = None                     # physical space container (FE surface nodes)
+        self.cp_nodes: 'Optional[Kratos.NodesArray]' = None                     # control space container (control polygon nodes)
+        self.__mapper = None
+
+    @time_decorator(methodName="GetName")
+    def Initialize(self) -> None:
+        try:
+            from subd_shape import CatmullClarkLimit, SubdivisionShapeMapper, WeightingConfig
+        except ImportError as e:
+            raise RuntimeError("SubdivisionShapeControl requires the python package \"subd_shape\" and its compiled module \"_osd_cc\" "
+                               f"(OpenSubdiv wrapper) on the python path. [ original error: {e} ]") from e
+
+        self.model_part = self.model_part_operation.GetModelPart()
+        self.control_polygon_model_part = self.model.GetModelPart(self.control_polygon_model_part_name)
+        self.fe_nodes = self.model_part.Nodes
+        self.cp_nodes = self.control_polygon_model_part.Nodes
+
+        fe_id_to_row = {node.Id: row for row, node in enumerate(self.fe_nodes)}
+        cp_id_to_row = {node.Id: row for row, node in enumerate(self.cp_nodes)}
+
+        fe_cells = self.__GetCells(self.model_part, fe_id_to_row)
+        cp_faces = self.__GetCells(self.control_polygon_model_part, cp_id_to_row)
+        unused = set(range(len(cp_id_to_row))) - {v for face in cp_faces for v in face}
+        if unused:
+            unused_ids = [node.Id for row, node in enumerate(self.cp_nodes) if row in unused][:5]
+            # TODO maybe set as warning?
+            raise RuntimeError(f"The control polygon \"{self.control_polygon_model_part_name}\" has {len(unused)} nodes which are not used by any face, e.g. node ids: {unused_ids}")
+
+        subdivision_settings = self.parameters["subdivision_settings"]
+        limit_surface = CatmullClarkLimit(cp_faces, len(cp_id_to_row),
+                                          boundary=subdivision_settings["boundary_interpolation"].GetString(),
+                                          isolation=subdivision_settings["isolation_level"].GetInt())
+
+        weighting_settings = self.parameters["sensitivity_weighting"]
+        weighting = WeightingConfig(fe_area_weighting=weighting_settings["fe_area_weighting"].GetBool(),
+                                    cp_weighting=weighting_settings["cp_weighting"].GetBool(),
+                                    cp_weighting_type=weighting_settings["cp_weighting_type"].GetString(),
+                                    cp_weight_floor=weighting_settings["cp_weight_floor"].GetDouble())
+
+        fixed_settings = self.parameters["fixed_nodes_settings"]
+        fixed_nodes = self.__GetRowsOfModelParts(fixed_settings["model_part_names"].GetStringArray(), fe_id_to_row, "fixed FE nodes")
+        fixed_directions = fixed_settings["fixed_directions"]
+        fixed_dofs = tuple(i for i in range(fixed_directions.size()) if fixed_directions[i].GetBool())
+        fixed_ctrl = self.__GetRowsOfModelParts(self.parameters["fixed_control_point_model_part_names"].GetStringArray(), cp_id_to_row, "fixed control points")
+
+        anchoring_settings = self.parameters["anchoring_settings"]
+        max_anchor_distance = anchoring_settings["max_anchor_distance"].GetDouble()
+        self.__mapper = SubdivisionShapeMapper(
+            limit_surface,
+            self.__GetPositions(self.cp_nodes),
+            self.__GetPositions(self.fe_nodes),
+            fe_cells,
+            weighting,
+            fixed_nodes=fixed_nodes,
+            fixed_dofs=fixed_dofs,
+            fixed_ctrl=fixed_ctrl,
+            anchor_kwargs={"k_cand": anchoring_settings["number_of_candidate_faces"].GetInt(),
+                           "n_samples": anchoring_settings["samples_per_face"].GetInt()},
+            max_anchor_distance=max_anchor_distance if max_anchor_distance > 0.0 else None)
+
+        report = self.__mapper.anchor_report
+        Kratos.Logger.PrintInfo(self.__class__.__name__, f"Anchored {len(fe_id_to_row)} FE nodes on the limit surface of {len(cp_faces)} control faces "
+                                                         f"({len(cp_id_to_row)} control points). Distance FE node to limit surface: max = {report['max']:.3e}, mean = {report['mean']:.3e}.")
+        if len(fixed_nodes) > 0 or len(fixed_ctrl) > 0:
+            Kratos.Logger.PrintInfo(self.__class__.__name__, f"Fixed FE nodes: {len(fixed_nodes)}, fixed control points: {len(fixed_ctrl)}.")
+
+        self.control_field = self.GetEmptyField()
+        self._UpdateAndOutputFields(self.GetEmptyField())
+
+    def Check(self) -> None:
+        try:
+            import subd_shape
+        except ImportError as e:
+            raise RuntimeError(f"SubdivisionShapeControl requires the python package \"subd_shape\". [ original error: {e} ]") from e
+
+    def Finalize(self) -> None:
+        pass
+
+    def GetPhysicalKratosVariables(self) -> 'list[SupportedSensitivityFieldVariableTypes]':
+        return [KratosOA.SHAPE]
+
+    def GetEmptyField(self) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
+        """Control space: control polygon nodes."""
+        field = Kratos.TensorAdaptors.VariableTensorAdaptor(self.cp_nodes, KratosOA.SHAPE)
+        field.data[:] = 0.0
+        return field
+
+    def GetEmptyPhysicalField(self) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
+        """Physical space: FE surface nodes (where the responses compute their shape gradients)."""
+        field = Kratos.TensorAdaptors.VariableTensorAdaptor(self.fe_nodes, KratosOA.SHAPE)
+        field.data[:] = 0.0
+        return field
+
+    def GetControlField(self) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
+        return Kratos.TensorAdaptors.DoubleTensorAdaptor(self.control_field)
+
+    @time_decorator(methodName="GetName")
+    def MapGradient(self, physical_variable_gradient_map: 'dict[SupportedSensitivityFieldVariableTypes, Kratos.TensorAdaptors.DoubleTensorAdaptor]') -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
+        keys = physical_variable_gradient_map.keys()
+        if len(keys) != 1:
+            raise RuntimeError(f"Provided more than required gradient fields for control \"{self.GetName()}\". Following are the variables:\n\t" + "\n\t".join([k.Name() for k in keys]))
+        if KratosOA.SHAPE not in keys:
+            raise RuntimeError(f"The required gradient for control \"{self.GetName()}\" w.r.t. {KratosOA.SHAPE.Name()} not found. Followings are the variables:\n\t" + "\n\t".join([k.Name() for k in keys]))
+
+        physical_gradient = physical_variable_gradient_map[KratosOA.SHAPE]
+
+        if physical_gradient.GetContainer() != self.fe_nodes:
+            raise RuntimeError(f"Gradients for the required node container not found for control \"{self.GetName()}\". [ required model part name: {self.model_part.FullName()} ]")
+
+        gradient_fe = numpy.array(physical_gradient.data, dtype=float).reshape(-1, 3)
+        gradient_control, result = self.__mapper.map_gradient(gradient_fe)
+
+        mapped_gradient = self.GetEmptyField()
+        mapped_gradient.data[:] = gradient_control.reshape(mapped_gradient.data.shape)
+
+        if self.output_all_fields:
+            un_buffered_data = ComponentDataView(self, self.optimization_problem).GetUnBufferedData()
+            nodal_area = self.GetEmptyPhysicalField()
+            nodal_area.data[:] = numpy.repeat(result.node_area, 3).reshape(nodal_area.data.shape)
+            un_buffered_data.SetValue("nodal_area", nodal_area, overwrite=True)
+            shape_function_integral = self.GetEmptyField()
+            shape_function_integral.data[:] = numpy.repeat(result.cp_weight, 3).reshape(shape_function_integral.data.shape)
+            un_buffered_data.SetValue("control_point_shape_function_integral", shape_function_integral, overwrite=True)
+            unweighted = self.GetEmptyField()
+            unweighted.data[:] = result.Gc_unweighted.reshape(unweighted.data.shape)
+            un_buffered_data.SetValue("unweighted_control_point_gradient", unweighted, overwrite=True)
+
+        return mapped_gradient
+
+    @time_decorator(methodName="GetName")
+    def Update(self, new_control_field: Kratos.TensorAdaptors.DoubleTensorAdaptor) -> bool:
+        if new_control_field.GetContainer() != self.cp_nodes:
+            raise RuntimeError(f"Updates for the required node container not found for control \"{self.GetName()}\". [ required model part name: {self.control_polygon_model_part.FullName()} ]")
+
+        control_update = Kratos.TensorAdaptors.DoubleTensorAdaptor(new_control_field)
+        control_update.data = new_control_field.data - self.control_field.data
+        if not math.isclose(numpy.linalg.norm(control_update.data), 0.0, abs_tol=1e-16):
+            # update the control field
+            self.control_field.data[:] = new_control_field.data[:]
+            # now update the control polygon and the FE nodes
+            self._UpdateAndOutputFields(control_update)
+            return True
+        return False
+
+    def _UpdateAndOutputFields(self, control_update: Kratos.TensorAdaptors.DoubleTensorAdaptor) -> None:
+        control_point_update = numpy.array(control_update.data, dtype=float).reshape(-1, 3)
+
+        # X_new - X_old = P dC (exact, the map is linear in the control points)
+        shape_update_values = self.__mapper.control_to_physical(control_point_update)
+
+        shape_update = self.GetEmptyPhysicalField()
+        shape_update.data[:] = shape_update_values.reshape(shape_update.data.shape)
+
+        self.__MoveNodes(self.fe_nodes, shape_update.data)
+        self.__MoveNodes(self.cp_nodes, control_update.data)
+
+        # new geometry -> new nodal areas and shape function integrals
+        self.__mapper.apply_control_update(control_point_update)
+
+        # now output the fields
+        un_buffered_data = ComponentDataView(self, self.optimization_problem).GetUnBufferedData()
+        un_buffered_data.SetValue("shape_update", shape_update, overwrite=True)
+        if self.output_all_fields:
+            un_buffered_data.SetValue("shape_control", self.control_field.Clone(), overwrite=True)
+            un_buffered_data.SetValue("shape_control_update", control_update.Clone(), overwrite=True)
+
+    @staticmethod
+    def __MoveNodes(nodes: Kratos.NodesArray, displacement) -> None:
+        position = Kratos.TensorAdaptors.NodePositionTensorAdaptor(nodes, Kratos.Configuration.Initial)
+        position.CollectData()
+        position.data += displacement
+        Kratos.TensorAdaptors.NodePositionTensorAdaptor(position, Kratos.Configuration.Initial, copy=False).StoreData()
+        Kratos.TensorAdaptors.NodePositionTensorAdaptor(position, Kratos.Configuration.Current, copy=False).StoreData()
+
+    @staticmethod
+    def __GetPositions(nodes: Kratos.NodesArray) -> numpy.ndarray:
+        position = Kratos.TensorAdaptors.NodePositionTensorAdaptor(nodes, Kratos.Configuration.Initial)
+        position.CollectData()
+        return numpy.array(position.data, dtype=float).reshape(-1, 3)
+
+    @staticmethod
+    def __GetCells(model_part: Kratos.ModelPart, id_to_row: 'dict[int, int]') -> 'list[list[int]]':
+        """Surface cells (conditions if available, otherwise elements) as lists of node rows."""
+        entities = model_part.Conditions if model_part.NumberOfConditions() > 0 else model_part.Elements
+        cells = []
+        for entity in entities:
+            try:
+                cells.append([id_to_row[node.Id] for node in entity.GetGeometry()])
+            except KeyError as e:
+                raise RuntimeError(f"Entity {entity.Id} of model part \"{model_part.FullName()}\" uses node {e} which is not in the model part's nodes.") from e
+        if len(cells) == 0:
+            raise RuntimeError(f"Model part \"{model_part.FullName()}\" has neither conditions nor elements. Surface cells are required (nodal areas, control polygon faces).")
+        return cells
+
+    def __GetRowsOfModelParts(self, model_part_names: 'list[str]', id_to_row: 'dict[int, int]', description: str) -> 'list[int]':
+        rows = set()
+        for model_part_name in model_part_names:
+            for node in self.model.GetModelPart(model_part_name).Nodes:
+                if node.Id not in id_to_row:
+                    raise RuntimeError(f"Node {node.Id} of model part \"{model_part_name}\" ({description}) is not part of the controlled design space.")
+                rows.add(id_to_row[node.Id])
+        return sorted(rows)
+
+    def __str__(self) -> str:
+        return f"Control [type = {self.__class__.__name__}, name = {self.GetName()}, FE model part name = {self.model_part.FullName()}, control polygon model part name = {self.control_polygon_model_part.FullName()}, control variable = SHAPE ]"
