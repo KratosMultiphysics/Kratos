@@ -83,6 +83,21 @@
                     "fixed_directions": [true, true, true]
                 },
                 "fixed_control_point_model_part_names": [],
+                "use_cage_filter"                    : true,
+                "cage_filter_settings"               : {
+                    "filter_type"          : "explicit_filter",
+                    "filter_function_type" : "linear",
+                    "filter_radius_settings": {
+                        "filter_radius_type": "constant",
+                        "filter_radius"     : 3.0
+                    },
+                    "filtering_boundary_conditions": {
+                        "damping_type"              : "nearest_entity",
+                        "damping_function_type"     : "cosine",
+                        "damped_model_part_settings": {}
+                    }
+                },
+                "cage_filter_backward_type"          : "auto",
                 "output_all_fields"                  : false
             }
         }
@@ -93,7 +108,7 @@
             "echo_level": 0,
             "line_search": {
                 "type": "const_step",
-                "init_step": 0.1,
+                "init_step": 0.05,
                 "gradient_scaling": "inf_norm"
             },
             "conv_settings": {

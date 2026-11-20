@@ -13,6 +13,7 @@ from typing import Optional
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.OptimizationApplication as KratosOA
 from KratosMultiphysics.OptimizationApplication.controls.control import Control
+from KratosMultiphysics.OptimizationApplication.filtering.filter import Factory as FilterFactory
 from KratosMultiphysics.OptimizationApplication.utilities.union_utilities import SupportedSensitivityFieldVariableTypes
 from KratosMultiphysics.OptimizationApplication.utilities.model_part_utilities import ModelPartOperation
 from KratosMultiphysics.OptimizationApplication.utilities.component_data_view import ComponentDataView
@@ -46,6 +47,14 @@ class SubdivisionShapeControl(Control):
     The control field is the accumulated displacement of the control points w.r.t. their initial position (zero
     at the start), in line with the explicit vertex morphing control.
 
+    Optional cage filter ("use_cage_filter": true). The control polygon itself can fold or self-overlap, because
+    nothing keeps its vertices apart. With a cage filter (any Filter of the OptimizationApplication, e.g. the explicit
+    vertex morphing filter, acting on the control polygon nodes) the design variables become z, filtered cage
+    displacements dC = F z (F: filter matrix), i.e. a nested parametrization
+        z  --F-->  dC  --P-->  dX
+    and the gradient is mapped back with the exact transposes, g_z = F^T g_C, g_C = W^-1 P^T g. The control field is then the
+    accumulated z (not the cage displacement). Fixed FE nodes are enforced exactly on dC (projection after the filter).
+
     Requires the python package "subd_shape" (and its compiled module "_osd_cc", see its README) on the python path.
     """
     def __init__(self, name: str, model: Kratos.Model, parameters: Kratos.Parameters, optimization_problem: OptimizationProblem):
@@ -78,6 +87,21 @@ class SubdivisionShapeControl(Control):
                 "fixed_directions": [true, true, true]
             },
             "fixed_control_point_model_part_names": [],
+            "use_cage_filter"                    : false,
+            "cage_filter_settings"               : {
+                "filter_type"          : "explicit_filter",
+                "filter_function_type" : "linear",
+                "filter_radius_settings": {
+                    "filter_radius_type": "constant",
+                    "filter_radius"     : 0.6
+                },
+                "filtering_boundary_conditions": {
+                    "damping_type"              : "nearest_entity",
+                    "damping_function_type"     : "cosine",
+                    "damped_model_part_settings": {}
+                }
+            },
+            "cage_filter_backward_type"          : "auto",
             "output_all_fields"                  : false
         }""")
         self.parameters.RecursivelyValidateAndAssignDefaults(default_settings)
@@ -95,6 +119,23 @@ class SubdivisionShapeControl(Control):
         boundary = self.parameters["subdivision_settings"]["boundary_interpolation"].GetString()
         if boundary not in ["none", "edge_only", "edge_and_corner"]:
             raise RuntimeError(f"Unsupported \"boundary_interpolation\" = \"{boundary}\". Supported types are: none, edge_only, edge_and_corner")
+
+        self.use_cage_filter = self.parameters["use_cage_filter"].GetBool()
+        self.cage_filter_backward_type = self.parameters["cage_filter_backward_type"].GetString()
+        if self.cage_filter_backward_type not in ["auto", "transpose", "integrated"]:
+            raise RuntimeError(f"Unsupported \"cage_filter_backward_type\" = \"{self.cage_filter_backward_type}\". Supported types are: auto, transpose, integrated")
+        if self.use_cage_filter:
+            # the filter acts on the control polygon nodes (the design variables are filtered cage displacements)
+            self.filter = FilterFactory(self.model, self.control_polygon_model_part_name, KratosOA.SHAPE,
+                                        Kratos.Globals.DataLocation.NodeHistorical, self.parameters["cage_filter_settings"])
+        else:
+            self.filter = None
+        # the weighted control point gradient is a density w.r.t. the cage, while the unweighted one is integrated
+        cp_weighting = self.parameters["sensitivity_weighting"]["cp_weighting"].GetBool()
+        if self.cage_filter_backward_type == "auto":
+            self.__backward_integrated = not cp_weighting
+        else:
+            self.__backward_integrated = self.cage_filter_backward_type == "integrated"
 
         self.output_all_fields = self.parameters["output_all_fields"].GetBool()
 
@@ -167,17 +208,24 @@ class SubdivisionShapeControl(Control):
         if len(fixed_nodes) > 0 or len(fixed_ctrl) > 0:
             Kratos.Logger.PrintInfo(self.__class__.__name__, f"Fixed FE nodes: {len(fixed_nodes)}, fixed control points: {len(fixed_ctrl)}.")
 
+        if self.filter is not None:
+            self.filter.SetComponentDataView(ComponentDataView(self, self.optimization_problem))
+            self.filter.Initialize()
+
         self.control_field = self.GetEmptyField()
         self._UpdateAndOutputFields(self.GetEmptyField())
 
     def Check(self) -> None:
+        if self.filter is not None:
+            self.filter.Check()
         try:
             import subd_shape
         except ImportError as e:
             raise RuntimeError(f"SubdivisionShapeControl requires the python package \"subd_shape\". [ original error: {e} ]") from e
 
     def Finalize(self) -> None:
-        pass
+        if self.filter is not None:
+            self.filter.Finalize()
 
     def GetPhysicalKratosVariables(self) -> 'list[SupportedSensitivityFieldVariableTypes]':
         return [KratosOA.SHAPE]
@@ -206,15 +254,25 @@ class SubdivisionShapeControl(Control):
             raise RuntimeError(f"The required gradient for control \"{self.GetName()}\" w.r.t. {KratosOA.SHAPE.Name()} not found. Followings are the variables:\n\t" + "\n\t".join([k.Name() for k in keys]))
 
         physical_gradient = physical_variable_gradient_map[KratosOA.SHAPE]
-
         if physical_gradient.GetContainer() != self.fe_nodes:
             raise RuntimeError(f"Gradients for the required node container not found for control \"{self.GetName()}\". [ required model part name: {self.model_part.FullName()} ]")
 
         gradient_fe = numpy.array(physical_gradient.data, dtype=float).reshape(-1, 3)
-        gradient_control, result = self.__mapper.map_gradient(gradient_fe)
-
         mapped_gradient = self.GetEmptyField()
-        mapped_gradient.data[:] = gradient_control.reshape(mapped_gradient.data.shape)
+        if self.filter is None:
+            gradient_control, result = self.__mapper.map_gradient(gradient_fe)
+            mapped_gradient.data[:] = gradient_control.reshape(mapped_gradient.data.shape)
+        else:
+            # g_C (weighted, without constraint handling) -> Pi g_C (fixed nodes) -> g_z = F^T Pi g_C
+            gradient_control, result = self.__mapper.map_gradient(gradient_fe, constrained=False)
+            gradient_control = self.__mapper.null_project(gradient_control)
+            cage_gradient = self.GetEmptyField()
+            cage_gradient.data[:] = gradient_control.reshape(cage_gradient.data.shape)
+            if self.__backward_integrated:
+                filtered = self.filter.BackwardFilterIntegratedField(cage_gradient)
+            else:
+                filtered = self.filter.BackwardFilterField(cage_gradient)
+            mapped_gradient.data[:] = numpy.array(filtered.data, dtype=float).reshape(mapped_gradient.data.shape)
 
         if self.output_all_fields:
             un_buffered_data = ComponentDataView(self, self.optimization_problem).GetUnBufferedData()
@@ -242,11 +300,19 @@ class SubdivisionShapeControl(Control):
             self.control_field.data[:] = new_control_field.data[:]
             # now update the control polygon and the FE nodes
             self._UpdateAndOutputFields(control_update)
+            if self.filter is not None:
+                self.filter.Update()        # the cage moved: rebuild search tree / radius / damping like explicit VM
             return True
         return False
 
     def _UpdateAndOutputFields(self, control_update: Kratos.TensorAdaptors.DoubleTensorAdaptor) -> None:
-        control_point_update = numpy.array(control_update.data, dtype=float).reshape(-1, 3)
+        if self.filter is None:
+            control_point_update = numpy.array(control_update.data, dtype=float).reshape(-1, 3)
+        else:
+            # dC = Pi F dz : filtered cage displacement; Pi keeps the fixed FE nodes / control points exactly in place
+            filtered_update = self.filter.ForwardFilterField(control_update)
+            control_point_update = numpy.array(filtered_update.data, dtype=float).reshape(-1, 3)
+            control_point_update = self.__mapper.null_project(control_point_update)
 
         # X_new - X_old = P dC (exact, the map is linear in the control points)
         shape_update_values = self.__mapper.control_to_physical(control_point_update)
@@ -255,7 +321,9 @@ class SubdivisionShapeControl(Control):
         shape_update.data[:] = shape_update_values.reshape(shape_update.data.shape)
 
         self.__MoveNodes(self.fe_nodes, shape_update.data)
-        self.__MoveNodes(self.cp_nodes, control_update.data)
+        cage_update = self.GetEmptyField()
+        cage_update.data[:] = control_point_update.reshape(cage_update.data.shape)
+        self.__MoveNodes(self.cp_nodes, cage_update.data)
 
         # new geometry -> new nodal areas and shape function integrals
         self.__mapper.apply_control_update(control_point_update)
@@ -266,6 +334,8 @@ class SubdivisionShapeControl(Control):
         if self.output_all_fields:
             un_buffered_data.SetValue("shape_control", self.control_field.Clone(), overwrite=True)
             un_buffered_data.SetValue("shape_control_update", control_update.Clone(), overwrite=True)
+            if self.filter is not None:
+                un_buffered_data.SetValue("control_polygon_update", cage_update.Clone(), overwrite=True)
 
     @staticmethod
     def __MoveNodes(nodes: Kratos.NodesArray, displacement) -> None:
