@@ -16,7 +16,10 @@ class WaterHarmonicVelocityExtension:
     """
 
     def __init__(self, part, contour, water_sampler, water_patch, tolerance,
-                 solid_walls=("left", "right", "bottom"), harmonic_extension_layers=None):
+                 solid_walls=("left", "right", "bottom"), harmonic_extension_layers=None,
+                 general_contour=False):
+        if general_contour and harmonic_extension_layers is not None:
+            raise ValueError("General-contour harmonic extension requires the full air domain")
         if (harmonic_extension_layers is not None and
                 (isinstance(harmonic_extension_layers, bool) or not isinstance(harmonic_extension_layers, int)
                  or harmonic_extension_layers <= 0)):
@@ -72,14 +75,49 @@ class WaterHarmonicVelocityExtension:
                 ids = [by_coordinate[(x, y)].Id for x, y in ((xs[i], auxiliary_ys[j]), (xs[i+1], auxiliary_ys[j]),
                        (xs[i+1], auxiliary_ys[j+1]), (xs[i], auxiliary_ys[j+1]))]
                 patch.CreateNewElement("LaplacianElement2D4N", j * (len(xs)-1) + i + 1, ids, properties)
-        phase = create_complete_phase_view(patch, "Air", contour, False, tolerance)
-        matrix = KM.Matrix(len(contour), 2)
-        for i, point in enumerate(contour):
-            matrix[i, 0], matrix[i, 1] = point
         computing = root.CreateSubModelPart("Computing")
-        ConvectionDiffusion.LaplacianGapGeometryUtility.Create(phase, computing, matrix, properties, tolerance)
-        gap_geometry = root.CreateSubModelPart("GapGeometry")
-        KM.FemMultipatchGapUtilities.CreateLevelSetPhaseGeometry(phase, gap_geometry, matrix, False, tolerance)
+        if general_contour:
+            from KratosMultiphysics.FluidDynamicsApplication.general_level_set_overlay import (
+                build_water_overlay, assign_water_parents, _prepare_water_gap_triangles,
+                water_parent_connectors, water_physical_segments)
+            overlay = build_water_overlay(patch, part, tolerance, positive_phase=True)
+            ownership = assign_water_parents(patch, overlay, tolerance)
+            triangles = _prepare_water_gap_triangles(patch, overlay, ownership, tolerance)
+            connectors = water_parent_connectors(ownership, tolerance)
+            # The helper's segment normal points from the selected phase to
+            # the opposite side for the contour orientation used here.
+            physical = water_physical_segments(contour, ownership, tolerance)
+            adjacency = [[] for _ in ownership["pieces"]]
+            for first, second, _ in ownership["shared_edges"]:
+                adjacency[first].append(second)
+                adjacency[second].append(first)
+            interface_parents = {parent for parent, _, _ in physical}
+            unseen = set(range(len(adjacency)))
+            while unseen:
+                pending = [unseen.pop()]
+                component_parents = set()
+                while pending:
+                    index = pending.pop()
+                    component_parents.add(ownership["parents"][index])
+                    for neighbor in adjacency[index]:
+                        if neighbor in unseen:
+                            unseen.remove(neighbor)
+                            pending.append(neighbor)
+                if not component_parents.intersection(interface_parents):
+                    raise ValueError("An air component has no physical-interface Dirichlet boundary")
+            segments = [(a, b, p, q) for a, b, p, q in connectors]
+            segments.extend((parent, 0, end, start) for parent, start, end in physical)
+            ConvectionDiffusion.LaplacianGapGeometryUtility.CreateGeneral(
+                patch, computing, sorted(ownership["bulk_cells"]), triangles, segments, properties)
+            phase, gap_geometry = patch, None
+        else:
+            phase = create_complete_phase_view(patch, "Air", contour, False, tolerance)
+            matrix = KM.Matrix(len(contour), 2)
+            for i, point in enumerate(contour):
+                matrix[i, 0], matrix[i, 1] = point
+            ConvectionDiffusion.LaplacianGapGeometryUtility.Create(phase, computing, matrix, properties, tolerance)
+            gap_geometry = root.CreateSubModelPart("GapGeometry")
+            KM.FemMultipatchGapUtilities.CreateLevelSetPhaseGeometry(phase, gap_geometry, matrix, False, tolerance)
         interface = computing.GetSubModelPart("PhysicalInterfaces")
         self.values = {}
         self._boundary_conditions = tuple(interface.Conditions)
@@ -118,7 +156,10 @@ class WaterHarmonicVelocityExtension:
         for node in computing.Nodes:
             node.SetSolutionStepValue(KM.VELOCITY, [components[0][node.Id], components[1][node.Id], 0.0])
         history = PhaseHistory("air extension")
-        history.capture(phase, gap_geometry, 0.0)
+        if general_contour:
+            history.capture_water_overlay(phase, overlay, ownership, 0.0)
+        else:
+            history.capture(phase, gap_geometry, 0.0)
         air_sampler = CFD.TwoFluidPhaseVelocitySampler(history.slots[0][1], "air extension", tolerance)
         for node in nodes:
             if node.GetSolutionStepValue(KM.DISTANCE) > tolerance:

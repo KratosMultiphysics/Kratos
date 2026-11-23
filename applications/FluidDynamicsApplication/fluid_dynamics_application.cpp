@@ -167,6 +167,7 @@ KratosFluidDynamicsApplication::KratosFluidDynamicsApplication():
     mFluidPatchCouplingCondition2D6N(0, Kratos::make_shared<Geometry<Node>>()),
     mFluidPatchCouplingCondition2D8N(0, Kratos::make_shared<Geometry<Node>>()),
     mFluidPatchGapCouplingCondition2D8N(0, Kratos::make_shared<Geometry<Node>>()),
+    mConvectionGapCondition2D(0, Kratos::make_shared<Geometry<Node>>()),
     mFluidTwoPhaseGapCouplingCondition2D8N(0, Kratos::make_shared<Geometry<Node>>()),
     mFluidPatchGapInterfaceCondition2D(0, Kratos::make_shared<Geometry<Node>>()),
     // Low Mach Navier-Stokes elements
@@ -192,6 +193,7 @@ KratosFluidDynamicsApplication::KratosFluidDynamicsApplication():
     mTwoFluidNavierStokesFractional2D3N(0, Element::GeometryType::Pointer(new Triangle2D3<Node >(Element::GeometryType::PointsArrayType(3)))),
     mTwoFluidNavierStokesFractional3D4N(0, Element::GeometryType::Pointer(new Tetrahedra3D4<Node >(Element::GeometryType::PointsArrayType(4)))),
     mTwoFluidNavierStokesFractionalConvection2D3N(0, Element::GeometryType::Pointer(new Triangle2D3<Node >(Element::GeometryType::PointsArrayType(3)))),
+    mTwoFluidNavierStokesFractionalConvection2D4N(0, Element::GeometryType::Pointer(new Quadrilateral2D4<Node >(Element::GeometryType::PointsArrayType(4)))),
     mTwoFluidNavierStokesFractionalConvection3D4N(0, Element::GeometryType::Pointer(new Tetrahedra3D4<Node >(Element::GeometryType::PointsArrayType(4)))),
     // Incompressbile Navier-Stokes div-stable elements
     mIncompressibleNavierStokesP2P1Continuous2D6N(0, Element::GeometryType::Pointer(new Triangle2D6<Node >(Element::GeometryType::PointsArrayType(6)))),
@@ -447,6 +449,7 @@ void KratosFluidDynamicsApplication::Register() {
     KRATOS_REGISTER_ELEMENT("TwoFluidNavierStokesFractional2D3N", mTwoFluidNavierStokesFractional2D3N);
     KRATOS_REGISTER_ELEMENT("TwoFluidNavierStokesFractional3D4N", mTwoFluidNavierStokesFractional3D4N);
     KRATOS_REGISTER_ELEMENT("TwoFluidNavierStokesFractionalConvection2D3N", mTwoFluidNavierStokesFractionalConvection2D3N);
+    KRATOS_REGISTER_ELEMENT("TwoFluidNavierStokesFractionalConvection2D4N", mTwoFluidNavierStokesFractionalConvection2D4N);
     KRATOS_REGISTER_ELEMENT("TwoFluidNavierStokesFractionalConvection3D4N", mTwoFluidNavierStokesFractionalConvection3D4N);
 
     // Low Mach Navier-Stokes elements
@@ -507,6 +510,7 @@ void KratosFluidDynamicsApplication::Register() {
     KRATOS_REGISTER_CONDITION("FluidPatchCouplingCondition2D6N", mFluidPatchCouplingCondition2D6N);
     KRATOS_REGISTER_CONDITION("FluidPatchCouplingCondition2D8N", mFluidPatchCouplingCondition2D8N);
     KRATOS_REGISTER_CONDITION("FluidPatchGapCouplingCondition2D8N", mFluidPatchGapCouplingCondition2D8N);
+    KRATOS_REGISTER_CONDITION("ConvectionGapCondition2D", mConvectionGapCondition2D);
     KRATOS_REGISTER_CONDITION("FluidTwoPhaseGapCouplingCondition2D8N", mFluidTwoPhaseGapCouplingCondition2D8N);
     KRATOS_REGISTER_CONDITION("FluidPatchGapInterfaceCondition2D", mFluidPatchGapInterfaceCondition2D);
     KRATOS_REGISTER_CONDITION("StokesWallCondition3D", mStokesWallCondition3D);

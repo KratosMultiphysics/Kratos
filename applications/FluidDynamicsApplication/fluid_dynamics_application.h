@@ -76,6 +76,7 @@
 #include "custom_conditions/sbm_fluid_neumann_condition.h"
 #include "custom_conditions/fluid_patch_coupling_condition.h"
 #include "custom_conditions/fluid_patch_gap_coupling_condition.h"
+#include "custom_conditions/convection_gap_condition.h"
 
 #include "custom_elements/dpg_vms.h"
 #include "custom_elements/bingham_fluid.h"
@@ -472,6 +473,7 @@ private:
     const FluidPatchCouplingCondition2D mFluidPatchCouplingCondition2D6N;
     const FluidPatchCouplingCondition2D mFluidPatchCouplingCondition2D8N;
     const FluidPatchGapCouplingCondition2D mFluidPatchGapCouplingCondition2D8N;
+    const ConvectionGapCondition2D mConvectionGapCondition2D;
     const FluidTwoPhaseGapCouplingCondition2D mFluidTwoPhaseGapCouplingCondition2D8N;
     const FluidPatchGapInterfaceCondition2D mFluidPatchGapInterfaceCondition2D;
 
@@ -501,6 +503,7 @@ private:
     const TwoFluidNavierStokesFractional<TwoFluidNavierStokesFractionalData<2, 3>> mTwoFluidNavierStokesFractional2D3N;
     const TwoFluidNavierStokesFractional<TwoFluidNavierStokesFractionalData<3, 4>> mTwoFluidNavierStokesFractional3D4N;
     const TwoFluidNavierStokesFractionalConvection<TwoFluidNavierStokesFractionalConvectionData<2, 3>> mTwoFluidNavierStokesFractionalConvection2D3N;
+    const TwoFluidNavierStokesFractionalConvection<TwoFluidNavierStokesFractionalConvectionData<2, 4>> mTwoFluidNavierStokesFractionalConvection2D4N;
     const TwoFluidNavierStokesFractionalConvection<TwoFluidNavierStokesFractionalConvectionData<3, 4>> mTwoFluidNavierStokesFractionalConvection3D4N;
 
     /// Incompressible Navier-Stokes div-stable element

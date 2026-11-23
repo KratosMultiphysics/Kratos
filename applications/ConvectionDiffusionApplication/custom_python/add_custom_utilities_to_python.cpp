@@ -27,7 +27,7 @@
 // #include "custom_utilities/bfecc_elemental_convection.h"
 #include "custom_utilities/bfecc_elemental_limiter_convection.h"
 #include "custom_utilities/embedded_mls_constraint_process.h"
-#include "custom_utilities/scalar_gap_geometry_utility.h"
+#include "custom_utilities/laplacian_gap_geometry_utility.h"
 #include "spaces/default_spaces.h"
 #include "linear_solvers/linear_solver.h"
 //#include "custom_utilities/convection_diffusion_settings.h"
@@ -64,9 +64,11 @@ void MountBin2(MoveParticleUtilityScalarTransport<TDim>& rMoveParticleUtility, c
 
 void  AddCustomUtilitiesToPython(pybind11::module& m)
 {
-    pybind11::class_<ScalarGapGeometryUtility>(m, "ScalarGapGeometryUtility")
-        .def_static("Create", &ScalarGapGeometryUtility::Create,
-                    "Create scalar air gap elements and interface conditions.");
+    pybind11::class_<LaplacianGapGeometryUtility>(m, "LaplacianGapGeometryUtility")
+        .def_static("Create", &LaplacianGapGeometryUtility::Create,
+                    "Create scalar air gap elements and interface conditions.")
+        .def_static("CreateGeneral", &LaplacianGapGeometryUtility::CreateGeneral,
+                    "Create scalar gap entities from general-contour overlay records.");
     namespace py = pybind11;
 
 

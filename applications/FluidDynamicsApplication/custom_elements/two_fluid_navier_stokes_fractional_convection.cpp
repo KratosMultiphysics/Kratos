@@ -708,7 +708,69 @@ rRHS[11]+=-w_gauss*(N[3]*crRHS41 + N[3]*crRHS42 - N[3]*crRHS46 - crRHS40*crRHS54
 
     /***********************************************************************************/
     /***********************************************************************************/
+    namespace {
+    using Q1ConvectionData = TwoFluidNavierStokesFractionalConvectionData<2, 4>;
+
+    void AddQ1ConvectionContribution(Q1ConvectionData& rData, Matrix* pLHS, Vector* pRHS)
+    {
+        array_1d<double, 2> a = ZeroVector(2);
+        array_1d<double, 2> old_velocity = ZeroVector(2);
+        array_1d<double, 2> residual = ZeroVector(2);
+        double div_a = 0.0;
+        for (unsigned int i = 0; i < 4; ++i) {
+            for (unsigned int d = 0; d < 2; ++d) {
+                const double relative = rData.FractionalVelocity(i,d) - rData.MeshVelocity(i,d);
+                a[d] += rData.N[i] * relative;
+                old_velocity[d] += rData.N[i] * rData.VelocityOldStep1(i,d);
+                div_a += rData.DN_DX(i,d) * relative;
+                residual[d] += rData.N[i] * (
+                    (rData.VelocityOldStep1(i,d) - rData.VelocityOldStep2(i,d)) / rData.DeltaTime
+                    - rData.bdf0 * rData.FractionalVelocity(i,d)
+                    - rData.bdf1 * rData.VelocityOldStep1(i,d)
+                    - rData.bdf2 * rData.VelocityOldStep2(i,d));
+            }
+        }
+        for (unsigned int i = 0; i < 4; ++i) {
+            const double adv = a[0]*rData.DN_DX(i,0) + a[1]*rData.DN_DX(i,1);
+            const double old_adv = old_velocity[0]*rData.DN_DX(i,0) + old_velocity[1]*rData.DN_DX(i,1);
+            for (unsigned int d = 0; d < 2; ++d) {
+                residual[d] += old_adv*rData.VelocityOldStep1(i,d) - adv*rData.FractionalVelocity(i,d);
+            }
+        }
+        const double tau = 1.0 / (rData.DynamicTau / rData.DeltaTime +
+            2.0 * norm_2(a) / rData.ElementSize);
+        for (unsigned int i = 0; i < 4; ++i) {
+            const double test = rData.N[i] + tau * (a[0]*rData.DN_DX(i,0) +
+                a[1]*rData.DN_DX(i,1) + div_a*rData.N[i]);
+            for (unsigned int d = 0; d < 2; ++d) {
+                if (pRHS) (*pRHS)[2*i+d] += rData.Weight * test * residual[d];
+                if (pLHS) {
+                    for (unsigned int j = 0; j < 4; ++j) {
+                        (*pLHS)(2*i+d,2*j+d) += rData.Weight * test * (rData.bdf0*rData.N[j] +
+                            a[0]*rData.DN_DX(j,0) + a[1]*rData.DN_DX(j,1));
+                    }
+                }
+            }
+        }
+    }
+    }
+
+    template <>
+    void TwoFluidNavierStokesFractionalConvection<Q1ConvectionData>::ComputeGaussPointLHSContribution(
+        Q1ConvectionData& rData, MatrixType& rLHS)
+    {
+        AddQ1ConvectionContribution(rData, &rLHS, nullptr);
+    }
+
+    template <>
+    void TwoFluidNavierStokesFractionalConvection<Q1ConvectionData>::ComputeGaussPointRHSContribution(
+        Q1ConvectionData& rData, VectorType& rRHS)
+    {
+        AddQ1ConvectionContribution(rData, nullptr, &rRHS);
+    }
+
     template class TwoFluidNavierStokesFractionalConvection<TwoFluidNavierStokesFractionalConvectionData<2, 3>>;
+    template class TwoFluidNavierStokesFractionalConvection<TwoFluidNavierStokesFractionalConvectionData<2, 4>>;
     template class TwoFluidNavierStokesFractionalConvection<TwoFluidNavierStokesFractionalConvectionData<3, 4>>;
 
     /***********************************************************************************/

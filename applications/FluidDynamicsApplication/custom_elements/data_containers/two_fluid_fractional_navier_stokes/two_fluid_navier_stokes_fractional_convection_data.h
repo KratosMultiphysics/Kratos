@@ -13,6 +13,10 @@
 
 #pragma once
 
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
 #include "fluid_dynamics_application_variables.h"
 #include "custom_elements/data_containers/fluid_element_data.h"
 #include "utilities/element_size_calculator.h"
@@ -72,6 +76,15 @@ void Initialize(const Element& rElement, const ProcessInfo& rProcessInfo) overri
     this->FillFromHistoricalNodalData(MeshVelocity,MESH_VELOCITY, r_geometry, 0);
     this->FillFromProcessInfo(DeltaTime,DELTA_TIME,rProcessInfo);
     this->FillFromProcessInfo(DynamicTau,DYNAMIC_TAU,rProcessInfo);
+    if constexpr (TDim == 2 && TNumNodes == 4) {
+        ElementSize = std::numeric_limits<double>::max();
+        for (std::size_t i = 0; i < 4; ++i) {
+            const auto& a = r_geometry[i];
+            const auto& b = r_geometry[(i + 1) % 4];
+            ElementSize = std::min(ElementSize, std::hypot(a.X() - b.X(), a.Y() - b.Y()));
+        }
+        KRATOS_ERROR_IF(ElementSize <= 0.0) << "Fractional convection parent has a zero-length edge." << std::endl;
+    }
     const Vector& BDFVector = rProcessInfo[BDF_COEFFICIENTS];
     bdf0 = BDFVector[0];
     bdf1 = BDFVector[1];
@@ -85,7 +98,9 @@ void UpdateGeometryValues(
     const BoundedMatrix<double, TNumNodes, TDim>& rDN_DX) override
 {
     FluidElementData<TDim,TNumNodes, true>::UpdateGeometryValues(IntegrationPointIndex, NewWeight,rN,rDN_DX);
-    ElementSize = ElementSizeCalculator<TDim,TNumNodes>::GradientsElementSize(rDN_DX);
+    if constexpr (!(TDim == 2 && TNumNodes == 4)) {
+        ElementSize = ElementSizeCalculator<TDim,TNumNodes>::GradientsElementSize(rDN_DX);
+    }
 }
 
 static int Check(const Element& rElement, const ProcessInfo& rProcessInfo)
