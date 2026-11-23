@@ -24,6 +24,7 @@
 #include "includes/define.h"
 #include "includes/model_part.h"
 #include "includes/variables.h"
+#include "custom_utilities/piecewise_linear_interface_search.h"
 
 namespace Kratos {
 
@@ -169,7 +170,76 @@ public:
         return samples;
     }
 
+    /// Sample a one-phase water-normal extension at the supplied mesh nodes.
+    static std::vector<VelocityType> SampleWaterNormalNodes(
+        const ModelPart& rModelPart,
+        const TwoFluidPhaseVelocitySampler& rWater,
+        const PiecewiseLinearInterfaceSearch& rInterface,
+        const double Tolerance)
+    {
+        std::vector<VelocityType> samples;
+        samples.reserve(rModelPart.NumberOfNodes());
+        for (const auto& r_node : rModelPart.Nodes()) {
+            samples.push_back(SampleWaterNormalNode(r_node, rWater, rInterface, Tolerance));
+        }
+        return samples;
+    }
+
+    /// Same extension on a selected node subset, in the order supplied.
+    static std::vector<VelocityType> SampleWaterNormalNodeIds(
+        const ModelPart& rModelPart,
+        const std::vector<ModelPart::IndexType>& rNodeIds,
+        const TwoFluidPhaseVelocitySampler& rWater,
+        const PiecewiseLinearInterfaceSearch& rInterface,
+        const double Tolerance)
+    {
+        std::vector<VelocityType> samples;
+        samples.reserve(rNodeIds.size());
+        for (const auto id : rNodeIds) {
+            samples.push_back(SampleWaterNormalNode(rModelPart.GetNode(id), rWater, rInterface, Tolerance));
+        }
+        return samples;
+    }
+
+    /// Return all triangles intersecting the zero level set in container order.
+    static std::vector<ModelPart::IndexType> FindInterfaceElements(const ModelPart& rModelPart)
+    {
+        std::vector<ModelPart::IndexType> result;
+        for (const auto& r_element : rModelPart.Elements()) {
+            const auto& r_geometry = r_element.GetGeometry();
+            KRATOS_ERROR_IF(r_geometry.size() != 3)
+                << "Interface velocity diagnostics require triangular transport elements." << std::endl;
+            const double a = r_geometry[0].FastGetSolutionStepValue(DISTANCE);
+            const double b = r_geometry[1].FastGetSolutionStepValue(DISTANCE);
+            const double c = r_geometry[2].FastGetSolutionStepValue(DISTANCE);
+            if (std::min({a, b, c}) <= 0.0 && std::max({a, b, c}) >= 0.0) result.push_back(r_element.Id());
+        }
+        return result;
+    }
+
 private:
+    static VelocityType SampleWaterNormalNode(
+        const ModelPart::NodeType& rNode,
+        const TwoFluidPhaseVelocitySampler& rWater,
+        const PiecewiseLinearInterfaceSearch& rInterface,
+        const double Tolerance)
+    {
+        const double distance = rNode.FastGetSolutionStepValue(DISTANCE);
+        VelocityType value;
+        if (distance < -Tolerance) {
+            value = rWater.Sample(rNode.X(), rNode.Y());
+        } else {
+            const auto closest = rInterface.Closest({rNode.X(), rNode.Y(), rNode.Z()});
+            value = rWater.Sample(closest.second[0], closest.second[1]);
+            if (std::abs(distance) <= Tolerance) {
+                const auto water = rWater.Sample(rNode.X(), rNode.Y());
+                for (std::size_t d = 0; d < 2; ++d) value[d] = 0.5 * (value[d] + water[d]);
+            }
+        }
+        ValidateVelocity(value, rNode.Id());
+        value[2] = 0.0;
+        return value;
+    }
     CellsType mCells;
     std::string mPhaseName;
     double mTolerance;

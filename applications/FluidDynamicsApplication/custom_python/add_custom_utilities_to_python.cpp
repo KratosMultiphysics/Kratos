@@ -38,6 +38,11 @@
 #include "custom_utilities/acceleration_limitation_utilities.h"
 #include "custom_utilities/fluid_test_utilities.h"
 #include "custom_utilities/two_fluid_phase_velocity_sampler.h"
+#include "custom_utilities/piecewise_linear_interface_search.h"
+#include "custom_utilities/height_contour_extraction_utilities.h"
+#include "custom_utilities/general_contour_connectivity.h"
+#include "custom_utilities/general_contour_overlay.h"
+#include "custom_utilities/general_contour_validation.h"
 #include "custom_elements/d_vms.h"
 #include "custom_elements/data_containers/time_integrated_qs_vms/time_integrated_qs_vms_data.h"
 
@@ -53,6 +58,47 @@ namespace Python
 void  AddCustomUtilitiesToPython(pybind11::module& m)
 {
     namespace py = pybind11;
+
+    m.def("BuildGeneralContourWaterOverlay", &GeneralContourOverlay::Build,
+          py::arg("fluid_patch"), py::arg("level_set_part"), py::arg("tolerance"),
+          py::arg("positive_phase") = false,
+          "Clip a P1 phase into Cartesian Q1 cells without modifying DISTANCE.");
+
+    m.def("ValidateGeneralContour", &GeneralContourValidation::Validate,
+          py::arg("model_part"), py::arg("contour"), py::arg("bounds"),
+          py::arg("tolerance"), py::arg("indexed"),
+          "Validate contour topology and nodal phase signs in one batch.");
+
+    m.def("FindGeneralContourSharedEdges", &GeneralContourConnectivity::FindSharedEdges,
+          py::arg("phase"), py::arg("pieces"), py::arg("tolerance"),
+          "Find shared water-polygon edges using Cartesian cell adjacency.");
+    m.def("AssignGeneralContourWaterParents", &GeneralContourConnectivity::AssignParents,
+          py::arg("phase"), py::arg("pieces"), py::arg("air_areas"), py::arg("shared_edges"), py::arg("tolerance"),
+          "Assign nearby complete water parents through connected overlay pieces.");
+    m.def("FindGeneralContourPhysicalSegments", &GeneralContourConnectivity::FindPhysicalSegments,
+          py::arg("contour"), py::arg("pieces"), py::arg("parents"), py::arg("tolerance"),
+          "Partition an oriented physical interface by its water parent.");
+    m.def("FindGeneralContourConnectors", &GeneralContourConnectivity::FindConnectors,
+          py::arg("pieces"), py::arg("parents"), py::arg("shared_edges"), py::arg("bulk_cells"), py::arg("tolerance"),
+          "Generate oriented parent connectors from shared water edges.");
+    m.def("PrepareGeneralContourGapTriangles", &GeneralContourConnectivity::PrepareGapTriangles,
+          py::arg("phase"), py::arg("pieces"), py::arg("parents"), py::arg("air_areas"), py::arg("tolerance"),
+          "Validate parent bounds and triangulate water-gap polygons in one batch.");
+
+    py::class_<HeightContourExtractionUtilities>(m, "HeightContourExtractionUtilities")
+        .def_static("Collect", &HeightContourExtractionUtilities::Collect,
+                    py::arg("model_part"), py::arg("tolerance"))
+        .def_static("FindSignMismatches", &HeightContourExtractionUtilities::FindSignMismatches,
+                    py::arg("model_part"), py::arg("contour"), py::arg("tolerance"));
+
+    py::class_<PiecewiseLinearInterfaceSearch>(m, "PiecewiseLinearInterfaceSearch")
+        .def(py::init<std::vector<PiecewiseLinearInterfaceSearch::SegmentType>>(), py::arg("segments"))
+        .def("Closest", &PiecewiseLinearInterfaceSearch::Closest, py::arg("point"))
+        .def("ClosestPoints", &PiecewiseLinearInterfaceSearch::ClosestPoints, py::arg("points"))
+        .def("ClosestNodes", &PiecewiseLinearInterfaceSearch::ClosestNodes,
+             py::arg("model_part"), py::arg("excluded_node_ids"))
+        .def("SignedDistances", &PiecewiseLinearInterfaceSearch::SignedDistances,
+             py::arg("points"), py::arg("phase_labels"));
 
     using TimeIntegratedDVMSQ1 = DVMS<TimeIntegratedQSVMSData<2, 4>>;
     m.def("IsTimeIntegratedDVMS2D4N", [](Element& rElement) {
@@ -92,7 +138,15 @@ void  AddCustomUtilitiesToPython(pybind11::module& m)
              "Sample the mean velocity of the distinct parent traces at a point.")
         .def_static("SampleNodes", &TwoFluidPhaseVelocitySampler::SampleNodes,
              py::arg("model_part"), py::arg("water"), py::arg("air"), py::arg("tolerance"),
-             "Sample level-set nodes without changing their historical values.");
+             "Sample level-set nodes without changing their historical values.")
+        .def_static("SampleWaterNormalNodes", &TwoFluidPhaseVelocitySampler::SampleWaterNormalNodes,
+             py::arg("model_part"), py::arg("water"), py::arg("interface_search"), py::arg("tolerance"),
+             "Sample the one-phase water-normal extension without changing nodal values.")
+        .def_static("SampleWaterNormalNodeIds", &TwoFluidPhaseVelocitySampler::SampleWaterNormalNodeIds,
+             py::arg("model_part"), py::arg("node_ids"), py::arg("water"), py::arg("interface_search"), py::arg("tolerance"),
+             "Sample the one-phase water-normal extension at selected nodes.")
+        .def_static("FindInterfaceElements", &TwoFluidPhaseVelocitySampler::FindInterfaceElements,
+             py::arg("model_part"), "Find level-set triangles touching or crossing zero.");
 
     // Dynamic Smagorinsky utilitites
     py::class_<DynamicSmagorinskyUtils>(m,"DynamicSmagorinskyUtils")
