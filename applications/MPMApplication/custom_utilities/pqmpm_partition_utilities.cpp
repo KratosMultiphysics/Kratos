@@ -100,7 +100,7 @@ namespace Kratos
         // Prepare containers to hold all sub-points
         PointerVector<Node> nodes_list(number_of_nodes);
         IntegrationPointsArrayType ips(intersected_geometries.size());
-        Matrix N_matrix(intersected_geometries.size(), number_of_nodes, -1.0);
+        Matrix N_matrix = CreateFilled<Matrix>(intersected_geometries.size(), number_of_nodes, -1.0);
         DenseVector<Matrix> DN_De_vector(intersected_geometries.size());
 
         // Temporary local containers

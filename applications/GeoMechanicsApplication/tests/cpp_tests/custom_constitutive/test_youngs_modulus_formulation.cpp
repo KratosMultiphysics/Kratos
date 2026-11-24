@@ -89,7 +89,7 @@ KRATOS_TEST_CASE_IN_SUITE(GeoYoungsModulusFormulations_CalculateMinorPrincipalEf
 KRATOS_TEST_CASE_IN_SUITE(GeoYoungsModulusFormulations_CalculateMinorPrincipalEffectiveStress_TooSmallVector,
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
-    const auto stress_vector_finalized = Vector(3, 0.0);
+    const auto stress_vector_finalized = CreateFilled<Vector>(3, 0.0);
 
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         GeoYoungsModulusFormulations::CalculateMinorPrincipalEffectiveStress(stress_vector_finalized), "Could not compute principal stresses from stress vector with size 3. Expected 3 principal stresses, got 2.");
@@ -134,7 +134,7 @@ KRATOS_TEST_CASE_IN_SUITE(GeoYoungsModulusFormulations_GetYoungsModulus_Dispatch
 {
     GeoYoungsModulusFormulations::YoungsModulusVariant variant = GeoYoungsModulusFormulations::Constant{};
     Properties properties;
-    const auto dummy_stress = Vector(6, 0.0);
+    const auto dummy_stress = CreateFilled<Vector>(6, 0.0);
 
     constexpr auto reference_youngs_modulus = 15000.0;
     const auto     result                   = GeoYoungsModulusFormulations::GetYoungsModulus(

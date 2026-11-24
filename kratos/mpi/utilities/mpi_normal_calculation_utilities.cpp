@@ -63,7 +63,7 @@ void MPINormalCalculationUtils::OrientFaces(ModelPart& rModelPart,
     KRATOS_TRY;
 
     // Initialize normals as zero
-    const array_1d<double,3> Zero(3,0.0);
+    const array_1d<double,3> Zero = CreateFilled<array_1d<double, 3>>(0.0);
     for(ModelPart::NodeIterator itNode =  rModelPart.NodesBegin(); itNode != rModelPart.NodesEnd(); itNode++)
     {
         noalias(itNode->FastGetSolutionStepValue(NORMAL)) = Zero;
@@ -108,7 +108,7 @@ void MPINormalCalculationUtils::OrientFaces(ModelPart& rModelPart,
     {
         Geometry< Node >& rGeom = itCond->GetGeometry();
         GeometryData::KratosGeometryType GeoType = rGeom.GetGeometryType();
-        array_1d<double,3> FaceNormal(3,0.0);
+        array_1d<double,3> FaceNormal = CreateFilled<array_1d<double, 3>>(0.0);
 
         if (GeoType == GeometryData::KratosGeometryType::Kratos_Triangle3D3)
             FaceNormal3D(FaceNormal,rGeom);
@@ -276,7 +276,7 @@ void MPINormalCalculationUtils::InitializeNormalData(ModelPart& rModelPart,
         rActiveNeigh[i] = 0;
 
     // Fill local information
-    array_1d<double,3> normal(3,0.0);
+    array_1d<double,3> normal = CreateFilled<array_1d<double, 3>>(0.0);
     for (ModelPart::ConditionIterator i_condition = rModelPart.ConditionsBegin(); i_condition != rModelPart.ConditionsEnd(); i_condition++)
     {
         Geometry< Node >& r_geometry = i_condition->GetGeometry();
@@ -429,7 +429,7 @@ void MPINormalCalculationUtils::DetectEdges(ModelPart &rModelPart,
             int Offset = 3*MaxNeighs*AuxID;
 
             active_normals.resize(0);
-            array_1d<double,3> aux_normal(3,0.0);
+            array_1d<double,3> aux_normal = CreateFilled<array_1d<double, 3>>(0.0);
 
             for (int n = 0; n < NumNormals; n++)
             {
@@ -587,14 +587,14 @@ void MPINormalCalculationUtils::UpdateNodeNormals(ModelPart &rModelPart,
     //
     const double NodeFactor = 1.0/Dimension;
 
-    const array_1d<double,3> Zero(3,0.0);
+    const array_1d<double,3> Zero = CreateFilled<array_1d<double, 3>>(0.0);
     for (ModelPart::NodeIterator iNode = rModelPart.NodesBegin(); iNode != rModelPart.NodesEnd(); iNode++)
     {
         iNode->FastGetSolutionStepValue(NODAL_PAUX) = 0.0;
         iNode->FastGetSolutionStepValue(NORMAL) = Zero;
     }
 
-    array_1d<double,3> Normal(3,0.0);
+    array_1d<double,3> Normal = CreateFilled<array_1d<double, 3>>(0.0);
     for (ModelPart::ConditionIterator iCond = rModelPart.ConditionsBegin(); iCond != rModelPart.ConditionsEnd(); iCond++)
     {
         if ( iCond->GetValue(rVariable) != 0.0 ) // Only use marked conditions to calculate nodal normals

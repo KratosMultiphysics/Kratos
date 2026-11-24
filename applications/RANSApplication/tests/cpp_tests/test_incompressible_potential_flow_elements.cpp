@@ -84,7 +84,7 @@ KRATOS_TEST_CASE_IN_SUITE(RansIncompressiblePotentialFlowVelocity2D3N_CalculateL
     auto& r_model_part = RansIncompressiblePotentialFlowVelocity2D3NSetUp(model);
 
     // Test:
-    Matrix LHS, ref_LHS(3, 3, 0.0);
+    Matrix LHS, ref_LHS = CreateFilled<Matrix>(3, 3, 0.0);
     Vector RHS, ref_RHS(3);
     auto& r_element = r_model_part.Elements().front();
     r_element.CalculateLocalSystem(
@@ -114,7 +114,7 @@ KRATOS_TEST_CASE_IN_SUITE(RansIncompressiblePotentialFlowVelocity2D3N_CalculateL
     auto& r_model_part = RansIncompressiblePotentialFlowVelocity2D3NSetUp(model);
 
     // Test:
-    Matrix LHS, ref_LHS(3, 3, 0.0);
+    Matrix LHS, ref_LHS = CreateFilled<Matrix>(3, 3, 0.0);
     auto& r_element = r_model_part.Elements().front();
     r_element.CalculateLeftHandSide(
         LHS, static_cast<const ProcessInfo&>(r_model_part.GetProcessInfo()));

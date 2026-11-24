@@ -337,7 +337,7 @@ namespace Kratos {
             double LocalContactForce[3] = {0.0};
             double GlobalContactForce[3] = {0.0};
 
-            array_1d<double, 3> other_ball_to_ball_forces(3,0.0);
+            array_1d<double, 3> other_ball_to_ball_forces = CreateFilled<array_1d<double, 3>>(0.0);
             ComputeOtherBallToBallForces(other_ball_to_ball_forces);
 
             AddUpForcesAndProject(data_buffer.mOldLocalCoordSystem,

@@ -52,7 +52,7 @@ public:
 
 struct StiffnessInputs {
     const Matrix BMatrix = UblasUtilities::CreateMatrix({{1, 2, 3, 4}, {5, 6, 7, 8}, {9, 10, 11, 12}});
-    const Vector Strain = Vector{4, 0.5};
+    const Vector Strain = CreateFilled<Vector>(4, 0.5);
     const Matrix ConstitutiveMatrix = UblasUtilities::CreateMatrix({{1, 2, 3}, {4, 5, 6}, {7, 8, 9}});
     const Vector                          StressVector = UblasUtilities::CreateVector({1, 2, 3});
     std::vector<ConstitutiveLaw::Pointer> MockLaws{

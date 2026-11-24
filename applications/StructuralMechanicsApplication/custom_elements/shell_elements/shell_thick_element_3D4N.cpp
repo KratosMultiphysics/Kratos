@@ -770,7 +770,7 @@ void ShellThickElement3D4N<TKinematics>::CalculateLaminaStrains(ShellCrossSectio
     double kap_xy = generalizedStrains[5];	//this is still engineering
 
     // Get ply thicknesses
-    Vector ply_thicknesses = Vector(section->NumberOfPlies(), 0.0);
+    Vector ply_thicknesses = CreateFilled<Vector>(section->NumberOfPlies(), 0.0);
     section->GetPlyThicknesses(GetProperties(), ply_thicknesses);
 
     // Resize output vector. 2 Surfaces for each ply
@@ -863,13 +863,13 @@ double ShellThickElement3D4N<TKinematics>::CalculateTsaiWuPlaneStress(const std:
     bool disable_in_plane_interaction = false;
 
     // First, F_i
-    Vector F_i = Vector(3, 0.0);
+    Vector F_i = CreateFilled<Vector>(3, 0.0);
     F_i[0] = 1.0 / rLamina_Strengths(0, 0) - 1.0 / rLamina_Strengths(0, 1);
     F_i[1] = 1.0 / rLamina_Strengths(0, 2) - 1.0 / rLamina_Strengths(1, 0);
     F_i[2] = 0.0;
 
     // Second, F_ij
-    Matrix F_ij = Matrix(5, 5, 0.0);
+    Matrix F_ij = CreateFilled<Matrix>(5, 5, 0.0);
     F_ij.clear();
     F_ij(0, 0) = 1.0 / rLamina_Strengths(0, 0) / rLamina_Strengths(0, 1);	// 11
     F_ij(1, 1) = 1.0 / rLamina_Strengths(0, 2) / rLamina_Strengths(1, 0);	// 22

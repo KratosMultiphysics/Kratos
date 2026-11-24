@@ -299,7 +299,7 @@ KRATOS_TEST_CASE_IN_SUITE(CoSimIODataExport_direct_vector, KratosCoSimulationFas
     for (std::size_t i=0; i<num_nodes; ++i) {
         auto p_node = kratos_model_part.CreateNewNode(i+1, i*1.5, i+3.5, i-8.6);
         auto p_elem = kratos_model_part.CreateNewElement("Element2D1N", i+1, std::vector<std::size_t>{i+1ul}, p_props);
-        const array_1d<double, 3> vals(3, ref_values[i]);
+        const array_1d<double, 3> vals = CreateFilled<array_1d<double, 3>>(ref_values[i]);
         p_node->FastGetSolutionStepValue(DISPLACEMENT) = vals;
         p_node->GetValue(ROTATION) = vals;
         p_elem->GetValue(VELOCITY) = vals;
@@ -355,7 +355,7 @@ KRATOS_TEST_CASE_IN_SUITE(CoSimIODataExport_reordered_vector, KratosCoSimulation
     KRATOS_EXPECT_EQ(kratos_model_part.NumberOfProperties(), 1);
 
     for (std::size_t i=0; i<num_nodes; ++i) {
-        const array_1d<double, 3> vals(3, ref_values[i]);
+        const array_1d<double, 3> vals = CreateFilled<array_1d<double, 3>>(ref_values[i]);
         kratos_model_part.Nodes().find(cosimio_ids[i])->FastGetSolutionStepValue(DISPLACEMENT) = vals;
         kratos_model_part.Nodes().find(cosimio_ids[i])->GetValue(ROTATION) = vals;
         kratos_model_part.Elements().find(cosimio_ids[i])->GetValue(VELOCITY) = vals;
@@ -479,7 +479,7 @@ KRATOS_TEST_CASE_IN_SUITE(CoSimIODataImport_direct_vector, KratosCoSimulationFas
     for (std::size_t i=0; i<num_nodes; ++i) {
         auto p_node = kratos_model_part.NodesBegin()+i;
         auto p_elem = kratos_model_part.ElementsBegin()+i;
-        const array_1d<double, 3> vals(3, ref_values[i]);
+        const array_1d<double, 3> vals = CreateFilled<array_1d<double, 3>>(ref_values[i]);
         KRATOS_EXPECT_VECTOR_EQ(p_node->FastGetSolutionStepValue(DISPLACEMENT), vals);
         KRATOS_EXPECT_VECTOR_EQ(p_node->GetValue(ROTATION), vals);
         KRATOS_EXPECT_VECTOR_EQ(p_elem->GetValue(VELOCITY), vals);
@@ -527,7 +527,7 @@ KRATOS_TEST_CASE_IN_SUITE(CoSimIODataImport_reordered_vector, KratosCoSimulation
     for (std::size_t i=0; i<num_nodes; ++i) {
         auto& r_node = *(kratos_model_part.Nodes().find(cosimio_ids[i]));
         auto& r_elem = *(kratos_model_part.Elements().find(cosimio_ids[i]));
-        const array_1d<double, 3> vals(3, ref_values[i]);
+        const array_1d<double, 3> vals = CreateFilled<array_1d<double, 3>>(ref_values[i]);
         KRATOS_EXPECT_VECTOR_EQ(r_node.FastGetSolutionStepValue(DISPLACEMENT), vals);
         KRATOS_EXPECT_VECTOR_EQ(r_node.GetValue(ROTATION), vals);
         KRATOS_EXPECT_VECTOR_EQ(r_elem.GetValue(VELOCITY), vals);

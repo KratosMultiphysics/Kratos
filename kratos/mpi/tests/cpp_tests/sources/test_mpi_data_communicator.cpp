@@ -113,7 +113,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorSynchronizeVector, KratosMPICoreFas
     const int world_rank = mpi_world_communicator.Rank();
     const int world_size = mpi_world_communicator.Size();
 
-    Vector local(world_rank + 1, world_rank);
+    Vector local = CreateFilled<Vector>(world_rank + 1, world_rank);
     const auto is_resized = mpi_world_communicator.SynchronizeShape(local);
 
     if (world_rank + 1 == world_size) {
@@ -127,7 +127,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorSynchronizeVector, KratosMPICoreFas
     const int send_rank = world_rank + 1 == world_size ? 0 : world_rank + 1;
     const int recv_rank = world_rank == 0 ? world_size - 1 : world_rank - 1;
 
-    Vector send_value(world_rank + 1, -1), recv_value;
+    Vector send_value = CreateFilled<Vector>(world_rank + 1, -1), recv_value;
     KRATOS_EXPECT_TRUE(mpi_world_communicator.SynchronizeShape(send_value, send_rank, 0, recv_value, recv_rank, 0));
     KRATOS_EXPECT_EQ(static_cast<int>(recv_value.size()), recv_rank + 1);
 }
@@ -138,7 +138,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorSynchronizeMatrix, KratosMPICoreFas
     const int world_rank = mpi_world_communicator.Rank();
     const int world_size = mpi_world_communicator.Size();
 
-    Matrix local(world_rank + 1, world_rank + 1, world_rank);
+    Matrix local = CreateFilled<Matrix>(world_rank + 1, world_rank + 1, world_rank);
     const auto is_resized = mpi_world_communicator.SynchronizeShape(local);
 
     if (world_rank + 1 == world_size) {
@@ -153,7 +153,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorSynchronizeMatrix, KratosMPICoreFas
     const int send_rank = world_rank + 1 == world_size ? 0 : world_rank + 1;
     const int recv_rank = world_rank == 0 ? world_size - 1 : world_rank - 1;
 
-    Matrix send_value(world_rank + 1, world_rank + 1, -1), recv_value;
+    Matrix send_value = CreateFilled<Matrix>(world_rank + 1, world_rank + 1, -1), recv_value;
     KRATOS_EXPECT_TRUE(mpi_world_communicator.SynchronizeShape(send_value, send_rank, 0, recv_value, recv_rank, 0));
     KRATOS_EXPECT_EQ(static_cast<int>(recv_value.size1()), recv_rank + 1);
     KRATOS_EXPECT_EQ(static_cast<int>(recv_value.size2()), recv_rank + 1);
@@ -2310,7 +2310,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorSendRecvArray1d, KratosMPICoreFastS
     std::vector<array_1d<double, 3>> send_buffer{2};
     send_buffer[0] = array_1d<double, 3>{2.0*(world_rank+1), 3.0*(world_rank+1),  5.0*(world_rank+1)};
     send_buffer[1] = array_1d<double, 3>{4.0*(world_rank+1), 6.0*(world_rank+1), 10.0*(world_rank+1)};
-    std::vector<array_1d<double, 3>> recv_buffer(2, array_1d<double, 3>(3, -1));
+    std::vector<array_1d<double, 3>> recv_buffer(2, CreateFilled<array_1d<double, 3>>(-1));
 
     if (world_size > 1) {
         array_1d<double, 3> expected_recv{2.0*(recv_rank+1), 3.0*(recv_rank+1), 5.0*(recv_rank+1)}, result;
@@ -2351,7 +2351,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorSendRecvVector, KratosMPICoreFastSu
     send_value[1] = 3.0*(world_rank+1);
     send_value[2] = 5.0*(world_rank+1);
     send_value[3] = 7.0*(world_rank+1);
-    Vector recv_value{4, -1};
+    Vector recv_value = CreateFilled<Vector>(4, -1);
 
     std::vector<Vector> send_buffer{2, Vector(4)};
     send_buffer[0][0] =  2.0*(world_rank+1);
@@ -2362,7 +2362,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorSendRecvVector, KratosMPICoreFastSu
     send_buffer[1][1] =  6.0*(world_rank+1);
     send_buffer[1][2] = 10.0*(world_rank+1);
     send_buffer[1][3] = 14.0*(world_rank+1);
-    std::vector<Vector> recv_buffer(2, Vector(4, -1));
+    std::vector<Vector> recv_buffer(2, CreateFilled<Vector>(4, -1));
 
     if (world_size > 1) {
         array_1d<double, 4> expected_recv{2.0*(recv_rank+1), 3.0*(recv_rank+1), 5.0*(recv_rank+1), 7.0*(recv_rank+1)}, result;
@@ -2403,7 +2403,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorSendRecvMatrix, KratosMPICoreFastSu
     send_value.data()[1] = 3.0*(world_rank+1);
     send_value.data()[2] = 5.0*(world_rank+1);
     send_value.data()[3] = 7.0*(world_rank+1);
-    Matrix recv_value{2, 2, -1};
+    Matrix recv_value = CreateFilled<Matrix>(2, 2, -1);
 
     std::vector<Matrix> send_buffer{2, Matrix(2, 2)};
     send_buffer[0].data()[0] =  2.0*(world_rank+1);
@@ -2414,7 +2414,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorSendRecvMatrix, KratosMPICoreFastSu
     send_buffer[1].data()[1] =  6.0*(world_rank+1);
     send_buffer[1].data()[2] = 10.0*(world_rank+1);
     send_buffer[1].data()[3] = 14.0*(world_rank+1);
-    std::vector<Matrix> recv_buffer(2, Matrix(2, 2, -1));
+    std::vector<Matrix> recv_buffer(2, CreateFilled<Matrix>(2, 2, -1));
 
     if (world_size > 1) {
         Matrix expected_recv(2, 2), result(2, 2);
@@ -3519,7 +3519,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorScattervArray1d, KratosMPICoreFastS
     };
 
     const int recv_size = make_message_size(world_rank);
-    std::vector<array_1d<double, 3>> recv_buffer(recv_size, array_1d<double, 3>(3, -1));
+    std::vector<array_1d<double, 3>> recv_buffer(recv_size, CreateFilled<array_1d<double, 3>>(-1));
 
     const int message_padding = 1;
     if (world_rank == send_rank) {
@@ -3616,7 +3616,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorScattervVector, KratosMPICoreFastSu
     };
 
     const int recv_size = make_message_size(world_rank);
-    std::vector<Vector> recv_buffer(recv_size, Vector(4, -1));
+    std::vector<Vector> recv_buffer(recv_size, CreateFilled<Vector>(4, -1));
 
     Vector base_value(4);
     base_value[0] = 2; base_value[1] = 3; base_value[2] = 4; base_value[3] = 5;
@@ -3717,7 +3717,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorScattervMatrix, KratosMPICoreFastSu
     };
 
     const int recv_size = make_message_size(world_rank);
-    std::vector<Matrix> recv_buffer(recv_size, Matrix(2, 2, -1));
+    std::vector<Matrix> recv_buffer(recv_size, CreateFilled<Matrix>(2, 2, -1));
 
     Matrix base_value(2, 2);
     base_value.data()[0] = 2; base_value.data()[1] = 3; base_value.data()[2] = 4; base_value.data()[3] = 5;
@@ -3955,7 +3955,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGatherArray1d, KratosMPICoreFastSui
     std::vector<array_1d<double, 3>> recv_buffer;
 
     if (world_rank == recv_rank) {
-        recv_buffer = std::vector<array_1d<double, 3>>(2*world_size, array_1d<double, 3>(3, -1));
+        recv_buffer = std::vector<array_1d<double, 3>>(2*world_size, CreateFilled<array_1d<double, 3>>(-1));
     }
 
     // two-buffer version
@@ -4014,7 +4014,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGatherVector, KratosMPICoreFastSuit
     std::vector<Vector> recv_buffer;
 
     if (world_rank == recv_rank) {
-        recv_buffer = std::vector<Vector>(2*world_size, Vector(4, -1));
+        recv_buffer = std::vector<Vector>(2*world_size, CreateFilled<Vector>(4, -1));
     }
 
     // two-buffer version
@@ -4073,7 +4073,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGatherMatrix, KratosMPICoreFastSuit
     std::vector<Matrix> recv_buffer;
 
     if (world_rank == recv_rank) {
-        recv_buffer = std::vector<Matrix>(2*world_size, Matrix(2, 2, -1));
+        recv_buffer = std::vector<Matrix>(2*world_size, CreateFilled<Matrix>(2, 2, -1));
     }
 
     // two-buffer version
@@ -4387,7 +4387,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGathervArray1d, KratosMPICoreFastSu
     std::vector<int> recv_offsets(0);
 
     if (world_rank == recv_rank) {
-        recv_buffer.resize(recv_size, array_1d<double, 3>(3, -1));
+        recv_buffer.resize(recv_size, CreateFilled<array_1d<double, 3>>(-1));
         recv_sizes.resize(world_size);
         recv_offsets.resize(world_size);
         for (int rank = 0; rank < world_size; rank++) {
@@ -4403,7 +4403,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGathervArray1d, KratosMPICoreFastSu
      * there are some uninitialized padding values on the recv message.
      * This is essentially the inverse of the test DataCommunicatorScatterv
      */
-    array_1d<double, 3> base_value{2, 3, 4}, padded_value(3, -1), result;
+    array_1d<double, 3> base_value{2, 3, 4}, padded_value = CreateFilled<array_1d<double, 3>>(-1), result;
     if (world_rank == recv_rank) {
         for (int rank = 0; rank < world_size; rank++) {
             int recv_size = make_message_size(rank);
@@ -4499,7 +4499,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGathervVector, KratosMPICoreFastSui
     std::vector<int> recv_offsets(0);
 
     if (world_rank == recv_rank) {
-        recv_buffer.resize(recv_size, Vector(4, -1));
+        recv_buffer.resize(recv_size, CreateFilled<Vector>(4, -1));
         recv_sizes.resize(world_size);
         recv_offsets.resize(world_size);
         for (int rank = 0; rank < world_size; rank++) {
@@ -4515,7 +4515,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGathervVector, KratosMPICoreFastSui
      * there are some uninitialized padding values on the recv message.
      * This is essentially the inverse of the test DataCommunicatorScatterv
      */
-    array_1d<double, 4> base_value{2, 3, 5, 7}, padded_value(4, -1), result;
+    array_1d<double, 4> base_value{2, 3, 5, 7}, padded_value = CreateFilled<array_1d<double, 4>>(-1), result;
     if (world_rank == recv_rank) {
         for (int rank = 0; rank < world_size; rank++) {
             int recv_size = make_message_size(rank);
@@ -4611,7 +4611,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGathervMatrix, KratosMPICoreFastSui
     std::vector<int> recv_offsets(0);
 
     if (world_rank == recv_rank) {
-        recv_buffer.resize(recv_size, Matrix(2, 2, -1));
+        recv_buffer.resize(recv_size, CreateFilled<Matrix>(2, 2, -1));
         recv_sizes.resize(world_size);
         recv_offsets.resize(world_size);
         for (int rank = 0; rank < world_size; rank++) {
@@ -4627,7 +4627,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGathervMatrix, KratosMPICoreFastSui
      * there are some uninitialized padding values on the recv message.
      * This is essentially the inverse of the test DataCommunicatorScatterv
      */
-    Matrix base_value(2, 2), padded_value(2, 2, -1), result(2, 2);
+    Matrix base_value(2, 2), padded_value = CreateFilled<Matrix>(2, 2, -1), result(2, 2);
     base_value.data()[0] = 2;
     base_value.data()[1] = 3;
     base_value.data()[2] = 5;
@@ -4836,7 +4836,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGatherArray1d, KratosMPICoreFast
     send_buffer[1] = array_1d<double, 3>{4.0*(world_rank+1), 6.0*(world_rank+1), 10.0*(world_rank+1)};
 
     // two-buffer version
-    std::vector<array_1d<double, 3>> recv_buffer(2*world_size, array_1d<double, 3>(3, -1));
+    std::vector<array_1d<double, 3>> recv_buffer(2*world_size, CreateFilled<array_1d<double, 3>>(-1));
     mpi_world_communicator.AllGather(send_buffer, recv_buffer);
 
     array_1d<double, 3> base_values{2, 3, 5}, result;
@@ -4897,7 +4897,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGatherVector, KratosMPICoreFastS
     send_buffer[1][3] = 14.0*(world_rank+1);
 
     // two-buffer version
-    std::vector<Vector> recv_buffer(2*world_size, Vector(4, -1));
+    std::vector<Vector> recv_buffer(2*world_size, CreateFilled<Vector>(4, -1));
     mpi_world_communicator.AllGather(send_buffer, recv_buffer);
 
     array_1d<double, 4> base_values{2, 3, 5, 7}, result;
@@ -4958,7 +4958,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGatherMatrix, KratosMPICoreFastS
     send_buffer[1].data()[3] = 14.0*(world_rank+1);
 
     // two-buffer version
-    std::vector<Matrix> recv_buffer(2*world_size, Matrix(2, 2, -1));
+    std::vector<Matrix> recv_buffer(2*world_size, CreateFilled<Matrix>(2, 2, -1));
     mpi_world_communicator.AllGather(send_buffer, recv_buffer);
 
     Matrix base_values(2, 2), result(2, 2);
@@ -5229,7 +5229,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGathervArray1d, KratosMPICoreFas
     std::vector<int> recv_sizes(0);
     std::vector<int> recv_offsets(0);
 
-    recv_buffer.resize(recv_size, array_1d<double, 3>(3, -1));
+    recv_buffer.resize(recv_size, CreateFilled<array_1d<double, 3>>(-1));
     recv_sizes.resize(world_size);
     recv_offsets.resize(world_size);
     for (int rank = 0; rank < world_size; rank++) {
@@ -5244,7 +5244,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGathervArray1d, KratosMPICoreFas
      * there are some uninitialized padding values on the recv message.
      * This is essentially the inverse of the test DataCommunicatorScatterv
      */
-    array_1d<double, 3> base_value{2, 3, 5}, padding(3, -1), result;
+    array_1d<double, 3> base_value{2, 3, 5}, padding = CreateFilled<array_1d<double, 3>>(-1), result;
     for (int rank = 0; rank < world_size; rank++) {
         int recv_size = make_message_size(rank);
         int recv_offset = make_message_distance(rank, message_padding);
@@ -5329,7 +5329,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGathervVector, KratosMPICoreFast
     std::vector<int> recv_sizes(0);
     std::vector<int> recv_offsets(0);
 
-    recv_buffer.resize(recv_size, Vector(4, -1));
+    recv_buffer.resize(recv_size, CreateFilled<Vector>(4, -1));
     recv_sizes.resize(world_size);
     recv_offsets.resize(world_size);
     for (int rank = 0; rank < world_size; rank++) {
@@ -5344,7 +5344,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGathervVector, KratosMPICoreFast
      * there are some uninitialized padding values on the recv message.
      * This is essentially the inverse of the test DataCommunicatorScatterv
      */
-    array_1d<double, 4> base_value{2, 3, 5, 7}, padding(4, -1), result;
+    array_1d<double, 4> base_value{2, 3, 5, 7}, padding = CreateFilled<array_1d<double, 4>>(-1), result;
     for (int rank = 0; rank < world_size; rank++) {
         int recv_size = make_message_size(rank);
         int recv_offset = make_message_distance(rank, message_padding);
@@ -5429,7 +5429,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGathervMatrix, KratosMPICoreFast
     std::vector<int> recv_sizes(0);
     std::vector<int> recv_offsets(0);
 
-    recv_buffer.resize(recv_size, Matrix(2, 2, -1));
+    recv_buffer.resize(recv_size, CreateFilled<Matrix>(2, 2, -1));
     recv_sizes.resize(world_size);
     recv_offsets.resize(world_size);
     for (int rank = 0; rank < world_size; rank++) {
@@ -5444,7 +5444,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGathervMatrix, KratosMPICoreFast
      * there are some uninitialized padding values on the recv message.
      * This is essentially the inverse of the test DataCommunicatorScatterv
      */
-    Matrix base_value(2, 2), padding(2, 2, -1), result(2, 2);
+    Matrix base_value(2, 2), padding = CreateFilled<Matrix>(2, 2, -1), result(2, 2);
     base_value.data()[0] = 2;
     base_value.data()[1] = 3;
     base_value.data()[2] = 5;

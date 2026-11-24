@@ -580,9 +580,9 @@ KRATOS_TEST_CASE_IN_SUITE(UPwSmallStrainElement_SetValuesOnIntegrationPointsMatr
     auto cauchy_stress_vector = UblasUtilities::CreateVector({1000.0, 2000.0, 3000.0, 4000.0});
     std::vector<Vector> cauchy_stress_vectors;
     cauchy_stress_vectors.push_back(cauchy_stress_vector);
-    cauchy_stress_vector += Vector(4, 1000.0);
+    cauchy_stress_vector += CreateFilled<Vector>(4, 1000.0);
     cauchy_stress_vectors.push_back(cauchy_stress_vector);
-    cauchy_stress_vector += Vector(4, 1000.0);
+    cauchy_stress_vector += CreateFilled<Vector>(4, 1000.0);
     cauchy_stress_vectors.push_back(cauchy_stress_vector);
 
     p_element->SetValuesOnIntegrationPoints(CAUCHY_STRESS_VECTOR, cauchy_stress_vectors, process_info);

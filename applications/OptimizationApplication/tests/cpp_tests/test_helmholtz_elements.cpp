@@ -80,7 +80,7 @@ KRATOS_TEST_CASE_IN_SUITE(HelmholtzSolidElement, KratosOptimizationFastSuite)
 
     KRATOS_EXPECT_MATRIX_NEAR(lhs, ref_lhs, 1e-9);
 
-    Vector ref_rhs(4, -4.166666666667e-02);
+    Vector ref_rhs = CreateFilled<Vector>(4, -4.166666666667e-02);
     KRATOS_EXPECT_VECTOR_NEAR(rhs, ref_rhs, 1e-9);
 }
 
@@ -185,7 +185,7 @@ KRATOS_TEST_CASE_IN_SUITE(HelmholtzVectorSolidElement, KratosOptimizationFastSui
 
     KRATOS_EXPECT_MATRIX_NEAR(lhs, ref_lhs, 1e-9);
 
-    Vector ref_rhs(12, -4.166666666667e-02);
+    Vector ref_rhs = CreateFilled<Vector>(12, -4.166666666667e-02);
     KRATOS_EXPECT_VECTOR_NEAR(rhs, ref_rhs, 1e-9);
 }
 
@@ -250,7 +250,7 @@ KRATOS_TEST_CASE_IN_SUITE(HelmholtzSurfaceElement, KratosOptimizationFastSuite)
 
     KRATOS_EXPECT_MATRIX_NEAR(lhs, ref_lhs, 1e-9);
 
-    Vector ref_rhs(4, -2.500000000000e-01);
+    Vector ref_rhs = CreateFilled<Vector>(4, -2.500000000000e-01);
     KRATOS_EXPECT_VECTOR_NEAR(rhs, ref_rhs, 1e-9);
 }
 
@@ -354,7 +354,7 @@ KRATOS_TEST_CASE_IN_SUITE(HelmholtzVectorSurfaceElement, KratosOptimizationFastS
 
     KRATOS_EXPECT_MATRIX_NEAR(lhs, ref_lhs, 1e-9);
 
-    Vector ref_rhs(12, -2.500000000000e-01);
+    Vector ref_rhs = CreateFilled<Vector>(12, -2.500000000000e-01);
     KRATOS_EXPECT_VECTOR_NEAR(rhs, ref_rhs, 1e-9);
 }
 
@@ -504,7 +504,7 @@ KRATOS_TEST_CASE_IN_SUITE(HelmholtzSolidShapeElement, KratosOptimizationFastSuit
 
     KRATOS_EXPECT_MATRIX_NEAR(lhs, ref_lhs, 1e-9);
 
-    Vector ref_rhs(12, -4.166666666667e-02);
+    Vector ref_rhs = CreateFilled<Vector>(12, -4.166666666667e-02);
     KRATOS_EXPECT_VECTOR_NEAR(rhs, ref_rhs, 1e-9);
 }
 

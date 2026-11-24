@@ -195,7 +195,7 @@ public:
     using GeometryType = Geometry<Node>;
 
     explicit BeamMapperLocalSystem(NodePointerType pNode) : mpNode(pNode) {
-        VectorType zeroVector(3, 0.0);
+        VectorType zeroVector = CreateFilled<VectorType>(3, 0.0);
         mRotationVectorOfSection = zeroVector;
     }
 

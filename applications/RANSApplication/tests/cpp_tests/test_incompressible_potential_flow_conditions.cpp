@@ -128,7 +128,7 @@ KRATOS_TEST_CASE_IN_SUITE(RansIncompressiblePotentialFlowVelocityInlet2D2N_Calcu
     auto& r_model_part = RansIncompressiblePotentialFlowVelocityInlet2D2NSetUp(model);
 
     // Test:
-    Matrix LHS, ref_LHS(2, 2, 0.0);
+    Matrix LHS, ref_LHS = CreateFilled<Matrix>(2, 2, 0.0);
     auto& r_condition = r_model_part.Conditions().front();
 
     const auto& r_process_info = r_model_part.GetProcessInfo();
@@ -154,7 +154,7 @@ KRATOS_TEST_CASE_IN_SUITE(RansIncompressiblePotentialFlowVelocityInlet2D2N_Calcu
     auto& r_model_part = RansIncompressiblePotentialFlowVelocityInlet2D2NSetUp(model);
 
     // Test:
-    Vector RHS, ref_RHS(2, 0.0);
+    Vector RHS, ref_RHS = CreateFilled<Vector>(2, 0.0);
     auto& r_condition = r_model_part.Conditions().front();
 
     const auto& r_process_info = r_model_part.GetProcessInfo();

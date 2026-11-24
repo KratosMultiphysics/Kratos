@@ -267,9 +267,9 @@ protected:
 
     void ComputeSplitOssProjections(ModelPart& rModelPart) override
     {
-        const array_1d<double,3> zero(3,0.0);
+        const array_1d<double,3> zero = CreateFilled<array_1d<double, 3>>(0.0);
 
-        array_1d<double,3> out(3,0.0);
+        array_1d<double,3> out = CreateFilled<array_1d<double, 3>>(0.0);
 
 #pragma omp parallel
         {
@@ -367,8 +367,8 @@ protected:
     {
         ModelPart& r_model_part = BaseType::GetModelPart();
 
-        const array_1d<double,3> zero(3,0.0);
-        array_1d<double,3> out(3,0.0);
+        const array_1d<double,3> zero = CreateFilled<array_1d<double, 3>>(0.0);
+        array_1d<double,3> out = CreateFilled<array_1d<double, 3>>(0.0);
 
 #pragma omp parallel
         {
@@ -418,8 +418,8 @@ protected:
                 const auto slave_node_id = slave_dof->Id(); // DOF ID is same as node ID
                 auto& r_slave_node = rModelPart.Nodes()[slave_node_id];
                 r_slave_node.GetValue(NODAL_AREA)= 0;
-                r_slave_node.GetValue(CONV_PROJ)= array_1d<double,3>(3,0.0);
-                r_slave_node.GetValue(PRESS_PROJ)= array_1d<double,3>(3,0.0);
+                r_slave_node.GetValue(CONV_PROJ)= CreateFilled<array_1d<double, 3>>(0.0);
+                r_slave_node.GetValue(PRESS_PROJ)= CreateFilled<array_1d<double, 3>>(0.0);
                 r_slave_node.GetValue(DIVPROJ)= 0 ;
             }
         }
@@ -470,8 +470,8 @@ protected:
                 it_node->FastGetSolutionStepValue(DIVPROJ) = it_node->GetValue(DIVPROJ);
                 // reset for next iteration
                 it_node->GetValue(NODAL_AREA) = 0.0;
-                it_node->GetValue(CONV_PROJ) = array_1d<double,3>(3,0.0);
-                it_node->GetValue(PRESS_PROJ) = array_1d<double,3>(3,0.0);
+                it_node->GetValue(CONV_PROJ) = CreateFilled<array_1d<double, 3>>(0.0);
+                it_node->GetValue(PRESS_PROJ) = CreateFilled<array_1d<double, 3>>(0.0);
                 it_node->GetValue(DIVPROJ) = 0.0;
             }
         }
@@ -529,7 +529,7 @@ protected:
             if ( r_delta_vel[0]*r_delta_vel[0] + r_delta_vel[1]*r_delta_vel[1] + r_delta_vel[2]*r_delta_vel[2] != 0.0)
             {
                 it_node->FastGetSolutionStepValue(FRACT_VEL) = it_node->GetValue(FRACT_VEL);
-                r_delta_vel = array_1d<double,3>(3,0.0);
+                r_delta_vel = CreateFilled<array_1d<double, 3>>(0.0);
             }
         }
     }

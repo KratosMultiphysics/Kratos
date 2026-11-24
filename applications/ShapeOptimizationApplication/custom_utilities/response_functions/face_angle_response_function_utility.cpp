@@ -104,7 +104,7 @@ void FaceAngleResponseFunctionUtility::CalculateGradient()
 		}
 
 		// Compute sensitivities using finite differencing in the three spatial direction
-		array_3d gradient(3, 0.0);
+		array_3d gradient = CreateFilled<array_3d>(0.0);
 
 		for (auto& node_i : cond_i.GetGeometry()){
 

@@ -234,7 +234,7 @@ void ApplyK0ProcedureProcess::CalculateK0Stresses(Element& rElement, const Proce
         if (r_properties.Has(OCR)) {
             // Determine OCR dependent K0 values ( constant per element! )
             k0_vector *= r_properties[OCR];
-            const array_1d<double, 3> correction(3, poisson_u_r_factor * (r_properties[OCR] - 1.0));
+            const array_1d<double, 3> correction = CreateFilled<array_1d<double, 3>>(poisson_u_r_factor * (r_properties[OCR] - 1.0));
             k0_vector -= correction;
         } else if (r_properties.Has(POP)) {
             // POP is entered as positive value, convention here is compression negative.

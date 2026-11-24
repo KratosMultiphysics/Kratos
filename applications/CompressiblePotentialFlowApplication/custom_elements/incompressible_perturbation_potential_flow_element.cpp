@@ -237,14 +237,14 @@ void IncompressiblePerturbationPotentialFlowElement<Dim, NumNodes>::CalculateOnI
         rValues.resize(1);
     if (rVariable == VELOCITY){
         const array_1d<double, 3> v_inf = rCurrentProcessInfo[FREE_STREAM_VELOCITY];
-        array_1d<double, 3> v(3, 0.0);
+        array_1d<double, 3> v = CreateFilled<array_1d<double, 3>>(0.0);
         array_1d<double, Dim> vaux = PotentialFlowUtilities::ComputeVelocity<Dim,NumNodes>(*this);
         for (unsigned int k = 0; k < Dim; k++)
             v[k] = vaux[k] + v_inf[k];
         rValues[0] = v;
     }
     else if (rVariable == PERTURBATION_VELOCITY){
-        array_1d<double, 3> v(3, 0.0);
+        array_1d<double, 3> v = CreateFilled<array_1d<double, 3>>(0.0);
         array_1d<double, Dim> vaux = PotentialFlowUtilities::ComputeVelocity<Dim,NumNodes>(*this);
         for (unsigned int k = 0; k < Dim; k++)
             v[k] = vaux[k];

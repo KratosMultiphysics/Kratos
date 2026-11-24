@@ -55,7 +55,7 @@ void ParticleContactElement::Initialize(const ProcessInfo& r_process_info) {
     mContactTau = 0.0;
     mContactRadius = 0.0;
 
-    array_1d<double, 3> vector_of_zeros(3,0.0);
+    array_1d<double, 3> vector_of_zeros = CreateFilled<array_1d<double, 3>>(0.0);
     this->SetValue(LOCAL_CONTACT_FORCE, vector_of_zeros);
     this->SetValue(GLOBAL_CONTACT_FORCE, vector_of_zeros);
     this->SetValue(CONTACT_SIGMA, 0.0);

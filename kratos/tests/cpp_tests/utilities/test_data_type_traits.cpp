@@ -108,13 +108,13 @@ KRATOS_TEST_CASE_IN_SUITE(DataTypeTraitsVectorDouble, KratosCoreFastSuite)
     KRATOS_EXPECT_EQ(test.size(), 9);
     KRATOS_EXPECT_EQ(type_trait::GetContiguousData(test), &test[0]);
 
-    test = Vector(9, 2);
+    test = CreateFilled<Vector>(9, 2);
 
     Vector dummy = CreateFilled<Vector>(9, -1);
     type_trait::CopyToContiguousData(dummy.data().begin(), test);
     KRATOS_EXPECT_VECTOR_EQ(dummy, test);
 
-    dummy = Vector(9, -2);
+    dummy = CreateFilled<Vector>(9, -2);
     type_trait::CopyFromContiguousData(dummy, test.data().begin());
     KRATOS_EXPECT_VECTOR_EQ(dummy, test);
 
@@ -153,13 +153,13 @@ KRATOS_TEST_CASE_IN_SUITE(DataTypeTraitsMatrixDouble, KratosCoreFastSuite)
     KRATOS_EXPECT_EQ(test.size2(), 5);
     KRATOS_EXPECT_EQ(type_trait::GetContiguousData(test), &test(0, 0));
 
-    test = Matrix(4, 5, 2);
+    test = CreateFilled<Matrix>(4, 5, 2);
 
     Matrix dummy(4, 5);
     type_trait::CopyToContiguousData(dummy.data().begin(), test);
     KRATOS_EXPECT_MATRIX_EQ(dummy, test);
 
-    dummy = Matrix(4, 5, -2);
+    dummy = CreateFilled<Matrix>(4, 5, -2);
     type_trait::CopyFromContiguousData(dummy, test.data().begin());
     KRATOS_EXPECT_MATRIX_EQ(dummy, test);
 
@@ -306,7 +306,7 @@ KRATOS_TEST_CASE_IN_SUITE(DataTypeTraitsVectorNested, KratosCoreFastSuite)
         result[i] = DenseVector<Vector>(3);
         for (unsigned int j = 0; j < 3; ++j) {
             test[i][j] = Vector(4);
-            result[i][j] = Vector(4, -1);
+            result[i][j] = CreateFilled<Vector>(4, -1);
             for (unsigned int k = 0; k < 4; ++k) {
                 test[i][j][k] = (i+1)*(j+1)*(k+1);
                 ref_values[i * 12 + j * 4 + k] = test[i][j][k];
@@ -370,7 +370,7 @@ KRATOS_TEST_CASE_IN_SUITE(DataTypeTraitsMatrixNested, KratosCoreFastSuite)
         result.data()[i] = DenseMatrix<Matrix>(4, 5);
         for (unsigned int j = 0; j < 20; ++j) {
             test.data()[i].data()[j] = Matrix(6, 7);
-            result.data()[i].data()[j] = Matrix(6, 7, -1);
+            result.data()[i].data()[j] = CreateFilled<Matrix>(6, 7, -1);
             for (unsigned int k = 0; k < 42; ++k) {
                 test.data()[i].data()[j].data()[k] = (i+1)*(j+1)*(k+1);
                 ref_values[i * 840 + j * 42 + k] = (i+1)*(j+1)*(k+1);

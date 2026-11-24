@@ -409,7 +409,7 @@ KRATOS_DISTRIBUTED_TEST_CASE_IN_SUITE(PointerMapCommunicatorAssembly, KratosMPIC
     auto pnode = mp.CreateNewNode(current_rank+1, current_rank,current_rank,current_rank); //the node is equal to the current rank;
     pnode->FastGetSolutionStepValue(PARTITION_INDEX) = current_rank;
     pnode->SetValue(TEMPERATURE, current_rank);
-    pnode->SetValue(VELOCITY, array_1d<double, 3>(3, current_rank));
+    pnode->SetValue(VELOCITY, CreateFilled<array_1d<double, 3>>(current_rank));
 
     // creates the gp map
     GlobalPointerMapCommunicator<Node, double> pointer_map_double_comm(r_default_comm);
@@ -438,15 +438,15 @@ KRATOS_DISTRIBUTED_TEST_CASE_IN_SUITE(PointerMapCommunicatorAssembly, KratosMPIC
         auto gp = gp_list(i);
         const double value = (gp.GetRank() + 1.0) * 2;
         apply_temperature_assemble_proxy.Assign(gp, value * 3);
-        apply_velocity_assemble_proxy.Assign(gp, array_1d<double, 3>(3, value * 3));
+        apply_velocity_assemble_proxy.Assign(gp, CreateFilled<array_1d<double, 3>>(value * 3));
     }
 
     // Assigns local gps and stores remote gps in a map for future communication
     apply_temperature_assemble_proxy.Assign(gp_list(0), 1);
     apply_temperature_assemble_proxy.Assign(gp_list(0), 2);
 
-    apply_velocity_assemble_proxy.Assign(gp_list(0), array_1d<double, 3>(3, 1));
-    apply_velocity_assemble_proxy.Assign(gp_list(0), array_1d<double, 3>(3, 2));
+    apply_velocity_assemble_proxy.Assign(gp_list(0), CreateFilled<array_1d<double, 3>>(1));
+    apply_velocity_assemble_proxy.Assign(gp_list(0), CreateFilled<array_1d<double, 3>>(2));
 
     // communicate remote gps and update them
     apply_temperature_assemble_proxy.SendAndApplyRemotely();
@@ -458,7 +458,7 @@ KRATOS_DISTRIBUTED_TEST_CASE_IN_SUITE(PointerMapCommunicatorAssembly, KratosMPIC
             : current_rank + (world_size - current_rank) * (current_rank + 1) * 6;
 
     KRATOS_EXPECT_EQ(pnode->GetValue(TEMPERATURE), check_value);
-    const array_1d<double, 3> check_vector(3, check_value);
+    const array_1d<double, 3> check_vector = CreateFilled<array_1d<double, 3>>(check_value);
     KRATOS_EXPECT_VECTOR_EQ(pnode->GetValue(VELOCITY), check_vector);
 }
 

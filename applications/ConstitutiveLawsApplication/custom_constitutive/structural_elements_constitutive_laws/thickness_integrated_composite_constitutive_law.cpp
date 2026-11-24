@@ -304,8 +304,8 @@ void ThicknessIntegratedCompositeConstitutiveLaw::InitializeShearReductionFactor
     const auto subprop_strain_size = mConstitutiveLaws[0]->GetStrainSize(); // 3
     const auto subprop_dimension = mConstitutiveLaws[0]->WorkingSpaceDimension(); // 2
 
-    Vector Dp1(number_of_laws, 0.0);
-    Vector Dp2(number_of_laws, 0.0);
+    Vector Dp1 = CreateFilled<Vector>(number_of_laws, 0.0);
+    Vector Dp2 = CreateFilled<Vector>(number_of_laws, 0.0);
 
     ConstitutiveLaw::Parameters parameters;
     parameters.SetMaterialProperties(rMaterialProperties);

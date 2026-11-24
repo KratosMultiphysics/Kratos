@@ -115,7 +115,7 @@ void AssignPointData(const std::vector<PointData>& rPointData)
     for (const auto& r_data : rPointData) {
         for (std::size_t i = 0; i < r_data.Laws.size(); ++i) {
             auto& r_law = *r_data.Laws[i];
-            Vector initial_strain(r_data.Stresses[i].size(), 0.0);
+            Vector initial_strain = CreateFilled<Vector>(r_data.Stresses[i].size(), 0.0);
             if (r_data.InitialStrains.size() == r_data.Stresses.size()) {
                 initial_strain = r_data.InitialStrains[i];
             }
@@ -138,13 +138,13 @@ Vector ComputeThermalStrain(
 
     const Matrix& r_shape_functions =
         r_geometry.ShapeFunctionsValues(rElement.GetIntegrationMethod());
-    Vector shape_functions(r_geometry.size(), 0.0);
+    Vector shape_functions = CreateFilled<Vector>(r_geometry.size(), 0.0);
     for (std::size_t i = 0; i < r_geometry.size(); ++i) {
         shape_functions[i] = r_shape_functions(IntegrationPoint, i);
     }
     values.SetShapeFunctionsValues(shape_functions);
 
-    Vector strain(rLaw.GetStrainSize(), 0.0);
+    Vector strain = CreateFilled<Vector>(rLaw.GetStrainSize(), 0.0);
     values.SetStrainVector(strain);
 
     Vector thermal_strain;
