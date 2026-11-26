@@ -249,11 +249,12 @@ void AddStokesCutTestCircle(ModelPart& rSkin)
 /// u_y = -2 (x - 0.4)(y - 0.6)^2 and p = (x - 0.3)(y - 0.7). With
 /// WithMultipliers, the skin is the exact circle instead, and the skeleton
 /// gets StokesCutTestMultipliers periodic quadratic multipliers, with zero
-/// coefficients
+/// coefficients. rElementName replaces GsbmStokesElement
 ModelPart& CreateStokesCutModelPart(
     Model& rModel,
     const std::string& rConditionName,
-    const bool WithMultipliers = false)
+    const bool WithMultipliers = false,
+    const std::string& rElementName = "GsbmStokesElement")
 {
     ModelPart& r_iga_model_part = rModel.CreateModelPart("IgaModelPart");
     r_iga_model_part.AddNodalSolutionStepVariable(VELOCITY);
@@ -304,6 +305,7 @@ ModelPart& CreateStokesCutModelPart(
             "gsbm_parameters"                 : {"skeleton_model_part": "Boundary"}
         }]
     })");
+    modeler_parameters["element_condition_list"][0]["name"].SetString(rElementName);
     modeler_parameters["element_condition_list"][1]["name"].SetString(rConditionName);
     if (WithMultipliers) {
         Parameters multiplier_parameters(R"({"number_of_knot_spans": 0, "degree": 2})");
@@ -423,21 +425,27 @@ void SetDirichletTestData(
     }
 }
 
-/// Body force MassDensity u + Scale f, with f = -\mu \Delta u + \nabla p of
-/// the exact fields, at the Gauss point of each element: f_x =
-/// -4 \mu (y - 0.6) + (y - 0.7) and f_y = 4 \mu (x - 0.4) + (x - 0.3)
+/// Body force MassDensity u + Scale f + ConvectiveDensity Scale^2 (u.\nabla)u,
+/// with f = -\mu \Delta u + \nabla p of the exact fields, at the Gauss point of
+/// each element: f_x = -4 \mu (y - 0.6) + (y - 0.7),
+/// f_y = 4 \mu (x - 0.4) + (x - 0.3) and (u . \nabla) u = 4 X^2 Y^2 (X, Y),
+/// with X = x - 0.4 and Y = y - 0.6
 void SetStokesCutTestBodyForce(
     Model& rModel,
     const double Scale = 1.0,
-    const double MassDensity = 0.0)
+    const double MassDensity = 0.0,
+    const double ConvectiveDensity = 0.0)
 {
     const double mu = StokesCutTestViscosity;
     for (auto& r_element : rModel.GetModelPart("IgaModelPart.Domain").Elements()) {
         const array_1d<double, 3> point =
             r_element.GetGeometry().GetGeometryPart(0).Center().Coordinates();
+        const double x = point[0] - 0.4;
+        const double y = point[1] - 0.6;
+        const double convection = ConvectiveDensity * Scale * Scale * 4.0 * x * x * y * y;
         array_1d<double, 3> body_force = MassDensity * ComputeStokesCutTestVelocity(point);
-        body_force[0] += Scale * (-4.0 * mu * (point[1] - 0.6) + (point[1] - 0.7));
-        body_force[1] += Scale * (4.0 * mu * (point[0] - 0.4) + (point[0] - 0.3));
+        body_force[0] += Scale * (-4.0 * mu * (point[1] - 0.6) + (point[1] - 0.7)) + convection * x;
+        body_force[1] += Scale * (4.0 * mu * (point[0] - 0.4) + (point[0] - 0.3)) + convection * y;
         r_element.SetValue(BODY_FORCE, body_force);
     }
 }
@@ -483,9 +491,9 @@ Dof<double>* GetStokesCutTestPinnedDof(Model& rModel)
 
 /// Solves the dense system of the entities for the increment of the dofs, with
 /// the fixed dofs set to their values (a pinned pressure, as all-Dirichlet
-/// leaves the constant pressure free, or strong boundary values), and updates
-/// them
-void SolveStokesCutTestIncrement(
+/// leaves the constant pressure free, or strong boundary values), updates
+/// them and returns the largest increment
+double SolveStokesCutTestIncrement(
     Model& rModel,
     const std::map<Dof<double>*, IndexType>& rRows,
     const ProcessInfo& rProcessInfo,
@@ -520,6 +528,7 @@ void SolveStokesCutTestIncrement(
     for (const auto& [p_dof, row_index] : rRows) {
         p_dof->GetSolutionStepValue() += increment[row_index];
     }
+    return norm_inf(increment);
 }
 
 /// Adds the right hand side of an entity to the residual of each of its dofs
@@ -1258,6 +1267,195 @@ KRATOS_TEST_CASE_IN_SUITE(GsbmStokesElementTransientCheck, KratosIgaFastSuite)
     KRATOS_EXPECT_EQ(r_element.Check(r_process_info), 0);
 
     r_process_info.SetValue(BDF_COEFFICIENTS, Vector(4, 1.0));
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(r_element.Check(r_process_info), "buffer size is smaller");
+}
+
+// Newton's tangent of GsbmNavierStokesElement: on every element, the LHS is
+// the central difference of -RHS in each dof, at a state far from the exact
+// fields and with other old steps, with density 2, BDF2 and grad-div
+KRATOS_TEST_CASE_IN_SUITE(GsbmNavierStokesElementTangent, KratosIgaFastSuite)
+{
+    Model model;
+    ModelPart& r_iga_model_part = CreateStokesCutModelPart(
+        model, "GsbmStokesConditionDirichlet", false, "GsbmNavierStokesElement"
+    );
+    r_iga_model_part.SetBufferSize(3);
+    ProcessInfo& r_process_info = r_iga_model_part.GetProcessInfo();
+    Properties& r_properties = r_iga_model_part.GetProperties(1);
+    r_properties.SetValue(DENSITY, 2.0);
+    r_properties.SetValue(GRAD_DIV_FACTOR, 1.0);
+    Vector coefficients(3);
+    coefficients[0] = 15.0;
+    coefficients[1] = -20.0;
+    coefficients[2] = 5.0;
+    r_process_info.SetValue(BDF_COEFFICIENTS, coefficients);
+
+    // 10 times the exact fields, perturbed per dof, and two other old steps
+    const auto rows = GetStokesCutTestRows(model, r_process_info);
+    for (const auto& [p_dof, row_index] : rows) {
+        double& r_value = p_dof->GetSolutionStepValue();
+        r_value = 10.0 * r_value + 0.1 * std::sin(1.0 + row_index);
+        p_dof->GetSolutionStepValue(1) = 0.5 * r_value + 0.1;
+        p_dof->GetSolutionStepValue(2) = 0.2 * r_value - 0.1;
+    }
+
+    const double step = 1.0e-6;
+    double largest_entry = 0.0;
+    double largest_error = 0.0;
+    for (auto& r_element : model.GetModelPart("IgaModelPart.Domain").Elements()) {
+        Matrix left_hand_side;
+        Vector right_hand_side;
+        r_element.CalculateLocalSystem(left_hand_side, right_hand_side, r_process_info);
+        Element::DofsVectorType dofs;
+        r_element.GetDofList(dofs, r_process_info);
+
+        // Column j against (RHS(x - h e_j) - RHS(x + h e_j)) / 2h
+        for (IndexType j = 0; j < dofs.size(); ++j) {
+            double& r_value = dofs[j]->GetSolutionStepValue();
+            Vector plus;
+            Vector minus;
+            r_value += step;
+            r_element.CalculateRightHandSide(plus, r_process_info);
+            r_value -= 2.0 * step;
+            r_element.CalculateRightHandSide(minus, r_process_info);
+            r_value += step;
+            for (IndexType i = 0; i < dofs.size(); ++i) {
+                const double difference = (minus[i] - plus[i]) / (2.0 * step);
+                largest_entry = std::max(largest_entry, std::abs(left_hand_side(i, j)));
+                largest_error =
+                    std::max(largest_error, std::abs(left_hand_side(i, j) - difference));
+            }
+        }
+    }
+    KRATOS_EXPECT_GT(largest_entry, 0.0);
+    KRATOS_EXPECT_LT(largest_error, 1.0e-6 * largest_entry);
+}
+
+// Newton for GsbmNavierStokesElement with the Dirichlet condition and the
+// ghost penalty: from zero nodal values, with density 2 and the body force of
+// the exact fields, a few iterations recover every coefficient, void included
+KRATOS_TEST_CASE_IN_SUITE(GsbmNavierStokesElementSolve, KratosIgaFastSuite)
+{
+    const double density = 2.0;
+    Model model;
+    ModelPart& r_iga_model_part = CreateStokesCutModelPart(
+        model, "GsbmStokesConditionDirichlet", false, "GsbmNavierStokesElement"
+    );
+    const ProcessInfo& r_process_info = r_iga_model_part.GetProcessInfo();
+    r_iga_model_part.GetProperties(1).SetValue(DENSITY, density);
+    SetDirichletTestData(model, ZeroVector(3));
+    SetStokesCutTestBodyForce(model, 1.0, 0.0, density);
+
+    // The exact coefficients, then zero nodal values
+    const auto rows = GetStokesCutTestRows(model, r_process_info);
+    Vector exact(rows.size());
+    for (const auto& [p_dof, row_index] : rows) {
+        exact[row_index] = p_dof->GetSolutionStepValue();
+        p_dof->GetSolutionStepValue() = 0.0;
+    }
+
+    Dof<double>* p_pinned_dof = GetStokesCutTestPinnedDof(model);
+    IndexType iterations = 0;
+    double increment = 1.0;
+    while (increment > 1.0e-12 && iterations < 20) {
+        increment = SolveStokesCutTestIncrement(
+            model, rows, r_process_info, {{p_pinned_dof, exact[rows.at(p_pinned_dof)]}}
+        );
+        ++iterations;
+    }
+    KRATOS_EXPECT_LE(iterations, 6);
+
+    double largest_error = 0.0;
+    for (const auto& [p_dof, row_index] : rows) {
+        largest_error = std::max(
+            largest_error, std::abs(p_dof->GetSolutionStepValue() - exact[row_index])
+        );
+    }
+    KRATOS_EXPECT_NEAR(largest_error, 0.0, 1.0e-8);
+}
+
+// Transient solve of GsbmNavierStokesElement on CreateStokesCutModelPart: the
+// fields (1 + t) u and (1 + t) p with density 2 and the body force
+// \rho u + (1 + t) f + \rho (1 + t)^2 (u . \nabla) u. From their values at
+// t = 0, a step of BDF1 and two of BDF2, each solved by Newton, recover every
+// coefficient
+KRATOS_TEST_CASE_IN_SUITE(GsbmNavierStokesElementTransientSolve, KratosIgaFastSuite)
+{
+    const double delta_time = 0.1;
+    const double density = 2.0;
+
+    Model model;
+    ModelPart& r_iga_model_part = CreateStokesCutModelPart(
+        model, "GsbmStokesConditionDirichlet", false, "GsbmNavierStokesElement"
+    );
+    r_iga_model_part.SetBufferSize(3);
+    ProcessInfo& r_process_info = r_iga_model_part.GetProcessInfo();
+    r_iga_model_part.GetProperties(1).SetValue(DENSITY, density);
+
+    const auto rows = GetStokesCutTestRows(model, r_process_info);
+    Vector initial(rows.size());
+    for (const auto& [p_dof, row_index] : rows) {
+        initial[row_index] = p_dof->GetSolutionStepValue();
+    }
+
+    const std::vector<std::vector<double>> bdf_coefficients{
+        {1.0 / delta_time, -1.0 / delta_time},
+        {1.5 / delta_time, -2.0 / delta_time, 0.5 / delta_time},
+        {1.5 / delta_time, -2.0 / delta_time, 0.5 / delta_time}
+    };
+    for (IndexType step = 0; step < bdf_coefficients.size(); ++step) {
+        const double time = (step + 1) * delta_time;
+        const double scale = 1.0 + time;
+        r_iga_model_part.CloneTimeStep(time);
+
+        const auto& r_step_coefficients = bdf_coefficients[step];
+        Vector coefficients(r_step_coefficients.size());
+        std::copy(r_step_coefficients.begin(), r_step_coefficients.end(), coefficients.begin());
+        r_process_info.SetValue(BDF_COEFFICIENTS, coefficients);
+
+        SetDirichletTestData(model, ZeroVector(3), scale);
+        SetStokesCutTestBodyForce(model, scale, density, density);
+
+        // Newton from the last step's fields
+        Dof<double>* p_pinned_dof = GetStokesCutTestPinnedDof(model);
+        const double pinned_value = scale * initial[rows.at(p_pinned_dof)];
+        IndexType iterations = 0;
+        double increment = 1.0;
+        while (increment > 1.0e-12 && iterations < 20) {
+            increment = SolveStokesCutTestIncrement(
+                model, rows, r_process_info, {{p_pinned_dof, pinned_value}}
+            );
+            ++iterations;
+        }
+        KRATOS_EXPECT_LE(iterations, 6);
+
+        double largest_error = 0.0;
+        for (const auto& [p_dof, row_index] : rows) {
+            largest_error = std::max(
+                largest_error,
+                std::abs(p_dof->GetSolutionStepValue() - scale * initial[row_index])
+            );
+        }
+        KRATOS_EXPECT_NEAR(largest_error, 0.0, 1.0e-8);
+    }
+}
+
+// Check of GsbmNavierStokesElement: the convective term needs DENSITY, and
+// BDF_COEFFICIENTS a buffer as long as the coefficients
+KRATOS_TEST_CASE_IN_SUITE(GsbmNavierStokesElementCheck, KratosIgaFastSuite)
+{
+    Model model;
+    ModelPart& r_iga_model_part = CreateStokesCutModelPart(
+        model, "GsbmStokesConditionDirichlet", false, "GsbmNavierStokesElement"
+    );
+    ProcessInfo& r_process_info = r_iga_model_part.GetProcessInfo();
+    auto& r_element = model.GetModelPart("IgaModelPart.Domain").Elements().front();
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(r_element.Check(r_process_info), "needs DENSITY");
+
+    r_iga_model_part.GetProperties(1).SetValue(DENSITY, 1.0);
+    KRATOS_EXPECT_EQ(r_element.Check(r_process_info), 0);
+
+    r_process_info.SetValue(BDF_COEFFICIENTS, Vector(3, 1.0));
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(r_element.Check(r_process_info), "buffer size is smaller");
 }
 
