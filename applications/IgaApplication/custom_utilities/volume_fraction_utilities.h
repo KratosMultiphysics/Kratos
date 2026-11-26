@@ -47,6 +47,10 @@ public:
      * no conditions) minus the region inside the inner skin loops. Loops are chained by node connectivity and may
      * have any orientation.
      *
+     * Only the spans that a skin segment's bounding box touches are clipped
+     * against the domain; the others lie all inside or all outside it, as
+     * their midpoint tells.
+     *
      * @param rOuterSkinModelPart Closed loops of 2-noded line conditions bounding the domain from outside. May be empty.
      * @param rInnerSkinModelPart Closed loops of 2-noded line conditions bounding the holes of the domain. May be empty.
      * @param rSpansX Strictly increasing span boundaries in x, in the same coordinates as the skin nodes.

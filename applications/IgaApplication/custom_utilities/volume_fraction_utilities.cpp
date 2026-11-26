@@ -13,6 +13,7 @@
 // System includes
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <unordered_map>
 #include <unordered_set>
@@ -176,6 +177,22 @@ bool IsStrictlyIncreasing(const std::vector<double>& rValues)
     return std::adjacent_find(rValues.begin(), rValues.end(), std::greater_equal<double>()) == rValues.end();
 }
 
+/// First and last span that [Min, Max] touches, those sharing a span boundary
+/// with it included, clamped to the spans
+std::pair<IndexType, IndexType> TouchedSpans(
+    const std::vector<int64_t>& rSpans,
+    const int64_t Min,
+    const int64_t Max)
+{
+    const std::ptrdiff_t last = static_cast<std::ptrdiff_t>(rSpans.size()) - 2;
+    const std::ptrdiff_t first_span =
+        std::lower_bound(rSpans.begin(), rSpans.end(), Min) - rSpans.begin() - 1;
+    const std::ptrdiff_t last_span =
+        std::upper_bound(rSpans.begin(), rSpans.end(), Max) - rSpans.begin() - 1;
+    return {static_cast<IndexType>(std::clamp<std::ptrdiff_t>(first_span, 0, last)),
+            static_cast<IndexType>(std::clamp<std::ptrdiff_t>(last_span, 0, last))};
+}
+
 } // namespace
 
 Matrix VolumeFractionUtilities::ComputeKnotSpanVolumeFractions(
@@ -226,6 +243,49 @@ Matrix VolumeFractionUtilities::ComputeKnotSpanVolumeFractions(
     // Volume fraction of span (i, j), zero-initialized for cells that never reach the domain
     Matrix volume_fractions = ZeroMatrix(num_spans_x, num_spans_y);
 
+    // Spans that a skin segment may cross, those its bounding box touches. The
+    // default rectangle lies on the outer span boundaries and crosses none
+    std::vector<bool> is_crossed(num_spans_x * num_spans_y, false);
+    const auto mark_crossed = [&](const Clipper2Lib::Paths64& rLoops) {
+        for (const auto& r_loop : rLoops) {
+            for (IndexType k = 0; k < r_loop.size(); ++k) {
+                const auto& r_start = r_loop[k];
+                const auto& r_end = r_loop[(k + 1) % r_loop.size()];
+                const auto [i_first, i_last] = TouchedSpans(
+                    spans_x, std::min(r_start.x, r_end.x), std::max(r_start.x, r_end.x));
+                const auto [j_first, j_last] = TouchedSpans(
+                    spans_y, std::min(r_start.y, r_end.y), std::max(r_start.y, r_end.y));
+                for (IndexType i = i_first; i <= i_last; ++i) {
+                    for (IndexType j = j_first; j <= j_last; ++j) {
+                        is_crossed[i * num_spans_y + j] = true;
+                    }
+                }
+            }
+        }
+    };
+    if (rOuterSkinModelPart.NumberOfConditions() > 0) {
+        mark_crossed(outer_loops);
+    }
+    mark_crossed(inner_loops);
+
+    // NonZero winding of the domain at a point off its boundary, testing only
+    // the paths whose bounding box holds it: outer paths count +1, holes -1
+    std::vector<Clipper2Lib::Rect64> path_bounds;
+    path_bounds.reserve(domain.size());
+    for (const auto& r_path : domain) {
+        path_bounds.push_back(Clipper2Lib::GetBounds(r_path));
+    }
+    const auto is_inside = [&](const Clipper2Lib::Point64& rPoint) {
+        int winding = 0;
+        for (IndexType k = 0; k < domain.size(); ++k) {
+            if (path_bounds[k].Contains(rPoint) && Clipper2Lib::PointInPolygon(rPoint, domain[k])
+                    == Clipper2Lib::PointInPolygonResult::IsInside) {
+                winding += Clipper2Lib::IsPositive(domain[k]) ? 1 : -1;
+            }
+        }
+        return winding != 0;
+    };
+
     for (IndexType i = 0; i < num_spans_x; ++i) {
         for (IndexType j = 0; j < num_spans_y; ++j) {
             // Build span (i,j)
@@ -233,6 +293,12 @@ Matrix VolumeFractionUtilities::ComputeKnotSpanVolumeFractions(
 
             if (!span.Intersects(domain_bounds))
                 continue;  // skip early if no intersection
+
+            // Not crossed by the skin: all inside or all outside the domain
+            if (!is_crossed[i * num_spans_y + j]) {
+                volume_fractions(i, j) = is_inside(span.MidPoint()) ? 1.0 : 0.0;
+                continue;
+            }
 
             // Same rectangle as a polygon (its 4 corners), the input format of Clipper operations
             const Clipper2Lib::Path64 span_path = span.AsPath();
