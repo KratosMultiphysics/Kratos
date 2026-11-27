@@ -233,7 +233,7 @@ void MonolithicDEMCoupledWeak<2>::CalculateOnIntegrationPoints( const Variable<a
 
             // Set output vector (for a single integration point)
             rOutput.resize(1);
-            array_1d<double,3> MomError = CreateFilled<array_1d<double, 3>>(0.0);
+            array_1d<double,3> MomError = ZeroVector(3);
             if (rCurrentProcessInfo[OSS_SWITCH]==1)
             {
                 this->OSSMomResidual(AdvVel,Density,MomError,N,DN_DX,1.0);
@@ -322,7 +322,7 @@ void MonolithicDEMCoupledWeak<3>::CalculateOnIntegrationPoints( const Variable<a
 
             // Set output vector (for a single integration point)
             rOutput.resize(1);
-            array_1d<double,3> MomError = CreateFilled<array_1d<double, 3>>(0.0);
+            array_1d<double,3> MomError = ZeroVector(3);
             if (rCurrentProcessInfo[OSS_SWITCH]==1)
             {
                 this->OSSMomResidual(AdvVel,Density,MomError,N,DN_DX,1.0);

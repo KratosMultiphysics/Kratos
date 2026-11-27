@@ -429,7 +429,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeUpwindFactorCase0, CompressiblePotentialApplica
 
     AssignFreeStreamValues(model_part);
 
-    array_1d<double, 3> upwind_factor_options = CreateFilled<array_1d<double, 3>>(0.0);
+    array_1d<double, 3> upwind_factor_options = ZeroVector(3);
 
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     upwind_factor_options[1] = PotentialFlowUtilities::ComputeUpwindFactor<2, 3>(0.35, r_current_process_info);
@@ -447,7 +447,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeUpwindFactorCase1, CompressiblePotentialApplica
 
     AssignFreeStreamValues(model_part);
 
-    array_1d<double, 3> upwind_factor_options = CreateFilled<array_1d<double, 3>>(0.0);
+    array_1d<double, 3> upwind_factor_options = ZeroVector(3);
 
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     upwind_factor_options[1] = PotentialFlowUtilities::ComputeUpwindFactor<2, 3>(3.0, r_current_process_info);
@@ -465,7 +465,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeUpwindFactorCase2, CompressiblePotentialApplica
 
     AssignFreeStreamValues(model_part);
 
-    array_1d<double, 3> upwind_factor_options = CreateFilled<array_1d<double, 3>>(0.0);
+    array_1d<double, 3> upwind_factor_options = ZeroVector(3);
 
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     upwind_factor_options[1] = PotentialFlowUtilities::ComputeUpwindFactor<2, 3>(1.3, r_current_process_info);
@@ -483,7 +483,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeUpwindFactorCaseSubsonicElement, CompressiblePo
 
     AssignFreeStreamValues(model_part);
 
-    array_1d<double, 3> upwind_factor_options = CreateFilled<array_1d<double, 3>>(0.0);
+    array_1d<double, 3> upwind_factor_options = ZeroVector(3);
 
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     upwind_factor_options[1] = PotentialFlowUtilities::ComputeUpwindFactor<2, 3>(0.49, r_current_process_info);

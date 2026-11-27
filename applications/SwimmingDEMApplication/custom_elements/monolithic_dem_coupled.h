@@ -751,7 +751,7 @@ public:
             this->GetAdvectiveVel(AdvVel, N);
 
             // Output container
-            array_1d< double, 3 > ElementalMomRes = CreateFilled<array_1d<double, 3>>(0.0);
+            array_1d< double, 3 > ElementalMomRes = ZeroVector(3);
 
             // Calculate stabilization parameter. Note that to estimate the subscale velocity, the dynamic coefficient in TauOne is assumed zero.
             double TauOne;
@@ -853,7 +853,7 @@ public:
             this->GetAdvectiveVel(AdvVel, N);
 
             // Output containers
-            array_1d< double, 3 > ElementalMomRes = CreateFilled<array_1d<double, 3>>(0.0);
+            array_1d< double, 3 > ElementalMomRes = ZeroVector(3);
             double ElementalMassRes(0);
 
             this->AddProjectionResidualContribution(AdvVel, Density, ElementalMomRes, ElementalMassRes, N, DN_DX, Area);
@@ -894,7 +894,7 @@ public:
             this->GetAdvectiveVel(AdvVel, N);
 
             // Output containers
-            array_1d< double, 3 > ElementalMomRes = CreateFilled<array_1d<double, 3>>(0.0);
+            array_1d< double, 3 > ElementalMomRes = ZeroVector(3);
             double ElementalMassRes(0.0);
 
             this->AddProjectionResidualContribution(AdvVel, Density, ElementalMomRes, ElementalMassRes, N, DN_DX, Area);
@@ -1317,7 +1317,7 @@ protected:
     {
         double Coef = Density * Weight;
 
-        array_1d<double, 3 > BodyForce = CreateFilled<array_1d<double, 3>>(0.0);
+        array_1d<double, 3 > BodyForce = ZeroVector(3);
         this->EvaluateInPoint(BodyForce, BODY_FORCE, rShapeFunc);
 
         // Add the results to the velocity components (Local Dofs are vx, vy, [vz,] p for each node)
@@ -1338,7 +1338,7 @@ protected:
                                  const double Weight)
     {
         double Coef = Weight;
-        array_1d<double, 3 > Velocity = CreateFilled<array_1d<double, 3>>(0.0);
+        array_1d<double, 3 > Velocity = ZeroVector(3);
 
         int LocalIndex = 0;
         int LocalNodalIndex = 0;
@@ -1390,7 +1390,7 @@ protected:
 
         array_1d<double, TNumNodes> AGradN;
         this->GetConvectionOperator(AGradN, rAdvVel, rShapeDeriv); // Get a * grad(Ni)
-        array_1d<double,3> MomProj = CreateFilled<array_1d<double, 3>>(0.0);
+        array_1d<double,3> MomProj = ZeroVector(3);
         double DivProj = 0.0;
         this->EvaluateInPoint(MomProj,ADVPROJ,rShapeFunc);
         this->EvaluateInPoint(DivProj,DIVPROJ,rShapeFunc);
@@ -1404,7 +1404,7 @@ protected:
         {
 //G
             double FluidFraction = this->GetGeometry()[i].FastGetSolutionStepValue(FLUID_FRACTION);
-            array_1d<double,3> FluidFractionGradient = CreateFilled<array_1d<double, 3>>(0.0);
+            array_1d<double,3> FluidFractionGradient = ZeroVector(3);
             FluidFractionGradient[0] += rShapeDeriv(i, 0) * FluidFraction;
             FluidFractionGradient[1] += rShapeDeriv(i, 1) * FluidFraction;
             FluidFractionGradient[2] += rShapeDeriv(i, 2) * FluidFraction;
@@ -1588,12 +1588,12 @@ protected:
         unsigned int FirstRow(0), FirstCol(0); // position of the first term of the local matrix that corresponds to each node combination
         double K, G, PDivV, L, qF; // Temporary results
 
-        array_1d<double,3> BodyForce = CreateFilled<array_1d<double, 3>>(0.0);
+        array_1d<double,3> BodyForce = ZeroVector(3);
         this->EvaluateInPoint(BodyForce,BODY_FORCE,rShapeFunc);
         BodyForce *= Density;
 //G
         double PAlphaDivV, GAlpha, FluidFraction, FluidFractionRate;
-        array_1d<double,3> FluidFractionGradient = CreateFilled<array_1d<double, 3>>(0.0);
+        array_1d<double,3> FluidFractionGradient = ZeroVector(3);
         this->EvaluateInPoint(FluidFraction, FLUID_FRACTION, rShapeFunc);
         this->EvaluateGradientOfScalarInPoint(FluidFractionGradient, FLUID_FRACTION, rShapeDeriv);
 
@@ -1829,7 +1829,7 @@ protected:
         this->GetConvectionOperator(AGradN, rAdvVel, rShapeDeriv); // Get a * grad(Ni)
 //G
         double FluidFraction, FluidFractionRate;
-        array_1d<double,3> FluidFractionGradient = CreateFilled<array_1d<double, 3>>(0.0);
+        array_1d<double,3> FluidFractionGradient = ZeroVector(3);
         this->EvaluateInPoint(FluidFraction, FLUID_FRACTION, rShapeFunc);
         this->EvaluateGradientOfScalarInPoint(FluidFractionGradient, FLUID_FRACTION, rShapeDeriv);
         this->EvaluateInPoint(FluidFractionRate,FLUID_FRACTION_RATE,rShapeFunc);
@@ -2388,7 +2388,7 @@ protected:
         }
 
         // Element lengths
-        array_1d<double,3> Delta = CreateFilled<array_1d<double, 3>>(0.0);
+        array_1d<double,3> Delta = ZeroVector(3);
         Delta[0] = fabs(rGeom[TNumNodes-1].X()-rGeom[0].X());
         Delta[1] = fabs(rGeom[TNumNodes-1].Y()-rGeom[0].Y());
         Delta[2] = fabs(rGeom[TNumNodes-1].Z()-rGeom[0].Z());

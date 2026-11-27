@@ -61,7 +61,7 @@ class PreUtilities
 
         cl_info.mName = name;
 
-        array_1d<double,3> coords = CreateFilled<array_1d<double, 3>>(0.0);
+        array_1d<double,3> coords = ZeroVector(3);
 
         for (int i = 0; i < (int)pybind11::len(list_of_coordinates); i++) {
             pybind11::list list(list_of_coordinates[i]);

@@ -67,7 +67,7 @@ namespace Kratos {
                 mIniNeighbourIds[continuum_ini_size]   = neighbour_iterator->Id();
                 mIniNeighbourDelta[continuum_ini_size] = initial_delta;
                 mIniNeighbourFailureId.push_back(0);
-                array_1d<double, 3> vector_of_zeros = CreateFilled<array_1d<double, 3>>(0.0);
+                array_1d<double, 3> vector_of_zeros = ZeroVector(3);
                 //mArrayOfOldDeltaDisplacements.push_back(vector_of_zeros);
                 //mArrayOfDeltaDisplacements.push_back(vector_of_zeros);
                 ContinuumInitialNeighborsElements.push_back(neighbour_iterator);
@@ -378,7 +378,7 @@ namespace Kratos {
                 cohesive_force= 0.0;
             }
 
-            array_1d<double, 3> other_ball_to_ball_forces = CreateFilled<array_1d<double, 3>>(0.0);
+            array_1d<double, 3> other_ball_to_ball_forces = ZeroVector(3);
             ComputeOtherBallToBallForces(other_ball_to_ball_forces);
 
             if (i < (int)mContinuumInitialNeighborsSize && mContinuumConstitutiveLawArray[i]->GetTypeOfLaw() == "smooth_joint_CL") {

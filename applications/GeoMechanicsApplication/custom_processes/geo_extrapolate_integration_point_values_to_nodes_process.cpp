@@ -129,7 +129,7 @@ double GeoExtrapolateIntegrationPointValuesToNodesProcess::GetZeroValueOf(const 
 array_1d<double, 3> GeoExtrapolateIntegrationPointValuesToNodesProcess::GetZeroValueOf(
     const Variable<array_1d<double, 3>>&)
 {
-    return CreateFilled<array_1d<double, 3>>(0.0);
+    return ZeroVector(3);
 }
 
 Vector GeoExtrapolateIntegrationPointValuesToNodesProcess::GetZeroValueOf(const Variable<Vector>& rVariable) const
