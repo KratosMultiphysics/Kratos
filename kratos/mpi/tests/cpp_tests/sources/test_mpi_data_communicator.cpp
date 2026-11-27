@@ -2310,7 +2310,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorSendRecvArray1d, KratosMPICoreFastS
     std::vector<array_1d<double, 3>> send_buffer{2};
     send_buffer[0] = array_1d<double, 3>{2.0*(world_rank+1), 3.0*(world_rank+1),  5.0*(world_rank+1)};
     send_buffer[1] = array_1d<double, 3>{4.0*(world_rank+1), 6.0*(world_rank+1), 10.0*(world_rank+1)};
-    std::vector<array_1d<double, 3>> recv_buffer(2, CreateFilled<array_1d<double, 3>>(-1));
+    std::vector<array_1d<double, 3>> recv_buffer(2, ScalarVector(3, -1.0));
 
     if (world_size > 1) {
         array_1d<double, 3> expected_recv{2.0*(recv_rank+1), 3.0*(recv_rank+1), 5.0*(recv_rank+1)}, result;
@@ -3519,7 +3519,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorScattervArray1d, KratosMPICoreFastS
     };
 
     const int recv_size = make_message_size(world_rank);
-    std::vector<array_1d<double, 3>> recv_buffer(recv_size, CreateFilled<array_1d<double, 3>>(-1));
+    std::vector<array_1d<double, 3>> recv_buffer(recv_size, ScalarVector(3, -1.0));
 
     const int message_padding = 1;
     if (world_rank == send_rank) {
@@ -3955,7 +3955,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGatherArray1d, KratosMPICoreFastSui
     std::vector<array_1d<double, 3>> recv_buffer;
 
     if (world_rank == recv_rank) {
-        recv_buffer = std::vector<array_1d<double, 3>>(2*world_size, CreateFilled<array_1d<double, 3>>(-1));
+        recv_buffer = std::vector<array_1d<double, 3>>(2*world_size, ScalarVector(3, -1.0));
     }
 
     // two-buffer version
@@ -4387,7 +4387,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGathervArray1d, KratosMPICoreFastSu
     std::vector<int> recv_offsets(0);
 
     if (world_rank == recv_rank) {
-        recv_buffer.resize(recv_size, CreateFilled<array_1d<double, 3>>(-1));
+        recv_buffer.resize(recv_size, ScalarVector(3, -1.0));
         recv_sizes.resize(world_size);
         recv_offsets.resize(world_size);
         for (int rank = 0; rank < world_size; rank++) {
@@ -4403,7 +4403,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGathervArray1d, KratosMPICoreFastSu
      * there are some uninitialized padding values on the recv message.
      * This is essentially the inverse of the test DataCommunicatorScatterv
      */
-    array_1d<double, 3> base_value{2, 3, 4}, padded_value = CreateFilled<array_1d<double, 3>>(-1), result;
+    array_1d<double, 3> base_value{2, 3, 4}, padded_value = ScalarVector(3, -1.0), result;
     if (world_rank == recv_rank) {
         for (int rank = 0; rank < world_size; rank++) {
             int recv_size = make_message_size(rank);
@@ -4836,7 +4836,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGatherArray1d, KratosMPICoreFast
     send_buffer[1] = array_1d<double, 3>{4.0*(world_rank+1), 6.0*(world_rank+1), 10.0*(world_rank+1)};
 
     // two-buffer version
-    std::vector<array_1d<double, 3>> recv_buffer(2*world_size, CreateFilled<array_1d<double, 3>>(-1));
+    std::vector<array_1d<double, 3>> recv_buffer(2*world_size, ScalarVector(3, -1.0));
     mpi_world_communicator.AllGather(send_buffer, recv_buffer);
 
     array_1d<double, 3> base_values{2, 3, 5}, result;
@@ -5229,7 +5229,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGathervArray1d, KratosMPICoreFas
     std::vector<int> recv_sizes(0);
     std::vector<int> recv_offsets(0);
 
-    recv_buffer.resize(recv_size, CreateFilled<array_1d<double, 3>>(-1));
+    recv_buffer.resize(recv_size, ScalarVector(3, -1.0));
     recv_sizes.resize(world_size);
     recv_offsets.resize(world_size);
     for (int rank = 0; rank < world_size; rank++) {
@@ -5244,7 +5244,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGathervArray1d, KratosMPICoreFas
      * there are some uninitialized padding values on the recv message.
      * This is essentially the inverse of the test DataCommunicatorScatterv
      */
-    array_1d<double, 3> base_value{2, 3, 5}, padding = CreateFilled<array_1d<double, 3>>(-1), result;
+    array_1d<double, 3> base_value{2, 3, 5}, padding = ScalarVector(3, -1.0), result;
     for (int rank = 0; rank < world_size; rank++) {
         int recv_size = make_message_size(rank);
         int recv_offset = make_message_distance(rank, message_padding);
