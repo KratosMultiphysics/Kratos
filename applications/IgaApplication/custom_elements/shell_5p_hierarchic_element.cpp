@@ -94,7 +94,7 @@ namespace Kratos
         // initialization of shear difference vector
         array_1d<double, 3> w = ZeroVector(3);  // shear difference vector
         array_1d<double, 3> Dw_D1 = ZeroVector(3), Dw_D2 = ZeroVector(3);   // derivatives of the shear difference vector
-        array_1d<double, 2> w_alpha = CreateFilled<array_1d<double, 2>>(0.0);    // components w_alpha of the shear difference vector which calculates as (w_alpha(1) * a1 + w_alpha(2) * a2)
+        array_1d<double, 2> w_alpha = ZeroVector(2);    // components w_alpha of the shear difference vector which calculates as (w_alpha(1) * a1 + w_alpha(2) * a2)
         Matrix Dw_alpha_Dbeta = ZeroMatrix(2, 2);   // derivatives of the components w_alpha (lines = component w_alpha; columns = coorindates for which the component is derived)
 
         // computation of actual metric and shear difference vector
@@ -1113,7 +1113,7 @@ namespace Kratos
         // derivatives of the shear difference vector
         array_1d<double, 3> Dw_D1 = ZeroVector(3), Dw_D2 = ZeroVector(3);
         // components w_alpha of the shear difference vector which calculates as (w_alpha(1) * a1 + w_alpha(2) * a2)
-        array_1d<double, 2> w_alpha = CreateFilled<array_1d<double, 2>>(0.0);
+        array_1d<double, 2> w_alpha = ZeroVector(2);
         // derivatives of the components w_alpha
         Matrix Dw_alpha_Dbeta = ZeroMatrix(2, 2);
 
