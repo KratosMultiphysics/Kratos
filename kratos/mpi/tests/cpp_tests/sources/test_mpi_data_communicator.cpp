@@ -4515,7 +4515,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGathervVector, KratosMPICoreFastSui
      * there are some uninitialized padding values on the recv message.
      * This is essentially the inverse of the test DataCommunicatorScatterv
      */
-    array_1d<double, 4> base_value{2, 3, 5, 7}, padded_value = CreateFilled<array_1d<double, 4>>(-1), result;
+    array_1d<double, 4> base_value{2, 3, 5, 7}, padded_value = ScalarVector(4, -1), result;
     if (world_rank == recv_rank) {
         for (int rank = 0; rank < world_size; rank++) {
             int recv_size = make_message_size(rank);
@@ -5344,7 +5344,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGathervVector, KratosMPICoreFast
      * there are some uninitialized padding values on the recv message.
      * This is essentially the inverse of the test DataCommunicatorScatterv
      */
-    array_1d<double, 4> base_value{2, 3, 5, 7}, padding = CreateFilled<array_1d<double, 4>>(-1), result;
+    array_1d<double, 4> base_value{2, 3, 5, 7}, padding = ScalarVector(4, -1), result;
     for (int rank = 0; rank < world_size; rank++) {
         int recv_size = make_message_size(rank);
         int recv_offset = make_message_distance(rank, message_padding);

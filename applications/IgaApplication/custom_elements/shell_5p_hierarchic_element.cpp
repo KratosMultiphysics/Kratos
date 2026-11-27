@@ -513,7 +513,7 @@ namespace Kratos
     {
         KRATOS_TRY
 
-        array_1d<double, 5> strain_vector = CreateFilled<array_1d<double, 5>>(0.0), strain_vector_reissner_mindlin = CreateFilled<array_1d<double, 5>>(0.0);
+        array_1d<double, 5> strain_vector = ZeroVector(5), strain_vector_reissner_mindlin = ZeroVector(5);
         
         // Strain computation in curvilinear space
         CalculateStrain(strain_vector, rActualMetric.a_ab, rActualMetric.curvature);

@@ -76,7 +76,7 @@ KRATOS_TEST_CASE_IN_SUITE(DataTypeTraitsArray1dDouble, KratosCoreFastSuite)
     type_trait::CopyToContiguousData(type_trait::GetContiguousData(dummy), test);
     KRATOS_EXPECT_VECTOR_EQ(dummy, test);
 
-    dummy = CreateFilled<array_1d<double, 5>>(-2);
+    dummy = ScalarVector(5, -2);
     type_trait::CopyFromContiguousData(dummy, type_trait::GetContiguousData(test));
     KRATOS_EXPECT_VECTOR_EQ(dummy, test);
 
@@ -575,7 +575,7 @@ KRATOS_TEST_CASE_IN_SUITE(DataTypeTraitsMixedNested2, KratosCoreFastSuite)
             result[i][j] = DenseMatrix<array_1d<double, 6>>(5, 6);
             for (unsigned int k = 0; k < 30; ++k) {
                 test[i][j].data()[k] = array_1d<double, 6>(6);
-                result[i][j].data()[k] = CreateFilled<array_1d<double, 6>>(-1);
+                result[i][j].data()[k] = ScalarVector(6, -1);
                 for (unsigned int l = 0; l < 6; ++l) {
                     test[i][j].data()[k][l] = (i+1) * (j+1) * (k+1) * (l+1);
                     ref_values[i * 720 + j * 180 + k * 6 + l] = test[i][j].data()[k][l];
