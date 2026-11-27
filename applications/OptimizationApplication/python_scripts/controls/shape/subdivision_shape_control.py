@@ -7,8 +7,8 @@ Added by Bastian Devresse (gh: bdevresse)
 """
 
 import math
-import numpy
-from typing import Optional
+import numpy as np
+from typing import Optional, Literal
 
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.OptimizationApplication as KratosOA
@@ -162,8 +162,8 @@ class SubdivisionShapeControl(Control):
         fe_id_to_row = {node.Id: row for row, node in enumerate(self.fe_nodes)}
         cp_id_to_row = {node.Id: row for row, node in enumerate(self.cp_nodes)}
 
-        fe_cells = self.__GetCells(self.model_part, fe_id_to_row)
-        cp_faces = self.__GetCells(self.control_polygon_model_part, cp_id_to_row)
+        fe_cells = self.__GetCells(self.model_part, fe_id_to_row, entity="elements")
+        cp_faces = self.__GetCells(self.control_polygon_model_part, cp_id_to_row, entity="conditions")
         unused = set(range(len(cp_id_to_row))) - {v for face in cp_faces for v in face}
         if unused:
             unused_ids = [node.Id for row, node in enumerate(self.cp_nodes) if row in unused][:5]
@@ -257,7 +257,7 @@ class SubdivisionShapeControl(Control):
         if physical_gradient.GetContainer() != self.fe_nodes:
             raise RuntimeError(f"Gradients for the required node container not found for control \"{self.GetName()}\". [ required model part name: {self.model_part.FullName()} ]")
 
-        gradient_fe = numpy.array(physical_gradient.data, dtype=float).reshape(-1, 3)
+        gradient_fe = np.array(physical_gradient.data, dtype=float).reshape(-1, 3)
         mapped_gradient = self.GetEmptyField()
         if self.filter is None:
             gradient_control, result = self.__mapper.map_gradient(gradient_fe)
@@ -272,15 +272,15 @@ class SubdivisionShapeControl(Control):
                 filtered = self.filter.BackwardFilterIntegratedField(cage_gradient)
             else:
                 filtered = self.filter.BackwardFilterField(cage_gradient)
-            mapped_gradient.data[:] = numpy.array(filtered.data, dtype=float).reshape(mapped_gradient.data.shape)
+            mapped_gradient.data[:] = np.array(filtered.data, dtype=float).reshape(mapped_gradient.data.shape)
 
         if self.output_all_fields:
             un_buffered_data = ComponentDataView(self, self.optimization_problem).GetUnBufferedData()
             nodal_area = self.GetEmptyPhysicalField()
-            nodal_area.data[:] = numpy.repeat(result.node_area, 3).reshape(nodal_area.data.shape)
+            nodal_area.data[:] = np.repeat(result.node_area, 3).reshape(nodal_area.data.shape)
             un_buffered_data.SetValue("nodal_area", nodal_area, overwrite=True)
             shape_function_integral = self.GetEmptyField()
-            shape_function_integral.data[:] = numpy.repeat(result.cp_weight, 3).reshape(shape_function_integral.data.shape)
+            shape_function_integral.data[:] = np.repeat(result.cp_weight, 3).reshape(shape_function_integral.data.shape)
             un_buffered_data.SetValue("control_point_shape_function_integral", shape_function_integral, overwrite=True)
             unweighted = self.GetEmptyField()
             unweighted.data[:] = result.Gc_unweighted.reshape(unweighted.data.shape)
@@ -295,7 +295,7 @@ class SubdivisionShapeControl(Control):
 
         control_update = Kratos.TensorAdaptors.DoubleTensorAdaptor(new_control_field)
         control_update.data = new_control_field.data - self.control_field.data
-        if not math.isclose(numpy.linalg.norm(control_update.data), 0.0, abs_tol=1e-16):
+        if not math.isclose(np.linalg.norm(control_update.data), 0.0, abs_tol=1e-16):
             # update the control field
             self.control_field.data[:] = new_control_field.data[:]
             # now update the control polygon and the FE nodes
@@ -307,11 +307,11 @@ class SubdivisionShapeControl(Control):
 
     def _UpdateAndOutputFields(self, control_update: Kratos.TensorAdaptors.DoubleTensorAdaptor) -> None:
         if self.filter is None:
-            control_point_update = numpy.array(control_update.data, dtype=float).reshape(-1, 3)
+            control_point_update = np.array(control_update.data, dtype=float).reshape(-1, 3)
         else:
             # dC = Pi F dz : filtered cage displacement; Pi keeps the fixed FE nodes / control points exactly in place
             filtered_update = self.filter.ForwardFilterField(control_update)
-            control_point_update = numpy.array(filtered_update.data, dtype=float).reshape(-1, 3)
+            control_point_update = np.array(filtered_update.data, dtype=float).reshape(-1, 3)
             control_point_update = self.__mapper.null_project(control_point_update)
 
         # X_new - X_old = P dC (exact, the map is linear in the control points)
@@ -346,15 +346,23 @@ class SubdivisionShapeControl(Control):
         Kratos.TensorAdaptors.NodePositionTensorAdaptor(position, Kratos.Configuration.Current, copy=False).StoreData()
 
     @staticmethod
-    def __GetPositions(nodes: Kratos.NodesArray) -> numpy.ndarray:
+    def __GetPositions(nodes: Kratos.NodesArray) -> np.ndarray:
         position = Kratos.TensorAdaptors.NodePositionTensorAdaptor(nodes, Kratos.Configuration.Initial)
         position.CollectData()
-        return numpy.array(position.data, dtype=float).reshape(-1, 3)
+        return np.array(position.data, dtype=float).reshape(-1, 3)
 
     @staticmethod
-    def __GetCells(model_part: Kratos.ModelPart, id_to_row: 'dict[int, int]') -> 'list[list[int]]':
+    def __GetCells(model_part: Kratos.ModelPart, id_to_row: 'dict[int, int]', entity: Literal["conditions", "elements"] | None = None) -> 'list[list[int]]':
         """Surface cells (conditions if available, otherwise elements) as lists of node rows."""
-        entities = model_part.Conditions if model_part.NumberOfConditions() > 0 else model_part.Elements
+        if entity not in ["conditions", "elements"]:
+            raise RuntimeError(f"'entity' should be specififed as either 'conditions' or 'elements'.")
+        
+        # entities = model_part.Conditions if model_part.NumberOfConditions() > 0 else model_part.Elements
+        if entity=="conditions" and model_part.NumberOfConditions() > 0:
+            entities = model_part.Conditions
+        elif entity=="elements" and model_part.NumberOfElements() > 0:
+            entities = model_part.Elements
+
         cells = []
         for entity in entities:
             try:
