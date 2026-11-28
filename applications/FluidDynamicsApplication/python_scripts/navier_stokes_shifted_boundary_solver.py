@@ -265,7 +265,6 @@ class NavierStokesShiftedBoundaryMonolithicSolver(FluidSolver):
         self.main_model_part.AddNodalSolutionStepVariable(KM.DISTANCE)                       # Use distance variable for voting on positive/ negative side
         #self.main_model_part.AddNodalSolutionStepVariable(KM_CFD.EMBEDDED_WET_PRESSURE)     # Post-process variable (stores the fluid nodes pressure and is set to 0 in the structure ones)
         #self.main_model_part.AddNodalSolutionStepVariable(KM_CFD.EMBEDDED_WET_VELOCITY)     # Post-process variable (stores the fluid nodes velocity and is set to 0 in the structure ones)
-        #self.main_model_part.AddNodalSolutionStepVariable(KM.EMBEDDED_VELOCITY)
 
         # Add variables required for the FM-ALE algorithm
         if self._FmAleIsActive():
@@ -666,6 +665,7 @@ class NavierStokesShiftedBoundaryMonolithicSolver(FluidSolver):
                 # NOTE that the length of the normal will be used as integration weight for the boundary condition!
                 skin_pt_area_normal = elem_unit_normal * int_pt_w
                 new_node.SetValue(KM.NORMAL, skin_pt_area_normal)
+                new_node.SetValue(KM.EMBEDDED_VELOCITY, numpy.array([0.0, 0.0, 0.0]))
 
         KM.Logger.PrintInfo(self.__class__.__name__, "Skin points created as nodes in skin points model part for skin model part '" + skin_model_part_name + "'.")
 

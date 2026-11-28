@@ -1301,6 +1301,7 @@ namespace Kratos
                 if (r_node.Is(ACTIVE)) {
                     mEnclosedNodeId = r_node.Id();
                     r_node.Fix(PRESSURE);
+                    r_node.Set(MODIFIED, true);
                     r_node.FastGetSolutionStepValue(PRESSURE) = 0.0;
                     return true;
                 }

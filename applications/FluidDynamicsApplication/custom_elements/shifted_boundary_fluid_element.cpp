@@ -293,7 +293,7 @@ const Parameters ShiftedBoundaryFluidElement<TBaseElement>::GetSpecifications() 
         "output"                     : {
             "gauss_point"            : [],
             "nodal_historical"       : ["VELOCITY","PRESSURE"],
-            "nodal_non_historical"   : ["EMBEDDED_VELOCITY"],
+            "nodal_non_historical"   : [],
             "entity"                 : []
         },
         "required_variables"         : ["VELOCITY","PRESSURE","MESH_VELOCITY","MESH_DISPLACEMENT","DISTANCE"],
