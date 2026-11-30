@@ -90,7 +90,7 @@ void AddLinearSolversToPython(py::module& m)
 
     using RigidBodyModePinningSolverType = Future::RigidBodyModePinningSolver<SerialLinearAlgebraTraits>;
     py::class_<RigidBodyModePinningSolverType, RigidBodyModePinningSolverType::Pointer, DirectSolverType>(m, "RigidBodyModePinningSolver")
-        .def(py::init<typename DirectSolverType::Pointer, double>(), py::arg("p_linear_solver"), py::arg("tolerance") = 1.0e-6)
+        .def(py::init<typename LinearSolverType::Pointer, double>(), py::arg("p_linear_solver"), py::arg("tolerance") = 1.0e-6)
         .def(py::init<>())
         .def(py::init<Parameters>())
         // .def("__str__", PrintObject<RigidBodyModePinningSolverType>)
