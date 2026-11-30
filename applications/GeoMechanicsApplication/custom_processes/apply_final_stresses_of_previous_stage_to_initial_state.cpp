@@ -22,6 +22,32 @@
 
 #include <vector>
 
+namespace
+{
+
+using namespace Kratos;
+
+std::vector<Vector> CalculateStressesWithoutPrestress(Element& rElement, const ProcessInfo& rProcessInfo)
+{
+    std::vector<Vector> result;
+    rElement.CalculateOnIntegrationPoints(PK2_STRESS_VECTOR, result, rProcessInfo);
+    if (result.empty()) {
+        rElement.CalculateOnIntegrationPoints(GEO_EFFECTIVE_TRACTION_VECTOR, result, rProcessInfo);
+        return result;
+    }
+
+    // Truss elements add the prestress of their current properties on top of the constitutive law
+    // stress, so it must not become part of the initial state
+    if (const auto& r_properties = rElement.GetProperties(); r_properties.Has(TRUSS_PRESTRESS_PK2)) {
+        for (auto& r_stress : result) {
+            r_stress[0] -= r_properties[TRUSS_PRESTRESS_PK2];
+        }
+    }
+    return result;
+}
+
+} // namespace
+
 namespace Kratos
 {
 using namespace std::string_literals;
@@ -37,13 +63,8 @@ void ApplyFinalStressesOfPreviousStageToInitialState::ExecuteInitialize()
 {
     for (const auto& r_model_part : mrModelParts) {
         for (auto& r_element : r_model_part.get().Elements()) {
-            std::vector<Vector> stresses_on_integration_points;
-            r_element.CalculateOnIntegrationPoints(PK2_STRESS_VECTOR, stresses_on_integration_points,
-                                                   r_model_part.get().GetProcessInfo());
-            if (stresses_on_integration_points.empty()) {
-                r_element.CalculateOnIntegrationPoints(GEO_EFFECTIVE_TRACTION_VECTOR, stresses_on_integration_points,
-                                                       r_model_part.get().GetProcessInfo());
-            }
+            const auto stresses_on_integration_points =
+                CalculateStressesWithoutPrestress(r_element, r_model_part.get().GetProcessInfo());
             std::vector<ConstitutiveLaw::Pointer> constitutive_laws;
             r_element.CalculateOnIntegrationPoints(CONSTITUTIVE_LAW, constitutive_laws,
                                                    r_model_part.get().GetProcessInfo());
