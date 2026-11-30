@@ -70,7 +70,13 @@ The process receives either a single model part name (when using `model_part_nam
 When this process is added to the `ProjectParameters.json`, the variables specified in `list_of_variables` can be exported as nodal output (e.g. as `nodal_results` in the `GiDOutputProcess`). 
 
 ## Apply Final Stresses Of Previous Stage To Initial State Process
-The `ApplyFinalStressesOfPreviousStageToInitialState` process can be used to change the reference point of the displacements to the displacement at the start of that stage. This process only needs to be applied to structural and interface elements, to convert the displacements from a total displacement to a staged displacement.
+The `ApplyFinalStressesOfPreviousStageToInitialState` process carries the stresses at the end of the previous stage over to the current stage, by setting them as the initial stresses (`InitialState`) of the constitutive laws. It is typically applied to structural and interface elements in combination with `"reset_totals": true`, such that the displacements of the current stage are relative to the start of that stage, while the stress state is preserved.
+
+### Prestress of truss elements
+Truss and cable elements add the `TRUSS_PRESTRESS_PK2` of their current material properties on top of the stress computed by the constitutive law. The process removes this prestress from the stresses it carries over. Therefore, `TRUSS_PRESTRESS_PK2` always denotes the prestress that is in force in the current stage: keeping the value unchanged keeps the prestress, changing it replaces the prestress of the previous stage, and setting it to zero removes it.
+
+### Material parameters that change between stages
+By default, the stresses are retrieved at the start of the current stage, after the material parameters of the current stage have been read. Elements that compute their stresses on demand (such as truss elements) then evaluate the state of the previous stage with the material parameters of the current stage. When material parameters (e.g. `YOUNG_MODULUS`) change between stages, also add the process to the previous stage. The process then stores the final stresses at the end of that stage on the elements (`GEO_STAGE_FINAL_STRESSES`), and the process in the next stage uses those stored stresses. Elements whose constitutive laws have not been created yet (i.e. in the first stage) are skipped.
 
 ### Requirements
 For this process to work, the following requirements have to be met:
