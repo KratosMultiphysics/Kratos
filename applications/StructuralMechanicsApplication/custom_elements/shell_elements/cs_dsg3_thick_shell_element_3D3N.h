@@ -537,6 +537,29 @@ public:
     void AddBodyForces(const double Area, VectorType &rRightHandSideVector);
 
     /**
+     * @brief This method rotates a tensor from global to local coordinates
+     * @details The rotation matrix is assumed to be orthonormal, so the inverse is equal to the transpose
+     * @param rTensor The tensor to be rotated
+     * @param rRotationMatrix The rotation matrix
+     */
+    template <typename TMatrixType>
+    void RotateTensorToLocal(
+        MatrixType& rTensor,
+        const TMatrixType& rRotationMatrix
+    ) const
+    {
+        KRATOS_TRY
+
+        MatrixType temp(rTensor.size1(), rTensor.size2());
+        noalias(temp) = prod(rTensor, rRotationMatrix);
+
+        // Transform the local stresses to the global coordinate system
+        noalias(rTensor) = prod(trans(rRotationMatrix), temp);
+
+        KRATOS_CATCH("RotateTensorToLocal")
+    }
+
+    /**
      * @brief This method computes the mass matrix
      */
     void CalculateMassMatrix(
