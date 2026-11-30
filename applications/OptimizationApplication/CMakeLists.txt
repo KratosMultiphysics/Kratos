@@ -2,13 +2,19 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 message("**** configuring KratosOptimizationApplication ****")
 
-find_package(OpenSubdiv REQUIRED)
+# TODO do i need these settings here? they are also in the main compile script
+# set(NO_GLFW ON)
+# set(NO_PTEX ON)
+# set(NO_TBB ON)
+# set(NO_OPENGL ON)
+
+add_subdirectory(custom_external_libraries/opensubdiv)
 
 ################### PYBIND11
 include(pybind11Tools)
 
-include_directories( ${OPENSUBDIV_INCLUDE_DIR} )
 include_directories( ${KRATOS_SOURCE_DIR}/kratos )
+include_directories( ${CMAKE_CURRENT_SOURCE_DIR}/custom_external_libraries/opensubdiv )
 include_directories( ${KRATOS_SOURCE_DIR}/external_libraries/nanoflann )
 
 ## Optimization core sources
@@ -39,7 +45,7 @@ if(${KRATOS_BUILD_TESTING} MATCHES ON)
 endif(${KRATOS_BUILD_TESTING} MATCHES ON)
 
 add_library(KratosOptimizationCore SHARED ${KRATOS_OPTIMIZATION_APPLICATION_CORE})
-target_link_libraries(KratosOptimizationCore PUBLIC KratosCore)
+target_link_libraries(KratosOptimizationCore PUBLIC KratosCore PRIVATE osd_dynamic_cpu)
 set_target_properties(KratosOptimizationCore PROPERTIES COMPILE_DEFINITIONS "OPTIMIZATION_APPLICATION=EXPORT,API")
 
 ###############################################################
@@ -47,13 +53,6 @@ set_target_properties(KratosOptimizationCore PROPERTIES COMPILE_DEFINITIONS "OPT
 pybind11_add_module(KratosOptimizationApplication MODULE THIN_LTO ${KRATOS_OPTIMIZATION_APPLICATION_PYTHON_INTERFACE})
 target_link_libraries(KratosOptimizationApplication PRIVATE KratosOptimizationCore)
 set_target_properties(KratosOptimizationApplication PROPERTIES PREFIX "")
-
-# Compiling the fcpw library
-# add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/custom_external_libraries/fcpw)
-# target_link_libraries(KratosOptimizationCore fcpw)
-# target_include_directories(KratosOptimizationCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/custom_external_libraries/fcpw/include)
-# target_include_directories(KratosOptimizationCore PRIVATE ${FCPW_EIGEN_INCLUDES})
-# target_include_directories(KratosOptimizationCore PRIVATE ${FCPW_ENOKI_INCLUDES})
 
 # Set batch size in the unity build
 IF(CMAKE_UNITY_BUILD MATCHES ON)
