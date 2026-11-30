@@ -914,8 +914,6 @@ KRATOS_TEST_CASE_IN_SUITE(MohrCoulombWithTensionCutOff_CheckInputForLinearHarden
     properties.SetValue(POISSON_RATIO, 0.0);
     properties.SetValue(GEO_MAX_PLASTIC_ITERATIONS, 100);
 
-    ConstitutiveLaw::Parameters parameters;
-    parameters.SetMaterialProperties(properties);
     const auto dummy_element_geometry      = Geometry<Node>{};
     const auto dummy_shape_function_values = Vector{};
 
@@ -927,7 +925,7 @@ KRATOS_TEST_CASE_IN_SUITE(MohrCoulombWithTensionCutOff_CheckInputForLinearHarden
 
     // Arrange
     properties.SetValue(GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({1.0}));
-    parameters.SetMaterialProperties(properties);
+
     // Act and Assert
     EXPECT_NO_THROW(law.InitializeMaterial(properties, dummy_element_geometry, dummy_shape_function_values));
 }
