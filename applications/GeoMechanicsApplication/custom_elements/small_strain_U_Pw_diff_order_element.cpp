@@ -1174,7 +1174,7 @@ void SmallStrainUPwDiffOrderElement::CalculateAndAddCouplingMatrix(MatrixType& r
 {
     KRATOS_TRY
 
-    Matrix coupling_matrix = CreateFilled<Matrix>(this->GetGeometry().WorkingSpaceDimension() * this->GetGeometry().PointsNumber(), mpPressureGeometry->PointsNumber(), 0.0);
+    Matrix coupling_matrix = ZeroMatrix(this->GetGeometry().WorkingSpaceDimension() * this->GetGeometry().PointsNumber(), mpPressureGeometry->PointsNumber());
     GeoTransportEquationUtilities::CalculateCouplingMatrix(
         coupling_matrix, rVariables.B, GetStressStatePolicy().GetVoigtVector(), rVariables.Np,
         rVariables.BiotCoefficient, rVariables.BishopCoefficient, rVariables.IntegrationCoefficient);
@@ -1255,7 +1255,7 @@ void SmallStrainUPwDiffOrderElement::CalculateAndAddCouplingTerms(VectorType& rR
 {
     KRATOS_TRY
 
-    Matrix coupling_matrix = CreateFilled<Matrix>(this->GetGeometry().WorkingSpaceDimension() * this->GetGeometry().PointsNumber(), mpPressureGeometry->PointsNumber(), 0.0);
+    Matrix coupling_matrix = ZeroMatrix(this->GetGeometry().WorkingSpaceDimension() * this->GetGeometry().PointsNumber(), mpPressureGeometry->PointsNumber());
     GeoTransportEquationUtilities::CalculateCouplingMatrix(
         coupling_matrix, rVariables.B, GetStressStatePolicy().GetVoigtVector(), rVariables.Np,
         rVariables.BiotCoefficient, rVariables.BishopCoefficient, rVariables.IntegrationCoefficient);

@@ -137,7 +137,7 @@ KRATOS_TEST_CASE_IN_SUITE(DataTypeTraitsMatrixDouble, KratosCoreFastSuite)
     static_assert(type_trait::IsDimensionDynamic<0>());
     static_assert(type_trait::IsDimensionDynamic<1>());
 
-    Matrix test = CreateFilled<Matrix>(3, 4, 1);
+    Matrix test = ScalarMatrix(3, 4, 1);
 
     KRATOS_EXPECT_EQ(type_trait::Size(test), 12);
 
@@ -153,13 +153,13 @@ KRATOS_TEST_CASE_IN_SUITE(DataTypeTraitsMatrixDouble, KratosCoreFastSuite)
     KRATOS_EXPECT_EQ(test.size2(), 5);
     KRATOS_EXPECT_EQ(type_trait::GetContiguousData(test), &test(0, 0));
 
-    test = CreateFilled<Matrix>(4, 5, 2);
+    test = ScalarMatrix(4, 5, 2);
 
     Matrix dummy(4, 5);
     type_trait::CopyToContiguousData(dummy.data().begin(), test);
     KRATOS_EXPECT_MATRIX_EQ(dummy, test);
 
-    dummy = CreateFilled<Matrix>(4, 5, -2);
+    dummy = ScalarMatrix(4, 5, -2);
     type_trait::CopyFromContiguousData(dummy, test.data().begin());
     KRATOS_EXPECT_MATRIX_EQ(dummy, test);
 
@@ -370,7 +370,7 @@ KRATOS_TEST_CASE_IN_SUITE(DataTypeTraitsMatrixNested, KratosCoreFastSuite)
         result.data()[i] = DenseMatrix<Matrix>(4, 5);
         for (unsigned int j = 0; j < 20; ++j) {
             test.data()[i].data()[j] = Matrix(6, 7);
-            result.data()[i].data()[j] = CreateFilled<Matrix>(6, 7, -1);
+            result.data()[i].data()[j] = ScalarMatrix(6, 7, -1);
             for (unsigned int k = 0; k < 42; ++k) {
                 test.data()[i].data()[j].data()[k] = (i+1)*(j+1)*(k+1);
                 ref_values[i * 840 + j * 42 + k] = (i+1)*(j+1)*(k+1);

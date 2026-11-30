@@ -117,7 +117,7 @@ class RBFSupportAccumulator {
         Matrix GetCandidateCoordinatesMatrix() const
         {
             const IndexType n_points = mCandidates.size(); 
-            Matrix coords = CreateFilled<Matrix>(n_points, 3, 0.0);
+            Matrix coords = ZeroMatrix(n_points, 3);
 
             for (IndexType i = 0; i < n_points; ++i) {
                 const CoordinatesArrayType& p = mCandidates[i].mCoordinates;

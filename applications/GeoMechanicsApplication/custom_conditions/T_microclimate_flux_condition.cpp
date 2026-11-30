@@ -85,7 +85,7 @@ void GeoTMicroClimateFluxCondition<TDim, TNumNodes>::CalculateLocalSystem(Matrix
 {
     KRATOS_TRY
 
-    rLeftHandSideMatrix  = CreateFilled<Matrix>(TNumNodes, TNumNodes, 0.0);
+    rLeftHandSideMatrix  = ZeroMatrix(TNumNodes, TNumNodes);
     rRightHandSideVector = ZeroVector(TNumNodes);
 
     const auto& r_geom               = this->GetGeometry();

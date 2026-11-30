@@ -464,7 +464,7 @@ double ShellThinElement3D3N<TKinematics>::CalculateTsaiWuPlaneStress(const Calcu
     F_i[2] = 0.0;
 
     // Second, F_ij
-    Matrix F_ij = CreateFilled<Matrix>(3, 3, 0.0);
+    Matrix F_ij = ZeroMatrix(3, 3);
     F_ij.clear();
     F_ij(0, 0) = 1.0 / rLamina_Strengths(0, 0) / rLamina_Strengths(0, 1);	// 11
     F_ij(1, 1) = 1.0 / rLamina_Strengths(0, 2) / rLamina_Strengths(1, 0);	// 22

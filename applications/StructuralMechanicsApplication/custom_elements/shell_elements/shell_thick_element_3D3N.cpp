@@ -490,7 +490,7 @@ double ShellThickElement3D3N<TKinematics>::CalculateTsaiWuPlaneStress(const Calc
     F_i[2] = 0.0;
 
     // Second, F_ij
-    Matrix F_ij = CreateFilled<Matrix>(5, 5, 0.0);
+    Matrix F_ij = ZeroMatrix(5, 5);
     F_ij.clear();
     F_ij(0, 0) = 1.0 / rLamina_Strengths(0, 0) / rLamina_Strengths(0, 1);    // 11
     F_ij(1, 1) = 1.0 / rLamina_Strengths(0, 2) / rLamina_Strengths(1, 0);    // 22
@@ -981,7 +981,7 @@ void ShellThickElement3D3N<TKinematics>::CalculateDSGc3Contribution(CalculationD
     data.D *= 2.0; //now data.D is D*detJ
 
     // Modified B-matrix
-    Matrix BSuper = CreateFilled<Matrix>(2, 9, 0.0);
+    Matrix BSuper = ZeroMatrix(2, 9);
 
     // Get geometry data
     const double x1 = data.LCS0.X1();
@@ -1250,9 +1250,9 @@ void ShellThickElement3D3N<TKinematics>::CalculateSmoothedDSGBMatrix(Calculation
 
 
     // Setup variables
-    Matrix smoothedShearMatrix = CreateFilled<Matrix>(2, 18, 0.0);
-    Matrix virginSubTriangleShearMatrix = CreateFilled<Matrix>(2, 18, 0.0);
-    Matrix convertedSubTriangleShearMatrix = CreateFilled<Matrix>(2, 18, 0.0);
+    Matrix smoothedShearMatrix = ZeroMatrix(2, 18);
+    Matrix virginSubTriangleShearMatrix = ZeroMatrix(2, 18);
+    Matrix convertedSubTriangleShearMatrix = ZeroMatrix(2, 18);
     double a, b, c, d, subTriangleArea;
 
 
@@ -1438,7 +1438,7 @@ void ShellThickElement3D3N<TKinematics>::CalculateAll(MatrixType& rLeftHandSideM
     CalculateSectionResponse(data);
 
     // Calculate element stiffness
-    Matrix BTD = CreateFilled<Matrix>(18, 8, 0.0);
+    Matrix BTD = ZeroMatrix(18, 8);
     data.D *= data.TotalArea;
     BTD = prod(trans(data.B), data.D);
     noalias(rLeftHandSideMatrix) += prod(BTD, data.B);
