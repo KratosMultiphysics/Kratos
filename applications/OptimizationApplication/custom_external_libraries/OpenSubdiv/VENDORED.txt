@@ -1,0 +1,7 @@
+OpenSubdiv, vendored as plain files (no git history) by update_opensubdiv.py
+source : https://github.com/PixarAnimationStudios/OpenSubdiv  tag v3_8_0
+commit : 1d90921ea32b9dcae31d30b907cbacefc0c616bf
+date   : 2026-11-30
+removed: .gitignore, documentation/, regression/, examples/, tutorials/, glLoader/, tools/, build_scripts/, azure-pipelines.yml, OpenSubdivCLA_corporate.pdf, OpenSubdivCLA_individual.pdf
+license: see LICENSE.txt and NOTICE.txt (modified Apache 2.0)
+Only opensubdiv/sdc, opensubdiv/vtr and opensubdiv/far are compiled (see ../opensubdiv.cmake).

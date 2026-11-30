@@ -1,11 +1,3 @@
-"""
-Requires a locally compiled version of OpenSubdiv (3.6.0) and sds 
-mapper python implementation with pybind to use OpenSubdiv as library.
-Then add location to PYTHONPATh.
-
-Added by Bastian Devresse (gh: bdevresse)
-"""
-
 import math
 import numpy as np
 from typing import Optional, Literal
@@ -19,6 +11,7 @@ from KratosMultiphysics.OptimizationApplication.utilities.model_part_utilities i
 from KratosMultiphysics.OptimizationApplication.utilities.component_data_view import ComponentDataView
 from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem import OptimizationProblem
 from KratosMultiphysics.OptimizationApplication.utilities.logger_utilities import time_decorator
+from KratosMultiphysics.OptimizationApplication.utilities.subd_shape import CatmullClarkLimit, SubdivisionShapeMapper, WeightingConfig, write_inspector_html
 
 def Factory(model: Kratos.Model, parameters: Kratos.Parameters, optimization_problem: OptimizationProblem) -> Control:
     if not parameters.Has("name"):
@@ -55,7 +48,9 @@ class SubdivisionShapeControl(Control):
     and the gradient is mapped back with the exact transposes, g_z = F^T g_C, g_C = W^-1 P^T g. The control field is then the
     accumulated z (not the cage displacement). Fixed FE nodes are enforced exactly on dC (projection after the filter).
 
-    Requires the python package "subd_shape" (and its compiled module "_osd_cc", see its README) on the python path.
+    Requires the OptimizationApplication to be compiled with OpenSubdiv (OPTIMIZATION_APPLICATION_USE_OPENSUBDIV=ON, the
+    default; see custom_external_libraries/README.md). The Catmull-Clark evaluator is KratosOA.ControlUtils.CatmullClarkLimitCore
+    and the python side lives in KratosMultiphysics.OptimizationApplication.utilities.subd_shape.
     """
     def __init__(self, name: str, model: Kratos.Model, parameters: Kratos.Parameters, optimization_problem: OptimizationProblem):
         super().__init__(name)
@@ -149,11 +144,7 @@ class SubdivisionShapeControl(Control):
 
     @time_decorator(methodName="GetName")
     def Initialize(self) -> None:
-        try:
-            from subd_shape import CatmullClarkLimit, SubdivisionShapeMapper, WeightingConfig
-        except ImportError as e:
-            raise RuntimeError("SubdivisionShapeControl requires the python package \"subd_shape\" and its compiled module \"_osd_cc\" "
-                               f"(OpenSubdiv wrapper) on the python path. [ original error: {e} ]") from e
+        self.__CheckOpenSubdiv()
 
         self.model_part = self.model_part_operation.GetModelPart()
         self.control_polygon_model_part = self.model.GetModelPart(self.control_polygon_model_part_name)
@@ -202,14 +193,15 @@ class SubdivisionShapeControl(Control):
                            "n_samples": anchoring_settings["samples_per_face"].GetInt()},
             max_anchor_distance=max_anchor_distance if max_anchor_distance > 0.0 else None)
 
+        Kratos.Logger.PrintInfo(self.__class__.__name__, f"Using OpenSubdiv {KratosOA.ControlUtils.CatmullClarkLimitCore.GetOpenSubdivVersion()}.")
         report = self.__mapper.anchor_report
         Kratos.Logger.PrintInfo(self.__class__.__name__, f"Anchored {len(fe_id_to_row)} FE nodes on the limit surface of {len(cp_faces)} control faces "
                                                          f"({len(cp_id_to_row)} control points). Distance FE node to limit surface: max = {report['max']:.3e}, mean = {report['mean']:.3e}.")
         inspector_file = self.parameters["inspector_output_file"].GetString()
         if inspector_file != "":
-            from subd_shape import write_inspector_html
             write_inspector_html(inspector_file, self.__mapper, cp_faces, fe_ids=[node.Id for node in self.fe_nodes],
-                                 cp_ids=[node.Id for node in self.cp_nodes], title=f"Mapping inspector: {self.GetName()}")
+                                 cp_ids=[node.Id for node in self.cp_nodes], title=f"Mapping inspector: {self.GetName()}",
+                                 fixed_ctrl=fixed_ctrl)
             Kratos.Logger.PrintInfo(self.__class__.__name__, f"Wrote the mapping inspector to \"{inspector_file}\".")
         if len(fixed_nodes) > 0 or len(fixed_ctrl) > 0:
             Kratos.Logger.PrintInfo(self.__class__.__name__, f"Fixed FE nodes: {len(fixed_nodes)}, fixed control points: {len(fixed_ctrl)}.")
@@ -224,10 +216,13 @@ class SubdivisionShapeControl(Control):
     def Check(self) -> None:
         if self.filter is not None:
             self.filter.Check()
-        try:
-            import subd_shape
-        except ImportError as e:
-            raise RuntimeError(f"SubdivisionShapeControl requires the python package \"subd_shape\". [ original error: {e} ]") from e
+        self.__CheckOpenSubdiv()
+
+    @staticmethod
+    def __CheckOpenSubdiv() -> None:
+        if not KratosOA.ControlUtils.CatmullClarkLimitCore.IsAvailable():
+            raise RuntimeError("SubdivisionShapeControl requires OpenSubdiv. The OptimizationApplication was compiled with "
+                               "OPTIMIZATION_APPLICATION_USE_OPENSUBDIV=OFF. Re-configure with ON (see custom_external_libraries/README.md).")
 
     def Finalize(self) -> None:
         if self.filter is not None:

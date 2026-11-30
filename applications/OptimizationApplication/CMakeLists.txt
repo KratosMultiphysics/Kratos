@@ -2,19 +2,10 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 message("**** configuring KratosOptimizationApplication ****")
 
-# TODO do i need these settings here? they are also in the main compile script
-# set(NO_GLFW ON)
-# set(NO_PTEX ON)
-# set(NO_TBB ON)
-# set(NO_OPENGL ON)
-
-add_subdirectory(custom_external_libraries/opensubdiv)
-
 ################### PYBIND11
 include(pybind11Tools)
 
 include_directories( ${KRATOS_SOURCE_DIR}/kratos )
-include_directories( ${CMAKE_CURRENT_SOURCE_DIR}/custom_external_libraries/opensubdiv )
 include_directories( ${KRATOS_SOURCE_DIR}/external_libraries/nanoflann )
 
 ## Optimization core sources
@@ -30,12 +21,11 @@ file( GLOB_RECURSE KRATOS_OPTIMIZATION_APPLICATION_CORE
     ${CMAKE_CURRENT_SOURCE_DIR}/custom_controls/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/custom_responsess/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/custom_utilities/*.cpp
-    # could add here option to include subd if needed to avoid failing build
 )
 
 ## Optimization python interface sources
 file( GLOB_RECURSE KRATOS_OPTIMIZATION_APPLICATION_PYTHON_INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}/custom_python/*.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/custom_python/*.cpp
 )
 
 # Optimization testing sources
@@ -45,8 +35,19 @@ if(${KRATOS_BUILD_TESTING} MATCHES ON)
 endif(${KRATOS_BUILD_TESTING} MATCHES ON)
 
 add_library(KratosOptimizationCore SHARED ${KRATOS_OPTIMIZATION_APPLICATION_CORE})
-target_link_libraries(KratosOptimizationCore PUBLIC KratosCore PRIVATE osd_dynamic_cpu)
+target_link_libraries(KratosOptimizationCore PUBLIC KratosCore)
 set_target_properties(KratosOptimizationCore PROPERTIES COMPILE_DEFINITIONS "OPTIMIZATION_APPLICATION=EXPORT,API")
+
+################### OpenSubdiv
+# vendored in custom_external_libraries/OpenSubdiv (python3 custom_external_libraries/update_opensubdiv.py)
+# compiled with the OptApp and linked into KratosOptimizationCore
+# needed for subdivision shape control.
+option(OPTIMIZATION_APPLICATION_USE_OPENSUBDIV "Compile the OptimizationApplication with OpenSubdiv (Catmull-Clark limit surface evaluation)" ON)
+if(OPTIMIZATION_APPLICATION_USE_OPENSUBDIV)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/custom_external_libraries/opensubdiv.cmake)
+    target_link_libraries(KratosOptimizationCore PRIVATE KratosOptimizationOpenSubdiv)
+    target_compile_definitions(KratosOptimizationCore PRIVATE OPTIMIZATION_APPLICATION_WITH_OPENSUBDIV)
+endif(OPTIMIZATION_APPLICATION_USE_OPENSUBDIV)
 
 ###############################################################
 ## define library Kratos which defines the basic python interface

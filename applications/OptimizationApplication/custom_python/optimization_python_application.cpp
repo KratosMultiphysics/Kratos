@@ -33,6 +33,7 @@
 #include "custom_python/add_custom_constitutive_laws_to_python.h"
 #include "custom_python/add_custom_filters_to_python.h"
 #include "custom_python/add_custom_control_utilities_to_python.h"
+#include "custom_python/add_custom_subdivision_utilities_to_python.h"
 #include "custom_python/add_custom_tensor_adaptors_to_python.h"
 
 // ==============================================================================
@@ -61,6 +62,7 @@ PYBIND11_MODULE(KratosOptimizationApplication, m)
 
     auto control_utils = m.def_submodule("ControlUtils");
     AddCustomControlUtilitiesToPython(control_utils);
+    AddCustomSubdivisionUtilitiesToPython(control_utils);   // KratosOA.ControlUtils.CatmullClarkLimitCore
 
 
     //registering variables in python
@@ -126,7 +128,7 @@ PYBIND11_MODULE(KratosOptimizationApplication, m)
     KRATOS_REGISTER_IN_PYTHON_3D_VARIABLE_WITH_COMPONENTS(m, D_MAX_OVERHANG_ANGLE_D_CX);
 
     // For face angle response
-    KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, CONSIDER_FACE_ANGLE);
+    // KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, CONSIDER_FACE_ANGLE);
 
     //max_stress
     KRATOS_REGISTER_IN_PYTHON_3D_VARIABLE_WITH_COMPONENTS(m, D_STRESS_D_X);

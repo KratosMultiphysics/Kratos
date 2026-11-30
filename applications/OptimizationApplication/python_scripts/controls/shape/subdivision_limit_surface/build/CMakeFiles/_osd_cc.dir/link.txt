@@ -1,1 +1,0 @@
-/usr/bin/c++ -fPIC -flto=auto -shared  -o _osd_cc.cpython-313-x86_64-linux-gnu.so CMakeFiles/_osd_cc.dir/osd_cc.cpp.o  -Wl,-rpath,/usr/local/lib /usr/local/lib/libosdCPU.so 

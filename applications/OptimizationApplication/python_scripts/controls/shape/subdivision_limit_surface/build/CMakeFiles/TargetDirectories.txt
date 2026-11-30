@@ -1,3 +1,0 @@
-/home/basti/KratosMultiphysics/Kratos/applications/OptimizationApplication/python_scripts/controls/shape/subdivision_limit_surface/build/CMakeFiles/_osd_cc.dir
-/home/basti/KratosMultiphysics/Kratos/applications/OptimizationApplication/python_scripts/controls/shape/subdivision_limit_surface/build/CMakeFiles/edit_cache.dir
-/home/basti/KratosMultiphysics/Kratos/applications/OptimizationApplication/python_scripts/controls/shape/subdivision_limit_surface/build/CMakeFiles/rebuild_cache.dir

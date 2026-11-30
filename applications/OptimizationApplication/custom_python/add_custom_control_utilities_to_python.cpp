@@ -23,7 +23,6 @@
 // Application includes
 #include "custom_utilities/control/sigmoidal_projection_utils.h"
 #include "custom_utilities/control/smooth_clamper.h"
-#include "custom_utilities/control/subdivision_utilities.h"
 
 // Include base h
 #include "add_custom_control_utilities_to_python.h"
