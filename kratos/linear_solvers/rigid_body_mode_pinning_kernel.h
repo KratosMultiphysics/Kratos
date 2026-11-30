@@ -84,20 +84,10 @@ public:
 
     /**
      * @brief Constructor
-     * @param Tolerance Legacy energy tolerance parameter (kept for API compatibility)
-     * @param RankTolerance Legacy rank tolerance parameter (kept for API compatibility)
      * @param ResidualTolerance Relative RESIDUAL tolerance ||A z|| / (scale ||z||) used to accept modes
-     * @param UseSvdDetection Legacy flag (direct residual SVD detection is always active)
      */
-    RigidBodyModePinningKernel(
-        const double Tolerance = 1.0e-6,
-        const double RankTolerance = 1.0e-8,
-        const double ResidualTolerance = 1.0e-8,
-        const bool UseSvdDetection = true)
-        : mTolerance(Tolerance),
-          mRankTolerance(RankTolerance),
-          mResidualTolerance(ResidualTolerance),
-          mUseSvdDetection(UseSvdDetection)
+    explicit RigidBodyModePinningKernel(const double ResidualTolerance = 1.0e-8)
+        : mResidualTolerance(ResidualTolerance)
     {
     }
 
@@ -346,17 +336,8 @@ public:
     ///@name Access
     ///@{
 
-    void SetTolerance(double NewTolerance) { mTolerance = NewTolerance; }
-    double GetTolerance() const { return mTolerance; }
-
-    void SetRankTolerance(double NewRankTolerance) { mRankTolerance = NewRankTolerance; }
-    double GetRankTolerance() const { return mRankTolerance; }
-
     void SetResidualTolerance(double NewResidualTolerance) { mResidualTolerance = NewResidualTolerance; }
     double GetResidualTolerance() const { return mResidualTolerance; }
-
-    void SetUseSvdDetection(bool UseSvdDetection) { mUseSvdDetection = UseSvdDetection; }
-    bool GetUseSvdDetection() const { return mUseSvdDetection; }
 
     void SetUseElementTopology(bool UseElementTopology)
     {
@@ -369,8 +350,6 @@ public:
 
     void SetMaxSvdCandidates(std::size_t MaxSvdCandidates) { mMaxSvdCandidates = MaxSvdCandidates; }
     std::size_t GetMaxSvdCandidates() const { return mMaxSvdCandidates; }
-
-    bool HasRigidBodyModes() const { return mNumRigidBodyModes != 0; }
 
     /// True only if unconstrained modes were actually detected (used to skip filtering)
     bool HasUnconstrainedModes() const { return mUnconstrainedModes.cols() > 0; }
@@ -1277,10 +1256,7 @@ private:
     ///@name Member Variables
     ///@{
 
-    double mTolerance;                        /// Kept for API/JSON backwards compatibility
-    double mRankTolerance;                    /// Kept for API/JSON backwards compatibility
     double mResidualTolerance;                /// Relative RESIDUAL tolerance ||A z||/(scale ||z||)
-    bool mUseSvdDetection = true;             /// Kept for API/JSON backwards compatibility
     bool mUseElementTopology = true;          /// Partition bodies via rModelPart.Elements()
     std::size_t mMaxSvdCandidates = 256;      /// Workspace cap on coupled cluster SVD columns
 

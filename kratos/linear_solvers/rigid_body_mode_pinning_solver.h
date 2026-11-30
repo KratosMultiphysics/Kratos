@@ -70,21 +70,14 @@ public:
     /**
      * @brief Constructor without parameters
      * @param pLinearSolver The linear solver to be wrapped
-     * @param Tolerance Legacy energy tolerance parameter (kept for API compatibility)
-     * @param RankTolerance Legacy rank tolerance parameter (kept for API compatibility)
      * @param ResidualTolerance Relative RESIDUAL tolerance ||A z|| / (scale ||z||) used to accept modes
-     * @param UseSvdDetection Legacy flag (residual SVD detection is now always active)
      */
     RigidBodyModePinningSolver(
         typename BaseType::Pointer pLinearSolver,
-        const double Tolerance = 1.0e-6,
-        const double RankTolerance = 1.0e-8,
-        const double ResidualTolerance = 1.0e-8,
-        const bool UseSvdDetection = true)
+        const double ResidualTolerance = 1.0e-8)
         : BaseType(),
           mpLinearSolver(pLinearSolver),
-          mTolerance(Tolerance),
-          mKernel(Tolerance, RankTolerance, ResidualTolerance, UseSvdDetection)
+          mKernel(ResidualTolerance)
     {
         mEchoLevel = 0;
     }
@@ -102,10 +95,7 @@ public:
             "inner_solver_settings" : {
                 "solver_type" : "skyline_lu_factorization"
             },
-            "tolerance"             : 1.0e-6,
-            "rank_tolerance"        : 1.0e-8,
             "residual_tolerance"    : 1.0e-8,
-            "use_svd_detection"     : true,
             "use_element_topology"  : true,
             "max_svd_candidates"    : 256,
             "echo_level"            : 0
@@ -113,11 +103,7 @@ public:
 
         ThisParameters.ValidateAndAssignDefaults(default_parameters);
 
-        mTolerance = ThisParameters["tolerance"].GetDouble();
-        mKernel.SetTolerance(mTolerance);
-        mKernel.SetRankTolerance(ThisParameters["rank_tolerance"].GetDouble());
         mKernel.SetResidualTolerance(ThisParameters["residual_tolerance"].GetDouble());
-        mKernel.SetUseSvdDetection(ThisParameters["use_svd_detection"].GetBool());
         mKernel.SetUseElementTopology(ThisParameters["use_element_topology"].GetBool());
         mKernel.SetMaxSvdCandidates(static_cast<std::size_t>(ThisParameters["max_svd_candidates"].GetInt()));
 
@@ -206,27 +192,6 @@ public:
     ///@name Access
     ///@{
 
-    void SetTolerance(double NewTolerance) override
-    {
-        mTolerance = NewTolerance;
-        mKernel.SetTolerance(NewTolerance);
-    }
-
-    double GetTolerance() override
-    {
-        return mTolerance;
-    }
-
-    void SetRankTolerance(double NewRankTolerance)
-    {
-        mKernel.SetRankTolerance(NewRankTolerance);
-    }
-
-    double GetRankTolerance() const
-    {
-        return mKernel.GetRankTolerance();
-    }
-
     void SetResidualTolerance(double NewResidualTolerance)
     {
         mKernel.SetResidualTolerance(NewResidualTolerance);
@@ -235,16 +200,6 @@ public:
     double GetResidualTolerance() const
     {
         return mKernel.GetResidualTolerance();
-    }
-
-    void SetUseSvdDetection(bool UseSvdDetection)
-    {
-        mKernel.SetUseSvdDetection(UseSvdDetection);
-    }
-
-    bool GetUseSvdDetection() const
-    {
-        return mKernel.GetUseSvdDetection();
     }
 
     void SetUseElementTopology(bool UseElementTopology)
@@ -298,7 +253,6 @@ private:
     ///@{
 
     typename BaseType::Pointer mpLinearSolver;
-    double mTolerance = 1.0e-6;
     int mEchoLevel = 0;
     KernelType mKernel;
 

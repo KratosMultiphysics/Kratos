@@ -96,14 +96,14 @@ public:
     /**
      * @brief Constructor without parameters
      * @param pLinearSolver The linear solver to be wrapped
-     * @param RigidBodyTolerance Relative tolerance used to detect the unconstrained rigid body modes
+     * @param ResidualTolerance Relative RESIDUAL tolerance used to detect the unconstrained rigid body modes
      */
     RigidBodyModePinningSolver(
         typename BaseType::Pointer pLinearSolver,
-        const double RigidBodyTolerance = 1.0e-6)
+        const double ResidualTolerance = 1.0e-8)
         : BaseType()
         , mpLinearSolver(pLinearSolver)
-        , mKernel(RigidBodyTolerance)
+        , mKernel(ResidualTolerance)
     {
         this->mEchoLevel = 0;
     }
@@ -124,7 +124,7 @@ public:
 
         // Assign the validated settings
         this->AssignSettings(Settings);
-        mKernel.SetTolerance(Settings["rigid_body_tolerance"].GetDouble());
+        mKernel.SetResidualTolerance(Settings["residual_tolerance"].GetDouble());
 
         // Get the base solver settings keys from its defaults
         Parameters base_defaults = BaseType::GetDefaultParameters();
@@ -244,7 +244,7 @@ public:
             "inner_solver_settings" : {
                 "solver_type" : "skyline_lu_factorization"
             },
-            "rigid_body_tolerance" : 1.0e-6
+            "residual_tolerance" : 1.0e-8
         })");
         default_parameters.AddMissingParameters(BaseType::GetDefaultParameters());
 

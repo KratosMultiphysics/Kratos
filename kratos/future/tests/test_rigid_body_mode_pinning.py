@@ -157,7 +157,7 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
                 "inner_solver_settings" : {
                     "solver_type": "skyline_lu_factorization"
                 },
-                "rigid_body_tolerance": 1.0e-6,
+                "residual_tolerance": 1.0e-8,
                 "echo_level": 0
             }""")
         linear_solver = KratosMultiphysics.Future.RigidBodyModePinningSolver(linear_solver_settings)
@@ -255,7 +255,6 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
                 "inner_solver_settings" : {
                     "solver_type": "skyline_lu_factorization"
                 },
-                "tolerance": 1.0e-6,
                 "echo_level": 0
             }"""))
         linear_solver.Initialize(A, x_pinned, b)
@@ -341,7 +340,6 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
                 "inner_solver_settings" : {
                     "solver_type": "skyline_lu_factorization"
                 },
-                "tolerance": 1.0e-6,
                 "echo_level": 0
             }"""))
         linear_solver.Initialize(A, x_pinned, b)
@@ -358,7 +356,7 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
         # the default constructor builds the default inner solver (skyline LU)
         self.assertIsNotNone(KratosMultiphysics.Future.RigidBodyModePinningSolver())
         self.assertIsNotNone(KratosMultiphysics.Future.RigidBodyModePinningSolver(
-            KratosMultiphysics.Parameters('{"inner_solver_settings": {"solver_type": "eigen_sparse_lu"}, "rigid_body_tolerance": 1.0e-4}')))
+            KratosMultiphysics.Parameters('{"inner_solver_settings": {"solver_type": "eigen_sparse_lu"}, "residual_tolerance": 1.0e-4}')))
         # an unknown inner solver type must raise an error
         with self.assertRaisesRegex(RuntimeError, "unknown"):
             KratosMultiphysics.Future.RigidBodyModePinningSolver(
