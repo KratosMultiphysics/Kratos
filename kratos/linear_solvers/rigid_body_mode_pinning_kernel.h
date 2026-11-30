@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <numeric>
 #include <sstream>
@@ -43,37 +44,24 @@ namespace Kratos
  * @class RigidBodyModePinningKernel
  * @ingroup KratosCore
  * @brief Engine of the rigid body mode pinning using element-topology body identification,
- *        local per-body (K @ R_c) SVD deflation, and coupled-cluster remainder SVD.
- * @details Pipeline:
- *          1. [ELEMENT-TOPOLOGY BODIES] Structural bodies are partitioned via Union-Find
- *             strictly over active rModelPart.Elements() (ignoring Contact Conditions and
- *             non-structural DOFs such as Lagrange multipliers), so bodies in Mortar, ALM,
- *             or penalty contact never merge when contact engages. Falls back to standard
- *             matrix-graph connected components only when rModelPart has zero Elements.
- *          2. [ORTHONORMALIZATION + ANALYTIC DIRICHLET REDUCTION] Each body's M-dimensional
- *             rigid body space is whitened on G_c = Z_c^T Z_c and restricted analytically to
- *             ker(F_c * Q_c0), where F_c holds the Z-rows of fixed DOFs on that body (mapped
- *             via element connectivity so both BlockBuilderAndSolver and condensed
- *             EliminationBuilderAndSolver eliminate clamped bodies immediately).
- *          3. [LOCAL PER-BODY DEFLATION (W_c = A * R_c * Q_c)] A single O(nnz) sparse pass
- *             accumulates the compressed nonzero rows of W_c for every movable body (k_c <= 6)
- *             and records row co-occurrences between bodies. Each body runs a tiny k_c-column
- *             SVD on W_c: modes that already have zero residual locally (e.g. detached rigid
- *             motions or tangential contact sliding/spinning) are certified immediately and
- *             deflated out so they never enter a global SVD.
- *          4. [COUPLED-CLUSTER REMAINDER SVD] Only locally non-zero remainder columns belonging
- *             to >= 2 bodies that actually share rows in W are grouped into contact clusters
- *             and tested via SVD on their active row union—catching joint multi-body rigid
- *             motions, frictional stick, springs, and MPC ties with minimal SVD dimension and
- *             zero symmetrization of A.
- *          5. [PINNING & PROJECTION] Greedy pivoted Gram-Schmidt selects r DOFs to pin with a
- *             definite positive diagonal, and FilterRigidBodyContent projects the G_R-orthonormal
- *             modes out of rX in O(N) after the inner solve to recover the minimum-norm solution.
- *          6. [REBUILD] The basis and the pin mask are recomputed on every solution step, so
- *             they always match the current configuration and contact state.
- * @tparam TSparseMatrixType The CSR sparse matrix type (must expose index1_data(),
- *         index2_data() and value_data())
- * @tparam TSystemVectorType The system vector type (must expose operator[] and size())
+ *        local per-body (K @ R_c) SVD deflation, coupled-cluster remainder SVD, and
+ *        coordinate-deterministic DOF pinning.
+ * @details Key determinism guarantees across separate process invocations & thread counts:
+ *          1. [COMPILE-TIME DOF SLOT + GAP-CLUSTERED COORDINATE ORDER]
+ *             Kratos VariableData::Key() hashes and parallel EquationId / Node::Id() numbers
+ *             can vary across runs. Every structural DOF is instead ordered canonically by
+ *             1D gap-clustered initial coordinates (X0, Y0, Z0) + compile-time DOF slot
+ *             (UX=0, UY=1, UZ=2, RX=3, RY=4, RZ=5) + Node::Id().
+ *          2. [CANONICAL ROW & COLUMN TRAVERSAL IN STAGE 1]
+ *             Compressed residual blocks W_c = A * (R_c * Q_c) are assembled in canonical
+ *             row order with a numerical noise floor (1e-13 * RefDiag) instead of `row_sq > 0.0`,
+ *             so 1e-16 parallel cancellation noise on zero modes never flips `has_coupled_neighbor`
+ *             or permutes the rows of W_c fed into BDCSVD.
+ *          3. [BASIS-INVARIANT DETERMINISTIC PINNING]
+ *             GreedyPinGlobalModes ranks DOFs by their orthogonal-projector leverage scores
+ *             ||Z_eff.row(i)||_2^2 (invariant to arbitrary O(r) rotations inside BDCSVD's zero
+ *             subspace) and breaks ties within `pivot_tie_rel_tol = 1e-4` using the canonical
+ *             coordinate + DOF-slot order.
  */
 template<class TSparseMatrixType, class TSystemVectorType>
 class RigidBodyModePinningKernel
@@ -96,10 +84,8 @@ public:
     ///@{
 
     /**
-     * @brief Builds the rigid body mode matrix Z (n x M), element-topology components, and
-     *        per-body Dirichlet-reduced candidate bases Q_c.
-     * @details Each DOF is mapped to its matrix row through its EquationId, following the
-     *          DOF numbering of the solved block (e.g. MixedULMLinearSolver).
+     * @brief Builds the rigid body mode matrix Z (n x M), coordinate-based canonical DOF order,
+     *        element-topology components, and per-body Dirichlet-reduced candidate bases Q_c.
      */
     void BuildRigidBodyModes(
         TSparseMatrixType& rSystemMatrix,
@@ -118,28 +104,64 @@ public:
         mRigidBodyModes.clear();
         mDofNodeId.resize(n, false);
         std::fill(mDofNodeId.data().begin(), mDofNodeId.data().begin() + n, npos);
+        mDofSlot.resize(n, false);
+        std::fill(mDofSlot.begin(), mDofSlot.end(), invalid_slot);
+        mDofX0.resize(n, false);
+        std::fill(mDofX0.begin(), mDofX0.end(), 0.0);
+        mDofY0.resize(n, false);
+        std::fill(mDofY0.begin(), mDofY0.end(), 0.0);
+        mDofZ0.resize(n, false);
+        std::fill(mDofZ0.begin(), mDofZ0.end(), 0.0);
         mIsDofFixed.resize(n, false);
         std::fill(mIsDofFixed.begin(), mIsDofFixed.end(), 0);
         mIsStructuralDof.resize(n, false);
         std::fill(mIsStructuralDof.begin(), mIsStructuralDof.end(), 0);
         mFixedModeRows.clear();
 
-        // Geometry centroid for numerical conditioning of rotational modes
+        // Compute deformed geometry centroid (for rotational mode conditioning) and
+        // undeformed bounding box diagonal (for gap-clustered coordinate ordering).
+        // Sort node IDs first so the centroid sum itself is independent of container order.
         const auto& r_nodes = rModelPart.Nodes();
-        double cx = 0.0, cy = 0.0, cz = 0.0;
-        std::size_t num_nodes = 0;
+        std::vector<const Node*> sorted_nodes;
+        sorted_nodes.reserve(rModelPart.NumberOfNodes());
         for (const auto& r_node : r_nodes) {
-            cx += r_node.X();
-            cy += r_node.Y();
-            cz += r_node.Z();
-            ++num_nodes;
+            sorted_nodes.push_back(&r_node);
         }
-        if (num_nodes > 0) {
-            const double inv_n = 1.0 / static_cast<double>(num_nodes);
+        std::sort(sorted_nodes.begin(), sorted_nodes.end(),
+            [](const Node* a, const Node* b) {
+                if (a->X0() != b->X0()) return a->X0() < b->X0();
+                if (a->Y0() != b->Y0()) return a->Y0() < b->Y0();
+                if (a->Z0() != b->Z0()) return a->Z0() < b->Z0();
+                return a->Id() < b->Id();
+            });
+
+        double cx = 0.0, cy = 0.0, cz = 0.0;
+        double min_x0 = 0.0, max_x0 = 0.0;
+        double min_y0 = 0.0, max_y0 = 0.0;
+        double min_z0 = 0.0, max_z0 = 0.0;
+
+        if (!sorted_nodes.empty()) {
+            min_x0 = max_x0 = sorted_nodes[0]->X0();
+            min_y0 = max_y0 = sorted_nodes[0]->Y0();
+            min_z0 = max_z0 = sorted_nodes[0]->Z0();
+            for (const Node* p_node : sorted_nodes) {
+                cx += p_node->X();
+                cy += p_node->Y();
+                cz += p_node->Z();
+                min_x0 = std::min(min_x0, p_node->X0()); max_x0 = std::max(max_x0, p_node->X0());
+                min_y0 = std::min(min_y0, p_node->Y0()); max_y0 = std::max(max_y0, p_node->Y0());
+                min_z0 = std::min(min_z0, p_node->Z0()); max_z0 = std::max(max_z0, p_node->Z0());
+            }
+            const double inv_n = 1.0 / static_cast<double>(sorted_nodes.size());
             cx *= inv_n;
             cy *= inv_n;
             cz *= inv_n;
         }
+        const double dx0 = max_x0 - min_x0;
+        const double dy0 = max_y0 - min_y0;
+        const double dz0 = max_z0 - min_z0;
+        const double bbox_diag = std::sqrt(dx0 * dx0 + dy0 * dy0 + dz0 * dz0);
+        const double coord_tol = 1.0e-9 * std::max(bbox_diag, 1.0);
 
         std::array<double, 6> z_row;
 
@@ -154,17 +176,23 @@ public:
             const double z = r_node.Z() - cz;
 
             const VariableData& r_variable = r_dof.GetVariable();
-            const bool is_structural = FillRigidBodyModeArray(r_variable, M, x, y, z, z_row);
+            std::uint8_t slot = invalid_slot;
+            const bool is_structural = FillRigidBodyModeArray(r_variable, M, x, y, z, z_row, slot);
 
             const std::size_t eq_id = r_dof.EquationId();
             const bool is_fixed = r_dof.IsFixed();
 
             if (eq_id < n) {
+                mDofNodeId[eq_id] = r_node.Id();
+                mDofX0[eq_id] = r_node.X0();
+                mDofY0[eq_id] = r_node.Y0();
+                mDofZ0[eq_id] = r_node.Z0();
+                mIsDofFixed[eq_id] = is_fixed ? 1 : 0;
+
                 if (is_structural) {
-                    mDofNodeId[eq_id] = r_node.Id();
+                    mDofSlot[eq_id] = slot;
                     mIsStructuralDof[eq_id] = 1;
                 }
-                mIsDofFixed[eq_id] = is_fixed ? 1 : 0;
 
                 // Only populate Z on FREE structural DOFs so active Dirichlet diagonals in
                 // BlockBuilderAndSolver never pollute G_c or A*z.
@@ -181,13 +209,21 @@ public:
                     non_zero = non_zero || (z_row[a] != 0.0);
                 }
                 if (non_zero) {
-                    mFixedModeRows.push_back(FixedModeRow{r_node.Id(), z_row});
+                    mFixedModeRows.push_back(FixedModeRow{
+                        r_node.Id(), r_node.X0(), r_node.Y0(), r_node.Z0(), slot, z_row
+                    });
                 }
             }
         }
 
+        // Sort fixed rows canonically by undeformed coordinates + compile-time slot (never Variable::Key()!)
+        SortFixedModeRowsCanonically(coord_tol);
+
+        // Build coordinate-first canonical ordering for both structural DOFs and all DOFs
+        BuildCanonicalDofOrder(n, coord_tol);
+
         // Partition bodies from element connectivity and precompute per-body candidate subspaces
-        BuildElementTopologyComponents(n, rModelPart);
+        BuildElementTopologyComponents(n, rModelPart, coord_tol);
         if (mUseElementTopology && mHasElementComponents) {
             mNumComponents = mElementNumComponents;
             mDofComponent = mElementDofComponent;
@@ -242,23 +278,26 @@ public:
             << std::endl;
 
         if (EchoLevel > 1) {
+            static constexpr std::array<const char*, 6> slot_names = {
+                "DISPLACEMENT_X", "DISPLACEMENT_Y", "DISPLACEMENT_Z",
+                "ROTATION_X", "ROTATION_Y", "ROTATION_Z"
+            };
             std::stringstream buffer;
-            for (std::size_t p = 0; p < mPinned.size(); ++p) {
+            for (const std::size_t p : mCanonicalStructuralDofs) {
                 if (mPinned[p]) {
-                    buffer << "  dof " << p << " (node " << mDofNodeId[p] << ")\n";
+                    const std::uint8_t s = mDofSlot[p];
+                    buffer << "  dof " << p << " (node " << mDofNodeId[p]
+                           << ", " << (s < 6 ? slot_names[s] : "UNKNOWN")
+                           << ", X0 = [" << mDofX0[p] << ", " << mDofY0[p] << ", " << mDofZ0[p] << "])\n";
                 }
             }
             KRATOS_INFO("RigidBodyModePinningKernel")
-                << "Pinned dofs (dof id, node id):\n" << buffer.str() << std::endl;
+                << "Pinned dofs:\n" << buffer.str() << std::endl;
         }
     }
 
     /**
      * @brief Projects all global unconstrained rigid body modes Z_eff = R * U out of rX.
-     * @details Because the columns of U are G_R-orthonormal (Z_eff^T Z_eff = I_r), the
-     *          minimal-norm orthogonal projection simplifies to
-     *              x <- x - R * (U * (U^T * (R^T x)))
-     *          requiring only two O(N) passes and zero linear system solves.
      */
     void FilterRigidBodyContent(TSystemVectorType& rX) const
     {
@@ -269,9 +308,9 @@ public:
             return;
         }
 
-        // Pass 1: y = R^T * x  (length C*M)
+        // Pass 1: y = R^T * x (accumulated in coordinate-canonical DOF order)
         Eigen::VectorXd r_tx = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(mNumComponents * M));
-        for (std::size_t i = 0; i < n; ++i) {
+        for (const std::size_t i : mCanonicalStructuralDofs) {
             const double x_i = rX[i];
             if (x_i != 0.0 && !mIsDofFixed[i]) {
                 const auto base = static_cast<Eigen::Index>(mDofComponent[i] * M);
@@ -284,7 +323,7 @@ public:
         const Eigen::VectorXd gamma = mUnconstrainedModes.transpose() * r_tx;
         const Eigen::VectorXd combo = mUnconstrainedModes * gamma;
 
-        // Pass 2: x <- x - R * combo (fixed DOFs have zero Z-rows, so their BCs are untouched)
+        // Pass 2: x <- x - R * combo
         IndexPartition<std::size_t>(n).for_each([&](std::size_t i) {
             if (mIsDofFixed[i]) return;
             const auto base = static_cast<Eigen::Index>(mDofComponent[i] * M);
@@ -298,14 +337,18 @@ public:
 
     /**
      * @brief Discards all system-dependent cached data, keeping the configuration.
-     * @details Must be called before reusing the kernel with a different system so that
-     *          stale modes, component maps and fixed-DOF flags are not applied to it.
      */
     void Clear()
     {
         mNumRigidBodyModes = 0;
         mRigidBodyModes.resize(0, 0, false);
         mDofNodeId.resize(0, false);
+        mDofSlot.resize(0, false);
+        mDofX0.resize(0, false);
+        mDofY0.resize(0, false);
+        mDofZ0.resize(0, false);
+        mCanonicalStructuralDofs.clear();
+        mCanonicalAllDofs.clear();
         mIsDofFixed.resize(0, false);
         mIsStructuralDof.resize(0, false);
         mFixedModeRows.clear();
@@ -351,7 +394,6 @@ public:
     void SetMaxSvdCandidates(std::size_t MaxSvdCandidates) { mMaxSvdCandidates = MaxSvdCandidates; }
     std::size_t GetMaxSvdCandidates() const { return mMaxSvdCandidates; }
 
-    /// True only if unconstrained modes were actually detected (used to skip filtering)
     bool HasUnconstrainedModes() const { return mUnconstrainedModes.cols() > 0; }
 
     std::size_t GetNumberOfComponents() const { return mNumComponents; }
@@ -367,12 +409,17 @@ private:
     ///@{
 
     static constexpr std::size_t npos = std::numeric_limits<std::size_t>::max();
+    static constexpr std::uint8_t invalid_slot = 255;
     static constexpr double pin_diagonal_ratio = 1.0e-3;
     static constexpr std::size_t max_workspace_bytes = 256ULL * 1024ULL * 1024ULL;
 
     struct FixedModeRow
     {
         std::size_t node_id;
+        double x0;
+        double y0;
+        double z0;
+        std::uint8_t slot;
         std::array<double, 6> values;
     };
 
@@ -394,51 +441,159 @@ private:
         }
     }
 
+    /**
+     * @brief Assigns BOTH the rigid body row AND a compile-time DOF slot (0..5) so
+     *        tie-breaking never relies on runtime-hashed VariableData::Key() values!
+     */
     static bool FillRigidBodyModeArray(
         const VariableData& rVariable,
         const std::size_t M,
         const double X,
         const double Y,
         const double Z,
-        std::array<double, 6>& rRow)
+        std::array<double, 6>& rRow,
+        std::uint8_t& rSlot)
     {
         rRow.fill(0.0);
+        rSlot = invalid_slot;
         if (M == 3) {
             if (rVariable == DISPLACEMENT_X) {
-                rRow[0] = 1.0; rRow[2] = -Y; return true;
+                rRow[0] = 1.0; rRow[2] = -Y; rSlot = 0; return true;
             } else if (rVariable == DISPLACEMENT_Y) {
-                rRow[1] = 1.0; rRow[2] = X; return true;
+                rRow[1] = 1.0; rRow[2] = X;  rSlot = 1; return true;
             } else if (rVariable == ROTATION_Z) {
-                rRow[2] = 1.0; return true;
+                rRow[2] = 1.0;               rSlot = 5; return true;
             }
         } else {
             if (rVariable == DISPLACEMENT_X) {
-                rRow[0] = 1.0; rRow[4] = Z; rRow[5] = -Y; return true;
+                rRow[0] = 1.0; rRow[4] = Z;  rRow[5] = -Y; rSlot = 0; return true;
             } else if (rVariable == DISPLACEMENT_Y) {
-                rRow[1] = 1.0; rRow[3] = -Z; rRow[5] = X; return true;
+                rRow[1] = 1.0; rRow[3] = -Z; rRow[5] = X;  rSlot = 1; return true;
             } else if (rVariable == DISPLACEMENT_Z) {
-                rRow[2] = 1.0; rRow[3] = Y; rRow[4] = -X; return true;
+                rRow[2] = 1.0; rRow[3] = Y;  rRow[4] = -X; rSlot = 2; return true;
             } else if (rVariable == ROTATION_X) {
-                rRow[3] = 1.0; return true;
+                rRow[3] = 1.0;                             rSlot = 3; return true;
             } else if (rVariable == ROTATION_Y) {
-                rRow[4] = 1.0; return true;
+                rRow[4] = 1.0;                             rSlot = 4; return true;
             } else if (rVariable == ROTATION_Z) {
-                rRow[5] = 1.0; return true;
+                rRow[5] = 1.0;                             rSlot = 5; return true;
             }
         }
         return false;
+    }
+
+    /**
+     * @brief 1D gap-clustering rank assignment without rounding-grid boundary cliffs:
+     *        any two coordinates separated by <= Tol receive the EXACT same integer rank,
+     *        and any two coordinates separated by > Tol receive strictly ordered ranks.
+     */
+    static void ComputeCoordinateClusterRanks(
+        const DenseVector<double>& rCoords,
+        const double Tol,
+        std::vector<std::size_t>& rRanks)
+    {
+        const std::size_t n = rCoords.size();
+        rRanks.assign(n, 0);
+        if (n == 0) return;
+
+        std::vector<std::size_t> order(n);
+        std::iota(order.begin(), order.end(), std::size_t(0));
+        std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+            return rCoords[a] < rCoords[b];
+        });
+
+        std::size_t current_rank = 0;
+        rRanks[order[0]] = 0;
+        for (std::size_t k = 1; k < n; ++k) {
+            if (rCoords[order[k]] - rCoords[order[k - 1]] > Tol) {
+                ++current_rank;
+            }
+            rRanks[order[k]] = current_rank;
+        }
     }
 
     ///@}
     ///@name Private Operations
     ///@{
 
+    void SortFixedModeRowsCanonically(const double CoordTol)
+    {
+        if (mFixedModeRows.size() <= 1) return;
+
+        const std::size_t m = mFixedModeRows.size();
+        DenseVector<double> fx(m), fy(m), fz(m);
+        for (std::size_t i = 0; i < m; ++i) {
+            fx[i] = mFixedModeRows[i].x0;
+            fy[i] = mFixedModeRows[i].y0;
+            fz[i] = mFixedModeRows[i].z0;
+        }
+        std::vector<std::size_t> rx, ry, rz;
+        ComputeCoordinateClusterRanks(fx, CoordTol, rx);
+        ComputeCoordinateClusterRanks(fy, CoordTol, ry);
+        ComputeCoordinateClusterRanks(fz, CoordTol, rz);
+
+        std::vector<std::size_t> perm(m);
+        std::iota(perm.begin(), perm.end(), std::size_t(0));
+        std::sort(perm.begin(), perm.end(), [&](std::size_t a, std::size_t b) {
+            if (rx[a] != rx[b]) return rx[a] < rx[b];
+            if (ry[a] != ry[b]) return ry[a] < ry[b];
+            if (rz[a] != rz[b]) return rz[a] < rz[b];
+            if (mFixedModeRows[a].slot != mFixedModeRows[b].slot) {
+                return mFixedModeRows[a].slot < mFixedModeRows[b].slot;
+            }
+            return mFixedModeRows[a].node_id < mFixedModeRows[b].node_id;
+        });
+
+        std::vector<FixedModeRow> sorted(m);
+        for (std::size_t i = 0; i < m; ++i) {
+            sorted[i] = mFixedModeRows[perm[i]];
+        }
+        mFixedModeRows.swap(sorted);
+    }
+
     /**
-     * @brief Partitions bodies strictly from active rModelPart.Elements() across all nodes
-     *        of rModelPart (so condensed-out fixed boundary nodes still map to their parent
-     *        body component for analytic Dirichlet reduction).
+     * @brief Builds coordinate-canonical DOF lists sorted by:
+     *        (ClusterRank(X0), ClusterRank(Y0), ClusterRank(Z0), DofSlot(0..5), NodeId, EqId).
+     * @details Completely invariant to VariableData::Key(), parallel EquationId assignment,
+     *          and dynamic Node::Id() numbering across separate runs.
      */
-    void BuildElementTopologyComponents(const std::size_t N, ModelPart& rModelPart)
+    void BuildCanonicalDofOrder(const std::size_t N, const double CoordTol)
+    {
+        std::vector<std::size_t> rx, ry, rz;
+        ComputeCoordinateClusterRanks(mDofX0, CoordTol, rx);
+        ComputeCoordinateClusterRanks(mDofY0, CoordTol, ry);
+        ComputeCoordinateClusterRanks(mDofZ0, CoordTol, rz);
+
+        auto canonical_less = [&](const std::size_t a, const std::size_t b) {
+            if (mIsStructuralDof[a] != mIsStructuralDof[b]) {
+                return mIsStructuralDof[a] > mIsStructuralDof[b];
+            }
+            if (rx[a] != rx[b]) return rx[a] < rx[b];
+            if (ry[a] != ry[b]) return ry[a] < ry[b];
+            if (rz[a] != rz[b]) return rz[a] < rz[b];
+            if (mDofSlot[a] != mDofSlot[b]) return mDofSlot[a] < mDofSlot[b];
+            if (mDofNodeId[a] != mDofNodeId[b]) return mDofNodeId[a] < mDofNodeId[b];
+            return a < b;
+        };
+
+        mCanonicalAllDofs.resize(N);
+        std::iota(mCanonicalAllDofs.begin(), mCanonicalAllDofs.end(), std::size_t(0));
+        std::sort(mCanonicalAllDofs.begin(), mCanonicalAllDofs.end(), canonical_less);
+
+        mCanonicalStructuralDofs.clear();
+        mCanonicalStructuralDofs.reserve(N);
+        for (const std::size_t i : mCanonicalAllDofs) {
+            if (mIsStructuralDof[i]) {
+                mCanonicalStructuralDofs.push_back(i);
+            }
+        }
+    }
+
+    /**
+     * @brief Partitions bodies strictly from active rModelPart.Elements(), assigning
+     *        component IDs [0 .. C-1] in coordinate-canonical node order.
+     */
+    void BuildElementTopologyComponents(const std::size_t N, ModelPart& rModelPart, const double CoordTol)
     {
         mHasElementComponents = false;
         mElementNodeToComponent.clear();
@@ -447,17 +602,42 @@ private:
             return;
         }
 
-        std::unordered_map<std::size_t, std::size_t> node_id_to_idx;
-        node_id_to_idx.reserve(rModelPart.NumberOfNodes());
-        std::vector<std::size_t> idx_to_node_id;
-        idx_to_node_id.reserve(rModelPart.NumberOfNodes());
-
+        const std::size_t num_nodes = rModelPart.NumberOfNodes();
+        std::vector<const Node*> nodes_vec;
+        nodes_vec.reserve(num_nodes);
+        DenseVector<double> nx(num_nodes), ny(num_nodes), nz(num_nodes);
+        std::size_t idx_fill = 0;
         for (const auto& r_node : rModelPart.Nodes()) {
-            node_id_to_idx.emplace(r_node.Id(), idx_to_node_id.size());
-            idx_to_node_id.push_back(r_node.Id());
+            nodes_vec.push_back(&r_node);
+            nx[idx_fill] = r_node.X0();
+            ny[idx_fill] = r_node.Y0();
+            nz[idx_fill] = r_node.Z0();
+            ++idx_fill;
         }
 
-        const std::size_t num_nodes = idx_to_node_id.size();
+        std::vector<std::size_t> rx, ry, rz;
+        ComputeCoordinateClusterRanks(nx, CoordTol, rx);
+        ComputeCoordinateClusterRanks(ny, CoordTol, ry);
+        ComputeCoordinateClusterRanks(nz, CoordTol, rz);
+
+        std::vector<std::size_t> node_order(num_nodes);
+        std::iota(node_order.begin(), node_order.end(), std::size_t(0));
+        std::sort(node_order.begin(), node_order.end(), [&](std::size_t a, std::size_t b) {
+            if (rx[a] != rx[b]) return rx[a] < rx[b];
+            if (ry[a] != ry[b]) return ry[a] < ry[b];
+            if (rz[a] != rz[b]) return rz[a] < rz[b];
+            return nodes_vec[a]->Id() < nodes_vec[b]->Id();
+        });
+
+        std::vector<std::size_t> idx_to_node_id(num_nodes);
+        std::unordered_map<std::size_t, std::size_t> node_id_to_idx;
+        node_id_to_idx.reserve(num_nodes);
+        for (std::size_t p = 0; p < num_nodes; ++p) {
+            const std::size_t nid = nodes_vec[node_order[p]]->Id();
+            idx_to_node_id[p] = nid;
+            node_id_to_idx.emplace(nid, p);
+        }
+
         DenseVector<std::size_t> node_parent(num_nodes);
         std::iota(node_parent.begin(), node_parent.end(), std::size_t(0));
 
@@ -487,22 +667,17 @@ private:
             return;
         }
 
-        // Only instantiate components that actually own at least one structural DOF in [0 .. N-1]
         DenseVector<std::size_t> root_to_comp(num_nodes);
         std::fill(root_to_comp.begin(), root_to_comp.end(), npos);
         mElementDofComponent.resize(N, false);
+        std::fill(mElementDofComponent.begin(), mElementDofComponent.end(), std::size_t(0));
         std::size_t num_comps = 0;
 
-        for (std::size_t i = 0; i < N; ++i) {
-            if (!mIsStructuralDof[i] || mDofNodeId[i] == npos) {
-                mElementDofComponent[i] = 0;
-                continue;
-            }
+        for (const std::size_t i : mCanonicalStructuralDofs) {
+            if (mDofNodeId[i] == npos) continue;
             auto it = node_id_to_idx.find(mDofNodeId[i]);
-            if (it == node_id_to_idx.end()) {
-                mElementDofComponent[i] = 0;
-                continue;
-            }
+            if (it == node_id_to_idx.end()) continue;
+
             const std::size_t root = Find(node_parent, it->second);
             if (root_to_comp[root] == npos) {
                 root_to_comp[root] = num_comps++;
@@ -514,7 +689,6 @@ private:
             return;
         }
 
-        // Map every ModelPart node (including condensed-out fixed boundary nodes) to its body component
         mElementNodeToComponent.reserve(num_nodes);
         for (std::size_t p = 0; p < num_nodes; ++p) {
             const std::size_t root = Find(node_parent, p);
@@ -541,11 +715,10 @@ private:
         DenseVector<std::size_t> parent(n);
         std::iota(parent.begin(), parent.end(), std::size_t(0));
 
-        // Unite structural DOFs sharing the same physical node
         std::unordered_map<std::size_t, std::size_t> node_first_dof;
         node_first_dof.reserve(n / 3 + 1);
-        for (std::size_t i = 0; i < n; ++i) {
-            if (mIsStructuralDof[i] && mDofNodeId[i] != npos) {
+        for (const std::size_t i : mCanonicalStructuralDofs) {
+            if (mDofNodeId[i] != npos) {
                 auto [it, inserted] = node_first_dof.emplace(mDofNodeId[i], i);
                 if (!inserted) {
                     Unite(parent, it->second, i);
@@ -553,7 +726,6 @@ private:
             }
         }
 
-        // Unite structural DOFs connected by nonzero matrix entries
         for (std::size_t i = 0; i < n; ++i) {
             if (!mIsStructuralDof[i]) continue;
             for (std::size_t k = r_row_ptr[i]; k < r_row_ptr[i + 1]; ++k) {
@@ -568,15 +740,12 @@ private:
 
         DenseVector<std::size_t> root_to_comp(n, npos);
         mDofComponent.resize(n, false);
+        std::fill(mDofComponent.begin(), mDofComponent.end(), std::size_t(0));
         std::size_t num_comps = 0;
         std::unordered_map<std::size_t, std::size_t> node_to_comp;
         node_to_comp.reserve(n / 3 + 1);
 
-        for (std::size_t i = 0; i < n; ++i) {
-            if (!mIsStructuralDof[i]) {
-                mDofComponent[i] = 0;
-                continue;
-            }
+        for (const std::size_t i : mCanonicalStructuralDofs) {
             const std::size_t root = Find(parent, i);
             if (root_to_comp[root] == npos) {
                 root_to_comp[root] = num_comps++;
@@ -605,8 +774,8 @@ private:
         Eigen::MatrixXd g_blocks = Eigen::MatrixXd::Zero(C * M, M);
         Eigen::Matrix<double, 6, 1> zi_buf;
 
-        for (std::size_t i = 0; i < n; ++i) {
-            if (mIsDofFixed[i] || !mIsStructuralDof[i]) continue;
+        for (const std::size_t i : mCanonicalStructuralDofs) {
+            if (mIsDofFixed[i]) continue;
             const auto base_i = static_cast<Eigen::Index>(mDofComponent[i]) * M;
             bool nonzero = false;
             for (Eigen::Index a = 0; a < M; ++a) {
@@ -629,7 +798,6 @@ private:
 
         mComponentQ.assign(static_cast<std::size_t>(C), Eigen::MatrixXd(M, 0));
 
-        // Each body's whitening eigensolve and Dirichlet-reduction SVD is independent
         const std::size_t num_candidates =
             IndexPartition<std::size_t>(static_cast<std::size_t>(C)).for_each<SumReduction<std::size_t>>(
             [&](std::size_t c) {
@@ -658,7 +826,6 @@ private:
 
                 Eigen::MatrixXd q_c = q_c0;
 
-                // Analytic Dirichlet reduction: restrict to ker(F_c * Q_c0)
                 const auto& r_fixed = fixed_rows[c];
                 if (!r_fixed.empty()) {
                     Eigen::MatrixXd f_mat(static_cast<Eigen::Index>(r_fixed.size()), M);
@@ -682,7 +849,7 @@ private:
                         }
                         k_c = r_c - rank;
                     }
-                    if (k_c == 0) return std::size_t{0}; // Body is fully clamped by Dirichlet BCs
+                    if (k_c == 0) return std::size_t{0};
                     q_c = q_c0 * c_svd.matrixV().rightCols(k_c);
                 }
 
@@ -692,7 +859,6 @@ private:
             });
         mNumCandidates = num_candidates;
 
-        // Precompute whitened per-DOF mode rows (Z_i * Q_{comp[i]}) of shape (n x M)
         mWhitenedModes.setZero(static_cast<Eigen::Index>(n), M);
         IndexPartition<std::size_t>(n).for_each([&](std::size_t i) {
             if (mIsDofFixed[i] || !mIsStructuralDof[i]) return;
@@ -727,10 +893,6 @@ private:
         const auto& r_col_idx = rA.index2_data();
         const auto& r_vals = rA.value_data();
 
-        // Pass 1 (parallel): locate each row's diagonal, reduce the maximum, and park the
-        // free structural diagonals at their own row slot (no shared counter, so no locks).
-        // The vector is zero-filled first: parked values are strictly positive, so 0.0
-        // marks the slots that hold no free diagonal.
         DenseVector<double> free_struct_diags(n);
         std::fill(free_struct_diags.begin(), free_struct_diags.end(), 0.0);
 
@@ -747,29 +909,25 @@ private:
                 }
                 return 0.0;
             });
-        // max(0.0, ...) guards against the empty-partition case, where MaxReduction
-        // returns its initial value (numeric_limits::lowest)
         rMaxDiag = std::max(0.0, max_diag);
 
-        // Pass 2 (sequential, O(n)): compact the parked diagonals in place and take the median
-        std::size_t num_free = 0;
-        for (std::size_t i = 0; i < n; ++i) {
+        std::vector<double> compacted;
+        compacted.reserve(mCanonicalStructuralDofs.size());
+        for (const std::size_t i : mCanonicalStructuralDofs) {
             if (free_struct_diags[i] != 0.0) {
-                free_struct_diags[num_free++] = free_struct_diags[i];
+                compacted.push_back(free_struct_diags[i]);
             }
         }
 
-        if (num_free > 0) {
-            const std::size_t mid = num_free / 2;
-            std::nth_element(free_struct_diags.begin(), free_struct_diags.begin() + mid,
-                             free_struct_diags.begin() + num_free);
-            rRefDiag = free_struct_diags[mid];
+        if (!compacted.empty()) {
+            const std::size_t mid = compacted.size() / 2;
+            std::nth_element(compacted.begin(), compacted.begin() + mid, compacted.end());
+            rRefDiag = compacted[mid];
         } else {
             rRefDiag = rMaxDiag;
         }
     }
 
-    /// Full detection + greedy pinning pipeline
     void RecomputeModes(const TSparseMatrixType& rA, const double RefDiag)
     {
         const std::size_t n = rA.size1();
@@ -791,13 +949,9 @@ private:
     }
 
     /**
-     * @brief Two-stage nullspace certification:
-     *        Stage 1: Sparse block product W_c = A * (R_c * Q_c) + per-body local SVD deflation.
-     *                 Modes already zero locally (e.g. detached bodies or tangential contact
-     *                 sliding/spinning) are accepted immediately and deflated out.
-     *        Stage 2: Coupled-cluster SVD ONLY on locally non-zero remainder modes belonging to
-     *                 >= 2 bodies that share active rows in W (e.g. floating multi-body stacks
-     *                 or MPC/spring-tied parts).
+     * @brief Two-stage nullspace certification with canonical row traversal and a noise
+     *        floor (`zero_row_tol2`) so 1e-16 roundoff on zero modes never triggers false
+     *        inter-body coupling or permutes rows fed into BDCSVD.
      */
     void SelectModesLocalAndCoupled(const TSparseMatrixType& rA, const double RefDiag)
     {
@@ -822,17 +976,16 @@ private:
 
         const double scale = std::max(RefDiag, std::numeric_limits<double>::epsilon());
         const double threshold = mResidualTolerance * scale;
+        const double entry_floor = 1.0e-15 * scale;
+        const double zero_row_tol2 = (1.0e-13 * scale) * (1.0e-13 * scale);
 
         // -------------------------------------------------------------------------
-        // Stage 1: Single O(nnz) sparse pass to assemble compressed W_c = A*(R_c*Q_c)
-        //          on nonzero rows only, plus row co-occurrence pairs between bodies
+        // Stage 1: Traverse rows in coordinate-canonical order (mCanonicalAllDofs)
+        //          so W_c has identical row order regardless of EquationId numbering!
         // -------------------------------------------------------------------------
         std::vector<std::vector<std::size_t>> comp_rows(C);
         std::vector<std::vector<double>> comp_w_flat(C);
 
-        // Connectivity of bodies sharing W-rows is tracked with a union-find. Only the
-        // connected components matter downstream, so a star per row is equivalent to
-        // emitting every pair (and avoids quadratic work on rows touching many bodies).
         DenseVector<std::size_t> shared_row_parent(C);
         std::iota(shared_row_parent.begin(), shared_row_parent.end(), std::size_t(0));
         DenseVector<char> has_coupled_neighbor(C);
@@ -846,13 +999,14 @@ private:
         std::fill(comp_in_row.begin(), comp_in_row.end(), 0);
         DenseVector<std::array<double, 6>> comp_row_acc(C);
 
-        for (std::size_t i = 0; i < n; ++i) {
-            if (mIsDofFixed[i]) continue;
+        for (std::size_t canon_pos = 0; canon_pos < mCanonicalAllDofs.size(); ++canon_pos) {
+            const std::size_t i = mCanonicalAllDofs[canon_pos];
+            if (i >= n || mIsDofFixed[i]) continue;
 
             touched_comps.clear();
             for (std::size_t k = r_row_ptr[i]; k < r_row_ptr[i + 1]; ++k) {
                 const double val = r_vals[k];
-                if (val == 0.0) continue;
+                if (std::abs(val) <= entry_floor) continue;
                 const std::size_t j = r_col_idx[k];
                 if (j >= n || mIsDofFixed[j] || !mIsStructuralDof[j]) continue;
 
@@ -882,8 +1036,9 @@ private:
                     const double v = acc[static_cast<std::size_t>(a)];
                     row_sq += v * v;
                 }
-                if (row_sq > 0.0) {
-                    comp_rows[cj].push_back(i);
+                // Filter out 1e-16 cancellation noise so zero modes don't randomly couple bodies!
+                if (row_sq > zero_row_tol2) {
+                    comp_rows[cj].push_back(canon_pos);
                     for (Eigen::Index a = 0; a < kc; ++a) {
                         comp_w_flat[cj].push_back(acc[static_cast<std::size_t>(a)]);
                     }
@@ -891,8 +1046,6 @@ private:
                 }
             }
 
-            // Two bodies can couple in ||sum_c W_c beta_c|| iff they share at least one row i.
-            // A star around the first component gives the same connectivity as all pairs.
             if (nonzero_comps.size() > 1) {
                 const std::size_t hub = nonzero_comps[0];
                 has_coupled_neighbor[hub] = 1;
@@ -923,7 +1076,6 @@ private:
             const Eigen::Index base_c = static_cast<Eigen::Index>(c) * M;
 
             if (mc == 0) {
-                // Zero stiffness rows touched: all kc modes have exact zero residual
                 for (Eigen::Index a = 0; a < kc; ++a) {
                     Eigen::VectorXd col = Eigen::VectorXd::Zero(total_dim);
                     col.segment(base_c, M) = mComponentQ[c].col(a);
@@ -940,16 +1092,12 @@ private:
                     w_c(r_idx, a) = flat[static_cast<std::size_t>(r_idx * kc + a)];
                 }
             }
-            // Release raw flat buffer early
             std::vector<double>().swap(comp_w_flat[c]);
 
             Eigen::BDCSVD<Eigen::MatrixXd, Eigen::ComputeFullV> svd_c(w_c);
             const auto& sv = svd_c.singularValues();
-            const auto& V = svd_c.matrixV(); // always kc x kc
+            const auto& V = svd_c.matrixV();
 
-            // If body c shares no W-rows with any other movable body (e.g. top cube on a
-            // clamped bottom cube!), this local SVD is exact and final. Otherwise use a
-            // slightly stricter 0.1*threshold locally so borderline modes stay in rem_q[c].
             const double loc_thresh = has_coupled_neighbor[c] ? (0.1 * threshold) : threshold;
 
             Eigen::Index rank_loc = 0;
@@ -982,28 +1130,28 @@ private:
         }
 
         // -------------------------------------------------------------------------
-        // Stage 3: Group non-empty remainder bodies into connected contact clusters
-        //          and run minimized SVDs only where >= 2 bodies still interact
+        // Stage 3: Group non-empty remainder bodies into deterministic contact clusters
         // -------------------------------------------------------------------------
-        std::unordered_map<std::size_t, std::vector<std::size_t>> clusters;
+        std::vector<std::vector<std::size_t>> clusters(C);
+        bool any_cluster = false;
         for (std::size_t c = 0; c < C; ++c) {
             if (rem_q[c].cols() > 0) {
                 clusters[Find(shared_row_parent, c)].push_back(c);
+                any_cluster = true;
             }
         }
 
-        DenseVector<Eigen::Index> global_to_cluster_row;
-        if (clusters.size() > 0) {
-            global_to_cluster_row.resize(n, false);
-            std::fill(global_to_cluster_row.begin(), global_to_cluster_row.end(), Eigen::Index(-1));
+        DenseVector<Eigen::Index> canon_pos_to_cluster_row;
+        if (any_cluster) {
+            canon_pos_to_cluster_row.resize(mCanonicalAllDofs.size(), false);
+            std::fill(canon_pos_to_cluster_row.begin(), canon_pos_to_cluster_row.end(), Eigen::Index(-1));
         }
 
         std::vector<std::size_t> cluster_rows;
-        for (auto& kv : clusters) {
-            const auto& bodies = kv.second;
+        for (std::size_t root = 0; root < C; ++root) {
+            const auto& bodies = clusters[root];
+            if (bodies.empty()) continue;
 
-            // Singleton remainder cluster: all neighbor bodies had 0 remainder modes,
-            // so its local singular values from Stage 2 are already final!
             if (bodies.size() == 1) {
                 const std::size_t c = bodies[0];
                 const Eigen::Index base_c = static_cast<Eigen::Index>(c) * M;
@@ -1022,7 +1170,6 @@ private:
                 continue;
             }
 
-            // Multi-body coupled cluster: gather unique union of active rows
             cluster_rows.clear();
             Eigen::Index p_cl = 0;
             for (const std::size_t c : bodies) {
@@ -1031,15 +1178,15 @@ private:
             }
             mNumTested += static_cast<std::size_t>(p_cl);
 
+            // Note: cluster_rows holds `canon_pos` indices, so sorting orders rows by physical coordinates!
             std::sort(cluster_rows.begin(), cluster_rows.end());
             cluster_rows.erase(std::unique(cluster_rows.begin(), cluster_rows.end()), cluster_rows.end());
 
             const auto m_cl = static_cast<Eigen::Index>(cluster_rows.size());
             for (Eigen::Index idx = 0; idx < m_cl; ++idx) {
-                global_to_cluster_row[cluster_rows[static_cast<std::size_t>(idx)]] = idx;
+                canon_pos_to_cluster_row[cluster_rows[static_cast<std::size_t>(idx)]] = idx;
             }
 
-            // Bound the SVD workspace before allocating: the cap is derived from the row count.
             const Eigen::Index cap = static_cast<Eigen::Index>(EffectiveColumnCap(static_cast<std::size_t>(std::max<Eigen::Index>(m_cl, 1))));
             const Eigen::Index p_use = std::min(p_cl, cap);
 
@@ -1057,28 +1204,28 @@ private:
             }
 
             if (p_cl > p_use) {
-                // Keep the most nearly-null local candidates and reject the rest explicitly.
-                // This replaces the unbounded p_cl x p_cl Gram eigensolve of the old path.
                 std::partial_sort(rem_cols.begin(), rem_cols.begin() + p_use, rem_cols.end(),
-                    [](const RemainderColumn& x, const RemainderColumn& y) { return x.sv < y.sv; });
+                    [](const RemainderColumn& x, const RemainderColumn& y) {
+                        if (x.sv != y.sv) return x.sv < y.sv;
+                        if (x.body != y.body) return x.body < y.body;
+                        return x.col < y.col;
+                    });
                 rem_cols.resize(static_cast<std::size_t>(p_use));
                 mNumRejectedModes += static_cast<std::size_t>(p_cl - p_use);
             }
 
-            // w_eval = W * selected columns, with at most cap columns (<= 256 MB).
             Eigen::MatrixXd w_eval = Eigen::MatrixXd::Zero(m_cl, p_use);
             for (Eigen::Index j = 0; j < p_use; ++j) {
                 const RemainderColumn& r = rem_cols[static_cast<std::size_t>(j)];
                 const auto& rows_c = comp_rows[r.body];
                 const auto& w_c_rem = rem_w[r.body];
                 for (std::size_t i = 0; i < rows_c.size(); ++i) {
-                    w_eval(global_to_cluster_row[rows_c[i]], j) = w_c_rem(static_cast<Eigen::Index>(i), r.col);
+                    w_eval(canon_pos_to_cluster_row[rows_c[i]], j) = w_c_rem(static_cast<Eigen::Index>(i), r.col);
                 }
             }
 
-            // Clean up lookup table for next cluster in O(m_cl)
-            for (const std::size_t row_id : cluster_rows) {
-                global_to_cluster_row[row_id] = Eigen::Index(-1);
+            for (const std::size_t row_pos : cluster_rows) {
+                canon_pos_to_cluster_row[row_pos] = Eigen::Index(-1);
             }
 
             Eigen::BDCSVD<Eigen::MatrixXd, Eigen::ComputeFullV> svd_cl(w_eval);
@@ -1141,60 +1288,92 @@ private:
     }
 
     /**
-     * @brief Greedy pivoted Gram-Schmidt on the N rows of Z_eff = R * U with incremental
-     *        O(N*r) norm updates (periodic full refresh every 16 steps prevents roundoff drift).
+     * @brief Coordinate-deterministic greedy pivoted Gram-Schmidt on Z_eff = R * U.
+     * @details Ranks DOFs by their basis-invariant orthogonal-projector leverage scores
+     *          ||Z_eff.row(i)||_2^2 and breaks ties within `pivot_tie_rel_tol = 1e-4`
+     *          by choosing the first DOF in `mCanonicalStructuralDofs`, i.e., lowest
+     *          gap-clustered (X0, Y0, Z0) coordinate and lowest compile-time DOF slot (UX..RZ).
      */
     void GreedyPinGlobalModes()
     {
         const std::size_t n = mRigidBodyModes.size1();
         const Eigen::Index r = mUnconstrainedModes.cols();
         const double rank_rel_tol = 1.0e-8;
-        const double pivot_tie_rel_tol = 1.0e-8;
+        const double pivot_tie_rel_tol = 1.0e-4;
 
         Eigen::MatrixXd z_eff;
         BuildGlobalModesMatrix(mDofComponent, mUnconstrainedModes, z_eff);
 
-        Eigen::VectorXd row_norm2 = z_eff.rowwise().squaredNorm();
+        Eigen::VectorXd row_norm2 = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(n));
+        IndexPartition<std::size_t>(n).for_each([&](std::size_t i) {
+            if (!mIsDofFixed[i] && mIsStructuralDof[i]) {
+                double s2 = 0.0;
+                for (Eigen::Index a = 0; a < r; ++a) {
+                    const double v = z_eff(static_cast<Eigen::Index>(i), a);
+                    s2 += v * v;
+                }
+                row_norm2(static_cast<Eigen::Index>(i)) = s2;
+            }
+        });
+
         double max_norm2_0 = 0.0;
 
         for (Eigen::Index step = 0; step < r; ++step) {
             double best = -1.0;
-            for (std::size_t i = 0; i < n; ++i) {
-                if (!mPinned[i] && !mIsDofFixed[i] && mIsStructuralDof[i] &&
-                    row_norm2(static_cast<Eigen::Index>(i)) > best)
-                {
-                    best = row_norm2(static_cast<Eigen::Index>(i));
+            for (const std::size_t i : mCanonicalStructuralDofs) {
+                if (!mPinned[i] && !mIsDofFixed[i]) {
+                    const double val = row_norm2(static_cast<Eigen::Index>(i));
+                    if (val > best) {
+                        best = val;
+                    }
                 }
             }
-            if (best < 0.0) break;
+            if (best <= 0.0) break;
+            if (step == 0) max_norm2_0 = best;
+            if (best <= (rank_rel_tol * rank_rel_tol) * max_norm2_0) break;
 
-            // Rows whose norms agree up to roundoff are tied: the lowest index wins, so that the
-            // pinned DOFs do not depend on the assembly order of the matrix
+            // Any DOF within 0.01% of maximum leverage is equally well-conditioned;
+            // pick the first one in coordinate-canonical (X0, Y0, Z0, slot) order!
             const double tie_threshold = (1.0 - pivot_tie_rel_tol) * best;
             std::size_t best_dof = npos;
-            for (std::size_t i = 0; i < n && best_dof == npos; ++i) {
-                if (!mPinned[i] && !mIsDofFixed[i] && mIsStructuralDof[i] &&
+            for (const std::size_t i : mCanonicalStructuralDofs) {
+                if (!mPinned[i] && !mIsDofFixed[i] &&
                     row_norm2(static_cast<Eigen::Index>(i)) >= tie_threshold)
                 {
                     best_dof = i;
+                    break;
                 }
             }
-            if (step == 0) max_norm2_0 = best;
-            if (best <= (rank_rel_tol * rank_rel_tol) * max_norm2_0) break;
+            if (best_dof == npos) break;
 
             mPinned[best_dof] = 1;
             ++mNumPinned;
 
-            const double selected_norm2 = row_norm2(static_cast<Eigen::Index>(best_dof));
-            const Eigen::RowVectorXd q = z_eff.row(static_cast<Eigen::Index>(best_dof)) / std::sqrt(selected_norm2);
-            const Eigen::VectorXd proj = z_eff * q.transpose();
-            z_eff.noalias() -= proj * q;
+            const double selected_norm = std::sqrt(row_norm2(static_cast<Eigen::Index>(best_dof)));
+            const Eigen::RowVectorXd q = z_eff.row(static_cast<Eigen::Index>(best_dof)) / selected_norm;
 
-            if ((step + 1) % 16 == 0) {
-                row_norm2 = z_eff.rowwise().squaredNorm();
-            } else {
-                row_norm2.noalias() -= proj.cwiseAbs2();
-            }
+            IndexPartition<std::size_t>(n).for_each([&](std::size_t i) {
+                if (mPinned[i] || mIsDofFixed[i] || !mIsStructuralDof[i]) {
+                    row_norm2(static_cast<Eigen::Index>(i)) = 0.0;
+                    return;
+                }
+                const auto idx = static_cast<Eigen::Index>(i);
+                for (int pass = 0; pass < 2; ++pass) {
+                    double dot = 0.0;
+                    for (Eigen::Index a = 0; a < r; ++a) {
+                        dot += z_eff(idx, a) * q(a);
+                    }
+                    for (Eigen::Index a = 0; a < r; ++a) {
+                        z_eff(idx, a) -= dot * q(a);
+                    }
+                }
+                double s2 = 0.0;
+                for (Eigen::Index a = 0; a < r; ++a) {
+                    const double v = z_eff(idx, a);
+                    s2 += v * v;
+                }
+                row_norm2(idx) = s2;
+            });
         }
 
         KRATOS_WARNING_IF("RigidBodyModePinningKernel", mNumPinned != static_cast<std::size_t>(r))
@@ -1228,7 +1407,6 @@ private:
         DenseVector<char> missing_diag(n);
         std::fill(missing_diag.begin(), missing_diag.end(), 0);
 
-        // Row ranges are disjoint, so the value updates can run in parallel
         IndexPartition<std::size_t>(n).for_each([&](std::size_t i) {
             const bool pin_row = (rPinned[i] != 0);
             bool diag_found = false;
@@ -1275,9 +1453,15 @@ private:
     std::size_t mNumRigidBodyModes = 0;       /// 3 in 2D, 6 in 3D
     Matrix mRigidBodyModes;                   /// Z (n x M)
     DenseVector<std::size_t> mDofNodeId;      /// Kratos Node ID of each DOF (npos if unknown)
+    DenseVector<std::uint8_t> mDofSlot;       /// Compile-time DOF slot (0=UX..5=RZ, 255=other)
+    DenseVector<double> mDofX0;               /// Undeformed X0 coordinate of each DOF's node
+    DenseVector<double> mDofY0;               /// Undeformed Y0 coordinate of each DOF's node
+    DenseVector<double> mDofZ0;               /// Undeformed Z0 coordinate of each DOF's node
+    std::vector<std::size_t> mCanonicalStructuralDofs; /// Structural EqIds ordered by (X0, Y0, Z0, slot, NodeId)
+    std::vector<std::size_t> mCanonicalAllDofs;        /// All EqIds ordered canonically
     DenseVector<char> mIsDofFixed;            /// 1 if DOF is Dirichlet-fixed in rA
     DenseVector<char> mIsStructuralDof;       /// 1 if DOF is DISPLACEMENT or ROTATION
-    std::vector<FixedModeRow> mFixedModeRows; /// Z-rows of fixed structural DOFs
+    std::vector<FixedModeRow> mFixedModeRows; /// Canonically sorted Z-rows of fixed structural DOFs
 
     // Precomputed element-topology & per-body whitened candidate subspaces
     bool mHasElementComponents = false;

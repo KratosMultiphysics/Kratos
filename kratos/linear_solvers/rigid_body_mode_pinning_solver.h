@@ -134,8 +134,8 @@ public:
     }
 
     /**
-     * @brief Detects (or revalidates) and pins the rigid body modes in place, then
-     *        delegates the initialization of the solution step to the wrapped solver.
+     * @brief Detects and pins the rigid body modes in place, then delegates the
+     *        initialization of the solution step to the wrapped solver.
      */
     void InitializeSolutionStep(SparseMatrixType& rA, VectorType& rX, VectorType& rB) override
     {

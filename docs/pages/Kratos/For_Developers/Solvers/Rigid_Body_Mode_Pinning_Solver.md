@@ -187,11 +187,11 @@ With the default `max_svd_candidates = 256`, and at most 256 MB of workspace, th
 
 Once the rigid motions `U` are known, the solver must make the system regular. For this it pins a minimal set of DOFs. The matrix `Z_eff = R U` has one row per DOF and one column per detected rigid motion. The greedy pivoted Gram-Schmidt procedure works as follows:
 
-1. Among the free structural DOFs that are not yet pinned, pick the DOF whose row of `Z_eff` has the largest norm. Pin it.
-2. Remove its contribution from all the other rows, so that the remaining rows are orthogonal to the pinned one.
+1. Among the free structural DOFs that are not yet pinned, pick the DOF whose row of `Z_eff` has the largest norm. Pin it. Rows whose norms agree within `1e-4` relative are tied, and the first one in canonical order (lowest coordinates `(X0, Y0, Z0)`, then lowest DOF slot `UX` to `RZ`) is pinned.
+2. Remove its contribution from all the other rows, so that the remaining rows are orthogonal to the pinned one. The projection is applied twice to limit roundoff.
 3. Repeat until the largest remaining row norm is below `1e-8` times the largest norm of the first step, or until as many DOFs have been pinned as there are rigid motions.
 
-The norms are updated incrementally, and recomputed from scratch every 16 steps, to avoid accumulated roundoff. The procedure picks `r` DOFs (the number of detected motions) whose rows form a nonsingular `r × r` submatrix of `Z_eff`.
+The row norm of `Z_eff` is the norm of the row of `R` projected on the span of `U`, so it does not change under a rotation of the basis `U` inside that span. The pinned DOFs therefore depend on the detected motions and not on the arbitrary orientation of their basis. The procedure picks `r` DOFs (the number of detected motions) whose rows form a nonsingular `r × r` submatrix of `Z_eff`.
 
 This choice is what makes the pinned system regular: if a rigid motion `Z_eff β` has zero value at every pinned DOF, then `β = 0`, because the rows of the pinned DOFs are nonsingular. A system with pinned DOFs therefore has no remaining null mode, and its solution is unique. If the procedure finds fewer pins than motions, a warning is printed, because the pinned system may still be singular.
 
