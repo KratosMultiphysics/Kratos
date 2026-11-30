@@ -52,6 +52,16 @@
                 "primal_analysis_name": "Structure_static",
                 "perturbation_size": 1e-6
             }
+        },
+        {
+            "name": "mass",
+            "type": "mass_response_function",
+            "settings": {
+                "evaluated_model_part_names": [
+                    "beam_fem_model"
+                ],
+                "perturbation_size": 1e-8
+            }
         }
     ],
     "controls": [
@@ -79,7 +89,7 @@
                     "cp_weight_floor"  : 1e-8
                 },
                 "fixed_nodes_settings": {
-                    "model_part_names": [],
+                    "model_part_names": ["beam_fem_model.DISPLACEMENT_Fixed"],
                     "fixed_directions": [true, true, true]
                 },
                 "fixed_control_point_model_part_names": [],
@@ -89,7 +99,7 @@
                     "filter_function_type" : "linear",
                     "filter_radius_settings": {
                         "filter_radius_type": "constant",
-                        "filter_radius"     : 3.0
+                        "filter_radius"     : 0.5
                     },
                     "filtering_boundary_conditions": {
                         "damping_type"              : "nearest_entity",
@@ -103,7 +113,7 @@
         }
     ],
     "algorithm_settings": {
-        "type": "algorithm_steepest_descent",
+        "type": "algorithm_gradient_projection",
         "settings": {
             "echo_level": 0,
             "line_search": {
@@ -112,7 +122,7 @@
                 "gradient_scaling": "inf_norm"
             },
             "conv_settings": {
-                "max_iter": 50
+                "max_iter": 100
             }
         },
         "controls": [
@@ -122,7 +132,16 @@
             "response_name": "strain_energy",
             "type": "minimization",
             "scaling": 1.0
-        }
+        },
+        "constraints": [
+            {
+                "response_name": "mass",
+                "type": "<=",
+                "scaling": 1.0,
+                "violation_scaling": 10.0,
+                "scaled_ref_value": 5000.0
+            }
+        ]
     },
     "processes": {
         "kratos_processes": {},
