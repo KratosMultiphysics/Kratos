@@ -104,12 +104,13 @@ double StressStrainUtilities::CalculateLodeAngle(const Vector& rStressVector)
 double StressStrainUtilities::CalculateLodeAngle(const Geo::PrincipalStresses& rPrincipalStresses)
 {
     const auto q = CalculateVonMisesStress(rPrincipalStresses);
-    if (q > 0.0) {
-        const auto p         = CalculateMeanStress(rPrincipalStresses);
-        const auto numerator = (rPrincipalStresses.Values()[0] - p) *
-                               (rPrincipalStresses.Values()[1] - p) * (rPrincipalStresses.Values()[2] - p);
+    if (q > std::numeric_limits<double>::epsilon()) {
+        const auto p = CalculateMeanStress(rPrincipalStresses);
         // Avoid a domain error when computing the arc sine (which results in a NaN value)
-        const auto arg_to_asin = std::clamp((-27. / 2.) * numerator / std::pow(q, 3), -1.0, 1.0);
+        const auto first       = (rPrincipalStresses.Values()[0] - p) / q;
+        const auto second      = (rPrincipalStresses.Values()[1] - p) / q;
+        const auto third       = (rPrincipalStresses.Values()[2] - p) / q;
+        const auto arg_to_asin = std::clamp((-27. / 2.) * first * second * third, -1.0, 1.0);
 
         return std::asin(arg_to_asin) / 3.0;
     }

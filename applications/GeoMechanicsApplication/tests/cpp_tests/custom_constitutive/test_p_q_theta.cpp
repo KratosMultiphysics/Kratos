@@ -123,26 +123,4 @@ TYPED_TEST(TestPQThetaFixture, PQTheta_CanBeCopiedToAnyVectorTypeWithSizeOf3)
                               Defaults::absolute_tolerance);
 }
 
-TEST_F(KratosGeoMechanicsFastSuiteWithoutKernel, PQTheta_SupportsCompoundAssignment)
-{
-    // Arrange
-    auto stress_state = Geo::PQTheta{1.0, 2.0, 0.1};
-
-    // Act
-    stress_state += Geo::PQTheta{3.0, 4.0, 0.2};
-
-    // Assert
-    KRATOS_EXPECT_VECTOR_NEAR(stress_state.Values(), (std::vector{4.0, 6.0, 0.3}), Defaults::absolute_tolerance);
-}
-
-TEST_F(KratosGeoMechanicsFastSuiteWithoutKernel, PQTheta_SupportsAdditionOfTwoInstances)
-{
-    // Arrange & Act
-    const auto summed_stress_state = Geo::PQTheta{1.0, 3.0, 0.05} + Geo::PQTheta{2.0, 4.0, 0.06};
-
-    // Assert
-    KRATOS_EXPECT_VECTOR_NEAR(summed_stress_state.Values(), (std::vector{3.0, 7.0, 0.11}),
-                              Defaults::absolute_tolerance);
-}
-
 } // namespace Kratos::Testing

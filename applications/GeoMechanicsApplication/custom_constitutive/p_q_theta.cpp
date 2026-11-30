@@ -32,18 +32,6 @@ double PQTheta::Q() const noexcept { return mValues[1]; }
 
 double PQTheta::Theta() const noexcept { return mValues[2]; }
 
-PQTheta& PQTheta::operator+=(const PQTheta& rRhs)
-{
-    std::ranges::transform(mValues, rRhs.mValues, mValues.begin(), std::plus{});
-    return *this;
-}
-
-PQTheta operator+(PQTheta Lhs, const PQTheta& rRhs)
-{
-    Lhs += rRhs;
-    return Lhs;
-}
-
 PQTheta::InternalVectorType PQTheta::MakeVector(double P, double Q, double Theta)
 {
     InternalVectorType result;

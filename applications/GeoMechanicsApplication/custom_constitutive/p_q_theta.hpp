@@ -54,10 +54,6 @@ public:
         return result;
     }
 
-    PQTheta& operator+=(const PQTheta& rRhs);
-    KRATOS_API(GEO_MECHANICS_APPLICATION)
-    friend PQTheta operator+(PQTheta Lhs, const PQTheta& rRhs);
-
 private:
     InternalVectorType mValues = ZeroVector{msVectorSize};
 
@@ -78,8 +74,5 @@ private:
         return MakeVector(*first, *std::next(first, 1), *std::next(first, 2));
     }
 };
-
-KRATOS_API(GEO_MECHANICS_APPLICATION)
-PQTheta operator+(PQTheta Lhs, const PQTheta& rRhs);
 
 } // namespace Kratos::Geo

@@ -358,6 +358,9 @@ INSTANTIATE_TEST_SUITE_P(
         // Hydrostatic: positive, negative, and zero.
         PrincipalStressesToPQThetaTestData{{10.0, 10.0, 10.0}, {10.0, 0.0, 0.0}},
         PrincipalStressesToPQThetaTestData{{-10.0, -10.0, -10.0}, {-10.0, 0.0, 0.0}},
-        PrincipalStressesToPQThetaTestData{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}}));
+        PrincipalStressesToPQThetaTestData{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}},
+
+        // Numerical edge cases: very small values
+        PrincipalStressesToPQThetaTestData{{4.0e-109, 1.0e-109, 1.0e-109}, {2.0e-109, 0.0, 0.0}}));
 
 } // namespace Kratos::Testing
