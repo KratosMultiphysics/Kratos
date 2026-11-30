@@ -272,13 +272,15 @@ void SolidCouplingCondition::CalculateLeftHandSide(
         << "SolidCouplingCondition: zero integration integration_weight on patch A." << std::endl;
 
     double penalty_factor = 0;
-    double nitsche_penalty_free = 1.0;
+    double nitsche_penalty_free = GetProperties().Has(NITSCHE_STABILIZATION_FACTOR) ? GetProperties()[NITSCHE_STABILIZATION_FACTOR] : 1.0;
     if (GetProperties().Has(PENALTY_FACTOR)) {
         penalty_factor = GetProperties()[PENALTY_FACTOR];
         // penalty_factor = 1000; 
+        if (penalty_factor == -1.0) {
+            nitsche_penalty_free = -1.0;
+        }
         if (penalty_factor <= 0.0) {
             penalty_factor = 0.0;
-            nitsche_penalty_free = -1.0;
         }
     } else {
         KRATOS_ERROR << "SolidCouplingCondition requires PENALTY_FACTOR to be defined in the Properties." << std::endl;

@@ -21,7 +21,7 @@
 #include "custom_utilities/analytical_j2_response_utility.h"
 
 // Comment out to reuse the surrogate history and D_s in the projected Neumann term.
-#define SBM_USE_PROJECTION_POINT_CONSTITUTIVE_LAW
+// #define SBM_USE_PROJECTION_POINT_CONSTITUTIVE_LAW
 #include "includes/global_pointer_variables.h"
 
 namespace Kratos
@@ -147,8 +147,10 @@ void SbmLoadSolidCondition::InitializeSbmMemberVariables()
         mDistanceVector.resize(3);
         noalias(mDistanceVector) = mpProjectionNode->Coordinates() - r_geometry.Center().Coordinates();
 
+        mDistanceVector = ZeroVector(3);
         // dot product n dot n_tilde
-        mTrueDotSurrogateNormal = inner_prod(mNormalParameterSpace, mTrueNormal);
+        mTrueNormal = mNormalParameterSpace;
+        mTrueDotSurrogateNormal = inner_prod(mNormalPhysicalSpace, mTrueNormal);
         return;
     }
 
@@ -208,7 +210,8 @@ void SbmLoadSolidCondition::InitializeSbmMemberVariables()
     }
 
     // dot product n dot n_tilde
-    mTrueDotSurrogateNormal = inner_prod(mNormalParameterSpace, mTrueNormal);
+    // mDistanceVector = ZeroVector(3);
+    mTrueDotSurrogateNormal = inner_prod(mNormalPhysicalSpace, mTrueNormal);
 
 }
 
@@ -431,7 +434,10 @@ void SbmLoadSolidCondition::CalculateRightHandSide(
     // Assembly
 
     Vector g_N = ZeroVector(3);
-    g_N = mpProjectionNode->GetValue(FORCE);
+    // g_N = mpProjectionNode->GetValue(FORCE);
+
+    g_N = GetValue(FORCE);
+    
     Vector normal_stress_old = ZeroVector(3);
     CalculateTraction(r_stress_vector, mNormalPhysicalSpace, normal_stress_old);
 

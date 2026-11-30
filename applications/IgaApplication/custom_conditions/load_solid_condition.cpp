@@ -212,9 +212,9 @@ void LoadSolidCondition::CalculateRightHandSide(
 
     Vector g_N = this->GetValue(FORCE); 
 
-    double t = rCurrentProcessInfo[TIME];
-    const double x = r_geometry.Center().X();
-    const double y = r_geometry.Center().Y();
+    // double t = rCurrentProcessInfo[TIME];
+    // const double x = r_geometry.Center().X();
+    // const double y = r_geometry.Center().Y();
 
     Vector rStressVector = ZeroVector(3);
     // rStressVector[0] = ((std::sqrt(3*std::pow(x, 2) + 4*std::pow(2*x + y, 2))*std::fabs(t) <= 3.0/500.0) ? (
@@ -251,20 +251,20 @@ void LoadSolidCondition::CalculateRightHandSide(
     //  ));
     //  rStressVector[2] = 0;
 
-    //PLASTICITY AT THE BOUNDARY
-    rStressVector[0] = ((std::sqrt(21)*M_PI*std::fabs(t*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)) <= 3.0/500.0) ? (
-        33500*M_PI*t*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)
-     )
-     : (
-        (134.0/7.0)*t*(-1750*M_PI + std::sqrt(21)/std::fabs(t*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)))*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)
-     ));
-     rStressVector[1] = ((std::sqrt(21)*M_PI*std::fabs(t*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)) <= 3.0/500.0) ? (
-        -134000*M_PI*t*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)
-     )
-     : (
-        -67.0/7.0*t*(3500*M_PI + 3*std::sqrt(21)/std::fabs(t*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)))*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)
-     ));
-     rStressVector[2] = 0;
+    // //PLASTICITY AT THE BOUNDARY
+    // rStressVector[0] = ((std::sqrt(21)*M_PI*std::fabs(t*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)) <= 3.0/500.0) ? (
+    //     33500*M_PI*t*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)
+    //  )
+    //  : (
+    //     (134.0/7.0)*t*(-1750*M_PI + std::sqrt(21)/std::fabs(t*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)))*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)
+    //  ));
+    //  rStressVector[1] = ((std::sqrt(21)*M_PI*std::fabs(t*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)) <= 3.0/500.0) ? (
+    //     -134000*M_PI*t*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)
+    //  )
+    //  : (
+    //     -67.0/7.0*t*(3500*M_PI + 3*std::sqrt(21)/std::fabs(t*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)))*std::sin((1.0/4.0)*M_PI*x)*std::cos((1.0/2.0)*M_PI*y)
+    //  ));
+    //  rStressVector[2] = 0;
 
     // POLYNOMIAL
     // rStressVector[0] = ((std::sqrt(3*std::pow(x, 2)*std::pow(x - 4, 2)*std::pow(y - 1, 2) + 4*std::pow(y, 2)*std::pow(x - 2, 2)*std::pow(y - 2, 2))*std::fabs(t) <= 3.0/1000.0) ? (
@@ -286,8 +286,8 @@ void LoadSolidCondition::CalculateRightHandSide(
     //     201*t*x*(x - 4)*(y - 1)/(std::sqrt(3*std::pow(x, 2)*std::pow(x - 4, 2)*std::pow(y - 1, 2) + 4*std::pow(y, 2)*std::pow(x - 2, 2)*std::pow(y - 2, 2))*std::fabs(t))
     //  ));
 
-    g_N[0] = rStressVector[0]*normal_physical_space[0] + rStressVector[2]*normal_physical_space[1];
-    g_N[1] = rStressVector[2]*normal_physical_space[0] + rStressVector[1]*normal_physical_space[1];
+    // g_N[0] = rStressVector[0]*normal_physical_space[0] + rStressVector[2]*normal_physical_space[1];
+    // g_N[1] = rStressVector[2]*normal_physical_space[0] + rStressVector[1]*normal_physical_space[1];
 
     for (IndexType i = 0; i < number_of_control_points; i++) {
         for (IndexType zdim = 0; zdim < 2; zdim++) {

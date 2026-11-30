@@ -210,19 +210,13 @@ void SupportSolidCondition::CalculateLeftHandSide(
     ConstitutiveVariables this_constitutive_variables(strain_size);
     ApplyConstitutiveLaw(mat_size, old_strain, Values, this_constitutive_variables);
 
-    #ifdef ANALYTICAL_TANGENT
-    Matrix r_D = ZeroMatrix(3,3);
-    AnalyticalConstitutiveMatrix(r_D, old_strain);
-    #else
     const Matrix& r_D = Values.GetConstitutiveMatrix();
-    #endif
 
     // Differential area
     double penalty_integration = penalty * integration_weight;
 
     // Collins, Lozinsky & Scovazzi innovation
-    double nitsche_penalty = 1.0;  // = 1 -> Penalty approach
-                                        // = -1 -> Free-penalty approach
+    double nitsche_penalty = GetProperties().Has(NITSCHE_STABILIZATION_FACTOR) ? GetProperties()[NITSCHE_STABILIZATION_FACTOR] : 1.0;
     if (penalty == -1.0) {
         penalty_integration = 0.0;
         nitsche_penalty = -1.0;
@@ -413,8 +407,7 @@ void SupportSolidCondition::CalculateRightHandSide(
     double penalty_integration = penalty * integration_weight;
 
     // Collins, Lozinsky & Scovazzi innovation
-    double nitsche_penalty = 1.0;  // = 1 -> Penalty approach
-                                        // = -1 -> Free-penalty approach
+    double nitsche_penalty = GetProperties().Has(NITSCHE_STABILIZATION_FACTOR) ? GetProperties()[NITSCHE_STABILIZATION_FACTOR] : 1.0;
     if (penalty == -1.0) {
         penalty_integration = 0.0;
         nitsche_penalty = -1.0;

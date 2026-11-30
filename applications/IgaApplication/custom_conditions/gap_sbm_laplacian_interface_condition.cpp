@@ -54,7 +54,7 @@ void GapSbmLaplacianInterfaceCondition::InitializeMemberVariables()
 
     // penalty setup
     double penalty = GetProperties()[PENALTY_FACTOR];
-    mNitschePenalty = 1.0;
+    mNitschePenalty = GetProperties().Has(NITSCHE_STABILIZATION_FACTOR) ? GetProperties()[NITSCHE_STABILIZATION_FACTOR] : 1.0;
     if (penalty == -1.0) {
         mPenalty = 0.0;
         mNitschePenalty = -1.0; // penalty-free

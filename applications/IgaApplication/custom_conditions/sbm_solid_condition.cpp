@@ -81,8 +81,7 @@ void SbmSolidCondition::InitializeMemberVariables()
     double penalty = GetProperties()[PENALTY_FACTOR];
 
     // https://doi.org/10.1016/j.cma.2023.116301 (A penalty-free Shifted Boundary Method of arbitrary order)
-    mNitschePenalty = 1.0;   // = 1.0 -> Penalty approach
-                                    // = -1.0 -> Free-penalty approach
+    mNitschePenalty = GetProperties().Has(NITSCHE_STABILIZATION_FACTOR) ? GetProperties()[NITSCHE_STABILIZATION_FACTOR] : 1.0;
     if (penalty == -1.0) {
         mPenalty = 0.0;
         mNitschePenalty = -1.0;
@@ -150,6 +149,7 @@ void SbmSolidCondition::InitializeSbmMemberVariables()
         mpProjectionNode = &r_projection_nodes[0];
         mDistanceVector.resize(3);
         noalias(mDistanceVector) = mpProjectionNode->Coordinates() - r_geometry.Center().Coordinates();
+        mDistanceVector = ZeroVector(3);
         return;
     }
     // Retrieve projection
@@ -174,6 +174,7 @@ void SbmSolidCondition::InitializeSbmMemberVariables()
 
     mDistanceVector.resize(3);
     noalias(mDistanceVector) = mpProjectionNode->Coordinates() - r_geometry.Center().Coordinates();
+    mDistanceVector = ZeroVector(3);
 }
 
 void SbmSolidCondition::CalculateLocalSystem(
@@ -491,7 +492,9 @@ void SbmSolidCondition::CalculateRightHandSide(
         // ASSIGN BC BY COMPONENTS
         //--------------------------------------------------------------------------------------------
 
-        Vector u_D = mpProjectionNode->GetValue(DISPLACEMENT);
+        // Vector u_D = mpProjectionNode->GetValue(DISPLACEMENT);
+
+        Vector u_D = GetValue(DISPLACEMENT);
 
         // // DEBUG FIXME:
         // const double x = r_geometry.Center()[0];

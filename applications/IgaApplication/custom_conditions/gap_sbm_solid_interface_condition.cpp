@@ -86,8 +86,7 @@ void GapSbmSolidInterfaceCondition::InitializeMemberVariables(
     double penalty = GetProperties()[PENALTY_FACTOR];
 
     // https://doi.org/10.1016/j.cma.2023.116301 (A penalty-free Shifted Boundary Method of arbitrary order)
-    mNitschePenalty = 1.0;   // = 1.0 -> Penalty approach
-                                    // = -1.0 -> Free-penalty approach
+    mNitschePenalty = GetProperties().Has(NITSCHE_STABILIZATION_FACTOR) ? GetProperties()[NITSCHE_STABILIZATION_FACTOR] : 1.0;
     if (penalty == -1.0) {
         mPenalty = 0.0;
         mNitschePenalty = -1.0;
