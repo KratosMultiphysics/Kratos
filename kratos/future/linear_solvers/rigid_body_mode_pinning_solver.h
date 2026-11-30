@@ -66,7 +66,7 @@ public:
     KRATOS_CLASS_POINTER_DEFINITION(RigidBodyModePinningSolver);
 
     /// Definition of the base type
-    using BaseType = DirectSolver<TLinearAlgebra>;
+    using BaseType = LinearSolver<TLinearAlgebra>;
 
     /// The definition of the linear system type
     using LinearSystemType = typename BaseType::LinearSystemType;
