@@ -192,62 +192,6 @@ public:
     }
 
     /**
-     * @brief Function called once at the beginning of each solution step
-     * @details In addition to the base class operations (initializing the entities), it computes and stores the
-     * BDF coefficients for the current time step. It also fixes the solution DOFs whose first or second time
-     * derivative DOF is fixed.
-     * @param rImplicitStrategyData Auxiliary container with the linear system arrays
-     */
-    void InitializeSolutionStep(ImplicitStrategyData<TLinearAlgebra>& rImplicitStrategyData) override
-    {
-        KRATOS_TRY
-
-        // Initialize the entities (base class behavior)
-        BaseType::InitializeSolutionStep(rImplicitStrategyData);
-
-        // Get the model part process info
-        auto& r_model_part = this->GetModelPart();
-        auto& r_process_info = r_model_part.GetProcessInfo();
-
-        // Check that the time step is available
-        KRATOS_ERROR_IF_NOT(r_process_info.Has(DELTA_TIME))
-            << "DELTA_TIME is not set in the ProcessInfo. The BDF coefficients cannot be computed." << std::endl;
-
-        const double dt_0 = r_process_info[DELTA_TIME];
-
-        // For orders higher than 2 a constant time step is required
-        if (mOrder > 2) {
-            const double dt_1 = r_process_info.GetPreviousTimeStepInfo(1)[DELTA_TIME];
-            KRATOS_ERROR_IF(std::abs(dt_0 - dt_1) > 1.0e-10 * (dt_0 + dt_1))
-                << "For BDF orders higher than 2 a constant time step is required. "
-                << "Previous time step: " << dt_1 << ", current time step: " << dt_0 << std::endl;
-        }
-
-        // Compute and save the BDF coefficients in the model part ProcessInfo
-        mpBDF->ComputeAndSaveBDFCoefficients(r_process_info);
-
-        // Update the internal copy of the BDF coefficients
-        mBDFCoefficients = r_process_info[BDF_COEFFICIENTS];
-
-        // If a first or second time derivative DOF is fixed, the corresponding solution DOF is fixed too
-        block_for_each(r_model_part.Nodes(), [this](Node& rNode){
-            for (std::size_t i_var = 0; i_var < mSolutionVariables.size(); ++i_var) {
-                const auto& r_solution_variable = *mSolutionVariables[i_var];
-                const auto& r_first_derivative_variable = *mFirstDerivativeVariables[i_var];
-                const auto& r_second_derivative_variable = *mSecondDerivativeVariables[i_var];
-
-                if (rNode.HasDofFor(r_second_derivative_variable) && rNode.IsFixed(r_second_derivative_variable)) {
-                    rNode.Fix(r_solution_variable);
-                } else if (rNode.HasDofFor(r_first_derivative_variable) && rNode.IsFixed(r_first_derivative_variable)) {
-                    rNode.Fix(r_solution_variable);
-                }
-            }
-        });
-
-        KRATOS_CATCH("")
-    }
-
-    /**
      * @brief Builds the full linear system (LHS and RHS) including the dynamic (BDF) contributions
      * @details The LHS reads K + c0^2*M + c0*D and the RHS reads (f - K*u) - M*a - D*v, where all the quantities
      * are evaluated at the predicted state of the current step.
@@ -635,8 +579,29 @@ private:
     std::vector<const Variable<double>*> mSecondDerivativeVariables; /// The second derivative variables
 
     ///@}
-    ///@name Private Operators
+    ///@name Private Operations
     ///@{
+
+    void CheckDeltaTimeValue()
+    {
+        // Get the model part process info
+        const auto& r_model_part = this->GetModelPart();
+        const auto& r_process_info = r_model_part.GetProcessInfo();
+
+        // Check that the time step is available
+        KRATOS_ERROR_IF_NOT(r_process_info.Has(DELTA_TIME))
+            << "DELTA_TIME is not set in the ProcessInfo. The BDF coefficients cannot be computed." << std::endl;
+            
+        // For orders higher than 2 a constant time step is required
+        if (mOrder > 2) {
+            const double dt_0 = r_process_info[DELTA_TIME];
+            const double dt_1 = r_process_info.GetPreviousTimeStepInfo(1)[DELTA_TIME];
+            KRATOS_ERROR_IF(std::abs(dt_0 - dt_1) > 1.0e-10 * (dt_0 + dt_1))
+                << "For BDF orders higher than 2 a constant time step is required. "
+                << "Previous time step: " << dt_1 << ", current time step: " << dt_0 << std::endl;
+        }
+    }
+
 
     ///@}
     /**
@@ -856,9 +821,29 @@ private:
         KRATOS_TRY
 
         // Get the model part and the current time step size
-        const auto& r_model_part = this->GetModelPart();
-        const auto& r_process_info = r_model_part.GetProcessInfo();
+        auto& r_model_part = this->GetModelPart();
+        auto& r_process_info = r_model_part.GetProcessInfo();
         const double delta_time = r_process_info[DELTA_TIME];
+
+        // Compute and save the BDF coefficients in the model part ProcessInfo
+        CheckDeltaTimeValue();
+        mpBDF->ComputeAndSaveBDFCoefficients(r_process_info);
+        mBDFCoefficients = r_process_info[BDF_COEFFICIENTS]; // Update the internal copy of the BDF coefficients
+
+        // If a first or second time derivative DOF is fixed, the corresponding solution DOF is fixed too
+        block_for_each(r_model_part.Nodes(), [this](Node& rNode){
+            for (std::size_t i_var = 0; i_var < mSolutionVariables.size(); ++i_var) {
+                const auto& r_solution_variable = *mSolutionVariables[i_var];
+                const auto& r_first_derivative_variable = *mFirstDerivativeVariables[i_var];
+                const auto& r_second_derivative_variable = *mSecondDerivativeVariables[i_var];
+
+                if (rNode.HasDofFor(r_second_derivative_variable) && rNode.IsFixed(r_second_derivative_variable)) {
+                    rNode.Fix(r_solution_variable);
+                } else if (rNode.HasDofFor(r_first_derivative_variable) && rNode.IsFixed(r_first_derivative_variable)) {
+                    rNode.Fix(r_solution_variable);
+                }
+            }
+        });
 
         // Extrapolate the solution variables to the current step (nodally for efficiency)
         // Note that the solution variables are assumed to be second order, so both the first and
