@@ -56,7 +56,7 @@ namespace Kratos::Future
  */
 template<class TLinearAlgebra>
 class RigidBodyModePinningSolver
-    : public DirectSolver<TLinearAlgebra>
+    : public LinearSolver<TLinearAlgebra>
 {
 public:
     ///@name Type Definitions
