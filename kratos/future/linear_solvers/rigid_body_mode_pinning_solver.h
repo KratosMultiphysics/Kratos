@@ -17,7 +17,7 @@
 
 // Project includes
 #include "includes/variables.h"
-#include "future/linear_solvers/direct_solver.h"
+#include "future/linear_solvers/linear_solver.h"
 #include "future/linear_solvers/eigen_sparse_lu_solver.h"
 #include "future/linear_solvers/skyline_lu_factorization_solver.h"
 #include "linear_solvers/rigid_body_mode_pinning_kernel.h"
