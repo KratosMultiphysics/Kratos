@@ -1149,6 +1149,7 @@ private:
         const std::size_t n = mRigidBodyModes.size1();
         const Eigen::Index r = mUnconstrainedModes.cols();
         const double rank_rel_tol = 1.0e-8;
+        const double pivot_tie_rel_tol = 1.0e-8;
 
         Eigen::MatrixXd z_eff;
         BuildGlobalModesMatrix(mDofComponent, mUnconstrainedModes, z_eff);
@@ -1158,23 +1159,34 @@ private:
 
         for (Eigen::Index step = 0; step < r; ++step) {
             double best = -1.0;
-            std::size_t best_dof = npos;
             for (std::size_t i = 0; i < n; ++i) {
                 if (!mPinned[i] && !mIsDofFixed[i] && mIsStructuralDof[i] &&
                     row_norm2(static_cast<Eigen::Index>(i)) > best)
                 {
                     best = row_norm2(static_cast<Eigen::Index>(i));
+                }
+            }
+            if (best < 0.0) break;
+
+            // Rows whose norms agree up to roundoff are tied: the lowest index wins, so that the
+            // pinned DOFs do not depend on the assembly order of the matrix
+            const double tie_threshold = (1.0 - pivot_tie_rel_tol) * best;
+            std::size_t best_dof = npos;
+            for (std::size_t i = 0; i < n && best_dof == npos; ++i) {
+                if (!mPinned[i] && !mIsDofFixed[i] && mIsStructuralDof[i] &&
+                    row_norm2(static_cast<Eigen::Index>(i)) >= tie_threshold)
+                {
                     best_dof = i;
                 }
             }
-            if (best_dof == npos) break;
             if (step == 0) max_norm2_0 = best;
             if (best <= (rank_rel_tol * rank_rel_tol) * max_norm2_0) break;
 
             mPinned[best_dof] = 1;
             ++mNumPinned;
 
-            const Eigen::RowVectorXd q = z_eff.row(static_cast<Eigen::Index>(best_dof)) / std::sqrt(best);
+            const double selected_norm2 = row_norm2(static_cast<Eigen::Index>(best_dof));
+            const Eigen::RowVectorXd q = z_eff.row(static_cast<Eigen::Index>(best_dof)) / std::sqrt(selected_norm2);
             const Eigen::VectorXd proj = z_eff * q.transpose();
             z_eff.noalias() -= proj * q;
 
