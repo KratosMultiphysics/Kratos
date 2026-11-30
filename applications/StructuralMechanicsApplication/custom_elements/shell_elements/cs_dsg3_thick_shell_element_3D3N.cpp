@@ -134,17 +134,17 @@ void CSDSG3ThickShellElement3D3N<IS_COROTATIONAL>::CalculateOnIntegrationPoints(
         // In these cases we need to rotate the gen. stress tensor to the global coordinate system
 
         if constexpr (is_corotational) {
-            MatrixType rotation_matrix;
+            MatrixType rotation_matrix(3, 3);
             const auto LCS = mpCoordinateTransformation->CreateLocalCoordinateSystem();
             LCS.ComputeTotalRotationMatrix(rotation_matrix);
             for (IndexType i = 0; i < number_of_integration_points; ++i) {
-                RotateTensorToLocal(rOutput[i], rotation_matrix);
+                RotateTensorToGlobal<MatrixType>(rOutput[i], rotation_matrix);
             }
         } else {
             bounded_3_matrix rotation_matrix;
             CalculateRotationMatrixGlobalToLocal(rotation_matrix, true);
             for (IndexType i = 0; i < number_of_integration_points; ++i) {
-                RotateTensorToLocal(rOutput[i], rotation_matrix);
+                RotateTensorToGlobal<bounded_3_matrix>(rOutput[i], rotation_matrix);
             }
         }
     }

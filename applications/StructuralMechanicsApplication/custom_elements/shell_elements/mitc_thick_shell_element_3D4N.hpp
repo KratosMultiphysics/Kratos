@@ -351,7 +351,7 @@ public:
      * @param rRotationMatrix The rotation matrix
      */
     template <typename TMatrixType>
-    void RotateTensorToLocal(
+    void RotateTensorToGlobal(
         MatrixType& rTensor,
         const TMatrixType& rRotationMatrix
     ) const
@@ -364,7 +364,7 @@ public:
         // Transform the local stresses to the global coordinate system
         noalias(rTensor) = prod(trans(rRotationMatrix), temp);
 
-        KRATOS_CATCH("RotateTensorToLocal")
+        KRATOS_CATCH("RotateTensorToGlobal")
     }
 
     /**

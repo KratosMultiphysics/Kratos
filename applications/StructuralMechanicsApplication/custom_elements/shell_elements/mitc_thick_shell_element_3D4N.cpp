@@ -815,7 +815,7 @@ void MITCThickShellElement3D4N<TKinematics>::CalculateOnIntegrationPoints(
         const auto LCS = this->mpCoordinateTransformation->CreateLocalCoordinateSystem();
         LCS.ComputeTotalRotationMatrix(rotation_matrix);
         for (IndexType i = 0; i < number_of_integration_points; ++i) {
-            RotateTensorToLocal(rOutput[i], rotation_matrix);
+            RotateTensorToGlobal<MatrixType>(rOutput[i], rotation_matrix);
         }
     }
 
