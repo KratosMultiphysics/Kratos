@@ -256,7 +256,7 @@ Vector& ThicknessIntegratedCompositeConstitutiveLaw::CalculateValue(
 Matrix& ThicknessIntegratedCompositeConstitutiveLaw::CalculateValue(
     ConstitutiveLaw::Parameters& rParameterValues,
     const Variable<Matrix>& rThisVariable,
-    Matrix& rValue
+    Matrix& rOutput
     )
 {
     if (rOutput.size1() != 3 || rOutput.size2() != 3)
@@ -267,8 +267,8 @@ Matrix& ThicknessIntegratedCompositeConstitutiveLaw::CalculateValue(
      rThisVariable == SHELL_MOMENT ||
      rThisVariable == SHELL_SHEAR) {
         // Here we fill the gen. stress vector
-        this->CalculateMaterialResponseCauchy(rValues);
-        const Vector& r_generalized_stress_vector = rValues.GetStressVector();
+        this->CalculateMaterialResponseCauchy(rParameterValues);
+        const Vector& r_generalized_stress_vector = rParameterValues.GetStressVector();
 
         if (rThisVariable == SHELL_FORCE) {
             rOutput(0, 0) = r_generalized_stress_vector[0];
@@ -287,7 +287,7 @@ Matrix& ThicknessIntegratedCompositeConstitutiveLaw::CalculateValue(
         return rOutput;
     }
 
-    return TCalculateValue<Matrix>(rParameterValues, rThisVariable, rValue);
+    return TCalculateValue<Matrix>(rParameterValues, rThisVariable, rOutput);
 }
 
 /***********************************************************************************/
