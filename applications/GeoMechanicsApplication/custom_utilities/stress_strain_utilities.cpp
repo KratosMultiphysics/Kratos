@@ -111,7 +111,7 @@ double StressStrainUtilities::CalculateLodeAngle(const Geo::PrincipalStresses& r
     const auto j3_hat = deviatoric_stress[0] * deviatoric_stress[1] * deviatoric_stress[2];
 
     // Clamp to avoid a domain error (NaN) in the arc sine
-    const auto arg_to_asin = std::clamp((-27.0 / 2.0) * j3_hat / (q_hat * q_hat * q_hat), -1.0, 1.0);
+    const auto arg_to_asin = std::clamp((-27.0 / 2.0) * j3_hat / std::pow(q_hat, 3), -1.0, 1.0);
     return std::asin(arg_to_asin) / 3.0;
 }
 
