@@ -13,6 +13,8 @@
 
 #include "function_object_utilities.h"
 
+#include <cmath>
+
 namespace Kratos
 {
 
