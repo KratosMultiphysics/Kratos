@@ -102,7 +102,7 @@ public:
         const double RigidBodyTolerance = 1.0e-6
         ) : BaseType(),
             mpLinearSolver(pLinearSolver),
-            mKernel(Tolerance)
+            mKernel(RigidBodyTolerance)
     {
         this->mEchoLevel = 0;
     }
@@ -242,7 +242,8 @@ public:
     /**
      * @brief Builds the rigid body mode matrix Z (n x M) from the node coordinates and DOF types.
      * @details M = 3 in 2D and M = 6 in 3D (see RigidBodyModePinningKernel for the column layout).
-     *          The model part is retrieved from the additional data of the linear system.
+     *          The model part and the dof set are retrieved from the additional data of the
+     *          linear system, so the modes are aligned with the system actually solved.
      */
     void PrepareAdditionalData(LinearSystemType& rLinearSystem) override
     {
@@ -250,8 +251,9 @@ public:
 
         auto& r_model_part = *rLinearSystem.pGetModelPart();
         auto& r_A = *rLinearSystem.pGetMatrix(SparseMatrixTag::LHS);
+        auto& r_dof_set = *rLinearSystem.pGetDofSet();
 
-        mKernel.BuildRigidBodyModes(r_A, r_model_part);
+        mKernel.BuildRigidBodyModes(r_A, r_dof_set, r_model_part);
     }
 
     ///@}

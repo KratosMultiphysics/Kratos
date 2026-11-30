@@ -131,7 +131,7 @@ KRATOS_TEST_CASE_IN_SUITE(FutureLinearSolversRigidBodyModePinningParameters, Kra
         "inner_solver_settings" : {
             "solver_type" : "eigen_sparse_lu"
         },
-        "tolerance" : 1.0e-4
+        "rigid_body_tolerance" : 1.0e-4
     })");
     Future::RigidBodyModePinningSolver<Future::SerialLinearAlgebraTraits> parameter_solver(pinning_settings);
 
