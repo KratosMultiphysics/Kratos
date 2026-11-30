@@ -329,6 +329,37 @@ public:
         const ProcessInfo& rCurrentProcessInfo) override;
 
     /**
+     * @brief Calculate values of type Matrix on integration points (stub)
+     */
+    void CalculateOnIntegrationPoints(
+        const Variable<Matrix>& rVariable,
+        std::vector<Matrix>& rOutput,
+        const ProcessInfo& rCurrentProcessInfo) override;
+
+    /**
+     * @brief This method rotates a tensor from global to local coordinates
+     * @details The rotation matrix is assumed to be orthonormal, so the inverse is equal to the transpose
+     * @param rTensor The tensor to be rotated
+     * @param rRotationMatrix The rotation matrix
+     */
+    template <typename TMatrixType>
+    void RotateTensorToLocal(
+        MatrixType& rTensor,
+        const TMatrixType& rRotationMatrix
+    ) const
+    {
+        KRATOS_TRY
+
+        MatrixType temp(rTensor.size1(), rTensor.size2());
+        noalias(temp) = prod(rTensor, rRotationMatrix);
+
+        // Transform the local stresses to the global coordinate system
+        noalias(rTensor) = prod(trans(rRotationMatrix), temp);
+
+        KRATOS_CATCH("RotateTensorToLocal")
+    }
+
+    /**
     * This method provides the place to perform checks on the completeness of the input
     * and the compatibility with the problem options as well as the contitutive laws selected
     * It is designed to be called only once (or anyway, not often) typically at the beginning
