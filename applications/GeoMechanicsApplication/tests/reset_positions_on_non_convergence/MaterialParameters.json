@@ -16,7 +16,7 @@
                     "POROSITY": 0.0,
                     "BULK_MODULUS_SOLID": 1.0e+09,
                     "BULK_MODULUS_FLUID": 2.0e+06,
-                    "GEO_COHESION": 6,
+                    "GEO_COHESION": 6.0,
                     "GEO_FRICTION_ANGLE": 30.0,
                     "GEO_DILATANCY_ANGLE": 0.0
                 }
