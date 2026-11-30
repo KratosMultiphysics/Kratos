@@ -1,5 +1,6 @@
 from importlib import import_module
 from typing import Any
+from pathlib import Path
 
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.OptimizationApplication as KratosOA
@@ -82,14 +83,57 @@ class KratosAnalysisExecutionPolicy(ExecutionPolicy):
         self.analysis.Finalize()
 
     def Execute(self):
-        self.analysis.time = self.analysis.project_parameters["problem_data"]["start_time"].GetDouble()
-        for model_part in self.model_parts:
-            model_part.ProcessInfo.SetValue(Kratos.STEP, 0)
-            model_part.ProcessInfo.SetValue(Kratos.TIME, 0)
-            model_part.ProcessInfo.SetValue(Kratos.DELTA_TIME, 0)
-        self.analysis.RunSolutionLoop()
+        # first check if the model part is run on a different step or not. If the step is different, then we for sure needs
+        # to re-run the analysis.
+        run_analysis = False
 
-        self._OutputAnalysisData()
+        current_step = self.optimization_problem.GetStep()
+        current_sub_step_info = self.optimization_problem.GetSubStepInfo()
+        list_of_steps, list_of_analyses, list_of_sub_step_info = self.__GetAnalysisInfo()
+
+        list_of_restart_files_to_load: 'list[tuple[Kratos.ModelPart, str]]' = []
+        for model_part, model_part_step, model_part_analysis, model_part_sub_step_info in zip(self.model_parts, list_of_steps, list_of_analyses, list_of_sub_step_info):
+            if model_part_step < current_step:
+                # the model part has a state from a previous step analysis run. discard it and run the new analysis
+                # no need to save the state of the model part here, because the current state of the model part
+                # should not be required in future.
+                run_analysis = True
+            elif model_part_step == current_step:
+                # now we have to check if the model part state corresponds to a sub step
+                if model_part_analysis == self.GetName() and model_part_sub_step_info == current_sub_step_info:
+                    # the model part is in the required state, hence no need to load or save.
+                    pass
+                else:
+                    if model_part_sub_step_info == "":
+                        # the model part is having a state from a main step analysis.
+                        # now we need to save the state of the model part, it may be required in the future.
+                        Path("data").mkdir(exist_ok=True, parents=True)
+                        Kratos.Logger.PrintInfo(self.__class__.__name__, f"Saving state of \"{model_part.FullName()}\" for analysis \"{model_part_analysis}\" for step = {model_part_step}.")
+                        Kratos.FileSerializer(f"data/execution_policy_{model_part_analysis}_model_part_{model_part.FullName()}_step_{current_step}", Kratos.SerializerTraceType.SERIALIZER_NO_TRACE, True).Save(model_part.FullName(), model_part)
+
+                    if current_sub_step_info == "":
+                        # the required state is also a main step. Look whether there is a file already saved with the required state.
+                        # now we need to check if there is a file with the saved state.
+                        # if any one of the model parts does not have a restart file to re-instate the model part status, then we have to run the analysis.
+                        if Path(f"data/execution_policy_{self.GetName()}_model_part_{model_part.FullName()}_step_{current_step}").is_file():
+                            list_of_restart_files_to_load.append((model_part, f"data/execution_policy_{self.GetName()}_model_part_{model_part.FullName()}_step_{current_step}.rst"))
+                        else:
+                            run_analysis = True
+                    else:
+                        # it is a sub step analysis. Always run these since, we don't save their states in files
+                        run_analysis = True
+            else:
+                raise RuntimeError(f"Model part \"{model_part.FullName()}\" has a state run with an analysis for a future step. [ current step = {current_step}, current_analysis = \"{self.GetName()}\", model part state step = {model_part_step}, model part analysis = \"{model_part_analysis}\", model part sub step info = \"{model_part_sub_step_info}\" ].")
+
+        if run_analysis:
+            self.__RunAnalysis()
+        else:
+            if len(list_of_restart_files_to_load) == 0:
+                Kratos.Logger.PrintInfo(self.__class__.__name__, f"All the model parts are in the required state for analysis \"{self.GetName()}\" for step = {current_step}.")
+            else:
+                for model_part, file_name in list_of_restart_files_to_load:
+                    Kratos.Logger.PrintInfo(self.__class__.__name__, f"Loading state of \"{model_part.FullName()}\" for analysis \"{self.GetName()}\" for step = {current_step}.")
+                    Kratos.FileSerializer(file_name, Kratos.SerializerTraceType.SERIALIZER_NO_TRACE, True).Load(model_part.FullName(), model_part)
 
     def _OutputAnalysisData(self):
         unbuffered_data = ComponentDataView(self, self.optimization_problem).GetUnBufferedData()
@@ -128,6 +172,48 @@ class KratosAnalysisExecutionPolicy(ExecutionPolicy):
                 cond_field = Kratos.TensorAdaptors.GaussPointVariableTensorAdaptor(model_part.Conditions, variable, model_part.ProcessInfo)
                 cond_field.CollectData()
                 unbuffered_data.SetValue(variable.Name(), cond_field, overwrite=True)
+
+    def __RunAnalysis(self):
+        self.analysis.time = self.analysis.project_parameters["problem_data"]["start_time"].GetDouble()
+        for model_part in self.model_parts:
+            model_part.ProcessInfo.SetValue(Kratos.STEP, 0)
+            model_part.ProcessInfo.SetValue(Kratos.TIME, 0)
+            model_part.ProcessInfo.SetValue(Kratos.DELTA_TIME, 0)
+        self.analysis.RunSolutionLoop()
+        self._OutputAnalysisData()
+
+        for model_part in self.model_parts:
+            model_part.SetValue(KratosOA.ANALYSIS_INFO, f"{self.optimization_problem.GetStep()};{self.GetName()};{self.optimization_problem.GetSubStepInfo()}")
+        Kratos.Logger.PrintInfo(self.__class__.__name__, f"Executed analysis in execution policy \"{self.GetName()}\" for step = {self.optimization_problem.GetStep()} with sub-step info = \"{self.optimization_problem.GetSubStepInfo()}\".")
+
+    def __RunSteppingAnalysis(self):
+        self.analysis.time = self.analysis._AdvanceTime()
+        self.analysis.InitializeSolutionStep()
+        _ = self.analysis.SolveSolutionStep()
+        self.analysis.FinalizeSolutionStep()
+        self.analysis.OutputSolutionStep()
+        self._OutputAnalysisData()
+
+    def __GetAnalysisInfo(self) -> 'tuple[list[int],list[str],list[str]]':
+        list_of_steps: 'list[int]' = []
+        list_of_analyses: 'list[str]' = []
+        list_of_sub_step_info: 'list[str]' = []
+        for model_part in self.model_parts:
+            analysis_info = model_part.GetValue(KratosOA.ANALYSIS_INFO)
+            if analysis_info == "":
+                list_of_steps.append(-1)
+                list_of_analyses.append("")
+                list_of_sub_step_info.append("")
+            else:
+                data = analysis_info.split(";")
+                if len(data) == 3:
+                    list_of_steps.append(int(data[0]))
+                    list_of_analyses.append(data[1])
+                    list_of_sub_step_info.append(data[2])
+                else:
+                    raise RuntimeError(f"Corrupted \"ANALYSIS_INFO\" tag found in model part [ model part name = \"{model_part.FullName()}\", ANALYSIS_INFO = \"{model_part.GetValue(KratosOA.ANALYSIS_INFO)}\" ].")
+
+        return (list_of_steps, list_of_analyses, list_of_sub_step_info)
 
     @staticmethod
     def __GetVariablesList(variable_names_list: 'list[str]') -> 'list[Any]':
