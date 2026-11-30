@@ -26,7 +26,6 @@ import numpy as np
 import scipy.sparse as sp
 
 from .cc_limit import build_mapping, RieszMap
-from .vtu_export import export_results
 
 
 # ----------------------------------------------------------------------------- FE nodal areas
@@ -123,13 +122,3 @@ class SensitivityMapper:
         else:
             raise ValueError("cp_weighting_type must be 'lumped' or 'consistent'")
         return SensitivityResult(Gx, g_int, Gc_raw, Gc, self.area, self.cp_weight, int((~valid).sum()))
-
-    def export_vtu(self, prefix, res, ctrl_faces, **kw):
-        """Write <prefix>_fem.vtu / <prefix>_control.vtu including all weighting stages."""
-        extra_fe = {"nodal_area": res.node_area,
-                    "gradient_fe_integrated": res.Gx_integrated}
-        extra_cp = {"cp_shape_function_integral": res.cp_weight,
-                    "gradient_ctrl_unweighted": res.Gc_unweighted}
-        return export_results(prefix, self.X, self.cells, self.C, ctrl_faces,
-                              res.Gx_input, res.Gc, None, self.dist,
-                              extra_fe=extra_fe, extra_ctrl=extra_cp, **kw)
