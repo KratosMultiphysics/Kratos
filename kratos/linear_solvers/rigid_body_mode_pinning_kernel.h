@@ -136,16 +136,14 @@ public:
         mFixedModeRows.clear();
 
         // Geometry centroid for numerical conditioning of rotational modes
+        const auto& r_nodes = rModelPart.Nodes();
         double cx = 0.0, cy = 0.0, cz = 0.0;
         std::size_t num_nodes = 0;
-        std::unordered_map<std::size_t, const Node*> node_map;
-        node_map.reserve(rModelPart.NumberOfNodes());
-        for (const auto& r_node : rModelPart.Nodes()) {
+        for (const auto& r_node : r_nodes) {
             cx += r_node.X();
             cy += r_node.Y();
             cz += r_node.Z();
             ++num_nodes;
-            node_map.emplace(r_node.Id(), &r_node);
         }
         if (num_nodes > 0) {
             const double inv_n = 1.0 / static_cast<double>(num_nodes);
@@ -157,11 +155,11 @@ public:
         std::array<double, 6> z_row;
 
         for (const auto& r_dof : rDofSet) {
-            const auto it_node = node_map.find(r_dof.Id());
-            if (it_node == node_map.end()) {
+            const auto it_node = r_nodes.find(r_dof.Id());
+            if (it_node == r_nodes.end()) {
                 continue;
             }
-            const auto& r_node = *it_node->second;
+            const auto& r_node = *it_node;
             const double x = r_node.X() - cx;
             const double y = r_node.Y() - cy;
             const double z = r_node.Z() - cz;
