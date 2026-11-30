@@ -395,6 +395,9 @@ Matrix& ThicknessIntegratedIsotropicConstitutiveLaw::CalculateValue(
         r_constitutive_matrix.resize(shell_voigt_size, shell_voigt_size, false);
         rValues.SetMaterialProperties(r_material_properties);
 
+        r_flags.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, flag_compute_constitutive_tensor);
+        r_flags.Set(ConstitutiveLaw::COMPUTE_STRESS, flag_compute_stress);
+
         return rOutput;
 
     } else if (rThisVariable == SHELL_FORCE ||
