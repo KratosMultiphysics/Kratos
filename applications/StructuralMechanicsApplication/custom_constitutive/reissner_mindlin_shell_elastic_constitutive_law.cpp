@@ -266,21 +266,8 @@ Matrix& ReissnerMindlinShellElasticConstitutiveLaw::CalculateValue(
                rThisVariable == SHELL_MOMENT ||
                rThisVariable == SHELL_SHEAR) {
 
-        const auto& r_cl_law_options = rValues.GetOptions();
-        auto &r_material_properties = rValues.GetMaterialProperties();
-        auto &r_generalized_strain_vector = rValues.GetStrainVector();
-        AddInitialStrainVectorContribution(r_generalized_strain_vector);
-        const auto strain_size = GetStrainSize();
-
-        auto &r_generalized_stress_vector = rValues.GetStressVector();
-        if (r_generalized_stress_vector.size() != strain_size)
-            r_generalized_stress_vector.resize(strain_size, false);
-
-        auto &r_gen_const_matrix = rValues.GetConstitutiveMatrix();
-        CalculateGeneralizedConstitutiveMatrix(r_gen_const_matrix, r_material_properties, rValues.GetElementGeometry());
-
-        noalias(r_generalized_stress_vector) = prod(r_gen_const_matrix, r_generalized_strain_vector);
-        AddInitialStressVectorContribution(r_generalized_stress_vector);
+        CalculateMaterialResponseCauchy(rValues);
+        const Vector& r_generalized_stress_vector = rValues.GetStressVector();
 
         if (rThisVariable == SHELL_FORCE) {
             rValue(0, 0) = r_generalized_stress_vector[0];
