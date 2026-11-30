@@ -56,9 +56,8 @@ std::vector<ConstitutiveLaw::Pointer> GetConstitutiveLaws(Element& rElement, con
 
 bool HasUninitializedConstitutiveLaws(const std::vector<ConstitutiveLaw::Pointer>& rConstitutiveLaws)
 {
-    return std::ranges::any_of(rConstitutiveLaws, [](const auto& rpConstitutiveLaw) {
-        return rpConstitutiveLaw == nullptr;
-    });
+    return std::ranges::any_of(
+        rConstitutiveLaws, [](const auto& rpConstitutiveLaw) { return rpConstitutiveLaw == nullptr; });
 }
 
 Matrix ToMatrix(const std::vector<Vector>& rVectors)
@@ -131,7 +130,8 @@ void ApplyFinalStressesOfPreviousStageToInitialState::ExecuteBeforeSolutionLoop(
             if (it == mStressesByElementId.end()) return;
 
             const auto& r_stresses_on_integration_points = it->second;
-            const auto constitutive_laws = GetConstitutiveLaws(rElement, r_model_part.get().GetProcessInfo());
+            const auto  constitutive_laws =
+                GetConstitutiveLaws(rElement, r_model_part.get().GetProcessInfo());
             for (auto i = std::size_t{0}; i < constitutive_laws.size(); ++i) {
                 auto p_initial_state = make_intrusive<InitialState>();
                 p_initial_state->SetInitialStressVector(r_stresses_on_integration_points[i]);
@@ -152,7 +152,8 @@ void ApplyFinalStressesOfPreviousStageToInitialState::ExecuteFinalize()
             const auto constitutive_laws = GetConstitutiveLaws(r_element, r_process_info);
             if (HasUninitializedConstitutiveLaws(constitutive_laws)) continue;
 
-            const auto stresses_on_integration_points = CalculateStressesWithoutPrestress(r_element, r_process_info);
+            const auto stresses_on_integration_points =
+                CalculateStressesWithoutPrestress(r_element, r_process_info);
             CheckRetrievedElementData(constitutive_laws, stresses_on_integration_points, r_element.GetId());
             r_element.SetValue(GEO_STAGE_FINAL_STRESSES, ToMatrix(stresses_on_integration_points));
         }

@@ -1,19 +1,23 @@
 {
-   "properties": [{
-      "model_part_name":         "PorousDomain.Truss-auto-1",
-      "properties_id":           1,
-      "Material": {
-          "constitutive_law": {
-              "name"             :  "KratosMultiphysics.StructuralMechanicsApplication.TrussConstitutiveLaw"
-          },
-          "Variables": {
-              "YOUNG_MODULUS"       :  2069.0e8,
-              "POISSON_RATIO"       :  0.29,
-              "DENSITY"             :  7850.0,
-              "CROSS_AREA"          :  1.0,
-              "TRUSS_PRESTRESS_PK2" :  1.0e9
-         },
-         "Tables": {}
-      }
-   }]
+    "properties": [
+        {
+            "model_part_name": "PorousDomain.Truss-auto-1",
+            "properties_id": 1,
+            "Material": {
+                "constitutive_law": {
+                    "name": "KratosMultiphysics.StructuralMechanicsApplication.TrussConstitutiveLaw"
+                },
+                "Variables": {
+                    "YOUNG_MODULUS": 2.069e+11,
+                    "POISSON_RATIO": 0.29,
+                    "DENSITY": 7.85e+03,
+                    "CROSS_AREA": 1.0,
+                    "TRUSS_PRESTRESS_PK2": 1.0e+09
+                },
+                "Tables": {
+
+                }
+            }
+        }
+    ]
 }
