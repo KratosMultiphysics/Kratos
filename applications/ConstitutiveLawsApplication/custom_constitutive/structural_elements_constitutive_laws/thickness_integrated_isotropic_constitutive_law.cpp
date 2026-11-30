@@ -320,11 +320,12 @@ Vector& ThicknessIntegratedIsotropicConstitutiveLaw::CalculateValue(
 Matrix& ThicknessIntegratedIsotropicConstitutiveLaw::CalculateValue(
     ConstitutiveLaw::Parameters& rValues,
     const Variable<Matrix>& rThisVariable,
-    Matrix& rValue
+    Matrix& rOutput
     )
 {
-    rValue.resize(3, 3, false);
-    rValue.clear();
+    KRATOS_TRY 
+    rOutput.resize(3, 3, false);
+    rOutput.clear();
 
     if (rThisVariable == SHELL_STRESS_TOP_SURFACE ||
         rThisVariable == SHELL_STRESS_BOTTOM_SURFACE ||
@@ -347,6 +348,7 @@ Matrix& ThicknessIntegratedIsotropicConstitutiveLaw::CalculateValue(
         const auto subprop_strain_size = mConstitutiveLaws[0]->GetStrainSize(); // 3
         const auto subprop_dimension = mConstitutiveLaws[0]->WorkingSpaceDimension(); // 2
         const Vector generalized_strain_vector = rValues.GetStrainVector(); // size 8
+        const SizeType shell_voigt_size = GetStrainSize(); // 8
         const auto it_prop_begin = r_material_properties.GetSubProperties().begin();
         Properties &r_subprop = *(it_prop_begin);
 
@@ -380,12 +382,19 @@ Matrix& ThicknessIntegratedIsotropicConstitutiveLaw::CalculateValue(
 
         mConstitutiveLaws[layer]->CalculateMaterialResponseCauchy(rValues);
 
-        rValue(0, 0) = r_stress_vector[0];
-        rValue(1, 1) = r_stress_vector[1];
-        rValue(0, 1) = r_stress_vector[2];
-        rValue(1, 0) = r_stress_vector[2];
+        rOutput(0, 0) = r_stress_vector[0];
+        rOutput(1, 1) = r_stress_vector[1];
+        rOutput(0, 1) = r_stress_vector[2];
+        rOutput(1, 0) = r_stress_vector[2];
 
-        return rValue;
+        // Restore information
+        r_stress_vector.resize(shell_voigt_size, false);
+        r_strain_vector.resize(shell_voigt_size, false);
+        r_constitutive_matrix.resize(shell_voigt_size, shell_voigt_size, false);
+        rValues.SetMaterialProperties(r_material_properties);
+
+        return rOutput;
+
     } else if (rThisVariable == SHELL_FORCE ||
                rThisVariable == SHELL_MOMENT ||
                rThisVariable == SHELL_SHEAR) {
@@ -394,23 +403,25 @@ Matrix& ThicknessIntegratedIsotropicConstitutiveLaw::CalculateValue(
         const Vector& r_generalized_stress_vector = rValues.GetStressVector();
 
         if (rThisVariable == SHELL_FORCE) {
-            rValue(0, 0) = r_generalized_stress_vector[0];
-            rValue(1, 1) = r_generalized_stress_vector[1];
-            rValue(0, 1) = r_generalized_stress_vector[2];
-            rValue(1, 0) = r_generalized_stress_vector[2];
+            rOutput(0, 0) = r_generalized_stress_vector[0];
+            rOutput(1, 1) = r_generalized_stress_vector[1];
+            rOutput(0, 1) = r_generalized_stress_vector[2];
+            rOutput(1, 0) = r_generalized_stress_vector[2];
         } else if (rThisVariable == SHELL_MOMENT) {
-            rValue(0, 0) = r_generalized_stress_vector[3];
-            rValue(1, 1) = r_generalized_stress_vector[4];
-            rValue(0, 1) = r_generalized_stress_vector[5];
-            rValue(1, 0) = r_generalized_stress_vector[5];
+            rOutput(0, 0) = r_generalized_stress_vector[3];
+            rOutput(1, 1) = r_generalized_stress_vector[4];
+            rOutput(0, 1) = r_generalized_stress_vector[5];
+            rOutput(1, 0) = r_generalized_stress_vector[5];
         } else if (rThisVariable == SHELL_SHEAR) {
-            rValue(0, 0) = r_generalized_stress_vector[6];
-            rValue(1, 1) = r_generalized_stress_vector[7];
+            rOutput(0, 0) = r_generalized_stress_vector[6];
+            rOutput(1, 1) = r_generalized_stress_vector[7];
         }
-        return rValue;
+        return rOutput;
     }
 
-    return TCalculateValue<Matrix>(rValues, rThisVariable, rValue);
+    return TCalculateValue<Matrix>(rValues, rThisVariable, rOutput);
+
+    KRATOS_CATCH("ThicknessIntegratedIsotropicConstitutiveLaw::CalculateValue")
 }
 
 /***********************************************************************************/
