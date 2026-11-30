@@ -20,6 +20,7 @@
 #include "includes/model_part.h"
 #include "includes/variables.h"
 
+#include <algorithm>
 #include <vector>
 
 namespace
@@ -46,6 +47,20 @@ std::vector<Vector> CalculateStressesWithoutPrestress(Element& rElement, const P
     return result;
 }
 
+std::vector<ConstitutiveLaw::Pointer> GetConstitutiveLaws(Element& rElement, const ProcessInfo& rProcessInfo)
+{
+    std::vector<ConstitutiveLaw::Pointer> result;
+    rElement.CalculateOnIntegrationPoints(CONSTITUTIVE_LAW, result, rProcessInfo);
+    return result;
+}
+
+bool HasUninitializedConstitutiveLaws(const std::vector<ConstitutiveLaw::Pointer>& rConstitutiveLaws)
+{
+    return std::ranges::any_of(rConstitutiveLaws, [](const auto& rpConstitutiveLaw) {
+        return rpConstitutiveLaw == nullptr;
+    });
+}
+
 } // namespace
 
 namespace Kratos
@@ -62,13 +77,16 @@ ApplyFinalStressesOfPreviousStageToInitialState::ApplyFinalStressesOfPreviousSta
 void ApplyFinalStressesOfPreviousStageToInitialState::ExecuteInitialize()
 {
     for (const auto& r_model_part : mrModelParts) {
+        const auto& r_process_info = r_model_part.get().GetProcessInfo();
         for (auto& r_element : r_model_part.get().Elements()) {
-            const auto stresses_on_integration_points =
-                CalculateStressesWithoutPrestress(r_element, r_model_part.get().GetProcessInfo());
-            std::vector<ConstitutiveLaw::Pointer> constitutive_laws;
-            r_element.CalculateOnIntegrationPoints(CONSTITUTIVE_LAW, constitutive_laws,
-                                                   r_model_part.get().GetProcessInfo());
+            const auto constitutive_laws = GetConstitutiveLaws(r_element, r_process_info);
+            // Constitutive laws are created when the elements are initialized, so null pointers mean
+            // there is no previous stage to carry stresses over from. Computing stresses would
+            // dereference them.
+            if (HasUninitializedConstitutiveLaws(constitutive_laws)) continue;
 
+            const auto stresses_on_integration_points =
+                CalculateStressesWithoutPrestress(r_element, r_process_info);
             CheckRetrievedElementData(constitutive_laws, stresses_on_integration_points, r_element.GetId());
             mStressesByElementId[r_element.GetId()] = stresses_on_integration_points;
         }
@@ -79,13 +97,14 @@ void ApplyFinalStressesOfPreviousStageToInitialState::ExecuteBeforeSolutionLoop(
 {
     for (const auto& r_model_part : mrModelParts) {
         block_for_each(r_model_part.get().Elements(), [&r_model_part, this](Element& rElement) {
-            std::vector<ConstitutiveLaw::Pointer> constitutive_laws;
-            rElement.CalculateOnIntegrationPoints(CONSTITUTIVE_LAW, constitutive_laws,
-                                                  r_model_part.get().GetProcessInfo());
-            const auto stresses_on_integration_points = mStressesByElementId.at(rElement.GetId());
+            const auto it = mStressesByElementId.find(rElement.GetId());
+            if (it == mStressesByElementId.end()) return;
+
+            const auto& r_stresses_on_integration_points = it->second;
+            const auto constitutive_laws = GetConstitutiveLaws(rElement, r_model_part.get().GetProcessInfo());
             for (auto i = std::size_t{0}; i < constitutive_laws.size(); ++i) {
                 auto p_initial_state = make_intrusive<InitialState>();
-                p_initial_state->SetInitialStressVector(stresses_on_integration_points[i]);
+                p_initial_state->SetInitialStressVector(r_stresses_on_integration_points[i]);
                 p_initial_state->SetInitialStrainVector(ZeroVector{constitutive_laws[i]->GetStrainSize()});
                 constitutive_laws[i]->SetInitialState(p_initial_state);
                 constitutive_laws[i]->InitializeMaterial(rElement.GetProperties(), rElement.GetGeometry(), {});

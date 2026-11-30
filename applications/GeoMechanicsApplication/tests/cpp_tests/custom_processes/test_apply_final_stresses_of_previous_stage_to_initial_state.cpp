@@ -175,6 +175,27 @@ KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_Subtra
     }
 }
 
+KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_SkipsElementsWithUninitializedConstitutiveLaws,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    Model model;
+    auto& model_part = CreateModelPartWithAStubElement(model);
+    auto& r_element  = model_part.Elements()[1];
+    // Constitutive laws are only created when the element is initialized, which happens after ExecuteInitialize
+    r_element.SetValuesOnIntegrationPoints(
+        CONSTITUTIVE_LAW, std::vector<ConstitutiveLaw::Pointer>(3, nullptr), ProcessInfo{});
+
+    const auto parameters = Parameters{R"({"model_part_name" : "MainModelPart"})"};
+    ApplyFinalStressesOfPreviousStageToInitialState process(model, parameters);
+    process.ExecuteInitialize();
+    r_element.Initialize(model_part.GetProcessInfo());
+    process.ExecuteBeforeSolutionLoop();
+
+    for (const auto& p_constitutive_law : GetConstitutiveLaws(r_element, model_part.GetProcessInfo())) {
+        KRATOS_EXPECT_FALSE(p_constitutive_law->HasInitialState())
+    }
+}
+
 KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_ThrowsInExecuteInitialize_WhenConstitutiveLawsCannotBeRetrieved,
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
