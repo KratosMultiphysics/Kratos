@@ -323,8 +323,10 @@ Matrix& ThicknessIntegratedIsotropicConstitutiveLaw::CalculateValue(
     Matrix& rOutput
     )
 {
-    KRATOS_TRY 
-    rOutput.resize(3, 3, false);
+    KRATOS_TRY
+
+    if (rOutput.size1() != 3 || rOutput.size2() != 3)
+        rOutput.resize(3, 3, false);
     rOutput.clear();
 
     if (rThisVariable == SHELL_STRESS_TOP_SURFACE ||
