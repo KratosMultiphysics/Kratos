@@ -318,12 +318,99 @@ Vector& ThicknessIntegratedIsotropicConstitutiveLaw::CalculateValue(
 /***********************************************************************************/
 
 Matrix& ThicknessIntegratedIsotropicConstitutiveLaw::CalculateValue(
-    ConstitutiveLaw::Parameters& rParameterValues,
+    ConstitutiveLaw::Parameters& rValues,
     const Variable<Matrix>& rThisVariable,
     Matrix& rValue
     )
 {
-    return TCalculateValue<Matrix>(rParameterValues, rThisVariable, rValue);
+    rValue.resize(3, 3, false);
+    rValue.clear();
+
+    if (rThisVariable == SHELL_STRESS_TOP_SURFACE ||
+        rThisVariable == SHELL_STRESS_BOTTOM_SURFACE ||
+        rThisVariable == SHELL_STRESS_MIDDLE_SURFACE) {
+
+        const auto& r_material_properties = rValues.GetMaterialProperties();
+        Flags& r_flags = rValues.GetOptions();
+
+        // Previous flags saved
+        const bool flag_compute_constitutive_tensor = r_flags.Is(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR);
+        const bool flag_compute_stress = r_flags.Is(ConstitutiveLaw::COMPUTE_STRESS);
+
+        r_flags.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, false);
+        r_flags.Set(ConstitutiveLaw::COMPUTE_STRESS, true);
+
+        std::vector<double> coordinates;
+        std::vector<double> weights;
+        CalculateCoordinatesAndWeights(coordinates, weights, mThicknessIntegrationPoints, r_material_properties);
+
+        const auto subprop_strain_size = mConstitutiveLaws[0]->GetStrainSize(); // 3
+        const auto subprop_dimension = mConstitutiveLaws[0]->WorkingSpaceDimension(); // 2
+        const Vector generalized_strain_vector = rValues.GetStrainVector(); // size 8
+        const auto it_prop_begin = r_material_properties.GetSubProperties().begin();
+        Properties &r_subprop = *(it_prop_begin);
+
+        Vector& r_stress_vector = rValues.GetStressVector(); // size 3
+        Vector& r_strain_vector = rValues.GetStrainVector(); // size 3
+        Matrix& r_constitutive_matrix = rValues.GetConstitutiveMatrix(); // size 3x3
+        r_strain_vector.resize(subprop_strain_size, false);
+        r_stress_vector.resize(subprop_strain_size, false);
+        r_constitutive_matrix.resize(subprop_strain_size, subprop_strain_size, false);
+        r_strain_vector.clear();
+        r_stress_vector.clear();
+        r_constitutive_matrix.clear();
+        Matrix F(subprop_dimension, subprop_dimension); // 2x2
+
+        rValues.SetMaterialProperties(r_subprop);
+
+        IndexType layer = 0; // Top case
+        if (rThisVariable == SHELL_STRESS_BOTTOM_SURFACE) {
+            layer = mThicknessIntegrationPoints - 1;
+        } else if (rThisVariable == SHELL_STRESS_MIDDLE_SURFACE) {
+            layer = (mThicknessIntegrationPoints - 1) / 2; // Assuming odd number of IPs, so that we have a middle one
+        }
+
+        noalias(r_strain_vector) = project(generalized_strain_vector, range(0, 3)) + coordinates[layer] * project(generalized_strain_vector, range(3, 6));
+
+        // In case the 2D Cls work in finite strain
+        noalias(F) = AdvancedConstitutiveLawUtilities<3>::ComputeEquivalentSmallDeformationDeformationGradient(r_strain_vector);
+        double detF = MathUtils<double>::Det2(F);
+        rValues.SetDeterminantF(detF);
+        rValues.SetDeformationGradientF(F);
+
+        mConstitutiveLaws[layer]->CalculateMaterialResponseCauchy(rValues);
+
+        rValue(0, 0) = r_stress_vector[0];
+        rValue(1, 1) = r_stress_vector[1];
+        rValue(0, 1) = r_stress_vector[2];
+        rValue(1, 0) = r_stress_vector[2];
+
+        return rValue;
+    } else if (rThisVariable == SHELL_FORCE ||
+               rThisVariable == SHELL_MOMENT ||
+               rThisVariable == SHELL_SHEAR) {
+        // Here we fill the gen. stress vector
+        this->CalculateMaterialResponseCauchy(rValues);
+        const Vector& r_generalized_stress_vector = rValues.GetStressVector();
+
+        if (rThisVariable == SHELL_FORCE) {
+            rValue(0, 0) = r_generalized_stress_vector[0];
+            rValue(1, 1) = r_generalized_stress_vector[1];
+            rValue(0, 1) = r_generalized_stress_vector[2];
+            rValue(1, 0) = r_generalized_stress_vector[2];
+        } else if (rThisVariable == SHELL_MOMENT) {
+            rValue(0, 0) = r_generalized_stress_vector[3];
+            rValue(1, 1) = r_generalized_stress_vector[4];
+            rValue(0, 1) = r_generalized_stress_vector[5];
+            rValue(1, 0) = r_generalized_stress_vector[5];
+        } else if (rThisVariable == SHELL_SHEAR) {
+            rValue(0, 0) = r_generalized_stress_vector[6];
+            rValue(1, 1) = r_generalized_stress_vector[7];
+        }
+        return rValue;
+    }
+
+    return TCalculateValue<Matrix>(rValues, rThisVariable, rValue);
 }
 
 /***********************************************************************************/
