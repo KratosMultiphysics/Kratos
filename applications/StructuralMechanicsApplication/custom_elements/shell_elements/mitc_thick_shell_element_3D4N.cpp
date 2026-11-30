@@ -559,7 +559,7 @@ void MITCThickShellElement3D4N<TKinematics>::InitializeSolutionStep(
 
         // Instantiate all strain-displacement matrices.
         Matrix B = CreateFilled<Matrix>(8, 24, 0.0);
-        Vector Bdrilling = CreateFilled<Vector>(24, 0.0);
+        Vector Bdrilling = ZeroVector(24);
 
         // // Instantiate all section tangent matrices.
         Matrix D = CreateFilled<Matrix>(8, 8, 0.0);
@@ -669,7 +669,7 @@ void MITCThickShellElement3D4N<TKinematics>::FinalizeSolutionStep(
 
         // Instantiate all strain-displacement matrices.
         Matrix B = CreateFilled<Matrix>(8, 24, 0.0);
-        Vector Bdrilling = CreateFilled<Vector>(24, 0.0);
+        Vector Bdrilling = ZeroVector(24);
 
         // // Instantiate all section tangent matrices.
         Matrix D = CreateFilled<Matrix>(8, 8, 0.0);
@@ -987,7 +987,7 @@ void MITCThickShellElement3D4N<TKinematics>::CalculateAll(
     // Instantiate all strain-displacement matrices.
 
     Matrix B = CreateFilled<Matrix>(8, 24, 0.0);
-    Vector Bdrilling = CreateFilled<Vector>(24, 0.0);
+    Vector Bdrilling = ZeroVector(24);
 
     // Instantiate all section tangent matrices.
     Matrix D = CreateFilled<Matrix>(8, 8, 0.0);

@@ -98,7 +98,7 @@ KRATOS_TEST_CASE_IN_SUITE(DataTypeTraitsVectorDouble, KratosCoreFastSuite)
     static_assert(type_trait::IsDynamic);
     static_assert(type_trait::IsDimensionDynamic<0>());
 
-    Vector test = CreateFilled<Vector>(7, 1);
+    Vector test = ScalarVector(7, 1);
 
     KRATOS_EXPECT_EQ(type_trait::Size(test), 7);
     KRATOS_EXPECT_EQ(type_trait::Shape(test).size(), type_trait::Dimension);
@@ -108,13 +108,13 @@ KRATOS_TEST_CASE_IN_SUITE(DataTypeTraitsVectorDouble, KratosCoreFastSuite)
     KRATOS_EXPECT_EQ(test.size(), 9);
     KRATOS_EXPECT_EQ(type_trait::GetContiguousData(test), &test[0]);
 
-    test = CreateFilled<Vector>(9, 2);
+    test = ScalarVector(9, 2);
 
-    Vector dummy = CreateFilled<Vector>(9, -1);
+    Vector dummy = ScalarVector(9, -1);
     type_trait::CopyToContiguousData(dummy.data().begin(), test);
     KRATOS_EXPECT_VECTOR_EQ(dummy, test);
 
-    dummy = CreateFilled<Vector>(9, -2);
+    dummy = ScalarVector(9, -2);
     type_trait::CopyFromContiguousData(dummy, test.data().begin());
     KRATOS_EXPECT_VECTOR_EQ(dummy, test);
 
@@ -306,7 +306,7 @@ KRATOS_TEST_CASE_IN_SUITE(DataTypeTraitsVectorNested, KratosCoreFastSuite)
         result[i] = DenseVector<Vector>(3);
         for (unsigned int j = 0; j < 3; ++j) {
             test[i][j] = Vector(4);
-            result[i][j] = CreateFilled<Vector>(4, -1);
+            result[i][j] = ScalarVector(4, -1);
             for (unsigned int k = 0; k < 4; ++k) {
                 test[i][j][k] = (i+1)*(j+1)*(k+1);
                 ref_values[i * 12 + j * 4 + k] = test[i][j][k];

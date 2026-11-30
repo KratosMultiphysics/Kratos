@@ -24,7 +24,7 @@ KRATOS_TEST_CASE_IN_SUITE(DebugHelpersKRATOS_WATCH_VECTOR_WITH_PRECISION, Kratos
 {
     // This test is added merely to check debug_helpers.h is compilable since this header is not supposed to be
     // included in any of the production codes.
-    Vector temp = CreateFilled<Vector>(1, 10.0);
+    Vector temp = ScalarVector(1, 10.0);
     KRATOS_WATCH_VECTOR_WITH_PRECISION(temp, 12);
 }
 

@@ -247,7 +247,7 @@ void MPMGridSurfaceLoadCondition3D::CalculateAll(
     }
 
     // Auxiliary terms
-    Vector pressure_on_nodes = CreateFilled<Vector>(number_of_nodes, pressure_on_condition); //note that here we initialize from the value applied to the condition
+    Vector pressure_on_nodes = ScalarVector(number_of_nodes, pressure_on_condition); //note that here we initialize from the value applied to the condition
 
     for (unsigned int i = 0; i < pressure_on_nodes.size(); i++)
     {

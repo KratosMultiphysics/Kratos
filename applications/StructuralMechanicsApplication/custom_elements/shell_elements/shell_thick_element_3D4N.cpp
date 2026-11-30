@@ -457,7 +457,7 @@ void ShellThickElement3D4N<TKinematics>::CalculateOnIntegrationPoints(const Vari
 
         // Instantiate all strain-displacement matrices.
         Matrix B = CreateFilled<Matrix>(8, 24, 0.0);
-        Vector Bdrilling = CreateFilled<Vector>(24, 0.0);
+        Vector Bdrilling = ZeroVector(24);
 
         // Instantiate all section tangent matrices.
         Matrix D = CreateFilled<Matrix>(8, 8, 0.0);
@@ -561,7 +561,7 @@ void ShellThickElement3D4N<TKinematics>::CalculateOnIntegrationPoints(const Vari
 
         // Instantiate all strain-displacement matrices.
         Matrix B = CreateFilled<Matrix>(8, 24, 0.0);
-        Vector Bdrilling = CreateFilled<Vector>(24, 0.0);
+        Vector Bdrilling = ZeroVector(24);
 
         // Instantiate all section tangent matrices.
         Matrix D = CreateFilled<Matrix>(8, 8, 0.0);
@@ -770,7 +770,7 @@ void ShellThickElement3D4N<TKinematics>::CalculateLaminaStrains(ShellCrossSectio
     double kap_xy = generalizedStrains[5];	//this is still engineering
 
     // Get ply thicknesses
-    Vector ply_thicknesses = CreateFilled<Vector>(section->NumberOfPlies(), 0.0);
+    Vector ply_thicknesses = ZeroVector(section->NumberOfPlies());
     section->GetPlyThicknesses(GetProperties(), ply_thicknesses);
 
     // Resize output vector. 2 Surfaces for each ply
@@ -863,7 +863,7 @@ double ShellThickElement3D4N<TKinematics>::CalculateTsaiWuPlaneStress(const std:
     bool disable_in_plane_interaction = false;
 
     // First, F_i
-    Vector F_i = CreateFilled<Vector>(3, 0.0);
+    Vector F_i = ZeroVector(3);
     F_i[0] = 1.0 / rLamina_Strengths(0, 0) - 1.0 / rLamina_Strengths(0, 1);
     F_i[1] = 1.0 / rLamina_Strengths(0, 2) - 1.0 / rLamina_Strengths(1, 0);
     F_i[2] = 0.0;
@@ -1212,7 +1212,7 @@ void ShellThickElement3D4N<TKinematics>::CalculateAll(MatrixType& rLeftHandSideM
     // Instantiate all strain-displacement matrices.
 
     Matrix B = CreateFilled<Matrix>(8, 24, 0.0);
-    Vector Bdrilling = CreateFilled<Vector>(24, 0.0);
+    Vector Bdrilling = ZeroVector(24);
 
     // Instantiate all section tangent matrices.
 
@@ -1437,7 +1437,7 @@ bool ShellThickElement3D4N<TKinematics>::TryCalculateOnIntegrationPoints_General
     // Instantiate all strain-displacement matrices.
 
     Matrix B = CreateFilled<Matrix>(8, 24, 0.0);
-    Vector Bdrilling = CreateFilled<Vector>(24, 0.0);
+    Vector Bdrilling = ZeroVector(24);
 
     // Instantiate all section tangent matrices.
 

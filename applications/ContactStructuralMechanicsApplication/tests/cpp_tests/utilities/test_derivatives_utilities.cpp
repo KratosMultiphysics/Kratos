@@ -121,8 +121,8 @@ static inline void TestDerivatives(
     // We call the exact integration utility
     IntegrationUtility integration_utility = IntegrationUtility (2);
 
-    Vector error_vector_slave = CreateFilled<Vector>(NumberIterations, 0.0);
-    Vector error_vector_master = CreateFilled<Vector>(NumberIterations, 0.0);
+    Vector error_vector_slave = ZeroVector(NumberIterations);
+    Vector error_vector_master = ZeroVector(NumberIterations);
     for (IndexType iter = 0; iter < NumberIterations; ++iter) {
         rModelPart.GetProcessInfo()[STEP] = iter + 1;
         for (IndexType i_per = 0; i_per < rNodesPerturbation.size(); ++i_per) {

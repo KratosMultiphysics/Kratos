@@ -447,7 +447,7 @@ void UPwInterfaceElement::Calculate(const Variable<Vector>& rVariable, Vector& r
                          local_b_matrices, tractions, integration_coefficients));
         // Todo: Extend with permeability flow and other p parts
     } else if (rVariable == EXTERNAL_FORCES_VECTOR) {
-        GeoElementUtilities::AssignUBlockVector(rOutput, CreateFilled<Vector>(NumberOfUDofs(), 0.0));
+        GeoElementUtilities::AssignUBlockVector(rOutput, ZeroVector(NumberOfUDofs()));
         // Todo: Extend with p parts
     }
 }

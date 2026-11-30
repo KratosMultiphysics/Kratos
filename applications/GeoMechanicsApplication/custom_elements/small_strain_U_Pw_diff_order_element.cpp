@@ -624,7 +624,7 @@ void SmallStrainUPwDiffOrderElement::Calculate(const Variable<Vector>& rVariable
     KRATOS_ERROR_IF_NOT(rVariable == INTERNAL_FORCES_VECTOR || rVariable == EXTERNAL_FORCES_VECTOR)
         << "Variable " << rVariable.Name() << " is unknown for element with Id " << this->GetId() << ".";
 
-    rOutput = CreateFilled<Vector>(this->GetNumberOfDOF(), 0.0);
+    rOutput = ZeroVector(this->GetNumberOfDOF());
 
     const PropertiesType&                           r_prop = this->GetProperties();
     const GeometryType&                             r_geom = GetGeometry();
@@ -693,7 +693,7 @@ Vector SmallStrainUPwDiffOrderElement::CalculateInternalForces(ElementVariables&
                                                                const std::vector<double>& rRelativePermeabilityValues,
                                                                const std::vector<double>& rBishopCoefficients) const
 {
-    Vector result = CreateFilled<Vector>(this->GetNumberOfDOF(), 0.0);
+    Vector result = ZeroVector(this->GetNumberOfDOF());
     for (unsigned int integration_point = 0; integration_point < rIntegrationCoefficients.size(); ++integration_point) {
         rVariables.B                      = rBMatrices[integration_point];
         rVariables.IntegrationCoefficient = rIntegrationCoefficients[integration_point];
