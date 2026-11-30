@@ -180,6 +180,7 @@ public:
     void Clear() override
     {
         mpLinearSolver->Clear();
+        mKernel.Clear();
     }
 
     /**

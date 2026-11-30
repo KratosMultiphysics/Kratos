@@ -218,7 +218,7 @@ public:
     bool PerformSolutionStep(LinearSystemType& rLinearSystem) override
     {
         const bool success = mpLinearSolver->PerformSolutionStep(rLinearSystem);
-        if (success && mKernel.HasRigidBodyModes()) {
+        if (success && mKernel.HasUnconstrainedModes()) {
             mKernel.FilterRigidBodyContent(*rLinearSystem.pGetVector(DenseVectorTag::Dx));
         }
         return success;
@@ -230,10 +230,11 @@ public:
         mpLinearSolver->FinalizeSolutionStep(rLinearSystem);
     }
 
-    /// Delegates the cleanup to the wrapped solver
+    /// Delegates the cleanup to the wrapped solver and discards the cached pinning data
     void Clear() override
     {
         mpLinearSolver->Clear();
+        mKernel.Clear();
     }
 
     Parameters GetDefaultParameters() const override

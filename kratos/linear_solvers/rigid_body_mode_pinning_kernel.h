@@ -15,7 +15,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdint>
 #include <limits>
 #include <numeric>
 #include <sstream>
@@ -305,6 +304,42 @@ public:
             }
             rX[i] -= s;
         });
+    }
+
+    /**
+     * @brief Discards all system-dependent cached data, keeping the configuration.
+     * @details Must be called before reusing the kernel with a different system so that
+     *          stale modes, component maps and fixed-DOF flags are not applied to it.
+     */
+    void Clear()
+    {
+        mNumRigidBodyModes = 0;
+        mRigidBodyModes.resize(0, 0, false);
+        mDofNodeId.resize(0, false);
+        mIsDofFixed.resize(0, false);
+        mIsStructuralDof.resize(0, false);
+        mFixedModeRows.clear();
+
+        mHasElementComponents = false;
+        mElementNumComponents = 0;
+        mElementDofComponent.resize(0, false);
+        mElementNodeToComponent.clear();
+
+        mCandidateSubspacesReady = false;
+        mComponentQ.clear();
+        mWhitenedModes.resize(0, 0);
+
+        mNumComponents = 0;
+        mDofComponent.resize(0, false);
+        mUnconstrainedModes.resize(0, 0);
+        mPinned.resize(0, false);
+        mNumPinned = 0;
+
+        mLastModeResidual = 0.0;
+        mNumCandidates = 0;
+        mNumLocalAccepted = 0;
+        mNumTested = 0;
+        mNumRejectedModes = 0;
     }
 
     ///@}
@@ -815,7 +850,14 @@ private:
         // -------------------------------------------------------------------------
         std::vector<std::vector<std::size_t>> comp_rows(C);
         std::vector<std::vector<double>> comp_w_flat(C);
-        std::vector<std::uint64_t> coupled_pairs;
+
+        // Connectivity of bodies sharing W-rows is tracked with a union-find. Only the
+        // connected components matter downstream, so a star per row is equivalent to
+        // emitting every pair (and avoids quadratic work on rows touching many bodies).
+        DenseVector<std::size_t> shared_row_parent(C);
+        std::iota(shared_row_parent.begin(), shared_row_parent.end(), std::size_t(0));
+        DenseVector<char> has_coupled_neighbor(C);
+        std::fill(has_coupled_neighbor.begin(), has_coupled_neighbor.end(), 0);
 
         std::vector<std::size_t> touched_comps;
         std::vector<std::size_t> nonzero_comps;
@@ -870,24 +912,17 @@ private:
                 }
             }
 
-            // Two bodies can couple in ||sum_c W_c beta_c|| iff they share at least one row i
-            for (std::size_t a = 0; a < nonzero_comps.size(); ++a) {
-                for (std::size_t b = a + 1; b < nonzero_comps.size(); ++b) {
-                    const std::size_t u = std::min(nonzero_comps[a], nonzero_comps[b]);
-                    const std::size_t v = std::max(nonzero_comps[a], nonzero_comps[b]);
-                    coupled_pairs.push_back((static_cast<std::uint64_t>(u) << 32) | static_cast<std::uint32_t>(v));
+            // Two bodies can couple in ||sum_c W_c beta_c|| iff they share at least one row i.
+            // A star around the first component gives the same connectivity as all pairs.
+            if (nonzero_comps.size() > 1) {
+                const std::size_t hub = nonzero_comps[0];
+                has_coupled_neighbor[hub] = 1;
+                for (std::size_t a = 1; a < nonzero_comps.size(); ++a) {
+                    const std::size_t cj = nonzero_comps[a];
+                    has_coupled_neighbor[cj] = 1;
+                    Unite(shared_row_parent, hub, cj);
                 }
             }
-        }
-
-        std::sort(coupled_pairs.begin(), coupled_pairs.end());
-        coupled_pairs.erase(std::unique(coupled_pairs.begin(), coupled_pairs.end()), coupled_pairs.end());
-
-        DenseVector<char> has_coupled_neighbor(C);
-        std::fill(has_coupled_neighbor.begin(), has_coupled_neighbor.end(), 0);
-        for (const std::uint64_t key : coupled_pairs) {
-            has_coupled_neighbor[static_cast<std::size_t>(key >> 32)] = 1;
-            has_coupled_neighbor[static_cast<std::size_t>(key & 0xFFFFFFFFu)] = 1;
         }
 
         // -------------------------------------------------------------------------
@@ -971,20 +1006,10 @@ private:
         // Stage 3: Group non-empty remainder bodies into connected contact clusters
         //          and run minimized SVDs only where >= 2 bodies still interact
         // -------------------------------------------------------------------------
-        DenseVector<std::size_t> cluster_parent(C);
-        std::iota(cluster_parent.begin(), cluster_parent.end(), std::size_t(0));
-        for (const std::uint64_t key : coupled_pairs) {
-            const std::size_t u = static_cast<std::size_t>(key >> 32);
-            const std::size_t v = static_cast<std::size_t>(key & 0xFFFFFFFFu);
-            if (rem_q[u].cols() > 0 && rem_q[v].cols() > 0) {
-                Unite(cluster_parent, u, v);
-            }
-        }
-
         std::unordered_map<std::size_t, std::vector<std::size_t>> clusters;
         for (std::size_t c = 0; c < C; ++c) {
             if (rem_q[c].cols() > 0) {
-                clusters[Find(cluster_parent, c)].push_back(c);
+                clusters[Find(shared_row_parent, c)].push_back(c);
             }
         }
 
@@ -1035,17 +1060,41 @@ private:
                 global_to_cluster_row[cluster_rows[static_cast<std::size_t>(idx)]] = idx;
             }
 
-            Eigen::MatrixXd w_cl = Eigen::MatrixXd::Zero(m_cl, p_cl);
-            Eigen::Index col_offset = 0;
+            // Bound the SVD workspace before allocating: the cap is derived from the row count.
+            const Eigen::Index cap = static_cast<Eigen::Index>(EffectiveColumnCap(static_cast<std::size_t>(std::max<Eigen::Index>(m_cl, 1))));
+            const Eigen::Index p_use = std::min(p_cl, cap);
+
+            struct RemainderColumn {
+                double sv;
+                std::size_t body;
+                Eigen::Index col;
+            };
+            std::vector<RemainderColumn> rem_cols;
+            rem_cols.reserve(static_cast<std::size_t>(p_cl));
             for (const std::size_t c : bodies) {
-                const Eigen::Index kc_rem = rem_q[c].cols();
-                const auto& rows_c = comp_rows[c];
-                const auto& w_c_rem = rem_w[c];
-                for (std::size_t r_idx = 0; r_idx < rows_c.size(); ++r_idx) {
-                    const Eigen::Index dst = global_to_cluster_row[rows_c[r_idx]];
-                    w_cl.block(dst, col_offset, 1, kc_rem) = w_c_rem.row(static_cast<Eigen::Index>(r_idx));
+                for (Eigen::Index a = 0; a < rem_q[c].cols(); ++a) {
+                    rem_cols.push_back(RemainderColumn{rem_sv[c](a), c, a});
                 }
-                col_offset += kc_rem;
+            }
+
+            if (p_cl > p_use) {
+                // Keep the most nearly-null local candidates and reject the rest explicitly.
+                // This replaces the unbounded p_cl x p_cl Gram eigensolve of the old path.
+                std::partial_sort(rem_cols.begin(), rem_cols.begin() + p_use, rem_cols.end(),
+                    [](const RemainderColumn& x, const RemainderColumn& y) { return x.sv < y.sv; });
+                rem_cols.resize(static_cast<std::size_t>(p_use));
+                mNumRejectedModes += static_cast<std::size_t>(p_cl - p_use);
+            }
+
+            // w_eval = W * selected columns, with at most cap columns (<= 256 MB).
+            Eigen::MatrixXd w_eval = Eigen::MatrixXd::Zero(m_cl, p_use);
+            for (Eigen::Index j = 0; j < p_use; ++j) {
+                const RemainderColumn& r = rem_cols[static_cast<std::size_t>(j)];
+                const auto& rows_c = comp_rows[r.body];
+                const auto& w_c_rem = rem_w[r.body];
+                for (std::size_t i = 0; i < rows_c.size(); ++i) {
+                    w_eval(global_to_cluster_row[rows_c[i]], j) = w_c_rem(static_cast<Eigen::Index>(i), r.col);
+                }
             }
 
             // Clean up lookup table for next cluster in O(m_cl)
@@ -1053,23 +1102,6 @@ private:
                 global_to_cluster_row[row_id] = Eigen::Index(-1);
             }
 
-            const Eigen::Index cap = static_cast<Eigen::Index>(EffectiveColumnCap(static_cast<std::size_t>(std::max<Eigen::Index>(m_cl, 1))));
-            Eigen::MatrixXd basis_map; // maps reduced cols -> p_cl cluster cols
-            Eigen::MatrixXd w_eval;
-
-            if (p_cl <= cap) {
-                w_eval = std::move(w_cl);
-            } else {
-                // Pre-reduce giant coupled clusters via p_cl x p_cl Gram eigensolve, then certify with BDCSVD
-                Eigen::MatrixXd gram_w = w_cl.transpose() * w_cl;
-                gram_w = 0.5 * (gram_w + gram_w.transpose());
-                Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(gram_w);
-                basis_map = es.eigenvectors().leftCols(cap);
-                mNumRejectedModes += static_cast<std::size_t>(p_cl - cap);
-                w_eval.noalias() = w_cl * basis_map;
-            }
-
-            const Eigen::Index eval_cols = w_eval.cols();
             Eigen::BDCSVD<Eigen::MatrixXd, Eigen::ComputeFullV> svd_cl(w_eval);
             const auto& sv = svd_cl.singularValues();
 
@@ -1077,26 +1109,20 @@ private:
             for (Eigen::Index a = 0; a < sv.size(); ++a) {
                 if (sv(a) > threshold) ++rank_cl;
             }
-            const Eigen::Index r_cl = eval_cols - rank_cl;
+            const Eigen::Index r_cl = p_use - rank_cl;
             mNumRejectedModes += static_cast<std::size_t>(rank_cl);
 
             if (r_cl > 0) {
                 if (rank_cl < sv.size()) {
                     worst_accepted_sv = std::max(worst_accepted_sv, sv(rank_cl));
                 }
-                Eigen::MatrixXd v_acc = svd_cl.matrixV().rightCols(r_cl);
-                if (basis_map.size() > 0) {
-                    v_acc = basis_map * v_acc;
-                }
-
+                const Eigen::MatrixXd v_acc = svd_cl.matrixV().rightCols(r_cl);
                 for (Eigen::Index a = 0; a < r_cl; ++a) {
                     Eigen::VectorXd col = Eigen::VectorXd::Zero(total_dim);
-                    Eigen::Index off = 0;
-                    for (const std::size_t c : bodies) {
-                        const Eigen::Index kc_rem = rem_q[c].cols();
-                        const Eigen::Index base_c = static_cast<Eigen::Index>(c) * M;
-                        col.segment(base_c, M).noalias() = rem_q[c] * v_acc.col(a).segment(off, kc_rem);
-                        off += kc_rem;
+                    for (Eigen::Index j = 0; j < p_use; ++j) {
+                        const RemainderColumn& r = rem_cols[static_cast<std::size_t>(j)];
+                        col.segment(static_cast<Eigen::Index>(r.body) * M, M).noalias()
+                            += v_acc(j, a) * rem_q[r.body].col(r.col);
                     }
                     accepted_cols.push_back(std::move(col));
                 }

@@ -134,7 +134,8 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
         # dof set and equation ids (the dof set is needed as additional data of the linear system)
         dof_set = KratosMultiphysics.DofsArrayType()
         KratosMultiphysics.BlockBuildDofArrayUtility.SetUpDofArray(mp, dof_set)
-        KratosMultiphysics.DofArrayUtilities.SetDofEquationIds(dof_set)
+        for i_eq, r_dof in enumerate(dof_set):
+            r_dof.EquationId = i_eq
 
         scheme = KratosMultiphysics.ResidualBasedIncrementalUpdateStaticScheme()
 
@@ -229,7 +230,8 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
         # dof set and equation ids (the dof set is needed as additional data of the linear system)
         dof_set = KratosMultiphysics.DofsArrayType()
         KratosMultiphysics.BlockBuildDofArrayUtility.SetUpDofArray(mp, dof_set)
-        KratosMultiphysics.DofArrayUtilities.SetDofEquationIds(dof_set)
+        for i_eq, r_dof in enumerate(dof_set):
+            r_dof.EquationId = i_eq
 
         scheme = KratosMultiphysics.ResidualBasedIncrementalUpdateStaticScheme()
 
@@ -318,7 +320,8 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
 
         dof_set = KratosMultiphysics.DofsArrayType()
         KratosMultiphysics.BlockBuildDofArrayUtility.SetUpDofArray(mp, dof_set)
-        KratosMultiphysics.DofArrayUtilities.SetDofEquationIds(dof_set)
+        for i_eq, r_dof in enumerate(dof_set):
+            r_dof.EquationId = i_eq
 
         scheme = KratosMultiphysics.ResidualBasedIncrementalUpdateStaticScheme()
         A_csr, b_csr, n_dofs = self._build_system(mp, process_info, scheme, dof_set)
