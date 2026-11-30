@@ -196,6 +196,58 @@ KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_SkipsE
     }
 }
 
+KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_UsesStressesStoredAtEndOfPreviousStage,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    Model model;
+    auto& model_part = CreateModelPartWithAStubElement(model);
+    auto& r_element  = model_part.Elements()[1];
+    r_element.GetProperties().SetValue(TRUSS_PRESTRESS_PK2, 0.5);
+    SetStressesOnIntegrationPoints(r_element, UblasUtilities::CreateVector({1.0, 2.0, 3.0, 4.0}));
+
+    const auto parameters = Parameters{R"({"model_part_name" : "MainModelPart"})"};
+    ApplyFinalStressesOfPreviousStageToInitialState previous_stage_process(model, parameters);
+    previous_stage_process.ExecuteFinalize();
+
+    // Reading the material properties of the next stage changes the stresses reported by the element
+    r_element.GetProperties().SetValue(TRUSS_PRESTRESS_PK2, 2.0);
+    SetStressesOnIntegrationPoints(r_element, UblasUtilities::CreateVector({10.0, 20.0, 30.0, 40.0}));
+
+    ApplyFinalStressesOfPreviousStageToInitialState process(model, parameters);
+    process.ExecuteInitialize();
+    r_element.Initialize(model_part.GetProcessInfo());
+    process.ExecuteBeforeSolutionLoop();
+
+    const auto constitutive_laws = GetConstitutiveLaws(r_element, model_part.GetProcessInfo());
+    KRATOS_EXPECT_EQ(constitutive_laws.size(), 3);
+    const auto expected_initial_stress = UblasUtilities::CreateVector({0.5, 2.0, 3.0, 4.0});
+    for (const auto& p_constitutive_law : constitutive_laws) {
+        KRATOS_EXPECT_VECTOR_NEAR(p_constitutive_law->GetInitialState().GetInitialStressVector(),
+                                  expected_initial_stress, 1e-12)
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_ErasesStoredStressesAfterApplyingThem,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    Model model;
+    auto& model_part = CreateModelPartWithAStubElement(model);
+    auto& r_element  = model_part.Elements()[1];
+    SetStressesOnIntegrationPoints(r_element, UblasUtilities::CreateVector({1.0, 2.0, 3.0, 4.0}));
+
+    const auto parameters = Parameters{R"({"model_part_name" : "MainModelPart"})"};
+    ApplyFinalStressesOfPreviousStageToInitialState previous_stage_process(model, parameters);
+    previous_stage_process.ExecuteFinalize();
+    KRATOS_EXPECT_TRUE(r_element.Has(GEO_STAGE_FINAL_STRESSES))
+
+    ApplyFinalStressesOfPreviousStageToInitialState process(model, parameters);
+    process.ExecuteInitialize();
+    r_element.Initialize(model_part.GetProcessInfo());
+    process.ExecuteBeforeSolutionLoop();
+
+    KRATOS_EXPECT_FALSE(r_element.Has(GEO_STAGE_FINAL_STRESSES))
+}
+
 KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_ThrowsInExecuteInitialize_WhenConstitutiveLawsCannotBeRetrieved,
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {

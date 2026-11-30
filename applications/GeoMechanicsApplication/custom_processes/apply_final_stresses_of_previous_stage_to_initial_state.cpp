@@ -61,6 +61,25 @@ bool HasUninitializedConstitutiveLaws(const std::vector<ConstitutiveLaw::Pointer
     });
 }
 
+Matrix ToMatrix(const std::vector<Vector>& rVectors)
+{
+    Matrix result(rVectors.size(), rVectors.empty() ? 0 : rVectors.front().size());
+    for (auto i = std::size_t{0}; i < rVectors.size(); ++i) {
+        row(result, i) = rVectors[i];
+    }
+    return result;
+}
+
+std::vector<Vector> ToVectors(const Matrix& rMatrix)
+{
+    std::vector<Vector> result;
+    result.reserve(rMatrix.size1());
+    for (auto i = std::size_t{0}; i < rMatrix.size1(); ++i) {
+        result.emplace_back(row(rMatrix, i));
+    }
+    return result;
+}
+
 } // namespace
 
 namespace Kratos
@@ -80,13 +99,21 @@ void ApplyFinalStressesOfPreviousStageToInitialState::ExecuteInitialize()
         const auto& r_process_info = r_model_part.get().GetProcessInfo();
         for (auto& r_element : r_model_part.get().Elements()) {
             const auto constitutive_laws = GetConstitutiveLaws(r_element, r_process_info);
-            // Constitutive laws are created when the elements are initialized, so null pointers mean
-            // there is no previous stage to carry stresses over from. Computing stresses would
-            // dereference them.
-            if (HasUninitializedConstitutiveLaws(constitutive_laws)) continue;
 
-            const auto stresses_on_integration_points =
-                CalculateStressesWithoutPrestress(r_element, r_process_info);
+            std::vector<Vector> stresses_on_integration_points;
+            if (r_element.Has(GEO_STAGE_FINAL_STRESSES)) {
+                // Stored by this process at the end of the previous stage, i.e. computed with the
+                // material properties of that stage
+                stresses_on_integration_points = ToVectors(r_element.GetValue(GEO_STAGE_FINAL_STRESSES));
+            } else if (HasUninitializedConstitutiveLaws(constitutive_laws)) {
+                // Constitutive laws are created when the elements are initialized, so null pointers
+                // mean there is no previous stage to carry stresses over from. Computing stresses
+                // would dereference them.
+                continue;
+            } else {
+                stresses_on_integration_points = CalculateStressesWithoutPrestress(r_element, r_process_info);
+            }
+
             CheckRetrievedElementData(constitutive_laws, stresses_on_integration_points, r_element.GetId());
             mStressesByElementId[r_element.GetId()] = stresses_on_integration_points;
         }
@@ -97,6 +124,9 @@ void ApplyFinalStressesOfPreviousStageToInitialState::ExecuteBeforeSolutionLoop(
 {
     for (const auto& r_model_part : mrModelParts) {
         block_for_each(r_model_part.get().Elements(), [&r_model_part, this](Element& rElement) {
+            // Stored stresses are only valid for the stage directly after the one that stored them
+            rElement.GetData().Erase(GEO_STAGE_FINAL_STRESSES);
+
             const auto it = mStressesByElementId.find(rElement.GetId());
             if (it == mStressesByElementId.end()) return;
 
@@ -112,6 +142,21 @@ void ApplyFinalStressesOfPreviousStageToInitialState::ExecuteBeforeSolutionLoop(
         });
     }
     mStressesByElementId.clear();
+}
+
+void ApplyFinalStressesOfPreviousStageToInitialState::ExecuteFinalize()
+{
+    for (const auto& r_model_part : mrModelParts) {
+        const auto& r_process_info = r_model_part.get().GetProcessInfo();
+        for (auto& r_element : r_model_part.get().Elements()) {
+            const auto constitutive_laws = GetConstitutiveLaws(r_element, r_process_info);
+            if (HasUninitializedConstitutiveLaws(constitutive_laws)) continue;
+
+            const auto stresses_on_integration_points = CalculateStressesWithoutPrestress(r_element, r_process_info);
+            CheckRetrievedElementData(constitutive_laws, stresses_on_integration_points, r_element.GetId());
+            r_element.SetValue(GEO_STAGE_FINAL_STRESSES, ToMatrix(stresses_on_integration_points));
+        }
+    }
 }
 
 void ApplyFinalStressesOfPreviousStageToInitialState::CheckRetrievedElementData(

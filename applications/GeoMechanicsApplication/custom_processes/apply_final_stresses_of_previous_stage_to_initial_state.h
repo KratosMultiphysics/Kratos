@@ -34,6 +34,7 @@ public:
 
     void                      ExecuteInitialize() override;
     void                      ExecuteBeforeSolutionLoop() override;
+    void                      ExecuteFinalize() override;
     [[nodiscard]] std::string Info() const override;
 
 private:
