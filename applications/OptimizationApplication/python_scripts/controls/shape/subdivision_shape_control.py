@@ -102,6 +102,7 @@ class SubdivisionShapeControl(Control):
                 }
             },
             "cage_filter_backward_type"          : "auto",
+            "inspector_output_file"              : "",
             "output_all_fields"                  : false
         }""")
         self.parameters.RecursivelyValidateAndAssignDefaults(default_settings)
@@ -167,7 +168,6 @@ class SubdivisionShapeControl(Control):
         unused = set(range(len(cp_id_to_row))) - {v for face in cp_faces for v in face}
         if unused:
             unused_ids = [node.Id for row, node in enumerate(self.cp_nodes) if row in unused][:5]
-            # TODO maybe set as warning?
             raise RuntimeError(f"The control polygon \"{self.control_polygon_model_part_name}\" has {len(unused)} nodes which are not used by any face, e.g. node ids: {unused_ids}")
 
         subdivision_settings = self.parameters["subdivision_settings"]
@@ -205,6 +205,12 @@ class SubdivisionShapeControl(Control):
         report = self.__mapper.anchor_report
         Kratos.Logger.PrintInfo(self.__class__.__name__, f"Anchored {len(fe_id_to_row)} FE nodes on the limit surface of {len(cp_faces)} control faces "
                                                          f"({len(cp_id_to_row)} control points). Distance FE node to limit surface: max = {report['max']:.3e}, mean = {report['mean']:.3e}.")
+        inspector_file = self.parameters["inspector_output_file"].GetString()
+        if inspector_file != "":
+            from subd_shape import write_inspector_html
+            write_inspector_html(inspector_file, self.__mapper, cp_faces, fe_ids=[node.Id for node in self.fe_nodes],
+                                 cp_ids=[node.Id for node in self.cp_nodes], title=f"Mapping inspector: {self.GetName()}")
+            Kratos.Logger.PrintInfo(self.__class__.__name__, f"Wrote the mapping inspector to \"{inspector_file}\".")
         if len(fixed_nodes) > 0 or len(fixed_ctrl) > 0:
             Kratos.Logger.PrintInfo(self.__class__.__name__, f"Fixed FE nodes: {len(fixed_nodes)}, fixed control points: {len(fixed_ctrl)}.")
 
