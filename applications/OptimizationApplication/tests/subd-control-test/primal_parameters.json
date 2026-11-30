@@ -10,7 +10,7 @@
         "solver_type"     : "static",
         "echo_level"      : 0,
         "analysis_type"   : "linear",
-        "model_part_name" : "beam_fem_model",
+        "model_part_name" : "t_joint_fem_mp",
         "domain_size"     : 3,
         "time_stepping" : {
             "time_step"       : 1.0
@@ -29,7 +29,7 @@
         "max_iteration"                      : 10,
         "rotation_dofs"                      : true,
         "linear_solver_settings": {
-            "solver_type": "LinearSolversApplication.sparse_lu",
+            "solver_type": "LinearSolversApplication.pardiso_llt",  
             "scaling": false,
             "verbosity": 0
         }
@@ -42,7 +42,19 @@
                 "help"          : "This process fixes the selected components of a given vector variable",
                 "process_name"  : "AssignVectorVariableProcess",
                 "Parameters"    : {
-                    "model_part_name" : "beam_fem_model.DISPLACEMENT_Fixed",
+                    "model_part_name" : "t_joint_fem_mp.DISPLACEMENT_Fixed_Left",
+                    "variable_name"   : "DISPLACEMENT",
+                    "constrained"     : [true, true, true],
+                    "value"           : [0.0, 0.0, 0.0]
+                }
+            },
+            {
+                "python_module" : "assign_vector_variable_process",
+                "kratos_module" : "KratosMultiphysics",
+                "help"          : "This process fixes the selected components of a given vector variable",
+                "process_name"  : "AssignVectorVariableProcess",
+                "Parameters"    : {
+                    "model_part_name" : "t_joint_fem_mp.DISPLACEMENT_Fixed_Right",
                     "variable_name"   : "DISPLACEMENT",
                     "constrained"     : [true, true, true],
                     "value"           : [0.0, 0.0, 0.0]
@@ -55,7 +67,7 @@
                 "kratos_module" : "KratosMultiphysics",
                 "process_name"  : "AssignVectorByDirectionToConditionProcess",
                 "Parameters"    : {
-                    "model_part_name" : "beam_fem_model.SurfaceLoad3D_Pressure",
+                    "model_part_name" : "t_joint_fem_mp.SurfaceLoad3D_Pressure",
                     "variable_name"   : "SURFACE_LOAD",
                     "modulus"         : 10000.0,
                     "direction"       : [0.0, 0.0, -1.0]
@@ -71,7 +83,7 @@
                 "process_name": "VTKOutputProcess",
                 "help": "This process writes postprocessing files for VTK",
                 "Parameters": {
-                    "model_part_name": "beam_fem_model",
+                    "model_part_name": "t_joint_fem_mp",
                     "output_path": "Primal_Results",
                     "nodal_solution_step_data_variables": [
                         "DISPLACEMENT",

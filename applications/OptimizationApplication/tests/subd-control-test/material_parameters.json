@@ -2,7 +2,7 @@
     "properties": [
         {
             "properties_id": 1,
-            "model_part_name": "beam_fem_model",
+            "model_part_name": "t_joint_fem_mp",
             "Material": {
                 "name": "steel",
                 "Variables": {

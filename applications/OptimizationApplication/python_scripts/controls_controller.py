@@ -12,7 +12,6 @@
 import KratosMultiphysics as KM 
 import KratosMultiphysics.OptimizationApplication.controls.shape.explicit_vertex_morphing as evm
 import KratosMultiphysics.OptimizationApplication.controls.shape.implicit_vertex_morphing as ivm
-# import KratosMultiphysics.OptimizationApplication.controls.shape.subdivision_surface_control as sds
 import KratosMultiphysics.OptimizationApplication.controls.shape.subdivision_shape_control as sds
 import KratosMultiphysics.OptimizationApplication.controls.thickness.helmholtz_thickness as hlt
 import KratosMultiphysics.OptimizationApplication.controls.material.helmholtz_material as hlm
