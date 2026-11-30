@@ -327,7 +327,6 @@ INSTANTIATE_TEST_SUITE_P(
     KratosGeoMechanicsFastSuiteWithoutKernel,
     ParameterizedPrincipalStressesToPQThetaTest,
     ::testing::Values(
-        // Original regression case.
         PrincipalStressesToPQThetaTestData{{30.0, 20.0, 10.0}, {20.0, std::sqrt(300.0), 0.0}},
 
         // Sigma1 > sigma2 = sigma3: theta = -30 degrees.
@@ -361,6 +360,7 @@ INSTANTIATE_TEST_SUITE_P(
         PrincipalStressesToPQThetaTestData{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}},
 
         // Numerical edge cases: very small values
-        PrincipalStressesToPQThetaTestData{{4.0e-109, 1.0e-109, 1.0e-109}, {2.0e-109, 0.0, 0.0}}));
+        PrincipalStressesToPQThetaTestData{{4.0e-109, 1.0e-109, 1.0e-109},
+                                           {2.0e-109, 0.0, MathUtils<>::DegreesToRadians(-30.0)}}));
 
 } // namespace Kratos::Testing

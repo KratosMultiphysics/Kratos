@@ -83,38 +83,36 @@ double StressStrainUtilities::CalculateMeanStress(const Geo::PrincipalStresses& 
 double StressStrainUtilities::CalculateLodeAngle(const Vector& rStressVector)
 {
     KRATOS_ERROR_IF(rStressVector.size() < 4);
-
-    const auto q = CalculateVonMisesStress(rStressVector);
-    if (q > 0.0) {
-        Matrix sigma_princi;
-        Matrix eigen_vectors;
-        MathUtils<>::GaussSeidelEigenSystem(MathUtils<>::StressVectorToTensor(rStressVector),
-                                            eigen_vectors, sigma_princi, 1.0e-16, 20);
-        const auto p = CalculateMeanStress(rStressVector);
-        const auto numerator =
-            (sigma_princi(0, 0) - p) * (sigma_princi(1, 1) - p) * (sigma_princi(2, 2) - p);
-        // Avoid a domain error when computing the arc sine (which results in a NaN value)
-        const auto arg_to_asin = std::clamp((-27. / 2.) * numerator / std::pow(q, 3), -1.0, 1.0);
-
-        return std::asin(arg_to_asin) / 3.0;
-    }
-    return 0.0;
+    return CalculateLodeAngle(CalculatePrincipalStressesAndRotationMatrix(rStressVector).first);
 }
 
 double StressStrainUtilities::CalculateLodeAngle(const Geo::PrincipalStresses& rPrincipalStresses)
 {
-    const auto q = CalculateVonMisesStress(rPrincipalStresses);
-    if (q > std::numeric_limits<double>::epsilon()) {
-        const auto p = CalculateMeanStress(rPrincipalStresses);
-        // Avoid a domain error when computing the arc sine (which results in a NaN value)
-        const auto first       = (rPrincipalStresses.Values()[0] - p) / q;
-        const auto second      = (rPrincipalStresses.Values()[1] - p) / q;
-        const auto third       = (rPrincipalStresses.Values()[2] - p) / q;
-        const auto arg_to_asin = std::clamp((-27. / 2.) * first * second * third, -1.0, 1.0);
+    const auto& r_values          = rPrincipalStresses.Values();
+    const auto  p                 = CalculateMeanStress(rPrincipalStresses);
+    auto        deviatoric_stress = std::array{r_values[0] - p, r_values[1] - p, r_values[2] - p};
 
-        return std::asin(arg_to_asin) / 3.0;
+    const auto abs_less = [](double a, double b) { return std::abs(a) < std::abs(b); };
+    const auto stress_scale = std::abs(*std::max_element(r_values.begin(), r_values.end(), abs_less));
+    const auto deviatoric_scale =
+        std::abs(*std::max_element(deviatoric_stress.begin(), deviatoric_stress.end(), abs_less));
+
+    // The deviatoric part cannot be told apart from round-off in p, so the Lode angle is undefined
+    if (deviatoric_scale <= 10.0 * std::numeric_limits<double>::epsilon() * stress_scale)
+        return 0.0;
+
+    // Normalise so the result does not depend on the stress units and q^3 cannot overflow or underflow
+    for (auto& r_component : deviatoric_stress) {
+        r_component /= deviatoric_scale;
     }
-    return 0.0;
+    const auto q_hat =
+        std::sqrt(1.5 * std::inner_product(deviatoric_stress.begin(), deviatoric_stress.end(),
+                                           deviatoric_stress.begin(), 0.0));
+    const auto j3_hat = deviatoric_stress[0] * deviatoric_stress[1] * deviatoric_stress[2];
+
+    // Clamp to avoid a domain error (NaN) in the arc sine
+    const auto arg_to_asin = std::clamp((-27.0 / 2.0) * j3_hat / (q_hat * q_hat * q_hat), -1.0, 1.0);
+    return std::asin(arg_to_asin) / 3.0;
 }
 
 double StressStrainUtilities::CalculateMohrCoulombShearCapacity(const Vector& rStressVector, double C, double PhiInRadians)
