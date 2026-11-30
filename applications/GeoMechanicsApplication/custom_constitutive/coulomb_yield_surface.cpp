@@ -290,6 +290,7 @@ void CoulombYieldSurface::CheckHardeningCoefficients(const Variable<Vector>& rCo
         if (hardening_type == "exponential") return 2;
         KRATOS_ERROR << "Unknown Coulomb hardening type '" << hardening_type << "' for material "
                      << mMaterialProperties.Id() << ".";
+        return 0; // This line will never be reached, but it silences compiler warnings about missing return statements.
     }();
 
     const auto& coefficients = mMaterialProperties[rCoefficientsVariable];
