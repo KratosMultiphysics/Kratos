@@ -132,7 +132,7 @@ KRATOS_TEST_CASE_IN_SUITE(RansKOmegaSSTKCWD2D3N_CalculateLocalVelocityContributi
 
     // Test:
     Matrix LHS, ref_LHS(3, 3);
-    Vector RHS(3, 0.0), ref_RHS(3);
+    Vector RHS = ZeroVector(3), ref_RHS(3);
     auto& r_element = r_model_part.Elements().front();
     r_element.CalculateLocalVelocityContribution(
         LHS, RHS, static_cast<const ProcessInfo&>(r_model_part.GetProcessInfo()));
@@ -280,7 +280,7 @@ KRATOS_TEST_CASE_IN_SUITE(RansKOmegaSSTOmegaCWD2D3N_CalculateLocalVelocityContri
 
     // Test:
     Matrix LHS, ref_LHS(3, 3);
-    Vector RHS(3, 0.0), ref_RHS(3);
+    Vector RHS = ZeroVector(3), ref_RHS(3);
     auto& r_element = r_model_part.Elements().front();
     r_element.CalculateLocalVelocityContribution(
         LHS, RHS, static_cast<const ProcessInfo&>(r_model_part.GetProcessInfo()));

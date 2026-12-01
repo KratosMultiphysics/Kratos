@@ -1525,7 +1525,7 @@ private:
             if(elem->GetValue(IS_WATER_ELEMENT) == 1.0)
             {
                 Geometry< Node >& geom = elem->GetGeometry();
-                array_1d<int,3> str_pts = ZeroVector(3);
+                array_1d<int,3> str_pts = ZeroVector<int>(3);
 //                                int str_num = 0;
 //                                int cnt = 0;
                 GlobalPointersVector< Element >& neighbor_els = elem->GetValue(NEIGHBOUR_ELEMENTS);

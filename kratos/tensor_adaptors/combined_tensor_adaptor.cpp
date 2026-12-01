@@ -29,7 +29,7 @@ namespace {
     const IndexType NumberOfDimensions,
     const DenseVector<unsigned int>& rCurrentTensorShape)
 {
-    auto modified_current_tensor_shape = DenseVector<unsigned int>(NumberOfDimensions, 1);
+    auto modified_current_tensor_shape = CreateFilled<DenseVector<unsigned int>>(NumberOfDimensions, 1);
     for (IndexType i_dim = 0; i_dim < rCurrentTensorShape.size(); ++i_dim) {
         modified_current_tensor_shape[i_dim] = rCurrentTensorShape[i_dim];
     }

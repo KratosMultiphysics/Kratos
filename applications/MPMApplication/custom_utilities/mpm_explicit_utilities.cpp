@@ -282,7 +282,7 @@ namespace Kratos
         GetCartesianDerivatives(DN_DX_vec, rGeom);
 
         //Calculate velocity gradients
-        Matrix velocityGradient = (StrainSize == 3) ? Matrix(2, 2, 0.0) : Matrix(3, 3, 0.0);
+        Matrix velocityGradient = (StrainSize == 3) ? ZeroMatrix(2, 2) : ZeroMatrix(3, 3);
         IndexType active_node_counter;
 
         for (IndexType int_p = 0; int_p < rGeom.IntegrationPointsNumber(); ++int_p) {

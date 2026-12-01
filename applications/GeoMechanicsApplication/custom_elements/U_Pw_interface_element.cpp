@@ -447,7 +447,7 @@ void UPwInterfaceElement::Calculate(const Variable<Vector>& rVariable, Vector& r
                          local_b_matrices, tractions, integration_coefficients));
         // Todo: Extend with permeability flow and other p parts
     } else if (rVariable == EXTERNAL_FORCES_VECTOR) {
-        GeoElementUtilities::AssignUBlockVector(rOutput, Vector{NumberOfUDofs(), 0.0});
+        GeoElementUtilities::AssignUBlockVector(rOutput, ZeroVector(NumberOfUDofs()));
         // Todo: Extend with p parts
     }
 }
@@ -600,7 +600,7 @@ Matrix UPwInterfaceElement::CalculatePwBMatrix(const Geo::IntegrationPointType& 
     shape_functions_local_gradient /= r_water_pressure_mid_geometry.DeterminantOfJacobian(rIntegrationPoint);
 
     const auto dim    = r_water_pressure_mid_geometry.WorkingSpaceDimension();
-    auto       result = Matrix{GetWaterPressureGeometry().size(), dim, 0.0};
+    auto       result = CreateFilled<Matrix>(GetWaterPressureGeometry().size(), dim, 0.0);
 
     auto number_of_pw_dofs_per_side = result.size1() / 2;
     for (auto i = size_t{0}; i < number_of_pw_dofs_per_side; ++i) {
@@ -697,7 +697,7 @@ void UPwInterfaceElement::InterpolateNodalStressesToInitialTractions(
 Vector UPwInterfaceElement::InterpolateNodalStressToIntegrationPoints(const Geo::IntegrationPointType& rIntegrationPoint,
                                                                       const std::vector<Vector>& rNodalStresses) const
 {
-    auto result                                  = Vector(rNodalStresses[0].size(), 0.0);
+    auto result                                  = CreateFilled<Vector>(rNodalStresses[0].size(), 0.0);
     auto integration_point_shape_function_values = Vector{};
     GetDisplacementMidGeometry().ShapeFunctionsValues(integration_point_shape_function_values, rIntegrationPoint);
     for (auto i = std::size_t{0}; i < GetDisplacementMidGeometry().PointsNumber(); ++i) {
@@ -773,7 +773,7 @@ std::vector<Vector> UPwInterfaceElement::CalculateProjectedGravity() const
         const auto& r_shape_function_values = shape_function_values_at_integration_points[i];
         const auto  body_acceleration =
             std::inner_product(r_shape_function_values.begin(), r_shape_function_values.end(),
-                               mid_volume_accelerations.begin(), array_1d<double, 3>(3, 0.0));
+                               mid_volume_accelerations.begin(), CreateFilled<array_1d<double, 3>>(0.0));
         const auto global_to_geometry_rotation =
             mfpCalculateRotationMatrix(r_pw_mid_geometry, r_integration_points[i]);
         const auto global_to_material_rotation =
@@ -876,7 +876,7 @@ Matrix UPwInterfaceElement::GetNpContainer() const
     const auto total_number_of_nodes    = GetWaterPressureGeometry().size();
     const auto number_of_pressure_nodes = GetWaterPressureMidGeometry().PointsNumber();
     Matrix n_container{mpIntegrationScheme->GetIntegrationPoints().size(), total_number_of_nodes};
-    auto   shape_function_values_interface = Vector(total_number_of_nodes, 0.0);
+    auto   shape_function_values_interface = CreateFilled<Vector>(total_number_of_nodes, 0.0);
 
     auto integration_point_index = std::size_t{0};
     for (auto& r_integration_point : mpIntegrationScheme->GetIntegrationPoints()) {

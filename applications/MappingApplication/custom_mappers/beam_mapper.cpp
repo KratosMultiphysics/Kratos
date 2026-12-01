@@ -268,7 +268,7 @@ void BeamMapperInterfaceInfo::ComputeRotationMatrix()
         axis_Z[2] = axis_X[0]*axis_Y[1] - axis_X[1]*axis_Y[0];
     }
 
-    MatrixType rotation_matrix(3, 3, 0.0);
+    MatrixType rotation_matrix = ZeroMatrix(3, 3);
 
     for(IndexType j = 0; j < 3; j++)
     {

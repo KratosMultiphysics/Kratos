@@ -357,9 +357,9 @@ public:
     ///@{
 
     // Shape functions for contact pair
-    Vector NMaster = Vector(TNumNodesMaster, 0.0);
-    Vector NSlave = Vector(TNumNodes, 0.0);
-    Vector PhiLagrangeMultipliers = Vector(TNumNodes, 0.0);
+    Vector NMaster = ZeroVector(TNumNodesMaster);
+    Vector NSlave = ZeroVector(TNumNodes);
+    Vector PhiLagrangeMultipliers = ZeroVector(TNumNodes);
 
     // Determinant of slave cell's jacobian
     double DetjSlave = 0.0;

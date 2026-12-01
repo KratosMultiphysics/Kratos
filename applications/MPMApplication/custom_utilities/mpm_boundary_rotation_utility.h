@@ -533,7 +533,7 @@ void RotateLagrangeCondition(TLocalMatrixType& rLocalMatrix,
 {
 	const unsigned int num_nodes = rGeometry.PointsNumber();
 	const unsigned int NumBlocks = num_nodes + 1;
-	DenseVector<bool> NeedRotation( NumBlocks, false);
+	DenseVector<bool> NeedRotation = CreateFilled<DenseVector<bool>>(NumBlocks, false);
 	int rotations_needed = 0;
 
 	std::vector< BoundedMatrix<double,TDim,TDim> > rRot(NumBlocks);

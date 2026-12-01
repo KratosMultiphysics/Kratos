@@ -29,7 +29,7 @@ KRATOS_TEST_CASE_IN_SUITE(ExtrapolationUtilities_CalculateNodalVectors, KratosGe
     const auto p_element = ElementSetupUtilities::Create2D3NElement();
 
     const auto cauchy_stress = UblasUtilities::CreateVector({1000.0, 2000.0, 3000.0, 4000.0});
-    const auto delta_stress  = Vector(4, 1000.0);
+    const auto delta_stress  = CreateFilled<Vector>(4, 1000.0);
     std::vector<Vector> cauchy_stress_vectors;
     cauchy_stress_vectors.push_back(cauchy_stress);
     cauchy_stress_vectors.emplace_back(cauchy_stress + delta_stress);
@@ -88,7 +88,7 @@ KRATOS_TEST_CASE_IN_SUITE(ExtrapolationUtilities_CalculateNodalVectorsForTriangl
     const auto p_element = ElementSetupUtilities::Create2D6NElement();
 
     const auto cauchy_stress = UblasUtilities::CreateVector({1000.0, 2000.0, 3000.0, 4000.0});
-    const auto delta_stress  = Vector(4, 1000.0);
+    const auto delta_stress  = CreateFilled<Vector>(4, 1000.0);
     std::vector<Vector> cauchy_stress_vectors;
     cauchy_stress_vectors.push_back(cauchy_stress);
     cauchy_stress_vectors.emplace_back(cauchy_stress + delta_stress);

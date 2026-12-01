@@ -48,10 +48,10 @@ double CalculateMomentForCurvature(PiecewiseLinearMomentCapacityPlaneStrainConst
     parameters.SetStrainVector(strain_vector);
 
     const auto cl_strain_size = rLaw.GetStrainSize();
-    auto       stress_vector  = Vector(cl_strain_size, 0.0);
+    auto       stress_vector  = CreateFilled<Vector>(cl_strain_size, 0.0);
     parameters.SetStressVector(stress_vector);
 
-    auto constitutive_matrix = Matrix(cl_strain_size, cl_strain_size, 0.0);
+    auto constitutive_matrix = CreateFilled<Matrix>(cl_strain_size, cl_strain_size, 0.0);
     parameters.SetConstitutiveMatrix(constitutive_matrix);
 
     parameters.SetMaterialProperties(rProperties);
@@ -87,10 +87,10 @@ void FinalizeForCurvature(PiecewiseLinearMomentCapacityPlaneStrainConstitutiveLa
     parameters.SetStrainVector(strain_vector);
 
     const auto cl_strain_size = rLaw.GetStrainSize();
-    auto       stress_vector  = Vector(cl_strain_size, 0.0);
+    auto       stress_vector  = CreateFilled<Vector>(cl_strain_size, 0.0);
     parameters.SetStressVector(stress_vector);
 
-    auto constitutive_matrix = Matrix(cl_strain_size, cl_strain_size, 0.0);
+    auto constitutive_matrix = CreateFilled<Matrix>(cl_strain_size, cl_strain_size, 0.0);
     parameters.SetConstitutiveMatrix(constitutive_matrix);
 
     parameters.SetMaterialProperties(rProperties);
@@ -322,8 +322,8 @@ KRATOS_TEST_CASE_IN_SUITE(PiecewiseLinearMomentCapacityConstitutiveLaw_ComputeCo
 
     auto parameters          = ConstitutiveLaw::Parameters{};
     auto strain_vector       = UblasUtilities::CreateVector({0.01, 0.04, 0.03});
-    auto stress_vector       = Vector(3, 0.0);
-    auto constitutive_matrix = Matrix(1, 1, 0.0);
+    auto stress_vector       = CreateFilled<Vector>(3, 0.0);
+    auto constitutive_matrix = CreateFilled<Matrix>(1, 1, 0.0);
     parameters.SetStrainVector(strain_vector);
     parameters.SetStressVector(stress_vector);
     parameters.SetConstitutiveMatrix(constitutive_matrix);
@@ -405,7 +405,7 @@ KRATOS_TEST_CASE_IN_SUITE(PiecewiseLinearMomentCapacityConstitutiveLaw_MomentCap
     const auto curvatures = UblasUtilities::CreateVector({0.005, 0.02, 0.04, 0.07, -0.04});
 
     // Act
-    auto calculated_moment = Vector(curvatures.size(), 0.0);
+    auto calculated_moment = CreateFilled<Vector>(curvatures.size(), 0.0);
     for (auto i = std::size_t{0}; i < curvatures.size(); i++)
         calculated_moment[i] = CalculateMomentForCurvature(law, properties, curvatures[i]);
 
@@ -427,7 +427,7 @@ KRATOS_TEST_CASE_IN_SUITE(PiecewiseLinearMomentCapacityConstitutiveLaw_MomentCap
     const auto curvatures = UblasUtilities::CreateVector({0.005, 0.02, 0.04});
 
     // Act
-    auto calculated_tangent_modulus = Vector(curvatures.size(), 0.0);
+    auto calculated_tangent_modulus = CreateFilled<Vector>(curvatures.size(), 0.0);
     for (auto i = std::size_t{0}; i < curvatures.size(); i++)
         calculated_tangent_modulus[i] = CalculateTangentForCurvature(law, properties, curvatures[i]);
 

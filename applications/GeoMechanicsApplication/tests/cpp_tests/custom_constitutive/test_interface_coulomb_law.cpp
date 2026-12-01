@@ -351,7 +351,7 @@ KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithTensionCutOff_DoesNotCalculateStre
     parameters.SetMaterialProperties(properties);
     auto traction_vector = Vector{ZeroVector{2}};
     parameters.SetStressVector(traction_vector);
-    auto relative_displacement_vector = Vector{2, 1.0};
+    auto relative_displacement_vector = CreateFilled<Vector>(2, 1.0);
     parameters.SetStrainVector(relative_displacement_vector);
 
     auto law = InterfaceCoulombLaw{std::make_unique<InterfacePlaneStrain>()};
