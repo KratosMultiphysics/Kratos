@@ -12,6 +12,11 @@ from iga_test_factory import SinglePatchTest as SinglePatchTest
 from truss_element_tests import TrussElementTests as TTrussElementTests
 # Beam Elements tests - python based
 from test_beam_IGA_element import BeamIGAElementTests as TBeamIGAElementTests
+from test_isogeometric_timoshenko_beam import TestIsogeometricTimoshenkoBeam
+from test_timoshenko_beam_rotation_update import TestTimoshenkoBeamRotationUpdate
+from test_timoshenko_iteration_lifecycle import TestTimoshenkoIterationLifecycle
+from test_timoshenko_line_search import TestTimoshenkoLineSearch
+from test_timoshenko_arc_length import TestTimoshenkoArcLength
 # Structural Elements test - python based
 from test_solid_IGA_element import SolidIGAElementTests as TSolidIGAElementTests
 # Sbm Structural Elements test
@@ -92,6 +97,11 @@ def AssembleTestSuites():
         TTrussElementTests,
         # Beam Elements tests
         TBeamIGAElementTests,
+        TestIsogeometricTimoshenkoBeam,
+        TestTimoshenkoBeamRotationUpdate,
+        TestTimoshenkoIterationLifecycle,
+        TestTimoshenkoLineSearch,
+        TestTimoshenkoArcLength,
         # Structural Elements tests
         TSolidIGAElementTests,
         # Sbm Elements tests

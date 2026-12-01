@@ -19,6 +19,7 @@
 //elements
 #include "custom_elements/truss_element.h"
 #include "custom_elements/truss_embedded_edge_element.h"
+#include "custom_elements/isogeometric_timoshenko_beam_element.h"
 #include "custom_elements/beam_thin_element_2D.h"
 #include "custom_elements/beam_thick_element_2D.h"
 #include "custom_elements/iga_membrane_element.h"
@@ -34,6 +35,7 @@
 //conditions
 #include "custom_conditions/output_condition.h"
 #include "custom_conditions/load_condition.h"
+#include "custom_conditions/timoshenko_beam_point_moment_condition.h"
 #include "custom_conditions/load_moment_director_5p_condition.h"
 #include "custom_conditions/coupling_penalty_condition.h"
 #include "custom_conditions/coupling_penalty_6p_condition.h"
@@ -138,6 +140,7 @@ private:
 
     const TrussElement mTrussElement;
     const TrussEmbeddedEdgeElement mTrussEmbeddedEdgeElement;
+    const IsogeometricTimoshenkoBeamElement mIsogeometricTimoshenkoBeamElement;
     const BeamThinElement2D mBeamThinElement2D;
     const BeamThickElement2D mBeamThickElement2D;
     const IgaMembraneElement mIgaMembraneElement;
@@ -153,6 +156,7 @@ private:
     //Conditions
     const OutputCondition mOutputCondition;
     const LoadCondition mLoadCondition;
+    const TimoshenkoBeamPointMomentCondition mTimoshenkoBeamPointMomentCondition;
     const LoadMomentDirector5pCondition mLoadMomentDirector5pCondition;
     const CouplingPenaltyCondition mCouplingPenaltyCondition;
     const CouplingPenalty6pCondition mCouplingPenalty6pCondition;

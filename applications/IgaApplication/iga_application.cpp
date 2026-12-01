@@ -11,6 +11,8 @@
 // Project includes
 #include "iga_application.h"
 #include "iga_application_variables.h"
+#include "geometries/point_3d.h"
+#include "geometries/quadrature_point_curve_geometry.h"
 
 namespace Kratos {
 
@@ -20,6 +22,8 @@ KratosIgaApplication::KratosIgaApplication()
         new Geometry<Node>(Element::GeometryType::PointsArrayType(1))))
     , mTrussEmbeddedEdgeElement(0, Element::GeometryType::Pointer(
         new Geometry<Node>(Element::GeometryType::PointsArrayType(1))))
+    , mIsogeometricTimoshenkoBeamElement(0,
+        Kratos::make_shared<Geometry<Node>>(Element::GeometryType::PointsArrayType(1)))
     , mBeamThinElement2D(0, Element::GeometryType::Pointer(
         new Geometry<Node>(Element::GeometryType::PointsArrayType(1))))
     , mBeamThickElement2D(0, Element::GeometryType::Pointer(
@@ -46,6 +50,8 @@ KratosIgaApplication::KratosIgaApplication()
         new Geometry<Node>(Condition::GeometryType::PointsArrayType(1))))
     , mLoadCondition(0, Condition::GeometryType::Pointer(
         new Geometry<Node>(Condition::GeometryType::PointsArrayType(1))))
+    , mTimoshenkoBeamPointMomentCondition(0,
+        Kratos::make_shared<Point3D<Node>>(Condition::GeometryType::PointsArrayType(1)))
     , mLoadMomentDirector5pCondition(0, Condition::GeometryType::Pointer(
         new Geometry<Node>(Condition::GeometryType::PointsArrayType(1))))
     , mCouplingPenaltyCondition(0, Condition::GeometryType::Pointer(
@@ -84,6 +90,11 @@ KratosIgaApplication::KratosIgaApplication()
 }
 
 void KratosIgaApplication::Register() {
+    // Reconstruct the curve quadrature geometry when a beam is loaded from a restart.
+    GeometryShapeFunctionContainer<GeometryData::IntegrationMethod> shape_functions;
+    const QuadraturePointCurveGeometry<Node, 3> curve_quadrature_prototype(
+        Geometry<Node>::PointsArrayType(), shape_functions, 0.0, 0.0);
+    Serializer::Register("QuadraturePointCurveGeometry3D", curve_quadrature_prototype);
 
 KRATOS_INFO("") << "    KRATOS  _____ _____\n"
                 << "           |_   _/ ____|   /\\\n"
@@ -96,6 +107,7 @@ KRATOS_INFO("") << "    KRATOS  _____ _____\n"
     // ELEMENTS
     KRATOS_REGISTER_ELEMENT("TrussElement", mTrussElement)
     KRATOS_REGISTER_ELEMENT("TrussEmbeddedEdgeElement", mTrussEmbeddedEdgeElement)
+    KRATOS_REGISTER_ELEMENT("IsogeometricTimoshenkoBeamElement", mIsogeometricTimoshenkoBeamElement)
     KRATOS_REGISTER_ELEMENT("BeamThinElement2D", mBeamThinElement2D)
     KRATOS_REGISTER_ELEMENT("BeamThickElement2D", mBeamThickElement2D)
     KRATOS_REGISTER_ELEMENT("IgaMembraneElement", mIgaMembraneElement)
@@ -111,6 +123,7 @@ KRATOS_INFO("") << "    KRATOS  _____ _____\n"
     // CONDITIONS
     KRATOS_REGISTER_CONDITION("OutputCondition", mOutputCondition)
     KRATOS_REGISTER_CONDITION("LoadCondition", mLoadCondition)
+    KRATOS_REGISTER_CONDITION("TimoshenkoBeamPointMomentCondition3D1N", mTimoshenkoBeamPointMomentCondition)
     KRATOS_REGISTER_CONDITION("LoadMomentDirector5pCondition", mLoadMomentDirector5pCondition)
     KRATOS_REGISTER_CONDITION("CouplingPenaltyCondition", mCouplingPenaltyCondition)
     KRATOS_REGISTER_CONDITION("CouplingPenalty6pCondition", mCouplingPenalty6pCondition)
@@ -158,6 +171,18 @@ KRATOS_INFO("") << "    KRATOS  _____ _____\n"
     KRATOS_REGISTER_VARIABLE(TANGENTS)
 
     KRATOS_REGISTER_VARIABLE(CROSS_SECTIONAL_ROTATION)
+    KRATOS_REGISTER_VARIABLE(N_0)
+    KRATOS_REGISTER_VARIABLE(LOCAL_AXIS_ORIENTATION)
+    KRATOS_REGISTER_VARIABLE(I_V)
+    KRATOS_REGISTER_VARIABLE(I_N)
+    KRATOS_REGISTER_VARIABLE(I_T)
+    KRATOS_REGISTER_VARIABLE(TIMOSHENKO_SHEAR_AREA_2)
+    KRATOS_REGISTER_VARIABLE(TIMOSHENKO_SHEAR_AREA_3)
+    KRATOS_REGISTER_VARIABLE(TIMOSHENKO_GENERALIZED_STRAIN)
+    KRATOS_REGISTER_VARIABLE(TIMOSHENKO_GENERALIZED_STRESS)
+    KRATOS_REGISTER_VARIABLE(TIMOSHENKO_PROJECTION_BASIS)
+    KRATOS_REGISTER_VARIABLE(TIMOSHENKO_PROJECTION_REFERENCE)
+    KRATOS_REGISTER_VARIABLE(TIMOSHENKO_RAW_GENERALIZED_STRAIN)
 
     KRATOS_REGISTER_VARIABLE(FORCE_PK2_1D)
     KRATOS_REGISTER_VARIABLE(FORCE_CAUCHY_1D)
