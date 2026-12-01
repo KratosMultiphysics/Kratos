@@ -150,9 +150,10 @@ KRATOS_TEST_CASE_IN_SUITE(CreateResidualCriterion_SelectsMaskForStrategy, Kratos
     const auto newton_settings =
         Parameters{R"({"convergence_criterion": "residual_criterion", "strategy_type": "newton_raphson"})"};
     const auto quasi_newton_settings =
-        Parameters{R"({"convergence_criterion": "residual_criterion", "strategy_type": "quasi_newton"})"};
+        Parameters{R"({"convergence_criterion": "residual_criterion", "strategy_type": "Quasi_Newton"})"};
     const auto reduced_newton_settings =
         Parameters{R"({"convergence_criterion": "residual_criterion", "strategy_type": "newton_raphson", "residual_representation": "constraint_reduced"})"};
+    const auto default_settings = Parameters{R"({"convergence_criterion": "residual_criterion"})"};
 
     const auto p_newton_criterion = std::dynamic_pointer_cast<ResidualCriterionType>(
         ConvergenceCriteriaFactoryType::Create(newton_settings));
@@ -160,16 +161,65 @@ KRATOS_TEST_CASE_IN_SUITE(CreateResidualCriterion_SelectsMaskForStrategy, Kratos
         ConvergenceCriteriaFactoryType::Create(quasi_newton_settings));
     const auto p_reduced_newton_criterion = std::dynamic_pointer_cast<ResidualCriterionType>(
         ConvergenceCriteriaFactoryType::Create(reduced_newton_settings));
+    const auto p_default_criterion = std::dynamic_pointer_cast<ResidualCriterionType>(
+        ConvergenceCriteriaFactoryType::Create(default_settings));
 
     KRATOS_EXPECT_NE(p_newton_criterion, nullptr);
     KRATOS_EXPECT_NE(p_quasi_newton_criterion, nullptr);
     KRATOS_EXPECT_NE(p_reduced_newton_criterion, nullptr);
+    KRATOS_EXPECT_NE(p_default_criterion, nullptr);
     KRATOS_EXPECT_TRUE(p_newton_criterion->GetResidualRepresentation() ==
                        ResidualCriterionType::ResidualRepresentation::Raw);
     KRATOS_EXPECT_TRUE(p_quasi_newton_criterion->GetResidualRepresentation() ==
                        ResidualCriterionType::ResidualRepresentation::ConstraintReduced);
     KRATOS_EXPECT_TRUE(p_reduced_newton_criterion->GetResidualRepresentation() ==
                        ResidualCriterionType::ResidualRepresentation::ConstraintReduced);
+    KRATOS_EXPECT_TRUE(p_default_criterion->GetResidualRepresentation() ==
+                       ResidualCriterionType::ResidualRepresentation::Raw);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(CreateResidualCriterion_ExplicitRepresentationTakesPrecedence,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    const auto settings = Parameters{R"({
+        "convergence_criterion": "residual_criterion",
+        "strategy_type": "Quasi_Newton",
+        "residual_representation": "RaW"
+    })"};
+    const auto p_criterion =
+        std::dynamic_pointer_cast<ResidualCriterionType>(ConvergenceCriteriaFactoryType::Create(settings));
+
+    KRATOS_EXPECT_NE(p_criterion, nullptr);
+    KRATOS_EXPECT_TRUE(p_criterion->GetResidualRepresentation() ==
+                       ResidualCriterionType::ResidualRepresentation::Raw);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(CreateResidualCriterion_ExplicitRepresentationDoesNotReadStrategy,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    const auto settings = Parameters{R"({
+        "convergence_criterion": "residual_criterion",
+        "strategy_type": 1,
+        "residual_representation": "CONSTRAINT_REDUCED"
+    })"};
+    const auto p_criterion =
+        std::dynamic_pointer_cast<ResidualCriterionType>(ConvergenceCriteriaFactoryType::Create(settings));
+
+    KRATOS_EXPECT_NE(p_criterion, nullptr);
+    KRATOS_EXPECT_TRUE(p_criterion->GetResidualRepresentation() ==
+                       ResidualCriterionType::ResidualRepresentation::ConstraintReduced);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(CreateResidualCriterion_ThrowsForUnknownRepresentation, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    const auto settings = Parameters{R"({
+        "convergence_criterion": "residual_criterion",
+        "strategy_type": "quasi_newton",
+        "residual_representation": "UNKNOWN"
+    })"};
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(ConvergenceCriteriaFactoryType::Create(settings),
+                                      "Unknown residual_representation (unknown), supported values "
+                                      "are: raw, constraint_reduced.");
 }
 
 } // namespace Kratos::Testing

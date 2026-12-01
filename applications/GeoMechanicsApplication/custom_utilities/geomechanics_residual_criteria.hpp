@@ -48,7 +48,10 @@ public:
         return Kratos::make_shared<GeoMechanicsResidualCriteria>(std::move(ThisParameters), mResidualRepresentation);
     }
 
-    ResidualRepresentation GetResidualRepresentation() const { return mResidualRepresentation; }
+    [[nodiscard]] ResidualRepresentation GetResidualRepresentation() const
+    {
+        return mResidualRepresentation;
+    }
 
 protected:
     void ComputeActiveDofs(ModelPart& rModelPart, const DofsArrayType& rDofSet) override
