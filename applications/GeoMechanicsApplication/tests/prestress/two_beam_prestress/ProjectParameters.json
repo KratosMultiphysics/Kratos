@@ -238,10 +238,7 @@
                             "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
                             "process_name": "ApplyFinalStressesOfPreviousStageToInitialState",
                             "Parameters": {
-                                "model_part_name_list": [
-                                    "PorousDomain.beamA",
-                                    "PorousDomain.beamB"
-                                ]
+                                "model_part_name_list": ["PorousDomain.beamA", "PorousDomain.beamB"]
                             }
                         }
                     ],
@@ -381,10 +378,7 @@
                             "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
                             "process_name": "ApplyFinalStressesOfPreviousStageToInitialState",
                             "Parameters": {
-                                "model_part_name_list": [
-                                    "PorousDomain.beamA",
-                                    "PorousDomain.beamB"
-                                ]
+                                "model_part_name_list": ["PorousDomain.beamA", "PorousDomain.beamB"]
                             }
                         }
                     ],
