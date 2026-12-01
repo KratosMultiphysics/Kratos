@@ -109,8 +109,8 @@
                             "Parameters": {
                                 "model_part_name": "PorousDomain.beamA",
                                 "dimension": 2,
-                                "imposed_strain": [0.0],
-                                "imposed_stress": [1.0],
+                                "imposed_strain": [0.0, 0.0, 0.0],
+                                "imposed_stress": [1.0, 0.0, 0.0],
                                 "imposed_deformation_gradient": [[1, 0], [0, 1]],
                                 "interval": [0.0, 10.0]
                             }
