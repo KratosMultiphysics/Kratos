@@ -37,6 +37,26 @@
 
 namespace Kratos
 {
+
+namespace Internal {
+
+/**
+ * @brief BDCSVD configured to compute only the full right unitary V.
+ * @details Eigen < 5.0 selects the unitaries to compute through a runtime constructor
+ *          argument, while Eigen >= 5.0 moved them back to an 'Options' template
+ *          parameter (the runtime overloads are deprecated there). This alias and
+ *          factory keep the call sites below portable across both APIs.
+ */
+#if EIGEN_VERSION_AT_LEAST(5, 0, 0)
+using VOnlyBDCSVD = Eigen::BDCSVD<Eigen::MatrixXd, Eigen::ComputeFullV>;
+inline VOnlyBDCSVD CreateVOnlyBDCSVD(const Eigen::MatrixXd& rMatrix) { return VOnlyBDCSVD(rMatrix); }
+#else
+using VOnlyBDCSVD = Eigen::BDCSVD<Eigen::MatrixXd>;
+inline VOnlyBDCSVD CreateVOnlyBDCSVD(const Eigen::MatrixXd& rMatrix) { return VOnlyBDCSVD(rMatrix, Eigen::ComputeFullV); }
+#endif
+
+} // namespace Internal
+
 ///@name Kratos Classes
 ///@{
 
@@ -836,7 +856,7 @@ private:
                     }
                     const Eigen::MatrixXd c_mat = f_mat * q_c0;
 
-                    Eigen::BDCSVD<Eigen::MatrixXd, Eigen::ComputeFullV> c_svd(c_mat);
+                    Internal::VOnlyBDCSVD c_svd = Internal::CreateVOnlyBDCSVD(c_mat);
                     const auto& sv = c_svd.singularValues();
                     const double s_max = (sv.size() > 0) ? sv(0) : 0.0;
 
@@ -1094,7 +1114,7 @@ private:
             }
             std::vector<double>().swap(comp_w_flat[c]);
 
-            Eigen::BDCSVD<Eigen::MatrixXd, Eigen::ComputeFullV> svd_c(w_c);
+            Internal::VOnlyBDCSVD svd_c = Internal::CreateVOnlyBDCSVD(w_c);
             const auto& sv = svd_c.singularValues();
             const auto& V = svd_c.matrixV();
 
@@ -1228,7 +1248,7 @@ private:
                 canon_pos_to_cluster_row[row_pos] = Eigen::Index(-1);
             }
 
-            Eigen::BDCSVD<Eigen::MatrixXd, Eigen::ComputeFullV> svd_cl(w_eval);
+            Internal::VOnlyBDCSVD svd_cl = Internal::CreateVOnlyBDCSVD(w_eval);
             const auto& sv = svd_cl.singularValues();
 
             Eigen::Index rank_cl = 0;
