@@ -22,6 +22,7 @@
 // Project includes
 #include "iga_application_variables.h"
 #include "includes/constitutive_law.h"
+#include "includes/kratos_parameters.h"
 
 namespace Kratos
 {
@@ -45,6 +46,9 @@ public:
     ///@{
     
     void Initialize(const ProcessInfo& rCurrentProcessInfo) override;
+
+    /// Evaluate cloned material laws without changing their committed history.
+    Parameters GetDiagnosticData(const ProcessInfo& rCurrentProcessInfo);
 
     /// Constructor with Id and geometry
     SbmLoadSolidCondition(
