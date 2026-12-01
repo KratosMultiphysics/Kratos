@@ -8,7 +8,6 @@ import KratosMultiphysics.KratosUnittest as KratosUnittest
 from test_excavation import KratosGeoMechanicsExcavationTests
 from test_interface import KratosGeoMechanicsInterfaceTests
 from test_reset_totals import KratosGeoMechanicsResetTotalsTests
-from test_prestress_between_stages import KratosGeoMechanicsPrestressBetweenStagesTests
 from test_benchmark_set_1 import KratosGeoMechanicsBenchmarkSet1
 from test_benchmark_set_2 import KratosGeoMechanicsBenchmarkSet2
 from test_soil_structure_interactions import KratosGeoMechanicsSoilStructureInteractionTests
@@ -80,6 +79,7 @@ from test_Muskat import KratosGeoMechanicsMuskatTests
 from test_seepage import KratosGeoMechanicsSeepageTests
 from test_grouted_anchor import KratosGeoMechanicsGroutedAnchorTests
 from test_levee_seepage import KratosGeoMechanicsLeveeSeepageTests
+from test_prestress import KratosGeoMechanicsPrestressTests
 
 def AssembleTestSuites():
     ''' Populates the test suites to run.
@@ -98,7 +98,6 @@ def AssembleTestSuites():
     small_test_cases = [
                         KratosGeoMechanicsExcavationTests,
                         KratosGeoMechanicsResetTotalsTests,
-                        KratosGeoMechanicsPrestressBetweenStagesTests,
                         KratosGeoMechanicsSoilStructureInteractionTests,
                         KratosGeoMechanicsWaterPressureTests,
                         KratosGeoMechanicsElementTypeTests,
@@ -146,6 +145,7 @@ def AssembleTestSuites():
                         KratosGeoMechanicsMuskatTests,
                         KratosGeoMechanicsSeepageTests,
                         KratosGeoMechanicsGroutedAnchorTests,
+                        KratosGeoMechanicsPrestressTests,
                         ]
 
     night_test_cases = [
