@@ -1,5 +1,5 @@
 ---
-title: the Rigid Body Mode Pinning Solver
+title: Rigid Body Mode Pinning Solver
 keywords: linear solver, rigid body modes, singular systems, pinning, nullspace
 tags: [Rigid-Body-Mode-Pinning-Solver]
 sidebar: kratos_for_developers
@@ -87,9 +87,9 @@ converged = solver.PerformSolutionStep(linear_system)
 |---|---|---|---|
 | `inner_solver_settings` | `skyline_lu_factorization` | both | Settings of the linear solver that solves the pinned system. |
 | `residual_tolerance` | `1.0e-8` | both | Relative tolerance used to decide whether a rigid motion exists. See [Detecting rigid body motions](#detecting-rigid-body-motions). |
-| `use_element_topology` | `true` | current only | If `true`, bodies are identified from the connectivity of the active elements. If `false`, or if the model part has no elements, bodies are identified from the nonzero pattern of the matrix. |
-| `max_svd_candidates` | `256` | current only | Upper bound on the number of columns used in the SVD of a coupled group of bodies. The memory actually used is also limited to 256 MB. See [Limits](#limits). |
-| `echo_level` | `0` | current only | `1` prints a summary of the detection and pinning at each solve. `2` also lists every pinned DOF with its node id. |
+| `use_element_topology` | `true` | both | If `true`, bodies are identified from the connectivity of the active elements. If `false`, or if the model part has no elements, bodies are identified from the nonzero pattern of the matrix. |
+| `max_svd_candidates` | `256` | both | Upper bound on the number of columns used in the SVD of a coupled group of bodies. The memory actually used is also limited to 256 MB. See [Limits](#limits). |
+| `echo_level` | `0` | both | `1` prints a summary of the detection and pinning at each solve. `2` also lists every pinned DOF with its node id. |
 
 Only the parameters in this table are read. The legacy parameters of earlier versions (`tolerance`, `rank_tolerance`, `use_svd_detection`, and `rigid_body_tolerance` in the future interface) have been removed. Input that still contains them is rejected with an error.
 
@@ -148,7 +148,7 @@ Steps 1 to 3 are computed in `ProvideAdditionalData`. They are recomputed each t
 
 ### Step 4: detecting rigid body motions
 
-A candidate `z = R Q_c β` is a rigid body motion of the system if `A z = 0`, that is, if it produces no residual. Because the candidates are whitened, the solver checks the singular values of the matrices `W = A Z Q` and compares them with a threshold:
+Let `R = diag(Z_1, ..., Z_C)` be the block-diagonal placement of the per-body rigid-body matrices `Z_c` (rows of `Z` restricted to the free structural DOFs of body `c`). A candidate `z = Z_c Q_c β` on body `c` (or globally `z = R U β`) is a rigid body motion of the system if `A z = 0`, that is, if it produces no residual. Because the candidates are whitened, the solver checks the singular values of the matrices `W = A Z_c Q_c` and compares them with a threshold:
 
 ```
 threshold = residual_tolerance × s_ref

@@ -64,7 +64,7 @@ inline VOnlyBDCSVD CreateVOnlyBDCSVD(const Eigen::MatrixXd& rMatrix) { return VO
  * @class RigidBodyModePinningKernel
  * @ingroup KratosCore
  * @brief Engine of the rigid body mode pinning using element-topology body identification,
- *        local per-body (K @ R_c) SVD deflation, coupled-cluster remainder SVD, and
+ *        local per-body (A * Z_c * Q_c) SVD deflation, coupled-cluster remainder SVD, and
  *        coordinate-deterministic DOF pinning.
  * @details Key determinism guarantees across separate process invocations & thread counts:
  *          1. [COMPILE-TIME DOF SLOT + GAP-CLUSTERED COORDINATE ORDER]
@@ -73,15 +73,16 @@ inline VOnlyBDCSVD CreateVOnlyBDCSVD(const Eigen::MatrixXd& rMatrix) { return VO
  *             1D gap-clustered initial coordinates (X0, Y0, Z0) + compile-time DOF slot
  *             (UX=0, UY=1, UZ=2, RX=3, RY=4, RZ=5) + Node::Id().
  *          2. [CANONICAL ROW & COLUMN TRAVERSAL IN STAGE 1]
- *             Compressed residual blocks W_c = A * (R_c * Q_c) are assembled in canonical
+ *             Compressed residual blocks W_c = A * (Z_c * Q_c) are assembled in canonical
  *             row order with a numerical noise floor (1e-13 * RefDiag) instead of `row_sq > 0.0`,
  *             so 1e-16 parallel cancellation noise on zero modes never flips `has_coupled_neighbor`
  *             or permutes the rows of W_c fed into BDCSVD.
  *          3. [BASIS-INVARIANT DETERMINISTIC PINNING]
  *             GreedyPinGlobalModes ranks DOFs by their orthogonal-projector leverage scores
- *             ||Z_eff.row(i)||_2^2 (invariant to arbitrary O(r) rotations inside BDCSVD's zero
- *             subspace) and breaks ties within `pivot_tie_rel_tol = 1e-4` using the canonical
- *             coordinate + DOF-slot order.
+ *             ||Z_eff.row(i)||_2^2 (where Z_eff = R * U with R = diag(Z_1, ..., Z_C),
+ *             invariant to arbitrary O(r) rotations inside BDCSVD's zero subspace) and breaks
+ *             ties within `pivot_tie_rel_tol = 1e-4` using the canonical coordinate +
+ *             DOF-slot order.
  */
 template<class TSparseMatrixType, class TSystemVectorType>
 class RigidBodyModePinningKernel

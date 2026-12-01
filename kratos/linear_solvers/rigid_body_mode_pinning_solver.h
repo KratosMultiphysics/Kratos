@@ -34,7 +34,7 @@ namespace Kratos
  *          wires it into the linear solver interface:
  *            - ProvideAdditionalData   -> partitions element-topology bodies, builds Z and
  *                                         analytically Dirichlet-reduced per-body candidates Q_c
- *            - InitializeSolutionStep  -> runs local per-body (K @ R_c) deflation + coupled-cluster
+ *            - InitializeSolutionStep  -> runs local per-body (A * Z_c * Q_c) deflation + coupled-cluster
  *                                         remainder SVD and pins A in place
  *            - PerformSolutionStep     -> inner solve + rigid body projection of rX
  *          Modes are accepted only if ||A z|| <= residual_tolerance * scale * ||z||, and the
@@ -74,7 +74,7 @@ public:
      */
     RigidBodyModePinningSolver(
         typename BaseType::Pointer pLinearSolver,
-        const double ResidualTolerance = 1.0e-8)
+        const double ResidualTolerance = 1.0e-6)
         : BaseType(),
           mpLinearSolver(pLinearSolver),
           mKernel(ResidualTolerance)
@@ -95,7 +95,7 @@ public:
             "inner_solver_settings" : {
                 "solver_type" : "skyline_lu_factorization"
             },
-            "residual_tolerance"    : 1.0e-8,
+            "residual_tolerance"    : 1.0e-6,
             "use_element_topology"  : true,
             "max_svd_candidates"    : 256,
             "echo_level"            : 0

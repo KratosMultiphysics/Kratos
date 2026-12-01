@@ -134,8 +134,8 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
         # dof set and equation ids (the dof set is needed as additional data of the linear system)
         dof_set = KratosMultiphysics.DofsArrayType()
         KratosMultiphysics.BlockBuildDofArrayUtility.SetUpDofArray(mp, dof_set)
-        for i_eq, r_dof in enumerate(dof_set):
-            r_dof.EquationId = i_eq
+        for i_eq, dof in enumerate(dof_set):
+            dof.EquationId = i_eq
 
         scheme = KratosMultiphysics.ResidualBasedIncrementalUpdateStaticScheme()
 
@@ -230,8 +230,8 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
         # dof set and equation ids (the dof set is needed as additional data of the linear system)
         dof_set = KratosMultiphysics.DofsArrayType()
         KratosMultiphysics.BlockBuildDofArrayUtility.SetUpDofArray(mp, dof_set)
-        for i_eq, r_dof in enumerate(dof_set):
-            r_dof.EquationId = i_eq
+        for i_eq, dof in enumerate(dof_set):
+            dof.EquationId = i_eq
 
         scheme = KratosMultiphysics.ResidualBasedIncrementalUpdateStaticScheme()
 
@@ -319,8 +319,8 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
 
         dof_set = KratosMultiphysics.DofsArrayType()
         KratosMultiphysics.BlockBuildDofArrayUtility.SetUpDofArray(mp, dof_set)
-        for i_eq, r_dof in enumerate(dof_set):
-            r_dof.EquationId = i_eq
+        for i_eq, dof in enumerate(dof_set):
+            dof.EquationId = i_eq
 
         scheme = KratosMultiphysics.ResidualBasedIncrementalUpdateStaticScheme()
         A_csr, b_csr, n_dofs = self._build_system(mp, process_info, scheme, dof_set)
@@ -356,7 +356,13 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
         # the default constructor builds the default inner solver (skyline LU)
         self.assertIsNotNone(KratosMultiphysics.Future.RigidBodyModePinningSolver())
         self.assertIsNotNone(KratosMultiphysics.Future.RigidBodyModePinningSolver(
-            KratosMultiphysics.Parameters('{"inner_solver_settings": {"solver_type": "eigen_sparse_lu"}, "residual_tolerance": 1.0e-4}')))
+            KratosMultiphysics.Parameters('''{
+                "inner_solver_settings": {"solver_type": "eigen_sparse_lu"},
+                "residual_tolerance": 1.0e-4,
+                "use_element_topology": false,
+                "max_svd_candidates": 64,
+                "echo_level": 0
+            }''')))
         # an unknown inner solver type must raise an error
         with self.assertRaisesRegex(RuntimeError, "unknown"):
             KratosMultiphysics.Future.RigidBodyModePinningSolver(
