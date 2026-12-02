@@ -91,3 +91,6 @@ remote_*.md
 
 # External downloaded libs (TPL downloaded libs, etc...)
 external_libraries/tetgen/*
+
+# Generated JSON schemas (produced by scripts/schema_generators at build time)
+/schemas/
