@@ -35,6 +35,7 @@
 #include "custom_constitutive/DEM_D_DMT_cohesive_law.h"
 #include "custom_constitutive/DEM_D_Stress_dependent_cohesive_CL.h"
 #include "custom_constitutive/dem_d_linear_custom_constants_cl.h"
+#include "custom_constitutive/DEM_D_Linear_viscous_Coulomb_pressure_solution_CL.h"
 #include "custom_constitutive/DEM_D_Conical_damage_CL.h"
 #include "custom_constitutive/DEM_D_Quadratic_CL.h"
 #include "custom_constitutive/DEM_D_void_CL.h"
@@ -214,6 +215,7 @@ KRATOS_CREATE_VARIABLE(double, PARTICLE_ROTATION_DAMP_RATIO)
 KRATOS_CREATE_VARIABLE(double, DAMPING_GAMMA)
 KRATOS_CREATE_VARIABLE(double, K_NORMAL)
 KRATOS_CREATE_VARIABLE(double, K_TANGENTIAL)
+KRATOS_CREATE_VARIABLE(double, PRESSURE_SOLUTION_CONSTANT)
 KRATOS_CREATE_VARIABLE(double, CONICAL_DAMAGE_CONTACT_RADIUS)
 KRATOS_CREATE_VARIABLE(double, CONICAL_DAMAGE_MAX_STRESS)
 KRATOS_CREATE_VARIABLE(double, CONICAL_DAMAGE_ALPHA)
@@ -722,6 +724,7 @@ void KratosDEMApplication::Register() {
     KRATOS_REGISTER_VARIABLE(DAMPING_GAMMA)
     KRATOS_REGISTER_VARIABLE(K_NORMAL)
     KRATOS_REGISTER_VARIABLE(K_TANGENTIAL)
+    KRATOS_REGISTER_VARIABLE(PRESSURE_SOLUTION_CONSTANT)
     KRATOS_REGISTER_VARIABLE(CONICAL_DAMAGE_CONTACT_RADIUS)
     KRATOS_REGISTER_VARIABLE(CONICAL_DAMAGE_MAX_STRESS)
     KRATOS_REGISTER_VARIABLE(CONICAL_DAMAGE_ALPHA)
@@ -1057,6 +1060,7 @@ void KratosDEMApplication::Register() {
     Serializer::Register("DEM_D_DMT_Cohesive_Law", DEM_D_DMT_Cohesive_Law());
     Serializer::Register("DEM_D_Stress_Dependent_Cohesive", DEM_D_Stress_Dependent_Cohesive());
     Serializer::Register("DEM_D_Linear_Custom_Constants", DEM_D_Linear_Custom_Constants());
+    Serializer::Register("DEM_D_Linear_viscous_Coulomb_pressure_solution", DEM_D_Linear_viscous_Coulomb_pressure_solution());
     Serializer::Register("DEM_D_Conical_damage", DEM_D_Conical_damage());
     Serializer::Register("DEM_D_Hertz_viscous_Coulomb_Nestle", DEM_D_Hertz_viscous_Coulomb_Nestle());
     Serializer::Register("DEM_D_Quadratic", DEM_D_Quadratic());

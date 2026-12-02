@@ -51,6 +51,7 @@
 #include "custom_constitutive/DEM_Dempack_dev_CL.h"
 #include "custom_constitutive/DEM_Dempack_2D_dev_CL.h"
 #include "custom_constitutive/dem_d_linear_custom_constants_cl.h"
+#include "custom_constitutive/DEM_D_Linear_viscous_Coulomb_pressure_solution_CL.h"
 #include "custom_constitutive/DEM_D_Conical_damage_CL.h"
 #include "custom_constitutive/dem_kdem_2d_cl.h"
 #include "custom_constitutive/dem_kdem_fabric_2d_cl.h"
@@ -129,6 +130,10 @@ void AddCustomConstitutiveLawsToPython(pybind11::module& m) {
         ;
 
     py::class_<DEM_D_Linear_Custom_Constants, DEM_D_Linear_Custom_Constants::Pointer, DEM_D_Linear_viscous_Coulomb>(m, "DEM_D_Linear_Custom_Constants")
+        .def(py::init<>())
+        ;
+
+    py::class_<DEM_D_Linear_viscous_Coulomb_pressure_solution, DEM_D_Linear_viscous_Coulomb_pressure_solution::Pointer, DEM_D_Linear_viscous_Coulomb>(m, "DEM_D_Linear_viscous_Coulomb_pressure_solution")
         .def(py::init<>())
         ;
 
