@@ -211,6 +211,9 @@ void   SetDensityFromProperties(double* density);
 virtual int    GetParticleMaterial();
 void   SetParticleMaterialFromProperties(int* particle_material);
 
+double& GetPressureSolutionIndentation(IndexType NeighbourId);
+double& GetPressureSolutionIndentationWithFEM(IndexType WallId);
+
 
 array_1d<double, 3>& GetForce();
 
@@ -459,6 +462,8 @@ double mInitializationTime;
 double mIndentationInitialOption;
 std::map<int, double> mIndentationInitial;
 std::map<int, double> mIndentationInitialWall;
+std::map<IndexType, double> mPressureSolutionIndentations;
+std::map<IndexType, double> mPressureSolutionIndentationsWithFEM;
 double mProgrammedDestructionTime=-1.0; // set to a negative value, so that when marked TO_ERASE, elimination is by default.
 double mRadius;
 double mInitialRadius;
@@ -516,6 +521,9 @@ virtual void save(Serializer& rSerializer) const override
     rSerializer.save("mSearchRadius", mSearchRadius);
     rSerializer.save("mRealMass", mRealMass);
     rSerializer.save("mClusterId", mClusterId);
+
+    rSerializer.save("PressureSolutionIndentations", mPressureSolutionIndentations);
+    rSerializer.save("PressureSolutionIndentationsWithFEM", mPressureSolutionIndentationsWithFEM);
 }
 
 virtual void load(Serializer& rSerializer) override
@@ -569,6 +577,9 @@ virtual void load(Serializer& rSerializer) override
     rSerializer.load("mSearchRadius", mSearchRadius);
     rSerializer.load("mRealMass", mRealMass);
     rSerializer.load("mClusterId", mClusterId);
+
+    rSerializer.load("PressureSolutionIndentations", mPressureSolutionIndentations);
+    rSerializer.load("PressureSolutionIndentationsWithFEM", mPressureSolutionIndentationsWithFEM);
 }
 
 }; // Class SphericParticle

@@ -145,6 +145,8 @@ SphericParticle& SphericParticle::operator=(const SphericParticle& rOther) {
     mDiscontinuumConstitutiveLaw = rOther.mDiscontinuumConstitutiveLaw->CloneUnique();
     mRollingFrictionModel = rOther.mRollingFrictionModel->CloneUnique();
     mGlobalDampingModel = rOther.mGlobalDampingModel->CloneUnique();
+    mPressureSolutionIndentations = rOther.mPressureSolutionIndentations;
+    mPressureSolutionIndentationsWithFEM = rOther.mPressureSolutionIndentationsWithFEM;
 
     if (rOther.mStressTensor != NULL) {
         mStressTensor  = new BoundedMatrix<double, 3, 3>(3,3);
@@ -2343,5 +2345,16 @@ double SphericParticle::SlowGetYoung() const                    { return GetProp
 double SphericParticle::SlowGetPoisson() const                  { return GetProperties()[POISSON_RATIO];               }
 double SphericParticle::SlowGetDensity() const                  { return GetProperties()[PARTICLE_DENSITY];            }
 int    SphericParticle::SlowGetParticleMaterial() const         { return GetProperties()[PARTICLE_MATERIAL];           }
+
+
+double& SphericParticle::GetPressureSolutionIndentation(const IndexType NeighbourId)
+{
+    return mPressureSolutionIndentations[NeighbourId];
+}
+
+double& SphericParticle::GetPressureSolutionIndentationWithFEM(const IndexType WallId)
+{
+    return mPressureSolutionIndentationsWithFEM[WallId];
+}
 
 }  // namespace Kratos.

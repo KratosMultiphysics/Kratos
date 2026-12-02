@@ -61,7 +61,8 @@ namespace Kratos {
     }
 
     double DEM_D_Linear_viscous_Coulomb_pressure_solution::CalculateNormalForce(const double indentation) {
-        return mKn * std::max(0.0, indentation - mPressureSolutionIndentation);
+        const double effective_indentation = std::max( 0.0, indentation - mPressureSolutionIndentation);
+        return mKn * effective_indentation;
     }
 
     void DEM_D_Linear_viscous_Coulomb_pressure_solution::CalculateForces(const ProcessInfo& r_process_info,
@@ -78,6 +79,9 @@ namespace Kratos {
                                                        bool& sliding, double LocalCoordSystem[3][3]) {
 
         InitializeContact(element1, element2, indentation);
+
+        double& r_pressure_solution_indentation = element1->GetPressureSolutionIndentation(element2->Id());
+        mPressureSolutionIndentation = r_pressure_solution_indentation;
 
         LocalElasticContactForce[2]  = CalculateNormalForce(element1, element2, indentation, LocalCoordSystem);
         cohesive_force               = CalculateCohesiveNormalForce(element1, element2, indentation);
@@ -115,10 +119,28 @@ namespace Kratos {
         const double distance = norm_2(r_other_coordinates - r_my_coordinates);
         const double h = (distance * distance + my_radius * my_radius - other_radius * other_radius) / (2.0 * distance);
         const double contact_area = Globals::Pi * std::max(0.0, my_radius * my_radius - h * h);
+        
         Properties& properties_of_this_contact = element1->GetProperties().GetSubProperties(element2->GetProperties().Id());
         const double pressure_solution_constant_Zd = properties_of_this_contact[PRESSURE_SOLUTION_CONSTANT];
-        const double pressure_solution_rate = Globals::Pi * pressure_solution_constant_Zd * normal_contact_force / (contact_area * contact_area);
-        mPressureSolutionIndentation += pressure_solution_rate * r_process_info[DELTA_TIME];
+        
+        const double effective_indentation = std::max(0.0, indentation - mPressureSolutionIndentation);
+        const double pressure_solution_normal_force =std::max(0.0,LocalElasticContactForce[2]);
+
+        double pressure_solution_rate = 0.0;
+        double proposed_increment = 0.0;
+        double actual_increment = 0.0;
+
+        if (pressure_solution_constant_Zd > 0.0 && pressure_solution_normal_force > 0.0 && effective_indentation > 0.0 && contact_area > std::numeric_limits<double>::epsilon()) {
+            
+            pressure_solution_rate = Globals::Pi * pressure_solution_constant_Zd * pressure_solution_normal_force / (contact_area * contact_area);
+            proposed_increment = pressure_solution_rate * r_process_info[DELTA_TIME];
+            actual_increment =std::min(proposed_increment, effective_indentation);
+
+        }
+
+        mPressureSolutionIndentation += actual_increment;
+        r_pressure_solution_indentation =mPressureSolutionIndentation;
+
     }
 
 } // namespace Kratos
