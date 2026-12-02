@@ -214,6 +214,29 @@ class ZeroRegularizer(Regularizer):
         return mu
 
 
+class TotalVariationRegularizer(Regularizer):
+    """R(x) = sum_i beta_i Omega_i |x_i|; with the jump operator this is the P0 total variation.
+
+    R* is the indicator of |mu_i| <= beta_i (6.8), hence prox_{gamma R*} is a clip (6.9).
+    With G = I it is a weighted l1 norm with the exact soft-threshold prox (used in tests).
+    """
+    def __init__(self, operator: scipy.sparse.spmatrix, weights: numpy.ndarray, beta: 'typing.Union[float, numpy.ndarray]') -> None:
+        super().__init__(operator, weights)
+        self.beta = numpy.broadcast_to(numpy.asarray(beta, dtype=numpy.float64), self.weights.shape).copy()
+        if numpy.any(self.beta < 0.0):
+            raise RuntimeError("Total variation weights must be non-negative.")
+
+    def Value(self, x: numpy.ndarray) -> float:
+        return float(numpy.dot(self.beta * self.weights, numpy.abs(x)))
+
+    def ConjugateValue(self, mu: numpy.ndarray) -> float:
+        tolerance = 1e-12 * (1.0 + self.beta)
+        return 0.0 if numpy.all(numpy.abs(mu) <= self.beta + tolerance) else math.inf
+
+    def ProxConjugate(self, mu: numpy.ndarray, gamma: float) -> numpy.ndarray:
+        return numpy.clip(mu, -self.beta, self.beta)
+
+
 # ---------------------------------------------------------------------------------------------
 # Composite quadratic subproblem min_y 1/2 ||y - q||_A^2 + R(G y) and its Fenchel dual
 # ---------------------------------------------------------------------------------------------

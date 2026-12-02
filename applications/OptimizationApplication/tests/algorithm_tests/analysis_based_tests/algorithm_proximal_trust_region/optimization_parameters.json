@@ -1,0 +1,118 @@
+{
+    "problem_data": {
+        "parallel_type": "OpenMP",
+        "echo_level": 0
+    },
+    "model_parts": [
+        {
+            "settings": {
+                "model_part_name": "Structure",
+                "domain_size": 3,
+                "input_filename": "../../../mdpas/algorithms_test_input/unconstraint/Structure"
+            }
+        }
+    ],
+    "analyses": [
+        {
+            "name": "Structure_static",
+            "type": "kratos_analysis_execution_policy",
+            "settings": {
+                "model_part_names": [
+                    "Structure"
+                ],
+                "analysis_module": "KratosMultiphysics.StructuralMechanicsApplication",
+                "analysis_type": "StructuralMechanicsAnalysis",
+                "analysis_settings": {
+                    "@include_json": "../../../mdpas/algorithms_test_input/unconstraint/primal_parameters.json"
+                },
+                "analysis_output_settings": {
+                    "nodal_solution_step_data_variables": [
+                        "DISPLACEMENT"
+                    ]
+                }
+            }
+        }
+    ],
+    "responses": [
+        {
+            "name": "strain_energy",
+            "type": "linear_strain_energy_response_function",
+            "settings": {
+                "evaluated_model_part_names": [
+                    "Structure"
+                ],
+                "primal_analysis_name": "Structure_static",
+                "perturbation_size": 1e-08
+            }
+        }
+    ],
+    "controls": [
+        {
+            "name": "material_control",
+            "type": "material.material_properties_control",
+            "settings": {
+                "model_part_names": [
+                    "Structure"
+                ],
+                "control_variable_name": "YOUNG_MODULUS"
+            }
+        }
+    ],
+    "algorithm_settings": {
+        "type": "algorithm_proximal_trust_region",
+        "controls": [
+            "material_control"
+        ],
+        "objective": {
+            "response_expression": "strain_energy",
+            "type": "minimization",
+            "scaling": 1.0
+        },
+        "settings": {
+            "echo_level": 0,
+            "stationarity_tolerance": 1e-06,
+            "control_settings": [
+                {
+                    "control_name": "material_control",
+                    "model_part_names": [
+                        "Structure"
+                    ],
+                    "control_scale": 28132900000.0,
+                    "metric": {
+                        "type": "lumped_mass"
+                    },
+                    "regularizer": {
+                        "type": "total_variation",
+                        "weight": 0.001
+                    }
+                }
+            ],
+            "trust_region": {
+                "initial_radius": 0.1,
+                "max_radius": 1.0
+            },
+            "model": {
+                "type": "lbfgs"
+            },
+            "conv_settings": {
+                "max_iter": 6
+            }
+        }
+    },
+    "processes": {
+        "kratos_processes": {},
+        "optimization_data_processes": {
+            "output_processes": [
+                {
+                    "type": "optimization_problem_ascii_output_process",
+                    "module": "KratosMultiphysics.OptimizationApplication.processes",
+                    "settings": {
+                        "output_file_name": "summary.csv",
+                        "write_kratos_version": false,
+                        "write_time_stamp": false
+                    }
+                }
+            ]
+        }
+    }
+}

@@ -54,6 +54,9 @@ import algorithm_tests.test_proximal_trust_region_math
 import algorithm_tests.test_element_face_graph_utilities
 import algorithm_tests.test_point_graph_utilities
 import algorithm_tests.test_algorithm_proximal_trust_region
+import algorithm_tests.test_proximal_trust_region_paper_examples
+import algorithm_tests.proximal_trust_region_benchmark.test_proximal_trust_region_semilinear_benchmark
+import algorithm_tests.analysis_based_tests.algorithm_proximal_trust_region.test_proximal_trust_region_analysis
 import algorithm_tests.analysis_based_tests.algorithm_steepest_descent_qnbb.test_steepest_descent_analysis
 import algorithm_tests.analysis_based_tests.algorithm_steepest_descent.test_steepest_descent_analysis
 import algorithm_tests.analysis_based_tests.algorithm_nesterov_accelerated_gradient.test_nestervo_accelerated_gradient_analysis
@@ -145,6 +148,8 @@ def AssembleTestSuites():
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([algorithm_tests.test_element_face_graph_utilities.TestElementFaceGraphUtilities]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([algorithm_tests.test_point_graph_utilities.TestPointGraphUtilities]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([algorithm_tests.test_algorithm_proximal_trust_region.TestAlgorithmProximalTrustRegion]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([algorithm_tests.test_proximal_trust_region_paper_examples.TestProximalTrustRegionPaperExamples]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([algorithm_tests.analysis_based_tests.algorithm_proximal_trust_region.test_proximal_trust_region_analysis.TestProximalTrustRegionAnalysis]))
 
 
 
@@ -153,6 +158,7 @@ def AssembleTestSuites():
 
     # Adding small tests to nightly tests
     nightSuite.addTests(smallSuite)
+    nightSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([algorithm_tests.proximal_trust_region_benchmark.test_proximal_trust_region_semilinear_benchmark.TestProximalTrustRegionSemilinearBenchmark]))
 
     # Adding validation tests
     validationSuite = suites['validation']

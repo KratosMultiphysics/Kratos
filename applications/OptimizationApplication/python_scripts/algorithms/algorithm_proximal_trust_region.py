@@ -30,24 +30,30 @@ class AlgorithmProximalTrustRegion(Algorithm):
     """Proximal trust-region method for min f(w) + R(T w) with relative primal-dual gap certificates.
 
     H. Antil, "Relative Primal-Dual Gap Certificates for Operator-Composite Trust-Region Methods",
-    arXiv:2609.27348 (Algorithms 3.7, 4.1 and 4.3). f is the standardized objective. The only regularizer
-    available here is "none" (R = 0); the proximal machinery in proximal_trust_region_math.py works with any
-    Regularizer subclass. Each control can carry its own metric (euclidean, lumped_mass or h1) in
-    "control_settings"; controls without an entry use the euclidean metric.
+    arXiv:2609.27348 (Algorithms 3.7, 4.1 and 4.3). f is the standardized objective, R(T w) a total
+    variation of element-wise control fields (two-point face jumps) or of point-condition fields
+    (graph TV between neighbouring points). Each control can carry its own metric (euclidean,
+    lumped_mass or h1) and regularizer in "control_settings"; controls without an entry use the
+    euclidean metric and no regularizer.
 
     Notes:
         - One optimization step is one accepted iterate; rejected trials (one primal solve each) are
           an inner loop and are reported in the next step ("num_trials", "rho").
-        - tau, the radii and the stationarity tolerance act on the standardized objective in W-norm units.
-          Scale the objective so that its gradient is of order one.
-        - "control_scale" c makes a control dimensionless: the method works with w / c (metric / c^2),
-          so the radii do not depend on the control units.
-        - The lumped_mass and h1 metrics need "model_part_names" and a "graph" of the control: element-wise
-          scalar fields use the "element_faces" graph (two-point face jumps), fields of shape (n,) or (n,c)
-          on point conditions (e.g. POINT_LOAD) a point graph ("mesh_edges": loaded nodes sharing an element
-          edge of "graph.model_part_names", default the root model parts of the control; "radius": distance
-          <= "graph.radius"; edge weight 1 ("unit") or 1/length ("inverse_distance")). h1 is
-          M = diag|K| / c^2 + l^2 G^T Omega G; lumped_mass raises on point conditions (no measure).
+        - The TV weight, tau, the radii and the stationarity tolerance act on the standardized
+          objective in W-norm units. Scale the objective so that its gradient is of order one.
+        - TV acts on the control field, i.e. on the unfiltered field of filtered controls.
+        - "control_scale" c makes a control dimensionless: the method works with w / c (metric / c^2,
+          TV operator / c), so the TV weight and the radii do not depend on the control units.
+        - Point conditions (control field of shape (n,) or (n,c) on 1-node conditions, e.g. POINT_LOAD):
+          R = weight * sum_edges w_e sum_k |F_i^k - F_j^k| (anisotropic, per component) over the "graph"
+          of the control ("mesh_edges": loaded nodes sharing an element edge of "graph.model_part_names",
+          default the root model parts of the control; "radius": distance <= "graph.radius"); w_e = 1 ("unit") or 1/length
+          ("inverse_distance"). Metrics: euclidean and h1 (I/c^2 + l^2 G^T Omega G); lumped_mass raises.
+          Elements default to the "element_faces" graph, conditions to "mesh_edges".
+        - The TV acts on the control field phi. With an identity filter and an identity projection phi is
+          the physical field, so the TV is the TV of the physical values; with a nonlinear projection
+          (e.g. clamping) jumps of phi are weighted by 1/s'(phi) in physical terms. Do not combine the
+          graph TV with explicit-filter smoothing of the same control.
         - Model types: "zero" (B = 0, Cauchy steps only), "lbfgs", or "custom" with a model object
           given by SetModel before Initialize (interface in proximal_trust_region_math.py).
     """
@@ -117,7 +123,8 @@ class AlgorithmProximalTrustRegion(Algorithm):
                     "length_scale": 1.0
                 },
                 "regularizer"     : {
-                    "type"  : "none"
+                    "type"  : "none",
+                    "weight": 0.0
                 }
             }"""
         }
@@ -378,8 +385,10 @@ class AlgorithmProximalTrustRegion(Algorithm):
             if metric_type == "h1" and entry["metric"]["length_scale"].GetDouble() <= 0.0:
                 raise RuntimeError(f"The h1 metric of control \"{control_name}\" requires a positive \"length_scale\".")
             regularizer_type = entry["regularizer"]["type"].GetString()
-            if regularizer_type not in ["none"]:
-                raise RuntimeError(f"Unsupported regularizer type \"{regularizer_type}\" for control \"{control_name}\". Supported: none.")
+            if regularizer_type not in ["none", "total_variation"]:
+                raise RuntimeError(f"Unsupported regularizer type \"{regularizer_type}\" for control \"{control_name}\". Supported: none, total_variation.")
+            if entry["regularizer"]["weight"].GetDouble() < 0.0:
+                raise RuntimeError(f"The regularizer weight of control \"{control_name}\" must be non-negative.")
             if entry["control_scale"].GetDouble() <= 0.0:
                 raise RuntimeError(f"The control scale of control \"{control_name}\" must be positive.")
             graph_type = entry["graph"]["type"].GetString()
@@ -459,17 +468,19 @@ class AlgorithmProximalTrustRegion(Algorithm):
         return settings
 
     def __BuildOperators(self) -> None:
-        """Assembles the block-diagonal metric; the regularizer is zero (no operator, ||T||^2 = 0)."""
+        """Assembles the block-diagonal metric, the stacked TV operator and the bound of ||T||^2."""
         empty_field = self.master_control.GetEmptyField()
         metric_blocks: 'list[numpy.ndarray | scipy.sparse.spmatrix]' = []
-        col_offset = 0
+        rows, cols, vals, omegas, betas = [], [], [], [], []
+        norm_bounds = [0.0]
+        row_offset, col_offset = 0, 0
 
         for control, ta in zip(self.master_control.GetListOfControls(), empty_field.GetTensorAdaptors()):
             size = ta.data.size
-            metric_settings, model_part_operation, inv_scale = None, None, 1.0
+            metric_settings, regularizer_settings, model_part_operation, inv_scale = None, None, None, 1.0
             if control.GetName() in self.__control_settings:
                 entry, model_part_operation = self.__control_settings[control.GetName()]
-                metric_settings = entry["metric"]
+                metric_settings, regularizer_settings = entry["metric"], entry["regularizer"]
                 inv_scale = 1.0 / entry["control_scale"].GetDouble()
 
             if model_part_operation is None:
@@ -507,10 +518,23 @@ class AlgorithmProximalTrustRegion(Algorithm):
             if metric_type == "h1":
                 length_scale = metric_settings["length_scale"].GetDouble()
                 metric_blocks.append(scipy.sparse.diags(measures * inv_scale ** 2) + (length_scale ** 2) * (G.T @ scipy.sparse.diags(omega) @ G))
+                bound = 1.0 / length_scale ** 2
             else:
-                metric_blocks.append((measures if metric_type == "lumped_mass" else numpy.ones(size)) * inv_scale ** 2)
+                weights = (measures if metric_type == "lumped_mass" else numpy.ones(size)) * inv_scale ** 2
+                metric_blocks.append(weights)
+                bound = ptr.GershgorinOperatorNormSquaredBound(G, omega, weights)
 
-            Kratos.Logger.PrintInfo(self.__class__.__name__, f"Control \"{control.GetName()}\": {graph_info}, metric = {metric_type}.")
+            if regularizer_settings["type"].GetString() == "total_variation":
+                coo = G.tocoo()
+                rows.append(coo.row + row_offset)
+                cols.append(coo.col + col_offset)
+                vals.append(coo.data)
+                omegas.append(omega)
+                betas.append(numpy.full(omega.size, regularizer_settings["weight"].GetDouble()))
+                row_offset += G.shape[0]
+                norm_bounds.append(bound)
+
+            Kratos.Logger.PrintInfo(self.__class__.__name__, f"Control \"{control.GetName()}\": {graph_info}, metric = {metric_type}, regularizer = {regularizer_settings['type'].GetString()}.")
             col_offset += size
 
         if all(isinstance(block, numpy.ndarray) for block in metric_blocks):
@@ -518,8 +542,12 @@ class AlgorithmProximalTrustRegion(Algorithm):
         else:
             self.__metric = ptr.SparseMetric(scipy.sparse.block_diag([scipy.sparse.diags(block) if isinstance(block, numpy.ndarray) else block for block in metric_blocks], format="csc"))
 
-        self.__regularizer = ptr.ZeroRegularizer(col_offset)
-        self.__operator_norm_squared = 0.0
+        if row_offset > 0:
+            G_total = scipy.sparse.csr_matrix((numpy.concatenate(vals), (numpy.concatenate(rows), numpy.concatenate(cols))), shape=(row_offset, col_offset))
+            self.__regularizer = ptr.TotalVariationRegularizer(G_total, numpy.concatenate(omegas), numpy.concatenate(betas))
+        else:
+            self.__regularizer = ptr.ZeroRegularizer(col_offset)
+        self.__operator_norm_squared = max(norm_bounds)
 
     def __CreateConvergenceCriteria(self, settings: Kratos.Parameters) -> ConvergenceCriterion:
         default_settings = Kratos.Parameters("""{

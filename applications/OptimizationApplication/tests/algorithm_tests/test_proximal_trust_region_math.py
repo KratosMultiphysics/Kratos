@@ -10,27 +10,6 @@ try:
 except ImportError:
     scipy_available = False
 
-if scipy_available:
-    class WeightedL1Regularizer(ptr.Regularizer):
-        """Test-only nonzero regularizer R(x) = sum_i beta_i Omega_i |x_i| for the generic proximal machinery.
-
-        R* is the indicator of |mu_i| <= beta_i, so prox_{gamma R*} is a clip. With G = I and a diagonal
-        metric the primal prox is an exact soft threshold.
-        """
-        def __init__(self, operator, weights, beta) -> None:
-            super().__init__(operator, weights)
-            self.beta = numpy.broadcast_to(numpy.asarray(beta, dtype=numpy.float64), self.weights.shape).copy()
-
-        def Value(self, x: numpy.ndarray) -> float:
-            return float(numpy.dot(self.beta * self.weights, numpy.abs(x)))
-
-        def ConjugateValue(self, mu: numpy.ndarray) -> float:
-            tolerance = 1e-12 * (1.0 + self.beta)
-            return 0.0 if numpy.all(numpy.abs(mu) <= self.beta + tolerance) else math.inf
-
-        def ProxConjugate(self, mu: numpy.ndarray, gamma: float) -> numpy.ndarray:
-            return numpy.clip(mu, -self.beta, self.beta)
-
 
 def GridGraph(n: int):
     """P0 face graph of an n x n grid of unit-square cells on (0, 1)^2."""
@@ -53,7 +32,7 @@ class TestProximalTrustRegionMath(kratos_unittest.TestCase):
         first, second, face_measures, distances, self.element_measures = GridGraph(self.n)
         self.G, self.omega = ptr.JumpGradientOperator(first, second, face_measures, distances, self.n * self.n)
         self.beta = 0.05
-        self.regularizer = WeightedL1Regularizer(self.G, self.omega, self.beta)
+        self.regularizer = ptr.TotalVariationRegularizer(self.G, self.omega, self.beta)
         self.metrics = {
             "euclidean": (ptr.DiagonalMetric(numpy.ones(self.n * self.n)), ptr.GershgorinOperatorNormSquaredBound(self.G, self.omega, numpy.ones(self.n * self.n))),
             "lumped_mass": (ptr.DiagonalMetric(self.element_measures), ptr.GershgorinOperatorNormSquaredBound(self.G, self.omega, self.element_measures)),
@@ -106,7 +85,7 @@ class TestProximalTrustRegionMath(kratos_unittest.TestCase):
         size = 20
         m = self.rng.uniform(0.5, 2.0, size)
         omega = self.rng.uniform(0.5, 2.0, size)
-        regularizer = WeightedL1Regularizer(scipy.sparse.identity(size), omega, 0.7)
+        regularizer = ptr.TotalVariationRegularizer(scipy.sparse.identity(size), omega, 0.7)
         metric = ptr.DiagonalMetric(m)
         t = 0.4
         q = self.rng.standard_normal(size)
@@ -299,9 +278,9 @@ class TestGraphDifferenceOperator(kratos_unittest.TestCase):
         F = numpy.array([[1.0, -2.0, 0.0], [0.5, 1.0, 0.0], [0.5, 4.0, -1.0], [3.0, 1.0, 0.0]])
         beta = 0.3
         by_hand = beta * sum(w * numpy.abs(F[i] - F[j]).sum() for i, j, w in zip(self.first, self.second, self.weights))
-        self.assertAlmostEqual(WeightedL1Regularizer(G, omega, beta).ValueAt(F.ravel()), by_hand, 12)
+        self.assertAlmostEqual(ptr.TotalVariationRegularizer(G, omega, beta).ValueAt(F.ravel()), by_hand, 12)
         # a field that is constant over the vertices has zero value
-        self.assertAlmostEqual(WeightedL1Regularizer(G, omega, beta).ValueAt(numpy.tile([1.0, 2.0, 3.0], 4)), 0.0, 14)
+        self.assertAlmostEqual(ptr.TotalVariationRegularizer(G, omega, beta).ValueAt(numpy.tile([1.0, 2.0, 3.0], 4)), 0.0, 14)
 
     def test_GershgorinBound(self):
         for components in [1, 3]:
@@ -319,7 +298,7 @@ class TestGraphDifferenceOperator(kratos_unittest.TestCase):
         # min 1/2 ||y - q||^2 + beta w sum_k |y1^k - y2^k|: per component, move each vertex by beta w if |q1 - q2| > 2 beta w, else the mean
         w, beta = 1.7, 0.4
         G, omega = ptr.GraphDifferenceOperator(numpy.array([0]), numpy.array([1]), numpy.array([w]), 2, 3)
-        regularizer = WeightedL1Regularizer(G, omega, beta)
+        regularizer = ptr.TotalVariationRegularizer(G, omega, beta)
         q = numpy.array([[2.0, 0.3, -1.0], [0.0, -0.1, 3.0]])  # differences 2.0 (active), 0.4 (inactive), -4.0 (active)
         metric = ptr.DiagonalMetric(numpy.ones(6))
         problem = ptr.CompositeQuadraticProblem(ptr.ScaledMetricOperator(metric, 1.0), q.ravel(), regularizer)

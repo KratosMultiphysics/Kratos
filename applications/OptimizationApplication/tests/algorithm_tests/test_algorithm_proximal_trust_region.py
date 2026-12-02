@@ -119,7 +119,7 @@ class TestAlgorithmProximalTrustRegion(kratos_unittest.TestCase):
             self.assertLessEqual(current, previous + 1e-12)
 
     def test_ConvexTrackingConvergesToTarget(self):
-        # min sum (rho - 2)^2: the minimizer is rho = 2
+        # min sum (rho - 2)^2 + beta TV(rho): the minimizer is rho = 2 (zero TV)
         self.__AddTrackingResponse([2.0])
         algorithm = self.__CreateAlgorithm("tracking", """{
             "stationarity_tolerance": 1e-8,
@@ -127,7 +127,7 @@ class TestAlgorithmProximalTrustRegion(kratos_unittest.TestCase):
                 "control_name"    : "control",
                 "model_part_names": ["test"],
                 "metric"          : { "type": "euclidean" },
-                "regularizer"     : { "type": "none" }
+                "regularizer"     : { "type": "total_variation", "weight": 0.05 }
             }],
             "model"        : { "type": "zero" },
             "conv_settings": { "max_iter": 200 }
@@ -139,7 +139,7 @@ class TestAlgorithmProximalTrustRegion(kratos_unittest.TestCase):
         self.__CheckMonotoneDecrease()
 
     def test_DoubleWellStationarity(self):
-        # nonconvex smooth part: sum (rho - 1)^2 (rho - 3)^2, each element goes to the well of its initial half
+        # nonconvex smooth part: sum (rho - 1)^2 (rho - 3)^2, TV clusters the wells
         for metric, model in [("lumped_mass", "lbfgs"), ("h1", "lbfgs"), ("h1", "zero")]:
             with self.subTest(metric=metric, model=model):
                 self.__CreateProblem()
@@ -150,7 +150,7 @@ class TestAlgorithmProximalTrustRegion(kratos_unittest.TestCase):
                         "control_name"    : "control",
                         "model_part_names": ["test"],
                         "metric"          : { "type": \"""" + metric + """\", "length_scale": 0.25 },
-                        "regularizer"     : { "type": "none" }
+                        "regularizer"     : { "type": "total_variation", "weight": 0.2 }
                     }],
                     "model"        : { "type": \"""" + model + """\" },
                     "conv_settings": { "max_iter": 300 }
@@ -181,7 +181,7 @@ class TestAlgorithmProximalTrustRegion(kratos_unittest.TestCase):
                     "model_part_names": ["test"],
                     "control_scale"   : """ + repr(c) + """,
                     "metric"          : { "type": "h1", "length_scale": 0.25 },
-                    "regularizer"     : { "type": "none" }
+                    "regularizer"     : { "type": "total_variation", "weight": 0.2 }
                 }],
                 "conv_settings": { "max_iter": 300 }
             }""", c ** -4)
@@ -198,7 +198,7 @@ class TestAlgorithmProximalTrustRegion(kratos_unittest.TestCase):
                 "control_name"    : "control",
                 "model_part_names": ["test"],
                 "metric"          : { "type": "lumped_mass" },
-                "regularizer"     : { "type": "none" }
+                "regularizer"     : { "type": "total_variation", "weight": 0.01 }
             }],
             "trust_region" : { "initial_radius": 0.05, "max_radius": 0.2 },
             "conv_settings": { "max_iter": 3 }
@@ -288,8 +288,7 @@ class TestAlgorithmProximalTrustRegion(kratos_unittest.TestCase):
         cases = [
             ('{"control_settings": [{"control_name": "unknown"}]}', "which is not used by the algorithm"),
             ('{"control_settings": [{"control_name": "control", "metric": {"type": "h1"}}]}', '"model_part_names" are required'),
-            ('{"sigma": 1.5}', "0 < sigma < 1"),
-            ('{"control_settings": [{"control_name": "control", "model_part_names": ["test"], "regularizer": {"type": "total_variation"}}]}', "Unsupported regularizer type")
+            ('{"sigma": 1.5}', "0 < sigma < 1")
         ]
         for settings, message in cases:
             with self.subTest(settings=settings):
@@ -298,9 +297,8 @@ class TestAlgorithmProximalTrustRegion(kratos_unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, message):
                     self.__CreateAlgorithm("tracking", settings)
 
-    def __ControlSettings(self, graph: str) -> str:
-        # the h1 metric needs the graph of the control
-        return """{"control_settings": [{"control_name": "control", "model_part_names": ["test"], "graph": """ + graph + """, "metric": {"type": "h1", "length_scale": 0.25}}]}"""
+    def __ControlSettings(self, graph: str, regularizer: str = '"regularizer": {"type": "total_variation", "weight": 0.05}') -> str:
+        return """{"control_settings": [{"control_name": "control", "model_part_names": ["test"], "graph": """ + graph + """, """ + regularizer + """}]}"""
 
     def __CreateFromGraph(self, graph: str) -> AlgorithmProximalTrustRegion:
         self.setUp()  # an algorithm needs a fresh optimization problem
