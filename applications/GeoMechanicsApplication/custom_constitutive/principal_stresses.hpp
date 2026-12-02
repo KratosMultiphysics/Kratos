@@ -20,7 +20,7 @@
 
 namespace Kratos::Geo
 {
-class KRATOS_API(GEO_MECHANICS_APPLICATION) PrincipalStresses
+class PrincipalStresses
 {
 public:
     enum class AveragingType {
@@ -33,7 +33,13 @@ public:
     using InternalVectorType                  = BoundedVector<double, msVectorSize>;
 
     PrincipalStresses() = default;
-    PrincipalStresses(double Sigma1, double Sigma2, double Sigma3);
+
+    PrincipalStresses(double Sigma1, double Sigma2, double Sigma3)
+    {
+        mValues[0] = Sigma1;
+        mValues[1] = Sigma2;
+        mValues[2] = Sigma3;
+    }
 
     template <typename VectorType>
     explicit PrincipalStresses(const VectorType& rValues)
@@ -49,8 +55,9 @@ public:
         std::copy(first, last, mValues.begin());
     }
 
-    [[nodiscard]] const InternalVectorType& Values() const noexcept;
-    [[nodiscard]] InternalVectorType&       Values() noexcept;
+    [[nodiscard]] const InternalVectorType& Values() const noexcept { return mValues; }
+
+    [[nodiscard]] InternalVectorType& Values() noexcept { return mValues; }
 
     template <typename VectorType>
     VectorType CopyTo() const
@@ -60,9 +67,17 @@ public:
         return result;
     }
 
-    PrincipalStresses& operator+=(const PrincipalStresses& rRhs);
-    KRATOS_API(GEO_MECHANICS_APPLICATION)
-    friend PrincipalStresses operator+(PrincipalStresses Lhs, const PrincipalStresses& rRhs);
+    PrincipalStresses& operator+=(const PrincipalStresses& rRhs)
+    {
+        std::ranges::transform(mValues, rRhs.mValues, mValues.begin(), std::plus{});
+        return *this;
+    }
+
+    friend PrincipalStresses operator+(PrincipalStresses Lhs, const PrincipalStresses& rRhs)
+    {
+        Lhs += rRhs;
+        return Lhs;
+    }
 
 private:
     InternalVectorType mValues = ZeroVector{msVectorSize};

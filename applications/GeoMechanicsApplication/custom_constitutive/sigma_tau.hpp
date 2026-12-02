@@ -21,14 +21,19 @@
 namespace Kratos::Geo
 {
 
-class KRATOS_API(GEO_MECHANICS_APPLICATION) SigmaTau
+class SigmaTau
 {
 public:
     static constexpr std::size_t msVectorSize = 2;
     using InternalVectorType                  = BoundedVector<double, msVectorSize>;
 
     SigmaTau() = default;
-    SigmaTau(double Sigma, double Tau);
+
+    SigmaTau(double Sigma, double Tau)
+    {
+        mValues[0] = Sigma;
+        mValues[1] = Tau;
+    }
 
     template <typename VectorType>
     explicit SigmaTau(const VectorType& rValues)
@@ -44,11 +49,15 @@ public:
         std::copy(first, last, mValues.begin());
     }
 
-    [[nodiscard]] const InternalVectorType& Values() const noexcept;
-    [[nodiscard]] double                    Sigma() const noexcept;
-    double&                                 Sigma() noexcept;
-    [[nodiscard]] double                    Tau() const noexcept;
-    double&                                 Tau() noexcept;
+    [[nodiscard]] const InternalVectorType& Values() const noexcept { return mValues; }
+
+    [[nodiscard]] double Sigma() const noexcept { return mValues[0]; }
+
+    double& Sigma() noexcept { return mValues[0]; }
+
+    [[nodiscard]] double Tau() const noexcept { return mValues[1]; }
+
+    double& Tau() noexcept { return mValues[1]; }
 
     template <typename VectorType>
     VectorType CopyTo() const
@@ -58,9 +67,17 @@ public:
         return result;
     }
 
-    SigmaTau& operator+=(const SigmaTau& rRhs);
-    KRATOS_API(GEO_MECHANICS_APPLICATION)
-    friend SigmaTau operator+(SigmaTau Lhs, const SigmaTau& rRhs);
+    SigmaTau& operator+=(const SigmaTau& rRhs)
+    {
+        std::ranges::transform(mValues, rRhs.mValues, mValues.begin(), std::plus{});
+        return *this;
+    }
+
+    friend SigmaTau operator+(SigmaTau Lhs, const SigmaTau& rRhs)
+    {
+        Lhs += rRhs;
+        return Lhs;
+    }
 
 private:
     InternalVectorType mValues = ZeroVector{msVectorSize};

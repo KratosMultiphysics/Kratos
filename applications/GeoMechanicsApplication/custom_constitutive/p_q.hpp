@@ -21,14 +21,19 @@
 namespace Kratos::Geo
 {
 
-class KRATOS_API(GEO_MECHANICS_APPLICATION) PQ
+class PQ
 {
 public:
     static constexpr std::size_t msVectorSize = 2;
     using InternalVectorType                  = BoundedVector<double, msVectorSize>;
 
     PQ() = default;
-    PQ(double P, double Q);
+
+    PQ(double P, double Q)
+    {
+        mValues[0] = P;
+        mValues[1] = Q;
+    }
 
     template <typename VectorType>
     explicit PQ(const VectorType& rValues)
@@ -44,11 +49,15 @@ public:
         std::copy(first, last, mValues.begin());
     }
 
-    [[nodiscard]] const InternalVectorType& Values() const noexcept;
-    [[nodiscard]] double                    P() const noexcept;
-    double&                                 P() noexcept;
-    [[nodiscard]] double                    Q() const noexcept;
-    double&                                 Q() noexcept;
+    [[nodiscard]] const InternalVectorType& Values() const noexcept { return mValues; }
+
+    [[nodiscard]] double P() const noexcept { return mValues[0]; }
+
+    double& P() noexcept { return mValues[0]; }
+
+    [[nodiscard]] double Q() const noexcept { return mValues[1]; }
+
+    double& Q() noexcept { return mValues[1]; }
 
     template <typename VectorType>
     VectorType CopyTo() const
@@ -58,9 +67,17 @@ public:
         return result;
     }
 
-    PQ& operator+=(const PQ& rRhs);
-    KRATOS_API(GEO_MECHANICS_APPLICATION)
-    friend PQ operator+(PQ Lhs, const PQ& rRhs);
+    PQ& operator+=(const PQ& rRhs)
+    {
+        std::ranges::transform(mValues, rRhs.mValues, mValues.begin(), std::plus{});
+        return *this;
+    }
+
+    friend PQ operator+(PQ Lhs, const PQ& rRhs)
+    {
+        Lhs += rRhs;
+        return Lhs;
+    }
 
 private:
     InternalVectorType mValues = ZeroVector{msVectorSize};
