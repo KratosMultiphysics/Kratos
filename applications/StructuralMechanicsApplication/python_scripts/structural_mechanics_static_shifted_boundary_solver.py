@@ -34,10 +34,10 @@ class StaticMechanicalShiftedBoundarySolver(structural_mechanics_static_solver.S
         return this_defaults
 
     @classmethod
-    def GetSchema(cls):
-        """This function returns the JSON Schema for the settings used by this class
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
         """
-        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults = json.loads(super().GetSchemaString())
         defaults["description"] = "Settings for the StaticMechanicalShiftedBoundarySolver."
         defaults["properties"].update({
             "solver_type": {
@@ -60,7 +60,7 @@ class StaticMechanicalShiftedBoundarySolver(structural_mechanics_static_solver.S
                 "description": "Polynomial order of the Moving Least Squares extension operator."
             }
         })
-        return KratosMultiphysics.Parameters(json.dumps(defaults))
+        return json.dumps(defaults)
 
     def AddVariables(self):
         # Add structural mechanics required variables

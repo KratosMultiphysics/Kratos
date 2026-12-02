@@ -48,10 +48,10 @@ class FormfindingMechanicalSolver(MechanicalSolver):
         return this_defaults
 
     @classmethod
-    def GetSchema(cls):
-        """This function returns the JSON Schema for the settings used by this class
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
         """
-        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults = json.loads(super().GetSchemaString())
         defaults["description"] = "Settings for the FormfindingMechanicalSolver."
         defaults["properties"].update({
             "solver_type": {
@@ -89,7 +89,7 @@ class FormfindingMechanicalSolver(MechanicalSolver):
                 }
             }
         })
-        return KratosMultiphysics.Parameters(json.dumps(defaults))
+        return json.dumps(defaults)
 
 
 

@@ -141,9 +141,9 @@ public:
      * @details It does NOT describe the outer process wrapper ('python_module', 'process_name',
      * 'Parameters'), which is added by the process factory schema generator.
      */
-    static Parameters GetSchema()
+    static std::string GetSchemaString()
     {
-        return Parameters(R"schema({
+        return R"schema({
             "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "AssignScalarInputToEntitiesProcess",
             "description": "Schema for the inner 'Parameters' block of the scalar input (external data file) assignment process.",
@@ -169,7 +169,12 @@ public:
                 }
             },
             "required": ["model_part_name", "variable_name", "file"]
-        })schema");
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
     }
 
     ///@}

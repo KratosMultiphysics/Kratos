@@ -212,9 +212,9 @@ public:
      * CheckIfSelectedOptionIsAvailable, SetSmootherType, SetIterativeSolverType and
      * SetCoarseningType.
      */
-    static Parameters GetSchema()
+    static std::string GetSchemaString()
     {
-        return Parameters(R"schema({
+        return R"schema({
             "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "AMGCLSolver",
             "description": "Schema for the settings of the AMGCL multigrid solver ('amgcl').",
@@ -315,7 +315,12 @@ public:
                 }
             },
             "required": ["solver_type"]
-        })schema");
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
     }
 
     ///@}

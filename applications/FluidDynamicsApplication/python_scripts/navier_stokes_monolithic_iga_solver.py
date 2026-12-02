@@ -26,10 +26,10 @@ class NavierStokesMonolithicIgaSolver(NavierStokesMonolithicSolver):
         return default_settings
 
     @classmethod
-    def GetSchema(cls):
-        """This function returns the JSON Schema for the settings used by this class
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
         """
-        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults = json.loads(super().GetSchemaString())
         defaults["description"] = "Settings for the NavierStokesMonolithicIgaSolver."
         defaults["properties"].update({
             "solver_type": {
@@ -42,7 +42,7 @@ class NavierStokesMonolithicIgaSolver(NavierStokesMonolithicSolver):
                 "description": "Skip the replacement and check of the elements and conditions of the fluid model part."
             }
         })
-        return KratosMultiphysics.Parameters(json.dumps(defaults))
+        return json.dumps(defaults)
 
     def __init__(self, model, custom_settings):
         super().__init__(model, custom_settings)

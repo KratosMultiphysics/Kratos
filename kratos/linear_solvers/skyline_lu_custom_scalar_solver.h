@@ -71,9 +71,9 @@ public:
      * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
      * @details The solver takes no settings beyond the solver type selector.
      */
-    static Parameters GetSchema()
+    static std::string GetSchemaString()
     {
-        return Parameters(R"schema({
+        return R"schema({
             "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "SkylineLUCustomScalarSolver",
             "description": "Schema for the settings of the skyline LU direct solver with custom scalar type ('skyline_lu_complex').",
@@ -84,7 +84,12 @@ public:
                 }
             },
             "required": ["solver_type"]
-        })schema");
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
     }
 
     ~SkylineLUCustomScalarSolver() override

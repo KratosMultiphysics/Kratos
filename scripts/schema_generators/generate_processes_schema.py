@@ -2,7 +2,7 @@
 """Generate schemas/processes.json from the compiled bindings and Python process modules.
 
 Discovers concrete subclasses of KratosMultiphysics.Process that define
-their own GetSchema():
+their own GetSchemaString():
 
   a) C++-bound subclasses across the core module and the applications given
      via --apps;

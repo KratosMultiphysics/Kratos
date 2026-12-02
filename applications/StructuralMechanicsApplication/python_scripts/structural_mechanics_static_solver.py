@@ -23,10 +23,10 @@ class StaticMechanicalSolver(MechanicalSolver):
         KratosMultiphysics.Logger.PrintInfo("::[StaticMechanicalSolver]:: ", "Construction finished")
 
     @classmethod
-    def GetSchema(cls):
-        """This function returns the JSON Schema for the settings used by this class
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
         """
-        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults = json.loads(super().GetSchemaString())
         defaults["description"] = "Settings for the StaticMechanicalSolver."
         defaults["properties"].update({
             "solver_type": {
@@ -34,7 +34,7 @@ class StaticMechanicalSolver(MechanicalSolver):
                 "description": "Type of the solver (used by the solver factory)."
             }
         })
-        return KratosMultiphysics.Parameters(json.dumps(defaults))
+        return json.dumps(defaults)
 
     def _CreateScheme(self):
         scheme_settings = KratosMultiphysics.Parameters("""{

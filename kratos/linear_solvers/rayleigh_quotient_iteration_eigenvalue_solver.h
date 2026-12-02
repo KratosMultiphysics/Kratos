@@ -149,9 +149,9 @@ public:
     /**
      * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
      */
-    static Parameters GetSchema()
+    static std::string GetSchemaString()
     {
-        return Parameters(R"schema({
+        return R"schema({
             "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "RayleighQuotientIterationEigenvalueSolver",
             "description": "Schema for the settings of the Rayleigh quotient iteration eigenvalue solver.",
@@ -192,7 +192,12 @@ public:
                 }
             },
             "required": ["solver_type"]
-        })schema");
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
     }
 
     /// Copy constructor.

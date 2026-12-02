@@ -2,7 +2,7 @@
 """Generate schemas/solvers.json from the Python solver classes of a compiled Kratos.
 
 Discovers concrete subclasses of KratosMultiphysics.python_solver.PythonSolver
-that define their own GetSchema(), across the core package and the
+that define their own GetSchemaString(), across the core package and the
 applications given via --apps (their installed 'python_scripts' modules),
 plus KratosMultiphysics.Registry["Solvers"] if populated.
 """

@@ -123,10 +123,10 @@ class AdjointMonolithicSolver(AdjointFluidSolver):
         return default_settings
 
     @classmethod
-    def GetSchema(cls):
-        """This function returns the JSON Schema for the settings used by this class
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
         """
-        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults = json.loads(super().GetSchemaString())
         defaults["description"] = "Settings for the AdjointMonolithicSolver."
         defaults["properties"].update({
             "solver_type": {
@@ -239,7 +239,7 @@ class AdjointMonolithicSolver(AdjointFluidSolver):
             }
         })
         defaults["required"] = ["solver_type", "model_part_name"]
-        return KratosMultiphysics.Parameters(json.dumps(defaults))
+        return json.dumps(defaults)
 
     def __init__(self, model, custom_settings):
         super().__init__(model,custom_settings)

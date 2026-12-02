@@ -71,10 +71,10 @@ class AdaptativeRemeshingStaticMechanicalSolver(structural_mechanics_static_solv
         return this_defaults
 
     @classmethod
-    def GetSchema(cls):
-        """This function returns the JSON Schema for the settings used by this class
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
         """
-        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults = json.loads(super().GetSchemaString())
         defaults["description"] = "Settings for the AdaptativeRemeshingStaticMechanicalSolver."
         defaults["properties"].update({
             "solver_type": {
@@ -97,4 +97,4 @@ class AdaptativeRemeshingStaticMechanicalSolver(structural_mechanics_static_solv
                 "description": "Settings of the meshing operation performed at each remeshing step."
             }
         })
-        return KratosMultiphysics.Parameters(json.dumps(defaults))
+        return json.dumps(defaults)

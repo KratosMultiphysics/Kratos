@@ -169,12 +169,12 @@ public:
 
     /**
      * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
-     * @details Derived iterative solvers define their own GetSchema() with their registered
+     * @details Derived iterative solvers define their own GetSchemaString() with their registered
      * 'solver_type' constant (static methods are not virtually dispatched).
      */
-    static Parameters GetSchema()
+    static std::string GetSchemaString()
     {
-        return Parameters(R"schema({
+        return R"schema({
             "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "IterativeSolver",
             "description": "Schema for the settings of a generic iterative linear solver.",
@@ -205,7 +205,12 @@ public:
                 }
             },
             "required": ["solver_type"]
-        })schema");
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
     }
 
     ///@}

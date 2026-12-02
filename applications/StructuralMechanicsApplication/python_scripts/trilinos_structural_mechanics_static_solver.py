@@ -25,10 +25,10 @@ class TrilinosStaticMechanicalSolver(TrilinosMechanicalSolver):
         KratosMultiphysics.Logger.PrintInfo("::[TrilinosStaticMechanicalSolver]:: ", "Construction finished")
 
     @classmethod
-    def GetSchema(cls):
-        """This function returns the JSON Schema for the settings used by this class
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
         """
-        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults = json.loads(super().GetSchemaString())
         defaults["description"] = "Settings for the TrilinosStaticMechanicalSolver."
         defaults["properties"].update({
             "solver_type": {
@@ -36,7 +36,7 @@ class TrilinosStaticMechanicalSolver(TrilinosMechanicalSolver):
                 "description": "Type of the solver (used by the solver factory)."
             }
         })
-        return KratosMultiphysics.Parameters(json.dumps(defaults))
+        return json.dumps(defaults)
 
     def _CreateScheme(self):
         return TrilinosApplication.TrilinosResidualBasedIncrementalUpdateStaticScheme()

@@ -82,18 +82,23 @@ public:
     /**
      * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
      * @details The base linear solver takes no settings. Derived classes define their own
-     * GetSchema() static method (static methods are not virtually dispatched).
+     * GetSchemaString() static method (static methods are not virtually dispatched).
      */
-    static Parameters GetSchema()
+    static std::string GetSchemaString()
     {
-        return Parameters(R"schema({
+        return R"schema({
             "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "LinearSolver",
             "description": "Base schema for the linear_solver_settings block. Concrete linear solvers extend it with their own settings.",
             "type": "object",
             "properties": {},
             "required": []
-        })schema");
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
     }
 
     ///@}

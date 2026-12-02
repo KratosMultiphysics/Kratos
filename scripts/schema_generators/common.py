@@ -125,11 +125,11 @@ def is_concrete_subclass(cls, base):
 
 
 def has_own_get_schema(cls):
-    """True only if the class defines GetSchema itself (not inherited).
+    """True only if the class defines GetSchemaString itself (not inherited).
 
     This is exactly the pybind rule: static methods must be rebound with
     '.def_static' on every class, so a class listed here is one that ships
-    its own schema. Classes that merely inherit a parent's GetSchema are
+    its own schema. Classes that merely inherit a parent's schema are
     covered by the parent entry in '$defs'.
 
     NOTE: a Python '@classmethod' appears in '__dict__' as a classmethod
@@ -137,12 +137,12 @@ def has_own_get_schema(cls):
     is only checked for presence (pybind's def_static stores a plain
     function; '@staticmethod' stores the function itself).
     """
-    return cls.__dict__.get("GetSchema") is not None
+    return cls.__dict__.get("GetSchemaString") is not None
 
 
 def extract_schema(cls):
-    """Parse 'cls.GetSchema().WriteJsonString()' into a plain dict."""
-    schema = json.loads(cls.GetSchema().WriteJsonString())
+    """Parse 'cls.GetSchemaString()' into a plain dict."""
+    schema = json.loads(cls.GetSchemaString())
     # The nested dialect declaration is dropped: the generated file declares
     # Draft 2020-12 once, at the root.
     schema.pop("$schema", None)

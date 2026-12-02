@@ -2,7 +2,7 @@
 """Generate schemas/linear_solvers.json from the compiled Kratos bindings.
 
 Discovers every bound subclass of KratosMultiphysics.LinearSolver that
-defines its own GetSchema() (the base LinearSolver itself is excluded),
+defines its own GetSchemaString() (the base LinearSolver itself is excluded),
 across the core module, the applications given via --apps, and
 KratosMultiphysics.Registry["LinearSolvers"] if populated.
 """

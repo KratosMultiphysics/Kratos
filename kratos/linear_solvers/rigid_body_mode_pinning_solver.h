@@ -143,9 +143,9 @@ public:
     /**
      * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
      */
-    static Parameters GetSchema()
+    static std::string GetSchemaString()
     {
-        return Parameters(R"schema({
+        return R"schema({
             "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "RigidBodyModePinningSolver",
             "description": "Schema for the settings of the rigid-body-mode-pinning wrapper solver ('rigid_body_mode_pinning').",
@@ -175,7 +175,12 @@ public:
                 }
             },
             "required": ["solver_type"]
-        })schema");
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
     }
 
     ///@}

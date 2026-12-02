@@ -41,10 +41,10 @@ class CustomScipyBaseSolver(MechanicalSolver):
         return this_defaults
 
     @classmethod
-    def GetSchema(cls):
-        """This function returns the JSON Schema for the settings used by this class
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
         """
-        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults = json.loads(super().GetSchemaString())
         defaults["description"] = "Base settings for custom scipy-based solvers of structural mechanics."
         defaults["properties"].update({
             "scheme_type": {
@@ -53,7 +53,7 @@ class CustomScipyBaseSolver(MechanicalSolver):
                 "description": "Type of the solution scheme."
             }
         })
-        return KratosMultiphysics.Parameters(json.dumps(defaults))
+        return json.dumps(defaults)
 
     #### Private functions ####
     def _CreateScheme(self):

@@ -44,10 +44,10 @@ class PythonSolver:
         }""")
 
     @classmethod
-    def GetSchema(cls):
-        """This function returns the JSON Schema for the settings used by this class
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
         """
-        return KratosMultiphysics.Parameters("""{
+        return """{
             "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "description": "Base settings accepted by all Python solvers (PythonSolver).",
             "type": "object",
@@ -71,7 +71,13 @@ class PythonSolver:
                     }
                 }
             }
-        }""")
+        }"""
+
+    @classmethod
+    def GetSchema(cls):
+        """This function returns the JSON Schema (as Parameters) for the settings used by this class
+        """
+        return KratosMultiphysics.Parameters(cls.GetSchemaString())
 
     def ValidateSettings(self):
         """This function validates the settings of the solver

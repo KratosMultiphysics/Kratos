@@ -42,10 +42,10 @@ class TrilinosMechanicalSolver(MechanicalSolver):
         return this_defaults
 
     @classmethod
-    def GetSchema(cls):
-        """This function returns the JSON Schema for the settings used by this class
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
         """
-        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults = json.loads(super().GetSchemaString())
         defaults["description"] = "Base settings for the Trilinos-based structural mechanics solvers."
         defaults["properties"].update({
             "multi_point_constraints_used": {
@@ -59,7 +59,7 @@ class TrilinosMechanicalSolver(MechanicalSolver):
                 "description": "Block passed to the linear-solver factory (defaults to an Amesos solver)."
             }
         })
-        return KratosMultiphysics.Parameters(json.dumps(defaults))
+        return json.dumps(defaults)
 
     def AddVariables(self):
         super().AddVariables()
