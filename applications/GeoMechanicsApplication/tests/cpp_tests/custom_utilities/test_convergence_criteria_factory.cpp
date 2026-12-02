@@ -16,6 +16,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 using namespace Kratos;
 using SparseSpaceType                = TDefaultSparseSpace<double>;
@@ -145,70 +146,38 @@ KRATOS_TEST_CASE_IN_SUITE(Create_Throws_WhenConvergenceCriterionIsUnknown, Krato
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(ConvergenceCriteriaFactoryType::Create(invalid_parameters), "The convergence_criterion (something_unknown) is unknown, supported criteria are: and_criterion, displacement_and_water_pressure_criterion, displacement_criterion, or_criterion, residual_criterion, water_pressure_criterion");
 }
 
-KRATOS_TEST_CASE_IN_SUITE(CreateResidualCriterion_SelectsMaskForStrategy, KratosGeoMechanicsFastSuiteWithoutKernel)
+using ResidualRepresentation = ResidualCriterionType::ResidualRepresentation;
+
+class CreateResidualCriterionRepresentationTest
+    : public ::testing::TestWithParam<std::pair<std::string, ResidualRepresentation>>
 {
-    const auto newton_settings =
-        Parameters{R"({"convergence_criterion": "residual_criterion", "strategy_type": "newton_raphson"})"};
-    const auto quasi_newton_settings =
-        Parameters{R"({"convergence_criterion": "residual_criterion", "strategy_type": "Quasi_Newton"})"};
-    const auto reduced_newton_settings =
-        Parameters{R"({"convergence_criterion": "residual_criterion", "strategy_type": "newton_raphson", "residual_representation": "constraint_reduced"})"};
-    const auto default_settings = Parameters{R"({"convergence_criterion": "residual_criterion"})"};
+};
 
-    const auto p_newton_criterion = std::dynamic_pointer_cast<ResidualCriterionType>(
-        ConvergenceCriteriaFactoryType::Create(newton_settings));
-    const auto p_quasi_newton_criterion = std::dynamic_pointer_cast<ResidualCriterionType>(
-        ConvergenceCriteriaFactoryType::Create(quasi_newton_settings));
-    const auto p_reduced_newton_criterion = std::dynamic_pointer_cast<ResidualCriterionType>(
-        ConvergenceCriteriaFactoryType::Create(reduced_newton_settings));
-    const auto p_default_criterion = std::dynamic_pointer_cast<ResidualCriterionType>(
-        ConvergenceCriteriaFactoryType::Create(default_settings));
+TEST_P(CreateResidualCriterionRepresentationTest, SelectsExpectedRepresentation)
+{
+    const auto& [settings, expected_representation] = GetParam();
+    const auto p_criterion = std::dynamic_pointer_cast<ResidualCriterionType>(
+        ConvergenceCriteriaFactoryType::Create(Parameters{settings}));
 
-    KRATOS_EXPECT_NE(p_newton_criterion, nullptr);
-    KRATOS_EXPECT_NE(p_quasi_newton_criterion, nullptr);
-    KRATOS_EXPECT_NE(p_reduced_newton_criterion, nullptr);
-    KRATOS_EXPECT_NE(p_default_criterion, nullptr);
-    KRATOS_EXPECT_TRUE(p_newton_criterion->GetResidualRepresentation() ==
-                       ResidualCriterionType::ResidualRepresentation::Raw);
-    KRATOS_EXPECT_TRUE(p_quasi_newton_criterion->GetResidualRepresentation() ==
-                       ResidualCriterionType::ResidualRepresentation::ConstraintReduced);
-    KRATOS_EXPECT_TRUE(p_reduced_newton_criterion->GetResidualRepresentation() ==
-                       ResidualCriterionType::ResidualRepresentation::ConstraintReduced);
-    KRATOS_EXPECT_TRUE(p_default_criterion->GetResidualRepresentation() ==
-                       ResidualCriterionType::ResidualRepresentation::Raw);
+    ASSERT_NE(p_criterion, nullptr);
+    KRATOS_EXPECT_EQ(p_criterion->GetResidualRepresentation(), expected_representation);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(CreateResidualCriterion_ExplicitRepresentationTakesPrecedence,
-                          KratosGeoMechanicsFastSuiteWithoutKernel)
-{
-    const auto settings = Parameters{R"({
-        "convergence_criterion": "residual_criterion",
-        "strategy_type": "Quasi_Newton",
-        "residual_representation": "RaW"
-    })"};
-    const auto p_criterion =
-        std::dynamic_pointer_cast<ResidualCriterionType>(ConvergenceCriteriaFactoryType::Create(settings));
-
-    KRATOS_EXPECT_NE(p_criterion, nullptr);
-    KRATOS_EXPECT_TRUE(p_criterion->GetResidualRepresentation() ==
-                       ResidualCriterionType::ResidualRepresentation::Raw);
-}
-
-KRATOS_TEST_CASE_IN_SUITE(CreateResidualCriterion_ExplicitRepresentationDoesNotReadStrategy,
-                          KratosGeoMechanicsFastSuiteWithoutKernel)
-{
-    const auto settings = Parameters{R"({
-        "convergence_criterion": "residual_criterion",
-        "strategy_type": 1,
-        "residual_representation": "CONSTRAINT_REDUCED"
-    })"};
-    const auto p_criterion =
-        std::dynamic_pointer_cast<ResidualCriterionType>(ConvergenceCriteriaFactoryType::Create(settings));
-
-    KRATOS_EXPECT_NE(p_criterion, nullptr);
-    KRATOS_EXPECT_TRUE(p_criterion->GetResidualRepresentation() ==
-                       ResidualCriterionType::ResidualRepresentation::ConstraintReduced);
-}
+INSTANTIATE_TEST_SUITE_P(
+    KratosGeoMechanicsFastSuiteWithoutKernel,
+    CreateResidualCriterionRepresentationTest,
+    ::testing::Values(
+        std::make_pair(R"({"convergence_criterion": "residual_criterion", "strategy_type": "newton_raphson"})"s,
+                       ResidualRepresentation::Raw),
+        std::make_pair(R"({"convergence_criterion": "residual_criterion", "strategy_type": "Quasi_Newton"})"s,
+                       ResidualRepresentation::ConstraintReduced),
+        std::make_pair(R"({"convergence_criterion": "residual_criterion", "strategy_type": "newton_raphson", "residual_representation": "constraint_reduced"})"s,
+                       ResidualRepresentation::ConstraintReduced),
+        std::make_pair(R"({"convergence_criterion": "residual_criterion"})"s, ResidualRepresentation::Raw),
+        std::make_pair(R"({"convergence_criterion": "residual_criterion", "strategy_type": "Quasi_Newton", "residual_representation": "RaW"})"s,
+                       ResidualRepresentation::Raw),
+        std::make_pair(R"({"convergence_criterion": "residual_criterion", "strategy_type": 1, "residual_representation": "CONSTRAINT_REDUCED"})"s,
+                       ResidualRepresentation::ConstraintReduced)));
 
 KRATOS_TEST_CASE_IN_SUITE(CreateResidualCriterion_ThrowsForUnknownRepresentation, KratosGeoMechanicsFastSuiteWithoutKernel)
 {

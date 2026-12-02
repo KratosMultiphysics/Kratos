@@ -111,12 +111,12 @@ private:
                 GeoStringUtilities::ToLower(rSolverSettings["residual_representation"s].GetString());
             if (representation == "raw"s) {
                 return ResidualCriterionType::ResidualRepresentation::Raw;
-            } else if (representation == "constraint_reduced"s) {
-                return ResidualCriterionType::ResidualRepresentation::ConstraintReduced;
-            } else {
-                KRATOS_ERROR << "Unknown residual_representation (" << representation
-                             << "), supported values are: raw, constraint_reduced." << std::endl;
             }
+            if (representation == "constraint_reduced"s) {
+                return ResidualCriterionType::ResidualRepresentation::ConstraintReduced;
+            }
+            KRATOS_ERROR << "Unknown residual_representation (" << representation
+                         << "), supported values are: raw, constraint_reduced." << std::endl;
         }
 
         if (rSolverSettings.Has("strategy_type"s) &&
