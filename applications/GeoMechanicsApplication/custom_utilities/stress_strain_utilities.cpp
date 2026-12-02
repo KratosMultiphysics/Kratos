@@ -88,9 +88,10 @@ double StressStrainUtilities::CalculateLodeAngle(const Vector& rStressVector)
 
 double StressStrainUtilities::CalculateLodeAngle(const Geo::PrincipalStresses& rPrincipalStresses)
 {
-    const auto& r_values          = rPrincipalStresses.Values();
-    const auto  p                 = CalculateMeanStress(rPrincipalStresses);
-    auto        deviatoric_stress = std::array{r_values[0] - p, r_values[1] - p, r_values[2] - p};
+    auto r_values = rPrincipalStresses.Values();
+    std::sort(r_values.begin(), r_values.end(), std::greater<>{});
+    const auto p                 = CalculateMeanStress(rPrincipalStresses);
+    auto       deviatoric_stress = std::array{r_values[0] - p, r_values[1] - p, r_values[2] - p};
 
     const auto abs_less = [](double a, double b) { return std::abs(a) < std::abs(b); };
     const auto stress_scale = std::abs(*std::max_element(r_values.begin(), r_values.end(), abs_less));
@@ -107,14 +108,14 @@ double StressStrainUtilities::CalculateLodeAngle(const Geo::PrincipalStresses& r
     }
     return std::clamp(std::atan2((2.0 * deviatoric_stress[1] - deviatoric_stress[0] - deviatoric_stress[2]),
                                  std::sqrt(3.0) * (deviatoric_stress[0] - deviatoric_stress[2])),
-                      -Globals::Pi / 6.0, Globals::Pi / 6.0);
+                      -std::numbers::pi / 6.0, std::numbers::pi / 6.0);
 }
 
 double StressStrainUtilities::CalculateMohrCoulombShearCapacity(const Vector& rStressVector, double C, double PhiInRadians)
 {
     KRATOS_ERROR_IF(rStressVector.size() < 4);
-    KRATOS_ERROR_IF(PhiInRadians < 0.0 || PhiInRadians > Globals::Pi / 2.0)
-        << "Friction angle must be in the range [0, 90] (degrees) : " << PhiInRadians * 180.0 / Globals::Pi
+    KRATOS_ERROR_IF(PhiInRadians < 0.0 || PhiInRadians > std::numbers::pi / 2.0)
+        << "Friction angle must be in the range [0, 90] (degrees) : " << PhiInRadians * 180.0 / std::numbers::pi
         << std::endl;
     const auto q_mc = CalculateQMohrCoulomb(rStressVector, C, PhiInRadians);
     if (q_mc < 1e-10) return 1.0;
@@ -272,9 +273,9 @@ Geo::PQTheta StressStrainUtilities::TransformPrincipalStressesToPQTheta(const Ge
 Geo::PrincipalStresses StressStrainUtilities::TransformPQThetaToPrincipalStresses(const Geo::PQTheta& rPQTheta)
 {
     auto principal_stresses = Geo::PrincipalStresses{
-        rPQTheta.P() + (2.0 / 3.0) * rPQTheta.Q() * std::sin(rPQTheta.Theta() + (2.0 / 3.0) * Globals::Pi),
+        rPQTheta.P() + (2.0 / 3.0) * rPQTheta.Q() * std::sin(rPQTheta.Theta() + (2.0 / 3.0) * std::numbers::pi),
         rPQTheta.P() + (2.0 / 3.0) * rPQTheta.Q() * std::sin(rPQTheta.Theta()),
-        rPQTheta.P() + (2.0 / 3.0) * rPQTheta.Q() * std::sin(rPQTheta.Theta() - (2.0 / 3.0) * Globals::Pi)};
+        rPQTheta.P() + (2.0 / 3.0) * rPQTheta.Q() * std::sin(rPQTheta.Theta() - (2.0 / 3.0) * std::numbers::pi)};
     auto& principal_stress_values = principal_stresses.Values();
     std::sort(principal_stress_values.begin(), principal_stress_values.end(),
               [](auto a, auto b) { return a > b; });

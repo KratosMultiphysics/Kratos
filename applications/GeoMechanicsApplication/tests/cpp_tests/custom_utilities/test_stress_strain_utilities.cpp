@@ -292,6 +292,26 @@ KRATOS_TEST_CASE_IN_SUITE(CheckCalculatePrincipalStressesAndRotationMatrix, Krat
     KRATOS_EXPECT_MATRIX_NEAR(actual_rotation_matrix, expected_rotation_matrix, Defaults::absolute_tolerance)
 }
 
+KRATOS_TEST_CASE_IN_SUITE(CalculateLodeAngle_IsIndependentOfPrincipalStressOrder, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // This test will fail and become obsolete when we have made sure that the principal stresses are always sorted in descending order.
+    // Sorted state: (30 + 10*sqrt(2), 30 + 5*(sqrt(6) - sqrt(2)), 30 - 5*(sqrt(6) + sqrt(2))) -> theta = 15 degrees
+    auto values = std::array{30.0 - 5.0 * (std::sqrt(6.0) + std::sqrt(2.0)),
+                             30.0 + 5.0 * (std::sqrt(6.0) - std::sqrt(2.0)), 30.0 + 10.0 * std::sqrt(2.0)};
+    std::sort(values.begin(), values.end());
+    const auto expected_p_q_theta = Geo::PQTheta{30.0, 30.0, MathUtils<>::DegreesToRadians(15.0)};
+
+    do {
+        const auto principal_stresses = Geo::PrincipalStresses{values[0], values[1], values[2]};
+
+        KRATOS_EXPECT_NEAR(StressStrainUtilities::CalculateLodeAngle(principal_stresses),
+                           expected_p_q_theta.Theta(), Defaults::absolute_tolerance);
+        KRATOS_EXPECT_VECTOR_NEAR(
+            StressStrainUtilities::TransformPrincipalStressesToPQTheta(principal_stresses).Values(),
+            expected_p_q_theta.Values(), Defaults::absolute_tolerance)
+    } while (std::next_permutation(values.begin(), values.end()));
+}
+
 struct PrincipalStressesToPQThetaTestData {
     Geo::PrincipalStresses PrincipalStresses;
     Geo::PQTheta           ExpectedPQTheta;
@@ -308,12 +328,15 @@ TEST_P(ParameterizedPrincipalStressesToPQThetaTest, CheckTransformPrincipalStres
     const auto p_q_theta = StressStrainUtilities::TransformPrincipalStressesToPQTheta(principal_stresses);
 
     KRATOS_EXPECT_VECTOR_NEAR(p_q_theta.Values(), expected_p_q_theta.Values(), Defaults::absolute_tolerance)
+    KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(p_q_theta.Values(), expected_p_q_theta.Values(), Defaults::relative_tolerance)
 
     const auto back_computed_principal_stresses =
         StressStrainUtilities::TransformPQThetaToPrincipalStresses(p_q_theta);
 
     KRATOS_EXPECT_VECTOR_NEAR(back_computed_principal_stresses.Values(),
                               principal_stresses.Values(), Defaults::absolute_tolerance)
+    KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(back_computed_principal_stresses.Values(),
+                                       principal_stresses.Values(), Defaults::relative_tolerance)
 
     // Independently check the inverse against the prescribed PQTheta state.
     const auto expected_state_principal_stresses =
@@ -321,6 +344,8 @@ TEST_P(ParameterizedPrincipalStressesToPQThetaTest, CheckTransformPrincipalStres
 
     KRATOS_EXPECT_VECTOR_NEAR(expected_state_principal_stresses.Values(),
                               principal_stresses.Values(), Defaults::absolute_tolerance)
+    KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(expected_state_principal_stresses.Values(),
+                                       principal_stresses.Values(), Defaults::relative_tolerance)
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -361,6 +386,8 @@ INSTANTIATE_TEST_SUITE_P(
 
         // Numerical edge cases: very small values
         PrincipalStressesToPQThetaTestData{{4.0e-109, 1.0e-109, 1.0e-109},
-                                           {2.0e-109, 0.0, MathUtils<>::DegreesToRadians(-30.0)}}));
+                                           {2.0e-109, 3.0e-109, MathUtils<>::DegreesToRadians(-30.0)}},
+        PrincipalStressesToPQThetaTestData{{4.0e-109, 4.0e-109, 1.0e-109},
+                                           {3.0e-109, 3.0e-109, MathUtils<>::DegreesToRadians(30.0)}}));
 
 } // namespace Kratos::Testing
