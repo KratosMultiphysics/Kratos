@@ -101,18 +101,13 @@ double StressStrainUtilities::CalculateLodeAngle(const Geo::PrincipalStresses& r
     if (deviatoric_scale <= 10.0 * std::numeric_limits<double>::epsilon() * stress_scale)
         return 0.0;
 
-    // Normalise so the result does not depend on the stress units and q^3 cannot overflow or underflow
+    // Normalise so the result does not depend on the stress units
     for (auto& r_component : deviatoric_stress) {
         r_component /= deviatoric_scale;
     }
-    const auto q_hat =
-        std::sqrt(1.5 * std::inner_product(deviatoric_stress.begin(), deviatoric_stress.end(),
-                                           deviatoric_stress.begin(), 0.0));
-    const auto j3_hat = deviatoric_stress[0] * deviatoric_stress[1] * deviatoric_stress[2];
-
-    // Clamp to avoid a domain error (NaN) in the arc sine
-    const auto arg_to_asin = std::clamp((-27.0 / 2.0) * j3_hat / std::pow(q_hat, 3), -1.0, 1.0);
-    return std::asin(arg_to_asin) / 3.0;
+    return std::clamp(std::atan2((2.0 * deviatoric_stress[1] - deviatoric_stress[0] - deviatoric_stress[2]),
+                                 std::sqrt(3.0) * (deviatoric_stress[0] - deviatoric_stress[2])),
+                      -Globals::Pi / 6.0, Globals::Pi / 6.0);
 }
 
 double StressStrainUtilities::CalculateMohrCoulombShearCapacity(const Vector& rStressVector, double C, double PhiInRadians)
