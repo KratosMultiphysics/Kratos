@@ -112,14 +112,8 @@ namespace Kratos {
         double& inelastic_viscodamping_energy = element1->GetInelasticViscodampingEnergy();
         CalculateInelasticViscodampingEnergyDEM(inelastic_viscodamping_energy, ViscoDampingLocalContactForce, LocalDeltDisp);
 
-        const double my_radius = element1->GetRadius();
-        const double other_radius = element2->GetRadius();
-        const array_1d<double, 3>& r_my_coordinates = element1->GetGeometry()[0].Coordinates();
-        const array_1d<double, 3>& r_other_coordinates = element2->GetGeometry()[0].Coordinates();
-        const double distance = norm_2(r_other_coordinates - r_my_coordinates);
-        const double h = (distance * distance + my_radius * my_radius - other_radius * other_radius) / (2.0 * distance);
-        const double contact_area = Globals::Pi * std::max(0.0, my_radius * my_radius - h * h);
-        
+        const double contact_area = CalculateContactArea(element1, element2);
+
         Properties& properties_of_this_contact = element1->GetProperties().GetSubProperties(element2->GetProperties().Id());
         const double pressure_solution_constant_Zd = properties_of_this_contact[PRESSURE_SOLUTION_CONSTANT];
         
@@ -140,6 +134,20 @@ namespace Kratos {
 
         mPressureSolutionIndentation += actual_increment;
         r_pressure_solution_indentation =mPressureSolutionIndentation;
+
+    }
+
+    double DEM_D_Linear_viscous_Coulomb_pressure_solution::CalculateContactArea(SphericParticle* element1,SphericParticle* element2) {
+    
+        const double my_radius = element1->GetRadius();
+        const double other_radius = element2->GetRadius();
+        const array_1d<double, 3>& r_my_coordinates = element1->GetGeometry()[0].Coordinates();
+        const array_1d<double, 3>& r_other_coordinates = element2->GetGeometry()[0].Coordinates();
+        const double distance = norm_2(r_other_coordinates - r_my_coordinates);
+        const double h = (distance * distance + my_radius * my_radius - other_radius * other_radius) / (2.0 * distance);
+        const double contact_area = Globals::Pi * std::max(0.0, my_radius * my_radius - h * h);
+
+        return contact_area;
 
     }
 
