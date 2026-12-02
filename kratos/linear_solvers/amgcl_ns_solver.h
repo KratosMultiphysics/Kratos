@@ -142,7 +142,7 @@ public:
     static Parameters GetSchema()
     {
         return Parameters(R"schema({
-            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "AMGCL_NS_Solver",
             "description": "Schema for the settings of the AMGCL solver with null-space (Schur pressure correction) support ('amgcl_ns').",
             "type": "object",

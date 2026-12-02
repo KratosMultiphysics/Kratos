@@ -160,7 +160,7 @@ public:
     static Parameters GetSchema()
     {
         return Parameters(R"schema({
-            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "DeflatedCGSolver",
             "description": "Schema for the settings of the deflated conjugate gradient solver ('deflated_cg').",
             "type": "object",

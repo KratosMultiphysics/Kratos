@@ -48,7 +48,7 @@ class PythonSolver:
         """This function returns the JSON Schema for the settings used by this class
         """
         return KratosMultiphysics.Parameters("""{
-            "$schema": "http://json-schema.org/draft-07/schema#",
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "description": "Base settings accepted by all Python solvers (PythonSolver).",
             "type": "object",
             "properties": {

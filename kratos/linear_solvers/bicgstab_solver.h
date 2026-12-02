@@ -104,7 +104,7 @@ public:
     static Parameters GetSchema()
     {
         return Parameters(R"schema({
-            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "BICGSTABSolver",
             "description": "Schema for the settings of the bi-conjugate gradient stabilized solver ('bicgstab').",
             "type": "object",

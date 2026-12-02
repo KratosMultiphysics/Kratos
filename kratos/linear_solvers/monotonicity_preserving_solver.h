@@ -169,7 +169,7 @@ public:
     static Parameters GetSchema()
     {
         return Parameters(R"schema({
-            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "MonotonicityPreservingSolver",
             "description": "Schema for the settings of the monotonicity-preserving wrapper solver ('monotonicity_preserving').",
             "type": "object",

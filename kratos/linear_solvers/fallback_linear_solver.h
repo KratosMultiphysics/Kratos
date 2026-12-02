@@ -164,7 +164,7 @@ public:
     static Parameters GetSchema()
     {
         return Parameters(R"schema({
-            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "FallbackLinearSolver",
             "description": "Schema for the settings of the fallback solver ('fallback_linear_solver'), which tries its solvers in order until one converges.",
             "type": "object",

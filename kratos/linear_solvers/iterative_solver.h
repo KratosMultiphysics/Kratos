@@ -175,7 +175,7 @@ public:
     static Parameters GetSchema()
     {
         return Parameters(R"schema({
-            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "IterativeSolver",
             "description": "Schema for the settings of a generic iterative linear solver.",
             "type": "object",

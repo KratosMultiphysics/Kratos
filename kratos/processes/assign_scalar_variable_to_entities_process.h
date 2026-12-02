@@ -134,7 +134,7 @@ public:
     static Parameters GetSchema()
     {
         return Parameters(R"schema({
-            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "AssignScalarVariableToEntitiesProcess",
             "description": "Schema for the inner 'Parameters' block of the scalar variable assignment process.",
             "type": "object",

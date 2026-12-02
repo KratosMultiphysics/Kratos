@@ -74,7 +74,7 @@ public:
     static Parameters GetSchema()
     {
         return Parameters(R"schema({
-            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "DirectSolver",
             "description": "Base schema for direct solvers. This class takes no settings.",
             "type": "object",

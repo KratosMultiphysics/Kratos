@@ -215,7 +215,7 @@ public:
     static Parameters GetSchema()
     {
         return Parameters(R"schema({
-            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "AMGCLSolver",
             "description": "Schema for the settings of the AMGCL multigrid solver ('amgcl').",
             "type": "object",

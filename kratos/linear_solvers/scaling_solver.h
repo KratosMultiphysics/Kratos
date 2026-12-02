@@ -158,7 +158,7 @@ public:
     static Parameters GetSchema()
     {
         return Parameters(R"schema({
-            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "ScalingSolver",
             "description": "Schema for the settings of the scaling wrapper solver. NOTE: 'solver_type' must name the INNER (wrapped) solver; the wrapper itself is normally requested by adding '\"scaling\": true' to any solver settings, and giving 'solver_type': 'scaling' here would make the factory construction recurse.",
             "type": "object",

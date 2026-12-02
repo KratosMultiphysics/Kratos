@@ -87,7 +87,7 @@ public:
     static Parameters GetSchema()
     {
         return Parameters(R"schema({
-            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
             "title": "LinearSolver",
             "description": "Base schema for the linear_solver_settings block. Concrete linear solvers extend it with their own settings.",
             "type": "object",
