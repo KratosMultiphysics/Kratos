@@ -12,6 +12,12 @@ def Factory(model: Kratos.Model, filtering_model_part_name: str, filtering_varia
     return ExplicitFilter(model, filtering_model_part_name, filtering_variable, data_location, parameters)
 
 class ExplicitFilter(Filter):
+    """Explicit (vertex morphing) filter for nodal, condition or element fields.
+
+    "node_cloud_mesh": true treats the filtered entities as a point cloud with unit weight per entity instead of
+    their (nodal) domain sizes. It works for all container types and is required for zero-measure entities
+    (e.g. point conditions), whose domain size is 0 and would give NaN weights.
+    """
     @classmethod
     def GetDefaultParameters(cls) -> Kratos.Parameters:
         return Kratos.Parameters("""{
@@ -21,6 +27,7 @@ class ExplicitFilter(Filter):
             "max_items_in_bucket"       : 10,
             "echo_level"                : 0,
             "store_filter_matrix"       : false,
+            "consistent_gradients"      : false,
             "filter_radius_settings":{
                 "filter_radius_type": "constant",
                 "filter_radius"     : 0.2
@@ -73,13 +80,9 @@ class ExplicitFilter(Filter):
         if self.data_location in [Kratos.Globals.DataLocation.NodeHistorical, Kratos.Globals.DataLocation.NodeNonHistorical]:
             self.filter_utils = KratosOA.NodeExplicitFilterUtils(self.model_part, filter_function_type, max_items_in_bucket, echo_level, node_cloud_mesh, store_filter_matrix)
         elif self.data_location == Kratos.Globals.DataLocation.Condition:
-            if node_cloud_mesh:
-                raise RuntimeError("\"node_cloud_mesh\" flag can be only used for filtering meshes with nodes.")
-            self.filter_utils = KratosOA.ConditionExplicitFilterUtils(self.model_part, filter_function_type, max_items_in_bucket, echo_level, store_filter_matrix=store_filter_matrix)
+            self.filter_utils = KratosOA.ConditionExplicitFilterUtils(self.model_part, filter_function_type, max_items_in_bucket, echo_level, node_cloud_mesh, store_filter_matrix)
         elif self.data_location == Kratos.Globals.DataLocation.Element:
-            if node_cloud_mesh:
-                raise RuntimeError("\"node_cloud_mesh\" flag can be only used for filtering meshes with nodes.")
-            self.filter_utils = KratosOA.ElementExplicitFilterUtils(self.model_part, filter_function_type, max_items_in_bucket, echo_level, store_filter_matrix=store_filter_matrix)
+            self.filter_utils = KratosOA.ElementExplicitFilterUtils(self.model_part, filter_function_type, max_items_in_bucket, echo_level, node_cloud_mesh, store_filter_matrix)
 
         self.Update()
 
@@ -112,6 +115,12 @@ class ExplicitFilter(Filter):
         return self.filter_utils.BackwardFilterField(physical_mesh_independent_gradient_field)
 
     def BackwardFilterIntegratedField(self, physical_mesh_dependent_gradient_field: Kratos.TensorAdaptors.DoubleTensorAdaptor) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
+        # By default the integrated sensitivities are divided by the domain sizes before the transposed filter,
+        # which gives mesh-independent descent directions but not dJ/dphi. With "consistent_gradients" the
+        # transposed filter is applied directly, i.e. the exact gradient of the response w.r.t. the control field,
+        # as needed by algorithms that use gradient magnitudes (trust region, quasi-Newton models).
+        if self.parameters["consistent_gradients"].GetBool():
+            return self.filter_utils.BackwardFilterField(physical_mesh_dependent_gradient_field)
         return self.filter_utils.BackwardFilterIntegratedField(physical_mesh_dependent_gradient_field)
 
     def UnfilterField(self, filtered_field: Kratos.TensorAdaptors.DoubleTensorAdaptor) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:

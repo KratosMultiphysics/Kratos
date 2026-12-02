@@ -56,6 +56,11 @@ void CalculateNodalDomainSizes(
     });
 }
 
+/**
+ * @brief Point-cloud weighting: every entity (node, condition or element) gets the unit domain size.
+ * @details Used with "node_cloud_mesh". Needed for zero-measure entities (e.g. point conditions),
+ *          whose geometric DomainSize is 0 and would give 0/0 = NaN filter weights.
+ */
 struct NodeCloudsType
 {
     template<class TEntityType>
@@ -64,9 +69,6 @@ struct NodeCloudsType
         const std::vector<double>& rNodalDomainSizes,
         const ModelPart::NodesContainerType& rNodes)
     {
-        if constexpr(!std::is_same_v<TEntityType, ModelPart::NodeType>) {
-            KRATOS_ERROR << "Point / node clouds should only be used with nodes.";
-        }
         return 1.0;
     }
 
@@ -635,7 +637,8 @@ std::string ExplicitFilterUtils<TContainerType>::Info() const
 }
 
 template<class TContainerType>
-void ExplicitFilterUtils<TContainerType>::CalculateMatrix(Matrix& rOutput) const
+template<class TMeshDependencyType>
+void ExplicitFilterUtils<TContainerType>::GenericCalculateMatrix(Matrix& rOutput) const
 {
     KRATOS_TRY
 
@@ -651,13 +654,13 @@ void ExplicitFilterUtils<TContainerType>::CalculateMatrix(Matrix& rOutput) const
 
     noalias(rOutput) = ZeroMatrix(number_of_entities, number_of_entities);
 
-    IndexPartition<IndexType>(number_of_entities).for_each(KDTreeThreadLocalStorage(), [&](const auto Index, auto& rTLS) {
-        const double sum_of_weights = ExplicitFilterUtilsHelperUtilities::ComputeWeights<ExplicitFilterUtilsHelperUtilities::MeshIndependentType, TContainerType>(
-                rTLS.mListOfDampedWeights, rTLS.mNeighbourIndicesAndSquaredDistances,
-                rTLS.mListOfWeights, rTLS.mNeighbourEntityPoints,
-                *mpKernelFunction, *mpAdapter, *mpKDTreeIndex, *mpDamping, r_filter_radius_data_view[Index],
-                OptimizationUtils::GetEntityPosition(*(r_container.begin() + Index)),
-                Index, this->mNodalDomainSizes, this->mrModelPart.Nodes());
+    IndexPartition<IndexType>(number_of_entities).for_each(KDTreeThreadLocalStorage(), [&](const IndexType Index, auto& rTLS) {
+        const double sum_of_weights = ExplicitFilterUtilsHelperUtilities::ComputeWeights<TMeshDependencyType, TContainerType>(
+            rTLS.mListOfDampedWeights, rTLS.mNeighbourIndicesAndSquaredDistances,
+            rTLS.mListOfWeights, rTLS.mNeighbourEntityPoints,
+            *mpKernelFunction, *mpAdapter, *mpKDTreeIndex, *mpDamping, r_filter_radius_data_view[Index],
+            OptimizationUtils::GetEntityPosition(*(r_container.begin() + Index)),
+            Index, this->mNodalDomainSizes, this->mrModelPart.Nodes());
 
         double* data_begin = (rOutput.data().begin() + Index * number_of_entities);
 
@@ -668,6 +671,17 @@ void ExplicitFilterUtils<TContainerType>::CalculateMatrix(Matrix& rOutput) const
     });
 
     KRATOS_CATCH("");
+}
+
+template<class TContainerType>
+void ExplicitFilterUtils<TContainerType>::CalculateMatrix(Matrix& rOutput) const
+{
+    // same weighting as ForwardFilterField (unit weights for point clouds)
+    if (mNodeCloudMesh) {
+        GenericCalculateMatrix<ExplicitFilterUtilsHelperUtilities::NodeCloudsType>(rOutput);
+    } else {
+        GenericCalculateMatrix<ExplicitFilterUtilsHelperUtilities::MeshIndependentType>(rOutput);
+    }
 }
 
 // template instantiations
