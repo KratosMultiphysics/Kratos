@@ -234,7 +234,7 @@ public:
         return mpTimeDerivativeVariable != nullptr;
     }
 
-    constexpr bool HasAdjointVariable() const noexcept
+    constexpr bool HasAdjoint() const noexcept
     {
         return mpAdjointVariable != nullptr;
     }
@@ -256,7 +256,7 @@ public:
         return *mpSourceVariable;
     }
 
-    constexpr const VariableData& GetAdjointVariable() const
+    constexpr const VariableData& GetAdjoint() const
     {
         KRATOS_ERROR_IF(mpAdjointVariable == nullptr) << "Adjoint variable for Variable \"" << Name() << "\" was not assigned" << std::endl;
         return *mpAdjointVariable;

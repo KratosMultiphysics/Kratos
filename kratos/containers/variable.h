@@ -346,9 +346,9 @@ public:
      * @details Raises an error if no adjoint variable was assigned
      * @return The reference of the adjoint variable
      */
-    constexpr const VariableType& GetAdjointVariable() const
+    constexpr const VariableType& GetAdjoint() const
     {
-        return static_cast<const VariableType&>(VariableData::GetAdjointVariable());
+        return static_cast<const VariableType&>(VariableData::GetAdjoint());
     }
 
     /**
