@@ -126,6 +126,37 @@ public:
      */
     const Parameters GetDefaultParameters() const override;
 
+    /**
+     * @brief Returns the JSON schema of the inner 'Parameters' block accepted by this process.
+     * @details It does NOT describe the outer process wrapper ('python_module', 'process_name',
+     * 'Parameters'), which is added by the process factory schema generator.
+     */
+    static Parameters GetSchema()
+    {
+        return Parameters(R"schema({
+            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "title": "AssignScalarVariableToEntitiesProcess",
+            "description": "Schema for the inner 'Parameters' block of the scalar variable assignment process.",
+            "type": "object",
+            "properties": {
+                "model_part_name": {
+                    "type": "string",
+                    "description": "Name of the target model part (use '.' to separate sub model parts)."
+                },
+                "variable_name": {
+                    "type": "string",
+                    "description": "Name of a registered scalar Variable (double, int or bool)."
+                },
+                "value": {
+                    "type": ["number", "boolean"],
+                    "description": "Value to assign; number or boolean depending on the variable type.",
+                    "default": 1.0
+                }
+            },
+            "required": ["model_part_name", "variable_name"]
+        })schema");
+    }
+
     ///@}
     ///@name Input and output
     ///@{

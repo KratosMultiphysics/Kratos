@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 
 # Import applications
@@ -24,6 +26,30 @@ class StructuralMechanicsAdjointStaticSolver(MechanicalSolver):
         }""")
         this_defaults.AddMissingParameters(super().GetDefaultParameters())
         return this_defaults
+
+    @classmethod
+    def GetSchema(cls):
+        """This function returns the JSON Schema for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults["description"] = "Settings for the StructuralMechanicsAdjointStaticSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "const": "adjoint_static",
+                "description": "Type of the solver (used by the solver factory)."
+            },
+            "response_function_settings": {
+                "type": "object",
+                "default": {},
+                "description": "Settings defining the response function of the adjoint analysis (validated by the response function factory)."
+            },
+            "sensitivity_settings": {
+                "type": "object",
+                "default": {},
+                "description": "Settings of the sensitivity computation."
+            }
+        })
+        return KratosMultiphysics.Parameters(json.dumps(defaults))
 
     def AddVariables(self):
         super().AddVariables()

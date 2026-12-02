@@ -55,11 +55,13 @@ void  AddAMGCLSolverToPython(pybind11::module& m)
         .def(py::init<>())
         .def(py::init<Parameters>(),
              py::arg("settings"))
+        .def_static("GetSchema", &AMGCLSolverType::GetSchema)
         ;
 
     using AMGCL_NS_SolverType = AMGCL_NS_Solver<SpaceType, LocalSpaceType>;
     py::class_<AMGCL_NS_SolverType, std::shared_ptr<AMGCL_NS_SolverType>, LinearSolverType>(m, "AMGCL_NS_Solver")
         .def(py::init<Parameters>())
+        .def_static("GetSchema", &AMGCL_NS_SolverType::GetSchema)
         ;
 }
 

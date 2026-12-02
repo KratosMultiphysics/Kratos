@@ -79,6 +79,23 @@ public:
     /// Destructor.
     virtual ~LinearSolver() = default;
 
+    /**
+     * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
+     * @details The base linear solver takes no settings. Derived classes define their own
+     * GetSchema() static method (static methods are not virtually dispatched).
+     */
+    static Parameters GetSchema()
+    {
+        return Parameters(R"schema({
+            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "title": "LinearSolver",
+            "description": "Base schema for the linear_solver_settings block. Concrete linear solvers extend it with their own settings.",
+            "type": "object",
+            "properties": {},
+            "required": []
+        })schema");
+    }
+
     ///@}
     ///@name Operations
     ///@{

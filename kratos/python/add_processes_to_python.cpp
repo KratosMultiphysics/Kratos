@@ -542,62 +542,75 @@ void  AddProcessesToPython(pybind11::module& m)
     py::class_<AssignScalarVariableToEntitiesProcess<Node, AssignScalarVariableToEntitiesProcessSettings::SaveAsNonHistoricalVariable>, AssignScalarVariableToEntitiesProcess<Node, AssignScalarVariableToEntitiesProcessSettings::SaveAsNonHistoricalVariable>::Pointer, Process>(m,"AssignScalarVariableToNodesProcess")
     .def(py::init<Model&, Parameters >())
     .def(py::init<ModelPart&, Parameters >())
+    .def_static("GetSchema", &AssignScalarVariableToEntitiesProcess<Node, AssignScalarVariableToEntitiesProcessSettings::SaveAsNonHistoricalVariable>::GetSchema)
     ;
 
     py::class_<AssignScalarVariableToEntitiesProcess<Node, AssignScalarVariableToEntitiesProcessSettings::SaveAsHistoricalVariable>, AssignScalarVariableToEntitiesProcess<Node, AssignScalarVariableToEntitiesProcessSettings::SaveAsHistoricalVariable>::Pointer, Process>(m,"AssignScalarVariableHistoricalToNodesProcess")
     .def(py::init<Model&, Parameters >())
     .def(py::init<ModelPart&, Parameters >())
+    .def_static("GetSchema", &AssignScalarVariableToEntitiesProcess<Node, AssignScalarVariableToEntitiesProcessSettings::SaveAsHistoricalVariable>::GetSchema)
     ;
 
     py::class_<AssignScalarVariableToEntitiesProcess<Condition>, AssignScalarVariableToEntitiesProcess<Condition>::Pointer, Process>(m,"AssignScalarVariableToConditionsProcess")
     .def(py::init<Model&, Parameters >())
     .def(py::init<ModelPart&, Parameters >())
+    .def_static("GetSchema", &AssignScalarVariableToEntitiesProcess<Condition>::GetSchema)
     ;
 
     py::class_<AssignScalarVariableToEntitiesProcess<Element>, AssignScalarVariableToEntitiesProcess<Element>::Pointer, Process>(m,"AssignScalarVariableToElementsProcess")
     .def(py::init<Model&, Parameters >())
     .def(py::init<ModelPart&, Parameters >())
+    .def_static("GetSchema", &AssignScalarVariableToEntitiesProcess<Element>::GetSchema)
     ;
 
     py::class_<AssignScalarVariableToEntitiesProcess<MasterSlaveConstraint>, AssignScalarVariableToEntitiesProcess<MasterSlaveConstraint>::Pointer, Process>(m,"AssignScalarVariableToMasterSlaveConstraintsProcess")
     .def(py::init<Model&, Parameters >())
     .def(py::init<ModelPart&, Parameters >())
+    .def_static("GetSchema", &AssignScalarVariableToEntitiesProcess<MasterSlaveConstraint>::GetSchema)
     ;
 
     py::class_<AssignScalarInputToEntitiesProcess<Node, AssignScalarInputToEntitiesProcessSettings::SaveAsNonHistoricalVariable>, AssignScalarInputToEntitiesProcess<Node, AssignScalarInputToEntitiesProcessSettings::SaveAsNonHistoricalVariable>::Pointer, Process>(m,"AssignScalarInputToNodesProcess")
     .def(py::init<ModelPart&, Parameters >())
+    .def_static("GetSchema", &AssignScalarInputToEntitiesProcess<Node, AssignScalarInputToEntitiesProcessSettings::SaveAsNonHistoricalVariable>::GetSchema)
     ;
 
     py::class_<AssignScalarInputToEntitiesProcess<Node, AssignScalarInputToEntitiesProcessSettings::SaveAsHistoricalVariable>, AssignScalarInputToEntitiesProcess<Node, AssignScalarInputToEntitiesProcessSettings::SaveAsHistoricalVariable>::Pointer, Process>(m,"AssignScalarInputHistoricalToNodesProcess")
     .def(py::init<ModelPart&, Parameters >())
+    .def_static("GetSchema", &AssignScalarInputToEntitiesProcess<Node, AssignScalarInputToEntitiesProcessSettings::SaveAsHistoricalVariable>::GetSchema)
     ;
 
     py::class_<AssignScalarInputToEntitiesProcess<Condition, AssignScalarInputToEntitiesProcessSettings::SaveAsNonHistoricalVariable>, AssignScalarInputToEntitiesProcess<Condition, AssignScalarInputToEntitiesProcessSettings::SaveAsNonHistoricalVariable>::Pointer, Process>(m,"AssignScalarInputToConditionsProcess")
     .def(py::init<ModelPart&, Parameters >())
+    .def_static("GetSchema", &AssignScalarInputToEntitiesProcess<Condition, AssignScalarInputToEntitiesProcessSettings::SaveAsNonHistoricalVariable>::GetSchema)
     ;
 
     py::class_<AssignScalarInputToEntitiesProcess<Element, AssignScalarInputToEntitiesProcessSettings::SaveAsNonHistoricalVariable>, AssignScalarInputToEntitiesProcess<Element, AssignScalarInputToEntitiesProcessSettings::SaveAsNonHistoricalVariable>::Pointer, Process>(m,"AssignScalarInputToElementsProcess")
     .def(py::init<ModelPart&, Parameters >())
+    .def_static("GetSchema", &AssignScalarInputToEntitiesProcess<Element, AssignScalarInputToEntitiesProcessSettings::SaveAsNonHistoricalVariable>::GetSchema)
     ;
 
     py::class_<AssignScalarFieldToEntitiesProcess<Node, AssignScalarFieldToEntitiesProcessSettings::SaveAsNonHistoricalVariable>, AssignScalarFieldToEntitiesProcess<Node, AssignScalarFieldToEntitiesProcessSettings::SaveAsNonHistoricalVariable>::Pointer, Process>(m,"AssignScalarFieldToNodesProcess")
     .def(py::init<Model&, Parameters >())
     .def(py::init<ModelPart&, Parameters >())
+    .def_static("GetSchema", &AssignScalarFieldToEntitiesProcess<Node, AssignScalarFieldToEntitiesProcessSettings::SaveAsNonHistoricalVariable>::GetSchema)
     ;
 
     py::class_<AssignScalarFieldToEntitiesProcess<Node, AssignScalarFieldToEntitiesProcessSettings::SaveAsHistoricalVariable>, AssignScalarFieldToEntitiesProcess<Node, AssignScalarFieldToEntitiesProcessSettings::SaveAsHistoricalVariable>::Pointer, Process>(m,"AssignScalarFieldHistoricalToNodesProcess")
     .def(py::init<Model&, Parameters >())
     .def(py::init<ModelPart&, Parameters >())
+    .def_static("GetSchema", &AssignScalarFieldToEntitiesProcess<Node, AssignScalarFieldToEntitiesProcessSettings::SaveAsHistoricalVariable>::GetSchema)
     ;
 
     py::class_<AssignScalarFieldToEntitiesProcess<Condition>, AssignScalarFieldToEntitiesProcess<Condition>::Pointer, Process>(m,"AssignScalarFieldToConditionsProcess")
     .def(py::init<Model&, Parameters >())
     .def(py::init<ModelPart&, Parameters >())
+    .def_static("GetSchema", &AssignScalarFieldToEntitiesProcess<Condition>::GetSchema)
     ;
 
     py::class_<AssignScalarFieldToEntitiesProcess<Element>, AssignScalarFieldToEntitiesProcess<Element>::Pointer, Process>(m,"AssignScalarFieldToElementsProcess")
     .def(py::init<Model&, Parameters >())
     .def(py::init<ModelPart&, Parameters >())
+    .def_static("GetSchema", &AssignScalarFieldToEntitiesProcess<Element>::GetSchema)
     ;
 
     /* Simple Mortar mapper */

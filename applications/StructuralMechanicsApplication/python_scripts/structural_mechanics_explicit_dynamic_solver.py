@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 
 # Import applications
@@ -39,6 +41,60 @@ class ExplicitMechanicalSolver(MechanicalSolver):
         }""")
         this_defaults.AddMissingParameters(super().GetDefaultParameters())
         return this_defaults
+
+    @classmethod
+    def GetSchema(cls):
+        """This function returns the JSON Schema for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults["description"] = "Settings for the ExplicitMechanicalSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "enum": ["dynamic", "Dynamic"],
+                "description": "Type of the solver (used by the solver factory)."
+            },
+            "time_integration_method": {
+                "type": "string",
+                "default": "explicit",
+                "description": "Time integration method."
+            },
+            "scheme_type": {
+                "type": "string",
+                "default": "central_differences",
+                "description": "Type of the solution scheme."
+            },
+            "time_step_prediction_level": {
+                "type": "integer",
+                "default": 0,
+                "description": "Number of steps used to predict the stable time step."
+            },
+            "delta_time_refresh": {
+                "type": "integer",
+                "default": 1000,
+                "description": "Frequency (in number of steps) of the stable time step re-computation."
+            },
+            "max_delta_time": {
+                "type": "number",
+                "default": 1.0,
+                "description": "Maximum allowed value of the stable time step."
+            },
+            "fraction_delta_time": {
+                "type": "number",
+                "default": 0.333333333333333333333333333333333333,
+                "description": "Safety fraction applied to the stable time step."
+            },
+            "rayleigh_alpha": {
+                "type": "number",
+                "default": 0.0,
+                "description": "Rayleigh damping alpha coefficient."
+            },
+            "rayleigh_beta": {
+                "type": "number",
+                "default": 0.0,
+                "description": "Rayleigh damping beta coefficient."
+            }
+        })
+        return KratosMultiphysics.Parameters(json.dumps(defaults))
 
     def AddVariables(self):
         super().AddVariables()

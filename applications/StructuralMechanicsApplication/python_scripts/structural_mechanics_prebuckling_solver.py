@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 
 # Import applications
@@ -45,6 +47,44 @@ class PrebucklingSolver(MechanicalSolver):
         }""")
         this_defaults.AddMissingParameters(super().GetDefaultParameters())
         return this_defaults
+
+    @classmethod
+    def GetSchema(cls):
+        """This function returns the JSON Schema for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults["description"] = "Settings for the PrebucklingSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "const": "prebuckling",
+                "description": "Type of the solver (used by the solver factory)."
+            },
+            "buckling_settings": {
+                "type": "object",
+                "default": {"initial_load_increment": 1.0, "small_load_increment": 0.0005, "path_following_step": 0.5, "convergence_ratio": 0.05, "make_matrices_symmetric": True},
+                "description": "Settings of the prebuckling load-path analysis.",
+                "properties": {
+                    "initial_load_increment": {"type": "number", "default": 1.0, "description": "Load increment of the first step."},
+                    "small_load_increment": {"type": "number", "default": 0.0005, "description": "Load increment used near the buckling load."},
+                    "path_following_step": {"type": "number", "default": 0.5, "description": "Step of the path-following algorithm."},
+                    "convergence_ratio": {"type": "number", "default": 0.05, "description": "Convergence ratio for the load estimation."},
+                    "make_matrices_symmetric": {"type": "boolean", "default": True, "description": "Symmetrize the tangent stiffness matrices before the eigenanalysis."}
+                }
+            },
+            "eigensolver_settings": {
+                "type": "object",
+                "default": {"solver_type": "eigen_eigensystem", "max_iteration": 1000, "tolerance": 1e-6, "number_of_eigenvalues": 5, "echo_level": 1},
+                "description": "Settings of the eigenvalue solver used to detect buckling.",
+                "properties": {
+                    "solver_type": {"type": "string", "default": "eigen_eigensystem", "description": "Type of the eigenvalue solver."},
+                    "max_iteration": {"type": "integer", "default": 1000, "description": "Maximum number of iterations."},
+                    "tolerance": {"type": "number", "default": 1e-6, "description": "Convergence tolerance of the eigenvalue solver."},
+                    "number_of_eigenvalues": {"type": "integer", "default": 5, "description": "Number of eigenvalues to compute."},
+                    "echo_level": {"type": "integer", "default": 1, "description": "Echo level of the eigenvalue solver."}
+                }
+            }
+        })
+        return KratosMultiphysics.Parameters(json.dumps(defaults))
 
     #### Private functions ####
     def AdvanceInTime(self, current_time):

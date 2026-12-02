@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 
 # Import applications
@@ -269,6 +271,181 @@ class NavierStokesMonolithicSolver(FluidSolver):
 
         default_settings.AddMissingParameters(super().GetDefaultParameters())
         return default_settings
+
+    @classmethod
+    def GetSchema(cls):
+        """This function returns the JSON Schema for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults["description"] = "Settings for the NavierStokesMonolithicSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "enum": ["monolithic", "Monolithic"],
+                "description": "Type of the solver (used by the solver factory)."
+            },
+            "model_part_name": {
+                "type": "string",
+                "default": "FluidModelPart",
+                "description": "Name of the main model part."
+            },
+            "domain_size": {
+                "type": "integer",
+                "default": -1,
+                "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file."
+            },
+            "model_import_settings": {
+                "type": "object",
+                "default": {"input_type": "mdpa", "input_filename": "unknown_name", "reorder": False},
+                "description": "Settings describing how the model is imported.",
+                "properties": {
+                    "input_type": {"type": "string", "default": "mdpa", "description": "Source of the model to import."},
+                    "input_filename": {"type": "string", "default": "unknown_name", "description": "Base name of the input .mdpa file."},
+                    "reorder": {"type": "boolean", "default": False, "description": "Reorder the global Dofs number."}
+                }
+            },
+            "enforce_element_and_conditions_replacement": {
+                "type": "boolean",
+                "default": True,
+                "description": "Replace all the elements and conditions of the fluid model part with the ones created from the materials file."
+            },
+            "material_import_settings": {
+                "type": "object",
+                "default": {"materials_filename": ""},
+                "description": "Settings describing how materials are imported.",
+                "properties": {
+                    "materials_filename": {"type": "string", "default": "", "description": "Name of the .json file containing the material data."}
+                }
+            },
+            "formulation": {
+                "type": "object",
+                "default": {"element_type": "vms"},
+                "description": "Formulation settings (element and condition types).",
+                "properties": {
+                    "element_type": {"type": "string", "default": "vms", "description": "Type of element formulation."}
+                }
+            },
+            "maximum_iterations": {
+                "type": "integer",
+                "default": 10,
+                "minimum": 1,
+                "description": "Maximum number of nonlinear iterations per time step."
+            },
+            "echo_level": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "description": "Amount of output printed by the solver."
+            },
+            "consider_periodic_conditions": {
+                "type": "boolean",
+                "default": False,
+                "description": "Consider periodic conditions."
+            },
+            "compute_reactions": {
+                "type": "boolean",
+                "default": False,
+                "description": "Compute the reactions after the solution."
+            },
+            "analysis_type": {
+                "type": "string",
+                "default": "non_linear",
+                "description": "Type of the analysis ('linear' or 'non_linear')."
+            },
+            "reform_dofs_at_each_step": {
+                "type": "boolean",
+                "default": True,
+                "description": "Reform the DOFs at each load step."
+            },
+            "assign_neighbour_elements_to_conditions": {
+                "type": "boolean",
+                "default": True,
+                "description": "Enable the assignation of neighbouring elements to conditions."
+            },
+            "relative_velocity_tolerance": {
+                "type": "number",
+                "default": 1e-3,
+                "description": "Relative tolerance of the velocity convergence criterion."
+            },
+            "absolute_velocity_tolerance": {
+                "type": "number",
+                "default": 1e-5,
+                "description": "Absolute tolerance of the velocity convergence criterion."
+            },
+            "relative_pressure_tolerance": {
+                "type": "number",
+                "default": 1e-3,
+                "description": "Relative tolerance of the pressure convergence criterion."
+            },
+            "absolute_pressure_tolerance": {
+                "type": "number",
+                "default": 1e-5,
+                "description": "Absolute tolerance of the pressure convergence criterion."
+            },
+            "linear_solver_settings": {
+                "allOf": [{"$ref": "linear_solvers.json"}],
+                "default": {"solver_type": "amgcl"},
+                "description": "Block passed to the linear-solver factory."
+            },
+            "volume_model_part_name": {
+                "type": "string",
+                "default": "volume_model_part",
+                "description": "Name of the volume model part (used by MPI)."
+            },
+            "skin_parts": {
+                "type": "array",
+                "items": {"type": "string"},
+                "default": [""],
+                "description": "Names of the model parts containing the conditions (used by MPI)."
+            },
+            "no_skin_parts": {
+                "type": "array",
+                "items": {"type": "string"},
+                "default": [""],
+                "description": "Names of the model parts that are not supposed to contain conditions (used by MPI)."
+            },
+            "time_stepping": {
+                "type": "object",
+                "default": {"automatic_time_step": False, "CFL_number": 1, "minimum_delta_time": 1e-4, "maximum_delta_time": 0.01, "time_step": 0.0},
+                "description": "Time-stepping settings, validated by the time stepping object created by the analysis."
+            },
+            "time_scheme": {
+                "type": "string",
+                "default": "bossak",
+                "description": "Time integration scheme."
+            },
+            "alpha": {
+                "type": "number",
+                "default": -0.3,
+                "description": "High-frequency dissipation parameter of the time scheme."
+            },
+            "velocity_relaxation": {
+                "type": "number",
+                "default": 0.9,
+                "description": "Relaxation coefficient of the velocity."
+            },
+            "pressure_relaxation": {
+                "type": "number",
+                "default": 0.9,
+                "description": "Relaxation coefficient of the pressure."
+            },
+            "move_mesh_strategy": {
+                "type": "integer",
+                "default": 0,
+                "description": "Strategy used to move the mesh."
+            },
+            "periodic": {
+                "type": "string",
+                "default": "periodic",
+                "description": "Type of periodic conditions ('periodic' or 'non-periodic')."
+            },
+            "move_mesh_flag": {
+                "type": "boolean",
+                "default": False,
+                "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step."
+            }
+        })
+        defaults["required"] = ["solver_type", "model_part_name"]
+        return KratosMultiphysics.Parameters(json.dumps(defaults))
 
     def __init__(self, model, custom_settings):
         super().__init__(model,custom_settings)

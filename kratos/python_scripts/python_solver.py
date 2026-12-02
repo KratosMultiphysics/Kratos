@@ -43,6 +43,36 @@ class PythonSolver:
             }
         }""")
 
+    @classmethod
+    def GetSchema(cls):
+        """This function returns the JSON Schema for the settings used by this class
+        """
+        return KratosMultiphysics.Parameters("""{
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "description": "Base settings accepted by all Python solvers (PythonSolver).",
+            "type": "object",
+            "properties": {
+                "echo_level": {
+                    "type": "integer",
+                    "default": 0,
+                    "minimum": 0,
+                    "description": "Amount of output printed by the solver."
+                },
+                "model_import_settings": {
+                    "type": "object",
+                    "default": {"input_type": "use_input_model_part"},
+                    "description": "Settings describing how the model is imported.",
+                    "properties": {
+                        "input_type": {
+                            "type": "string",
+                            "default": "use_input_model_part",
+                            "description": "Source of the model to import."
+                        }
+                    }
+                }
+            }
+        }""")
+
     def ValidateSettings(self):
         """This function validates the settings of the solver
         """

@@ -149,6 +149,38 @@ public:
     /// Destructor.
     ~ScalingSolver() override {}
 
+    /**
+     * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
+     * @details This is a wrapper: the whole settings block is forwarded verbatim to the linear
+     * solver factory to construct the inner solver (hence the inner solver settings are validated
+     * through $ref), plus its own 'symmetric_scaling' option.
+     */
+    static Parameters GetSchema()
+    {
+        return Parameters(R"schema({
+            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "title": "ScalingSolver",
+            "description": "Schema for the settings of the scaling wrapper solver. NOTE: 'solver_type' must name the INNER (wrapped) solver; the wrapper itself is normally requested by adding '\"scaling\": true' to any solver settings, and giving 'solver_type': 'scaling' here would make the factory construction recurse.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "linear_solvers.json"
+                }
+            ],
+            "properties": {
+                "solver_type": {
+                    "type": "string",
+                    "description": "Registered type of the inner linear solver to wrap. This whole block is passed to the linear solver factory to construct it."
+                },
+                "symmetric_scaling": {
+                    "type": "boolean",
+                    "description": "Use symmetric scaling. Non-symmetric scaling is not implemented.",
+                    "default": true
+                }
+            },
+            "required": ["solver_type"]
+        })schema");
+    }
 
     ///@}
     ///@name Operators

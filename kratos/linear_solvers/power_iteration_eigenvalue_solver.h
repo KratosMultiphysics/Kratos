@@ -140,6 +140,55 @@ public:
         BaseType::SetMaxIterationsNumber( ThisParameters["max_iteration"].GetInt() );
     }
 
+    /**
+     * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
+     */
+    static Parameters GetSchema()
+    {
+        return Parameters(R"schema({
+            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "title": "PowerIterationEigenvalueSolver",
+            "description": "Schema for the settings of the power iteration eigenvalue solver.",
+            "type": "object",
+            "properties": {
+                "solver_type": {
+                    "const": "power_iteration_eigenvalue_solver"
+                },
+                "max_iteration": {
+                    "type": "integer",
+                    "description": "Maximum number of iterations.",
+                    "default": 10000
+                },
+                "tolerance": {
+                    "type": "number",
+                    "description": "Convergence tolerance.",
+                    "default": 1e-8
+                },
+                "required_eigen_number": {
+                    "type": "integer",
+                    "description": "Number of eigenvalues to compute.",
+                    "default": 1
+                },
+                "shifting_convergence": {
+                    "type": "number",
+                    "default": 0.25
+                },
+                "verbosity": {
+                    "type": "integer",
+                    "default": 1
+                },
+                "linear_solver_settings": {
+                    "description": "Settings of the linear solver used inside the iteration.",
+                    "allOf": [
+                        {"$ref": "linear_solvers.json"}
+                    ],
+                    "default": {}
+                }
+            },
+            "required": ["solver_type"]
+        })schema");
+    }
+
     /// Copy constructor.
     PowerIterationEigenvalueSolver(const PowerIterationEigenvalueSolver& Other) : BaseType(Other)
     {

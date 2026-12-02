@@ -137,6 +137,79 @@ public:
     ~AMGCL_NS_Solver() override {};
 
     /**
+     * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
+     */
+    static Parameters GetSchema()
+    {
+        return Parameters(R"schema({
+            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "title": "AMGCL_NS_Solver",
+            "description": "Schema for the settings of the AMGCL solver with null-space (Schur pressure correction) support ('amgcl_ns').",
+            "type": "object",
+            "properties": {
+                "solver_type": {
+                    "const": "amgcl_ns"
+                },
+                "verbosity": {
+                    "type": "integer",
+                    "description": "A number from 0 (no output) to 4 (prints the matrix and exits).",
+                    "default": 1
+                },
+                "scaling": {
+                    "type": "boolean",
+                    "description": "Enable scaling of the system before solving.",
+                    "default": false
+                },
+                "schur_variable": {
+                    "type": "string",
+                    "description": "Name of the registered scalar Variable treated as the pressure in the Schur complement.",
+                    "default": "PRESSURE"
+                },
+                "inner_settings": {
+                    "type": "object",
+                    "description": "Raw AMGCL property-tree configuration passed through verbatim; 'solver.tol' is also used as Kratos-side convergence tolerance.",
+                    "default": {
+                        "solver": {
+                            "type": "lgmres",
+                            "M": 50,
+                            "maxiter": 1000,
+                            "tol": 1e-8,
+                            "verbose": true
+                        },
+                        "precond": {
+                            "pmask_size": -1,
+                            "adjust_p": 0,
+                            "type": 2,
+                            "usolver": {
+                                "solver": {
+                                    "type": "preonly"
+                                },
+                                "precond": {
+                                    "relax": {
+                                        "type": "ilup"
+                                    },
+                                    "coarsening": {
+                                        "type": "aggregation",
+                                        "aggr": {
+                                            "eps_strong": 0
+                                        }
+                                    }
+                                }
+                            },
+                            "psolver": {
+                                "solver": {
+                                    "type": "preonly"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "required": ["solver_type"]
+        })schema");
+    }
+
+    /**
      * Normal solve method.
      * Solves the linear system Ax=b and puts the result on SystemVector& rX.
      * rX is also th initial guess for iterative methods.

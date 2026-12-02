@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 
 # Import applications
@@ -127,6 +129,225 @@ class MechanicalSolver(PythonSolver):
         }""")
         this_defaults.AddMissingParameters(super().GetDefaultParameters())
         return this_defaults
+
+    @classmethod
+    def GetSchema(cls):
+        """This function returns the JSON Schema for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults["description"] = "Settings for the MechanicalSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "type": "string",
+                "default": "mechanical_solver",
+                "description": "Type of the solver. Concrete solvers registered in python_solvers_wrapper_structural use their wrapper key (e.g. 'static', 'dynamic'); see their own GetSchema()."
+            },
+            "model_part_name": {
+                "type": "string",
+                "default": "",
+                "description": "Name of the main model part."
+            },
+            "computing_sub_model_part_name": {
+                "type": "string",
+                "default": "",
+                "description": "Name of the computing sub model part (used in parallel runs)."
+            },
+            "domain_size": {
+                "type": "integer",
+                "default": -1,
+                "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file."
+            },
+            "buffer_size": {
+                "type": "integer",
+                "default": 2,
+                "minimum": 2,
+                "description": "Size of the solution-step history buffer of the model part."
+            },
+            "analysis_type": {
+                "type": "string",
+                "default": "non_linear",
+                "description": "Type of the analysis (e.g. 'linear' or 'non_linear')."
+            },
+            "model_import_settings": {
+                "type": "object",
+                "default": {"input_type": "mdpa"},
+                "description": "Settings describing how the model is imported.",
+                "properties": {
+                    "input_type": {
+                        "type": "string",
+                        "default": "mdpa",
+                        "description": "Source of the model to import."
+                    }
+                }
+            },
+            "material_import_settings": {
+                "type": "object",
+                "default": {"materials_filename": ""},
+                "description": "Settings describing how materials and element/condition data are imported.",
+                "properties": {
+                    "materials_filename": {
+                        "type": "string",
+                        "default": "",
+                        "description": "Name of the .json file containing the material data."
+                    }
+                }
+            },
+            "time_stepping": {
+                "type": "object",
+                "default": {},
+                "description": "Time-stepping settings, validated by the time stepping object created by the analysis."
+            },
+            "volumetric_strain_dofs": {
+                "type": "boolean",
+                "default": False,
+                "description": "Add volumetric strain DOFs to the problem."
+            },
+            "strain_dofs": {
+                "type": "boolean",
+                "default": False,
+                "description": "Add strain DOFs to the problem."
+            },
+            "rotation_dofs": {
+                "type": "boolean",
+                "default": False,
+                "description": "Add rotational DOFs to the problem."
+            },
+            "pressure_dofs": {
+                "type": "boolean",
+                "default": False,
+                "description": "Add pressure DOFs to the problem."
+            },
+            "displacement_control": {
+                "type": "boolean",
+                "default": False,
+                "description": "Use displacement control for the analysis."
+            },
+            "reform_dofs_at_each_step": {
+                "type": "boolean",
+                "default": False,
+                "description": "Reform the DOFs at each load step."
+            },
+            "use_old_stiffness_in_first_iteration": {
+                "type": "boolean",
+                "default": False,
+                "description": "Reuse the old stiffness matrix in the first iteration of each step."
+            },
+            "use_orthogonal_subscales": {
+                "type": "boolean",
+                "default": False,
+                "description": "Enable the orthogonal subscales (OSS) switch."
+            },
+            "compute_reactions": {
+                "type": "boolean",
+                "default": True,
+                "description": "Compute the reactions after the solution."
+            },
+            "solving_strategy_settings": {
+                "type": "object",
+                "default": {"type": "newton_raphson", "advanced_settings": {}},
+                "description": "Settings defining the solving strategy.",
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "default": "newton_raphson",
+                        "description": "Type of the solving strategy."
+                    },
+                    "advanced_settings": {
+                        "type": "object",
+                        "default": {},
+                        "description": "Advanced strategy-dependent settings."
+                    }
+                }
+            },
+            "builder_and_solver_settings": {
+                "type": "object",
+                "default": {"type": "block", "advanced_settings": {}},
+                "description": "Settings defining the builder and solver (validated against these defaults).",
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "default": "block",
+                        "description": "Type of the builder and solver ('block' or 'elimination')."
+                    },
+                    "advanced_settings": {
+                        "type": "object",
+                        "default": {},
+                        "description": "Advanced builder-and-solver-dependent settings."
+                    }
+                }
+            },
+            "clear_storage": {
+                "type": "boolean",
+                "default": False,
+                "description": "Clear the history storage when the analysis ends."
+            },
+            "move_mesh_flag": {
+                "type": "boolean",
+                "default": True,
+                "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step."
+            },
+            "multi_point_constraints_used": {
+                "type": "boolean",
+                "default": True,
+                "description": "Enable the use of multi-point constraints."
+            },
+            "convergence_criterion": {
+                "type": "string",
+                "default": "residual_criterion",
+                "description": "Convergence criterion to use: 'residual_criterion' or 'displacement_criterion'."
+            },
+            "displacement_relative_tolerance": {
+                "type": "number",
+                "default": 1.0e-4,
+                "description": "Relative tolerance of the displacement convergence criterion."
+            },
+            "displacement_absolute_tolerance": {
+                "type": "number",
+                "default": 1.0e-9,
+                "description": "Absolute tolerance of the displacement convergence criterion."
+            },
+            "residual_relative_tolerance": {
+                "type": "number",
+                "default": 1.0e-4,
+                "description": "Relative tolerance of the residual convergence criterion."
+            },
+            "residual_absolute_tolerance": {
+                "type": "number",
+                "default": 1.0e-9,
+                "description": "Absolute tolerance of the residual convergence criterion."
+            },
+            "max_iteration": {
+                "type": "integer",
+                "default": 10,
+                "minimum": 1,
+                "description": "Maximum number of iterations per solution step."
+            },
+            "linear_solver_settings": {
+                "allOf": [{"$ref": "linear_solvers.json"}],
+                "default": {},
+                "description": "Block passed to the linear-solver factory."
+            },
+            "auxiliary_variables_list": {
+                "type": "array",
+                "items": {"type": "string"},
+                "default": [],
+                "description": "Names of auxiliary nodal variables to add to the model part."
+            },
+            "auxiliary_dofs_list": {
+                "type": "array",
+                "items": {"type": "string"},
+                "default": [],
+                "description": "Names of auxiliary nodal DOFs to add to the model part."
+            },
+            "auxiliary_reaction_list": {
+                "type": "array",
+                "items": {"type": "string"},
+                "default": [],
+                "description": "Names of auxiliary nodal reaction variables to compute."
+            }
+        })
+        defaults["required"] = ["solver_type", "model_part_name"]
+        return KratosMultiphysics.Parameters(json.dumps(defaults))
 
     def ValidateSettings(self):
         """This function validates the settings of the solver

@@ -167,6 +167,46 @@ public:
     /// Destructor.
     ~IterativeSolver() override {}
 
+    /**
+     * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
+     * @details Derived iterative solvers define their own GetSchema() with their registered
+     * 'solver_type' constant (static methods are not virtually dispatched).
+     */
+    static Parameters GetSchema()
+    {
+        return Parameters(R"schema({
+            "$schema": "http://json-schema.org/schema/draft-07/schema#",
+            "title": "IterativeSolver",
+            "description": "Schema for the settings of a generic iterative linear solver.",
+            "type": "object",
+            "properties": {
+                "solver_type": {
+                    "const": "IterativeSolver"
+                },
+                "tolerance": {
+                    "type": "number",
+                    "description": "Convergence tolerance for the relative residual norm.",
+                    "default": 1.0e-6
+                },
+                "max_iteration": {
+                    "type": "integer",
+                    "description": "Maximum number of iterations.",
+                    "default": 200
+                },
+                "preconditioner_type": {
+                    "type": "string",
+                    "description": "Type of preconditioner ('none', 'diagonal', 'ilu0', 'ilu', ...).",
+                    "default": "none"
+                },
+                "scaling": {
+                    "type": "boolean",
+                    "description": "Enable scaling of the system before solving.",
+                    "default": false
+                }
+            },
+            "required": ["solver_type"]
+        })schema");
+    }
 
     ///@}
     ///@name Operators

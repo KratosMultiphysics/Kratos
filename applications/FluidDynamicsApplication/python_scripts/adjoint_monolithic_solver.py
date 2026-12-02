@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 from KratosMultiphysics.kratos_utilities import IssueDeprecationWarning
 
@@ -119,6 +121,125 @@ class AdjointMonolithicSolver(AdjointFluidSolver):
 
         default_settings.AddMissingParameters(super().GetDefaultParameters())
         return default_settings
+
+    @classmethod
+    def GetSchema(cls):
+        """This function returns the JSON Schema for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchema().WriteJsonString())
+        defaults["description"] = "Settings for the AdjointMonolithicSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "enum": ["Monolithic"],
+                "description": "Type of the solver (used by the solver factory)."
+            },
+            "model_part_name": {
+                "type": "string",
+                "default": "",
+                "description": "Name of the main model part."
+            },
+            "domain_size": {
+                "type": "integer",
+                "default": -1,
+                "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file."
+            },
+            "scheme_settings": {
+                "type": "object",
+                "default": {"scheme_type": "bossak"},
+                "description": "Settings of the solution scheme.",
+                "properties": {
+                    "scheme_type": {"type": "string", "default": "bossak", "description": "Type of the solution scheme."}
+                }
+            },
+            "response_function_settings": {
+                "type": "object",
+                "default": {"response_type": "drag"},
+                "description": "Settings defining the response function of the adjoint analysis.",
+                "properties": {
+                    "response_type": {"type": "string", "default": "drag", "description": "Type of the response function."}
+                }
+            },
+            "sensitivity_settings": {
+                "type": "object",
+                "default": {},
+                "description": "Settings of the sensitivity computation."
+            },
+            "model_import_settings": {
+                "type": "object",
+                "default": {"input_type": "mdpa", "input_filename": "unknown_name"},
+                "description": "Settings describing how the model is imported.",
+                "properties": {
+                    "input_type": {"type": "string", "default": "mdpa", "description": "Source of the model to import."},
+                    "input_filename": {"type": "string", "default": "unknown_name", "description": "Base name of the input .mdpa file."}
+                }
+            },
+            "enforce_element_and_conditions_replacement": {
+                "type": "boolean",
+                "default": True,
+                "description": "Replace all the elements and conditions of the fluid model part with the ones created from the materials file."
+            },
+            "material_import_settings": {
+                "type": "object",
+                "default": {"materials_filename": ""},
+                "description": "Settings describing how materials are imported.",
+                "properties": {
+                    "materials_filename": {"type": "string", "default": "", "description": "Name of the .json file containing the material data."}
+                }
+            },
+            "linear_solver_settings": {
+                "allOf": [{"$ref": "linear_solvers.json"}],
+                "default": {"solver_type": "amgcl"},
+                "description": "Block passed to the linear-solver factory."
+            },
+            "volume_model_part_name": {
+                "type": "string",
+                "default": "volume_model_part",
+                "description": "Name of the volume model part (used by MPI)."
+            },
+            "skin_parts": {
+                "type": "array",
+                "items": {"type": "string"},
+                "default": [""],
+                "description": "Names of the model parts containing the conditions (used by MPI)."
+            },
+            "no_skin_parts": {
+                "type": "array",
+                "items": {"type": "string"},
+                "default": [""],
+                "description": "Names of the model parts that are not supposed to contain conditions (used by MPI)."
+            },
+            "echo_level": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "description": "Amount of output printed by the solver."
+            },
+            "time_stepping": {
+                "type": "object",
+                "default": {"automatic_time_step": False, "time_step": -0.1},
+                "description": "Time-stepping settings, validated by the time stepping object created by the analysis."
+            },
+            "consider_periodic_conditions": {
+                "type": "boolean",
+                "default": False,
+                "description": "Consider periodic conditions."
+            },
+            "assign_neighbour_elements_to_conditions": {
+                "type": "boolean",
+                "default": True,
+                "description": "Enable the assignation of neighbouring elements to conditions."
+            },
+            "formulation": {
+                "type": "object",
+                "default": {"element_type": "qsvms"},
+                "description": "Formulation settings (element type).",
+                "properties": {
+                    "element_type": {"type": "string", "default": "qsvms", "description": "Type of element formulation."}
+                }
+            }
+        })
+        defaults["required"] = ["solver_type", "model_part_name"]
+        return KratosMultiphysics.Parameters(json.dumps(defaults))
 
     def __init__(self, model, custom_settings):
         super().__init__(model,custom_settings)

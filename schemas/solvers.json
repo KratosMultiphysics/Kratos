@@ -1,0 +1,5366 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema#",
+  "$id": "solvers.json",
+  "$defs": {
+    "AdaptativeRemeshingImplicitMechanicalSolver": {
+      "description": "Settings for the AdaptativeRemeshingImplicitMechanicalSolver.",
+      "properties": {
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis (e.g. 'linear' or 'non_linear').",
+          "type": "string"
+        },
+        "auxiliary_dofs_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal DOFs to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_reaction_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal reaction variables to compute.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_variables_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal variables to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "buffer_size": {
+          "default": 2,
+          "description": "Size of the solution-step history buffer of the model part.",
+          "minimum": 2,
+          "type": "integer"
+        },
+        "builder_and_solver_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "block"
+          },
+          "description": "Settings defining the builder and solver (validated against these defaults).",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced builder-and-solver-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "block",
+              "description": "Type of the builder and solver ('block' or 'elimination').",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "clear_storage": {
+          "default": false,
+          "description": "Clear the history storage when the analysis ends.",
+          "type": "boolean"
+        },
+        "compute_error_settings": {
+          "default": {
+            "compute_error_extra_parameters": {
+              "echo_level": 0,
+              "stress_vector_variable": "CAUCHY_STRESS_VECTOR"
+            },
+            "error_mesh_constant": 0.005,
+            "error_mesh_tolerance": 0.005
+          },
+          "description": "Settings of the error computation used to drive the adaptative remeshing.",
+          "type": "object"
+        },
+        "compute_reactions": {
+          "default": true,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "computing_sub_model_part_name": {
+          "default": "",
+          "description": "Name of the computing sub model part (used in parallel runs).",
+          "type": "string"
+        },
+        "convergence_criterion": {
+          "default": "residual_criterion",
+          "description": "Convergence criterion to use: 'residual_criterion' or 'displacement_criterion'.",
+          "type": "string"
+        },
+        "damp_factor_m": {
+          "default": -0.3,
+          "description": "Damping factor for the mass matrix (Newmark family).",
+          "type": "number"
+        },
+        "displacement_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "displacement_control": {
+          "default": false,
+          "description": "Use displacement control for the analysis.",
+          "type": "boolean"
+        },
+        "displacement_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {},
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials and element/condition data are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "max_iteration": {
+          "default": 10,
+          "description": "Maximum number of iterations per solution step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "metric_error_parameters": {
+          "default": {
+            "echo_level": 0,
+            "error_strategy_parameters": {
+              "perform_nodal_h_averaging": false,
+              "set_target_number_of_elements": false,
+              "target_error": 0.01,
+              "target_number_of_elements": 1000
+            },
+            "maximal_size": 1.0,
+            "minimal_size": 0.01
+          },
+          "description": "Settings of the metric computation used to drive the adaptative remeshing.",
+          "type": "object"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_type": "mdpa"
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": true,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "multi_point_constraints_used": {
+          "default": true,
+          "description": "Enable the use of multi-point constraints.",
+          "type": "boolean"
+        },
+        "newmark_beta": {
+          "default": 0.25,
+          "description": "Newmark beta parameter.",
+          "type": "number"
+        },
+        "pressure_dofs": {
+          "default": false,
+          "description": "Add pressure DOFs to the problem.",
+          "type": "boolean"
+        },
+        "rayleigh_alpha": {
+          "default": 0.0,
+          "description": "Rayleigh damping alpha coefficient.",
+          "type": "number"
+        },
+        "rayleigh_beta": {
+          "default": 0.0,
+          "description": "Rayleigh damping beta coefficient.",
+          "type": "number"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "remeshing_parameters": {
+          "default": {
+            "echo_level": 0,
+            "filename": "out",
+            "framework": "Lagrangian",
+            "internal_variables_parameters": {
+              "allocation_size": 1000,
+              "bucket_size": 4,
+              "internal_variable_interpolation_list": [],
+              "interpolation_type": "LST",
+              "search_factor": 2
+            },
+            "max_number_of_searchs": 1000,
+            "save_external_files": false
+          },
+          "description": "Settings of the meshing operation performed at each remeshing step.",
+          "type": "object"
+        },
+        "residual_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "residual_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "rotation_dofs": {
+          "default": false,
+          "description": "Add rotational DOFs to the problem.",
+          "type": "boolean"
+        },
+        "scheme_type": {
+          "default": "bossak",
+          "description": "Type of the solution scheme.",
+          "type": "string"
+        },
+        "solver_type": {
+          "description": "Type of the solver (used by the solver factory).",
+          "enum": [
+            "dynamic",
+            "Dynamic"
+          ]
+        },
+        "solving_strategy_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "newton_raphson"
+          },
+          "description": "Settings defining the solving strategy.",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced strategy-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "newton_raphson",
+              "description": "Type of the solving strategy.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "strain_dofs": {
+          "default": false,
+          "description": "Add strain DOFs to the problem.",
+          "type": "boolean"
+        },
+        "time_integration_method": {
+          "default": "implicit",
+          "description": "Time integration method.",
+          "type": "string"
+        },
+        "time_stepping": {
+          "default": {},
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "use_old_stiffness_in_first_iteration": {
+          "default": false,
+          "description": "Reuse the old stiffness matrix in the first iteration of each step.",
+          "type": "boolean"
+        },
+        "use_orthogonal_subscales": {
+          "default": false,
+          "description": "Enable the orthogonal subscales (OSS) switch.",
+          "type": "boolean"
+        },
+        "volumetric_strain_dofs": {
+          "default": false,
+          "description": "Add volumetric strain DOFs to the problem.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "AdaptativeRemeshingStaticMechanicalSolver": {
+      "description": "Settings for the AdaptativeRemeshingStaticMechanicalSolver.",
+      "properties": {
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis (e.g. 'linear' or 'non_linear').",
+          "type": "string"
+        },
+        "auxiliary_dofs_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal DOFs to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_reaction_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal reaction variables to compute.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_variables_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal variables to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "buffer_size": {
+          "default": 2,
+          "description": "Size of the solution-step history buffer of the model part.",
+          "minimum": 2,
+          "type": "integer"
+        },
+        "builder_and_solver_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "block"
+          },
+          "description": "Settings defining the builder and solver (validated against these defaults).",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced builder-and-solver-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "block",
+              "description": "Type of the builder and solver ('block' or 'elimination').",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "clear_storage": {
+          "default": false,
+          "description": "Clear the history storage when the analysis ends.",
+          "type": "boolean"
+        },
+        "compute_error_settings": {
+          "default": {
+            "compute_error_extra_parameters": {
+              "echo_level": 0,
+              "stress_vector_variable": "CAUCHY_STRESS_VECTOR"
+            },
+            "error_mesh_constant": 0.005,
+            "error_mesh_tolerance": 0.005
+          },
+          "description": "Settings of the error computation used to drive the adaptative remeshing.",
+          "type": "object"
+        },
+        "compute_reactions": {
+          "default": true,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "computing_sub_model_part_name": {
+          "default": "",
+          "description": "Name of the computing sub model part (used in parallel runs).",
+          "type": "string"
+        },
+        "convergence_criterion": {
+          "default": "residual_criterion",
+          "description": "Convergence criterion to use: 'residual_criterion' or 'displacement_criterion'.",
+          "type": "string"
+        },
+        "displacement_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "displacement_control": {
+          "default": false,
+          "description": "Use displacement control for the analysis.",
+          "type": "boolean"
+        },
+        "displacement_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {},
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials and element/condition data are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "max_iteration": {
+          "default": 10,
+          "description": "Maximum number of iterations per solution step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "metric_error_parameters": {
+          "default": {
+            "echo_level": 0,
+            "error_strategy_parameters": {
+              "perform_nodal_h_averaging": false,
+              "set_target_number_of_elements": false,
+              "target_error": 0.01,
+              "target_number_of_elements": 1000
+            },
+            "maximal_size": 1.0,
+            "minimal_size": 0.01
+          },
+          "description": "Settings of the metric computation used to drive the adaptative remeshing.",
+          "type": "object"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_type": "mdpa"
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": true,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "multi_point_constraints_used": {
+          "default": true,
+          "description": "Enable the use of multi-point constraints.",
+          "type": "boolean"
+        },
+        "pressure_dofs": {
+          "default": false,
+          "description": "Add pressure DOFs to the problem.",
+          "type": "boolean"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "remeshing_parameters": {
+          "default": {
+            "echo_level": 0,
+            "filename": "out",
+            "framework": "Lagrangian",
+            "internal_variables_parameters": {
+              "allocation_size": 1000,
+              "bucket_size": 4,
+              "internal_variable_interpolation_list": [],
+              "interpolation_type": "LST",
+              "search_factor": 2
+            },
+            "max_number_of_searchs": 1000,
+            "save_external_files": false
+          },
+          "description": "Settings of the meshing operation performed at each remeshing step.",
+          "type": "object"
+        },
+        "residual_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "residual_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "rotation_dofs": {
+          "default": false,
+          "description": "Add rotational DOFs to the problem.",
+          "type": "boolean"
+        },
+        "solver_type": {
+          "description": "Type of the solver (used by the solver factory).",
+          "enum": [
+            "static",
+            "Static"
+          ]
+        },
+        "solving_strategy_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "newton_raphson"
+          },
+          "description": "Settings defining the solving strategy.",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced strategy-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "newton_raphson",
+              "description": "Type of the solving strategy.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "strain_dofs": {
+          "default": false,
+          "description": "Add strain DOFs to the problem.",
+          "type": "boolean"
+        },
+        "time_stepping": {
+          "default": {},
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "use_old_stiffness_in_first_iteration": {
+          "default": false,
+          "description": "Reuse the old stiffness matrix in the first iteration of each step.",
+          "type": "boolean"
+        },
+        "use_orthogonal_subscales": {
+          "default": false,
+          "description": "Enable the orthogonal subscales (OSS) switch.",
+          "type": "boolean"
+        },
+        "volumetric_strain_dofs": {
+          "default": false,
+          "description": "Add volumetric strain DOFs to the problem.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "AdjointMonolithicSolver": {
+      "description": "Settings for the AdjointMonolithicSolver.",
+      "properties": {
+        "assign_neighbour_elements_to_conditions": {
+          "default": true,
+          "description": "Enable the assignation of neighbouring elements to conditions.",
+          "type": "boolean"
+        },
+        "consider_periodic_conditions": {
+          "default": false,
+          "description": "Consider periodic conditions.",
+          "type": "boolean"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "enforce_element_and_conditions_replacement": {
+          "default": true,
+          "description": "Replace all the elements and conditions of the fluid model part with the ones created from the materials file.",
+          "type": "boolean"
+        },
+        "formulation": {
+          "default": {
+            "element_type": "qsvms"
+          },
+          "description": "Formulation settings (element type).",
+          "properties": {
+            "element_type": {
+              "default": "qsvms",
+              "description": "Type of element formulation.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {
+            "solver_type": "amgcl"
+          },
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_filename": "unknown_name",
+            "input_type": "mdpa"
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_filename": {
+              "default": "unknown_name",
+              "description": "Base name of the input .mdpa file.",
+              "type": "string"
+            },
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "no_skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts that are not supposed to contain conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "response_function_settings": {
+          "default": {
+            "response_type": "drag"
+          },
+          "description": "Settings defining the response function of the adjoint analysis.",
+          "properties": {
+            "response_type": {
+              "default": "drag",
+              "description": "Type of the response function.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "scheme_settings": {
+          "default": {
+            "scheme_type": "bossak"
+          },
+          "description": "Settings of the solution scheme.",
+          "properties": {
+            "scheme_type": {
+              "default": "bossak",
+              "description": "Type of the solution scheme.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "sensitivity_settings": {
+          "default": {},
+          "description": "Settings of the sensitivity computation.",
+          "type": "object"
+        },
+        "skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts containing the conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "solver_type": {
+          "description": "Type of the solver (used by the solver factory).",
+          "enum": [
+            "Monolithic"
+          ]
+        },
+        "time_stepping": {
+          "default": {
+            "automatic_time_step": false,
+            "time_step": -0.1
+          },
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "volume_model_part_name": {
+          "default": "volume_model_part",
+          "description": "Name of the volume model part (used by MPI).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "EigenSolver": {
+      "description": "Settings for the EigenSolver.",
+      "properties": {
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis (e.g. 'linear' or 'non_linear').",
+          "type": "string"
+        },
+        "auxiliary_dofs_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal DOFs to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_reaction_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal reaction variables to compute.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_variables_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal variables to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "buffer_size": {
+          "default": 2,
+          "description": "Size of the solution-step history buffer of the model part.",
+          "minimum": 2,
+          "type": "integer"
+        },
+        "builder_and_solver_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "block"
+          },
+          "description": "Settings defining the builder and solver (validated against these defaults).",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced builder-and-solver-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "block",
+              "description": "Type of the builder and solver ('block' or 'elimination').",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "clear_storage": {
+          "default": false,
+          "description": "Clear the history storage when the analysis ends.",
+          "type": "boolean"
+        },
+        "compute_modal_decomposition": {
+          "default": false,
+          "description": "Compute the modal decomposition after the eigenanalysis.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": true,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "computing_sub_model_part_name": {
+          "default": "",
+          "description": "Name of the computing sub model part (used in parallel runs).",
+          "type": "string"
+        },
+        "convergence_criterion": {
+          "default": "residual_criterion",
+          "description": "Convergence criterion to use: 'residual_criterion' or 'displacement_criterion'.",
+          "type": "string"
+        },
+        "displacement_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "displacement_control": {
+          "default": false,
+          "description": "Use displacement control for the analysis.",
+          "type": "boolean"
+        },
+        "displacement_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eigensolver_diagonal_values": {
+          "default": {},
+          "description": "Diagonal values used by the eigenvalue solver.",
+          "type": "object"
+        },
+        "eigensolver_settings": {
+          "default": {
+            "echo_level": 1,
+            "max_iteration": 1000,
+            "number_of_eigenvalues": 5,
+            "solver_type": "spectra_sym_g_eigs_shift"
+          },
+          "description": "Settings of the eigenvalue solver.",
+          "properties": {
+            "echo_level": {
+              "default": 1,
+              "description": "Echo level of the eigenvalue solver.",
+              "type": "integer"
+            },
+            "max_iteration": {
+              "default": 1000,
+              "description": "Maximum number of iterations.",
+              "type": "integer"
+            },
+            "number_of_eigenvalues": {
+              "default": 5,
+              "description": "Number of eigenvalues to compute.",
+              "type": "integer"
+            },
+            "solver_type": {
+              "default": "spectra_sym_g_eigs_shift",
+              "description": "Type of the eigenvalue solver.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {},
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials and element/condition data are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "max_iteration": {
+          "default": 10,
+          "description": "Maximum number of iterations per solution step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_type": "mdpa"
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": true,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "multi_point_constraints_used": {
+          "default": true,
+          "description": "Enable the use of multi-point constraints.",
+          "type": "boolean"
+        },
+        "normalize_eigenvectors_with_mass_matrix": {
+          "default": false,
+          "description": "Normalize the eigenvectors with the mass matrix.",
+          "type": "boolean"
+        },
+        "pressure_dofs": {
+          "default": false,
+          "description": "Add pressure DOFs to the problem.",
+          "type": "boolean"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "residual_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "residual_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "rotation_dofs": {
+          "default": false,
+          "description": "Add rotational DOFs to the problem.",
+          "type": "boolean"
+        },
+        "scheme_type": {
+          "default": "dynamic",
+          "description": "Type of the solution scheme.",
+          "type": "string"
+        },
+        "solver_type": {
+          "const": "eigen_value",
+          "description": "Type of the solver (used by the solver factory)."
+        },
+        "solving_strategy_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "newton_raphson"
+          },
+          "description": "Settings defining the solving strategy.",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced strategy-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "newton_raphson",
+              "description": "Type of the solving strategy.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "strain_dofs": {
+          "default": false,
+          "description": "Add strain DOFs to the problem.",
+          "type": "boolean"
+        },
+        "time_stepping": {
+          "default": {},
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "use_old_stiffness_in_first_iteration": {
+          "default": false,
+          "description": "Reuse the old stiffness matrix in the first iteration of each step.",
+          "type": "boolean"
+        },
+        "use_orthogonal_subscales": {
+          "default": false,
+          "description": "Enable the orthogonal subscales (OSS) switch.",
+          "type": "boolean"
+        },
+        "volumetric_strain_dofs": {
+          "default": false,
+          "description": "Add volumetric strain DOFs to the problem.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "ExplicitMechanicalSolver": {
+      "description": "Settings for the ExplicitMechanicalSolver.",
+      "properties": {
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis (e.g. 'linear' or 'non_linear').",
+          "type": "string"
+        },
+        "auxiliary_dofs_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal DOFs to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_reaction_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal reaction variables to compute.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_variables_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal variables to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "buffer_size": {
+          "default": 2,
+          "description": "Size of the solution-step history buffer of the model part.",
+          "minimum": 2,
+          "type": "integer"
+        },
+        "builder_and_solver_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "block"
+          },
+          "description": "Settings defining the builder and solver (validated against these defaults).",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced builder-and-solver-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "block",
+              "description": "Type of the builder and solver ('block' or 'elimination').",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "clear_storage": {
+          "default": false,
+          "description": "Clear the history storage when the analysis ends.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": true,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "computing_sub_model_part_name": {
+          "default": "",
+          "description": "Name of the computing sub model part (used in parallel runs).",
+          "type": "string"
+        },
+        "convergence_criterion": {
+          "default": "residual_criterion",
+          "description": "Convergence criterion to use: 'residual_criterion' or 'displacement_criterion'.",
+          "type": "string"
+        },
+        "delta_time_refresh": {
+          "default": 1000,
+          "description": "Frequency (in number of steps) of the stable time step re-computation.",
+          "type": "integer"
+        },
+        "displacement_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "displacement_control": {
+          "default": false,
+          "description": "Use displacement control for the analysis.",
+          "type": "boolean"
+        },
+        "displacement_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fraction_delta_time": {
+          "default": 0.3333333333333333,
+          "description": "Safety fraction applied to the stable time step.",
+          "type": "number"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {},
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials and element/condition data are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "max_delta_time": {
+          "default": 1.0,
+          "description": "Maximum allowed value of the stable time step.",
+          "type": "number"
+        },
+        "max_iteration": {
+          "default": 10,
+          "description": "Maximum number of iterations per solution step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_type": "mdpa"
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": true,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "multi_point_constraints_used": {
+          "default": true,
+          "description": "Enable the use of multi-point constraints.",
+          "type": "boolean"
+        },
+        "pressure_dofs": {
+          "default": false,
+          "description": "Add pressure DOFs to the problem.",
+          "type": "boolean"
+        },
+        "rayleigh_alpha": {
+          "default": 0.0,
+          "description": "Rayleigh damping alpha coefficient.",
+          "type": "number"
+        },
+        "rayleigh_beta": {
+          "default": 0.0,
+          "description": "Rayleigh damping beta coefficient.",
+          "type": "number"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "residual_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "residual_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "rotation_dofs": {
+          "default": false,
+          "description": "Add rotational DOFs to the problem.",
+          "type": "boolean"
+        },
+        "scheme_type": {
+          "default": "central_differences",
+          "description": "Type of the solution scheme.",
+          "type": "string"
+        },
+        "solver_type": {
+          "description": "Type of the solver (used by the solver factory).",
+          "enum": [
+            "dynamic",
+            "Dynamic"
+          ]
+        },
+        "solving_strategy_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "newton_raphson"
+          },
+          "description": "Settings defining the solving strategy.",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced strategy-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "newton_raphson",
+              "description": "Type of the solving strategy.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "strain_dofs": {
+          "default": false,
+          "description": "Add strain DOFs to the problem.",
+          "type": "boolean"
+        },
+        "time_integration_method": {
+          "default": "explicit",
+          "description": "Time integration method.",
+          "type": "string"
+        },
+        "time_step_prediction_level": {
+          "default": 0,
+          "description": "Number of steps used to predict the stable time step.",
+          "type": "integer"
+        },
+        "time_stepping": {
+          "default": {},
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "use_old_stiffness_in_first_iteration": {
+          "default": false,
+          "description": "Reuse the old stiffness matrix in the first iteration of each step.",
+          "type": "boolean"
+        },
+        "use_orthogonal_subscales": {
+          "default": false,
+          "description": "Enable the orthogonal subscales (OSS) switch.",
+          "type": "boolean"
+        },
+        "volumetric_strain_dofs": {
+          "default": false,
+          "description": "Add volumetric strain DOFs to the problem.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "FormfindingMechanicalSolver": {
+      "description": "Settings for the FormfindingMechanicalSolver.",
+      "properties": {
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis (e.g. 'linear' or 'non_linear').",
+          "type": "string"
+        },
+        "auxiliary_dofs_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal DOFs to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_reaction_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal reaction variables to compute.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_variables_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal variables to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "buffer_size": {
+          "default": 2,
+          "description": "Size of the solution-step history buffer of the model part.",
+          "minimum": 2,
+          "type": "integer"
+        },
+        "builder_and_solver_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "block"
+          },
+          "description": "Settings defining the builder and solver (validated against these defaults).",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced builder-and-solver-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "block",
+              "description": "Type of the builder and solver ('block' or 'elimination').",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "clear_storage": {
+          "default": false,
+          "description": "Clear the history storage when the analysis ends.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": true,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "computing_sub_model_part_name": {
+          "default": "",
+          "description": "Name of the computing sub model part (used in parallel runs).",
+          "type": "string"
+        },
+        "convergence_criterion": {
+          "default": "residual_criterion",
+          "description": "Convergence criterion to use: 'residual_criterion' or 'displacement_criterion'.",
+          "type": "string"
+        },
+        "displacement_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "displacement_control": {
+          "default": false,
+          "description": "Use displacement control for the analysis.",
+          "type": "boolean"
+        },
+        "displacement_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "formfinding_model_part_name": {
+          "default": "",
+          "description": "Name of the model part used by the formfinding process.",
+          "type": "string"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {},
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials and element/condition data are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "max_iteration": {
+          "default": 10,
+          "description": "Maximum number of iterations per solution step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_type": "mdpa"
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": true,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "multi_point_constraints_used": {
+          "default": true,
+          "description": "Enable the use of multi-point constraints.",
+          "type": "boolean"
+        },
+        "pressure_dofs": {
+          "default": false,
+          "description": "Add pressure DOFs to the problem.",
+          "type": "boolean"
+        },
+        "printing_format": {
+          "default": "all",
+          "description": "Format of the printing of the formfinding results.",
+          "type": "string"
+        },
+        "projection_settings": {
+          "default": {
+            "check_local_space_dimension": false,
+            "echo_level": 0,
+            "global_direction": [
+              1,
+              0,
+              0
+            ],
+            "method_specific_settings": {},
+            "model_part_name": "Structure",
+            "projection_type": "planar",
+            "variable_name": "PLEASE_SPECIFY",
+            "visualize_in_vtk": false
+          },
+          "description": "Settings of the projection used by the formfinding algorithm.",
+          "properties": {
+            "check_local_space_dimension": {
+              "default": false,
+              "description": "Check the dimension of the local space.",
+              "type": "boolean"
+            },
+            "echo_level": {
+              "default": 0,
+              "description": "Echo level of the projection process.",
+              "type": "integer"
+            },
+            "global_direction": {
+              "default": [
+                1,
+                0,
+                0
+              ],
+              "description": "Direction defining the projection plane.",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "method_specific_settings": {
+              "default": {},
+              "description": "Settings of the specific projection method.",
+              "type": "object"
+            },
+            "model_part_name": {
+              "default": "Structure",
+              "description": "Name of the model part to project.",
+              "type": "string"
+            },
+            "projection_type": {
+              "default": "planar",
+              "description": "Type of the projection.",
+              "type": "string"
+            },
+            "variable_name": {
+              "default": "PLEASE_SPECIFY",
+              "description": "Name of the variable used in the projection.",
+              "type": "string"
+            },
+            "visualize_in_vtk": {
+              "default": false,
+              "description": "Write VTK files to visualize the projection.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "residual_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "residual_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "rotation_dofs": {
+          "default": false,
+          "description": "Add rotational DOFs to the problem.",
+          "type": "boolean"
+        },
+        "solver_type": {
+          "const": "formfinding",
+          "description": "Type of the solver (used by the solver factory)."
+        },
+        "solving_strategy_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "newton_raphson"
+          },
+          "description": "Settings defining the solving strategy.",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced strategy-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "newton_raphson",
+              "description": "Type of the solving strategy.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "strain_dofs": {
+          "default": false,
+          "description": "Add strain DOFs to the problem.",
+          "type": "boolean"
+        },
+        "time_stepping": {
+          "default": {},
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "use_old_stiffness_in_first_iteration": {
+          "default": false,
+          "description": "Reuse the old stiffness matrix in the first iteration of each step.",
+          "type": "boolean"
+        },
+        "use_orthogonal_subscales": {
+          "default": false,
+          "description": "Enable the orthogonal subscales (OSS) switch.",
+          "type": "boolean"
+        },
+        "volumetric_strain_dofs": {
+          "default": false,
+          "description": "Add volumetric strain DOFs to the problem.",
+          "type": "boolean"
+        },
+        "write_formfound_geometry_file": {
+          "default": true,
+          "description": "Write a file with the geometry found by the algorithm.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "HarmonicAnalysisSolver": {
+      "description": "Settings for the HarmonicAnalysisSolver.",
+      "properties": {
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis (e.g. 'linear' or 'non_linear').",
+          "type": "string"
+        },
+        "auxiliary_dofs_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal DOFs to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_reaction_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal reaction variables to compute.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_variables_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal variables to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "buffer_size": {
+          "default": 2,
+          "description": "Size of the solution-step history buffer of the model part.",
+          "minimum": 2,
+          "type": "integer"
+        },
+        "builder_and_solver_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "block"
+          },
+          "description": "Settings defining the builder and solver (validated against these defaults).",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced builder-and-solver-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "block",
+              "description": "Type of the builder and solver ('block' or 'elimination').",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "clear_storage": {
+          "default": false,
+          "description": "Clear the history storage when the analysis ends.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": true,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "computing_sub_model_part_name": {
+          "default": "",
+          "description": "Name of the computing sub model part (used in parallel runs).",
+          "type": "string"
+        },
+        "convergence_criterion": {
+          "default": "residual_criterion",
+          "description": "Convergence criterion to use: 'residual_criterion' or 'displacement_criterion'.",
+          "type": "string"
+        },
+        "direct_harmonic_analysis_settings": {
+          "default": {
+            "assemble_damping_matrix": false,
+            "complex_linear_solver_settings": {
+              "solver_type": "pardiso_lu_complex"
+            },
+            "imaginary_load_sub_model_part_list": [],
+            "real_load_sub_model_part_list": []
+          },
+          "description": "Settings for the direct harmonic analysis.",
+          "properties": {
+            "assemble_damping_matrix": {
+              "default": false,
+              "description": "Assemble the damping matrix.",
+              "type": "boolean"
+            },
+            "complex_linear_solver_settings": {
+              "allOf": [
+                {
+                  "$ref": "linear_solvers.json"
+                }
+              ],
+              "default": {
+                "solver_type": "pardiso_lu_complex"
+              },
+              "description": "Block passed to the complex linear-solver factory."
+            },
+            "imaginary_load_sub_model_part_list": {
+              "default": [],
+              "description": "Sub model parts carrying the imaginary part of the load.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "real_load_sub_model_part_list": {
+              "default": [],
+              "description": "Sub model parts carrying the real part of the load.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "displacement_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "displacement_control": {
+          "default": false,
+          "description": "Use displacement control for the analysis.",
+          "type": "boolean"
+        },
+        "displacement_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "harmonic_analysis_type": {
+          "description": "Type of harmonic analysis to perform.",
+          "enum": [
+            "modal",
+            "direct"
+          ]
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {},
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials and element/condition data are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "max_iteration": {
+          "default": 10,
+          "description": "Maximum number of iterations per solution step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "modal_harmonic_analysis_settings": {
+          "default": {
+            "use_effective_material_damping": false
+          },
+          "description": "Settings for the modal harmonic analysis.",
+          "properties": {
+            "use_effective_material_damping": {
+              "default": false,
+              "description": "Use the effective material damping in the modal analysis.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_type": "mdpa"
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": true,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "multi_point_constraints_used": {
+          "default": true,
+          "description": "Enable the use of multi-point constraints.",
+          "type": "boolean"
+        },
+        "pressure_dofs": {
+          "default": false,
+          "description": "Add pressure DOFs to the problem.",
+          "type": "boolean"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "residual_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "residual_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "rotation_dofs": {
+          "default": false,
+          "description": "Add rotational DOFs to the problem.",
+          "type": "boolean"
+        },
+        "scheme_type": {
+          "default": "dynamic",
+          "description": "Type of the solution scheme.",
+          "type": "string"
+        },
+        "solver_type": {
+          "const": "harmonic_analysis",
+          "description": "Type of the solver (used by the solver factory)."
+        },
+        "solving_strategy_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "newton_raphson"
+          },
+          "description": "Settings defining the solving strategy.",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced strategy-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "newton_raphson",
+              "description": "Type of the solving strategy.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "strain_dofs": {
+          "default": false,
+          "description": "Add strain DOFs to the problem.",
+          "type": "boolean"
+        },
+        "time_stepping": {
+          "default": {},
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "use_old_stiffness_in_first_iteration": {
+          "default": false,
+          "description": "Reuse the old stiffness matrix in the first iteration of each step.",
+          "type": "boolean"
+        },
+        "use_orthogonal_subscales": {
+          "default": false,
+          "description": "Enable the orthogonal subscales (OSS) switch.",
+          "type": "boolean"
+        },
+        "volumetric_strain_dofs": {
+          "default": false,
+          "description": "Add volumetric strain DOFs to the problem.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "ImplicitMechanicalSolver": {
+      "description": "Settings for the ImplicitMechanicalSolver.",
+      "properties": {
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis (e.g. 'linear' or 'non_linear').",
+          "type": "string"
+        },
+        "auxiliary_dofs_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal DOFs to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_reaction_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal reaction variables to compute.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_variables_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal variables to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "buffer_size": {
+          "default": 2,
+          "description": "Size of the solution-step history buffer of the model part.",
+          "minimum": 2,
+          "type": "integer"
+        },
+        "builder_and_solver_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "block"
+          },
+          "description": "Settings defining the builder and solver (validated against these defaults).",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced builder-and-solver-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "block",
+              "description": "Type of the builder and solver ('block' or 'elimination').",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "clear_storage": {
+          "default": false,
+          "description": "Clear the history storage when the analysis ends.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": true,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "computing_sub_model_part_name": {
+          "default": "",
+          "description": "Name of the computing sub model part (used in parallel runs).",
+          "type": "string"
+        },
+        "convergence_criterion": {
+          "default": "residual_criterion",
+          "description": "Convergence criterion to use: 'residual_criterion' or 'displacement_criterion'.",
+          "type": "string"
+        },
+        "damp_factor_m": {
+          "default": -0.3,
+          "description": "Damping factor for the mass matrix (Newmark family).",
+          "type": "number"
+        },
+        "displacement_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "displacement_control": {
+          "default": false,
+          "description": "Use displacement control for the analysis.",
+          "type": "boolean"
+        },
+        "displacement_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {},
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials and element/condition data are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "max_iteration": {
+          "default": 10,
+          "description": "Maximum number of iterations per solution step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_type": "mdpa"
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": true,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "multi_point_constraints_used": {
+          "default": true,
+          "description": "Enable the use of multi-point constraints.",
+          "type": "boolean"
+        },
+        "newmark_beta": {
+          "default": 0.25,
+          "description": "Newmark beta parameter.",
+          "type": "number"
+        },
+        "pressure_dofs": {
+          "default": false,
+          "description": "Add pressure DOFs to the problem.",
+          "type": "boolean"
+        },
+        "rayleigh_alpha": {
+          "default": 0.0,
+          "description": "Rayleigh damping alpha coefficient.",
+          "type": "number"
+        },
+        "rayleigh_beta": {
+          "default": 0.0,
+          "description": "Rayleigh damping beta coefficient.",
+          "type": "number"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "residual_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "residual_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "rotation_dofs": {
+          "default": false,
+          "description": "Add rotational DOFs to the problem.",
+          "type": "boolean"
+        },
+        "scheme_type": {
+          "default": "bossak",
+          "description": "Type of the solution scheme.",
+          "type": "string"
+        },
+        "solver_type": {
+          "description": "Type of the solver (used by the solver factory).",
+          "enum": [
+            "dynamic",
+            "Dynamic"
+          ]
+        },
+        "solving_strategy_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "newton_raphson"
+          },
+          "description": "Settings defining the solving strategy.",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced strategy-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "newton_raphson",
+              "description": "Type of the solving strategy.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "strain_dofs": {
+          "default": false,
+          "description": "Add strain DOFs to the problem.",
+          "type": "boolean"
+        },
+        "time_integration_method": {
+          "default": "implicit",
+          "description": "Time integration method.",
+          "type": "string"
+        },
+        "time_stepping": {
+          "default": {},
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "use_old_stiffness_in_first_iteration": {
+          "default": false,
+          "description": "Reuse the old stiffness matrix in the first iteration of each step.",
+          "type": "boolean"
+        },
+        "use_orthogonal_subscales": {
+          "default": false,
+          "description": "Enable the orthogonal subscales (OSS) switch.",
+          "type": "boolean"
+        },
+        "volumetric_strain_dofs": {
+          "default": false,
+          "description": "Add volumetric strain DOFs to the problem.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "MechanicalSolver": {
+      "description": "Settings for the MechanicalSolver.",
+      "properties": {
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis (e.g. 'linear' or 'non_linear').",
+          "type": "string"
+        },
+        "auxiliary_dofs_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal DOFs to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_reaction_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal reaction variables to compute.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_variables_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal variables to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "buffer_size": {
+          "default": 2,
+          "description": "Size of the solution-step history buffer of the model part.",
+          "minimum": 2,
+          "type": "integer"
+        },
+        "builder_and_solver_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "block"
+          },
+          "description": "Settings defining the builder and solver (validated against these defaults).",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced builder-and-solver-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "block",
+              "description": "Type of the builder and solver ('block' or 'elimination').",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "clear_storage": {
+          "default": false,
+          "description": "Clear the history storage when the analysis ends.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": true,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "computing_sub_model_part_name": {
+          "default": "",
+          "description": "Name of the computing sub model part (used in parallel runs).",
+          "type": "string"
+        },
+        "convergence_criterion": {
+          "default": "residual_criterion",
+          "description": "Convergence criterion to use: 'residual_criterion' or 'displacement_criterion'.",
+          "type": "string"
+        },
+        "displacement_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "displacement_control": {
+          "default": false,
+          "description": "Use displacement control for the analysis.",
+          "type": "boolean"
+        },
+        "displacement_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {},
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials and element/condition data are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "max_iteration": {
+          "default": 10,
+          "description": "Maximum number of iterations per solution step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_type": "mdpa"
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": true,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "multi_point_constraints_used": {
+          "default": true,
+          "description": "Enable the use of multi-point constraints.",
+          "type": "boolean"
+        },
+        "pressure_dofs": {
+          "default": false,
+          "description": "Add pressure DOFs to the problem.",
+          "type": "boolean"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "residual_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "residual_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "rotation_dofs": {
+          "default": false,
+          "description": "Add rotational DOFs to the problem.",
+          "type": "boolean"
+        },
+        "solver_type": {
+          "default": "mechanical_solver",
+          "description": "Type of the solver. Concrete solvers registered in python_solvers_wrapper_structural use their wrapper key (e.g. 'static', 'dynamic'); see their own GetSchema().",
+          "type": "string"
+        },
+        "solving_strategy_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "newton_raphson"
+          },
+          "description": "Settings defining the solving strategy.",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced strategy-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "newton_raphson",
+              "description": "Type of the solving strategy.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "strain_dofs": {
+          "default": false,
+          "description": "Add strain DOFs to the problem.",
+          "type": "boolean"
+        },
+        "time_stepping": {
+          "default": {},
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "use_old_stiffness_in_first_iteration": {
+          "default": false,
+          "description": "Reuse the old stiffness matrix in the first iteration of each step.",
+          "type": "boolean"
+        },
+        "use_orthogonal_subscales": {
+          "default": false,
+          "description": "Enable the orthogonal subscales (OSS) switch.",
+          "type": "boolean"
+        },
+        "volumetric_strain_dofs": {
+          "default": false,
+          "description": "Add volumetric strain DOFs to the problem.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "NavierStokesCompressibleExplicitSolver": {
+      "description": "Settings for the NavierStokesCompressibleExplicitSolver.",
+      "properties": {
+        "assign_neighbour_elements_to_conditions": {
+          "default": true,
+          "description": "Enable the assignation of neighbouring elements to conditions.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": false,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 1,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "enforce_element_and_conditions_replacement": {
+          "default": true,
+          "description": "Replace all the elements and conditions of the fluid model part with the ones created from the materials file.",
+          "type": "boolean"
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": "FluidMaterials.json"
+          },
+          "description": "Settings describing how materials are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "FluidMaterials.json",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_filename": "",
+            "input_type": "mdpa",
+            "reorder": false
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_filename": {
+              "default": "",
+              "description": "Base name of the input .mdpa file.",
+              "type": "string"
+            },
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            },
+            "reorder": {
+              "default": false,
+              "description": "Reorder the global Dofs number.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "FluidModelPart",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": false,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "no_skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts that are not supposed to contain conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "shock_capturing_settings": {
+          "default": {},
+          "description": "Settings of the shock capturing (limiting) procedure.",
+          "type": "object"
+        },
+        "skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts containing the conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "solver_type": {
+          "description": "Type of the solver (used by the solver factory).",
+          "enum": [
+            "Compressible",
+            "CompressibleExplicit"
+          ]
+        },
+        "time_order": {
+          "default": 2,
+          "description": "Order of the time integration scheme.",
+          "type": "integer"
+        },
+        "time_scheme": {
+          "default": "RK4",
+          "description": "Explicit time integration scheme.",
+          "type": "string"
+        },
+        "time_stepping": {
+          "default": {
+            "CFL_number": 1.0,
+            "automatic_time_step": true,
+            "maximum_delta_time": 0.01,
+            "minimum_delta_time": 1e-08
+          },
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "use_oss": {
+          "default": true,
+          "description": "Enable the orthogonal subscales (OSS) formulation.",
+          "type": "boolean"
+        },
+        "volume_model_part_name": {
+          "default": "volume_model_part",
+          "description": "Name of the volume model part (used by MPI).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "NavierStokesLowMachSolver": {
+      "description": "Settings for the NavierStokesLowMachSolver.",
+      "properties": {
+        "absolute_pressure_tolerance": {
+          "default": 1e-05,
+          "description": "Absolute tolerance of the pressure convergence criterion.",
+          "type": "number"
+        },
+        "absolute_temperature_tolerance": {
+          "default": 1e-05,
+          "description": "Absolute tolerance of the temperature convergence criterion.",
+          "type": "number"
+        },
+        "absolute_velocity_tolerance": {
+          "default": 1e-05,
+          "description": "Absolute tolerance of the velocity convergence criterion.",
+          "type": "number"
+        },
+        "alpha": {
+          "default": -0.3,
+          "description": "High-frequency dissipation parameter of the time scheme.",
+          "type": "number"
+        },
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis ('linear' or 'non_linear').",
+          "type": "string"
+        },
+        "assign_neighbour_elements_to_conditions": {
+          "default": true,
+          "description": "Enable the assignation of neighbouring elements to conditions.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": false,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "consider_periodic_conditions": {
+          "default": false,
+          "description": "Consider periodic conditions.",
+          "type": "boolean"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "enforce_element_and_conditions_replacement": {
+          "default": true,
+          "description": "Replace all the elements and conditions of the fluid model part with the ones created from the materials file.",
+          "type": "boolean"
+        },
+        "formulation": {
+          "default": {
+            "element_type": "qsvms"
+          },
+          "description": "Formulation settings (element type).",
+          "properties": {
+            "element_type": {
+              "default": "qsvms",
+              "description": "Type of element formulation.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {
+            "solver_type": "skyline_lu_factorization"
+          },
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "maximum_iterations": {
+          "default": 10,
+          "description": "Maximum number of nonlinear iterations per time step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_filename": "unknown_name",
+            "input_type": "mdpa",
+            "reorder": false
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_filename": {
+              "default": "unknown_name",
+              "description": "Base name of the input .mdpa file.",
+              "type": "string"
+            },
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            },
+            "reorder": {
+              "default": false,
+              "description": "Reorder the global Dofs number.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "FluidModelPart",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": false,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "move_mesh_strategy": {
+          "default": 0,
+          "description": "Strategy used to move the mesh.",
+          "type": "integer"
+        },
+        "no_skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts that are not supposed to contain conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "periodic": {
+          "default": "periodic",
+          "description": "Type of periodic conditions ('periodic' or 'non-periodic').",
+          "type": "string"
+        },
+        "pressure_relaxation": {
+          "default": 0.9,
+          "description": "Relaxation coefficient of the pressure.",
+          "type": "number"
+        },
+        "reform_dofs_at_each_step": {
+          "default": true,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "relative_pressure_tolerance": {
+          "default": 0.001,
+          "description": "Relative tolerance of the pressure convergence criterion.",
+          "type": "number"
+        },
+        "relative_temperature_tolerance": {
+          "default": 0.001,
+          "description": "Relative tolerance of the temperature convergence criterion.",
+          "type": "number"
+        },
+        "relative_velocity_tolerance": {
+          "default": 0.001,
+          "description": "Relative tolerance of the velocity convergence criterion.",
+          "type": "number"
+        },
+        "skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts containing the conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "solver_type": {
+          "const": "low_mach",
+          "description": "Type of the solver (used by the solver factory)."
+        },
+        "thermodynamic_pressure_settings": {
+          "default": {
+            "flow_type": "open",
+            "value": 101325.0
+          },
+          "description": "Settings of the thermodynamic pressure used by the low Mach formulation.",
+          "properties": {
+            "flow_type": {
+              "default": "open",
+              "description": "Type of flow ('open' or 'closed').",
+              "type": "string"
+            },
+            "value": {
+              "default": 101325.0,
+              "description": "Value of the thermodynamic pressure.",
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
+        "time_scheme": {
+          "default": "bdf2",
+          "description": "Time integration scheme.",
+          "type": "string"
+        },
+        "time_stepping": {
+          "default": {
+            "CFL_number": 1,
+            "automatic_time_step": false,
+            "maximum_delta_time": 0.01,
+            "minimum_delta_time": 0.0001,
+            "time_step": 0.0
+          },
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "velocity_relaxation": {
+          "default": 0.9,
+          "description": "Relaxation coefficient of the velocity.",
+          "type": "number"
+        },
+        "volume_model_part_name": {
+          "default": "volume_model_part",
+          "description": "Name of the volume model part (used by MPI).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "NavierStokesMonolithicIgaSolver": {
+      "description": "Settings for the NavierStokesMonolithicIgaSolver.",
+      "properties": {
+        "absolute_pressure_tolerance": {
+          "default": 1e-05,
+          "description": "Absolute tolerance of the pressure convergence criterion.",
+          "type": "number"
+        },
+        "absolute_velocity_tolerance": {
+          "default": 1e-05,
+          "description": "Absolute tolerance of the velocity convergence criterion.",
+          "type": "number"
+        },
+        "alpha": {
+          "default": -0.3,
+          "description": "High-frequency dissipation parameter of the time scheme.",
+          "type": "number"
+        },
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis ('linear' or 'non_linear').",
+          "type": "string"
+        },
+        "assign_neighbour_elements_to_conditions": {
+          "default": true,
+          "description": "Enable the assignation of neighbouring elements to conditions.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": false,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "consider_periodic_conditions": {
+          "default": false,
+          "description": "Consider periodic conditions.",
+          "type": "boolean"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "enforce_element_and_conditions_replacement": {
+          "default": true,
+          "description": "Replace all the elements and conditions of the fluid model part with the ones created from the materials file.",
+          "type": "boolean"
+        },
+        "formulation": {
+          "default": {
+            "element_type": "vms"
+          },
+          "description": "Formulation settings (element and condition types).",
+          "properties": {
+            "element_type": {
+              "default": "vms",
+              "description": "Type of element formulation.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {
+            "solver_type": "amgcl"
+          },
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "maximum_iterations": {
+          "default": 10,
+          "description": "Maximum number of nonlinear iterations per time step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_filename": "unknown_name",
+            "input_type": "mdpa",
+            "reorder": false
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_filename": {
+              "default": "unknown_name",
+              "description": "Base name of the input .mdpa file.",
+              "type": "string"
+            },
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            },
+            "reorder": {
+              "default": false,
+              "description": "Reorder the global Dofs number.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "FluidModelPart",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": false,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "move_mesh_strategy": {
+          "default": 0,
+          "description": "Strategy used to move the mesh.",
+          "type": "integer"
+        },
+        "no_skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts that are not supposed to contain conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "periodic": {
+          "default": "periodic",
+          "description": "Type of periodic conditions ('periodic' or 'non-periodic').",
+          "type": "string"
+        },
+        "pressure_relaxation": {
+          "default": 0.9,
+          "description": "Relaxation coefficient of the pressure.",
+          "type": "number"
+        },
+        "reform_dofs_at_each_step": {
+          "default": true,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "relative_pressure_tolerance": {
+          "default": 0.001,
+          "description": "Relative tolerance of the pressure convergence criterion.",
+          "type": "number"
+        },
+        "relative_velocity_tolerance": {
+          "default": 0.001,
+          "description": "Relative tolerance of the velocity convergence criterion.",
+          "type": "number"
+        },
+        "skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts containing the conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "skip_entities_replace_and_check": {
+          "default": false,
+          "description": "Skip the replacement and check of the elements and conditions of the fluid model part.",
+          "type": "boolean"
+        },
+        "solver_type": {
+          "const": "monolithic_iga",
+          "description": "Type of the solver (used by the solver factory)."
+        },
+        "time_scheme": {
+          "default": "bossak",
+          "description": "Time integration scheme.",
+          "type": "string"
+        },
+        "time_stepping": {
+          "default": {
+            "CFL_number": 1,
+            "automatic_time_step": false,
+            "maximum_delta_time": 0.01,
+            "minimum_delta_time": 0.0001,
+            "time_step": 0.0
+          },
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "velocity_relaxation": {
+          "default": 0.9,
+          "description": "Relaxation coefficient of the velocity.",
+          "type": "number"
+        },
+        "volume_model_part_name": {
+          "default": "volume_model_part",
+          "description": "Name of the volume model part (used by MPI).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "NavierStokesMonolithicSolver": {
+      "description": "Settings for the NavierStokesMonolithicSolver.",
+      "properties": {
+        "absolute_pressure_tolerance": {
+          "default": 1e-05,
+          "description": "Absolute tolerance of the pressure convergence criterion.",
+          "type": "number"
+        },
+        "absolute_velocity_tolerance": {
+          "default": 1e-05,
+          "description": "Absolute tolerance of the velocity convergence criterion.",
+          "type": "number"
+        },
+        "alpha": {
+          "default": -0.3,
+          "description": "High-frequency dissipation parameter of the time scheme.",
+          "type": "number"
+        },
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis ('linear' or 'non_linear').",
+          "type": "string"
+        },
+        "assign_neighbour_elements_to_conditions": {
+          "default": true,
+          "description": "Enable the assignation of neighbouring elements to conditions.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": false,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "consider_periodic_conditions": {
+          "default": false,
+          "description": "Consider periodic conditions.",
+          "type": "boolean"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "enforce_element_and_conditions_replacement": {
+          "default": true,
+          "description": "Replace all the elements and conditions of the fluid model part with the ones created from the materials file.",
+          "type": "boolean"
+        },
+        "formulation": {
+          "default": {
+            "element_type": "vms"
+          },
+          "description": "Formulation settings (element and condition types).",
+          "properties": {
+            "element_type": {
+              "default": "vms",
+              "description": "Type of element formulation.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {
+            "solver_type": "amgcl"
+          },
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "maximum_iterations": {
+          "default": 10,
+          "description": "Maximum number of nonlinear iterations per time step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_filename": "unknown_name",
+            "input_type": "mdpa",
+            "reorder": false
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_filename": {
+              "default": "unknown_name",
+              "description": "Base name of the input .mdpa file.",
+              "type": "string"
+            },
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            },
+            "reorder": {
+              "default": false,
+              "description": "Reorder the global Dofs number.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "FluidModelPart",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": false,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "move_mesh_strategy": {
+          "default": 0,
+          "description": "Strategy used to move the mesh.",
+          "type": "integer"
+        },
+        "no_skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts that are not supposed to contain conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "periodic": {
+          "default": "periodic",
+          "description": "Type of periodic conditions ('periodic' or 'non-periodic').",
+          "type": "string"
+        },
+        "pressure_relaxation": {
+          "default": 0.9,
+          "description": "Relaxation coefficient of the pressure.",
+          "type": "number"
+        },
+        "reform_dofs_at_each_step": {
+          "default": true,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "relative_pressure_tolerance": {
+          "default": 0.001,
+          "description": "Relative tolerance of the pressure convergence criterion.",
+          "type": "number"
+        },
+        "relative_velocity_tolerance": {
+          "default": 0.001,
+          "description": "Relative tolerance of the velocity convergence criterion.",
+          "type": "number"
+        },
+        "skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts containing the conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "solver_type": {
+          "description": "Type of the solver (used by the solver factory).",
+          "enum": [
+            "monolithic",
+            "Monolithic"
+          ]
+        },
+        "time_scheme": {
+          "default": "bossak",
+          "description": "Time integration scheme.",
+          "type": "string"
+        },
+        "time_stepping": {
+          "default": {
+            "CFL_number": 1,
+            "automatic_time_step": false,
+            "maximum_delta_time": 0.01,
+            "minimum_delta_time": 0.0001,
+            "time_step": 0.0
+          },
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "velocity_relaxation": {
+          "default": 0.9,
+          "description": "Relaxation coefficient of the velocity.",
+          "type": "number"
+        },
+        "volume_model_part_name": {
+          "default": "volume_model_part",
+          "description": "Name of the volume model part (used by MPI).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "NavierStokesSolverFractionalStep": {
+      "description": "Settings for the NavierStokesSolverFractionalStep.",
+      "properties": {
+        "assign_neighbour_elements_to_conditions": {
+          "default": true,
+          "description": "Enable the assignation of neighbouring elements to conditions.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": false,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "consider_periodic_conditions": {
+          "default": false,
+          "description": "Consider periodic conditions.",
+          "type": "boolean"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "dynamic_tau": {
+          "default": 0.01,
+          "description": "Artificial compressibility term of the scheme.",
+          "type": "number"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "enforce_element_and_conditions_replacement": {
+          "default": true,
+          "description": "Replace all the elements and conditions of the fluid model part with the ones created from the materials file.",
+          "type": "boolean"
+        },
+        "formulation": {
+          "default": {
+            "condition_type": "WallCondition",
+            "element_type": "FractionalStep"
+          },
+          "description": "Formulation settings (element and condition types).",
+          "properties": {
+            "condition_type": {
+              "default": "WallCondition",
+              "description": "Type of condition formulation.",
+              "type": "string"
+            },
+            "element_type": {
+              "default": "FractionalStep",
+              "description": "Type of element formulation.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "maximum_pressure_iterations": {
+          "default": 3,
+          "description": "Maximum number of pressure-correction iterations.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "maximum_velocity_iterations": {
+          "default": 3,
+          "description": "Maximum number of velocity-correction iterations.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_filename": "unknown_name",
+            "input_type": "mdpa",
+            "reorder": false
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_filename": {
+              "default": "unknown_name",
+              "description": "Base name of the input .mdpa file.",
+              "type": "string"
+            },
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            },
+            "reorder": {
+              "default": false,
+              "description": "Reorder the global Dofs number.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": false,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "no_skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts that are not supposed to contain conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "oss_switch": {
+          "default": 0,
+          "description": "Orthogonal sub-scales switch.",
+          "type": "integer"
+        },
+        "predictor_corrector": {
+          "default": false,
+          "description": "Use the predictor-corrector variant of the fractional step scheme.",
+          "type": "boolean"
+        },
+        "pressure_linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {
+            "coarsening_type": "aggregation",
+            "gmres_krylov_space_dimension": 100,
+            "krylov_type": "cg",
+            "max_iteration": 200,
+            "provide_coordinates": false,
+            "scaling": true,
+            "smoother_type": "ilu0",
+            "solver_type": "amgcl",
+            "tolerance": 1e-06,
+            "use_block_matrices_if_possible": false,
+            "verbosity": 0
+          },
+          "description": "Block passed to the linear-solver factory for the pressure system."
+        },
+        "pressure_tolerance": {
+          "default": 0.01,
+          "description": "Tolerance of the pressure-correction iterations.",
+          "type": "number"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts containing the conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "solver_type": {
+          "description": "Type of the solver (used by the solver factory).",
+          "enum": [
+            "fractional_step",
+            "FractionalStep"
+          ]
+        },
+        "time_order": {
+          "default": 2,
+          "description": "Order of the time integration scheme.",
+          "type": "integer"
+        },
+        "time_stepping": {
+          "default": {
+            "CFL_number": 1,
+            "automatic_time_step": false,
+            "maximum_delta_time": 0.01,
+            "minimum_delta_time": 0.0001
+          },
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "use_slip_conditions": {
+          "default": true,
+          "description": "Automatically detect and apply slip conditions on the walls.",
+          "type": "boolean"
+        },
+        "velocity_linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {
+            "coarsening_type": "aggregation",
+            "gmres_krylov_space_dimension": 100,
+            "krylov_type": "lgmres",
+            "max_iteration": 200,
+            "provide_coordinates": false,
+            "scaling": true,
+            "smoother_type": "ilu0",
+            "solver_type": "amgcl",
+            "tolerance": 1e-06,
+            "use_block_matrices_if_possible": false,
+            "verbosity": 0
+          },
+          "description": "Block passed to the linear-solver factory for the velocity system."
+        },
+        "velocity_tolerance": {
+          "default": 0.001,
+          "description": "Tolerance of the velocity-correction iterations.",
+          "type": "number"
+        },
+        "volume_model_part_name": {
+          "default": "volume_model_part",
+          "description": "Name of the volume model part (used by MPI).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "NavierStokesTwoFluidsSolver": {
+      "description": "Settings for the NavierStokesTwoFluidsSolver.",
+      "properties": {
+        "absolute_pressure_tolerance": {
+          "default": 1e-05,
+          "description": "Absolute tolerance of the pressure convergence criterion.",
+          "type": "number"
+        },
+        "absolute_velocity_tolerance": {
+          "default": 1e-05,
+          "description": "Absolute tolerance of the velocity convergence criterion.",
+          "type": "number"
+        },
+        "acceleration_limitation": {
+          "default": true,
+          "description": "Limit the acceleration computed with the level-set advection terms.",
+          "type": "boolean"
+        },
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis ('linear' or 'non_linear').",
+          "type": "string"
+        },
+        "assign_neighbour_elements_to_conditions": {
+          "default": true,
+          "description": "Enable the assignation of neighbouring elements to conditions.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": false,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "consider_periodic_conditions": {
+          "default": false,
+          "description": "Consider periodic conditions.",
+          "type": "boolean"
+        },
+        "distance_modification_settings": {
+          "default": {
+            "avoid_almost_empty_elements": false,
+            "check_at_each_time_step": true,
+            "continuous_distance": true,
+            "deactivate_full_negative_elements": false,
+            "distance_threshold": 1e-05,
+            "model_part_name": ""
+          },
+          "description": "Settings of the distance modification process.",
+          "properties": {
+            "avoid_almost_empty_elements": {
+              "default": false,
+              "description": "Deactivate the almost empty elements.",
+              "type": "boolean"
+            },
+            "check_at_each_time_step": {
+              "default": true,
+              "description": "Check the distance modification at each time step.",
+              "type": "boolean"
+            },
+            "continuous_distance": {
+              "default": true,
+              "description": "Apply the modification only to elements with a continuous sign of the distance.",
+              "type": "boolean"
+            },
+            "deactivate_full_negative_elements": {
+              "default": false,
+              "description": "Deactivate the elements fully on the negative side of the interface.",
+              "type": "boolean"
+            },
+            "distance_threshold": {
+              "default": 1e-05,
+              "description": "Threshold distance to detect almost empty elements.",
+              "type": "number"
+            },
+            "model_part_name": {
+              "default": "",
+              "description": "Name of the model part to apply the modification to.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "distance_reading_settings": {
+          "default": {
+            "distance_file_name": "no_distance_file",
+            "import_mode": "from_mdpa"
+          },
+          "description": "Settings describing how the level-set distance field is read.",
+          "properties": {
+            "distance_file_name": {
+              "default": "no_distance_file",
+              "description": "Name of the file containing the distance values.",
+              "type": "string"
+            },
+            "import_mode": {
+              "default": "from_mdpa",
+              "description": "Source of the distance field ('from_mdpa' or 'from_file').",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "distance_reinitialization": {
+          "default": "variational",
+          "description": "Type of distance reinitialization procedure.",
+          "type": "string"
+        },
+        "distance_smoothing": {
+          "default": false,
+          "description": "Smooth the distance field.",
+          "type": "boolean"
+        },
+        "distance_smoothing_coefficient": {
+          "default": 1.0,
+          "description": "Coefficient of the distance smoothing procedure.",
+          "type": "number"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "enforce_element_and_conditions_replacement": {
+          "default": true,
+          "description": "Replace all the elements and conditions of the fluid model part with the ones created from the materials file.",
+          "type": "boolean"
+        },
+        "formulation": {
+          "default": {
+            "dynamic_tau": 1.0,
+            "mass_source": false,
+            "momentum_correction": false,
+            "surface_tension": false
+          },
+          "description": "Formulation settings.",
+          "properties": {
+            "dynamic_tau": {
+              "default": 1.0,
+              "description": "Artificial compressibility term of the scheme.",
+              "type": "number"
+            },
+            "mass_source": {
+              "default": false,
+              "description": "Enable the mass source model.",
+              "type": "boolean"
+            },
+            "momentum_correction": {
+              "default": false,
+              "description": "Enable the momentum correction model.",
+              "type": "boolean"
+            },
+            "surface_tension": {
+              "default": false,
+              "description": "Enable the surface tension model.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "levelset_convection_settings": {
+          "default": {
+            "element_settings": {
+              "cross_wind_stabilization_factor": 0.7,
+              "dynamic_tau": 0.0
+            },
+            "element_type": "levelset_convection_supg",
+            "eulerian_error_compensation": false,
+            "max_CFL": 1.0,
+            "max_substeps": 0
+          },
+          "description": "Settings of the level-set convection procedure.",
+          "properties": {
+            "element_settings": {
+              "default": {
+                "cross_wind_stabilization_factor": 0.7,
+                "dynamic_tau": 0.0
+              },
+              "description": "Settings of the level-set convection element.",
+              "type": "object"
+            },
+            "element_type": {
+              "default": "levelset_convection_supg",
+              "description": "Type of level-set convection element.",
+              "type": "string"
+            },
+            "eulerian_error_compensation": {
+              "default": false,
+              "description": "Enable the Eulerian error compensation strategy.",
+              "type": "boolean"
+            },
+            "max_CFL": {
+              "default": 1.0,
+              "description": "Maximum CFL number allowed for the level-set advection.",
+              "type": "number"
+            },
+            "max_substeps": {
+              "default": 0,
+              "description": "Maximum number of advection substeps (0 means automatic).",
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {
+            "solver_type": "amgcl"
+          },
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "maximum_iterations": {
+          "default": 7,
+          "description": "Maximum number of nonlinear iterations per time step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_filename": "unknown_name",
+            "input_type": "mdpa",
+            "reorder": false
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_filename": {
+              "default": "unknown_name",
+              "description": "Base name of the input .mdpa file.",
+              "type": "string"
+            },
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            },
+            "reorder": {
+              "default": false,
+              "description": "Reorder the global Dofs number.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": false,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "no_skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts that are not supposed to contain conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "parallel_redistance_max_layers": {
+          "default": 25,
+          "description": "Maximum number of layers of elements to redistance in parallel.",
+          "type": "integer"
+        },
+        "periodic": {
+          "default": "periodic",
+          "description": "Type of periodic conditions ('periodic' or 'non-periodic').",
+          "type": "string"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "relative_pressure_tolerance": {
+          "default": 0.001,
+          "description": "Relative tolerance of the pressure convergence criterion.",
+          "type": "number"
+        },
+        "relative_velocity_tolerance": {
+          "default": 0.001,
+          "description": "Relative tolerance of the velocity convergence criterion.",
+          "type": "number"
+        },
+        "skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts containing the conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "solver_type": {
+          "description": "Type of the solver (used by the solver factory).",
+          "enum": [
+            "two_fluids",
+            "TwoFluids"
+          ]
+        },
+        "time_order": {
+          "default": 2,
+          "description": "Order of the time integration scheme.",
+          "type": "integer"
+        },
+        "time_scheme": {
+          "default": "bdf2",
+          "description": "Time integration scheme.",
+          "type": "string"
+        },
+        "time_stepping": {
+          "default": {
+            "CFL_number": 1,
+            "automatic_time_step": true,
+            "maximum_delta_time": 1.0,
+            "minimum_delta_time": 0.01,
+            "time_step": 0.0
+          },
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "volume_model_part_name": {
+          "default": "volume_model_part",
+          "description": "Name of the volume model part (used by MPI).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "PrebucklingSolver": {
+      "description": "Settings for the PrebucklingSolver.",
+      "properties": {
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis (e.g. 'linear' or 'non_linear').",
+          "type": "string"
+        },
+        "auxiliary_dofs_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal DOFs to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_reaction_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal reaction variables to compute.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_variables_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal variables to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "buckling_settings": {
+          "default": {
+            "convergence_ratio": 0.05,
+            "initial_load_increment": 1.0,
+            "make_matrices_symmetric": true,
+            "path_following_step": 0.5,
+            "small_load_increment": 0.0005
+          },
+          "description": "Settings of the prebuckling load-path analysis.",
+          "properties": {
+            "convergence_ratio": {
+              "default": 0.05,
+              "description": "Convergence ratio for the load estimation.",
+              "type": "number"
+            },
+            "initial_load_increment": {
+              "default": 1.0,
+              "description": "Load increment of the first step.",
+              "type": "number"
+            },
+            "make_matrices_symmetric": {
+              "default": true,
+              "description": "Symmetrize the tangent stiffness matrices before the eigenanalysis.",
+              "type": "boolean"
+            },
+            "path_following_step": {
+              "default": 0.5,
+              "description": "Step of the path-following algorithm.",
+              "type": "number"
+            },
+            "small_load_increment": {
+              "default": 0.0005,
+              "description": "Load increment used near the buckling load.",
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
+        "buffer_size": {
+          "default": 2,
+          "description": "Size of the solution-step history buffer of the model part.",
+          "minimum": 2,
+          "type": "integer"
+        },
+        "builder_and_solver_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "block"
+          },
+          "description": "Settings defining the builder and solver (validated against these defaults).",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced builder-and-solver-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "block",
+              "description": "Type of the builder and solver ('block' or 'elimination').",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "clear_storage": {
+          "default": false,
+          "description": "Clear the history storage when the analysis ends.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": true,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "computing_sub_model_part_name": {
+          "default": "",
+          "description": "Name of the computing sub model part (used in parallel runs).",
+          "type": "string"
+        },
+        "convergence_criterion": {
+          "default": "residual_criterion",
+          "description": "Convergence criterion to use: 'residual_criterion' or 'displacement_criterion'.",
+          "type": "string"
+        },
+        "displacement_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "displacement_control": {
+          "default": false,
+          "description": "Use displacement control for the analysis.",
+          "type": "boolean"
+        },
+        "displacement_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eigensolver_settings": {
+          "default": {
+            "echo_level": 1,
+            "max_iteration": 1000,
+            "number_of_eigenvalues": 5,
+            "solver_type": "eigen_eigensystem",
+            "tolerance": 1e-06
+          },
+          "description": "Settings of the eigenvalue solver used to detect buckling.",
+          "properties": {
+            "echo_level": {
+              "default": 1,
+              "description": "Echo level of the eigenvalue solver.",
+              "type": "integer"
+            },
+            "max_iteration": {
+              "default": 1000,
+              "description": "Maximum number of iterations.",
+              "type": "integer"
+            },
+            "number_of_eigenvalues": {
+              "default": 5,
+              "description": "Number of eigenvalues to compute.",
+              "type": "integer"
+            },
+            "solver_type": {
+              "default": "eigen_eigensystem",
+              "description": "Type of the eigenvalue solver.",
+              "type": "string"
+            },
+            "tolerance": {
+              "default": 1e-06,
+              "description": "Convergence tolerance of the eigenvalue solver.",
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {},
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials and element/condition data are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "max_iteration": {
+          "default": 10,
+          "description": "Maximum number of iterations per solution step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_type": "mdpa"
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": true,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "multi_point_constraints_used": {
+          "default": true,
+          "description": "Enable the use of multi-point constraints.",
+          "type": "boolean"
+        },
+        "pressure_dofs": {
+          "default": false,
+          "description": "Add pressure DOFs to the problem.",
+          "type": "boolean"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "residual_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "residual_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "rotation_dofs": {
+          "default": false,
+          "description": "Add rotational DOFs to the problem.",
+          "type": "boolean"
+        },
+        "solver_type": {
+          "const": "prebuckling",
+          "description": "Type of the solver (used by the solver factory)."
+        },
+        "solving_strategy_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "newton_raphson"
+          },
+          "description": "Settings defining the solving strategy.",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced strategy-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "newton_raphson",
+              "description": "Type of the solving strategy.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "strain_dofs": {
+          "default": false,
+          "description": "Add strain DOFs to the problem.",
+          "type": "boolean"
+        },
+        "time_stepping": {
+          "default": {},
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "use_old_stiffness_in_first_iteration": {
+          "default": false,
+          "description": "Reuse the old stiffness matrix in the first iteration of each step.",
+          "type": "boolean"
+        },
+        "use_orthogonal_subscales": {
+          "default": false,
+          "description": "Enable the orthogonal subscales (OSS) switch.",
+          "type": "boolean"
+        },
+        "volumetric_strain_dofs": {
+          "default": false,
+          "description": "Add volumetric strain DOFs to the problem.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "StaticMechanicalShiftedBoundarySolver": {
+      "description": "Settings for the StaticMechanicalShiftedBoundarySolver.",
+      "properties": {
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis (e.g. 'linear' or 'non_linear').",
+          "type": "string"
+        },
+        "auxiliary_dofs_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal DOFs to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_reaction_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal reaction variables to compute.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_variables_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal variables to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "buffer_size": {
+          "default": 2,
+          "description": "Size of the solution-step history buffer of the model part.",
+          "minimum": 2,
+          "type": "integer"
+        },
+        "builder_and_solver_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "block"
+          },
+          "description": "Settings defining the builder and solver (validated against these defaults).",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced builder-and-solver-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "block",
+              "description": "Type of the builder and solver ('block' or 'elimination').",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "clear_storage": {
+          "default": false,
+          "description": "Clear the history storage when the analysis ends.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": true,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "computing_sub_model_part_name": {
+          "default": "",
+          "description": "Name of the computing sub model part (used in parallel runs).",
+          "type": "string"
+        },
+        "conforming_basis": {
+          "default": true,
+          "description": "Use a conforming basis for the shifted boundary approximation.",
+          "type": "boolean"
+        },
+        "convergence_criterion": {
+          "default": "residual_criterion",
+          "description": "Convergence criterion to use: 'residual_criterion' or 'displacement_criterion'.",
+          "type": "string"
+        },
+        "displacement_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "displacement_control": {
+          "default": false,
+          "description": "Use displacement control for the analysis.",
+          "type": "boolean"
+        },
+        "displacement_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "extension_operator_type": {
+          "default": "MLS",
+          "description": "Type of the extension operator used to extend the boundary values.",
+          "type": "string"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {},
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials and element/condition data are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "max_iteration": {
+          "default": 10,
+          "description": "Maximum number of iterations per solution step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "mls_extension_operator_order": {
+          "default": 1,
+          "description": "Polynomial order of the Moving Least Squares extension operator.",
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_type": "mdpa"
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": true,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "multi_point_constraints_used": {
+          "default": true,
+          "description": "Enable the use of multi-point constraints.",
+          "type": "boolean"
+        },
+        "pressure_dofs": {
+          "default": false,
+          "description": "Add pressure DOFs to the problem.",
+          "type": "boolean"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "residual_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "residual_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "rotation_dofs": {
+          "default": false,
+          "description": "Add rotational DOFs to the problem.",
+          "type": "boolean"
+        },
+        "solver_type": {
+          "const": "static_shifted_boundary",
+          "description": "Type of the solver (used by the solver factory)."
+        },
+        "solving_strategy_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "newton_raphson"
+          },
+          "description": "Settings defining the solving strategy.",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced strategy-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "newton_raphson",
+              "description": "Type of the solving strategy.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "strain_dofs": {
+          "default": false,
+          "description": "Add strain DOFs to the problem.",
+          "type": "boolean"
+        },
+        "time_stepping": {
+          "default": {},
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "use_old_stiffness_in_first_iteration": {
+          "default": false,
+          "description": "Reuse the old stiffness matrix in the first iteration of each step.",
+          "type": "boolean"
+        },
+        "use_orthogonal_subscales": {
+          "default": false,
+          "description": "Enable the orthogonal subscales (OSS) switch.",
+          "type": "boolean"
+        },
+        "volumetric_strain_dofs": {
+          "default": false,
+          "description": "Add volumetric strain DOFs to the problem.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "StaticMechanicalSolver": {
+      "description": "Settings for the StaticMechanicalSolver.",
+      "properties": {
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis (e.g. 'linear' or 'non_linear').",
+          "type": "string"
+        },
+        "auxiliary_dofs_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal DOFs to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_reaction_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal reaction variables to compute.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_variables_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal variables to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "buffer_size": {
+          "default": 2,
+          "description": "Size of the solution-step history buffer of the model part.",
+          "minimum": 2,
+          "type": "integer"
+        },
+        "builder_and_solver_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "block"
+          },
+          "description": "Settings defining the builder and solver (validated against these defaults).",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced builder-and-solver-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "block",
+              "description": "Type of the builder and solver ('block' or 'elimination').",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "clear_storage": {
+          "default": false,
+          "description": "Clear the history storage when the analysis ends.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": true,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "computing_sub_model_part_name": {
+          "default": "",
+          "description": "Name of the computing sub model part (used in parallel runs).",
+          "type": "string"
+        },
+        "convergence_criterion": {
+          "default": "residual_criterion",
+          "description": "Convergence criterion to use: 'residual_criterion' or 'displacement_criterion'.",
+          "type": "string"
+        },
+        "displacement_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "displacement_control": {
+          "default": false,
+          "description": "Use displacement control for the analysis.",
+          "type": "boolean"
+        },
+        "displacement_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {},
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials and element/condition data are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "max_iteration": {
+          "default": 10,
+          "description": "Maximum number of iterations per solution step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_type": "mdpa"
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": true,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "multi_point_constraints_used": {
+          "default": true,
+          "description": "Enable the use of multi-point constraints.",
+          "type": "boolean"
+        },
+        "pressure_dofs": {
+          "default": false,
+          "description": "Add pressure DOFs to the problem.",
+          "type": "boolean"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "residual_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "residual_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "rotation_dofs": {
+          "default": false,
+          "description": "Add rotational DOFs to the problem.",
+          "type": "boolean"
+        },
+        "solver_type": {
+          "description": "Type of the solver (used by the solver factory).",
+          "enum": [
+            "static",
+            "Static"
+          ]
+        },
+        "solving_strategy_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "newton_raphson"
+          },
+          "description": "Settings defining the solving strategy.",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced strategy-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "newton_raphson",
+              "description": "Type of the solving strategy.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "strain_dofs": {
+          "default": false,
+          "description": "Add strain DOFs to the problem.",
+          "type": "boolean"
+        },
+        "time_stepping": {
+          "default": {},
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "use_old_stiffness_in_first_iteration": {
+          "default": false,
+          "description": "Reuse the old stiffness matrix in the first iteration of each step.",
+          "type": "boolean"
+        },
+        "use_orthogonal_subscales": {
+          "default": false,
+          "description": "Enable the orthogonal subscales (OSS) switch.",
+          "type": "boolean"
+        },
+        "volumetric_strain_dofs": {
+          "default": false,
+          "description": "Add volumetric strain DOFs to the problem.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "StokesSolverMonolithic": {
+      "description": "Settings for the StokesSolverMonolithic.",
+      "properties": {
+        "absolute_pressure_tolerance": {
+          "default": 1e-05,
+          "description": "Absolute tolerance of the pressure convergence criterion.",
+          "type": "number"
+        },
+        "absolute_velocity_tolerance": {
+          "default": 1e-05,
+          "description": "Absolute tolerance of the velocity convergence criterion.",
+          "type": "number"
+        },
+        "alpha": {
+          "default": -0.3,
+          "description": "High-frequency dissipation parameter of the time scheme.",
+          "type": "number"
+        },
+        "analysis_type": {
+          "default": "linear",
+          "description": "Type of the analysis ('linear' or 'non_linear').",
+          "type": "string"
+        },
+        "assign_neighbour_elements_to_conditions": {
+          "default": true,
+          "description": "Enable the assignation of neighbouring elements to conditions.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": false,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "consider_periodic_conditions": {
+          "default": false,
+          "description": "Consider periodic conditions.",
+          "type": "boolean"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "enforce_element_and_conditions_replacement": {
+          "default": true,
+          "description": "Replace all the elements and conditions of the fluid model part with the ones created from the materials file.",
+          "type": "boolean"
+        },
+        "force_steady_state": {
+          "default": false,
+          "description": "Force a steady-state solution (the transient terms are neglected).",
+          "type": "boolean"
+        },
+        "formulation": {
+          "default": {
+            "element_type": "symbolic_stokes"
+          },
+          "description": "Formulation settings (element type).",
+          "properties": {
+            "element_type": {
+              "default": "symbolic_stokes",
+              "description": "Type of element formulation.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {
+            "solver_type": "amgcl"
+          },
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "maximum_iterations": {
+          "default": 10,
+          "description": "Maximum number of nonlinear iterations per time step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_filename": "unknown_name",
+            "input_type": "mdpa",
+            "reorder": false
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_filename": {
+              "default": "unknown_name",
+              "description": "Base name of the input .mdpa file.",
+              "type": "string"
+            },
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            },
+            "reorder": {
+              "default": false,
+              "description": "Reorder the global Dofs number.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "FluidModelPart",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": false,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "move_mesh_strategy": {
+          "default": 0,
+          "description": "Strategy used to move the mesh.",
+          "type": "integer"
+        },
+        "no_skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts that are not supposed to contain conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "periodic": {
+          "default": "periodic",
+          "description": "Type of periodic conditions ('periodic' or 'non-periodic').",
+          "type": "string"
+        },
+        "pressure_relaxation": {
+          "default": 0.9,
+          "description": "Relaxation coefficient of the pressure.",
+          "type": "number"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "relative_pressure_tolerance": {
+          "default": 0.001,
+          "description": "Relative tolerance of the pressure convergence criterion.",
+          "type": "number"
+        },
+        "relative_velocity_tolerance": {
+          "default": 0.001,
+          "description": "Relative tolerance of the velocity convergence criterion.",
+          "type": "number"
+        },
+        "skin_parts": {
+          "default": [
+            ""
+          ],
+          "description": "Names of the model parts containing the conditions (used by MPI).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "solver_type": {
+          "description": "Type of the solver (used by the solver factory).",
+          "enum": [
+            "monolithic_stokes",
+            "MonolithicStokes"
+          ]
+        },
+        "time_scheme": {
+          "default": "bdf2",
+          "description": "Time integration scheme.",
+          "type": "string"
+        },
+        "time_stepping": {
+          "default": {
+            "CFL_number": 1,
+            "automatic_time_step": false,
+            "maximum_delta_time": 0.01,
+            "minimum_delta_time": 0.0001,
+            "time_step": 0.0
+          },
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "velocity_relaxation": {
+          "default": 0.9,
+          "description": "Relaxation coefficient of the velocity.",
+          "type": "number"
+        },
+        "volume_model_part_name": {
+          "default": "volume_model_part",
+          "description": "Name of the volume model part (used by MPI).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    },
+    "StructuralMechanicsAdjointStaticSolver": {
+      "description": "Settings for the StructuralMechanicsAdjointStaticSolver.",
+      "properties": {
+        "analysis_type": {
+          "default": "non_linear",
+          "description": "Type of the analysis (e.g. 'linear' or 'non_linear').",
+          "type": "string"
+        },
+        "auxiliary_dofs_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal DOFs to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_reaction_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal reaction variables to compute.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "auxiliary_variables_list": {
+          "default": [],
+          "description": "Names of auxiliary nodal variables to add to the model part.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "buffer_size": {
+          "default": 2,
+          "description": "Size of the solution-step history buffer of the model part.",
+          "minimum": 2,
+          "type": "integer"
+        },
+        "builder_and_solver_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "block"
+          },
+          "description": "Settings defining the builder and solver (validated against these defaults).",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced builder-and-solver-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "block",
+              "description": "Type of the builder and solver ('block' or 'elimination').",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "clear_storage": {
+          "default": false,
+          "description": "Clear the history storage when the analysis ends.",
+          "type": "boolean"
+        },
+        "compute_reactions": {
+          "default": true,
+          "description": "Compute the reactions after the solution.",
+          "type": "boolean"
+        },
+        "computing_sub_model_part_name": {
+          "default": "",
+          "description": "Name of the computing sub model part (used in parallel runs).",
+          "type": "string"
+        },
+        "convergence_criterion": {
+          "default": "residual_criterion",
+          "description": "Convergence criterion to use: 'residual_criterion' or 'displacement_criterion'.",
+          "type": "string"
+        },
+        "displacement_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "displacement_control": {
+          "default": false,
+          "description": "Use displacement control for the analysis.",
+          "type": "boolean"
+        },
+        "displacement_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the displacement convergence criterion.",
+          "type": "number"
+        },
+        "domain_size": {
+          "default": -1,
+          "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file.",
+          "type": "integer"
+        },
+        "echo_level": {
+          "default": 0,
+          "description": "Amount of output printed by the solver.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "linear_solver_settings": {
+          "allOf": [
+            {
+              "$ref": "linear_solvers.json"
+            }
+          ],
+          "default": {},
+          "description": "Block passed to the linear-solver factory."
+        },
+        "material_import_settings": {
+          "default": {
+            "materials_filename": ""
+          },
+          "description": "Settings describing how materials and element/condition data are imported.",
+          "properties": {
+            "materials_filename": {
+              "default": "",
+              "description": "Name of the .json file containing the material data.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "max_iteration": {
+          "default": 10,
+          "description": "Maximum number of iterations per solution step.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_import_settings": {
+          "default": {
+            "input_type": "mdpa"
+          },
+          "description": "Settings describing how the model is imported.",
+          "properties": {
+            "input_type": {
+              "default": "mdpa",
+              "description": "Source of the model to import.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "model_part_name": {
+          "default": "",
+          "description": "Name of the main model part.",
+          "type": "string"
+        },
+        "move_mesh_flag": {
+          "default": true,
+          "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step.",
+          "type": "boolean"
+        },
+        "multi_point_constraints_used": {
+          "default": true,
+          "description": "Enable the use of multi-point constraints.",
+          "type": "boolean"
+        },
+        "pressure_dofs": {
+          "default": false,
+          "description": "Add pressure DOFs to the problem.",
+          "type": "boolean"
+        },
+        "reform_dofs_at_each_step": {
+          "default": false,
+          "description": "Reform the DOFs at each load step.",
+          "type": "boolean"
+        },
+        "residual_absolute_tolerance": {
+          "default": 1e-09,
+          "description": "Absolute tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "residual_relative_tolerance": {
+          "default": 0.0001,
+          "description": "Relative tolerance of the residual convergence criterion.",
+          "type": "number"
+        },
+        "response_function_settings": {
+          "default": {},
+          "description": "Settings defining the response function of the adjoint analysis (validated by the response function factory).",
+          "type": "object"
+        },
+        "rotation_dofs": {
+          "default": false,
+          "description": "Add rotational DOFs to the problem.",
+          "type": "boolean"
+        },
+        "sensitivity_settings": {
+          "default": {},
+          "description": "Settings of the sensitivity computation.",
+          "type": "object"
+        },
+        "solver_type": {
+          "const": "adjoint_static",
+          "description": "Type of the solver (used by the solver factory)."
+        },
+        "solving_strategy_settings": {
+          "default": {
+            "advanced_settings": {},
+            "type": "newton_raphson"
+          },
+          "description": "Settings defining the solving strategy.",
+          "properties": {
+            "advanced_settings": {
+              "default": {},
+              "description": "Advanced strategy-dependent settings.",
+              "type": "object"
+            },
+            "type": {
+              "default": "newton_raphson",
+              "description": "Type of the solving strategy.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "strain_dofs": {
+          "default": false,
+          "description": "Add strain DOFs to the problem.",
+          "type": "boolean"
+        },
+        "time_stepping": {
+          "default": {},
+          "description": "Time-stepping settings, validated by the time stepping object created by the analysis.",
+          "type": "object"
+        },
+        "use_old_stiffness_in_first_iteration": {
+          "default": false,
+          "description": "Reuse the old stiffness matrix in the first iteration of each step.",
+          "type": "boolean"
+        },
+        "use_orthogonal_subscales": {
+          "default": false,
+          "description": "Enable the orthogonal subscales (OSS) switch.",
+          "type": "boolean"
+        },
+        "volumetric_strain_dofs": {
+          "default": false,
+          "description": "Add volumetric strain DOFs to the problem.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "solver_type",
+        "model_part_name"
+      ],
+      "type": "object"
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/AdaptativeRemeshingImplicitMechanicalSolver"
+    },
+    {
+      "$ref": "#/$defs/AdaptativeRemeshingStaticMechanicalSolver"
+    },
+    {
+      "$ref": "#/$defs/AdjointMonolithicSolver"
+    },
+    {
+      "$ref": "#/$defs/EigenSolver"
+    },
+    {
+      "$ref": "#/$defs/ExplicitMechanicalSolver"
+    },
+    {
+      "$ref": "#/$defs/FormfindingMechanicalSolver"
+    },
+    {
+      "$ref": "#/$defs/HarmonicAnalysisSolver"
+    },
+    {
+      "$ref": "#/$defs/ImplicitMechanicalSolver"
+    },
+    {
+      "$ref": "#/$defs/MechanicalSolver"
+    },
+    {
+      "$ref": "#/$defs/NavierStokesCompressibleExplicitSolver"
+    },
+    {
+      "$ref": "#/$defs/NavierStokesLowMachSolver"
+    },
+    {
+      "$ref": "#/$defs/NavierStokesMonolithicIgaSolver"
+    },
+    {
+      "$ref": "#/$defs/NavierStokesMonolithicSolver"
+    },
+    {
+      "$ref": "#/$defs/NavierStokesSolverFractionalStep"
+    },
+    {
+      "$ref": "#/$defs/NavierStokesTwoFluidsSolver"
+    },
+    {
+      "$ref": "#/$defs/PrebucklingSolver"
+    },
+    {
+      "$ref": "#/$defs/StaticMechanicalShiftedBoundarySolver"
+    },
+    {
+      "$ref": "#/$defs/StaticMechanicalSolver"
+    },
+    {
+      "$ref": "#/$defs/StokesSolverMonolithic"
+    },
+    {
+      "$ref": "#/$defs/StructuralMechanicsAdjointStaticSolver"
+    }
+  ]
+}
