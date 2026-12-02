@@ -17,6 +17,12 @@ class ExplicitFilter(Filter):
     "node_cloud_mesh": true treats the filtered entities as a point cloud with unit weight per entity instead of
     their (nodal) domain sizes. It works for all container types and is required for zero-measure entities
     (e.g. point conditions), whose domain size is 0 and would give NaN weights.
+
+    "filter_radius_type": "adaptive" in "filter_radius_settings" uses a radius field computed from the mesh (Adaptive
+    Vertex Morphing, see filter_utils.AdaptiveFilterRadius). It is computed once per Initialize(), from the current
+    coordinates, and is not recomputed by Update() when a shape control moves the mesh. Each filter row i uses its own radius
+    r_i (search, kernel, normalisation, damping); the backward filter is the exact transpose. GetFilterRadius()
+    returns a copy of the radius field.
     """
     @classmethod
     def GetDefaultParameters(cls) -> Kratos.Parameters:
@@ -46,6 +52,7 @@ class ExplicitFilter(Filter):
         self.filtering_model_part_name = filtering_model_part_name
         self.filtering_variable = filtering_variable
         self.data_location = data_location
+        self.__filter_radius: 'Kratos.TensorAdaptors.DoubleTensorAdaptor | None' = None
 
         self.parameters = parameters
         self.parameters.ValidateAndAssignDefaults(self.GetDefaultParameters())
@@ -67,6 +74,9 @@ class ExplicitFilter(Filter):
             raise RuntimeError(f"Unsupported variable = \"{filtering_variable.Name()}\". Only supports DoubleVariable and Array1DVariable3.")
 
     def Initialize(self) -> None:
+        # the adaptive radius is computed once per Initialize(): a cached one may belong to an older container size
+        self.__filter_radius = None
+
         # get the model part
         self.model_part = self.model.GetModelPart(self.filtering_model_part_name)
 
@@ -87,8 +97,12 @@ class ExplicitFilter(Filter):
         self.Update()
 
     def Update(self) -> None:
-        # now set the filter radius. Can be changed in future to support adaptive radius methods.
-        filter_radius = FilterRadiusFactory(self.model_part, self.data_location, self.parameters["filter_radius_settings"])
+        # the adaptive radius is computed once (fixed mesh); a recompute option for moving meshes would go here
+        radius_settings = self.parameters["filter_radius_settings"]
+        is_adaptive = radius_settings.Has("filter_radius_type") and radius_settings["filter_radius_type"].GetString() == "adaptive"
+        if self.__filter_radius is None or not is_adaptive:
+            self.__filter_radius = FilterRadiusFactory(self.model_part, self.data_location, radius_settings, self.parameters["node_cloud_mesh"].GetBool(), self.parameters["max_items_in_bucket"].GetInt(), self.parameters["echo_level"].GetInt())
+        filter_radius = self.__filter_radius
         self.filter_utils.SetRadius(filter_radius)
         self.GetComponentDataView().GetUnBufferedData().SetValue("filter_radius", filter_radius, overwrite=True)
 
@@ -101,6 +115,17 @@ class ExplicitFilter(Filter):
         # initialize the filter
         self.damping.Update()
         self.filter_utils.Update()
+
+    def GetFilterRadius(self) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
+        """Returns a copy of the filter radius field used by the filter.
+
+        One value per entity of the filtered container (nodes, conditions or elements of the filter model part), in
+        container order (the tensor adaptor's GetContainer()). Changing the copy does not change the filter.
+        Raises if called before Initialize().
+        """
+        if self.__filter_radius is None:
+            raise RuntimeError(f"The filter radius of the explicit filter on \"{self.filtering_model_part_name}\" is not available before Initialize().")
+        return self.__filter_radius.Clone()
 
     def Check(self) -> None:
         pass

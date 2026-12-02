@@ -8,6 +8,8 @@ import responses.test_damage_response
 import responses.test_temperature_response
 import responses.test_pressure_response
 import controls.test_data_values_control
+import controls.test_data_values_control_adaptive_filter
+import responses.test_pressure_response_adaptive_filter
 import test_mask_utils
 import test_distance_matrix
 import test_sensor_utils
@@ -39,6 +41,8 @@ def AssembleTestSuites():
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_pressure_response.TestPressureDetectionResponseStrainSensor]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([controls.test_data_values_control.TestDataValuesControl_nodal_historical]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([controls.test_data_values_control.TestDataValuesControl_condition]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([controls.test_data_values_control_adaptive_filter.TestDataValuesControlAdaptiveFilter]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_pressure_response_adaptive_filter.TestPressureResponseAdaptiveFilterChain]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([test_convergence_criterion.TestSensorErrorConvCriterion]))
 
     nightSuite = suites['nightly']
