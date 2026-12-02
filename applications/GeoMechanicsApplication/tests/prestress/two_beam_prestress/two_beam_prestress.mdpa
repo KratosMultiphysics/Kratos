@@ -51,8 +51,6 @@ Begin SubModelPart X_fixed_right
     End SubModelPartNodes
 End SubModelPart
 
-
-
 Begin SubModelPart Y_fixed_all
     Begin SubModelPartNodes
             1
