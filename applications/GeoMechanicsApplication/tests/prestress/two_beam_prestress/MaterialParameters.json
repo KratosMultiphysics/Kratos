@@ -1,24 +1,7 @@
 {
     "properties": [
         {
-            "model_part_name": "PorousDomain.beamA",
-            "properties_id": 1,
-            "Material": {
-                "constitutive_law": {
-                    "name": "TimoshenkoBeamElasticConstitutiveLaw"
-                },
-                "Variables": {
-                    "DENSITY": 1.0,
-                    "YOUNG_MODULUS": 1.0,
-                    "POISSON_RATIO": 0.0,
-                    "CROSS_AREA": 1.0,
-                    "I33": 1.0,
-                    "AREA_EFFECTIVE_Y": 1.0
-                }
-            }
-        },
-        {
-            "model_part_name": "PorousDomain.beamB",
+            "model_part_name_list": ["PorousDomain.beamA", "PorousDomain.beamB"],
             "properties_id": 1,
             "Material": {
                 "constitutive_law": {

@@ -19,8 +19,7 @@
                             "model_part_name": "PorousDomain"
                         }
                     }
-                ],
-                "operations": []
+                ]
             },
             "stage_settings": {
                 "analysis_stage": "Stages.KratosMultiphysics.GeoMechanicsApplication.GeoMechanicsAnalysis",
@@ -36,7 +35,7 @@
                     "solver_type": "U_Pw",
                     "model_part_name": "PorousDomain",
                     "solution_type": "static",
-                    "scheme_type": "Newmark",
+                    "scheme_type": "static",
                     "strategy_type": "newton_raphson",
                     "convergence_criterion": "residual_criterion",
                     "residual_relative_tolerance": 1.0e-04,
@@ -139,11 +138,9 @@
                                         "body_output": true,
                                         "node_output": false,
                                         "skin_output": false,
-                                        "plane_output": [],
                                         "nodal_results": ["DISPLACEMENT", "TOTAL_DISPLACEMENT"],
                                         "gauss_point_results": ["AXIAL_FORCE"]
-                                    },
-                                    "point_data_configuration": []
+                                    }
                                 }
                             }
                         }
@@ -169,7 +166,7 @@
                     "solver_type": "U_Pw",
                     "model_part_name": "PorousDomain",
                     "solution_type": "static",
-                    "scheme_type": "Newmark",
+                    "scheme_type": "static",
                     "strategy_type": "newton_raphson",
                     "convergence_criterion": "residual_criterion",
                     "residual_relative_tolerance": 1.0e-04,
@@ -241,8 +238,7 @@
                                 "model_part_name_list": ["PorousDomain.beamA", "PorousDomain.beamB"]
                             }
                         }
-                    ],
-                    "loads_process_list": []
+                    ]
                 },
                 "output_processes": {
                     "gid_output": [
@@ -266,11 +262,9 @@
                                         "body_output": true,
                                         "node_output": false,
                                         "skin_output": false,
-                                        "plane_output": [],
                                         "nodal_results": ["DISPLACEMENT", "TOTAL_DISPLACEMENT"],
                                         "gauss_point_results": ["AXIAL_FORCE"]
-                                    },
-                                    "point_data_configuration": []
+                                    }
                                 }
                             }
                         }
@@ -296,7 +290,7 @@
                     "solver_type": "U_Pw",
                     "model_part_name": "PorousDomain",
                     "solution_type": "static",
-                    "scheme_type": "Newmark",
+                    "scheme_type": "static",
                     "strategy_type": "newton_raphson",
                     "convergence_criterion": "residual_criterion",
                     "residual_relative_tolerance": 1.0e-04,
@@ -381,8 +375,7 @@
                                 "model_part_name_list": ["PorousDomain.beamA", "PorousDomain.beamB"]
                             }
                         }
-                    ],
-                    "loads_process_list": []
+                    ]
                 },
                 "output_processes": {
                     "gid_output": [
@@ -406,11 +399,9 @@
                                         "body_output": true,
                                         "node_output": false,
                                         "skin_output": false,
-                                        "plane_output": [],
                                         "nodal_results": ["DISPLACEMENT", "TOTAL_DISPLACEMENT"],
                                         "gauss_point_results": ["AXIAL_FORCE"]
-                                    },
-                                    "point_data_configuration": []
+                                    }
                                 }
                             }
                         }
