@@ -88,13 +88,15 @@ double StressStrainUtilities::CalculateLodeAngle(const Vector& rStressVector)
 
 double StressStrainUtilities::CalculateLodeAngle(const Geo::PrincipalStresses& rPrincipalStresses)
 {
-    auto r_values = rPrincipalStresses.Values();
-    std::sort(r_values.begin(), r_values.end(), std::greater<>{});
-    const auto p                 = CalculateMeanStress(rPrincipalStresses);
-    auto       deviatoric_stress = std::array{r_values[0] - p, r_values[1] - p, r_values[2] - p};
+    auto principal_stress = rPrincipalStresses.Values();
+    std::sort(principal_stress.begin(), principal_stress.end(), std::greater<>{});
+    const auto p = CalculateMeanStress(rPrincipalStresses);
+    auto       deviatoric_stress =
+        std::array{principal_stress[0] - p, principal_stress[1] - p, principal_stress[2] - p};
 
     const auto abs_less = [](double a, double b) { return std::abs(a) < std::abs(b); };
-    const auto stress_scale = std::abs(*std::max_element(r_values.begin(), r_values.end(), abs_less));
+    const auto stress_scale =
+        std::abs(*std::max_element(principal_stress.begin(), principal_stress.end(), abs_less));
     const auto deviatoric_scale =
         std::abs(*std::max_element(deviatoric_stress.begin(), deviatoric_stress.end(), abs_less));
 
@@ -115,8 +117,8 @@ double StressStrainUtilities::CalculateMohrCoulombShearCapacity(const Vector& rS
 {
     KRATOS_ERROR_IF(rStressVector.size() < 4);
     KRATOS_ERROR_IF(PhiInRadians < 0.0 || PhiInRadians > std::numbers::pi / 2.0)
-        << "Friction angle must be in the range [0, 90] (degrees) : " << PhiInRadians * 180.0 / std::numbers::pi
-        << std::endl;
+        << "Friction angle must be in the range [0, 90] (degrees) : "
+        << PhiInRadians * 180.0 / std::numbers::pi << std::endl;
     const auto q_mc = CalculateQMohrCoulomb(rStressVector, C, PhiInRadians);
     if (q_mc < 1e-10) return 1.0;
     const auto q = CalculateVonMisesStress(rStressVector);
