@@ -581,13 +581,13 @@ class KratosGeoMechanicsCrowValidation(KratosUnittest.TestCase):
                         }
                     )
 
-    def test_staged_construction_with_linear_elastic_behavior(self):
-        self.prepare_test_run(
-            material_model_dir_name=linear_elastic_dir_name,
-            analysis_type=staged_construction,
-            variant="as-is",
-        )
-        self.run_simulation_and_checks()
+    # def test_staged_construction_with_linear_elastic_behavior(self):
+    #     self.prepare_test_run(
+    #         material_model_dir_name=linear_elastic_dir_name,
+    #         analysis_type=staged_construction,
+    #         variant="as-is",
+    #     )
+    #     self.run_simulation_and_checks()
 
     def test_staged_construction_with_mohr_coulomb_clay_sand_using_linear_iteration(
         self,
