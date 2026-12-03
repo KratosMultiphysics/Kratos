@@ -88,6 +88,20 @@ private:
     std::vector<ConstitutiveLaw::Pointer> mConstitutiveLaws        = {};
 };
 
+class StubElementThatCannotCalculateVectors : public StubElementForResetDisplacementTest
+{
+public:
+    using StubElementForResetDisplacementTest::StubElementForResetDisplacementTest;
+
+    void CalculateOnIntegrationPoints(const Variable<Vector>&, std::vector<Vector>&, const ProcessInfo&) override
+    {
+        KRATOS_ERROR << "Vector variables can't be calculated on the integration points" << std::endl;
+    }
+
+    using StubElementForResetDisplacementTest::CalculateOnIntegrationPoints;
+};
+
+template <typename TElementType = StubElementForResetDisplacementTest>
 ModelPart& CreateModelPartWithAStubElement(Model& rModel)
 {
     auto& model_part = rModel.CreateModelPart("MainModelPart");
@@ -96,7 +110,7 @@ ModelPart& CreateModelPartWithAStubElement(Model& rModel)
     auto  node_3     = model_part.CreateNewNode(3, 1.0, 1.0, 0.0);
 
     auto geometry = std::make_shared<Triangle2D3<Node>>(node_1, node_2, node_3);
-    model_part.AddElement(make_intrusive<StubElementForResetDisplacementTest>(1, geometry));
+    model_part.AddElement(make_intrusive<TElementType>(1, geometry));
 
     return model_part;
 }
@@ -243,6 +257,33 @@ KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_StoreF
 {
     Model model;
     auto& model_part = CreateModelPartWithAStubElement(model);
+
+    ApplyFinalStressesOfPreviousStageToInitialState::StoreFinalStresses(model_part);
+
+    KRATOS_EXPECT_FALSE(model_part.Elements()[1].Has(FINAL_STAGE_STRESSES))
+}
+
+KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_StoreFinalStressesSkipsElementsWithoutConstitutiveLaws,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    Model model;
+    auto& model_part = CreateModelPartWithAStubElement(model);
+    // Mimics e.g. Pw elements, which have no constitutive laws and can't compute stresses
+    model_part.Elements()[1].SetValuesOnIntegrationPoints(
+        CONSTITUTIVE_LAW, std::vector<ConstitutiveLaw::Pointer>(3, nullptr), ProcessInfo{});
+    model_part.Elements()[1].SetValuesOnIntegrationPoints(
+        PK2_STRESS_VECTOR, std::vector<Vector>(3, ScalarVector(4, 1.0)), ProcessInfo{});
+
+    ApplyFinalStressesOfPreviousStageToInitialState::StoreFinalStresses(model_part);
+
+    KRATOS_EXPECT_FALSE(model_part.Elements()[1].Has(FINAL_STAGE_STRESSES))
+}
+
+KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_StoreFinalStressesSkipsElementsThatCannotCalculateStresses,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    Model model;
+    auto& model_part = CreateModelPartWithAStubElement<StubElementThatCannotCalculateVectors>(model);
 
     ApplyFinalStressesOfPreviousStageToInitialState::StoreFinalStresses(model_part);
 

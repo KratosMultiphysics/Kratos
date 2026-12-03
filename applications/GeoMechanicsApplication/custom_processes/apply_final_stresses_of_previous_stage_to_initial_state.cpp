@@ -20,6 +20,7 @@
 #include "includes/model_part.h"
 #include "includes/variables.h"
 
+#include <algorithm>
 #include <vector>
 
 namespace Kratos
@@ -75,12 +76,27 @@ void ApplyFinalStressesOfPreviousStageToInitialState::ExecuteBeforeSolutionLoop(
 void ApplyFinalStressesOfPreviousStageToInitialState::StoreFinalStresses(ModelPart& rModelPart)
 {
     block_for_each(rModelPart.Elements(), [&rModelPart](Element& rElement) {
+        std::vector<ConstitutiveLaw::Pointer> constitutive_laws;
+        rElement.CalculateOnIntegrationPoints(CONSTITUTIVE_LAW, constitutive_laws, rModelPart.GetProcessInfo());
+        // Elements without (valid) constitutive laws can't provide stresses, nor receive an initial state
+        if (constitutive_laws.empty() ||
+            std::any_of(constitutive_laws.begin(), constitutive_laws.end(),
+                        [](const auto& rpLaw) { return rpLaw == nullptr; })) {
+            return;
+        }
+
         std::vector<Vector> stresses_on_integration_points;
-        rElement.CalculateOnIntegrationPoints(PK2_STRESS_VECTOR, stresses_on_integration_points,
-                                              rModelPart.GetProcessInfo());
-        if (stresses_on_integration_points.empty()) {
-            rElement.CalculateOnIntegrationPoints(GEO_EFFECTIVE_TRACTION_VECTOR, stresses_on_integration_points,
+        try {
+            rElement.CalculateOnIntegrationPoints(PK2_STRESS_VECTOR, stresses_on_integration_points,
                                                   rModelPart.GetProcessInfo());
+            if (stresses_on_integration_points.empty()) {
+                rElement.CalculateOnIntegrationPoints(GEO_EFFECTIVE_TRACTION_VECTOR, stresses_on_integration_points,
+                                                      rModelPart.GetProcessInfo());
+            }
+        } catch (const Exception&) {
+            // Elements that can't calculate stresses don't get a snapshot. Only when an element
+            // without a snapshot is used by the process, it will raise an error.
+            return;
         }
         if (!stresses_on_integration_points.empty()) {
             rElement.SetValue(FINAL_STAGE_STRESSES, stresses_on_integration_points);
