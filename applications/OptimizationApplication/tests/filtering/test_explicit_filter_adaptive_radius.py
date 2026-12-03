@@ -332,7 +332,7 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
             fd = (J(psi + e) - J(psi - e)) / (2.0 * delta)
             self.assertTrue(kratos_unittest.isclose(gradient[i], fd, rel_tol=1e-8, abs_tol=1e-12), msg=f"entry {i}: adjoint {gradient[i]}, fd {fd}")
 
-    def test_RadiusComputedOnce(self):
+    def test_RadiusRecomputedOnUpdate(self):
         model = Kratos.Model()
         model_part = _CreateStrip(model, "strip", [0.0, 0.3, 1.0, 1.2, 2.0], 1.0)
         vm_filter = _CreateFilter(model, "strip", _CONDITIONS, _Settings(_Adaptive(3.0, 2)))
@@ -342,15 +342,31 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
         node = model_part.GetNode(3)
         node.X += 0.05
         vm_filter.Update()
-        self.assertTrue(numpy.array_equal(vm_filter.GetFilterRadius().data, radius))
-        self.assertTrue(numpy.array_equal(vm_filter.filter_utils.GetRadius().data, radius))
 
-        # a filter created on the moved mesh gets different radii, so the check above can fail
+        # a filter created on the moved mesh gets different radii, and the updated filter must match it
         fresh_radius = _CreateFilter(model, "strip", _CONDITIONS, _Settings(_Adaptive(3.0, 2))).GetFilterRadius().data
         self.assertGreater(numpy.max(numpy.abs(fresh_radius - radius)), 1e-3)
+        self.assertVectorAlmostEqual(vm_filter.GetFilterRadius().data, fresh_radius, 14)
+        self.assertVectorAlmostEqual(vm_filter.filter_utils.GetRadius().data, fresh_radius, 14)
 
         constant_filter.Update()
         self.assertVectorAlmostEqual(constant_filter.ForwardFilterField(_Field(model_part.Conditions, numpy.ones(len(model_part.Conditions)))).data, numpy.ones(len(model_part.Conditions)), 14)
+
+    def test_RadiusFrozenWithoutRecompute(self):
+        model = Kratos.Model()
+        model_part = _CreateStrip(model, "strip", [0.0, 0.3, 1.0, 1.2, 2.0], 1.0)
+        settings = _Adaptive(3.0, 2).replace('"adaptive"', '"adaptive", "recompute_on_update": false', 1)
+        vm_filter = _CreateFilter(model, "strip", _CONDITIONS, _Settings(settings))
+        radius = vm_filter.GetFilterRadius().data.copy()
+
+        model_part.GetNode(3).X += 0.05
+        vm_filter.Update()
+        self.assertTrue(numpy.array_equal(vm_filter.GetFilterRadius().data, radius))
+        self.assertTrue(numpy.array_equal(vm_filter.filter_utils.GetRadius().data, radius))
+
+        # a re-Initialize() still resets the cache
+        vm_filter.Initialize()
+        self.assertGreater(numpy.max(numpy.abs(vm_filter.GetFilterRadius().data - radius)), 1e-3)
 
     def test_ReInitializeRecomputesRadius(self):
         model = Kratos.Model()
@@ -465,6 +481,7 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
 
     def test_DefaultSettings(self):
         self.assertEqual(AdaptiveFilterRadius.GetDefaultParameters()["radius_multiplier"].GetDouble(), 7.0)
+        self.assertTrue(AdaptiveFilterRadius.GetDefaultParameters()["recompute_on_update"].GetBool())
         tet_edges = ((0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3))
         tri_edges = ((0, 1), (1, 2), (2, 0))
         for data_location in [_NODES, _CONDITIONS, _ELEMENTS]:

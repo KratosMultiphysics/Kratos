@@ -5,6 +5,7 @@ import KratosMultiphysics as Kratos
 import KratosMultiphysics.OptimizationApplication as KratosOA
 from KratosMultiphysics.OptimizationApplication.filtering.filter import Filter
 from KratosMultiphysics.OptimizationApplication.filtering.filter_utils import FilterRadiusFactory
+from KratosMultiphysics.OptimizationApplication.filtering.filter_utils import AdaptiveFilterRadius
 from KratosMultiphysics.OptimizationApplication.filtering.filter_utils import ExplicitFilterDampingFactory
 from KratosMultiphysics.OptimizationApplication.utilities.union_utilities import SupportedSensitivityFieldVariableTypes
 
@@ -19,10 +20,14 @@ class ExplicitFilter(Filter):
     (e.g. point conditions), whose domain size is 0 and would give NaN weights.
 
     "filter_radius_type": "adaptive" in "filter_radius_settings" uses a radius field computed from the mesh (Adaptive
-    Vertex Morphing, see filter_utils.AdaptiveFilterRadius). It is computed once per Initialize(), from the current
-    coordinates, and is not recomputed by Update() when a shape control moves the mesh. Each filter row i uses its own radius
-    r_i (search, kernel, normalisation, damping); the backward filter is the exact transpose. GetFilterRadius()
-    returns a copy of the radius field.
+    Vertex Morphing, see filter_utils.AdaptiveFilterRadius). It is recomputed from the current coordinates by every
+    Update() (after every shape update) unless "recompute_on_update": false, which keeps the radius of Initialize().
+    Each filter row i uses its own radius r_i (search, kernel, normalisation, damping); the backward filter is the exact
+    transpose. GetFilterRadius() returns a copy of the radius field.
+    Caveats of recomputing: algorithms with control-space history (L-BFGS, MMA/GCMMA, trust region) see a mapping that
+    changes per iteration, and a rejected trial step is undone with the trial-mesh filter, so the shape does not return
+    exactly to x_k (both already true through the position-dependent kernels). A restarted run recomputes the radius from
+    the restarted mesh, as an uninterrupted run would.
     """
     @classmethod
     def GetDefaultParameters(cls) -> Kratos.Parameters:
@@ -56,6 +61,13 @@ class ExplicitFilter(Filter):
 
         self.parameters = parameters
         self.parameters.ValidateAndAssignDefaults(self.GetDefaultParameters())
+
+        # the constant radius type always goes through the factory, so it is always "recomputed"
+        radius_settings = self.parameters["filter_radius_settings"]
+        self.__recompute_radius = True
+        if radius_settings.Has("filter_radius_type") and radius_settings["filter_radius_type"].GetString() == "adaptive":
+            radius_settings.ValidateAndAssignDefaults(AdaptiveFilterRadius.GetDefaultParameters())
+            self.__recompute_radius = radius_settings["recompute_on_update"].GetBool()
 
         supported_data_locations = [
             Kratos.Globals.DataLocation.NodeHistorical,
@@ -97,10 +109,8 @@ class ExplicitFilter(Filter):
         self.Update()
 
     def Update(self) -> None:
-        # the adaptive radius is computed once (fixed mesh); a recompute option for moving meshes would go here
         radius_settings = self.parameters["filter_radius_settings"]
-        is_adaptive = radius_settings.Has("filter_radius_type") and radius_settings["filter_radius_type"].GetString() == "adaptive"
-        if self.__filter_radius is None or not is_adaptive:
+        if self.__filter_radius is None or self.__recompute_radius:
             self.__filter_radius = FilterRadiusFactory(self.model_part, self.data_location, radius_settings, self.parameters["node_cloud_mesh"].GetBool(), self.parameters["max_items_in_bucket"].GetInt(), self.parameters["echo_level"].GetInt())
         filter_radius = self.__filter_radius
         self.filter_utils.SetRadius(filter_radius)

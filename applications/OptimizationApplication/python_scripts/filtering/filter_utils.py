@@ -94,8 +94,9 @@ class AdaptiveFilterRadius:
            weights (domain sizes, or 1 with "node_cloud_mesh"). Deviations from the printed algorithm: normalised
            update (the printed one is unit dependent) and box weights instead of (1 - d / r~_k) * A_j (reuses the
            existing ExplicitFilterUtils with the "constant" kernel).
-    Positions are the current coordinates. The radius is computed once at filter initialisation (the paper
-    recomputes it during shape optimisation; a recompute hook in ExplicitFilter.Update would be the extension).
+    Positions are the current coordinates. The radius is recomputed by every ExplicitFilter.Update() (i.e. when a shape
+    control moves the mesh, as in the paper) unless "recompute_on_update": false, which keeps the radius of Initialize().
+    This class ignores "recompute_on_update"; ExplicitFilter reads it.
     Serial only (the nodal maximum and the KD tree are rank-local).
     """
     @classmethod
@@ -106,7 +107,8 @@ class AdaptiveFilterRadius:
             "element_size_measure" : "nodal_max_edge",
             "minimum_radius"       : 0.0,
             "maximum_radius"       : 0.0,
-            "smoothing_iterations" : 2
+            "smoothing_iterations" : 2,
+            "recompute_on_update"  : true
         }""")
 
     def __init__(self, model_part: Kratos.ModelPart, container_type: Kratos.Globals.DataLocation, parameters: Kratos.Parameters, node_cloud_mesh: bool = False, max_items_in_bucket: int = 10, echo_level: int = 0) -> None:

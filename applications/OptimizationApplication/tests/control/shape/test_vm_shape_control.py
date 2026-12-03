@@ -10,6 +10,7 @@ import KratosMultiphysics.StructuralMechanicsApplication
 import KratosMultiphysics.KratosUnittest as kratos_unittest
 from KratosMultiphysics.kratos_utilities import DeleteFileIfExisting
 from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem import OptimizationProblem
+from KratosMultiphysics.OptimizationApplication.utilities.component_data_view import ComponentDataView
 from KratosMultiphysics.OptimizationApplication.controls.shape.vertex_morphing_shape_control import VertexMorphingShapeControl
 
 class TestVMShapeControlBase:
@@ -141,6 +142,50 @@ class TestVMShapeControlShell(TestVMShapeControlBase, kratos_unittest.TestCase):
         explicit_shape_field = self.explicit_shape_control.GetPhysicalField()
         self.assertAlmostEqual(numpy.linalg.norm(explicit_control_field.data), 3.633180424916991, 10)
         self.assertAlmostEqual(numpy.linalg.norm(explicit_shape_field.data), 22.013379276492945, 10)
+
+@kratos_unittest.skipIfApplicationsNotAvailable("StructuralMechanicsApplication")
+class TestVMShapeControlAdaptiveRadius(kratos_unittest.TestCase):
+    def test_RadiusFollowsMovedMesh(self):
+        from KratosMultiphysics.OptimizationApplication.filtering.filter_utils import AdaptiveFilterRadius
+        radius_settings = """{
+            "filter_radius_type"  : "adaptive",
+            "radius_multiplier"   : 3.0,
+            "smoothing_iterations": 1
+        }"""
+        model = Kratos.Model()
+        model_part = model.CreateModelPart("test")
+        model_part.ProcessInfo[Kratos.DOMAIN_SIZE] = 3
+        with kratos_unittest.WorkFolderScope(".", __file__):
+            optimization_problem = OptimizationProblem()
+            control = VertexMorphingShapeControl("adaptive_explicit", model, Kratos.Parameters("""{
+                "controlled_model_part_names": ["test"],
+                "filter_settings": {
+                    "filter_type"           : "explicit_filter",
+                    "filter_function_type"  : "linear",
+                    "filter_radius_settings": """ + radius_settings + """
+                }
+            }"""), optimization_problem)
+            optimization_problem.AddComponent(control)
+            ReadModelPart("shell", model_part)
+            control.Initialize()
+            DeleteFileIfExisting("shell.time")
+
+        def compute_radius():
+            return AdaptiveFilterRadius(model_part, Kratos.Globals.DataLocation.NodeHistorical, Kratos.Parameters(radius_settings)).ComputeRadius().data.copy()
+
+        data = ComponentDataView(control, optimization_problem).GetUnBufferedData()
+        initial_radius = compute_radius()
+        self.assertVectorAlmostEqual(data.GetValue("filter_radius").data, initial_radius, 12)
+
+        # a non-uniform field moves the mesh and changes the edge lengths
+        new_field = control.GetEmptyField()
+        new_field.data[:] = numpy.linspace(0.0, 0.2, new_field.data.size).reshape(new_field.data.shape)
+        self.assertTrue(control.Update(new_field))
+
+        moved_radius = compute_radius()
+        self.assertGreater(numpy.max(numpy.abs(moved_radius - initial_radius)), 1e-6)
+        self.assertVectorAlmostEqual(data.GetValue("filter_radius").data, moved_radius, 12)
+        control.Finalize()
 
 @kratos_unittest.skipIfApplicationsNotAvailable("StructuralMechanicsApplication", "MeshMovingApplication")
 class TestVMShapeControlSolid(TestVMShapeControlBase, kratos_unittest.TestCase):
