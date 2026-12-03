@@ -10,10 +10,10 @@ class TestPressureResponseAdaptiveFilterChain(kratos_unittest.TestCase):
     """Finite-difference check of the full chain (primal + adjoint FE solve, DataValuesControl, adaptive explicit filter).
 
     The case of TestPressureDetectionResponse (auxiliary_files_5) with the filter replaced by the adaptive radius
-    (C = 3, 2 smoothing iterations, "consistent_gradients": true). Both load conditions share the 1.118 m edge 2-8, so
+    (C = 3, 2 smoothing iterations, "exact_gradient": true). Both load conditions share the 1.118 m edge 2-8, so
     both get r = 3 * sqrt(1.25) and the filter matrix is not diagonal. ResponseRoutine.CalculateGradient() (dJ/dpsi)
     is compared with the central difference of ResponseRoutine.CalculateValue(psi +- delta e_i).
-    Step sweep (max rel. error): delta = 1e-3: 2.6e-06, 1e-4: 2.6e-08, 1e-5: 2.6e-10, 1e-6: 3.7e-11, 1e-7: 1.5e-10.
+    Step sweep (max rel. error): delta = 1e-3: 2.6e-06, 1e-4: 2.6e-08, 1e-5: 2.6e-10, 1e-6: 2.8e-11, 1e-7: 1.5e-10.
     """
     @classmethod
     def setUpClass(cls) -> None:
@@ -23,7 +23,7 @@ class TestPressureResponseAdaptiveFilterChain(kratos_unittest.TestCase):
         parameters["controls"][0]["settings"]["filter_settings"] = Kratos.Parameters("""{
             "filter_type"         : "explicit_filter",
             "filter_function_type": "linear",
-            "consistent_gradients": true,
+            "exact_gradient"      : true,
             "filter_radius_settings": {
                 "filter_radius_type"  : "adaptive",
                 "radius_multiplier"   : 3.0,

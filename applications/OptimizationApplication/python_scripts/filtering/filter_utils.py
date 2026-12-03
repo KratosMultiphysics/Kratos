@@ -5,11 +5,12 @@ import numpy
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.OptimizationApplication as KratosOA
 
-def FilterRadiusFactory(model_part: Kratos.ModelPart, container_type: Kratos.Globals.DataLocation, filter_radius_settings: Kratos.Parameters, node_cloud_mesh: bool = False, max_items_in_bucket: int = 10, echo_level: int = 0) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
+def FilterRadiusFactory(model_part: Kratos.ModelPart, container_type: Kratos.Globals.DataLocation, filter_radius_settings: Kratos.Parameters, exact_gradient: bool = False, max_items_in_bucket: int = 10, echo_level: int = 0) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
     """Creates the scalar filter radius tensor adaptor (one value per entity) for the explicit filter.
 
     "constant" gives the same radius to every entity. "adaptive" computes a radius field from the mesh
-    (see AdaptiveFilterRadius); node_cloud_mesh, max_items_in_bucket and echo_level are only used by it.
+    (see AdaptiveFilterRadius); exact_gradient (unit entity weights in its smoothing filter), max_items_in_bucket
+    and echo_level are only used by it.
     """
     if not filter_radius_settings.Has("filter_radius_type"):
         raise RuntimeError(f"\"filter_radius_type\" not specified in the following settings:\n{filter_radius_settings}")
@@ -31,7 +32,7 @@ def FilterRadiusFactory(model_part: Kratos.ModelPart, container_type: Kratos.Glo
         else:
             raise RuntimeError(f"Unsupported container_type.")
     elif filter_radius_type == "adaptive":
-        return AdaptiveFilterRadius(model_part, container_type, filter_radius_settings, node_cloud_mesh, max_items_in_bucket, echo_level).ComputeRadius()
+        return AdaptiveFilterRadius(model_part, container_type, filter_radius_settings, exact_gradient, max_items_in_bucket, echo_level).ComputeRadius()
     else:
         raise RuntimeError(f"Unsupported filter_radius_type = \"{filter_radius_type}\". Followings are supported:\n\tconstant\n\tadaptive")
 
@@ -91,12 +92,13 @@ class AdaptiveFilterRadius:
            in the paper). Applied before the smoothing, as in [AVM] Fig. 3.
         3. smoothing, [AVM] Algorithm 1, "smoothing_iterations" Jacobi sweeps: r~ = max(r, r_bounded), then r = the
            average of r~_j over the entities within r~_k / (C - 1) of entity k, weighted with the filter's entity
-           weights (domain sizes, or 1 with "node_cloud_mesh"). Deviations from the printed algorithm: normalised
+           weights (domain sizes, or 1 with "exact_gradient"). Deviations from the printed algorithm: normalised
            update (the printed one is unit dependent) and box weights instead of (1 - d / r~_k) * A_j (reuses the
            existing ExplicitFilterUtils with the "constant" kernel).
-    Positions are the current coordinates. The radius is recomputed by every ExplicitFilter.Update() (i.e. when a shape
-    control moves the mesh, as in the paper) unless "recompute_on_update": false, which keeps the radius of Initialize().
-    This class ignores "recompute_on_update"; ExplicitFilter reads it.
+    Positions are the current coordinates. ExplicitFilter recomputes the radius once per optimization iteration (in its
+    first Update() of a new optimization step, i.e. on the mesh moved by the accepted update, as in the paper) unless
+    "recompute_on_update": false, which keeps the radius of Initialize(). This class ignores "recompute_on_update";
+    ExplicitFilter reads it.
     Serial only (the nodal maximum and the KD tree are rank-local).
     """
     @classmethod
@@ -111,11 +113,11 @@ class AdaptiveFilterRadius:
             "recompute_on_update"  : true
         }""")
 
-    def __init__(self, model_part: Kratos.ModelPart, container_type: Kratos.Globals.DataLocation, parameters: Kratos.Parameters, node_cloud_mesh: bool = False, max_items_in_bucket: int = 10, echo_level: int = 0) -> None:
+    def __init__(self, model_part: Kratos.ModelPart, container_type: Kratos.Globals.DataLocation, parameters: Kratos.Parameters, exact_gradient: bool = False, max_items_in_bucket: int = 10, echo_level: int = 0) -> None:
         parameters.ValidateAndAssignDefaults(self.GetDefaultParameters())
 
         self.model_part = model_part
-        self.node_cloud_mesh = node_cloud_mesh
+        self.exact_gradient = exact_gradient
         self.max_items_in_bucket = max_items_in_bucket
         self.echo_level = echo_level
         self.radius_multiplier = parameters["radius_multiplier"].GetDouble()
@@ -239,7 +241,7 @@ class AdaptiveFilterRadius:
             return bounded_radius.copy()
 
         # undamped, unstored box-kernel filter; the KD tree does not depend on the radius, so SetRadius needs no Update
-        smoothing_filter = self.filter_utils_type(self.model_part, "constant", self.max_items_in_bucket, 0, self.node_cloud_mesh, False)
+        smoothing_filter = self.filter_utils_type(self.model_part, "constant", self.max_items_in_bucket, 0, self.exact_gradient, False)
         damping = self.damping_type(self.model_part.GetModel(), Kratos.Parameters("""{"damped_model_part_settings": {}}"""), 1)
         support = self.__CreateTensorAdaptor(bounded_radius / (self.radius_multiplier - 1.0))
         damping.SetRadius(support)

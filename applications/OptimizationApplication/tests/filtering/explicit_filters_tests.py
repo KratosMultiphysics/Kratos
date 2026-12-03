@@ -182,7 +182,7 @@ class TestExplicitFilterConsistency(kratos_unittest.TestCase):
         self.assertVectorAlmostEqual(df_dp_1, df_dp_1_vm)
 
 class TestExplicitFilterPointCloud(kratos_unittest.TestCase):
-    """"node_cloud_mesh" on condition and element containers: unit weight per entity.
+    """Unit entity weights (C++ NodeCloudMesh, python "exact_gradient": true) on condition and element containers.
 
     Closed form (linear kernel f(r) = max(0, 1 - r / R), gather over entity centers c):
         A_ij = f(|c_i - c_j|) w_j / sum_k f(|c_i - c_k|) w_k, with w = 1 (point cloud) or w = entity domain size,
@@ -315,10 +315,10 @@ class TestExplicitFilterPointCloud(kratos_unittest.TestCase):
         self._CheckClosedForm(self.surface_model_part, entities, KratosOA.ElementExplicitFilterUtils, KratosOA.NearestElementExplicitDamping, self._ReferenceMatrix(entities, areas), False)
 
     def test_FilterFactoryPointConditions(self):
-        # "node_cloud_mesh" reaches the condition filter utils through the python ExplicitFilter
+        # "exact_gradient" reaches the condition filter utils through the python ExplicitFilter
         settings = Kratos.Parameters("""{
             "filter_type"         : "explicit_filter",
-            "node_cloud_mesh"     : true,
+            "exact_gradient"      : true,
             "filter_function_type": "linear",
             "filter_radius_settings": {
                 "filter_radius_type": "constant",
@@ -328,23 +328,23 @@ class TestExplicitFilterPointCloud(kratos_unittest.TestCase):
         entities = self.point_model_part.Conditions
         A = self._ReferenceMatrix(entities, numpy.ones(len(entities)))
         p = self._Field(entities, [3], 0.0)
-        for node_cloud_mesh in [True, False]:
-            settings["node_cloud_mesh"].SetBool(node_cloud_mesh)
+        for exact_gradient in [True, False]:
+            settings["exact_gradient"].SetBool(exact_gradient)
             vm_filter = FilterFactory(self.model, "points", Kratos.KratosGlobals.GetVariable("POINT_LOAD"), Kratos.Globals.DataLocation.Condition, settings.Clone())
             vm_filter.SetComponentDataView(ComponentDataView("test", OptimizationProblem(0)))
             vm_filter.Initialize()
             forward = vm_filter.ForwardFilterField(p).data
-            if node_cloud_mesh:
+            if exact_gradient:
                 self.assertVectorAlmostEqual(forward.ravel(), (A @ p.data).ravel(), 12)
             else:
                 # zero point measures: 0 / 0 weights
                 self.assertFalse(numpy.isfinite(forward).any())
 
     def test_FilterFactoryElements(self):
-        # "node_cloud_mesh" reaches the element filter utils through the python ExplicitFilter
+        # "exact_gradient" reaches the element filter utils through the python ExplicitFilter
         settings = Kratos.Parameters("""{
             "filter_type"         : "explicit_filter",
-            "node_cloud_mesh"     : true,
+            "exact_gradient"      : true,
             "filter_function_type": "linear",
             "filter_radius_settings": {
                 "filter_radius_type": "constant",
@@ -354,16 +354,17 @@ class TestExplicitFilterPointCloud(kratos_unittest.TestCase):
         entities = self.surface_model_part.Elements
         p = self._Field(entities, [], 0.0)
         areas = self._DomainSizes(entities)
-        for node_cloud_mesh in [True, False]:
-            settings["node_cloud_mesh"].SetBool(node_cloud_mesh)
+        for exact_gradient in [True, False]:
+            settings["exact_gradient"].SetBool(exact_gradient)
             vm_filter = FilterFactory(self.model, "surface", Kratos.DENSITY, Kratos.Globals.DataLocation.Element, settings.Clone())
             vm_filter.SetComponentDataView(ComponentDataView("test", OptimizationProblem(0)))
             vm_filter.Initialize()
-            A = self._ReferenceMatrix(entities, numpy.ones(len(entities)) if node_cloud_mesh else areas)
+            A = self._ReferenceMatrix(entities, numpy.ones(len(entities)) if exact_gradient else areas)
             self.assertVectorAlmostEqual(vm_filter.ForwardFilterField(p).data.ravel(), (A @ p.data).ravel(), 12)
 
-    def test_FilterFactoryConsistentGradients(self):
-        # "consistent_gradients": BackwardFilterIntegratedField(y) = A^T y (exact dJ/dphi), default A^T (y / areas)
+    def test_FilterFactoryExactGradient(self):
+        # "exact_gradient": true: unit-weighted A, BackwardFilterIntegratedField(y) = A^T y (exact dJ/dphi);
+        # false (default): area-weighted A, A^T (y / areas)
         settings = Kratos.Parameters("""{
             "filter_type"         : "explicit_filter",
             "filter_function_type": "linear",
@@ -374,24 +375,40 @@ class TestExplicitFilterPointCloud(kratos_unittest.TestCase):
         }""")
         entities = self.surface_model_part.Elements
         areas = self._DomainSizes(entities)
-        A = self._ReferenceMatrix(entities, areas)
+        p = self._Field(entities, [], 0.0)
         y = self._Field(entities, [], 2.0)
         results = {}
-        for consistent_gradients in [False, True]:
+        for exact_gradient in [False, True]:
             current_settings = settings.Clone()
-            if consistent_gradients:
-                current_settings.AddBool("consistent_gradients", True)
+            if exact_gradient:
+                current_settings.AddBool("exact_gradient", True)
             vm_filter = FilterFactory(self.model, "surface", Kratos.DENSITY, Kratos.Globals.DataLocation.Element, current_settings)
             vm_filter.SetComponentDataView(ComponentDataView("test", OptimizationProblem(0)))
             vm_filter.Initialize()
+            A = self._ReferenceMatrix(entities, numpy.ones(len(entities)) if exact_gradient else areas)
+            self.assertVectorAlmostEqual(vm_filter.ForwardFilterField(p).data.ravel(), A @ p.data.ravel(), 12)
             integrated = vm_filter.BackwardFilterIntegratedField(y).data.ravel()
-            if consistent_gradients:
-                self.assertVectorAlmostEqual(integrated, vm_filter.BackwardFilterField(y).data.ravel(), 14)
+            if exact_gradient:
                 self.assertVectorAlmostEqual(integrated, A.T @ y.data.ravel(), 12)
+                # exact gradient: <A p, y> == <p, dJ/dp> for J = <phi, y>
+                self.assertAlmostEqual(numpy.dot(vm_filter.ForwardFilterField(p).data.ravel(), y.data.ravel()), numpy.dot(p.data.ravel(), integrated), 12)
             else:
                 self.assertVectorAlmostEqual(integrated, A.T @ (y.data.ravel() / areas), 12)
-            results[consistent_gradients] = integrated
+            results[exact_gradient] = integrated
         self.assertGreater(numpy.max(numpy.abs(results[True] - results[False])), 1e-2)
+
+    def test_FilterFactoryNodeCloudMeshRemoved(self):
+        # the removed "node_cloud_mesh" setting raises for both values, with a hint to "exact_gradient"
+        for node_cloud_mesh, hint in [(True, '"exact_gradient": true'), (False, "Remove it")]:
+            with self.subTest(node_cloud_mesh=node_cloud_mesh):
+                settings = Kratos.Parameters(f"""{{
+                    "filter_type"    : "explicit_filter",
+                    "node_cloud_mesh": {str(node_cloud_mesh).lower()}
+                }}""")
+                with self.assertRaisesRegex(RuntimeError, "\"node_cloud_mesh\" was removed and replaced by \"exact_gradient\"") as context:
+                    FilterFactory(self.model, "surface", Kratos.DENSITY, Kratos.Globals.DataLocation.Element, settings)
+                self.assertIn(hint, str(context.exception))
+                self.assertIn('"filter_type": "explicit_filter"', str(context.exception))
 
 class TestExplicitFilterReference(kratos_unittest.TestCase):
     @classmethod
@@ -435,18 +452,18 @@ class TestExplicitFilterReference(kratos_unittest.TestCase):
     def test_FilterSigmoidal(self):
         self.__RunTestCase("sigmoidal", "cosine", "explicit_filter_reference_sigmoidal.vtu")
 
-    def test_FilterSigmoidalNodeCloudMesh(self):
+    def test_FilterSigmoidalExactGradient(self):
         self.__RunTestCase("sigmoidal", "cosine", "explicit_filter_reference_sigmoidal_cloud_mesh.vtu", True)
 
     def test_FilterSigmoidalMatrixBased(self):
         self.__RunTestCase("sigmoidal", "cosine", "explicit_filter_reference_sigmoidal.vtu", store_filter_matrix=True)
 
-    def __RunTestCase(self, filter_function_type: str, damping_function_type: str, ref_file: str, node_cloud_mesh=False, store_filter_matrix = False) -> None:
+    def __RunTestCase(self, filter_function_type: str, damping_function_type: str, ref_file: str, exact_gradient=False, store_filter_matrix = False) -> None:
         settings = Kratos.Parameters("""{
             "filter_type"               : "explicit_filter",
             "filter_function_type"      : "linear",
             "max_items_in_bucket"       : 10,
-            "node_cloud_mesh"           : false,
+            "exact_gradient"            : false,
             "store_filter_matrix"       : false,
             "echo_level"                : 0,
             "filter_radius_settings":{
@@ -466,7 +483,7 @@ class TestExplicitFilterReference(kratos_unittest.TestCase):
         }""")
         settings["filter_function_type"].SetString(filter_function_type)
         settings["filtering_boundary_conditions"]["damping_function_type"].SetString(damping_function_type)
-        settings["node_cloud_mesh"].SetBool(node_cloud_mesh)
+        settings["exact_gradient"].SetBool(exact_gradient)
         settings["store_filter_matrix"].SetBool(store_filter_matrix)
         vm_filter = FilterFactory(self.model, "test", KratosOA.SHAPE, Kratos.Globals.DataLocation.NodeHistorical, settings)
         vm_filter.SetComponentDataView(ComponentDataView("test", self.optimization_problem))

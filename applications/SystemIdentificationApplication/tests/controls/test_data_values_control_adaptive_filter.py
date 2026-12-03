@@ -9,10 +9,10 @@ class TestDataValuesControlAdaptiveFilter(kratos_unittest.TestCase):
 
     J(p) = 1/2 sum_i a_i (p_i - t_i)^2 with p = control.GetPhysicalField() after control.Update(psi);
     control.MapGradient({VAR: a * (p - t)}) must be the central difference of J(psi +- delta e_i). The filter uses the
-    adaptive radius (C = 3, 2 smoothing iterations) on a graded triangle strip and "consistent_gradients": true.
-    Step sweep, max rel. error over all entries (conditions and elements agree to 2 digits):
-        identity_projection: delta = 1e-2: 3.9e-11, 1e-3: 5.4e-11, 1e-4: 2.2e-09, 1e-5: 1.2e-08, 1e-6: 6.6e-07
-        clamping_projection: delta = 1e-2: 4.5e-05, 1e-3: 4.5e-07, 1e-4: 4.5e-09, 1e-5: 1.7e-10, 1e-6: 2.2e-09
+    adaptive radius (C = 3, 2 smoothing iterations) on a graded triangle strip and "exact_gradient": true.
+    Step sweep, max rel. error over all entries (conditions and elements agree):
+        identity_projection: delta = 1e-2: 1.2e-11, 1e-3: 1.3e-10, 1e-4: 5.5e-10, 1e-5: 1.6e-08, 1e-6: 1.2e-07
+        clamping_projection: delta = 1e-2: 9.7e-05, 1e-3: 9.7e-07, 1e-4: 9.8e-09, 1e-5: 3.0e-10, 1e-6: 5.4e-09
     J is quadratic in psi with the identity projection (round-off only), hence delta = 1e-3 there and 1e-4 otherwise.
     """
     xs = [0.0, 0.1, 0.2, 0.3, 0.5, 0.8, 1.2, 1.7, 2.3, 3.0]
@@ -42,7 +42,7 @@ class TestDataValuesControlAdaptiveFilter(kratos_unittest.TestCase):
             "filter_settings"        : {
                 "filter_type"         : "explicit_filter",
                 "filter_function_type": "linear",
-                "consistent_gradients": true,
+                "exact_gradient"      : true,
                 "filter_radius_settings": {
                     "filter_radius_type"  : "adaptive",
                     "radius_multiplier"   : 3.0,

@@ -177,7 +177,8 @@ class TestVMShapeControlAdaptiveRadius(kratos_unittest.TestCase):
         initial_radius = compute_radius()
         self.assertVectorAlmostEqual(data.GetValue("filter_radius").data, initial_radius, 12)
 
-        # a non-uniform field moves the mesh and changes the edge lengths
+        # accepted move x_k: a non-uniform field moves the mesh in the first Update() of a new step
+        optimization_problem.AdvanceStep()
         new_field = control.GetEmptyField()
         new_field.data[:] = numpy.linspace(0.0, 0.2, new_field.data.size).reshape(new_field.data.shape)
         self.assertTrue(control.Update(new_field))
@@ -185,6 +186,16 @@ class TestVMShapeControlAdaptiveRadius(kratos_unittest.TestCase):
         moved_radius = compute_radius()
         self.assertGreater(numpy.max(numpy.abs(moved_radius - initial_radius)), 1e-6)
         self.assertVectorAlmostEqual(data.GetValue("filter_radius").data, moved_radius, 12)
+
+        # trial step x_t and its undo to x_k in the same step keep the start-of-iteration radius
+        trial_field = control.GetEmptyField()
+        trial_field.data[:] = new_field.data + numpy.linspace(0.3, 0.0, new_field.data.size).reshape(new_field.data.shape)
+        self.assertTrue(control.Update(trial_field))
+        self.assertGreater(numpy.max(numpy.abs(compute_radius() - moved_radius)), 1e-6)
+        self.assertVectorAlmostEqual(data.GetValue("filter_radius").data, moved_radius, 14)
+        self.assertTrue(control.Update(new_field))
+        self.assertVectorAlmostEqual(data.GetValue("filter_radius").data, moved_radius, 14)
+        self.assertVectorAlmostEqual(control.filter.GetFilterRadius().data, moved_radius, 14)
         control.Finalize()
 
 @kratos_unittest.skipIfApplicationsNotAvailable("StructuralMechanicsApplication", "MeshMovingApplication")

@@ -94,9 +94,9 @@ def _Adaptive(C: float, iterations: int, measure: str = "nodal_max_edge", minimu
         "smoothing_iterations": {iterations}
     }}"""
 
-def _CreateFilter(model: Kratos.Model, model_part_name: str, data_location, settings: Kratos.Parameters, variable = Kratos.DENSITY, initialize: bool = True):
+def _CreateFilter(model: Kratos.Model, model_part_name: str, data_location, settings: Kratos.Parameters, variable = Kratos.DENSITY, initialize: bool = True, optimization_problem: 'OptimizationProblem | None' = None):
     vm_filter = FilterFactory(model, model_part_name, variable, data_location, settings)
-    vm_filter.SetComponentDataView(ComponentDataView("test", OptimizationProblem(0)))
+    vm_filter.SetComponentDataView(ComponentDataView("test", optimization_problem if optimization_problem is not None else OptimizationProblem(0)))
     if initialize:
         vm_filter.Initialize()
     return vm_filter
@@ -217,10 +217,10 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
         settings = _Settings(_Adaptive(1.0, 0), f""",
             "store_filter_matrix"          : {str(store_filter_matrix).lower()},
             "filtering_boundary_conditions": {{"damping_type": "nearest_entity", "damping_function_type": "cosine", "damped_model_part_settings": {damped_settings}}}""")
-        consistent_settings = settings.Clone()
-        consistent_settings.AddBool("consistent_gradients", True)
+        exact_settings = settings.Clone()
+        exact_settings.AddBool("exact_gradient", True)
         vm_filter = _CreateFilter(self.model, "strip", data_location, settings, variable)
-        consistent_filter = _CreateFilter(self.model, "strip", data_location, consistent_settings, variable)
+        exact_filter = _CreateFilter(self.model, "strip", data_location, exact_settings, variable)
 
         r = vm_filter.GetFilterRadius().data
         self.assertGreater(numpy.ptp(r), 0.2)
@@ -229,6 +229,11 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
         W = numpy.maximum(0.0, (r[:, None] - d) / r[:, None]) * areas[None, :]
         A = W / W.sum(axis=1)[:, None]
         self.assertFalse(numpy.allclose(A, A.T))
+        # "exact_gradient": unit entity weights (no smoothing here, so the radius is the same)
+        self.assertVectorAlmostEqual(exact_filter.GetFilterRadius().data, r, 14)
+        W_exact = numpy.maximum(0.0, (r[:, None] - d) / r[:, None])
+        A_exact = W_exact / W_exact.sum(axis=1)[:, None]
+        self.assertGreater(numpy.max(numpy.abs(A_exact - A)), 1e-2)
         if damped:
             distance_to_damped = numpy.linalg.norm(centers - centers[0], axis=1)
             D = 1.0 - (1.0 - 0.5 * (1.0 - numpy.cos(math.pi / r * numpy.minimum(distance_to_damped, r))))
@@ -244,11 +249,13 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
         forward = vm_filter.ForwardFilterField(_Field(entities, p)).data.reshape(n, stride)
         backward = vm_filter.BackwardFilterField(_Field(entities, y)).data.reshape(n, stride)
         backward_integrated = vm_filter.BackwardFilterIntegratedField(_Field(entities, y)).data.reshape(n, stride)
-        backward_consistent = consistent_filter.BackwardFilterIntegratedField(_Field(entities, y)).data.reshape(n, stride)
+        forward_exact = exact_filter.ForwardFilterField(_Field(entities, p)).data.reshape(n, stride)
+        backward_exact = exact_filter.BackwardFilterIntegratedField(_Field(entities, y)).data.reshape(n, stride)
         self.assertVectorAlmostEqual(forward.ravel(), (D[:, None] * (A @ P)).ravel(), 12)
         self.assertVectorAlmostEqual(backward.ravel(), (A.T @ (D[:, None] * Y)).ravel(), 12)
         self.assertVectorAlmostEqual(backward_integrated.ravel(), (A.T @ (D[:, None] * Y / areas[:, None])).ravel(), 12)
-        self.assertVectorAlmostEqual(backward_consistent.ravel(), (A.T @ (D[:, None] * Y)).ravel(), 12)
+        self.assertVectorAlmostEqual(forward_exact.ravel(), (D[:, None] * (A_exact @ P)).ravel(), 12)
+        self.assertVectorAlmostEqual(backward_exact.ravel(), (A_exact.T @ (D[:, None] * Y)).ravel(), 12)
         if not store_filter_matrix:
             matrix = Kratos.Matrix()
             vm_filter.filter_utils.CalculateMatrix(matrix)
@@ -271,20 +278,22 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
                 damped_settings = '{"strip.fixed": [true]}' if damped else "{}"
                 extra = f', "filtering_boundary_conditions": {{"damping_type": "nearest_entity", "damping_function_type": "cosine", "damped_model_part_settings": {damped_settings}}}'
                 vm_filter = _CreateFilter(self.model, "strip", data_location, _Settings(_Adaptive(1.0, 0), extra))
-                consistent_settings = _Settings(_Adaptive(1.0, 0), extra + ', "consistent_gradients": true')
-                consistent_filter = _CreateFilter(self.model, "strip", data_location, consistent_settings)
-
-                ones = vm_filter.ForwardFilterField(_Field(entities, numpy.ones(n))).data
-                if damped:
-                    self.assertLess(ones[0], 1e-12)
-                    self.assertTrue(numpy.all(ones <= 1.0 + 1e-14))
-                else:
-                    self.assertVectorAlmostEqual(ones, numpy.ones(n), 14)
+                exact_filter = _CreateFilter(self.model, "strip", data_location, _Settings(_Adaptive(1.0, 0), extra + ', "exact_gradient": true'))
 
                 psi, g = rng.standard_normal(n), rng.standard_normal(n)
-                lhs = numpy.dot(vm_filter.ForwardFilterField(_Field(entities, psi)).data, g)
-                for rhs in [numpy.dot(psi, vm_filter.BackwardFilterField(_Field(entities, g)).data),
-                            numpy.dot(psi, consistent_filter.BackwardFilterIntegratedField(_Field(entities, g)).data)]:
+                # <F psi, g> == <psi, B g>: B = BackwardFilterField for both, BackwardFilterIntegratedField with "exact_gradient"
+                for current_filter, backward in [(vm_filter, vm_filter.BackwardFilterField),
+                                                 (exact_filter, exact_filter.BackwardFilterField),
+                                                 (exact_filter, exact_filter.BackwardFilterIntegratedField)]:
+                    ones = current_filter.ForwardFilterField(_Field(entities, numpy.ones(n))).data
+                    if damped:
+                        self.assertLess(ones[0], 1e-12)
+                        self.assertTrue(numpy.all(ones <= 1.0 + 1e-14))
+                    else:
+                        self.assertVectorAlmostEqual(ones, numpy.ones(n), 14)
+
+                    lhs = numpy.dot(current_filter.ForwardFilterField(_Field(entities, psi)).data, g)
+                    rhs = numpy.dot(psi, backward(_Field(entities, g)).data)
                     self.assertTrue(kratos_unittest.isclose(lhs, rhs, rel_tol=1e-12, abs_tol=1e-14))
 
     def test_UniformGridReducesToConstant(self):
@@ -306,15 +315,15 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
                 self.assertVectorAlmostEqual(vm_filter.BackwardFilterField(_Field(entities, p)).data, constant_backward, 14)
 
     def test_FilterFiniteDifference(self):
-        """J(psi) = 1/2 sum_i a_i ((A psi)_i - t_i)^2, dJ/dpsi = A^T (a * (A psi - t)) with "consistent_gradients".
+        """J(psi) = 1/2 sum_i a_i ((A psi)_i - t_i)^2, dJ/dpsi = A^T (a * (A psi - t)) with "exact_gradient".
 
         J is quadratic, so the central difference has no truncation error. Step sweep (max rel. error over all
-        entries): delta = 1e-2: 1.1e-12, 1e-3: 5.7e-12, 1e-4: 2.8e-11, 1e-5: 3.5e-10, 1e-6: 4.5e-09 (round-off only).
+        entries): delta = 1e-2: 7.5e-13, 1e-3: 5.2e-12, 1e-4: 4.6e-11, 1e-5: 7.2e-10, 1e-6: 1.0e-08 (round-off only).
         """
         entities = self.graded.Conditions
         n = len(entities)
         # graded strip: on the uniform-height strip one smoothing pass with C = 1.5 makes the radius constant
-        vm_filter = _CreateFilter(self.model, "graded", _CONDITIONS, _Settings(_Adaptive(1.5, 1), ', "consistent_gradients": true'))
+        vm_filter = _CreateFilter(self.model, "graded", _CONDITIONS, _Settings(_Adaptive(1.5, 1), ', "exact_gradient": true'))
         self.assertGreater(numpy.ptp(vm_filter.GetFilterRadius().data), 0.1)
         a = 1.0 + 0.5 * numpy.cos(numpy.arange(n))
         t = numpy.sin(numpy.arange(n) * 2.1)
@@ -332,22 +341,42 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
             fd = (J(psi + e) - J(psi - e)) / (2.0 * delta)
             self.assertTrue(kratos_unittest.isclose(gradient[i], fd, rel_tol=1e-8, abs_tol=1e-12), msg=f"entry {i}: adjoint {gradient[i]}, fd {fd}")
 
-    def test_RadiusRecomputedOnUpdate(self):
+    def test_RadiusRecomputedOncePerStep(self):
         model = Kratos.Model()
         model_part = _CreateStrip(model, "strip", [0.0, 0.3, 1.0, 1.2, 2.0], 1.0)
-        vm_filter = _CreateFilter(model, "strip", _CONDITIONS, _Settings(_Adaptive(3.0, 2)))
-        constant_filter = _CreateFilter(model, "strip", _CONDITIONS, _Settings('{"filter_radius_type": "constant", "filter_radius": 1.0}'))
+        optimization_problem = OptimizationProblem(0)
+        vm_filter = _CreateFilter(model, "strip", _CONDITIONS, _Settings(_Adaptive(3.0, 2)), optimization_problem=optimization_problem)
+        constant_filter = _CreateFilter(model, "strip", _CONDITIONS, _Settings('{"filter_radius_type": "constant", "filter_radius": 1.0}'), optimization_problem=optimization_problem)
         radius = vm_filter.GetFilterRadius().data.copy()
+        matrix = Kratos.Matrix()
+        vm_filter.filter_utils.CalculateMatrix(matrix)
+        matrix = numpy.array(matrix)
 
-        node = model_part.GetNode(3)
-        node.X += 0.05
+        def FreshRadius():
+            return AdaptiveFilterRadius(model_part, _CONDITIONS, Kratos.Parameters(_Adaptive(3.0, 2))).ComputeRadius().data
+
+        # (a) same step: the radius is kept, the filter (KD tree, weights) follows the moved mesh
+        model_part.GetNode(3).X += 0.05
         vm_filter.Update()
+        self.assertGreater(numpy.max(numpy.abs(FreshRadius() - radius)), 1e-3)
+        self.assertTrue(numpy.array_equal(vm_filter.GetFilterRadius().data, radius))
+        self.assertTrue(numpy.array_equal(vm_filter.filter_utils.GetRadius().data, radius))
+        moved_matrix = Kratos.Matrix()
+        vm_filter.filter_utils.CalculateMatrix(moved_matrix)
+        self.assertGreater(numpy.max(numpy.abs(numpy.array(moved_matrix) - matrix)), 1e-3)
 
-        # a filter created on the moved mesh gets different radii, and the updated filter must match it
-        fresh_radius = _CreateFilter(model, "strip", _CONDITIONS, _Settings(_Adaptive(3.0, 2))).GetFilterRadius().data
-        self.assertGreater(numpy.max(numpy.abs(fresh_radius - radius)), 1e-3)
-        self.assertVectorAlmostEqual(vm_filter.GetFilterRadius().data, fresh_radius, 14)
-        self.assertVectorAlmostEqual(vm_filter.filter_utils.GetRadius().data, fresh_radius, 14)
+        # (b) first Update() of a new step: the radius of the current mesh
+        optimization_problem.AdvanceStep()
+        vm_filter.Update()
+        step_radius = FreshRadius().copy()
+        self.assertVectorAlmostEqual(vm_filter.GetFilterRadius().data, step_radius, 14)
+        self.assertVectorAlmostEqual(vm_filter.filter_utils.GetRadius().data, step_radius, 14)
+        self.assertVectorAlmostEqual(vm_filter.GetComponentDataView().GetUnBufferedData().GetValue("filter_radius").data, step_radius, 14)
+
+        # later Update() calls of that step keep it
+        model_part.GetNode(3).X -= 0.05
+        vm_filter.Update()
+        self.assertTrue(numpy.array_equal(vm_filter.GetFilterRadius().data, step_radius))
 
         constant_filter.Update()
         self.assertVectorAlmostEqual(constant_filter.ForwardFilterField(_Field(model_part.Conditions, numpy.ones(len(model_part.Conditions)))).data, numpy.ones(len(model_part.Conditions)), 14)
@@ -355,11 +384,14 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
     def test_RadiusFrozenWithoutRecompute(self):
         model = Kratos.Model()
         model_part = _CreateStrip(model, "strip", [0.0, 0.3, 1.0, 1.2, 2.0], 1.0)
+        optimization_problem = OptimizationProblem(0)
         settings = _Adaptive(3.0, 2).replace('"adaptive"', '"adaptive", "recompute_on_update": false', 1)
-        vm_filter = _CreateFilter(model, "strip", _CONDITIONS, _Settings(settings))
+        vm_filter = _CreateFilter(model, "strip", _CONDITIONS, _Settings(settings), optimization_problem=optimization_problem)
         radius = vm_filter.GetFilterRadius().data.copy()
 
+        # not even a new step recomputes it
         model_part.GetNode(3).X += 0.05
+        optimization_problem.AdvanceStep()
         vm_filter.Update()
         self.assertTrue(numpy.array_equal(vm_filter.GetFilterRadius().data, radius))
         self.assertTrue(numpy.array_equal(vm_filter.filter_utils.GetRadius().data, radius))
@@ -415,18 +447,18 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
                  (_CONDITIONS, "entity_max_edge", [2.0, s2, 3.0]),
                  (_NODES, "nodal_max_edge", [2.0, 2.0, 2.0, 3.0, s2, 3.0])]
         for data_location, measure, sizes in cases:
-            for node_cloud_mesh in [False, True]:
-                with self.subTest(data_location=data_location.name, measure=measure, node_cloud_mesh=node_cloud_mesh):
-                    settings = _Settings(_Adaptive(3.0, 0, measure), f', "node_cloud_mesh": {str(node_cloud_mesh).lower()}')
+            for exact_gradient in [False, True]:
+                with self.subTest(data_location=data_location.name, measure=measure, exact_gradient=exact_gradient):
+                    settings = _Settings(_Adaptive(3.0, 0, measure), f', "exact_gradient": {str(exact_gradient).lower()}')
                     radius = _CreateFilter(model, "mixed", data_location, settings).GetFilterRadius()
                     self.assertEqual([entity.Id for entity in radius.GetContainer()], list(range(1, len(sizes) + 1)))
                     self.assertVectorAlmostEqual(radius.data, 3.0 * numpy.array(sizes), 14)
 
-        # node_cloud_mesh with smoothing: unit weights in the smoothing and in the filter
+        # exact_gradient with smoothing: unit weights in the smoothing and in the filter
         entities = model_part.Conditions
         raw = 3.0 * numpy.array([2.0, s2, 3.0])
         centers = _Centers(entities)
-        settings = _Settings(_Adaptive(3.0, 1, "entity_max_edge"), ', "node_cloud_mesh": true')
+        settings = _Settings(_Adaptive(3.0, 1, "entity_max_edge"), ', "exact_gradient": true')
         vm_filter = _CreateFilter(model, "mixed", _CONDITIONS, settings)
         r = vm_filter.GetFilterRadius().data
         self.assertVectorAlmostEqual(r, _SmoothDense(centers, numpy.ones(3), raw, 3.0, 1), 12)
