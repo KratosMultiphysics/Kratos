@@ -581,12 +581,12 @@ void ModelPartIO::WriteConstraints(MasterSlaveConstraintContainerType const& rCo
         check_same_type_vector.push_back(number_of_master_dofs);
         check_same_type_vector.push_back(number_of_slave_dofs);
 
-        for (IndexType i = 0; i < number_of_master_dofs; ++i) {
-            const auto& p_dof = master_dofs[i];
-            check_same_type_vector.push_back(p_dof->GetVariable().Key());
-        }
         for (IndexType i = 0; i < number_of_slave_dofs; ++i) {
             const auto& p_dof = slave_dofs[i];
+            check_same_type_vector.push_back(p_dof->GetVariable().Key());
+        }
+        for (IndexType i = 0; i < number_of_master_dofs; ++i) {
+            const auto& p_dof = master_dofs[i];
             check_same_type_vector.push_back(p_dof->GetVariable().Key());
         }
         for (IndexType i = 0; i < check_same_type_vector.size(); ++i) {
@@ -2495,7 +2495,7 @@ void ModelPartIO::ReadConstraintsBlock(
         // The more general case is when the connectivity is 1xN
         master_variables.resize(number_of_master_dofs);
         for (SizeType i = 0; i < number_of_master_dofs; i++) {
-            master_variables[i] = &KratosComponents<Variable<double>>::Get(words[i]);
+            master_variables[i] = &KratosComponents<Variable<double>>::Get(words[i + 1]);
         }
     }
 

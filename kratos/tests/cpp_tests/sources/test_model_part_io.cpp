@@ -367,5 +367,85 @@ KRATOS_TEST_CASE_IN_SUITE(ModelPartIOVariableNotInSolutionStepData, KratosCoreFa
     KRATOS_EXPECT_EQ(model_part_3.NodesBegin()->Has(TEMPERATURE), false);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(ModelPartIOReadConstraintsMasterVariables, KratosCoreFastSuite) {
+    Kratos::shared_ptr<std::iostream> p_input(new std::stringstream(
+        R"input(
+                Begin Nodes
+                    1    0.0    0.0    0.0
+                    2    1.0    0.0    0.0
+                    3    2.0    0.0    0.0
+                    4    3.0    0.0    0.0
+                End Nodes
+
+                Begin Constraints LinearMasterSlaveConstraint ROTATION_X DISPLACEMENT_X DISPLACEMENT_Y DISPLACEMENT_Z
+                    1 0.0 [0.5, 0.25, 0.25] 1 2 3 4
+                End Constraints
+            )input"));
+
+    Model current_model;
+    ModelPart& r_model_part = current_model.CreateModelPart("Main");
+    r_model_part.AddNodalSolutionStepVariable(DISPLACEMENT);
+    r_model_part.AddNodalSolutionStepVariable(ROTATION);
+
+    ModelPartIO(p_input).ReadModelPart(r_model_part);
+
+    KRATOS_EXPECT_EQ(r_model_part.NumberOfMasterSlaveConstraints(), 1);
+    const auto& r_constraint = r_model_part.GetMasterSlaveConstraint(1);
+
+    const auto& r_slave_dofs = r_constraint.GetSlaveDofsVector();
+    KRATOS_EXPECT_EQ(r_slave_dofs.size(), 1);
+    KRATOS_EXPECT_EQ(r_slave_dofs[0]->Id(), 1);
+    KRATOS_EXPECT_EQ(r_slave_dofs[0]->GetVariable().Name(), "ROTATION_X");
+
+    const auto& r_master_dofs = r_constraint.GetMasterDofsVector();
+    KRATOS_EXPECT_EQ(r_master_dofs.size(), 3);
+    KRATOS_EXPECT_EQ(r_master_dofs[0]->Id(), 2);
+    KRATOS_EXPECT_EQ(r_master_dofs[0]->GetVariable().Name(), "DISPLACEMENT_X");
+    KRATOS_EXPECT_EQ(r_master_dofs[1]->Id(), 3);
+    KRATOS_EXPECT_EQ(r_master_dofs[1]->GetVariable().Name(), "DISPLACEMENT_Y");
+    KRATOS_EXPECT_EQ(r_master_dofs[2]->Id(), 4);
+    KRATOS_EXPECT_EQ(r_master_dofs[2]->GetVariable().Name(), "DISPLACEMENT_Z");
+}
+
+KRATOS_TEST_CASE_IN_SUITE(ModelPartIOWriteConstraintsDifferentVariables, KratosCoreFastSuite) {
+    Model current_model;
+    ModelPart& r_model_part = current_model.CreateModelPart("Main");
+    r_model_part.AddNodalSolutionStepVariable(DISPLACEMENT);
+
+    auto p_node_1 = r_model_part.CreateNewNode(1, 0.0, 0.0, 0.0);
+    auto p_node_2 = r_model_part.CreateNewNode(2, 1.0, 0.0, 0.0);
+    for (auto& r_node : r_model_part.Nodes()) {
+        r_node.AddDof(DISPLACEMENT_X);
+        r_node.AddDof(DISPLACEMENT_Y);
+    }
+
+    // The third constraint has the variables of the previous ones swapped
+    r_model_part.CreateNewMasterSlaveConstraint("LinearMasterSlaveConstraint", 1, *p_node_1, DISPLACEMENT_Y, *p_node_2, DISPLACEMENT_X, 1.0, 0.0);
+    r_model_part.CreateNewMasterSlaveConstraint("LinearMasterSlaveConstraint", 2, *p_node_1, DISPLACEMENT_Y, *p_node_2, DISPLACEMENT_X, 1.0, 0.0);
+    r_model_part.CreateNewMasterSlaveConstraint("LinearMasterSlaveConstraint", 3, *p_node_1, DISPLACEMENT_X, *p_node_2, DISPLACEMENT_Y, 1.0, 0.0);
+
+    Kratos::shared_ptr<std::iostream> p_stream(new std::stringstream());
+    ModelPartIO(p_stream, IO::WRITE | IO::SKIP_TIMER).WriteModelPart(r_model_part);
+
+    ModelPart& r_read_model_part = current_model.CreateModelPart("Read");
+    r_read_model_part.AddNodalSolutionStepVariable(DISPLACEMENT);
+    ModelPartIO(p_stream, IO::READ | IO::SKIP_TIMER).ReadModelPart(r_read_model_part);
+
+    KRATOS_EXPECT_EQ(r_read_model_part.NumberOfMasterSlaveConstraints(), 3);
+    for (const auto& r_constraint : r_model_part.MasterSlaveConstraints()) {
+        const auto& r_read_constraint = r_read_model_part.GetMasterSlaveConstraint(r_constraint.Id());
+
+        const auto& r_slave_dof = *r_constraint.GetSlaveDofsVector()[0];
+        const auto& r_read_slave_dof = *r_read_constraint.GetSlaveDofsVector()[0];
+        KRATOS_EXPECT_EQ(r_read_slave_dof.Id(), r_slave_dof.Id());
+        KRATOS_EXPECT_EQ(r_read_slave_dof.GetVariable().Name(), r_slave_dof.GetVariable().Name());
+
+        const auto& r_master_dof = *r_constraint.GetMasterDofsVector()[0];
+        const auto& r_read_master_dof = *r_read_constraint.GetMasterDofsVector()[0];
+        KRATOS_EXPECT_EQ(r_read_master_dof.Id(), r_master_dof.Id());
+        KRATOS_EXPECT_EQ(r_read_master_dof.GetVariable().Name(), r_master_dof.GetVariable().Name());
+    }
+}
+
 }  // namespace Testing.
 }  // namespace Kratos.
