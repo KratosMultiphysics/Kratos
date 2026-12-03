@@ -57,11 +57,11 @@ void CalculateNodalDomainSizes(
 }
 
 /**
- * @brief Point-cloud weighting: every entity (node, condition or element) gets the unit domain size.
- * @details Used with "node_cloud_mesh". Needed for zero-measure entities (e.g. point conditions),
+ * @brief Unit entity weights (exact gradient): every entity (node, condition or element) gets unit domain size.
+ * @details Used with "exact_gradient". Needed for zero-measure entities (e.g. point conditions),
  *          whose geometric DomainSize is 0 and would give 0/0 = NaN filter weights.
  */
-struct NodeCloudsType
+struct ExactGradientType
 {
     template<class TEntityType>
     static inline double GetDomainSize(
@@ -181,12 +181,12 @@ ExplicitFilterUtils<TContainerType>::ExplicitFilterUtils(
     const std::string& rKernelFunctionType,
     const IndexType MaxLeafSize,
     const IndexType EchoLevel,
-    const bool NodeCloudMesh,
+    const bool ExactGradient,
     const bool StoreFilteringMatrix)
     : mrModelPart(rModelPart),
       mLeafMaxSize(MaxLeafSize),
       mEchoLevel(EchoLevel),
-      mNodeCloudMesh(NodeCloudMesh),
+      mExactGradient(ExactGradient),
       mStoreFilteringMatrix(StoreFilteringMatrix)
 {
     mpKernelFunction = Kratos::make_unique<FilterFunction>(rKernelFunctionType);
@@ -266,7 +266,7 @@ void ExplicitFilterUtils<TContainerType>::ExplicitFilterUtils::Update()
         nanoflann::KDTreeSingleIndexAdaptorParams(mLeafMaxSize, nanoflann::KDTreeSingleIndexAdaptorFlags::None, number_of_threads));
 
     if constexpr(std::is_same_v<TContainerType, ModelPart::NodesContainerType>) {
-        if (!mNodeCloudMesh) {
+        if (!mExactGradient) {
             const auto& r_nodes = mrModelPart.Nodes();
             const auto& r_conditions = mrModelPart.Conditions();
             const IndexType number_of_conditions = r_conditions.size();
@@ -286,8 +286,8 @@ void ExplicitFilterUtils<TContainerType>::ExplicitFilterUtils::Update()
     }
 
     if (mStoreFilteringMatrix) {
-        if (mNodeCloudMesh) {
-            ComputeForwardFilteringMatrix<ExplicitFilterUtilsHelperUtilities::NodeCloudsType>();
+        if (mExactGradient) {
+            ComputeForwardFilteringMatrix<ExplicitFilterUtilsHelperUtilities::ExactGradientType>();
         } else {
             ComputeForwardFilteringMatrix<ExplicitFilterUtilsHelperUtilities::MeshIndependentType>();
         }
@@ -557,14 +557,14 @@ template<class TContainerType>
 TensorAdaptor<double>::Pointer ExplicitFilterUtils<TContainerType>::ForwardFilterField(const TensorAdaptor<double>& rTensorAdaptor) const
 {
     if (mStoreFilteringMatrix) {
-        if (mNodeCloudMesh) {
-            return GenericForwardFilterField<ExplicitFilterUtilsHelperUtilities::NodeCloudsType, true>(rTensorAdaptor);
+        if (mExactGradient) {
+            return GenericForwardFilterField<ExplicitFilterUtilsHelperUtilities::ExactGradientType, true>(rTensorAdaptor);
         } else {
             return GenericForwardFilterField<ExplicitFilterUtilsHelperUtilities::MeshIndependentType, true>(rTensorAdaptor);
         }
     } else {
-        if (mNodeCloudMesh) {
-            return GenericForwardFilterField<ExplicitFilterUtilsHelperUtilities::NodeCloudsType>(rTensorAdaptor);
+        if (mExactGradient) {
+            return GenericForwardFilterField<ExplicitFilterUtilsHelperUtilities::ExactGradientType>(rTensorAdaptor);
         } else {
             return GenericForwardFilterField<ExplicitFilterUtilsHelperUtilities::MeshIndependentType>(rTensorAdaptor);
         }
@@ -575,14 +575,14 @@ template<class TContainerType>
 TensorAdaptor<double>::Pointer ExplicitFilterUtils<TContainerType>::BackwardFilterField(const TensorAdaptor<double>& rTensorAdaptor) const
 {
     if (mStoreFilteringMatrix) {
-        if (mNodeCloudMesh) {
-            return GenericBackwardFilterField<ExplicitFilterUtilsHelperUtilities::NodeCloudsType, true>(rTensorAdaptor);
+        if (mExactGradient) {
+            return GenericBackwardFilterField<ExplicitFilterUtilsHelperUtilities::ExactGradientType, true>(rTensorAdaptor);
         } else {
             return GenericBackwardFilterField<ExplicitFilterUtilsHelperUtilities::MeshIndependentType, true>(rTensorAdaptor);
         }
     } else {
-        if (mNodeCloudMesh) {
-            return GenericBackwardFilterField<ExplicitFilterUtilsHelperUtilities::NodeCloudsType>(rTensorAdaptor);
+        if (mExactGradient) {
+            return GenericBackwardFilterField<ExplicitFilterUtilsHelperUtilities::ExactGradientType>(rTensorAdaptor);
         } else {
             return GenericBackwardFilterField<ExplicitFilterUtilsHelperUtilities::MeshIndependentType>(rTensorAdaptor);
         }
@@ -593,14 +593,14 @@ template<class TContainerType>
 TensorAdaptor<double>::Pointer ExplicitFilterUtils<TContainerType>::BackwardFilterIntegratedField(const TensorAdaptor<double>& rTensorAdaptor) const
 {
     if (mStoreFilteringMatrix) {
-        if (mNodeCloudMesh) {
-            return GenericBackwardFilterField<ExplicitFilterUtilsHelperUtilities::NodeCloudsType, true>(rTensorAdaptor);
+        if (mExactGradient) {
+            return GenericBackwardFilterField<ExplicitFilterUtilsHelperUtilities::ExactGradientType, true>(rTensorAdaptor);
         } else {
             return GenericBackwardFilterField<ExplicitFilterUtilsHelperUtilities::MeshDependentType, true>(rTensorAdaptor);
         }
     } else {
-        if (mNodeCloudMesh) {
-            return GenericBackwardFilterField<ExplicitFilterUtilsHelperUtilities::NodeCloudsType>(rTensorAdaptor);
+        if (mExactGradient) {
+            return GenericBackwardFilterField<ExplicitFilterUtilsHelperUtilities::ExactGradientType>(rTensorAdaptor);
         } else {
             return GenericBackwardFilterField<ExplicitFilterUtilsHelperUtilities::MeshDependentType>(rTensorAdaptor);
         }
@@ -610,8 +610,8 @@ TensorAdaptor<double>::Pointer ExplicitFilterUtils<TContainerType>::BackwardFilt
 template<class TContainerType>
 void ExplicitFilterUtils<TContainerType>::GetIntegrationWeights(TensorAdaptor<double>& rTensorAdaptor) const
 {
-    if (mNodeCloudMesh) {
-        GenericGetIntegrationWeights<ExplicitFilterUtilsHelperUtilities::NodeCloudsType>(rTensorAdaptor);
+    if (mExactGradient) {
+        GenericGetIntegrationWeights<ExplicitFilterUtilsHelperUtilities::ExactGradientType>(rTensorAdaptor);
     } else {
         GenericGetIntegrationWeights<ExplicitFilterUtilsHelperUtilities::MeshIndependentType>(rTensorAdaptor);
     }
@@ -676,9 +676,9 @@ void ExplicitFilterUtils<TContainerType>::GenericCalculateMatrix(Matrix& rOutput
 template<class TContainerType>
 void ExplicitFilterUtils<TContainerType>::CalculateMatrix(Matrix& rOutput) const
 {
-    // same weighting as ForwardFilterField (unit weights for point clouds)
-    if (mNodeCloudMesh) {
-        GenericCalculateMatrix<ExplicitFilterUtilsHelperUtilities::NodeCloudsType>(rOutput);
+    // same weighting as ForwardFilterField (unit entity weights if exact gradient)
+    if (mExactGradient) {
+        GenericCalculateMatrix<ExplicitFilterUtilsHelperUtilities::ExactGradientType>(rOutput);
     } else {
         GenericCalculateMatrix<ExplicitFilterUtilsHelperUtilities::MeshIndependentType>(rOutput);
     }

@@ -182,10 +182,10 @@ class TestExplicitFilterConsistency(kratos_unittest.TestCase):
         self.assertVectorAlmostEqual(df_dp_1, df_dp_1_vm)
 
 class TestExplicitFilterPointCloud(kratos_unittest.TestCase):
-    """Unit entity weights (C++ NodeCloudMesh, python "exact_gradient": true) on condition and element containers.
+    """Unit entity weights (C++ ExactGradient, python "exact_gradient": true) on condition and element containers.
 
     Closed form (linear kernel f(r) = max(0, 1 - r / R), gather over entity centers c):
-        A_ij = f(|c_i - c_j|) w_j / sum_k f(|c_i - c_k|) w_k, with w = 1 (point cloud) or w = entity domain size,
+        A_ij = f(|c_i - c_j|) w_j / sum_k f(|c_i - c_k|) w_k, with w = 1 (unit entity weights) or w = entity domain size,
         forward x = D A p, backward g = A^T D y, D = diagonal damping coefficients.
     """
     radius = 1.5
@@ -230,8 +230,8 @@ class TestExplicitFilterPointCloud(kratos_unittest.TestCase):
         weights = numpy.maximum(0.0, 1.0 - distances / self.radius) * entity_weights[None, :]
         return weights / numpy.sum(weights, axis=1)[:, None]
 
-    def _CreateFilter(self, model_part: Kratos.ModelPart, entities, utils_type, damping_type, stride: int, node_cloud_mesh: bool, store_filter_matrix: bool, damped_model_part_name = ""):
-        vm_filter = utils_type(model_part, "linear", 10, 0, node_cloud_mesh, store_filter_matrix)
+    def _CreateFilter(self, model_part: Kratos.ModelPart, entities, utils_type, damping_type, stride: int, exact_gradient: bool, store_filter_matrix: bool, damped_model_part_name = ""):
+        vm_filter = utils_type(model_part, "linear", 10, 0, exact_gradient, store_filter_matrix)
         radius = Kratos.TensorAdaptors.DoubleTensorAdaptor(entities, Kratos.DoubleNDData([len(entities)], self.radius), copy=False)
         vm_filter.SetRadius(radius)
         damped_model_parts = f'"{damped_model_part_name}": [{", ".join(["true"] * stride)}]' if damped_model_part_name else ""
@@ -247,14 +247,14 @@ class TestExplicitFilterPointCloud(kratos_unittest.TestCase):
         data = numpy.sin(numpy.arange(len(entities) * int(numpy.prod(shape))) * 1.3 + offset).reshape([len(entities)] + shape)
         return Kratos.TensorAdaptors.DoubleTensorAdaptor(entities, Kratos.DoubleNDData(data), copy=False)
 
-    def _CheckClosedForm(self, model_part, entities, utils_type, damping_type, A: numpy.ndarray, node_cloud_mesh: bool, damped_model_part_name = "") -> None:
+    def _CheckClosedForm(self, model_part, entities, utils_type, damping_type, A: numpy.ndarray, exact_gradient: bool, damped_model_part_name = "") -> None:
         for shape in [[], [3]]:
             stride = 3 if shape else 1
             p = self._Field(entities, shape, 0.0)
             y = self._Field(entities, shape, 2.0)
             results = []
             for store_filter_matrix in [False, True]:
-                vm_filter, damping = self._CreateFilter(model_part, entities, utils_type, damping_type, stride, node_cloud_mesh, store_filter_matrix, damped_model_part_name)
+                vm_filter, damping = self._CreateFilter(model_part, entities, utils_type, damping_type, stride, exact_gradient, store_filter_matrix, damped_model_part_name)
                 forward = vm_filter.ForwardFilterField(p).data.reshape(len(entities), stride)
                 backward = vm_filter.BackwardFilterField(y).data.reshape(len(entities), stride)
                 for i_comp in range(stride):
@@ -269,7 +269,7 @@ class TestExplicitFilterPointCloud(kratos_unittest.TestCase):
 
                 integration_weights = Kratos.TensorAdaptors.DoubleTensorAdaptor(p)
                 vm_filter.GetIntegrationWeights(integration_weights)
-                if node_cloud_mesh:
+                if exact_gradient:
                     self.assertVectorAlmostEqual(integration_weights.data.ravel(), numpy.ones(p.data.size), 14)
                 integrated_y = Kratos.TensorAdaptors.DoubleTensorAdaptor(y)
                 integrated_y.data = y.data * integration_weights.data
