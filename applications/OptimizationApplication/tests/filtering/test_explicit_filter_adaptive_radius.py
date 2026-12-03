@@ -210,6 +210,30 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
             # high radii diffuse into the fine region ([AVM] p. 5)
             self.assertGreater(previous_minimum, numpy.min(raw) + 1e-3)
 
+    def test_SmoothingByHand(self):
+        """Algorithm 1 worked by hand, independent of _SmoothDense.
+
+        Line conditions [0, 1], [1, 3], [3, 7] on the x axis: lengths (= weights) 1, 2, 4, centers 0.5, 2, 5,
+        distances d12 = 1.5, d23 = 3, d13 = 4.5. "entity_max_edge", C = 4: raw r = 4, 8, 16,
+        support r / 3 = 4/3, 8/3, 16/3.
+        Neighbours (d < support): 1: {1}; 2: {1, 2}; 3: {1, 2, 3}.
+        Area weights: r = 4, (1*4 + 2*8) / 3 = 20/3, (1*4 + 2*8 + 4*16) / 7 = 12. Unit weights: 4, 6, 28/3.
+        Iteration 2 uses r~ = max(r, raw) = raw again, so it must give the same field (without the max it would not).
+        """
+        model = Kratos.Model()
+        model_part = model.CreateModelPart("lines")
+        properties = model_part.CreateNewProperties(1)
+        for node_id, x in enumerate([0.0, 1.0, 3.0, 7.0], start=1):
+            model_part.CreateNewNode(node_id, x, 0.0, 0.0)
+        for condition_id in range(1, 4):
+            model_part.CreateNewCondition("LineCondition3D2N", condition_id, [condition_id, condition_id + 1], properties)
+
+        for exact_gradient, expected in [(False, [4.0, 20.0 / 3.0, 12.0]), (True, [4.0, 6.0, 28.0 / 3.0])]:
+            for iterations in [1, 2]:
+                with self.subTest(exact_gradient=exact_gradient, iterations=iterations):
+                    settings = _Settings(_Adaptive(4.0, iterations, "entity_max_edge"), f', "exact_gradient": {str(exact_gradient).lower()}')
+                    self.assertVectorAlmostEqual(_CreateFilter(model, "lines", _CONDITIONS, settings).GetFilterRadius().data, expected, 12)
+
     def _CheckFilterClosedForm(self, data_location, damped: bool, store_filter_matrix: bool, variable) -> None:
         entities = _Container(self.strip, data_location)
         stride = 3 if variable == Kratos.VELOCITY else 1
