@@ -25,7 +25,6 @@
 #include <future>
 #include <thread>
 #include <mutex>
-#include <atomic>
 
 // External includes
 #ifdef KRATOS_SMP_OPENMP
@@ -106,14 +105,6 @@ public:
     ///@}
 
 private:
-    ///@name Static Member Variables
-    ///@{
-
-    static std::atomic<LockObject*> mspGlobalLock;
-
-    static std::atomic<int*> mspNumThreads;
-
-    ///@}
     ///@name Private Operations
     ///@{
 
