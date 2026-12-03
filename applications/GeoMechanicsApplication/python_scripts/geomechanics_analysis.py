@@ -72,6 +72,9 @@ class GeoMechanicsAnalysis(AnalysisStage):
             KratosMultiphysics.VariableUtils().UpdateCurrentToInitialConfiguration(self._GetSolver().GetComputingModelPart().Nodes)
 
     def Finalize(self):
+        KratosGeo.ApplyFinalStressesOfPreviousStageToInitialState.StoreFinalStresses(
+            self._GetSolver().GetComputingModelPart())
+
         super().Finalize()
 
         # Finalizing strategy

@@ -189,7 +189,8 @@ void AddCustomProcessesToPython(const pybind11::module& m)
 
     py::class_<ApplyFinalStressesOfPreviousStageToInitialState, ApplyFinalStressesOfPreviousStageToInitialState::Pointer, Process>(
         m, "ApplyFinalStressesOfPreviousStageToInitialState")
-        .def(py::init<Model&, const Parameters&>());
+        .def(py::init<Model&, const Parameters&>())
+        .def_static("StoreFinalStresses", &ApplyFinalStressesOfPreviousStageToInitialState::StoreFinalStresses);
 
     py::class_<ApplyInitialUniformStressField, ApplyInitialUniformStressField::Pointer, Process>(
         m, "ApplyInitialUniformStressField")
