@@ -112,10 +112,8 @@ KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_SetsIn
     const auto initial_stress_vector = UblasUtilities::CreateVector({1.0, 2.0, 3.0, 4.0});
 
     constexpr auto number_of_integration_points = 3;
-    const auto     dummy_process_info           = ProcessInfo{};
-    model_part.Elements()[1].SetValuesOnIntegrationPoints(
-        PK2_STRESS_VECTOR, std::vector<Vector>(number_of_integration_points, initial_stress_vector),
-        dummy_process_info);
+    model_part.Elements()[1].SetValue(
+        FINAL_STAGE_STRESSES, std::vector<Vector>(number_of_integration_points, initial_stress_vector));
 
     const auto parameters = Parameters{R"({"model_part_name" : "MainModelPart"})"};
     ApplyFinalStressesOfPreviousStageToInitialState apply_final_stresses_of_previous_stage_to_initial_state(
@@ -145,6 +143,7 @@ KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_Throws
 {
     Model model;
     auto& model_part = CreateModelPartWithAStubElement(model);
+    model_part.Elements()[1].SetValue(FINAL_STAGE_STRESSES, std::vector<Vector>(3, ScalarVector(4, 1.0)));
 
     const auto parameters = Parameters{R"({"model_part_name" : "MainModelPart"})"};
     ApplyFinalStressesOfPreviousStageToInitialState process(model, parameters);
@@ -162,7 +161,8 @@ KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_Throws
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     Model model;
-    CreateModelPartWithAStubElement(model);
+    auto& model_part = CreateModelPartWithAStubElement(model);
+    model_part.Elements()[1].SetValue(FINAL_STAGE_STRESSES, std::vector<Vector>{});
 
     const auto parameters = Parameters{R"({"model_part_name_list" : ["MainModelPart"]})"};
     ApplyFinalStressesOfPreviousStageToInitialState process(model, parameters);
@@ -175,11 +175,9 @@ KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_Throws
 KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_ThrowsInExecuteInitialize_WhenStressVectorsAndConstitutiveLawsAreNotTheSameSize,
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
-    Model      model;
-    auto&      model_part         = CreateModelPartWithAStubElement(model);
-    const auto dummy_process_info = ProcessInfo{};
-    model_part.Elements()[1].SetValuesOnIntegrationPoints(
-        PK2_STRESS_VECTOR, std::vector<Vector>(2, ScalarVector(4, 1.0)), dummy_process_info);
+    Model model;
+    auto& model_part = CreateModelPartWithAStubElement(model);
+    model_part.Elements()[1].SetValue(FINAL_STAGE_STRESSES, std::vector<Vector>(2, ScalarVector(4, 1.0)));
 
     const auto parameters = Parameters{R"({"model_part_name_list" : ["MainModelPart"]})"};
     ApplyFinalStressesOfPreviousStageToInitialState process(model, parameters);
@@ -187,6 +185,23 @@ KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_Throws
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(process.ExecuteInitialize(),
                                       "Number of retrieved stress vectors (2) does not match the "
                                       "number of constitutive laws (3) for element 1")
+}
+
+KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_ThrowsInExecuteInitialize_WhenNoFinalStressesAreStored,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    Model model;
+    auto& model_part = CreateModelPartWithAStubElement(model);
+    // PK2 stresses are available, but must not be used: only the stored snapshot counts
+    model_part.Elements()[1].SetValuesOnIntegrationPoints(
+        PK2_STRESS_VECTOR, std::vector<Vector>(3, ScalarVector(4, 1.0)), ProcessInfo{});
+
+    const auto parameters = Parameters{R"({"model_part_name_list" : ["MainModelPart"]})"};
+    ApplyFinalStressesOfPreviousStageToInitialState process(model, parameters);
+
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        process.ExecuteInitialize(),
+        "No final stresses of a previous stage are available for element 1")
 }
 
 KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_StoreFinalStressesStoresPK2Stresses,

@@ -37,19 +37,17 @@ void ApplyFinalStressesOfPreviousStageToInitialState::ExecuteInitialize()
 {
     for (const auto& r_model_part : mrModelParts) {
         for (auto& r_element : r_model_part.get().Elements()) {
-            std::vector<Vector> stresses_on_integration_points;
-            r_element.CalculateOnIntegrationPoints(PK2_STRESS_VECTOR, stresses_on_integration_points,
-                                                   r_model_part.get().GetProcessInfo());
-            if (stresses_on_integration_points.empty()) {
-                r_element.CalculateOnIntegrationPoints(GEO_EFFECTIVE_TRACTION_VECTOR, stresses_on_integration_points,
-                                                       r_model_part.get().GetProcessInfo());
-            }
+            KRATOS_ERROR_IF_NOT(r_element.Has(FINAL_STAGE_STRESSES))
+                << "No final stresses of a previous stage are available for element "
+                << r_element.GetId() << std::endl;
+            const auto& r_stresses_on_integration_points = r_element.GetValue(FINAL_STAGE_STRESSES);
+
             std::vector<ConstitutiveLaw::Pointer> constitutive_laws;
             r_element.CalculateOnIntegrationPoints(CONSTITUTIVE_LAW, constitutive_laws,
                                                    r_model_part.get().GetProcessInfo());
 
-            CheckRetrievedElementData(constitutive_laws, stresses_on_integration_points, r_element.GetId());
-            mStressesByElementId[r_element.GetId()] = stresses_on_integration_points;
+            CheckRetrievedElementData(constitutive_laws, r_stresses_on_integration_points, r_element.GetId());
+            mStressesByElementId[r_element.GetId()] = r_stresses_on_integration_points;
         }
     }
 }
