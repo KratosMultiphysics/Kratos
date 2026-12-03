@@ -19,6 +19,9 @@ ResidualBasedBlockBuilderAndSolverWithMassAndDamping = (
 FindNeighbourElementsOfConditionsProcess = (
     KratosGeo.FindNeighbourElementsOfConditionsProcess
 )
+CreateGeoMechanicsResidualCriterion = KratosGeo.CreateGeoMechanicsResidualCriterion
+GeoMechanicsResidualCriteria = KratosGeo.GeoMechanicsResidualCriteria
+GeoMechanicsResidualRepresentation = KratosGeo.GeoMechanicsResidualRepresentation
 
 # Schemes
 BackwardEulerQuasistaticPwScheme = KratosGeo.BackwardEulerQuasistaticPwScheme
