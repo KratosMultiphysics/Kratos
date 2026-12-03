@@ -27,7 +27,8 @@ Geo::PrincipalStresses ScaledPrincipalStresses(Geo::PrincipalStresses PrincipalS
     const auto abs_less     = [](double a, double b) { return std::abs(a) < std::abs(b); };
     const auto stress_scale = std::abs(*std::max_element(PrincipalStress.Values().begin(),
                                                          PrincipalStress.Values().end(), abs_less));
-    auto       scaled_principal_stresses = PrincipalStress;
+    if (stress_scale == 0.0) return PrincipalStress;
+    auto scaled_principal_stresses = PrincipalStress;
     for (auto& r_component : scaled_principal_stresses.Values()) {
         r_component /= stress_scale;
     }
