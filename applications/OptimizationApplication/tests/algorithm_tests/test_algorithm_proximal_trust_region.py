@@ -12,6 +12,7 @@ from KratosMultiphysics.OptimizationApplication.controls.material.material_prope
 try:
     import scipy
     from KratosMultiphysics.OptimizationApplication.algorithms.algorithm_proximal_trust_region import AlgorithmProximalTrustRegion
+    import KratosMultiphysics.OptimizationApplication.algorithms.proximal_trust_region_math as ptr
     scipy_available = True
 except ImportError:
     scipy_available = False
@@ -30,6 +31,13 @@ class AlgorithmDataRecorder(Kratos.OutputProcess):
     def PrintOutput(self) -> None:
         data = ComponentDataView("algorithm", self.optimization_problem).GetBufferedData()
         self.history.append({key: value for key, value in data.GetMap().items() if isinstance(value, (int, float))})
+
+
+if scipy_available:
+    class MetricCapture(ptr.ZeroModel):
+        """A "custom" model (B = 0) that keeps the metric the algorithm assembled in Initialize."""
+        def Initialize(self, metric, regularizer) -> None:
+            self.metric = metric
 
 
 @kratos_unittest.skipIf(not scipy_available, "scipy is not available")
@@ -217,16 +225,78 @@ class TestAlgorithmProximalTrustRegion(kratos_unittest.TestCase):
         self.assertVectorAlmostEqual(algorithm.GetCurrentControlField().data, numpy.full(32, 2.0), 7)
         self.assertEqual(self.recorder.history[-1]["regularizer_value"], 0.0)
 
+    def __PerturbMesh(self) -> None:
+        """Moves the interior nodes, so that element areas differ (lumped_mass is then not a multiple of euclidean)."""
+        for node in self.model_part.Nodes:
+            if 0.0 < node.X0 < 1.0 and 0.0 < node.Y0 < 1.0:
+                dx, dy = 0.08 * numpy.sin(3.0 * node.Id), 0.08 * numpy.cos(5.0 * node.Id)
+                node.X0 += dx
+                node.X += dx
+                node.Y0 += dy
+                node.Y += dy
+
+    def test_MetricAssembly(self):
+        self.__PerturbMesh()
+        # expected metrics from the mesh: areas |K| and the two-point Laplacian S = sum_F |F| / d_KL (e_K - e_L)(e_K - e_L)^T
+        elements = list(self.model_part.Elements)
+        points = [numpy.array([[node.X0, node.Y0] for node in element.GetNodes()]) for element in elements]
+        areas = numpy.array([0.5 * abs(numpy.cross(p[1] - p[0], p[2] - p[0])) for p in points])
+        centroids = numpy.array([p.mean(axis=0) for p in points])
+        edges: 'dict[tuple[int, int], list[int]]' = {}
+        for k, element in enumerate(elements):
+            ids = [node.Id for node in element.GetNodes()]
+            for a, b in [(0, 1), (1, 2), (2, 0)]:
+                edges.setdefault(tuple(sorted((ids[a], ids[b]))), []).append(k)
+        laplacian = numpy.zeros((len(elements), len(elements)))
+        for (i, j), owners in edges.items():
+            if len(owners) == 2:
+                k, l = owners
+                node_i, node_j = self.model_part.GetNode(i), self.model_part.GetNode(j)
+                face = numpy.hypot(node_i.X0 - node_j.X0, node_i.Y0 - node_j.Y0)
+                laplacian[numpy.ix_([k, l], [k, l])] += face / numpy.linalg.norm(centroids[k] - centroids[l]) * numpy.array([[1.0, -1.0], [-1.0, 1.0]])
+        self.assertGreater(numpy.ptp(areas), 0.2 * numpy.mean(areas))
+
+        c, length_scale = 2.0, 0.25
+        expected = {
+            "euclidean"  : numpy.eye(len(elements)) / c ** 2,
+            "lumped_mass": numpy.diag(areas) / c ** 2,
+            "h1"         : (numpy.diag(areas) + length_scale ** 2 * laplacian) / c ** 2
+        }
+        for metric_type, matrix in expected.items():
+            with self.subTest(metric=metric_type):
+                self.__CreateProblem()  # an algorithm needs a fresh optimization problem
+                self.__PerturbMesh()
+                self.__AddTrackingResponse([2.0])
+                algorithm = self.__CreateAlgorithm("tracking", """{
+                    "control_settings": [{
+                        "control_name"    : "control",
+                        "model_part_names": ["test"],
+                        "control_scale"   : """ + repr(c) + """,
+                        "metric"          : { "type": \"""" + metric_type + """\", "length_scale": """ + repr(length_scale) + """ }
+                    }],
+                    "model": { "type": "custom" }
+                }""")
+                capture = MetricCapture()
+                algorithm.SetModel(capture)
+                algorithm.Initialize()
+                assembled = capture.metric.GetMatrix().toarray()
+                self.assertLess(numpy.abs(assembled - matrix).max(), 1e-12 * numpy.abs(matrix).max())
+                algorithm.Finalize()
+
     def test_InvalidSettings(self):
-        self.__AddTrackingResponse([2.0])
-        with self.assertRaises(RuntimeError):
-            self.__CreateAlgorithm("tracking", """{"control_settings": [{"control_name": "unknown"}]}""")
-        with self.assertRaises(RuntimeError):
-            self.__CreateAlgorithm("tracking", """{"control_settings": [{"control_name": "control", "metric": {"type": "h1"}}]}""")
-        with self.assertRaises(RuntimeError):
-            self.__CreateAlgorithm("tracking", """{"sigma": 1.5}""")
-        with self.assertRaises(RuntimeError):
-            self.__CreateAlgorithm("tracking", """{"control_settings": [{"control_name": "control", "model_part_names": ["test"], "regularizer": {"type": "total_variation"}}]}""")
+        # each case needs a fresh optimization problem, otherwise a second algorithm fails on the existing "controls" data
+        cases = [
+            ('{"control_settings": [{"control_name": "unknown"}]}', "which is not used by the algorithm"),
+            ('{"control_settings": [{"control_name": "control", "metric": {"type": "h1"}}]}', '"model_part_names" are required'),
+            ('{"sigma": 1.5}', "0 < sigma < 1"),
+            ('{"control_settings": [{"control_name": "control", "model_part_names": ["test"], "regularizer": {"type": "total_variation"}}]}', "Unsupported regularizer type")
+        ]
+        for settings, message in cases:
+            with self.subTest(settings=settings):
+                self.setUp()
+                self.__AddTrackingResponse([2.0])
+                with self.assertRaisesRegex(RuntimeError, message):
+                    self.__CreateAlgorithm("tracking", settings)
 
     def __ControlSettings(self, graph: str) -> str:
         # the h1 metric needs the graph of the control
