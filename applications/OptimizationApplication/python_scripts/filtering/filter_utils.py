@@ -5,13 +5,18 @@ import numpy
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.OptimizationApplication as KratosOA
 
-def FilterRadiusFactory(model_part: Kratos.ModelPart, container_type: Kratos.Globals.DataLocation, filter_radius_settings: Kratos.Parameters, exact_gradient: bool = False, max_items_in_bucket: int = 10, echo_level: int = 0) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
+def FilterRadiusFactory(model_part: Kratos.ModelPart, container_type: Kratos.Globals.DataLocation, filter_parameters: Kratos.Parameters) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
     """Creates the scalar filter radius tensor adaptor (one value per entity) for the explicit filter.
 
-    "constant" gives the same radius to every entity. "adaptive" computes a radius field from the mesh
-    (see AdaptiveFilterRadius); exact_gradient (unit entity weights in its smoothing filter), max_items_in_bucket
-    and echo_level are only used by it.
+    filter_parameters is the ExplicitFilter settings block (after ValidateAndAssignDefaults); its
+    "filter_radius_settings" selects the type. "constant" gives the same radius to every entity. "adaptive"
+    computes a radius field from the mesh (see AdaptiveFilterRadius) and also reads "exact_gradient" (False),
+    "max_items_in_bucket" (10) and "echo_level" (0) from filter_parameters, using the defaults if absent.
     """
+    if not filter_parameters.Has("filter_radius_settings"):
+        raise RuntimeError(f"\"filter_radius_settings\" not specified in the following settings:\n{filter_parameters}")
+
+    filter_radius_settings = filter_parameters["filter_radius_settings"]
     if not filter_radius_settings.Has("filter_radius_type"):
         raise RuntimeError(f"\"filter_radius_type\" not specified in the following settings:\n{filter_radius_settings}")
 
@@ -32,6 +37,9 @@ def FilterRadiusFactory(model_part: Kratos.ModelPart, container_type: Kratos.Glo
         else:
             raise RuntimeError(f"Unsupported container_type.")
     elif filter_radius_type == "adaptive":
+        exact_gradient = filter_parameters["exact_gradient"].GetBool() if filter_parameters.Has("exact_gradient") else False
+        max_items_in_bucket = filter_parameters["max_items_in_bucket"].GetInt() if filter_parameters.Has("max_items_in_bucket") else 10
+        echo_level = filter_parameters["echo_level"].GetInt() if filter_parameters.Has("echo_level") else 0
         return AdaptiveFilterRadius(model_part, container_type, filter_radius_settings, exact_gradient, max_items_in_bucket, echo_level).ComputeRadius()
     else:
         raise RuntimeError(f"Unsupported filter_radius_type = \"{filter_radius_type}\". Followings are supported:\n\tconstant\n\tadaptive")

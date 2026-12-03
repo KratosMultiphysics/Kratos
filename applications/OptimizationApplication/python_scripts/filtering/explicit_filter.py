@@ -112,11 +112,10 @@ class ExplicitFilter(Filter):
         self.Update()
 
     def Update(self) -> None:
-        radius_settings = self.parameters["filter_radius_settings"]
         step = self.__GetOptimizationStep()
         if self.__filter_radius is None or self.__radius_recompute_mode == "always" or (self.__radius_recompute_mode == "per_step" and step != self.__filter_radius_step):
             self.__filter_radius_step = step
-            self.__filter_radius = FilterRadiusFactory(self.model_part, self.data_location, radius_settings, self.parameters["exact_gradient"].GetBool(), self.parameters["max_items_in_bucket"].GetInt(), self.parameters["echo_level"].GetInt())
+            self.__filter_radius = FilterRadiusFactory(self.model_part, self.data_location, self.parameters)
         filter_radius = self.__filter_radius
         self.filter_utils.SetRadius(filter_radius)
         self.GetComponentDataView().GetUnBufferedData().SetValue("filter_radius", filter_radius, overwrite=True)
