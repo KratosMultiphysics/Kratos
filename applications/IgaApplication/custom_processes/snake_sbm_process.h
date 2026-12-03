@@ -107,9 +107,6 @@ protected:
     */
     void CreateTheSnakeCoordinates(bool RemoveIslands = false);
 
-    // Helper to generate the outer-initial skin from the surrogate inner
-    void GenerateOuterInitialFromSurrogateInner();
-
     /**
      * @brief Create a The Snake Coordinates object
      *
