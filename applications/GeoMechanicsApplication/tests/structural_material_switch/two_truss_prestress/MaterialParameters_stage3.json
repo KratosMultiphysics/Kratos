@@ -9,7 +9,7 @@
                 },
                 "Variables": {
                     "YOUNG_MODULUS": 1.0,
-                    "CROSS_AREA": 1.0,
+                    "CROSS_AREA": 0.25,
                     "DENSITY": 1.0
                 }
             }

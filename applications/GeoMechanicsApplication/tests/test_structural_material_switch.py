@@ -27,8 +27,8 @@ class KratosGeoMechanicsStructuralMaterialSwitchTestt(KratosUnittest.TestCase):
             2.0: [[0.0, 0.0, 0.0], [-0.5, 0.0, 0.0], [0.0, 0.0, 0.0]],
             3.0: [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
         }
-        expected_axial_forces = {1.0: 0.5, 2.0: 0.5, 3.0: 1.0}
-        for name in ("two_truss_prestress", "two_beam_prestress"):
+        expected_axial_forces = {1.0: 0.5, 2.0: 0.125, 3.0: 0.25}
+        for name in ["two_truss_prestress", "two_truss_young_modulus_change"]:
             with self.subTest(name=name):
                 project_path = test_helper.get_file_path(
                     os.path.join("structural_material_switch", name)

@@ -903,7 +903,7 @@ void LinearTrussElement<TDimension, TNNodes>::CalculateOnIntegrationPoints(
             if (GetProperties().Has(TRUSS_PRESTRESS_PK2)) {
                 stress += GetProperties()[TRUSS_PRESTRESS_PK2];
             }
-            rOutput[integration_point] = ScalarVector(1, stress);
+            rOutput[integration_point] = ScalarVector(3, stress);
         }
     }
 }
