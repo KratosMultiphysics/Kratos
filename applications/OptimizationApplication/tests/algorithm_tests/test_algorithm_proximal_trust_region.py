@@ -288,7 +288,9 @@ class TestAlgorithmProximalTrustRegion(kratos_unittest.TestCase):
         cases = [
             ('{"control_settings": [{"control_name": "unknown"}]}', "which is not used by the algorithm"),
             ('{"control_settings": [{"control_name": "control", "metric": {"type": "h1"}}]}', '"model_part_names" are required'),
-            ('{"sigma": 1.5}', "0 < sigma < 1")
+            ('{"sigma": 1.5}', "0 < sigma < 1"),
+            ('{"control_settings": [{"control_name": "control", "model_part_names": ["test"], "regularizer": {"type": "bogus"}}]}', "Unsupported regularizer type"),
+            ('{"control_settings": [{"control_name": "control", "model_part_names": ["test"], "regularizer": {"type": "total_variation", "weight": -1.0}}]}', "regularizer weight .* must be non-negative")
         ]
         for settings, message in cases:
             with self.subTest(settings=settings):

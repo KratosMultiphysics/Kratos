@@ -324,6 +324,16 @@ class TestGraphDifferenceOperator(kratos_unittest.TestCase):
         with self.assertRaises(RuntimeError):
             ptr.GraphDifferenceOperator(numpy.array([0]), numpy.array([1]), numpy.array([1.0, 1.0]), 2)
 
+    def test_TotalVariationNegativeWeights(self):
+        G, omega = ptr.GraphDifferenceOperator(self.first, self.second, self.weights, 4, 3)
+        with self.assertRaisesRegex(RuntimeError, "must be non-negative"):
+            ptr.TotalVariationRegularizer(G, omega, -0.1)
+        beta = numpy.full(omega.size, 0.3)
+        beta[4] = -1e-3
+        with self.assertRaisesRegex(RuntimeError, "must be non-negative"):
+            ptr.TotalVariationRegularizer(G, omega, beta)
+        self.assertEqual(ptr.TotalVariationRegularizer(G, omega, 0.0).ValueAt(numpy.arange(12.0)), 0.0)
+
 
 if __name__ == "__main__":
     kratos_unittest.main()
