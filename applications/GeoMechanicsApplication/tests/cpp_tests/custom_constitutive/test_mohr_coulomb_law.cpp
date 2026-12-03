@@ -921,7 +921,7 @@ KRATOS_TEST_CASE_IN_SUITE(MohrCoulombWithTensionCutOff_CheckInputForLinearHarden
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         law.InitializeMaterial(properties, dummy_element_geometry, dummy_shape_function_values),
         "GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS must contain exactly 1 coefficient(s) "
-        "for Coulomb hardening type 'linear'. Actual size: 2")
+        "for Coulomb hardening type 'linear'. Actual size: 2 (material 0)");
 
     // Arrange
     properties.SetValue(GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({1.0}));
