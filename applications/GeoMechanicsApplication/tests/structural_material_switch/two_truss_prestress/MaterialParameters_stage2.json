@@ -1,0 +1,18 @@
+{
+    "properties": [
+        {
+            "model_part_name_list": ["PorousDomain.TrussA", "PorousDomain.TrussB"],
+            "properties_id": 1,
+            "Material": {
+                "constitutive_law": {
+                    "name": "TrussConstitutiveLaw"
+                },
+                "Variables": {
+                    "YOUNG_MODULUS": 2.0,
+                    "CROSS_AREA": 1.0,
+                    "DENSITY": 1.0
+                }
+            }
+        }
+    ]
+}
