@@ -74,6 +74,22 @@ void ApplyFinalStressesOfPreviousStageToInitialState::ExecuteBeforeSolutionLoop(
     mStressesByElementId.clear();
 }
 
+void ApplyFinalStressesOfPreviousStageToInitialState::StoreFinalStresses(ModelPart& rModelPart)
+{
+    block_for_each(rModelPart.Elements(), [&rModelPart](Element& rElement) {
+        std::vector<Vector> stresses_on_integration_points;
+        rElement.CalculateOnIntegrationPoints(PK2_STRESS_VECTOR, stresses_on_integration_points,
+                                              rModelPart.GetProcessInfo());
+        if (stresses_on_integration_points.empty()) {
+            rElement.CalculateOnIntegrationPoints(GEO_EFFECTIVE_TRACTION_VECTOR, stresses_on_integration_points,
+                                                  rModelPart.GetProcessInfo());
+        }
+        if (!stresses_on_integration_points.empty()) {
+            rElement.SetValue(FINAL_STAGE_STRESSES, stresses_on_integration_points);
+        }
+    });
+}
+
 void ApplyFinalStressesOfPreviousStageToInitialState::CheckRetrievedElementData(
     const std::vector<ConstitutiveLaw::Pointer>& rConstitutiveLaws,
     const std::vector<Vector>&                   rStressesOnIntegrationPoints,

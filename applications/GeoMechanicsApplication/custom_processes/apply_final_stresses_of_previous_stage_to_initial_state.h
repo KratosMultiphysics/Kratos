@@ -20,6 +20,7 @@
 namespace Kratos
 {
 class Model;
+class ModelPart;
 class Parameters;
 
 class KRATOS_API(GEO_MECHANICS_APPLICATION) ApplyFinalStressesOfPreviousStageToInitialState : public Process
@@ -35,6 +36,8 @@ public:
     void                      ExecuteInitialize() override;
     void                      ExecuteBeforeSolutionLoop() override;
     [[nodiscard]] std::string Info() const override;
+
+    static void StoreFinalStresses(ModelPart& rModelPart);
 
 private:
     std::vector<std::reference_wrapper<ModelPart>> mrModelParts;

@@ -14,6 +14,7 @@
 #include "containers/variable.h"
 #include "custom_processes/apply_final_stresses_of_previous_stage_to_initial_state.h"
 #include "custom_utilities/ublas_utilities.h"
+#include "geo_mechanics_application_variables.h"
 #include "geometries/triangle_2d_3.h"
 #include "includes/constitutive_law.h"
 #include "includes/default_interface.h"
@@ -66,6 +67,7 @@ public:
                                       const ProcessInfo&      rCurrentProcessInfo) override
     {
         if (rVariable == PK2_STRESS_VECTOR) rOutput = mIntegrationPointVectors;
+        else if (rVariable == GEO_EFFECTIVE_TRACTION_VECTOR) rOutput = mTractionVectors;
     }
 
     using Element::CalculateOnIntegrationPoints;
@@ -75,12 +77,14 @@ public:
                                       const ProcessInfo&) override
     {
         if (rVariable == PK2_STRESS_VECTOR) mIntegrationPointVectors = rValues;
+        else if (rVariable == GEO_EFFECTIVE_TRACTION_VECTOR) mTractionVectors = rValues;
     }
 
     using Element::SetValuesOnIntegrationPoints;
 
 private:
     std::vector<Vector>                   mIntegrationPointVectors = {};
+    std::vector<Vector>                   mTractionVectors         = {};
     std::vector<ConstitutiveLaw::Pointer> mConstitutiveLaws        = {};
 };
 
@@ -183,6 +187,51 @@ KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_Throws
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(process.ExecuteInitialize(),
                                       "Number of retrieved stress vectors (2) does not match the "
                                       "number of constitutive laws (3) for element 1")
+}
+
+KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_StoreFinalStressesStoresPK2Stresses,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    Model      model;
+    auto&      model_part = CreateModelPartWithAStubElement(model);
+    const auto stresses   = std::vector<Vector>(3, UblasUtilities::CreateVector({1.0, 2.0, 3.0, 4.0}));
+    model_part.Elements()[1].SetValuesOnIntegrationPoints(PK2_STRESS_VECTOR, stresses, ProcessInfo{});
+
+    ApplyFinalStressesOfPreviousStageToInitialState::StoreFinalStresses(model_part);
+
+    const auto& r_stored = model_part.Elements()[1].GetValue(FINAL_STAGE_STRESSES);
+    KRATOS_EXPECT_EQ(r_stored.size(), stresses.size());
+    for (auto i = std::size_t{0}; i < stresses.size(); ++i) {
+        KRATOS_EXPECT_VECTOR_NEAR(r_stored[i], stresses[i], 1e-12)
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_StoreFinalStressesFallsBackToEffectiveTractions,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    Model      model;
+    auto&      model_part = CreateModelPartWithAStubElement(model);
+    const auto tractions  = std::vector<Vector>(3, UblasUtilities::CreateVector({5.0, 6.0}));
+    model_part.Elements()[1].SetValuesOnIntegrationPoints(GEO_EFFECTIVE_TRACTION_VECTOR, tractions, ProcessInfo{});
+
+    ApplyFinalStressesOfPreviousStageToInitialState::StoreFinalStresses(model_part);
+
+    const auto& r_stored = model_part.Elements()[1].GetValue(FINAL_STAGE_STRESSES);
+    KRATOS_EXPECT_EQ(r_stored.size(), tractions.size());
+    for (auto i = std::size_t{0}; i < tractions.size(); ++i) {
+        KRATOS_EXPECT_VECTOR_NEAR(r_stored[i], tractions[i], 1e-12)
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(ApplyFinalStressesOfPreviousStageToInitialState_StoreFinalStressesSkipsElementsWithoutStresses,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    Model model;
+    auto& model_part = CreateModelPartWithAStubElement(model);
+
+    ApplyFinalStressesOfPreviousStageToInitialState::StoreFinalStresses(model_part);
+
+    KRATOS_EXPECT_FALSE(model_part.Elements()[1].Has(FINAL_STAGE_STRESSES))
 }
 
 KRATOS_TEST_CASE_IN_SUITE(CheckInfoApplyFinalStressesOfPreviousStageToInitialState, KratosGeoMechanicsFastSuiteWithoutKernel)
