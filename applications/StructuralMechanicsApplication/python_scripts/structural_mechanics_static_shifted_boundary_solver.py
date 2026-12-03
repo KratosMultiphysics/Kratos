@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 
 # Import applications
@@ -30,6 +32,35 @@ class StaticMechanicalShiftedBoundarySolver(structural_mechanics_static_solver.S
         }""")
         this_defaults.AddMissingParameters(super().GetDefaultParameters())
         return this_defaults
+
+    @classmethod
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchemaString())
+        defaults["description"] = "Settings for the StaticMechanicalShiftedBoundarySolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "const": "static_shifted_boundary",
+                "description": "Type of the solver (used by the solver factory)."
+            },
+            "conforming_basis": {
+                "type": "boolean",
+                "default": True,
+                "description": "Use a conforming basis for the shifted boundary approximation."
+            },
+            "extension_operator_type": {
+                "type": "string",
+                "default": "MLS",
+                "description": "Type of the extension operator used to extend the boundary values."
+            },
+            "mls_extension_operator_order": {
+                "type": "integer",
+                "default": 1,
+                "description": "Polynomial order of the Moving Least Squares extension operator."
+            }
+        })
+        return json.dumps(defaults)
 
     def AddVariables(self):
         # Add structural mechanics required variables

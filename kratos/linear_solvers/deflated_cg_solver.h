@@ -154,6 +154,55 @@ public:
     {
     }
 
+    /**
+     * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
+     */
+    static std::string GetSchemaString()
+    {
+        return R"schema({
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
+            "title": "DeflatedCGSolver",
+            "description": "Schema for the settings of the deflated conjugate gradient solver ('deflated_cg').",
+            "type": "object",
+            "properties": {
+                "solver_type": {
+                    "const": "deflated_cg"
+                },
+                "tolerance": {
+                    "type": "number",
+                    "description": "Convergence tolerance for the relative residual norm.",
+                    "default": 1.0e-6
+                },
+                "max_iteration": {
+                    "type": "integer",
+                    "description": "Maximum number of iterations.",
+                    "default": 200
+                },
+                "assume_constant_structure": {
+                    "type": "boolean",
+                    "description": "Assume the matrix structure does not change between solves.",
+                    "default": false
+                },
+                "max_reduced_size": {
+                    "type": "integer",
+                    "description": "Maximum size of the deflation basis.",
+                    "default": 1024
+                },
+                "scaling": {
+                    "type": "boolean",
+                    "description": "Enable scaling of the system before solving.",
+                    "default": false
+                }
+            },
+            "required": ["solver_type"]
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
+    }
+
 
     ///@}
     ///@name Operators
