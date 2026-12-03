@@ -97,6 +97,7 @@ class GeoMechanicalSolver(PythonSolver):
             "displacement_absolute_tolerance": 1.0e-9,
             "residual_relative_tolerance": 1.0e-4,
             "residual_absolute_tolerance": 1.0e-9,
+            "residual_representation": "",
             "desired_iterations"         : 4,
             "max_radius_factor"          : 20.0,
             "min_radius_factor"          : 0.5,
@@ -565,10 +566,7 @@ class GeoMechanicalSolver(PythonSolver):
         return solving_strategy
 
     def _MakeResidualCriterion(self):
-        relative_tolerance = self.settings["residual_relative_tolerance"].GetDouble()
-        absolute_tolerance = self.settings["residual_absolute_tolerance"].GetDouble()
-
-        residual_criterion = KratosMultiphysics.ResidualCriteria(relative_tolerance, absolute_tolerance)
+        residual_criterion = GeoMechanicsApplication.CreateGeoMechanicsResidualCriterion(self.settings)
         residual_criterion.SetEchoLevel(self.settings["echo_level"].GetInt())
 
         return residual_criterion

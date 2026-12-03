@@ -12,10 +12,13 @@
 //
 
 // External includes
+#include <memory>
+
 #include "spaces/default_spaces.h"
 
 // Project includes
 #include "custom_python/add_custom_strategies_to_python.h"
+#include "custom_utilities/convergence_criteria_factory.hpp"
 #include "includes/kratos_parameters.h"
 
 // strategies
@@ -46,7 +49,7 @@
 namespace Kratos::Python
 {
 
-void AddCustomStrategiesToPython(const pybind11::module& m)
+void AddCustomStrategiesToPython(pybind11::module& m)
 {
     namespace py = pybind11;
 
@@ -58,6 +61,12 @@ void AddCustomStrategiesToPython(const pybind11::module& m)
     using BaseSchemeType = Scheme<SparseSpaceType, LocalSpaceType>;
     using BuilderAndSolverType = BuilderAndSolver<SparseSpaceType, LocalSpaceType, LinearSolverType>;
     using ConvergenceCriteriaType = ConvergenceCriteria<SparseSpaceType, LocalSpaceType>;
+    using ResidualCriteriaType = ResidualCriteria<SparseSpaceType, LocalSpaceType>;
+    using GeoMechanicsResidualCriteriaType =
+        GeoMechanicsResidualCriteria<SparseSpaceType, LocalSpaceType>;
+    using ResidualRepresentation = GeoMechanicsResidualCriteriaType::ResidualRepresentation;
+    using ConvergenceCriteriaFactoryType =
+        ConvergenceCriteriaFactory<SparseSpaceType, LocalSpaceType>;
 
     using NewmarkQuasistaticUPwSchemeType = NewmarkQuasistaticUPwScheme<SparseSpaceType, LocalSpaceType>;
     using NewmarkQuasistaticDampedUPwSchemeType =
@@ -83,6 +92,49 @@ void AddCustomStrategiesToPython(const pybind11::module& m)
         GeoMechanicsNewtonRaphsonErosionProcessStrategy<SparseSpaceType, LocalSpaceType, LinearSolverType>;
     using GeoMechanicsNewtonRaphsonStrategyWithSeepageType =
         GeoMechanicsNewtonRaphsonStrategyWithSeepage<SparseSpaceType, LocalSpaceType, LinearSolverType>;
+
+    py::enum_<ResidualRepresentation>(m, "GeoMechanicsResidualRepresentation", py::module_local(),
+                                      "Residual representation used by the GeoMechanics residual criterion.")
+        .value("Raw", ResidualRepresentation::Raw, "Excludes master and slave residual DOFs.")
+        .value("ConstraintReduced", ResidualRepresentation::ConstraintReduced,
+               "Retains independent master residual DOFs and excludes slave DOFs.");
+
+    py::class_<GeoMechanicsResidualCriteriaType, std::shared_ptr<GeoMechanicsResidualCriteriaType>,
+               ResidualCriteriaType>(
+        m, "GeoMechanicsResidualCriteria", py::module_local(),
+        "Residual convergence criterion with configurable MPC residual representation.")
+        .def(py::init<Parameters, ResidualRepresentation>(), py::arg("parameters"),
+             py::arg("representation"),
+             "Constructs the criterion from tolerance parameters and a residual representation.")
+        .def("GetResidualRepresentation",
+             &GeoMechanicsResidualCriteriaType::GetResidualRepresentation,
+             "Returns the residual representation used by this criterion.");
+
+    m.def(
+        "CreateGeoMechanicsResidualCriterion",
+        [](const Parameters& rSolverSettings) {
+            Parameters solver_settings(rSolverSettings.WriteJsonString());
+            if (solver_settings.Has("convergence_criterion")) {
+                solver_settings["convergence_criterion"].SetString("residual_criterion");
+            } else {
+                solver_settings.AddString("convergence_criterion", "residual_criterion");
+            }
+
+            if (solver_settings.Has("residual_representation") &&
+                solver_settings["residual_representation"].GetString().empty()) {
+                solver_settings.RemoveValue("residual_representation");
+            }
+
+            auto p_criterion = ConvergenceCriteriaFactoryType::Create(solver_settings);
+            auto p_residual_criterion =
+                std::dynamic_pointer_cast<GeoMechanicsResidualCriteriaType>(p_criterion);
+            KRATOS_ERROR_IF_NOT(p_residual_criterion)
+                << "The convergence criteria factory did not create a GeoMechanics residual criterion."
+                << std::endl;
+            return p_residual_criterion;
+        },
+        py::arg("solver_settings"),
+        "Creates a GeoMechanics residual criterion using the convergence criteria factory.");
 
     py::class_<NewmarkQuasistaticUPwSchemeType, typename NewmarkQuasistaticUPwSchemeType::Pointer, BaseSchemeType>(
         m, "NewmarkQuasistaticUPwScheme", py::module_local())
