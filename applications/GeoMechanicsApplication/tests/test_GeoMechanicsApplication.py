@@ -39,6 +39,7 @@ from test_transient_thermal import KratosGeoMechanicsTransientThermalTests
 from test_transient_thermal_validation import KratosGeoMechanicsTransientThermalValidationTests
 from test_rotation_with_moving_load import KratosGeoMechanicsRotationWithMovingLoadTests
 from test_avoid_small_end_step import KratosGeoMechanicsAvoidSmallEndStepPythonRoute, KratosGeoMechanicsAvoidSmallEndStepCppRoute
+from test_reset_positions_on_non_convergence import KratosGeoMechanicsResetPositionsOnNonConvergencePyRoute, KratosGeoMechanicsResetPositionsOnNonConvergenceCppRoute
 from c_phi_reduction_process import KratosGeoMechanicsCPhiReductionProcess
 from test_partial_saturation import KratosGeoMechanicsPartialSaturation
 
@@ -76,7 +77,9 @@ from test_piecewise_linear_moment_capacity import KratosGeoMechanicsPiecewiseLin
 from test_udsm_serialization import KratosGeoMechanicsUDSMSerializationTest
 from test_Muskat import KratosGeoMechanicsMuskatTests
 from test_seepage import KratosGeoMechanicsSeepageTests
+from test_grouted_anchor import KratosGeoMechanicsGroutedAnchorTests
 from test_levee_seepage import KratosGeoMechanicsLeveeSeepageTests
+from test_prestress import KratosGeoMechanicsPrestressTests
 
 def AssembleTestSuites():
     ''' Populates the test suites to run.
@@ -132,6 +135,8 @@ def AssembleTestSuites():
                         KratosGeoMechanicsSurfaceInterfaceElementTests,
                         KratosGeoMechanicsAvoidSmallEndStepPythonRoute,
                         KratosGeoMechanicsAvoidSmallEndStepCppRoute,
+                        KratosGeoMechanicsResetPositionsOnNonConvergencePyRoute,
+                        KratosGeoMechanicsResetPositionsOnNonConvergenceCppRoute,
                         KratosGeoMechanicsDirichletUConstantTests,
                         KratosGeoMechanicsInterfacePreStressTests,
                         KratosGeoMechanicsUPwInterfaceTests,
@@ -139,6 +144,8 @@ def AssembleTestSuites():
                         KratosGeoMechanicsUDSMSerializationTest,
                         KratosGeoMechanicsMuskatTests,
                         KratosGeoMechanicsSeepageTests,
+                        KratosGeoMechanicsGroutedAnchorTests,
+                        KratosGeoMechanicsPrestressTests,
                         ]
 
     night_test_cases = [
