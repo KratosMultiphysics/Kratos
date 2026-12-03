@@ -11,6 +11,7 @@ import KratosMultiphysics.KratosUnittest as kratos_unittest
 from KratosMultiphysics.kratos_utilities import DeleteFileIfExisting
 from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem import OptimizationProblem
 from KratosMultiphysics.OptimizationApplication.utilities.component_data_view import ComponentDataView
+from KratosMultiphysics.OptimizationApplication.filtering.filter_utils import AdaptiveFilterRadius
 from KratosMultiphysics.OptimizationApplication.controls.shape.vertex_morphing_shape_control import VertexMorphingShapeControl
 
 class TestVMShapeControlBase:
@@ -146,7 +147,6 @@ class TestVMShapeControlShell(TestVMShapeControlBase, kratos_unittest.TestCase):
 @kratos_unittest.skipIfApplicationsNotAvailable("StructuralMechanicsApplication")
 class TestVMShapeControlAdaptiveRadius(kratos_unittest.TestCase):
     def test_RadiusFollowsMovedMesh(self):
-        from KratosMultiphysics.OptimizationApplication.filtering.filter_utils import AdaptiveFilterRadius
         radius_settings = """{
             "filter_radius_type"  : "adaptive",
             "radius_multiplier"   : 3.0,

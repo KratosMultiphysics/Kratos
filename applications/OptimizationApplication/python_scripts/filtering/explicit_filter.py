@@ -26,8 +26,8 @@ class ExplicitFilter(Filter):
     transpose. GetFilterRadius() returns a copy of the radius field.
     Caveats of recomputing: algorithms with control-space history (L-BFGS, MMA/GCMMA, trust region) see a mapping that
     changes per iteration, and a rejected trial step is undone with the trial-mesh filter, so the shape does not return
-    exactly to x_k (both already true through the position-dependent kernels). A restarted run recomputes the radius from
-    the restarted mesh, as an uninterrupted run would.
+    exactly to x_k (both already true through the position-dependent kernels). Each recompute costs a pass over the
+    entity edges and a temporary KD tree; set "recompute_on_update": false for controls whose mesh does not move.
     """
     @classmethod
     def GetDefaultParameters(cls) -> Kratos.Parameters:
@@ -86,7 +86,7 @@ class ExplicitFilter(Filter):
             raise RuntimeError(f"Unsupported variable = \"{filtering_variable.Name()}\". Only supports DoubleVariable and Array1DVariable3.")
 
     def Initialize(self) -> None:
-        # the adaptive radius is computed once per Initialize(): a cached one may belong to an older container size
+        # reset the cached radius: it may belong to an older container size
         self.__filter_radius = None
 
         # get the model part
