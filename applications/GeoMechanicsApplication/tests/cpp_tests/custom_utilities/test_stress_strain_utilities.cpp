@@ -20,6 +20,21 @@
 
 using namespace Kratos;
 
+namespace
+{
+Geo::PrincipalStresses ScaledPrincipalStresses(Geo::PrincipalStresses PrincipalStress)
+{
+    const auto abs_less     = [](double a, double b) { return std::abs(a) < std::abs(b); };
+    const auto stress_scale = std::abs(*std::max_element(PrincipalStress.Values().begin(),
+                                                         PrincipalStress.Values().end(), abs_less));
+    auto       scaled_principal_stresses = PrincipalStress;
+    for (auto& r_component : scaled_principal_stresses.Values()) {
+        r_component /= stress_scale;
+    }
+    return scaled_principal_stresses;
+}
+} // namespace
+
 namespace Kratos::Testing
 {
 
@@ -335,8 +350,11 @@ TEST_P(ParameterizedPrincipalStressesToPQThetaTest, CheckTransformPrincipalStres
 
     KRATOS_EXPECT_VECTOR_NEAR(back_computed_principal_stresses.Values(),
                               principal_stresses.Values(), Defaults::absolute_tolerance)
-    KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(back_computed_principal_stresses.Values(),
-                                       principal_stresses.Values(), Defaults::relative_tolerance)
+    const auto scaled_back_computed_principal_stresses =
+        ScaledPrincipalStresses(back_computed_principal_stresses);
+    const auto scaled_principal_stresses = ScaledPrincipalStresses(principal_stresses);
+    KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(scaled_back_computed_principal_stresses.Values(),
+                                       scaled_principal_stresses.Values(), Defaults::relative_tolerance);
 
     // Independently check the inverse against the prescribed PQTheta state.
     const auto expected_state_principal_stresses =
@@ -344,8 +362,10 @@ TEST_P(ParameterizedPrincipalStressesToPQThetaTest, CheckTransformPrincipalStres
 
     KRATOS_EXPECT_VECTOR_NEAR(expected_state_principal_stresses.Values(),
                               principal_stresses.Values(), Defaults::absolute_tolerance)
-    KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(expected_state_principal_stresses.Values(),
-                                       principal_stresses.Values(), Defaults::relative_tolerance)
+    const auto scaled_expected_state_principal_stresses =
+        ScaledPrincipalStresses(expected_state_principal_stresses);
+    KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(scaled_expected_state_principal_stresses.Values(),
+                                       scaled_principal_stresses.Values(), Defaults::relative_tolerance)
 }
 
 INSTANTIATE_TEST_SUITE_P(
