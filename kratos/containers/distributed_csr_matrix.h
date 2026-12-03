@@ -499,7 +499,7 @@ public:
         GetDiagonalBlock().SpMV(x.GetLocalData(),y.GetLocalData());
     }
 
-    //y = alpha*y + beta*A*x
+    //y = beta*y + alpha*A*x
     void SpMV(const TDataType alpha,
               const DistributedSystemVector<TDataType,TIndexType>& x,
               const TDataType beta,
@@ -507,8 +507,12 @@ public:
     {
         //get off diagonal terms (requires communication)
         auto off_diag_x = mpVectorImporter->ImportData(x);
-        GetOffDiagonalBlock().SpMV(alpha,off_diag_x,beta,y.GetLocalData());
-        GetDiagonalBlock().SpMV(alpha,x.GetLocalData(),beta,y.GetLocalData());
+
+        // The diagonal block scales y by beta and adds the diagonal contribution.
+        // The off-diagonal block only adds its contribution, otherwise beta would
+        // be applied once per block.
+        GetDiagonalBlock().SpMV(alpha, x.GetLocalData(), beta, y.GetLocalData());
+        GetOffDiagonalBlock().SpMV(alpha, off_diag_x, 1.0, y.GetLocalData());
     }
 
     // y += A^t*x  -- where A is *this

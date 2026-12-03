@@ -504,7 +504,7 @@ public:
             for(IndexType k = row_begin; k < row_end; ++k)
             {
                 IndexType j = index2_data()[k];
-                AtomicAdd(y(j), value_data()[k] * x(i) );
+                AtomicAdd(y(j), value_data()[k] * aux);
             }
         });
     }

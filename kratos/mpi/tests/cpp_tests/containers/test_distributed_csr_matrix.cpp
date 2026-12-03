@@ -10,6 +10,9 @@
 //  Main authors:    Riccardo Rossi
 
 // System includes
+#include <memory>
+#include <set>
+#include <utility>
 
 // External includes
 
@@ -29,6 +32,54 @@
 
 namespace Kratos::Testing
 {
+
+static DistributedCsrMatrix<double, DistributedSparseContainersTestUtilities::IndexType>
+AssembleDistributedMatrix(
+    const DataCommunicator& rComm,
+    const std::vector<DistributedSparseContainersTestUtilities::IndexType>& rDofsBounds,
+    const DistributedSparseContainersTestUtilities::ElementConnectivityType& rConnectivities)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+
+    DistributedSparseGraph<IndexType> A_graph(rDofsBounds[1]-rDofsBounds[0], rComm);
+    IndexPartition<IndexType>(rConnectivities.size()).for_each([&](IndexType i) {
+        A_graph.AddEntries(rConnectivities[i]);
+    });
+    A_graph.Finalize();
+
+    DistributedCsrMatrix<double, IndexType> A(A_graph);
+    A.BeginAssemble();
+    for(const auto& c : rConnectivities) {
+        Matrix data(c.size(),c.size(),1.0);
+        A.Assemble(data,c);
+    }
+    A.FinalizeAssemble();
+
+    return A;
+}
+
+static CsrMatrix<double, DistributedSparseContainersTestUtilities::IndexType>
+AssembleSerialMatrix(
+    DistributedSparseContainersTestUtilities::IndexType N,
+    const DistributedSparseContainersTestUtilities::ElementConnectivityType& rConnectivities)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+
+    SparseContiguousRowGraph<IndexType> A_graph(N);
+    for(const auto& c : rConnectivities)
+        A_graph.AddEntries(c);
+    A_graph.Finalize();
+
+    CsrMatrix<double, IndexType> A(A_graph);
+    A.BeginAssemble();
+    for(const auto& c : rConnectivities) {
+        Matrix data(c.size(),c.size(),1.0);
+        A.Assemble(data,c);
+    }
+    A.FinalizeAssemble();
+
+    return A;
+}
 
 KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixConstruction, KratosMPICoreFastSuite)
 {
@@ -463,6 +514,397 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixDiagonalValues, KratosMPICoreFastS
     KRATOS_CHECK_NEAR(A.MaxDiagonal(), 6.0, 1.0e-12);
     KRATOS_CHECK_NEAR(A.MinDiagonal(), 1.0, 1.0e-12);
     KRATOS_CHECK_NEAR(A.NormDiagonal(), 22.135943621179, 1.0e-12);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixSpMVAlphaBeta, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+    int world_size = r_comm.Size();
+    int my_rank = r_comm.Rank();
+
+    auto dofs_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(40, world_size, my_rank);
+    auto el_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(31, world_size, my_rank);
+    const auto connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(el_bounds);
+
+    auto A = AssembleDistributedMatrix(r_comm, dofs_bounds, connectivities);
+
+    const auto all_connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(std::vector<IndexType>{0,31});
+    auto A_serial = AssembleSerialMatrix(40, all_connectivities);
+
+    const double alpha = 2.0;
+    const double beta = 3.0;
+
+    DistributedSystemVector<> x(A.GetRowNumbering());
+    DistributedSystemVector<> y(A.GetRowNumbering());
+    for(IndexType i = 0; i < x.LocalSize(); ++i) {
+        IndexType global_i = x.GetNumbering().GlobalId(i);
+        x[i] = 1.0 + 0.01 * static_cast<double>(global_i);
+        y[i] = 0.25 - 0.02 * static_cast<double>(global_i);
+    }
+    A.SpMV(alpha, x, beta, y);
+
+    SystemVector<> x_serial(40);
+    SystemVector<> y_serial(40);
+    for(IndexType i = 0; i < 40; ++i) {
+        x_serial(i) = 1.0 + 0.01 * static_cast<double>(i);
+        y_serial(i) = 0.25 - 0.02 * static_cast<double>(i);
+    }
+    A_serial.SpMV(alpha, x_serial, beta, y_serial);
+
+    for(IndexType i = 0; i < y.LocalSize(); ++i) {
+        IndexType global_i = y.GetNumbering().GlobalId(i);
+        KRATOS_EXPECT_NEAR(y[i], y_serial(global_i), 1e-12);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixTransposeSpMVAlphaBeta, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+    int world_size = r_comm.Size();
+    int my_rank = r_comm.Rank();
+
+    auto dofs_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(40, world_size, my_rank);
+    auto el_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(31, world_size, my_rank);
+    const auto connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(el_bounds);
+
+    auto A = AssembleDistributedMatrix(r_comm, dofs_bounds, connectivities);
+
+    const auto all_connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(std::vector<IndexType>{0,31});
+    auto A_serial = AssembleSerialMatrix(40, all_connectivities);
+
+    const double alpha = 2.0;
+    const double beta = 3.0;
+
+    DistributedSystemVector<> x(A.GetRowNumbering());
+    DistributedSystemVector<> y(A.GetRowNumbering());
+    DistributedSystemVector<> y2(A.GetRowNumbering());
+    for(IndexType i = 0; i < x.LocalSize(); ++i) {
+        IndexType global_i = x.GetNumbering().GlobalId(i);
+        double xv = 1.0 + 0.01 * static_cast<double>(global_i);
+        double yv = 0.25 - 0.02 * static_cast<double>(global_i);
+        x[i] = xv;
+        y[i] = yv;
+        y2[i] = yv;
+    }
+
+    std::unique_ptr<DistributedVectorExporter<IndexType>> p_exporter(A.TransposeSpMV(alpha, x, beta, y));
+
+    auto p_exporter2 = A.TransposeSpMV(alpha, x, beta, y2, p_exporter.get());
+    KRATOS_EXPECT_EQ(p_exporter.get(), p_exporter2);
+
+    SystemVector<> x_serial(40);
+    SystemVector<> y_serial(40);
+    for(IndexType i = 0; i < 40; ++i) {
+        x_serial(i) = 1.0 + 0.01 * static_cast<double>(i);
+        y_serial(i) = 0.25 - 0.02 * static_cast<double>(i);
+    }
+    A_serial.TransposeSpMV(alpha, x_serial, beta, y_serial);
+
+    for(IndexType i = 0; i < y.LocalSize(); ++i) {
+        IndexType global_i = y.GetNumbering().GlobalId(i);
+        KRATOS_EXPECT_NEAR(y[i], y_serial(global_i), 1e-12);
+    }
+    for(IndexType i = 0; i < y2.LocalSize(); ++i) {
+        IndexType global_i = y2.GetNumbering().GlobalId(i);
+        KRATOS_EXPECT_NEAR(y2[i], y_serial(global_i), 1e-12);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixToSerialCSR, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+    int world_size = r_comm.Size();
+    int my_rank = r_comm.Rank();
+
+    auto dofs_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(40, world_size, my_rank);
+    auto el_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(31, world_size, my_rank);
+    const auto connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(el_bounds);
+
+    auto A = AssembleDistributedMatrix(r_comm, dofs_bounds, connectivities);
+
+    const auto all_connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(std::vector<IndexType>{0,31});
+    auto A_serial = AssembleSerialMatrix(40, all_connectivities);
+
+    auto p_serial = A.ToSerialCSR(0);
+    if(r_comm.Rank() == 0) {
+        KRATOS_ERROR_IF(p_serial == nullptr) << "ToSerialCSR did not return a matrix on the target rank" << std::endl;
+        KRATOS_EXPECT_EQ(p_serial->size1(), IndexType(40));
+        KRATOS_EXPECT_EQ(p_serial->size2(), IndexType(40));
+
+        auto serial_map = p_serial->ToMap();
+        auto reference_map = A_serial.ToMap();
+        KRATOS_EXPECT_EQ(serial_map.size(), reference_map.size());
+        for(const auto& item : reference_map) {
+            auto it = serial_map.find(item.first);
+            KRATOS_ERROR_IF(it == serial_map.end()) << "entry " << item.first.first << " " << item.first.second << " not found in ToSerialCSR result" << std::endl;
+            KRATOS_EXPECT_NEAR(it->second, item.second, 1e-14);
+        }
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixMetadataAndSetValue, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+    int world_size = r_comm.Size();
+    int my_rank = r_comm.Rank();
+
+    auto dofs_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(40, world_size, my_rank);
+    auto el_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(31, world_size, my_rank);
+    const auto connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(el_bounds);
+
+    auto A = AssembleDistributedMatrix(r_comm, dofs_bounds, connectivities);
+
+    KRATOS_EXPECT_EQ(A.local_size1(), dofs_bounds[1] - dofs_bounds[0]);
+    KRATOS_EXPECT_EQ(A.size2(), IndexType(40));
+    KRATOS_EXPECT_EQ(A.local_nnz(), A.GetDiagonalBlock().nnz());
+    KRATOS_EXPECT_EQ(A.GetOffDiagonalLocalIds().size(), A.GetOffDiagonalGlobalIds().size());
+    KRATOS_EXPECT_EQ(A.GetOffDiagonalBlock().size2(), A.GetOffDiagonalGlobalIds().size());
+
+    std::set<IndexType> off_diagonal_global_ids;
+    for(IndexType local_j = 0; local_j < A.GetOffDiagonalGlobalIds().size(); ++local_j) {
+        IndexType global_j = A.GetOffDiaGlobalId(local_j);
+        KRATOS_EXPECT_EQ(A.GetOffDiagonalBlockLocalId(global_j), local_j);
+        off_diagonal_global_ids.insert(global_j);
+    }
+    KRATOS_EXPECT_EQ(off_diagonal_global_ids.size(), A.GetOffDiagonalGlobalIds().size());
+
+    A.SetValue(2.5);
+    auto A_map = A.ToMap();
+    for(const auto& item : A_map) {
+        KRATOS_EXPECT_NEAR(item.second, 2.5, 1e-14);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixNormFrobenius, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+    int world_size = r_comm.Size();
+    int my_rank = r_comm.Rank();
+
+    auto dofs_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(40, world_size, my_rank);
+    auto el_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(31, world_size, my_rank);
+    const auto connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(el_bounds);
+
+    auto A = AssembleDistributedMatrix(r_comm, dofs_bounds, connectivities);
+
+    const auto all_connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(std::vector<IndexType>{0,31});
+    auto A_serial = AssembleSerialMatrix(40, all_connectivities);
+
+    KRATOS_EXPECT_NEAR(A.NormFrobenius(), A_serial.NormFrobenius(), 1e-12);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixApplyHomogeneousDirichlet, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+    int world_size = r_comm.Size();
+    int my_rank = r_comm.Rank();
+
+    auto dofs_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(40, world_size, my_rank);
+    auto el_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(31, world_size, my_rank);
+    const auto connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(el_bounds);
+
+    auto A = AssembleDistributedMatrix(r_comm, dofs_bounds, connectivities);
+
+    const auto all_connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(std::vector<IndexType>{0,31});
+    auto A_serial = AssembleSerialMatrix(40, all_connectivities);
+
+    IndexType N = 40;
+    SystemVector<> free_serial(N);
+    SystemVector<> rhs_serial(N);
+    for(IndexType i = 0; i < N; ++i) {
+        free_serial[i] = (i % 5 == 0) ? 0.0 : 1.0;
+        rhs_serial[i] = 0.5 + 0.1 * static_cast<double>(i);
+    }
+    A_serial.ApplyHomogeneousDirichlet(free_serial, 1.0, rhs_serial);
+
+    DistributedSystemVector<> free_dist(A.GetRowNumbering());
+    DistributedSystemVector<> rhs_dist(A.GetRowNumbering());
+    for(IndexType i = 0; i < free_dist.LocalSize(); ++i) {
+        IndexType global_i = free_dist.GetNumbering().GlobalId(i);
+        free_dist[i] = free_serial[global_i];
+        rhs_dist[i] = rhs_serial[global_i];
+    }
+    A.ApplyHomogeneousDirichlet(free_dist, 1.0, rhs_dist);
+
+    for(IndexType i = 0; i < rhs_dist.LocalSize(); ++i) {
+        IndexType global_i = rhs_dist.GetNumbering().GlobalId(i);
+        KRATOS_EXPECT_NEAR(rhs_dist[i], rhs_serial[global_i], 1e-12);
+    }
+
+    auto A_map = A.ToMap();
+    auto reference_map = A_serial.ToMap();
+    for(const auto& item : reference_map) {
+        IndexType i = item.first.first;
+        if(A.GetRowNumbering().IsLocal(i)) {
+            auto it = A_map.find(item.first);
+            KRATOS_ERROR_IF(it == A_map.end()) << "entry " << i << " " << item.first.second << " not found in A after ApplyHomogeneousDirichlet" << std::endl;
+            KRATOS_EXPECT_NEAR(it->second, item.second, 1e-12);
+        }
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixEmptyGraph, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+    int world_size = r_comm.Size();
+    int my_rank = r_comm.Rank();
+
+    auto dofs_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(40, world_size, my_rank);
+
+    DistributedSparseGraph<IndexType> A_graph(dofs_bounds[1] - dofs_bounds[0], r_comm);
+    A_graph.Finalize();
+
+    DistributedCsrMatrix<double, IndexType> A(A_graph);
+
+    KRATOS_EXPECT_EQ(A.local_size1(), dofs_bounds[1] - dofs_bounds[0]);
+    KRATOS_EXPECT_EQ(A.local_nnz(), IndexType(0));
+    KRATOS_EXPECT_EQ(A.GetOffDiagonalBlock().nnz(), IndexType(0));
+    KRATOS_EXPECT_EQ(A.GetOffDiagonalGlobalIds().size(), IndexType(0));
+    KRATOS_EXPECT_EQ(A.GetOffDiagonalLocalIds().size(), IndexType(0));
+    KRATOS_EXPECT_EQ(A.ToMap().size(), IndexType(0));
+    KRATOS_EXPECT_NEAR(A.NormFrobenius(), 0.0, 1e-14);
+    KRATOS_EXPECT_NEAR(A.NormDiagonal(), 0.0, 1e-14);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixCopyConstruction, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+    int world_size = r_comm.Size();
+    int my_rank = r_comm.Rank();
+
+    auto dofs_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(40, world_size, my_rank);
+
+    DistributedSparseGraph<IndexType> A_graph(dofs_bounds[1] - dofs_bounds[0], r_comm);
+    for(IndexType i = dofs_bounds[0]; i < dofs_bounds[1]; ++i) {
+        A_graph.AddEntry(i, i);
+        if(i + 1 < dofs_bounds[1]) {
+            A_graph.AddEntry(i, i + 1);
+            A_graph.AddEntry(i + 1, i);
+        }
+    }
+    A_graph.Finalize();
+
+    DistributedCsrMatrix<double, IndexType> A(A_graph);
+    A.BeginAssemble();
+    for(IndexType i = dofs_bounds[0]; i < dofs_bounds[1]; ++i) {
+        A.AssembleEntry(1.0, i, i);
+        if(i + 1 < dofs_bounds[1]) {
+            A.AssembleEntry(1.0, i, i + 1);
+            A.AssembleEntry(1.0, i + 1, i);
+        }
+    }
+    A.FinalizeAssemble();
+
+    DistributedCsrMatrix<double, IndexType> B(A);
+    auto A_map = A.ToMap();
+    auto B_map = B.ToMap();
+    KRATOS_EXPECT_EQ(A_map.size(), B_map.size());
+    for(const auto& item : A_map) {
+        auto it = B_map.find(item.first);
+        KRATOS_ERROR_IF(it == B_map.end()) << "entry " << item.first.first << " " << item.first.second << " not found in copied matrix" << std::endl;
+        KRATOS_EXPECT_NEAR(it->second, item.second, 1e-14);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixMoveConstruction, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+    int world_size = r_comm.Size();
+    int my_rank = r_comm.Rank();
+
+    auto dofs_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(40, world_size, my_rank);
+    auto el_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(31, world_size, my_rank);
+    const auto connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(el_bounds);
+
+    auto A = AssembleDistributedMatrix(r_comm, dofs_bounds, connectivities);
+
+    const auto all_connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(std::vector<IndexType>{0,31});
+    auto A_serial = AssembleSerialMatrix(40, all_connectivities);
+
+    DistributedCsrMatrix<double, IndexType> moved(std::move(A));
+
+    DistributedSystemVector<> x(moved.GetRowNumbering());
+    DistributedSystemVector<> y(moved.GetRowNumbering());
+    x.SetValue(1.0);
+    y.SetValue(0.0);
+    moved.SpMV(x, y);
+
+    SystemVector<> x_serial(40);
+    SystemVector<> y_serial(40);
+    x_serial.SetValue(1.0);
+    y_serial.SetValue(0.0);
+    A_serial.SpMV(x_serial, y_serial);
+
+    for(IndexType i = 0; i < y.LocalSize(); ++i) {
+        IndexType global_i = y.GetNumbering().GlobalId(i);
+        KRATOS_EXPECT_NEAR(y[i], y_serial(global_i), 1e-14);
+    }
+
+    DistributedCsrMatrix<double, IndexType> moved_assigned;
+    moved_assigned = std::move(moved);
+
+    DistributedSystemVector<> x2(moved_assigned.GetRowNumbering());
+    DistributedSystemVector<> y2(moved_assigned.GetRowNumbering());
+    x2.SetValue(1.0);
+    y2.SetValue(0.0);
+    moved_assigned.SpMV(x2, y2);
+
+    for(IndexType i = 0; i < y2.LocalSize(); ++i) {
+        IndexType global_i = y2.GetNumbering().GlobalId(i);
+        KRATOS_EXPECT_NEAR(y2[i], y_serial(global_i), 1e-14);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixNonlocalAssembleEntry, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+    int world_size = r_comm.Size();
+    int my_rank = r_comm.Rank();
+
+    auto dofs_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(40, world_size, my_rank);
+
+    KRATOS_ERROR_IF(world_size < 2) << "DistributedCSRMatrixNonlocalAssembleEntry expects at least 2 ranks" << std::endl;
+
+    // Find the rank that owns row 0 and use another rank to assemble into it.
+    int owner_rank = 0;
+    for(int r = 0; r < world_size; ++r) {
+        auto bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(40, world_size, r);
+        if(bounds[0] == 0 && bounds[1] > 0) {
+            owner_rank = r;
+            break;
+        }
+    }
+    KRATOS_ERROR_IF(owner_rank == world_size) << "No rank owns the test entry" << std::endl;
+
+    const int assembler_rank = owner_rank == 0 ? 1 : 0;
+    const IndexType global_i = 0;
+    const IndexType global_j = 0;
+
+    DistributedSparseGraph<IndexType> A_graph(dofs_bounds[1] - dofs_bounds[0], r_comm);
+    A_graph.AddEntry(global_i, global_j);
+    A_graph.Finalize();
+
+    DistributedCsrMatrix<double, IndexType> A(A_graph);
+    A.BeginAssemble();
+
+    if(my_rank == assembler_rank) {
+        A.AssembleEntry(5.0, global_i, global_j); // cached as a nonlocal contribution
+    }
+    A.FinalizeAssemble();
+
+    if(my_rank == owner_rank) {
+        KRATOS_EXPECT_NEAR(A.GetLocalDataByGlobalId(global_i, global_j), 5.0, 1e-14);
+    }
 }
 
 } // namespace Kratos::Testing
