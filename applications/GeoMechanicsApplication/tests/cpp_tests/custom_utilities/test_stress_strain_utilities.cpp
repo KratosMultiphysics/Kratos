@@ -328,6 +328,33 @@ KRATOS_TEST_CASE_IN_SUITE(CalculateLodeAngle_IsIndependentOfPrincipalStressOrder
     } while (std::next_permutation(values.begin(), values.end()));
 }
 
+KRATOS_TEST_CASE_IN_SUITE(TransformPQThetaToPrincipalStresses_ReturnsDescendingStresses,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // This test will fail and become obsolete when we have made sure that the principal stresses are always sorted in descending order.
+    const auto p_q_theta = Geo::PQTheta{30.0, 30.0, MathUtils<>::DegreesToRadians(15.0)};
+
+    const auto expected_principal_stress = Geo::PrincipalStresses{
+        30.0 + 10.0 * std::sqrt(2.0), 30.0 + 5.0 * (std::sqrt(6.0) - std::sqrt(2.0)),
+        30.0 - 5.0 * (std::sqrt(6.0) + std::sqrt(2.0))};
+
+    const auto actual_principal_stress = StressStrainUtilities::TransformPQThetaToPrincipalStresses(p_q_theta);
+
+    KRATOS_EXPECT_VECTOR_NEAR(actual_principal_stress.Values(), expected_principal_stress.Values(),
+                              Defaults::absolute_tolerance);
+    KRATOS_EXPECT_GE(actual_principal_stress.Values()[0], actual_principal_stress.Values()[1]);
+    KRATOS_EXPECT_GE(actual_principal_stress.Values()[1], actual_principal_stress.Values()[2]);
+
+    const auto unsorted_principal_stress = Geo::PrincipalStresses{
+        expected_principal_stress.Values()[2], expected_principal_stress.Values()[0],
+        expected_principal_stress.Values()[1]};
+    const auto round_trip_principal_stress = StressStrainUtilities::TransformPQThetaToPrincipalStresses(
+        StressStrainUtilities::TransformPrincipalStressesToPQTheta(unsorted_principal_stress));
+
+    KRATOS_EXPECT_VECTOR_NEAR(round_trip_principal_stress.Values(),
+                              expected_principal_stress.Values(), Defaults::absolute_tolerance);
+}
+
 struct PrincipalStressesToPQThetaTestData {
     Geo::PrincipalStresses PrincipalStresses;
     Geo::PQTheta           ExpectedPQTheta;
