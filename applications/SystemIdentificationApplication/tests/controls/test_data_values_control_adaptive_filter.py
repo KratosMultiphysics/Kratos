@@ -4,16 +4,25 @@ import KratosMultiphysics.KratosUnittest as kratos_unittest
 from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem import OptimizationProblem
 from KratosMultiphysics.SystemIdentificationApplication.controls.data_values_control import DataValuesControl
 
-class TestDataValuesControlAdaptiveFilter(kratos_unittest.TestCase):
-    """Finite-difference check of the DataValuesControl chain (adaptive explicit filter + projection + MapGradient).
+def _ReferenceMatrix(entities, radius: np.ndarray) -> np.ndarray:
+    """Row-normalised linear-kernel matrix w_ij = max(0, 1 - d_ij / r_i) over entity geometry centers (no damping)."""
+    centers = np.array([[c.X, c.Y, c.Z] for c in (entity.GetGeometry().Center() for entity in entities)])
+    d = np.linalg.norm(centers[:, None, :] - centers[None, :, :], axis=2)
+    w = np.maximum(0.0, 1.0 - d / radius[:, None])
+    return w / w.sum(axis=1, keepdims=True)
 
-    J(p) = 1/2 sum_i a_i (p_i - t_i)^2 with p = control.GetPhysicalField() after control.Update(psi);
-    control.MapGradient({VAR: a * (p - t)}) must be the central difference of J(psi +- delta e_i). The filter uses the
-    adaptive radius (C = 3, 2 smoothing iterations) on a graded triangle strip and "exact_gradient": true.
-    Step sweep, max rel. error over all entries (conditions and elements agree):
-        identity_projection: delta = 1e-2: 1.2e-11, 1e-3: 1.3e-10, 1e-4: 5.5e-10, 1e-5: 1.6e-08, 1e-6: 1.2e-07
-        clamping_projection: delta = 1e-2: 9.7e-05, 1e-3: 9.7e-07, 1e-4: 9.8e-09, 1e-5: 3.0e-10, 1e-6: 5.4e-09
-    J is quadratic in psi with the identity projection (round-off only), hence delta = 1e-3 there and 1e-4 otherwise.
+class TestDataValuesControlAdaptiveFilter(kratos_unittest.TestCase):
+    """DataValuesControl chain (adaptive explicit filter + projection + MapGradient) on a graded triangle strip.
+
+    Filter: adaptive radius (C = 3, 2 smoothing iterations), linear kernel, "exact_gradient": true.
+    test_IdentityProjectionClosedForm: with the identity projection the chain is linear, so the physical field after
+    Update(psi) must equal p0 + A psi (p0 = initial entity values, the control field starts at 0) and
+    MapGradient({VAR: y}) must equal A^T y for the test-built matrix A (asserted non-symmetric, so the transpose check
+    bites).
+    test_ClampingProjectionFiniteDifference: J(p) = 1/2 sum_i a_i (p_i - t_i)^2 with p = GetPhysicalField();
+    MapGradient of a * (p - t) must be the central difference of J(psi +- delta e_i). Max rel. error over all entries
+    for delta = 1e-2: 9.7e-05, 1e-3: 9.7e-07, 1e-4: 9.8e-09, 1e-5: 3.0e-10, 1e-6: 5.4e-09 (conditions and elements
+    agree), so delta = 1e-4.
     """
     xs = [0.0, 0.1, 0.2, 0.3, 0.5, 0.8, 1.2, 1.7, 2.3, 3.0]
 
@@ -62,10 +71,8 @@ class TestDataValuesControlAdaptiveFilter(kratos_unittest.TestCase):
         control.Initialize()
         return control, len(entities)
 
-    def _MaxRelativeError(self, container_type: str, variable: Kratos.DoubleVariable, projection_type: str, delta: float) -> float:
-        control, n = self._CreateControl(container_type, variable, projection_type)
-        radius = control.filter.GetFilterRadius().data
-        self.assertGreater(np.ptp(radius), 0.1)
+    def _MaxRelativeError(self, container_type: str, variable: Kratos.DoubleVariable, delta: float) -> float:
+        control, n = self._CreateControl(container_type, variable, "clamping_projection")
         a = 1.0 + 0.5 * np.cos(np.arange(n))
         t = 0.3 * np.cos(np.arange(n) * 2.1)
 
@@ -79,9 +86,8 @@ class TestDataValuesControlAdaptiveFilter(kratos_unittest.TestCase):
             return 0.5 * float(np.sum(a * (Set(psi) - t) ** 2))
 
         psi = 0.05 * np.cos(np.arange(n) * 0.9)
-        p = Set(psi)
         physical_gradient = control.GetEmptyField()
-        physical_gradient.data[:] = a * (p - t)
+        physical_gradient.data[:] = a * (Set(psi) - t)
         gradient = control.MapGradient({variable: physical_gradient}).data.copy()
 
         errors = []
@@ -90,14 +96,35 @@ class TestDataValuesControlAdaptiveFilter(kratos_unittest.TestCase):
             e[i] = delta
             fd = (J(psi + e) - J(psi - e)) / (2.0 * delta)
             errors.append(abs(gradient[i] - fd) / max(abs(gradient[i]), 1e-12))
-            Set(psi)
         return max(errors)
 
-    def test_FiniteDifference(self):
+    def test_IdentityProjectionClosedForm(self):
         for container_type, variable in [("condition", Kratos.PRESSURE), ("element", Kratos.DENSITY)]:
-            for projection_type, delta, rel_tol in [("identity_projection", 1e-3, 1e-8), ("clamping_projection", 1e-4, 1e-6)]:
-                with self.subTest(container_type=container_type, projection_type=projection_type):
-                    self.assertLess(self._MaxRelativeError(container_type, variable, projection_type, delta), rel_tol)
+            with self.subTest(container_type=container_type):
+                control, n = self._CreateControl(container_type, variable, "identity_projection")
+                model_part = self.model["Structure"]
+                entities = model_part.Conditions if container_type == "condition" else model_part.Elements
+                radius = control.filter.GetFilterRadius().data
+                self.assertGreater(np.ptp(radius), 0.1)
+                A = _ReferenceMatrix(entities, radius)
+                self.assertGreater(np.max(np.abs(A - A.T)), 1e-3)
+
+                p0 = control.GetPhysicalField().data.copy()
+                psi = 0.05 * np.cos(np.arange(n) * 0.9) + 0.1
+                y = 1.0 + 0.5 * np.sin(np.arange(n) * 1.3)
+                field = control.GetEmptyField()
+                field.data[:] = psi
+                control.Update(field)
+                self.assertVectorAlmostEqual(control.GetPhysicalField().data, p0 + A @ psi, 12)
+
+                physical_gradient = control.GetEmptyField()
+                physical_gradient.data[:] = y
+                self.assertVectorAlmostEqual(control.MapGradient({variable: physical_gradient}).data, A.T @ y, 12)
+
+    def test_ClampingProjectionFiniteDifference(self):
+        for container_type, variable in [("condition", Kratos.PRESSURE), ("element", Kratos.DENSITY)]:
+            with self.subTest(container_type=container_type):
+                self.assertLess(self._MaxRelativeError(container_type, variable, 1e-4), 1e-6)
 
 if __name__ == "__main__":
     kratos_unittest.main()
