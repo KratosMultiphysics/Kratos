@@ -123,7 +123,7 @@ class MPMGiDOutputProcess(KratosMultiphysics.Process):
         for mpm in self.model_part.Elements:
             self.mesh_file.write("{} {}\n".format(mpm.Id, mpm.Id))
         self.mesh_file.write("End Elements\n")
-        self.mesh_file.flush()
+        self.mesh_file.close()
 
         # Initiate Output File
         self.result_file = open(self.base_file_name + ".post.res",'w')
@@ -133,7 +133,8 @@ class MPMGiDOutputProcess(KratosMultiphysics.Process):
 
     def ExecuteFinalizeSolutionStep(self): pass
 
-    def ExecuteFinalize(self): pass
+    def ExecuteFinalize(self):
+        self.result_file.close()
 
     def PrintOutput(self):
         # Print the output
