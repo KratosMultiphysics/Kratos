@@ -442,7 +442,7 @@ void TransientPwElement<TDim, TNumNodes>::CalculateAndAddLHS(MatrixType&       r
 {
     KRATOS_TRY
 
-    this->CalculateAndAddCompressibilityMatrix(rLeftHandSideMatrix, rVariables);
+    //this->CalculateAndAddCompressibilityMatrix(rLeftHandSideMatrix, rVariables);
 
     const auto permeability_matrix = GeoTransportEquationUtilities::CalculatePermeabilityMatrix<TDim, TNumNodes>(
         rVariables.GradNpT, rVariables.DynamicViscosityInverse, rVariables.PermeabilityMatrix,
@@ -473,7 +473,7 @@ void TransientPwElement<TDim, TNumNodes>::CalculateAndAddRHS(VectorType&       r
 {
     KRATOS_TRY
 
-    this->CalculateAndAddCompressibilityFlow(rRightHandSideVector, rVariables);
+    //this->CalculateAndAddCompressibilityFlow(rRightHandSideVector, rVariables);
     this->CalculateAndAddPermeabilityFlow(rRightHandSideVector, rVariables);
     this->CalculateAndAddFluidBodyFlow(rRightHandSideVector, rVariables);
 

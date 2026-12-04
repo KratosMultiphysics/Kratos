@@ -39,6 +39,8 @@ void NeighbouringElementFinder::FindEntityNeighboursBasedOnBoundaryType(const Bo
                                                                         ModelPart::ElementsContainerType& rElements)
 {
     for (auto& r_element : rElements) {
+        if (!r_element.IsActive()) continue;
+
         const auto boundary_geometries = rBoundaryGenerator(r_element.GetGeometry());
         AddNeighbouringElementsToEntitiesBasedOnOverlappingBoundaryGeometries(r_element, boundary_geometries);
     }
