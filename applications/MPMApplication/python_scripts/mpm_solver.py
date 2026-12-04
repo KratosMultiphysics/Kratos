@@ -49,7 +49,7 @@ class MPMSolver(PythonSolver):
                 "materials_filename" : ""
             },
             "compute_reactions"                  : false,
-            "convergence_criterion"              : "Residual_criteria",
+            "convergence_criterion"              : "residual_criterion",
             "displacement_relative_tolerance"    : 1.0E-4,
             "displacement_absolute_tolerance"    : 1.0E-9,
             "residual_relative_tolerance"        : 1.0E-4,
