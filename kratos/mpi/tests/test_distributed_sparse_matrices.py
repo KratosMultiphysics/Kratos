@@ -216,10 +216,12 @@ class TestDistributedSparseMatrices(KratosUnittest.TestCase):
                 A.AssembleEntry(1.0, i + 1, i)
         A.FinalizeAssemble()
 
-        #Clear() must leave the matrix empty (NormFrobenius is reduced over all ranks)
+        #Clear() must leave the matrix empty (NormFrobenius is reduced over all ranks) and zero the sizes
         self.assertTrue(A.NormFrobenius() > 0.0)
         A.Clear()
         self.assertEqual(A.NormFrobenius(), 0.0, 1e-14)
+        self.assertEqual(A.local_size1(), 0)
+        self.assertEqual(A.size2(), 0)
 
         #vector assembly through the python interface (every rank writes to its own ids)
         v = KratosMultiphysics.mpi.DistributedSystemVector(Agraph)

@@ -282,6 +282,10 @@ public:
         GetDiagonalBlock().Clear();
         GetOffDiagonalBlock().Clear();
 
+        //reset the numberings so that size1()/size2() and the local sizes all report zero afterwards
+        mpRowNumbering = Kratos::make_unique< DistributedNumbering<TIndexType> >(GetComm(), static_cast<TIndexType>(0), GetComm().Size());
+        mpColNumbering = Kratos::make_unique< DistributedNumbering<TIndexType> >(GetComm(), static_cast<TIndexType>(0), GetComm().Size());
+
         mNonLocalData.clear();
         mOffDiagonalLocalIds.clear();
         mOffDiagonalGlobalIds.clear();

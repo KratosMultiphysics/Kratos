@@ -1040,6 +1040,14 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixClear, KratosMPICoreFastSuite)
 
     A.Clear();
 
+    KRATOS_EXPECT_EQ(A.local_size1(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(A.size2(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(A.GetRowNumbering().Size(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(A.GetRowNumbering().LocalSize(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(A.GetColNumbering().Size(), static_cast<IndexType>(0));
+
+    KRATOS_EXPECT_EQ(A.GetDiagonalBlock().size1(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(A.GetOffDiagonalBlock().size1(), static_cast<IndexType>(0));
     KRATOS_EXPECT_EQ(A.GetDiagonalBlock().nnz(), static_cast<IndexType>(0));
     KRATOS_EXPECT_EQ(A.GetOffDiagonalBlock().nnz(), static_cast<IndexType>(0));
     KRATOS_EXPECT_EQ(A.GetDiagonalBlock().size2(), static_cast<IndexType>(0));
