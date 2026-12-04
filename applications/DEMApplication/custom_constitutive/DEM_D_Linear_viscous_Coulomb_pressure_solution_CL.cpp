@@ -4,6 +4,10 @@
 // Date: Dec 2026
 /////////////////////////////////////////////////
 
+//Reference: Van den Ende, M. P. A., Marketos, G., Niemeijer, A. R., & Spiers, C. J. (2018). 
+//Investigating compaction by intergranular pressure solution using the discrete element method. Journal of Geophysical Research: Solid Earth, 123(1), 107-124. 
+
+
 #include "DEM_D_Linear_viscous_Coulomb_pressure_solution_CL.h"
 #include "custom_elements/spheric_particle.h"
 
