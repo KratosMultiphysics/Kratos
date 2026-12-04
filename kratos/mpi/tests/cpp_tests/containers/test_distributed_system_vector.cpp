@@ -307,4 +307,37 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedSystemVectorInfoAndPrint, KratosMPICoreFast
     KRATOS_EXPECT_NE(stream.str().find("Total Size ="), std::string::npos);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(DistributedSystemVectorClear, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+
+    DistributedNumbering<IndexType> numbering(r_comm, static_cast<IndexType>(4));
+
+    DistributedSystemVector<double, IndexType> v(numbering);
+    v.SetValue(3.0);
+    KRATOS_EXPECT_GT(v.Size(), static_cast<IndexType>(0));
+
+    //mount the exporter mid-cycle, so that Clear() must also drop it
+    v.BeginAssemble();
+
+    v.Clear();
+
+    //all the size queries must report zero, consistently with the emptied local data
+    KRATOS_EXPECT_EQ(v.Size(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(v.LocalSize(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(v.GetNumbering().Size(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(v.GetNumbering().LocalSize(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(v.GetLocalData().size(), static_cast<IndexType>(0));
+
+    //the reduction operations are well defined (and zero) on an empty vector
+    KRATOS_EXPECT_NEAR(v.Norm(), 0.0, 1e-14);
+    const double dot_after_clear = v.Dot(v);
+    if(r_comm.Rank() == 0) {
+        KRATOS_EXPECT_NEAR(dot_after_clear, 0.0, 1e-14);
+    } else {
+        KRATOS_EXPECT_NEAR(dot_after_clear, -1.0, 1e-15); //standard non-gatherer sentinel
+    }
+}
+
 } // namespace Kratos::Testing

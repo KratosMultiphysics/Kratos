@@ -275,5 +275,13 @@ class TestDistributedSparseMatrices(KratosUnittest.TestCase):
         empty_data = empty_importer.ImportData(v)
         self.assertEqual(empty_data.Size(), 0)
 
+        #vector Clear() must zero all sizes consistently (exporter dropped, numbering emptied)
+        v.BeginAssemble()
+        v.Clear()
+        self.assertEqual(v.Size(), 0)
+        self.assertEqual(v.LocalSize(), 0)
+        self.assertEqual(v.GetNumbering().LocalSize(), 0)
+        self.assertEqual(v.GetLocalData().Size(), 0)
+
 if __name__ == '__main__':
     KratosUnittest.main()
