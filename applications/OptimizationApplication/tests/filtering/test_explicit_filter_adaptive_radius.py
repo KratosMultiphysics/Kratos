@@ -4,6 +4,7 @@ import KratosMultiphysics as Kratos
 from KratosMultiphysics.testing.utilities import ReadModelPart
 from KratosMultiphysics.OptimizationApplication.filtering.filter import Factory as FilterFactory
 from KratosMultiphysics.OptimizationApplication.filtering.filter_utils import AdaptiveFilterRadius
+from KratosMultiphysics.OptimizationApplication.filtering.filter_utils import FilterRadiusFactory
 from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem import OptimizationProblem
 from KratosMultiphysics.OptimizationApplication.utilities.component_data_view import ComponentDataView
 
@@ -377,7 +378,7 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
         matrix = numpy.array(matrix)
 
         def FreshRadius():
-            return AdaptiveFilterRadius(model_part, _CONDITIONS, Kratos.Parameters(_Adaptive(3.0, 2))).ComputeRadius().data
+            return AdaptiveFilterRadius(model_part, _CONDITIONS, Kratos.Parameters(_Adaptive(3.0, 2)), False, 10, 0).ComputeRadius().data
 
         # (a) same step: the radius is kept, the filter (KD tree, weights) follows the moved mesh
         model_part.GetNode(3).X += 0.05
@@ -522,8 +523,8 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
             ("points", _CONDITIONS, _Adaptive(3.0, 0), "edges"),
             ("strip", _CONDITIONS, _Adaptive(0.0, 0), "radius_multiplier"),
             ("strip", _CONDITIONS, _Adaptive(1.0, 2), "radius_multiplier"),
-            ("strip", _CONDITIONS, _Adaptive(3.0, 0, "unknown"), "element_size_measure"),
-            ("strip", _NODES, _Adaptive(3.0, 0, "entity_max_edge"), "element_size_measure"),
+            ("strip", _CONDITIONS, _Adaptive(3.0, 0, "unknown"), "Unsupported \"element_size_measure\" = \"unknown\""),
+            ("strip", _NODES, _Adaptive(3.0, 0, "entity_max_edge"), "\"element_size_measure\" = \"entity_max_edge\" is not supported for nodal containers"),
             ("strip", _CONDITIONS, _Adaptive(3.0, 0, minimum_radius=-1.0), "minimum_radius"),
             ("strip", _CONDITIONS, _Adaptive(3.0, 0, minimum_radius=2.0, maximum_radius=1.0), "maximum_radius"),
             ("strip", _CONDITIONS, '{"filter_radius_type": "adaptive", "smoothing_iterations": -1}', "smoothing_iterations"),
@@ -554,6 +555,87 @@ class TestExplicitFilterAdaptiveRadius(kratos_unittest.TestCase):
                 n = len(entities)
                 self.assertVectorAlmostEqual(vm_filter.ForwardFilterField(_Field(entities, numpy.ones(n))).data, numpy.ones(n), 14)
                 self.assertTrue(numpy.all(numpy.isfinite(vm_filter.BackwardFilterField(_Field(entities, numpy.ones(n))).data)))
+
+    def test_FactoryFilterDefaults(self):
+        """FilterRadiusFactory takes the missing ExplicitFilter settings from ExplicitFilter.GetDefaultParameters()."""
+        filter_parameters = Kratos.Parameters(f"""{{"filter_radius_settings": {_Adaptive(3.0, 2)}}}""")
+        radius = FilterRadiusFactory(self.strip, _CONDITIONS, filter_parameters).data
+        reference = _CreateFilter(self.model, "strip", _CONDITIONS, _Settings(_Adaptive(3.0, 2))).GetFilterRadius().data
+        self.assertVectorAlmostEqual(radius, reference, 14)
+        self.assertTrue(filter_parameters.Has("exact_gradient"))
+
+        with self.assertRaisesRegex(RuntimeError, "exact_gradiant"):
+            FilterRadiusFactory(self.strip, _CONDITIONS, Kratos.Parameters(f"""{{"filter_radius_settings": {_Adaptive(3.0, 2)}, "exact_gradiant": true}}"""))
+
+class TestAdaptiveRadiusPaperPlate(kratos_unittest.TestCase):
+    """[AVM] Sect. 3.1-3.3, Fig. 2 and Fig. 3 on a graded plate: unit square, unstructured triangles, h ~ 0.02 at the
+    top edge to ~0.08 at the bottom corners (avm_paper_plate.mdpa), nodal container, C = 7, through ExplicitFilter.
+    """
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.model = Kratos.Model()
+        model_part = cls.model.CreateModelPart("avm_plate")
+        with kratos_unittest.WorkFolderScope(".", __file__):
+            ReadModelPart("avm_paper_plate", model_part)
+        plate = model_part.GetSubModelPart("plate")
+
+        # independent eq. 7 input: per node the max incident edge length, and the mesh edges
+        cls.positions = numpy.array([[node.X, node.Y, node.Z] for node in plate.Nodes])
+        index = {node.Id: k for k, node in enumerate(plate.Nodes)}
+        edges = set()
+        for condition in plate.Conditions:
+            ids = [index[node.Id] for node in condition.GetGeometry()]
+            edges.update(tuple(sorted((ids[a], ids[b]))) for a, b in ((0, 1), (1, 2), (2, 0)))
+        cls.edges = numpy.array(sorted(edges))
+        lengths = numpy.linalg.norm(cls.positions[cls.edges[:, 0]] - cls.positions[cls.edges[:, 1]], axis=1)
+        cls.nodal_size = numpy.zeros(len(cls.positions))
+        numpy.maximum.at(cls.nodal_size, cls.edges[:, 0], lengths)
+        numpy.maximum.at(cls.nodal_size, cls.edges[:, 1], lengths)
+
+    def _Radius(self, iterations: int, minimum_radius: float = 0.0) -> numpy.ndarray:
+        settings = _Settings(_Adaptive(7.0, iterations, minimum_radius=minimum_radius))
+        return _CreateFilter(self.model, "avm_plate.plate", _NODES, settings).GetFilterRadius().data.copy()
+
+    def _Roughness(self, radius: numpy.ndarray) -> float:
+        """Max relative jump of the radius over the mesh edges."""
+        a, b = radius[self.edges[:, 0]], radius[self.edges[:, 1]]
+        return float(numpy.max(numpy.abs(a - b) / numpy.maximum(a, b)))
+
+    def test_RawRadius(self):
+        raw = self._Radius(0)
+        self.assertVectorAlmostEqual(raw, 7.0 * self.nodal_size, 14)
+        x, y = self.positions[numpy.argmax(raw), :2]
+        self.assertLess(y, 0.15)
+        self.assertLess(min(x, 1.0 - x), 0.15)
+
+    def test_Smoothing(self):
+        """Fig. 2c-e: N_iter = 1, 2, 10 stay in the raw range and get smoother; the mean grows (r~ = max(r, r_bounded))."""
+        raw = self._Radius(0)
+        roughness, mean = [self._Roughness(raw)], [numpy.mean(raw)]
+        for iterations in [1, 2, 10]:
+            with self.subTest(iterations=iterations):
+                radius = self._Radius(iterations)
+                self.assertGreaterEqual(numpy.min(radius), numpy.min(raw) * (1.0 - 1e-12))
+                self.assertLessEqual(numpy.max(radius), numpy.max(raw) * (1.0 + 1e-12))
+                roughness.append(self._Roughness(radius))
+                mean.append(numpy.mean(radius))
+                self.assertLess(roughness[-1], roughness[-2])
+                self.assertGreater(mean[-1], mean[-2])
+        self.assertLess(roughness[-1], 0.5 * roughness[0])
+
+    def test_MinimumRadius(self):
+        """Fig. 3: minimum_radius = 0.3 with N_iter = 10; the fine top region stays flat at 0.3."""
+        radius = self._Radius(10, 0.3)
+        self.assertGreaterEqual(numpy.min(radius), 0.3 * (1.0 - 1e-12))
+        top = radius[self.positions[:, 1] > 0.8]
+        self.assertGreater(len(top), 100)
+        self.assertVectorAlmostEqual(top, numpy.full(len(top), 0.3), 6)
+
+    def test_Regression(self):
+        radius = self._Radius(2)
+        self.assertAlmostEqual(numpy.min(radius), 0.15840027244378, 8)
+        self.assertAlmostEqual(numpy.median(radius), 0.24031358305059, 8)
+        self.assertAlmostEqual(numpy.max(radius), 0.75181431415521, 8)
 
 if __name__ == "__main__":
     kratos_unittest.main()

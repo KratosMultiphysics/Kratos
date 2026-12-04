@@ -21,6 +21,7 @@
 #include "custom_utilities/filtering/explicit_damping.h"
 #include "custom_utilities/filtering/neareset_entity_explicit_damping.h"
 #include "custom_utilities/filtering/integrated_neareset_entity_explicit_damping.h"
+#include "custom_utilities/filtering/adaptive_filter_radius_utils.h"
 
 // Include base h
 #include "add_custom_filters_to_python.h"
@@ -96,6 +97,10 @@ void AddCustomFiltersToPython(pybind11::module& m)
     Detail::AddExplicitFilterUtils<ModelPart::NodesContainerType>(m, "NodeExplicitFilterUtils");
     Detail::AddExplicitFilterUtils<ModelPart::ConditionsContainerType>(m, "ConditionExplicitFilterUtils");
     Detail::AddExplicitFilterUtils<ModelPart::ElementsContainerType>(m, "ElementExplicitFilterUtils");
+
+    m.def_submodule("AdaptiveFilterRadiusUtils")
+        .def("CalculateEntitySizes", &AdaptiveFilterRadiusUtils::CalculateEntitySizes, py::arg("model_part"), py::arg("data_location"), py::arg("size_measure"))
+        ;
 
 }
 
