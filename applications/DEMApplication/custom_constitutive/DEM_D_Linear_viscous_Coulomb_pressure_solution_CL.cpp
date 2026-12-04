@@ -122,7 +122,7 @@ namespace Kratos {
         const double pressure_solution_constant_Zd = properties_of_this_contact[PRESSURE_SOLUTION_CONSTANT];
         
         const double effective_indentation = std::max(0.0, indentation - mPressureSolutionIndentation);
-        const double pressure_solution_normal_force =std::max(0.0,LocalElasticContactForce[2]);
+        const double pressure_solution_normal_force =std::max(0.0, LocalElasticContactForce[2]);
 
         double pressure_solution_rate = 0.0;
         double proposed_increment = 0.0;
@@ -131,13 +131,15 @@ namespace Kratos {
         if (pressure_solution_constant_Zd > 0.0 && pressure_solution_normal_force > 0.0 && effective_indentation > 0.0 && contact_area > std::numeric_limits<double>::epsilon()) {
             
             pressure_solution_rate = Globals::Pi * pressure_solution_constant_Zd * pressure_solution_normal_force / (contact_area * contact_area);
-            proposed_increment = pressure_solution_rate * r_process_info[DELTA_TIME];
+            //In the reference paper, Zd := 4(DCS)\Omega / RT. So the pressure_solution_rate here is for one-side of the contact.
+            //Thus, we need a 2-times of pressure_solution_rate
+            proposed_increment = 2 * pressure_solution_rate * r_process_info[DELTA_TIME];
             actual_increment =std::min(proposed_increment, effective_indentation);
 
         }
 
         mPressureSolutionIndentation += actual_increment;
-        r_pressure_solution_indentation =mPressureSolutionIndentation;
+        r_pressure_solution_indentation = mPressureSolutionIndentation;
 
     }
 
