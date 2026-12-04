@@ -188,9 +188,12 @@ class MPMJsonOutputProcess(JsonOutputProcess):
                                 list = self.__kratos_vector_to__python_list(value)
                                 data[mp_identifier][variable_name].append(list)
                             else:
+                                list = self.__kratos_vector_to__python_list(value)
                                 if count == 0:
-                                    list = self.__kratos_vector_to__python_list(value)
-                                    data["RESULTANT"][variable_name][-1] += list
+                                    data["RESULTANT"][variable_name].append(list)
+                                else:
+                                    resultant = data["RESULTANT"][variable_name][-1]
+                                    data["RESULTANT"][variable_name][-1] = [a + b for a, b in zip(resultant, list)]
 
                 count += 1
 
