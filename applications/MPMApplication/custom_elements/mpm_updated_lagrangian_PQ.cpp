@@ -64,6 +64,13 @@ Element::Pointer MPMUpdatedLagrangianPQ::Create(IndexType NewId, GeometryType::P
 Element::Pointer MPMUpdatedLagrangianPQ::Clone( IndexType NewId, NodesArrayType const& rThisNodes ) const
 {
     MPMUpdatedLagrangianPQ NewElement (NewId, GetGeometry().Create( rThisNodes ), pGetProperties() );
+
+    // Copy the material point state, as done in MPMUpdatedLagrangian::Clone
+    NewElement.mMP = mMP;
+    NewElement.mConstitutiveLawVector = mConstitutiveLawVector->Clone();
+    NewElement.mDeformationGradientF0 = mDeformationGradientF0;
+    NewElement.mDeterminantF0 = mDeterminantF0;
+
     return Element::Pointer( new MPMUpdatedLagrangianPQ(NewElement) );
 }
 
