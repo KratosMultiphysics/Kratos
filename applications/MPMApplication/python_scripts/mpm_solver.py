@@ -503,21 +503,16 @@ class MPMSolver(PythonSolver):
             # Change deprecated parameter
             with open(materials_filename, 'r') as parameter_file:
                 materials_parameters = KratosMultiphysics.Parameters(parameter_file.read())
-            has_deprecated_param = False
             for param in materials_parameters["properties"].values():
+                if not (param.Has("Material") and param["Material"].Has("Variables")):
+                    continue
                 settings = param["Material"]["Variables"]
                 old_name = "PARTICLES_PER_ELEMENT"
                 new_name = "MATERIAL_POINTS_PER_ELEMENT"
                 if DeprecationManager.HasDeprecatedVariable("", settings, old_name, new_name):
                     DeprecationManager.ReplaceDeprecatedVariableName(settings, old_name, new_name)
-                    has_deprecated_param = True
-            if has_deprecated_param:
-                with open(materials_filename,'w') as parameter_file:
-                    parameter_file.write(materials_parameters.WriteJsonString())
-            # Add constitutive laws and material properties from json file to model parts.
-            material_settings = KratosMultiphysics.Parameters("""{"Parameters": {"materials_filename": ""}} """)
-            material_settings["Parameters"]["materials_filename"].SetString(materials_filename)
-            KratosMultiphysics.ReadMaterialsUtility(material_settings, self.model)
+            # Add constitutive laws and material properties to model parts.
+            KratosMultiphysics.ReadMaterialsUtility(self.model).ReadMaterials(materials_parameters)
             materials_imported = True
         else:
             materials_imported = False
