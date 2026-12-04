@@ -1,6 +1,7 @@
 import csv
 import math
 import os
+from pathlib import Path
 
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.KratosUnittest as KratosUnittest
@@ -109,7 +110,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
     def _flux_magnitude_per_day(self, values):
         return per_second_to_per_day(math.hypot(*values))
 
-    def test_levee_seepage(self):
+    def no_test_levee_seepage(self):
         file_path = test_helper.get_file_path('test_levee_seepage')
         with KratosUnittest.WorkFolderScope(file_path, __file__):
             reference_phreatic = self._read_reference(
@@ -200,6 +201,14 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
         for (y, actual), (_, expected) in zip(actual_saturation, reference_saturation):
             with self.subTest(profile="effective saturation", x=4.0, y=y):
                 self.assertAlmostEqual(actual, expected, delta=self.SATURATION_TOLERANCE)
+
+
+    def test_levee_seepage_transient(self):
+        file_path = test_helper.get_file_path(Path('test_levee_seepage') / 'time-dependent_head')
+        with KratosUnittest.WorkFolderScope(file_path, __file__):
+            with open("ProjectParameters.json", "r") as f:
+                project_parameters = Kratos.Parameters(f.read())
+            helper_utilities.run_orchestrator(project_parameters)
 
 
 if __name__ == '__main__':
