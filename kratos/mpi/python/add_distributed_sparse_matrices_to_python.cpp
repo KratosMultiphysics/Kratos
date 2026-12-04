@@ -110,7 +110,7 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
                             std::vector<IndexType>& indices){
         self.Assemble(values,indices);
         })
-        .def("Dot", &DistributedSystemVector<double,IndexType>::Dot)
+        .def("Dot", &DistributedSystemVector<double,IndexType>::Dot, py::arg("other_vector"), py::arg("gather_on_rank") = 0)
 
         //inplace
         .def("__iadd__", [](DistributedSystemVector<double,IndexType>& self, const DistributedSystemVector<double,IndexType>& other_vec) -> DistributedSystemVector<double,IndexType>& {self += other_vec; return self;}, py::is_operator() )
