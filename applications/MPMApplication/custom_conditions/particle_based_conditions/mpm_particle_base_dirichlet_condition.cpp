@@ -79,7 +79,7 @@ void MPMParticleBaseDirichletCondition::CalculateInterfaceContactForce(const Pro
     {
         if (std::abs(Variables.N[i]) > std::numeric_limits<double>::epsilon())
         {
-            auto r_geometry = GetGeometry();
+            const auto& r_geometry = GetGeometry();
             
             const double nodal_area  = r_geometry[i].FastGetSolutionStepValue(NODAL_AREA, 0);
             const Vector nodal_force = r_geometry[i].FastGetSolutionStepValue(REACTION);

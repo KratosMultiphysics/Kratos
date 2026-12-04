@@ -83,7 +83,7 @@ namespace Kratos
         {
             if (Variables.N[i] > std::numeric_limits<double>::epsilon() )
             {
-                auto r_geometry = GetGeometry();
+                const auto& r_geometry = GetGeometry();
                 array_1d<double, 3 > nodal_velocity = ZeroVector(3);
                 if (r_geometry[i].SolutionStepsDataHas(VELOCITY))
                     nodal_velocity = r_geometry[i].FastGetSolutionStepValue(VELOCITY);
@@ -238,7 +238,7 @@ namespace Kratos
         {
             if (Variables.N[i] > std::numeric_limits<double>::epsilon() )
             {
-                auto r_geometry = GetGeometry();
+                const auto& r_geometry = GetGeometry();
                 array_1d<double, 3 > nodal_velocity = ZeroVector(3);
                 if (r_geometry[i].SolutionStepsDataHas(VELOCITY))
                     nodal_velocity = r_geometry[i].FastGetSolutionStepValue(VELOCITY);
