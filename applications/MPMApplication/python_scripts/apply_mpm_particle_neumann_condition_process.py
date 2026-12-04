@@ -168,3 +168,7 @@ class ApplyMPMParticleNeumannConditionProcess(KratosMultiphysics.Process):
 
                 mpc.SetValuesOnIntegrationPoints(KratosMPM.POINT_LOAD,[self.value],self.model_part.ProcessInfo)
 
+            else:
+                # Outside the interval no load is applied (the condition keeps the last value otherwise)
+                mpc.SetValuesOnIntegrationPoints(KratosMPM.POINT_LOAD,[KratosMultiphysics.Vector(3, 0.0)],self.model_part.ProcessInfo)
+
