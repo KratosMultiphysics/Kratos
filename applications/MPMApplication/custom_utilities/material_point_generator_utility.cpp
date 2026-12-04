@@ -293,8 +293,10 @@ namespace Kratos::MaterialPointGeneratorUtility
                         }
                     }
                     else {
-                        rMPMModelPart.CreateSubModelPart(submodelpart_name);
-                        rMPMModelPart.SetConditions(submodelpart.pConditions());
+                        // Add the grid conditions to the corresponding sub model part (and thus to its parents),
+                        // without replacing the conditions container of the MPM model part
+                        rMPMModelPart.CreateSubModelPart(submodelpart_name).AddConditions(
+                            submodelpart.ConditionsBegin(), submodelpart.ConditionsEnd());
                     }
                 }
                  // For boundary conditions: create material point conditions for all the necessary conditions
