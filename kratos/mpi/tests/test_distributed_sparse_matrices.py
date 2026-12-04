@@ -129,7 +129,31 @@ class TestDistributedSparseMatrices(KratosUnittest.TestCase):
 
         y = A@b
 
+        #SpMM: B = A*A, checked against the square of the reference matrix Aref_all
         B = A.SpMM(A)
+
+        A_rows = {}
+        for (i, j), value in self.Aref_all.items():
+            A_rows.setdefault(i, {})[j] = value
+        Cref = {}
+        for i, row_i in A_rows.items():
+            acc = {}
+            for j, aij in row_i.items():
+                for k, ajk in A_rows.get(j, {}).items():
+                    acc[k] = acc.get(k, 0.0) + aij * ajk
+            for k, value in acc.items():
+                if value != 0.0:
+                    Cref[(i, k)] = value
+
+        B_row_numbering = B.GetRowNumbering()
+        for (i, k), value in Cref.items():
+            if B_row_numbering.IsLocal(i):
+                #note: the binding takes (i, j) as two args, so the dunder must be called explicitly
+                self.assertEqual(B.__getitem__(i, k), value, 1e-14)
+
+        #completeness: the product must not carry entries beyond the reference pattern (summed over all ranks)
+        total_nnz = B.GetDiagonalBlock().nnz() + B.GetOffDiagonalBlock().nnz()
+        self.assertEqual(kratos_comm.SumAll(total_nnz), len(Cref))
 
         for i in range(y.LocalSize()):
             global_i = y.GetNumbering().GlobalId(i);

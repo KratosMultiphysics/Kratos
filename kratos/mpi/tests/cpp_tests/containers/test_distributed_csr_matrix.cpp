@@ -552,6 +552,15 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixSmallRectangularMatrixMultiply, Kr
             KRATOS_EXPECT_EQ(ref_value, C.GetLocalDataByGlobalId(i, j));
         }
     }
+
+    //Completeness check: the product must not carry spurious entries beyond the reference pattern
+    // (the loop above only checks that reference entries are present and correct)
+    const IndexType local_nnz = C.GetDiagonalBlock().nnz() + C.GetOffDiagonalBlock().nnz();
+    KRATOS_EXPECT_EQ(r_comm.SumAll(local_nnz), Cref.size());
+
+    //independent global guard: ||C||_F must match the reference
+    const double ref_norm = std::sqrt(11.0*11.0 + 12.0*12.0 + 6.0*6.0 + 9.0*9.0 + 35.0*35.0 + 42.0*42.0);
+    KRATOS_EXPECT_NEAR(C.NormFrobenius(), ref_norm, 1e-12);
 }
 
 KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixDiagonalValues, KratosMPICoreFastSuite)
