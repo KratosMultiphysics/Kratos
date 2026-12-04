@@ -66,7 +66,7 @@ class ApplyMPMParticleNeumannConditionProcess(KratosMultiphysics.Process):
 
         # get variable imposed and check
         variable_name = settings["variable_name"].GetString()
-        variable_name_list = ["POINT_LOAD","LINE_LOAD","SURFACE_LOAD"]
+        variable_name_list = ["POINT_LOAD"]
         if(variable_name in variable_name_list):
             self.variable = KratosMultiphysics.KratosGlobals.GetVariable(variable_name)
         else:
