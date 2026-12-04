@@ -343,11 +343,12 @@ class MPMFromJsonCheckResultProcess(LegacyFromJsonCheckResultProcess, KratosUnit
         reltol = self.params["relative_tolerance"].GetDouble()
         time = self.model_part.ProcessInfo.GetValue(KratosMultiphysics.TIME)
         dt = self.model_part.ProcessInfo.GetValue(KratosMultiphysics.DELTA_TIME)
-        step = self.model_part.ProcessInfo.GetValue(KratosMultiphysics.STEP)
         self.time_counter += dt
         if self.time_counter > self.frequency:
             self.time_counter = 0.0
             input_time_list = self.data["TIME"]
+            # Index of the reference entry nearest to the current time (as for the interpolated scalar values)
+            time_index = min(range(len(input_time_list)), key=lambda i: abs(input_time_list[i] - time))
 
             # Material points values
             for mp in self.__get_entities():
@@ -377,14 +378,14 @@ class MPMFromJsonCheckResultProcess(LegacyFromJsonCheckResultProcess, KratosUnit
                                     isclosethis = t_isclose(value[component_index], value_json, rel_tol=reltol, abs_tol=tol)
                                     self.assertTrue(isclosethis, msg=(str(value[component_index]) + " != "+str(value_json) + ", rel_tol = " + str(reltol) + ", abs_tol = " + str(tol) + " : Error checking material point " + str(mp.Id) + " " + variable_name + " results."))
                             else:
-                                values_json = self.data["MP_"+str(mp.Id)][variable_name][step - 1]
+                                values_json = self.data["MP_"+str(mp.Id)][variable_name][time_index]
                                 for index in range(len(value)):
                                     value_json = values_json[index] # self.__linear_interpolation(time, input_time_list, values_json[index])
                                     isclosethis = t_isclose(value[index], value_json, rel_tol=reltol, abs_tol=tol)
                                     self.assertTrue(isclosethis, msg=(str(value) + " != " + str(value_json) + ", rel_tol = " + str(reltol) + ", abs_tol = " + str(tol) + " : Error checking material point " + str(mp.Id) + " " + variable_name + " results."))
                         # Vector variable
                         elif variable_type == "Vector":
-                            values_json = self.data["MP_"+str(mp.Id)][variable_name][step - 1]
+                            values_json = self.data["MP_"+str(mp.Id)][variable_name][time_index]
                             for index in range(len(value)):
                                 value_json = values_json[index] # self.__linear_interpolation(time, input_time_list, values_json[index])
                                 isclosethis = t_isclose(value[index], value_json, rel_tol=reltol, abs_tol=tol)
