@@ -223,6 +223,10 @@ class MPMSolver(PythonSolver):
                 KratosMultiphysics.Logger.PrintInfo("::[MPMSolver]:: ","WARNING: No stabilization considered for a mixed formulation.")
             elif (stabilization =="ppp"): #Polynomial Pressure Projection stabilization
                 stabilization_type = 1
+            else:
+                err_msg  = "The requested stabilization \"" + stabilization + "\" is not available!\n"
+                err_msg += "Available options are: \"none\", \"ppp\""
+                raise Exception(err_msg)
             self.grid_model_part.ProcessInfo.SetValue(KratosMPM.STABILIZATION_TYPE, stabilization_type)
 
         # Assigning extra information to the main model part
