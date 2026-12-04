@@ -268,11 +268,15 @@ class MPMSolver(PythonSolver):
         if not self.model.HasModelPart(material_point_model_part_name):
             self.material_point_model_part = self.model.CreateModelPart(material_point_model_part_name) # Equivalent to model_part3 in the old format
             self.material_point_model_part.ProcessInfo.SetValue(KratosMultiphysics.DOMAIN_SIZE, domain_size)
+        else:
+            self.material_point_model_part = self.model.GetModelPart(material_point_model_part_name)
 
         # Grid model part definition
         if not self.model.HasModelPart("Background_Grid"):
             self.grid_model_part = self.model.CreateModelPart("Background_Grid") #Equivalent to model_part1 in the old format
             self.grid_model_part.ProcessInfo.SetValue(KratosMultiphysics.DOMAIN_SIZE, domain_size)
+        else:
+            self.grid_model_part = self.model.GetModelPart("Background_Grid")
 
         if not self.is_restarted():
             # Initial material model part definition
@@ -280,6 +284,8 @@ class MPMSolver(PythonSolver):
             if not self.model.HasModelPart(initial_mesh_model_part_name):
                 self.initial_mesh_model_part = self.model.CreateModelPart(initial_mesh_model_part_name) #Equivalent to model_part2 in the old format
                 self.initial_mesh_model_part.ProcessInfo.SetValue(KratosMultiphysics.DOMAIN_SIZE, domain_size)
+            else:
+                self.initial_mesh_model_part = self.model.GetModelPart(initial_mesh_model_part_name)
 
 
     def _AddVariablesToModelPart(self, model_part):
