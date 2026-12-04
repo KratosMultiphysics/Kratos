@@ -536,6 +536,8 @@ public:
     }
 
     // y += A^t*x  -- where A is *this
+    // NOTE: this call INCREMENTS y (y += A^t*x); as with the rest of the framework (uninitializing
+    // constructors of SystemVector/DistributedSystemVector) the caller must have initialized y beforehand
     // NOTE ON OWNERSHIP: when pTransposeExporter is nullptr a new exporter is constructed and returned;
     // in that case the caller owns the returned pointer and must delete it (reuse it by passing it back in later calls)
     DistributedVectorExporter<TIndexType>* TransposeSpMV(const DistributedSystemVector<TDataType,TIndexType>& x,
