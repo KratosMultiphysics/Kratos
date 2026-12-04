@@ -70,7 +70,7 @@ namespace Kratos::MaterialPointGeneratorUtility
             for (ModelPart::ElementIterator i = submodelpart.ElementsBegin();
                 i != submodelpart.ElementsEnd(); i++)
             {
-                if (i->IsDefined(ACTIVE))
+                if (i->Is(ACTIVE))
                 {
                     Properties::Pointer properties = i->pGetProperties();
                     const double density = i->GetProperties()[DENSITY];
