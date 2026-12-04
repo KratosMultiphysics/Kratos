@@ -21,6 +21,43 @@
 namespace Kratos::Testing
 {
 
+KRATOS_TEST_CASE_IN_SUITE(SkinDetectionProcessMPIInterfaceHashCollision, KratosMPICoreFastSuite)
+{
+    const DataCommunicator& r_data_communicator = Testing::GetDefaultDataCommunicator();
+    const int rank = r_data_communicator.Rank();
+    if (r_data_communicator.Size() < 2) {
+        return;
+    }
+
+    // These distinct edges collide with the hash used by the Linux CI build.
+    const std::vector<IndexType> first_edge{34053, 34054};
+    const std::vector<IndexType> second_edge{38659, 38660};
+
+    Model model;
+    ModelPart& r_model_part = model.CreateModelPart("Main", 2);
+    r_model_part.AddNodalSolutionStepVariable(PARTITION_INDEX);
+    const auto p_properties = r_model_part.CreateNewProperties(0);
+
+    if (rank < 2) {
+        for (const auto id : {34053, 34054, 38659, 38660}) {
+            auto p_node = r_model_part.CreateNewNode(id, static_cast<double>(id), 0.0, 0.0);
+            p_node->FastGetSolutionStepValue(PARTITION_INDEX) = 0;
+        }
+        const IndexType private_node_id = 100000000 + rank;
+        auto p_private_node = r_model_part.CreateNewNode(private_node_id, 0.0, 1.0, 0.0);
+        p_private_node->FastGetSolutionStepValue(PARTITION_INDEX) = rank;
+        const auto& r_edge = rank == 0 ? first_edge : second_edge;
+        r_model_part.CreateNewElement(
+            "Element2D3N", 1, {r_edge[0], r_edge[1], private_node_id}, p_properties);
+    }
+
+    ParallelFillCommunicator(r_model_part, r_data_communicator).Execute();
+    SkinDetectionProcess<2>(r_model_part).Execute();
+
+    KRATOS_EXPECT_EQ(r_model_part.NumberOfConditions(), rank < 2 ? 3 : 0);
+    KRATOS_EXPECT_EQ(r_data_communicator.SumAll(r_model_part.NumberOfConditions()), 6);
+}
+
 KRATOS_TEST_CASE_IN_SUITE(SkinDetectionProcessLargeMPIInterfaceExchange, KratosMPICoreFastSuite)
 {
     constexpr std::size_t number_of_faces_per_neighbour = 16385;

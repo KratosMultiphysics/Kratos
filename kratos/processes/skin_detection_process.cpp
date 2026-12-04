@@ -460,56 +460,31 @@ void SkinDetectionProcess<TDim>::FilterMPIInterfaceNodes(
         // Define the send tag
         const int tag_send = 1;
 
-        // We generate the hash of the faces to use the communicator to send
-        std::unordered_map<std::size_t, bool> faces_mpi_counter;
-        std::unordered_map<std::size_t, VectorIndexType> faces_hash_map;
-        std::vector<std::size_t> faces_to_remove_hash;
-        VectorIndexHasher<std::vector<std::size_t>> vector_hasher;
-        faces_to_remove_hash.reserve(faces_to_remove.size());
-        for (auto& r_face_to_remove : faces_to_remove) {
-            const std::size_t hash_face = vector_hasher(r_face_to_remove);
-            faces_to_remove_hash.push_back(hash_face);
-            faces_mpi_counter.insert({hash_face, false});
-            faces_hash_map.insert({hash_face, r_face_to_remove});
+        std::vector<IndexType> face_node_ids;
+        for (const auto& r_face : faces_to_remove) {
+            face_node_ids.push_back(r_face.size());
+            face_node_ids.insert(face_node_ids.end(), r_face.begin(), r_face.end());
         }
 
         // Exchange with each neighbour following the communicator colors. A blocking Send-all followed by
         // Recv-all deadlocks once messages exceed the MPI eager limit, SendRecv per color pair does not
         for (const int neighbour_rank : r_neighbour_indices) {
             if (neighbour_rank < 0) continue;
-            const std::vector<std::size_t> rec_faces_to_remove_hash = r_data_communicator.SendRecv(
-                faces_to_remove_hash, neighbour_rank, tag_send, neighbour_rank, tag_send);
+            const std::vector<IndexType> received_face_node_ids = r_data_communicator.SendRecv(
+                face_node_ids, neighbour_rank, tag_send, neighbour_rank, tag_send);
 
-            // Update the faces to be removed
-            for (auto& r_hash_hash : rec_faces_to_remove_hash) {
-                auto it_find_face = faces_mpi_counter.find(r_hash_hash);
-                if (it_find_face != faces_mpi_counter.end()) {
-                    it_find_face->second = true;
+            auto it_node_id = received_face_node_ids.begin();
+            while (it_node_id != received_face_node_ids.end()) {
+                const auto number_of_nodes = *it_node_id++;
+                const VectorIndexType face(it_node_id, it_node_id + number_of_nodes);
+                if (std::all_of(face.begin(), face.end(), [&rSetNodeIdsInterface](const IndexType id) {
+                    return rSetNodeIdsInterface.find(id) != rSetNodeIdsInterface.end();
+                })) {
+                    rInverseFaceMap.erase(face);
                 }
+                it_node_id += number_of_nodes;
             }
         }
-
-        // Now we create the vector of ids to be removed
-        std::vector<std::size_t> final_faces_to_remove;
-        for (auto& r_face_pair : faces_mpi_counter) {
-            if (r_face_pair.second) {
-                final_faces_to_remove.push_back(r_face_pair.first);
-            }
-        }
-
-        // Finally filter the faces to be removed
-        faces_to_remove.clear();
-        for (auto& r_face_to_remove : final_faces_to_remove) {
-            auto it_find_face = faces_hash_map.find(r_face_to_remove);
-            if (it_find_face != faces_hash_map.end()) {
-                faces_to_remove.push_back(it_find_face->second);
-            }
-        }
-    }
-
-    // Finally we remove the MPi interface faces
-    for (auto& r_face_to_remove : faces_to_remove) {
-        rInverseFaceMap.erase(r_face_to_remove);
     }
 }
 
