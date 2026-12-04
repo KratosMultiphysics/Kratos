@@ -137,7 +137,7 @@ class ApplyMPM3DRotatingDirichletConditionProcess(ApplyMPMParticleDirichletCondi
         self._rotation_matrix.fill_identity()
 
     def _ComputeDeltaQuaternion(self, rot_velocity):
-        if (not isinstance(rot_velocity, KratosMultiphysics.Vector)) and rot_velocity.Size() != 3:
+        if (not isinstance(rot_velocity, KratosMultiphysics.Vector)) or rot_velocity.Size() != 3:
             raise Exception("expected input shall be a KratosMultiphysics.Vector object with size 3")
 
         omega = math.sqrt(rot_velocity[0]*rot_velocity[0] + rot_velocity[1]*rot_velocity[1] + rot_velocity[2]*rot_velocity[2])
