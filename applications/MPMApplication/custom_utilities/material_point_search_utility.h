@@ -205,7 +205,8 @@ namespace Kratos::MPMSearchElementUtility
                         element_itr->GetGeometry().IntegrationPoints()[0].Weight(), r_found_geom);
                 }
                 if (IsExplicitAndNeedsCorrection(element_itr->pGetGeometry(), rBackgroundGridModelPart.GetProcessInfo())) {
-                    is_found = false;
+                    // MP lies on a grid element edge: the bin-based search takes care of nudging it
+                    rThreadMissingElements[thread_id].push_back(&*element_itr);
                 } else {
                     for (IndexType j = 0; j < r_found_geom.PointsNumber(); ++j) {
                         rThreadActiveNodeIds[thread_id].push_back(r_found_geom.Points()[j].Id());
