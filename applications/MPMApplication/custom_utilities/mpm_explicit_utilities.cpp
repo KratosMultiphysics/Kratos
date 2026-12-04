@@ -12,6 +12,7 @@
 
 // Project includes
 #include "custom_utilities/mpm_explicit_utilities.h"
+#include "utilities/atomic_utilities.h"
 
 namespace Kratos
 {
@@ -248,7 +249,8 @@ namespace Kratos
                         array_1d<double, 3>& r_current_velocity = rGeom[i].FastGetSolutionStepValue(VELOCITY);
                         for (IndexType j = 0; j < dimension; j++)
                         {
-                            r_current_velocity[j] += rGeom.ShapeFunctionValue(int_p, i) * MP_Mass[0] * weight * MP_Velocity[0][j] / r_nodal_mass;
+                            // Nodes are shared by material points processed in parallel
+                            AtomicAdd(r_current_velocity[j], rGeom.ShapeFunctionValue(int_p, i) * MP_Mass[0] * weight * MP_Velocity[0][j] / r_nodal_mass);
                         }
                     }
                 }
