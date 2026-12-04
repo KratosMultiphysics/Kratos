@@ -312,6 +312,14 @@ namespace Kratos::MaterialPointGeneratorUtility
                     rMPMModelPart.CreateSubModelPart(submodelpart_name);
                     for (auto& r_cond : submodelpart.Conditions())
                     {
+                        // Reset the condition values, so that they are not inherited from the previous condition
+                        mpc_normal = ZeroVector(3);
+                        mpc_imposed_displacement[0] = ZeroVector(3);
+                        mpc_imposed_velocity[0] = ZeroVector(3);
+                        mpc_imposed_acceleration[0] = ZeroVector(3);
+                        mpc_penalty_coefficient[0] = 0.0;
+                        point_load[0] = ZeroVector(3);
+
                         Properties::Pointer properties = r_cond.pGetProperties();
                         // Flag whether condition is Neumann or Dirichlet
                         const bool is_neumann_condition = r_cond.GetValue(MPC_IS_NEUMANN);
