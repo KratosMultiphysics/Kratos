@@ -153,7 +153,7 @@ class ApplyMPMParticleDirichletConditionProcess(KratosMultiphysics.Process):
                     condition.SetValue(KratosMultiphysics.PENALTY_COEFFICIENT, self.penalty_coefficient)
         else:
             err_msg = '\n::[ApplyMPMParticleDirichletConditionProcess]:: W-A-R-N-I-N-G: You have specified invalid "material_points_per_condition", '
-            err_msg += 'or assigned negative values. \nPlease assign: "material_points_per_condition" > 0 or = 0 (for automatic value)!\n'
+            err_msg += 'or assigned negative values. \nPlease assign: "material_points_per_condition" > 0 (0 is only admissible for point conditions, which always use a single material point)!\n'
             raise Exception(err_msg)
 
     def ExecuteBeforeSolutionLoop(self):

@@ -34,6 +34,12 @@ String identifying the name of the target ModelPart to which the boundary condit
 
 ##### `material_points_per_condition`
 Defines the number of material point conditions used to replace each line or surface condition where Dirichlet boundary conditions must be imposed.
+Admissible values depend on the geometry of the conditions:
+* lines: `1`, `2`, `3`, `4` or `5`
+* triangles (3D): `1`, `3`, `6` or `12`
+* quadrilaterals (3D): `1`, `4`, `9` or `16`
+
+If `is_equal_distributed` is `true` (only available for lines), any positive number can be used.
 
 ##### `imposition_type`
 Defines the method to be used for imposing non-conforming Dirichlet boundary conditions. Available options are:
