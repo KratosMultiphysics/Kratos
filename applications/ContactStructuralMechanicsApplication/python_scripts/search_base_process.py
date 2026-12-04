@@ -680,7 +680,7 @@ class SearchBaseProcess(KM.Process):
 
             # We set the interface flag
             KM.VariableUtils().SetFlag(KM.INTERFACE, True, partial_model_part.Nodes)
-            if partial_model_part.NumberOfConditions() == 0 or partial_model_part.NumberOfGeometries() == 0:
+            if partial_model_part.NumberOfConditions() == 0 and partial_model_part.NumberOfGeometries() == 0:
                 KM.Logger.PrintInfo("Contact Process", "Using nodes for interface. We recommend to use conditions instead")
             else:
                 KM.VariableUtils().SetFlag(KM.INTERFACE, True, partial_model_part.Conditions)
