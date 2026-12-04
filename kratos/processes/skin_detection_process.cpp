@@ -454,12 +454,6 @@ void SkinDetectionProcess<TDim>::FilterMPIInterfaceNodes(
     // const auto rank = r_data_communicator.Rank();
     // const auto world_size = r_data_communicator.Size();
     const auto& r_neighbour_indices = r_communicator.NeighbourIndices();
-    std::vector<int> neighbour_indices;
-    for (auto& r_index : r_neighbour_indices) {
-        if (r_index >= 0) {
-            neighbour_indices.push_back(r_index);
-        }
-    }
 
     // We define a scope, so everything will be removed at the end, except the clean up of the faces_to_remove
     {
@@ -479,16 +473,12 @@ void SkinDetectionProcess<TDim>::FilterMPIInterfaceNodes(
             faces_hash_map.insert({hash_face, r_face_to_remove});
         }
 
-        // We send the list of the faces to be removed from the current ramk to the neighbour ranks
-        for (auto& r_destination_rank : neighbour_indices) {
-            // We send the faces_to_remove_hash to the other processes
-            r_data_communicator.Send(faces_to_remove_hash, r_destination_rank, tag_send);
-        }
-
-        // Now we receive the faces_to_remove from the rest of the processes
-        for (auto& r_origin_rank : neighbour_indices) {
-            std::vector<std::size_t> rec_faces_to_remove_hash;
-            r_data_communicator.Recv(rec_faces_to_remove_hash, r_origin_rank, tag_send);
+        // Exchange with each neighbour following the communicator colors. A blocking Send-all followed by
+        // Recv-all deadlocks once messages exceed the MPI eager limit, SendRecv per color pair does not
+        for (const int neighbour_rank : r_neighbour_indices) {
+            if (neighbour_rank < 0) continue;
+            const std::vector<std::size_t> rec_faces_to_remove_hash = r_data_communicator.SendRecv(
+                faces_to_remove_hash, neighbour_rank, tag_send, neighbour_rank, tag_send);
 
             // Update the faces to be removed
             for (auto& r_hash_hash : rec_faces_to_remove_hash) {
