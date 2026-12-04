@@ -94,21 +94,20 @@ class MpmAnalysis(AnalysisStage):
             aux_var_list_new = list(set(aux_var_list + aux_var_lagrange))
             project_parameters["solver_settings"]["auxiliary_variables_list"].SetStringArray(aux_var_list_new)
 
-            if project_parameters["solver_settings"].Has("auxiliary_dofs_list"):
-                aux_dof_list = project_parameters["solver_settings"]["auxiliary_dofs_list"].GetStringArray()
-                aux_dofs_list_new = list(set(aux_dof_list + aux_dofs_lagrange))
-            else:
-                project_parameters["solver_settings"].AddEmptyValue("auxiliary_dofs_list").SetStringArray([])
-                aux_dofs_list_new = list(set(aux_dofs_lagrange))
-            project_parameters["solver_settings"]["auxiliary_dofs_list"].SetStringArray(aux_dofs_list_new)
-            
-            if project_parameters["solver_settings"].Has("auxiliary_reaction_list"):
-                aux_reaction_list = project_parameters["solver_settings"]["auxiliary_reaction_list"].GetStringArray()
-                aux_reaction_list_new = list(set(aux_reaction_list + aux_reaction_lagrange))
-            else:
-                project_parameters["solver_settings"].AddEmptyValue("auxiliary_reaction_list").SetStringArray([])
-                aux_reaction_list_new = list(set(aux_reaction_lagrange))
-            project_parameters["solver_settings"]["auxiliary_reaction_list"].SetStringArray(aux_reaction_list_new)
+            if not project_parameters["solver_settings"].Has("auxiliary_dofs_list"):
+                project_parameters["solver_settings"].AddEmptyArray("auxiliary_dofs_list")
+            if not project_parameters["solver_settings"].Has("auxiliary_reaction_list"):
+                project_parameters["solver_settings"].AddEmptyArray("auxiliary_reaction_list")
+
+            # DOFs and reactions are paired by position: keep the order and append the Lagrange pairs
+            aux_dofs_list = project_parameters["solver_settings"]["auxiliary_dofs_list"].GetStringArray()
+            aux_reaction_list = project_parameters["solver_settings"]["auxiliary_reaction_list"].GetStringArray()
+            for dof, reaction in zip(aux_dofs_lagrange, aux_reaction_lagrange):
+                if dof not in aux_dofs_list:
+                    aux_dofs_list.append(dof)
+                    aux_reaction_list.append(reaction)
+            project_parameters["solver_settings"]["auxiliary_dofs_list"].SetStringArray(aux_dofs_list)
+            project_parameters["solver_settings"]["auxiliary_reaction_list"].SetStringArray(aux_reaction_list)
 
     def _CreateSolver(self):
         """ Create the Solver (and create and import the ModelPart if it is not already in the model) """
