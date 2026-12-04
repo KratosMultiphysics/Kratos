@@ -14,6 +14,8 @@
 
 // System includes
 #include <array>
+#include <cmath>
+#include <unordered_set>
 #include <vector>
 
 // External includes
@@ -160,7 +162,6 @@ public:
     explicit BDFScheme(BDFScheme& rOther)
         : BaseType(rOther)
         , mOrder(rOther.mOrder)
-        , mBDFCoefficients(rOther.mBDFCoefficients)
         , mpBDF(Kratos::make_unique<TimeDiscretization::BDF>(rOther.mOrder))
         , mSolutionVariables(rOther.mSolutionVariables)
         , mFirstDerivativeVariables(rOther.mFirstDerivativeVariables)
@@ -211,6 +212,7 @@ public:
         const auto& r_elems = r_model_part.Elements();
         const auto& r_conds = r_model_part.Conditions();
         const auto& r_process_info = r_model_part.GetProcessInfo();
+        const auto& r_bdf_coefficients = this->GetBDFCoefficients();
 
         // Getting entities container data
         auto elems_begin = r_elems.begin();
@@ -232,7 +234,7 @@ public:
             for (int k = 0; k < n_elems; ++k) {
                 // Calculate the local LHS and RHS contributions including the dynamics
                 auto it_elem = elems_begin + k;
-                const bool assemble = this->CalculateLocalSystemContributionWithDynamics(*it_elem, aux_tls, r_process_info);
+                const bool assemble = this->CalculateLocalSystemContribution(*it_elem, aux_tls, r_bdf_coefficients, r_process_info);
 
                 // Assemble the local contributions to the global system
                 if (assemble) {
@@ -246,7 +248,7 @@ public:
             for (int k = 0; k < n_conds; ++k) {
                 // Calculate the local LHS and RHS contributions including the dynamics
                 auto it_cond = conds_begin + k;
-                const bool assemble = this->CalculateLocalSystemContributionWithDynamics(*it_cond, aux_tls, r_process_info);
+                const bool assemble = this->CalculateLocalSystemContribution(*it_cond, aux_tls, r_bdf_coefficients, r_process_info);
 
                 // Assemble the local contributions to the global system
                 if (assemble) {
@@ -303,7 +305,7 @@ public:
             for (int k = 0; k < n_elems; ++k) {
                 // Calculate the local RHS contribution including the dynamics
                 auto it_elem = elems_begin + k;
-                const bool assemble = this->CalculateRightHandSideContributionWithDynamics(*it_elem, aux_tls, r_process_info);
+                const bool assemble = this->CalculateRightHandSideContribution(*it_elem, aux_tls, r_process_info);
 
                 // Assemble the local contributions to the global system
                 if (assemble) {
@@ -316,7 +318,7 @@ public:
             for (int k = 0; k < n_conds; ++k) {
                 // Calculate the local RHS contribution including the dynamics
                 auto it_cond = conds_begin + k;
-                const bool assemble = this->CalculateRightHandSideContributionWithDynamics(*it_cond, aux_tls, r_process_info);
+                const bool assemble = this->CalculateRightHandSideContribution(*it_cond, aux_tls, r_process_info);
 
                 // Assemble the local contributions to the global system
                 if (assemble) {
@@ -471,7 +473,12 @@ public:
      */
     const BdfCoefficientsType& GetBDFCoefficients() const
     {
-        return mBDFCoefficients;
+        const auto& r_model_part = this->GetModelPart();
+        const auto& r_process_info = r_model_part.GetProcessInfo();
+        KRATOS_ERROR_IF_NOT(r_process_info.Has(BDF_COEFFICIENTS))
+            << "'BDF_COEFFICIENTS' is not present in ProcessInfo container of strategy model part: "
+            << r_model_part.FullName()  << "." << std::endl;
+        return r_process_info[BDF_COEFFICIENTS];
     }
 
     ///@}
@@ -538,7 +545,6 @@ protected:
 
         // Set up the BDF coefficients utility and reserve the coefficients
         mpBDF = Kratos::make_unique<TimeDiscretization::BDF>(mOrder);
-        mBDFCoefficients = Vector(mOrder + 1, 0.0);
 
         // Create the solution and derivative variable lists from the settings
         this->CreateVariablesList(ThisParameters);
@@ -568,8 +574,6 @@ private:
 
     std::size_t mOrder = 2; /// The BDF integration order
 
-    BdfCoefficientsType mBDFCoefficients; /// The BDF coefficients of the current time step
-
     TimeDiscretization::BDF::UniquePointer mpBDF = nullptr; /// Utility to compute the BDF coefficients
 
     std::vector<const Variable<double>*> mSolutionVariables; /// The solution variables
@@ -582,7 +586,7 @@ private:
     ///@name Private Operations
     ///@{
 
-    void CheckDeltaTimeValue()
+    double GetAndCheckDeltaTime()
     {
         // Get the model part process info
         const auto& r_model_part = this->GetModelPart();
@@ -591,17 +595,81 @@ private:
         // Check that the time step is available
         KRATOS_ERROR_IF_NOT(r_process_info.Has(DELTA_TIME))
             << "DELTA_TIME is not set in the ProcessInfo. The BDF coefficients cannot be computed." << std::endl;
-            
+        const double dt_0 = r_process_info[DELTA_TIME];
+
         // For orders higher than 2 a constant time step is required
         if (mOrder > 2) {
-            const double dt_0 = r_process_info[DELTA_TIME];
             const double dt_1 = r_process_info.GetPreviousTimeStepInfo(1)[DELTA_TIME];
             KRATOS_ERROR_IF(std::abs(dt_0 - dt_1) > 1.0e-10 * (dt_0 + dt_1))
                 << "For BDF orders higher than 2 a constant time step is required. "
                 << "Previous time step: " << dt_1 << ", current time step: " << dt_0 << std::endl;
         }
+
+        // Return the current time step
+        return dt_0;
     }
 
+    /**
+     * @brief Calculates the first time derivative from the solution history
+     * @param rNode Node containing the solution history
+     * @param rBDFCoefficients Vector containing the BDF coefficients
+     * @param rSolutionVariable Solution variable from which the derivative is computed
+     * @return double The first time derivative at the current step
+     */
+    static double CalculateFirstDerivative(
+        const Node& rNode,
+        const BdfCoefficientsType& rBDFCoefficients,
+        const Variable<double>& rSolutionVariable)
+        {
+            double first_derivative = rBDFCoefficients[0] * rNode.FastGetSolutionStepValue(rSolutionVariable);
+            for (std::size_t i = 1; i < rBDFCoefficients.size(); ++i) {
+                first_derivative += rBDFCoefficients[i] * rNode.FastGetSolutionStepValue(rSolutionVariable, i);
+        }
+        return first_derivative;
+    }
+
+    /**
+     * @brief Calculates the second time derivative from the first derivative history
+     * @param rNode Node containing the first derivative history
+     * @param rBDFCoefficients Vector containing the BDF coefficients
+     * @param rFirstDerivativeVariable First derivative variable from which the second derivative is computed
+     * @return double The second time derivative at the current step
+     */
+    static double CalculateSecondDerivative(
+        const Node& rNode,
+        const BdfCoefficientsType& rBDFCoefficients,
+        const Variable<double>& rFirstDerivativeVariable)
+    {
+        double second_derivative = rBDFCoefficients[0] * rNode.FastGetSolutionStepValue(rFirstDerivativeVariable);
+        for (std::size_t i = 1; i < rBDFCoefficients.size(); ++i) {
+            second_derivative += rBDFCoefficients[i] * rNode.FastGetSolutionStepValue(rFirstDerivativeVariable, i);
+        }
+        return second_derivative;
+    }
+
+    /**
+     * @brief Calculates the current value of a variable from its derivative and history
+     * @details Given the BDF relation between a variable and its time derivative, this method
+     * solves for the current value of the variable from the prescribed derivative value and the
+     * previous values of the variable.
+     * @param rNode Node containing the variable history
+     * @param rBDFCoefficients Vector containing the BDF coefficients
+     * @param rVariable Variable whose current value is to be computed
+     * @param DerivativeValue Prescribed value of the variable time derivative at the current step
+     * @return double The current value of the variable
+     */
+    static double CalculateCurrentValueFromDerivative(
+        const Node& rNode,
+        const BdfCoefficientsType& rBDFCoefficients,
+        const Variable<double>& rVariable,
+        const double DerivativeValue)
+    {
+        double current_value = DerivativeValue;
+        for (std::size_t i = 1; i < rBDFCoefficients.size(); ++i) {
+            current_value -= rBDFCoefficients[i] * rNode.FastGetSolutionStepValue(rVariable, i);
+        }
+        return current_value / rBDFCoefficients[0];
+    }
 
     ///@}
     /**
@@ -630,9 +698,7 @@ private:
         // Expand each variable name into its components and add the corresponding time derivatives
         for (const auto& r_var_name : solution_variable_names) {
             if (!r_var_name.empty()) {
-                AddVariableWithDerivatives(
-                    r_var_name,
-                    domain_size);
+                AddVariableWithDerivatives(r_var_name, domain_size);
             }
         }
 
@@ -709,9 +775,10 @@ private:
      * @return bool True if the entity is active and its contributions are to be assembled
      */
     template<class TEntityType>
-    bool CalculateLocalSystemContributionWithDynamics(
+    bool CalculateLocalSystemContribution(
         TEntityType& rEntity,
         TLSType& rTLS,
+        const BdfCoefficientsType& rBDFCoefficients,
         const ProcessInfo& rProcessInfo)
     {
         if (rEntity.IsActive()) {
@@ -726,7 +793,7 @@ private:
             rEntity.CalculateDampingMatrix(rTLS.DampingMatrix, rProcessInfo);
 
             // Add the dynamic LHS contributions: LHS += c0^2 * M + c0 * D
-            const double c0 = mBDFCoefficients[0];
+            const double c0 = rBDFCoefficients[0];
             if (rTLS.MassMatrix.size1() != 0) {
                 noalias(rTLS.LocalMatrix) += rTLS.MassMatrix * (c0 * c0);
             }
@@ -767,7 +834,7 @@ private:
      * @return bool True if the entity is active and its contributions are to be assembled
      */
     template<class TEntityType>
-    bool CalculateRightHandSideContributionWithDynamics(
+    bool CalculateRightHandSideContribution(
         TEntityType& rEntity,
         TLSType& rTLS,
         const ProcessInfo& rProcessInfo)
@@ -806,14 +873,21 @@ private:
     }
 
     /**
-     * @brief Performing the prediction of the solution
+     * @brief Performs the BDF prediction of the solution
      * @details The generic implicit-scheme setup (initializing the linear systems and building the
      * master-slave constraints) is carried out by the base Predict through
-     * PrepareLinearSystemAndConstraints. This method performs the scheme-specific BDF time
-     * extrapolation:
-     *  - The solution variables are extrapolated to the current step with a quadratic formula.
-     *  - The master-slave constraints are then applied to the extrapolated solution.
-     *  - Finally, the velocity and acceleration are recomputed from the constrained solution history.
+     * PrepareLinearSystemAndConstraints. This method performs the scheme-specific BDF prediction:
+     *  - The BDF coefficients are computed for the current time step.
+     *  - Fixed first or second derivative DOFs are transferred to the corresponding solution DOF.
+     *    The derivative DOFs are auxiliary and are not part of the assembled linear system, so
+     *    their fixity has to be imposed through the solution variable. Fixing both derivatives,
+     *    or fixing a derivative together with the solution DOF, is rejected as overdetermined.
+     *  - The solution variables are extrapolated to the current step. If the solution DOF is
+     *    fixed, the extrapolated value is not used. When the fixity comes from a fixed derivative,
+     *    the solution value is derived from the fixed derivative instead.
+     *  - The master-slave constraints are applied to the predicted solution.
+     *  - The velocity and acceleration are recomputed from the constrained solution history.
+     *    Fixed derivative DOFs are preserved by UpdateDerivatives().
      * @param rImplicitStrategyData Auxiliary container with the linear system arrays
      */
     void PredictImpl(ImplicitStrategyData<TLinearAlgebra>& rImplicitStrategyData) override
@@ -823,111 +897,103 @@ private:
         // Get the model part and the current time step size
         auto& r_model_part = this->GetModelPart();
         auto& r_process_info = r_model_part.GetProcessInfo();
-        const double delta_time = r_process_info[DELTA_TIME];
 
         // Compute and save the BDF coefficients in the model part ProcessInfo
-        CheckDeltaTimeValue();
+        const double delta_time = GetAndCheckDeltaTime();
         mpBDF->ComputeAndSaveBDFCoefficients(r_process_info);
-        mBDFCoefficients = r_process_info[BDF_COEFFICIENTS]; // Update the internal copy of the BDF coefficients
+        const auto& r_bdf_coefficients = this->GetBDFCoefficients();
 
-        // If a first or second time derivative DOF is fixed, the corresponding solution DOF is fixed too
-        block_for_each(r_model_part.Nodes(), [this](Node& rNode){
+        // Update the nodal database with the prediction
+        // Note that this includes all effective DOFs as these are assumed to come from nodes in the model part
+        block_for_each(r_model_part.Nodes(), [this, &r_bdf_coefficients, delta_time](Node& rNode){
             for (std::size_t i_var = 0; i_var < mSolutionVariables.size(); ++i_var) {
+                // Get the 2nd order solution variable and its corresponding time derivative variables
                 const auto& r_solution_variable = *mSolutionVariables[i_var];
                 const auto& r_first_derivative_variable = *mFirstDerivativeVariables[i_var];
                 const auto& r_second_derivative_variable = *mSecondDerivativeVariables[i_var];
 
-                if (rNode.HasDofFor(r_second_derivative_variable) && rNode.IsFixed(r_second_derivative_variable)) {
+                // Capture the solution fixity before transferring the derivative fixity
+                const bool solution_is_fixed = rNode.IsFixed(r_solution_variable);
+                const bool first_derivative_is_fixed = rNode.IsFixed(r_first_derivative_variable);
+                const bool second_derivative_is_fixed = rNode.IsFixed(r_second_derivative_variable);
+                const bool has_fixed_derivative = first_derivative_is_fixed || second_derivative_is_fixed;
+
+                // Check that the fixity is not overdetermined
+                KRATOS_ERROR_IF(first_derivative_is_fixed && second_derivative_is_fixed)
+                    << "Both the first and second time derivatives of variable '"
+                    << r_solution_variable.Name() << "' are fixed at node " << rNode.Id()
+                    << ". This combination is overdetermined." << std::endl;
+                KRATOS_ERROR_IF(has_fixed_derivative && solution_is_fixed)
+                    << "The solution variable '" << r_solution_variable.Name()
+                    << "' and one of its time derivatives are fixed at node " << rNode.Id()
+                    << ". This combination is overdetermined." << std::endl;
+              
+                // If there is a fixed time derivative, the solution is set to the value derived
+                // from the 2nd or 1st derivative fixed values. If not, a prediction is computed
+                // from the previous step velocity and acceleration.
+                if (has_fixed_derivative) {
+                    // Compute the solution value derived from the fixed derivative
+                    double u_derived = 0.0;
+                    if (second_derivative_is_fixed) {
+                        // Compute the velocity and the solution from the fixed acceleration value using the BDF formula
+                        const double a_0 = rNode.FastGetSolutionStepValue(r_second_derivative_variable);
+                        const double v_derived = CalculateCurrentValueFromDerivative(rNode, r_bdf_coefficients, r_first_derivative_variable, a_0);
+                        rNode.FastGetSolutionStepValue(r_first_derivative_variable) = v_derived;
+                        u_derived = CalculateCurrentValueFromDerivative(rNode, r_bdf_coefficients, r_solution_variable, v_derived);
+                    } else {
+                        // Compute the solution from the fixed velocity value using the BDF formula
+                        const double v_0 = rNode.FastGetSolutionStepValue(r_first_derivative_variable);
+                        u_derived = CalculateCurrentValueFromDerivative(rNode, r_bdf_coefficients, r_solution_variable, v_0);
+                    }
+
+                    // Impose and fix the solution value derived from the fixed derivative
                     rNode.Fix(r_solution_variable);
-                } else if (rNode.HasDofFor(r_first_derivative_variable) && rNode.IsFixed(r_first_derivative_variable)) {
-                    rNode.Fix(r_solution_variable);
-                }
-            }
-        });
+                    rNode.FastGetSolutionStepValue(r_solution_variable) = u_derived;
 
-        // Extrapolate the solution variables to the current step (nodally for efficiency)
-        // Note that the solution variables are assumed to be second order, so both the first and
-        // second derivative variables are always available for each solution variable
-        block_for_each(r_model_part.Nodes(), [this, delta_time](Node& rNode){
-            for (std::size_t i_var = 0; i_var < mSolutionVariables.size(); ++i_var) {
-                const auto& r_solution_variable = *mSolutionVariables[i_var];
-                const auto& r_first_derivative_variable = *mFirstDerivativeVariables[i_var];
-                const auto& r_second_derivative_variable = *mSecondDerivativeVariables[i_var];
-
-                double& u0 = rNode.FastGetSolutionStepValue(r_solution_variable);
-                double& v0 = rNode.FastGetSolutionStepValue(r_first_derivative_variable);
-
-                if (rNode.HasDofFor(r_second_derivative_variable) &&
-                    rNode.IsFixed(r_second_derivative_variable)) {
-                    // The acceleration is fixed: compute the velocity and the solution from the
-                    // fixed acceleration value using the BDF formula
-                    const double a0 = rNode.FastGetSolutionStepValue(r_second_derivative_variable);
-                    v0 = a0;
-                    for (std::size_t i_order = 1; i_order < mOrder + 1; ++i_order) {
-                        v0 -= mBDFCoefficients[i_order] *
-                              rNode.FastGetSolutionStepValue(r_first_derivative_variable, i_order);
-                    }
-                    v0 /= mBDFCoefficients[0];
-
-                    u0 = v0;
-                    for (std::size_t i_order = 1; i_order < mOrder + 1; ++i_order) {
-                        u0 -= mBDFCoefficients[i_order] *
-                              rNode.FastGetSolutionStepValue(r_solution_variable, i_order);
-                    }
-                    u0 /= mBDFCoefficients[0];
-                } else if (rNode.HasDofFor(r_first_derivative_variable) &&
-                           rNode.IsFixed(r_first_derivative_variable)) {
-                    // The velocity is fixed: compute the solution from the fixed velocity
-                    // value using the BDF formula
-                    u0 = v0;
-                    for (std::size_t i_order = 1; i_order < mOrder + 1; ++i_order) {
-                        u0 -= mBDFCoefficients[i_order] *
-                              rNode.FastGetSolutionStepValue(r_solution_variable, i_order);
-                    }
-                    u0 /= mBDFCoefficients[0];
-                } else if (!rNode.IsFixed(r_solution_variable)) {
+                } else if (!solution_is_fixed) {
                     // Free DOF: quadratic extrapolation from the previous step values
-                    const double u1 = rNode.FastGetSolutionStepValue(r_solution_variable, 1);
-                    const double v1 = rNode.FastGetSolutionStepValue(r_first_derivative_variable, 1);
-                    const double a1 = rNode.FastGetSolutionStepValue(r_second_derivative_variable, 1);
-                    u0 = u1 + delta_time * v1 + 0.5 * delta_time * delta_time * a1;
+                    double& u_0 = rNode.FastGetSolutionStepValue(r_solution_variable);
+                    const double u_1 = rNode.FastGetSolutionStepValue(r_solution_variable, 1);
+                    const double v_1 = rNode.FastGetSolutionStepValue(r_first_derivative_variable, 1);
+                    const double a_1 = rNode.FastGetSolutionStepValue(r_second_derivative_variable, 1);
+                    u_0 = u_1 + delta_time * v_1 + 0.5 * delta_time * delta_time * a_1;
                 }
             }
         });
 
-        // Apply the master-slave constraints to the prediction
+        // Apply the master-slave constraints to the nodal database predicted values
         const auto& r_comm = r_model_part.GetCommunicator().GetDataCommunicator();
         const unsigned int n_constraints_loc = r_model_part.MasterSlaveConstraints().size();
         const unsigned int n_constraints_glob = r_comm.SumAll(n_constraints_loc);
-
-        auto& r_dof_set = *(rImplicitStrategyData.pGetDofSet());
-        auto& r_eff_dof_set = *(rImplicitStrategyData.pGetEffectiveDofSet());
 
         if (n_constraints_glob != 0) {
             // Check that constraints have been built
             auto p_constraints_T = rImplicitStrategyData.pGetConstraintsT();
             auto p_constraints_Q = rImplicitStrategyData.pGetConstraintsQ();
             KRATOS_ERROR_IF(p_constraints_T == nullptr || p_constraints_Q == nullptr) << "The master-slave constraints have not been built yet." << std::endl;
-
+            
             // Set the prediction effective vector from the effective DOFs values
+            auto& r_eff_dof_set = *(rImplicitStrategyData.pGetEffectiveDofSet());
             VectorType y_p(r_eff_dof_set.size());
             block_for_each(r_eff_dof_set, [&y_p](DofType& rEffDof){
                 y_p[rEffDof.EffectiveEquationId()] = rEffDof.GetSolutionStepValue();
             });
-
+            
             // Apply the prediction to the constraints only DOFs
+            //TODO: I think we can skip this as it is already done in the model part nodal loop (constraints only DOFs are associated to a node in the model part)
             IndexPartition<IndexType>(this->mConstraintsOnlyDofs.size()).for_each([&](IndexType Index){
                 auto p_constr_only_dof = this->mConstraintsOnlyDofs[Index];
                 if (p_constr_only_dof->IsFree()) {
                     p_constr_only_dof->GetSolutionStepValue() = y_p[p_constr_only_dof->EffectiveEquationId()];
                 }
             });
-
+            
             // Apply the master-slave constraints to the prediction effective vector
+            auto& r_dof_set = *(rImplicitStrategyData.pGetDofSet());
             VectorType x_p(r_dof_set.size());
             (this->GetBuilder()).CalculateSolutionVector(y_p, *p_constraints_T, *p_constraints_Q, x_p); // x_p = T*y_p + q
 
-            // Update the nodal DOFs with the prediction
+            // Update the nodal DOFs with the constrained prediction vector
             block_for_each(r_dof_set, [&x_p](DofType& rDof){
                 if (rDof.IsFree()) {
                     rDof.GetSolutionStepValue() = x_p[rDof.EquationId()];
@@ -943,32 +1009,30 @@ private:
 
     /**
      * @brief Updates the time derivatives (velocity and acceleration) of all the nodes
-     * @details It recomputes the velocity and the acceleration from the (updated) displacement history with the BDF formula.
+     * @details The derivatives are recomputed from the updated solution history with the BDF
+     * formula. Fixed derivative DOFs are auxiliary boundary conditions and are therefore not
+     * overwritten.
      */
     void UpdateDerivatives()
     {
         const auto& r_model_part = this->GetModelPart();
-        block_for_each(r_model_part.Nodes(), [this](Node& rNode){
-
+        const auto& r_bdf_coefficients = this->GetBDFCoefficients();
+        block_for_each(r_model_part.Nodes(), [this, &r_bdf_coefficients](Node& rNode){
             for (std::size_t i_var = 0; i_var < mSolutionVariables.size(); ++i_var) {
+                // Get variables
                 const auto& r_solution_variable = *mSolutionVariables[i_var];
                 const auto& r_first_derivative_variable = *mFirstDerivativeVariables[i_var];
-
-                // Update the first derivative (velocity)
-                double first_derivative = mBDFCoefficients[0] * rNode.FastGetSolutionStepValue(r_solution_variable);
-                for (std::size_t i_order = 1; i_order < mOrder + 1; ++i_order) {
-                    first_derivative += mBDFCoefficients[i_order] * rNode.FastGetSolutionStepValue(r_solution_variable, i_order);
-                }
-                rNode.FastGetSolutionStepValue(r_first_derivative_variable) = first_derivative;
-
-                // Update the second derivative (acceleration)
                 const auto& r_second_derivative_variable = *mSecondDerivativeVariables[i_var];
 
-                double second_derivative = mBDFCoefficients[0] * rNode.FastGetSolutionStepValue(r_first_derivative_variable);
-                for (std::size_t i_order = 1; i_order < mOrder + 1; ++i_order) {
-                    second_derivative += mBDFCoefficients[i_order] * rNode.FastGetSolutionStepValue(r_first_derivative_variable, i_order);
+                // Update the first derivative (velocity)
+                if (!rNode.IsFixed(r_first_derivative_variable)) {
+                    rNode.FastGetSolutionStepValue(r_first_derivative_variable) = CalculateFirstDerivative(rNode, r_bdf_coefficients, r_solution_variable);
                 }
-                rNode.FastGetSolutionStepValue(r_second_derivative_variable) = second_derivative;
+
+                // Update the second derivative (acceleration)
+                if (!rNode.IsFixed(r_second_derivative_variable)) {
+                    rNode.FastGetSolutionStepValue(r_second_derivative_variable) = CalculateSecondDerivative(rNode, r_bdf_coefficients, r_first_derivative_variable);
+                }
             }
         });
     }

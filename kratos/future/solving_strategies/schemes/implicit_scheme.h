@@ -1078,21 +1078,7 @@ public:
         DofsArrayType& rDofSet,
         DofsArrayType& rEffectiveDofSet)
     {
-        if (mpModelPart->NumberOfMasterSlaveConstraints() != 0) {
-            // // Create a temporary std::unordered_set to make the search efficient
-            // std::unordered_set<typename DofType::Pointer> aux_dof_set(rDofSet.GetContainer().begin(), rDofSet.GetContainer().end());
-
-            // // Find the constraints only DOFs by comparing the standard DOF set to the effective one
-            // // Those nodes appearing in the effective DOFs set but not in the standard one are constraints only DOFs
-            // std::vector<typename DofType::Pointer> constr_only_dofs;
-            // constr_only_dofs.reserve(rEffectiveDofSet.size());
-            // for (unsigned int i = 0; i < rEffectiveDofSet.size(); ++i) {
-            //     auto p_eff_dof = rEffectiveDofSet.ptr_begin() + i;
-            //     if (aux_dof_set.find(*p_eff_dof) == aux_dof_set.end()) {
-            //         constr_only_dofs.push_back(*p_eff_dof);
-            //     }
-            // }
-            
+        if (mpModelPart->NumberOfMasterSlaveConstraints() != 0) {           
             // Update the constraints only DOFs with the effective solution increment values
             IndexPartition<IndexType>(mConstraintsOnlyDofs.size()).for_each([&](IndexType Index){
                 auto p_constr_only_dof = mConstraintsOnlyDofs[Index];

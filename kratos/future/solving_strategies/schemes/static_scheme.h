@@ -196,7 +196,7 @@ public:
             VectorType y_p(r_eff_dof_set.size());
             block_for_each(r_eff_dof_set, [&y_p](DofType& rEffDof){
                 if (rEffDof.IsFree()) {
-                    y_p[rEffDof.EffectiveEquationId()] = rEffDof.GetSolutionStepValue(1); //  If free, get the previous step value
+                    y_p[rEffDof.EffectiveEquationId()] = rEffDof.GetSolutionStepValue(1); // If free, get the previous step value
                 } else {
                     y_p[rEffDof.EffectiveEquationId()] = rEffDof.GetSolutionStepValue(); // If fixed, get the BC value
                 }
