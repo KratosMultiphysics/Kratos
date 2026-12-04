@@ -110,7 +110,7 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
                             std::vector<IndexType>& indices){
         self.Assemble(values,indices);
         })
-        .def("Dot", &DistributedSystemVector<double,IndexType>::Dot)
+        .def("Dot", &DistributedSystemVector<double,IndexType>::Dot, py::arg("other_vector"), py::arg("gather_on_rank") = 0)
 
         //inplace
         .def("__iadd__", [](DistributedSystemVector<double,IndexType>& self, const DistributedSystemVector<double,IndexType>& other_vec) -> DistributedSystemVector<double,IndexType>& {self += other_vec; return self;}, py::is_operator() )
@@ -209,7 +209,9 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         .def("TransposeSpMV", [](DistributedCsrMatrix<double,IndexType>& rA,
                         DistributedSystemVector<double,IndexType>& x,
                         DistributedSystemVector<double,IndexType>& y){
-            rA.TransposeSpMV(x,y);
+            //TransposeSpMV returns ownership of an on-the-fly constructed exporter when none is passed;
+            //the exporter is not exposed to python, so the binding owns and releases it here
+            std::unique_ptr<DistributedVectorExporter<IndexType>> p_transpose_exporter(rA.TransposeSpMV(x,y));
         })
         .def("SpMM", [](const DistributedCsrMatrix<double,IndexType>& self,
                         const DistributedCsrMatrix<double,IndexType>& rB){

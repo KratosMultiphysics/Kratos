@@ -277,6 +277,26 @@ public:
     ///@{
     void Clear()
     {
+        //emulate CsrMatrix::Clear(): release the data of both blocks (diagonal and off-diagonal) and zero their sizes,
+        //then drop all the distributed-only state (nonlocal cached data and communication plans)
+        GetDiagonalBlock().Clear();
+        GetOffDiagonalBlock().Clear();
+
+        //reset the numberings so that size1()/size2() and the local sizes all report zero afterwards
+        mpRowNumbering = Kratos::make_unique< DistributedNumbering<TIndexType> >(GetComm(), static_cast<TIndexType>(0), GetComm().Size());
+        mpColNumbering = Kratos::make_unique< DistributedNumbering<TIndexType> >(GetComm(), static_cast<TIndexType>(0), GetComm().Size());
+
+        mNonLocalData.clear();
+        mOffDiagonalLocalIds.clear();
+        mOffDiagonalGlobalIds.clear();
+
+        mfem_assemble_colors.clear();
+        mRecvCachedIJ.clear();
+        mSendCachedIJ.clear();
+        mPointersToRecvValues.clear();
+        mPointersToSendValues.clear();
+
+        mpVectorImporter.reset();
     }
 
     inline const DistributedNumbering<TIndexType>& GetRowNumbering() const
@@ -499,7 +519,7 @@ public:
         GetDiagonalBlock().SpMV(x.GetLocalData(),y.GetLocalData());
     }
 
-    //y = alpha*y + beta*A*x
+    //y = beta*y + alpha*A*x
     void SpMV(const TDataType alpha,
               const DistributedSystemVector<TDataType,TIndexType>& x,
               const TDataType beta,
@@ -507,11 +527,17 @@ public:
     {
         //get off diagonal terms (requires communication)
         auto off_diag_x = mpVectorImporter->ImportData(x);
-        GetOffDiagonalBlock().SpMV(alpha,off_diag_x,beta,y.GetLocalData());
-        GetDiagonalBlock().SpMV(alpha,x.GetLocalData(),beta,y.GetLocalData());
+
+        // The diagonal block scales y by beta and adds the diagonal contribution.
+        // The off-diagonal block only adds its contribution, otherwise beta would
+        // be applied once per block.
+        GetDiagonalBlock().SpMV(alpha, x.GetLocalData(), beta, y.GetLocalData());
+        GetOffDiagonalBlock().SpMV(alpha, off_diag_x, 1.0, y.GetLocalData());
     }
 
     // y += A^t*x  -- where A is *this
+    // NOTE ON OWNERSHIP: when pTransposeExporter is nullptr a new exporter is constructed and returned;
+    // in that case the caller owns the returned pointer and must delete it (reuse it by passing it back in later calls)
     DistributedVectorExporter<TIndexType>* TransposeSpMV(const DistributedSystemVector<TDataType,TIndexType>& x,
             DistributedSystemVector<TDataType,TIndexType>& y,
             DistributedVectorExporter<TIndexType>* pTransposeExporter = nullptr
@@ -533,6 +559,7 @@ public:
     }
 
     // y += A^t*x  -- where A is *this
+    // NOTE ON OWNERSHIP: same as the overload above (returned exporter must be deleted by the caller when it was created on the fly)
     DistributedVectorExporter<TIndexType>* TransposeSpMV(
         TDataType alpha,
         const DistributedSystemVector<TDataType,TIndexType>& x,
@@ -1066,11 +1093,11 @@ private:
                 const auto& send_ij = mSendCachedIJ[color];
                 const auto& recv_ij = mRecvCachedIJ[color];
 
-                auto& direct_senddata_access = mPointersToRecvValues[color];
+                auto& direct_senddata_access = mPointersToSendValues[color];
                 for(TIndexType i=0; i<send_ij.size(); i+=2)
                 {
-                    TIndexType I = recv_ij[i];
-                    TIndexType J = recv_ij[i+1];
+                    TIndexType I = send_ij[i];
+                    TIndexType J = send_ij[i+1];
                     auto& value = GetNonLocalCachedDataByGlobalId(I,J);
                     direct_senddata_access.push_back(&value);
                 }
