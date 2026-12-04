@@ -202,12 +202,19 @@ namespace Kratos
         const GeometryType& r_geometry = GetGeometry();
         const unsigned int number_of_nodes = GetGeometry().PointsNumber();
 
+        double denominator = 1.0;
         for ( unsigned int i = 0; i < number_of_nodes; i++ )
         {
             if (r_geometry[i].FastGetSolutionStepValue(NODAL_MASS, 0) <= std::numeric_limits<double>::epsilon()){
+                denominator -= rResult[i];
                 rResult[i] = 0;
             }
         }
+
+        // Rescale the remaining shape functions to a partition of unity (as done for the load distribution),
+        // so that the material point condition follows the motion of the material
+        if (denominator > std::numeric_limits<double>::epsilon())
+            rResult /= denominator;
 
         KRATOS_CATCH( "" )
     }
