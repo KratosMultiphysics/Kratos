@@ -833,6 +833,10 @@ namespace Kratos::MaterialPointGeneratorUtility
         for (int i = 0; i < static_cast<int>(rBackgroundGridModelPart.Elements().size()); ++i)
         {
             const auto element_itr = (rBackgroundGridModelPart.ElementsBegin() + i);
+
+            // Lagrange nodes may have been already created (e.g. by another Lagrange condition process)
+            if (element_itr->GetGeometry().Has(MPC_LAGRANGE_NODE)) continue;
+
             const auto coord = element_itr->GetGeometry().Center();
             const int id = rBackgroundGridModelPart.GetRootModelPart().Nodes().back().Id();
             auto const p_new_node = rBackgroundGridModelPart.CreateNewNode(id + 1, coord[0], coord[1], coord[2]);
