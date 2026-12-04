@@ -1361,45 +1361,6 @@ protected:
         KRATOS_CATCH("")
     }
 
-    // /**
-    //  * @brief Applies the master-slave constraints to the current solution step
-    //  * @details It calculates the complete solution vector x = T*y + q from the effective DOFs
-    //  * and writes the resulting values back to the nodal DOFs. The constraints arrays may be
-    //  * unallocated for a local model part without constraints, so the method checks them before
-    //  * applying the constraints.
-    //  * @param rImplicitStrategyData Auxiliary container with the linear system arrays
-    //  * @return Whether the constraints were applied
-    //  */
-    // bool ApplyConstraintsToSolutionStep(ImplicitStrategyData<TLinearAlgebra>& rImplicitStrategyData)
-    // {
-    //     KRATOS_TRY
-
-    //     const auto& r_model_part = this->GetModelPart();
-    //     if (r_model_part.MasterSlaveConstraints().size() == 0) {
-    //         return false;
-    //     }
-
-    //     auto& r_dof_set = *(rImplicitStrategyData.pGetDofSet());
-    //     auto& r_eff_dof_set = *(rImplicitStrategyData.pGetEffectiveDofSet());
-    //     auto p_constraints_T = rImplicitStrategyData.pGetConstraintsT();
-    //     auto p_constraints_Q = rImplicitStrategyData.pGetConstraintsQ();
-
-    //     if (p_constraints_T == nullptr || p_constraints_Q == nullptr) {
-    //         return false;
-    //     }
-
-    //     VectorType x(r_dof_set.size());
-    //     (this->GetBuilder()).CalculateSolutionVector(r_eff_dof_set, *p_constraints_T, *p_constraints_Q, x);
-
-    //     block_for_each(r_dof_set, [&x](DofType& rDof){
-    //         rDof.GetSolutionStepValue() = x[rDof.EquationId()];
-    //     });
-
-    //     return true;
-
-    //     KRATOS_CATCH("")
-    // }
-
     /**
      * @brief Auxiliary function to set up the implicit linear system of equations
      * The basic operations to be carried out in here are the following:
