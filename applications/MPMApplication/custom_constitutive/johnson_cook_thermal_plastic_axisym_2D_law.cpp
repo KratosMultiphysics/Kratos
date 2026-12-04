@@ -35,18 +35,6 @@ namespace Kratos
   JohnsonCookThermalPlastic2DAxisymLaw::~JohnsonCookThermalPlastic2DAxisymLaw()
   { }
 
-  void JohnsonCookThermalPlastic2DAxisymLaw::MakeStrainStressVectorFromMatrix(const Matrix& rInput, Vector& rOutput)
-  {
-	  if (rOutput.size() != GetStrainSize()) rOutput.resize(GetStrainSize(), false);
-
-	  // 2D stress arrangement
-	  rOutput[0] = rInput(0, 0);
-	  rOutput[1] = rInput(1, 1);
-	  rOutput[2] = rInput(2, 2);
-	  rOutput[3] = 2.0 * rInput(0, 1); //xy
-  }
-
-
   void JohnsonCookThermalPlastic2DAxisymLaw::MakeStrainStressMatrixFromVector(const Vector& rInput, Matrix& rOutput)
   {
 	  if (rOutput.size1() != 3 || rOutput.size2() != 3)rOutput.resize(3, 3, false);

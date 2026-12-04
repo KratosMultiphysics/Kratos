@@ -100,7 +100,7 @@ namespace Kratos
 		Matrix stress_old = (GetStrainSize() == 3) ? Matrix(2, 2) : Matrix(3, 3);
 		Matrix strain_increment = (GetStrainSize() == 3) ? Matrix(2, 2) : Matrix(3, 3);
 		MakeStrainStressMatrixFromVector((StrainVector - mStrainOld), strain_increment);
-		MakeStrainStressMatrixFromVector(StressVector, stress_old);
+		stress_old = MathUtils<double>::StressVectorToTensor(StressVector); // stress: no engineering shear factor
 
 		// Material moduli
 		const double shear_modulus_G = MaterialProperties[YOUNG_MODULUS] / (2.0 + 2.0 * MaterialProperties[POISSON_RATIO]);
@@ -226,7 +226,7 @@ namespace Kratos
 			MPMStressPrincipalInvariantsUtility::CalculateMatrixDoubleContraction(stress_deviatoric_converged));
 
 		// Store stresses and strains
-		MakeStrainStressVectorFromMatrix(stress_converged, StressVector);
+		StressVector = MathUtils<double>::StressTensorToVector(stress_converged, GetStrainSize()); // stress: no engineering shear factor
 		mStrainOld = StrainVector;
 
 		// Udpdate internal energy
@@ -267,23 +267,6 @@ namespace Kratos
 	bool JohnsonCookThermalPlastic3DLaw::CheckParameters(Parameters& rValues)
 	{
 		return rValues.CheckAllParameters();
-	}
-
-
-	void JohnsonCookThermalPlastic3DLaw::MakeStrainStressVectorFromMatrix(const Matrix& rInput, Vector& rOutput)
-	{
-		if (rOutput.size() != GetStrainSize()) rOutput.resize(GetStrainSize(), false);
-
-		// 3D stress arrangement
-		// Normal components
-		rOutput[0] = rInput(0, 0);
-		rOutput[1] = rInput(1, 1);
-		rOutput[2] = rInput(2, 2);
-
-		// Shear components
-		rOutput[3] = 2.0 * rInput(0, 1); //xy
-		rOutput[4] = 2.0 * rInput(1, 2); //yz
-		rOutput[5] = 2.0 * rInput(0, 2); //xz
 	}
 
 
