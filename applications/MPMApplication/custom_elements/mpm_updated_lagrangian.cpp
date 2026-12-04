@@ -815,7 +815,7 @@ void MPMUpdatedLagrangian::CalculateLeftHandSide(
     VectorType right_hand_side_vector = Vector(0);
 
     const SizeType mat_size = GetNumberOfDofs() * GetGeometry().size();
-    if (rLeftHandSideMatrix.size1() != mat_size && rLeftHandSideMatrix.size2() != mat_size) {
+    if (rLeftHandSideMatrix.size1() != mat_size || rLeftHandSideMatrix.size2() != mat_size) {
         rLeftHandSideMatrix.resize(mat_size, mat_size, false);
     }
     noalias(rLeftHandSideMatrix) = ZeroMatrix(mat_size, mat_size);
@@ -834,7 +834,7 @@ void MPMUpdatedLagrangian::CalculateLocalSystem(
     const ProcessInfo& rCurrentProcessInfo)
 {
     const SizeType mat_size = GetNumberOfDofs() * GetGeometry().size();
-    if (rLeftHandSideMatrix.size1() != mat_size && rLeftHandSideMatrix.size2() != mat_size) {
+    if (rLeftHandSideMatrix.size1() != mat_size || rLeftHandSideMatrix.size2() != mat_size) {
         rLeftHandSideMatrix.resize(mat_size, mat_size, false);
     }
     noalias(rLeftHandSideMatrix) = ZeroMatrix(mat_size, mat_size);
