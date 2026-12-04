@@ -1352,8 +1352,9 @@ void MPMUpdatedLagrangian::AddExplicitContribution(const VectorType& rRHSVector,
         for (size_t i = 0; i < number_of_nodes; ++i) {
             size_t index = dimension * i;
             array_1d<double, 3>& r_force_residual = r_geometry[i].FastGetSolutionStepValue(FORCE_RESIDUAL);
+            // Nodes are shared by material points assembled in parallel
             for (size_t j = 0; j < dimension; ++j) {
-                r_force_residual[j] += rRHSVector[index + j];
+                AtomicAdd(r_force_residual[j], rRHSVector[index + j]);
             }
         }
     }
