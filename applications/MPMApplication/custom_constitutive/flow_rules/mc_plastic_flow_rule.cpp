@@ -786,6 +786,10 @@ bool MCPlasticFlowRule::UpdateInternalVariables( RadialReturnVariables& rReturnM
     double delta_equivalent_plastic_strain = mInternalVariables.DeltaPlasticStrain / norm_state_function_derivative;
     mInternalVariables.EquivalentPlasticStrain    += delta_equivalent_plastic_strain;
 
+    // Update Accumulated Plastic Volumetric Strain
+    mInternalVariables.DeltaPlasticVolumetricStrain = volumetric_plastic_principal_strain;
+    mInternalVariables.AccumulatedPlasticVolumetricStrain += volumetric_plastic_principal_strain;
+
     // Update Accumulated Plastic Deviatoric Strain
     mInternalVariables.DeltaPlasticDeviatoricStrain = plastic_deviatoric_strain;
     mInternalVariables.AccumulatedPlasticDeviatoricStrain += plastic_deviatoric_strain;
