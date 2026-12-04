@@ -21,6 +21,8 @@
 #include "integration/integration_point_utilities.h"
 #include "utilities/quadrature_points_utility.h"
 #include "utilities/variable_utils.h"
+#include "utilities/parallel_utilities.h"
+#include "utilities/reduction_utilities.h"
 
 
 namespace Kratos::MaterialPointGeneratorUtility
@@ -227,7 +229,10 @@ namespace Kratos::MaterialPointGeneratorUtility
         PointerVector<Condition> MaterialPointConditions;
 
         // Determine condition index: This convention is done in order for the purpose of visualization in GiD
-        const unsigned int number_conditions = rBackgroundGridModelPart.NumberOfConditions();
+        // The maximum Id (not the number) of the grid conditions is considered, since grid conditions
+        // are also added to the MPM model part and their Ids must not be reused
+        const unsigned int number_conditions = block_for_each<MaxReduction<IndexType>>(
+            rBackgroundGridModelPart.Conditions(), [](const Condition& rCondition) { return rCondition.Id(); });
         const unsigned int number_elements = rBackgroundGridModelPart.NumberOfElements() + rInitialModelPart.NumberOfElements() + rMPMModelPart.NumberOfElements();
         const unsigned int number_nodes = rBackgroundGridModelPart.NumberOfNodes();
         unsigned int condition_id;
