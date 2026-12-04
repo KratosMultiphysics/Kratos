@@ -64,6 +64,8 @@ Specifies the type of Dirichlet boundary condition to be imposed. Admissible val
 ##### `value`
 Value to be assigned to the variable specified by `variable_name`. Each component of the list can be either a number or a string representing a function depending on space and/or time.
 
+The value is imposed as the displacement *increment* of the current time step, not as the total displacement: at the end of each step the boundary material points are moved by the imposed value. For instance, a constant value `[0.01, 0.0, 0.0]` moves the boundary by `0.01` along the X axis at every time step. Outside the `interval` no increment is imposed, i.e. the boundary is kept fixed.
+
 ##### `interval`
 Time interval in which the process applies.
 
