@@ -23,7 +23,7 @@ JSON files.
 - To format only the changed lines, run `git clang-format` from the repository root. It
   formats the lines that differ from `HEAD` and finds `.clang-format` on its own.
 - To format a new file completely, run `clang-format -i <file>`.
-- `.clang-format` needs clang-format 14 or newer (it uses `SeparateDefinitionBlocks`).
+- `.clang-format` needs clang-format version 19.1.0.
   Different versions can format some code differently. When the formatter changes lines that
   you did not touch, stop and ask the user which version to use.
 - Use `// clang-format off` / `// clang-format on` only for tables that must stay aligned
