@@ -51,7 +51,9 @@ class MpmAnalysis(AnalysisStage):
 
         for proc_list in project_parameters["processes"].values():
             for proc in proc_list.values():
-                if proc.Has("process_name") and proc["process_name"].GetString() == "ApplyMPMSlipBoundaryProcess":
+                is_slip_process_name = proc.Has("process_name") and proc["process_name"].GetString() == "ApplyMPMSlipBoundaryProcess"
+                is_slip_python_module = proc.Has("python_module") and proc["python_module"].GetString() == "apply_mpm_slip_boundary_process"
+                if is_slip_process_name or is_slip_python_module:
                     proc_params = proc["Parameters"]
 
                     if proc_params.Has("friction_coefficient") and proc_params["friction_coefficient"].GetDouble() > 0:
