@@ -52,7 +52,11 @@ namespace Kratos
             }
         }
 
-        rResult = rResult/denominator;
+        // If no node has mass, the load cannot be transferred to the material (avoid division by zero)
+        if (denominator > std::numeric_limits<double>::epsilon())
+            rResult = rResult/denominator;
+        else
+            rResult = ZeroVector(number_of_nodes);
 
         KRATOS_CATCH( "" )
     }
