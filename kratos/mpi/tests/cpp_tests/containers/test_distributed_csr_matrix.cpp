@@ -978,4 +978,73 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixNonlocalAssembleEntry, KratosMPICo
     }
 }
 
+KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixCopySpMVUsesImporter, KratosMPICoreFastSuite)
+{
+    //SpMV of a DistributedCsrMatrix goes through its DistributedVectorImporter.
+    //The importer copy constructor must carry over the whole communication plan
+    //(imported size + per-color send lists), otherwise a copied matrix computes a
+    //wrong off-diagonal contribution in SpMV.
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+    int world_size = r_comm.Size();
+    int my_rank = r_comm.Rank();
+
+    auto dofs_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(40, world_size, my_rank);
+    auto el_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(31, world_size, my_rank);
+    const auto connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(el_bounds);
+
+    auto A = AssembleDistributedMatrix(r_comm, dofs_bounds, connectivities);
+
+    //Copy ctor triggers the copy of the importer
+    DistributedCsrMatrix<double, IndexType> B(A);
+
+    DistributedSystemVector<> x(B.GetRowNumbering());
+    DistributedSystemVector<> y(B.GetRowNumbering());
+    x.SetValue(1.0);
+    y.SetValue(0.0);
+    B.SpMV(x, y);
+
+    auto all_connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(std::vector<IndexType>{0,31});
+    auto A_serial = AssembleSerialMatrix(40, all_connectivities);
+
+    SystemVector<> x_serial(40);
+    SystemVector<> y_serial(40);
+    x_serial.SetValue(1.0);
+    y_serial.SetValue(0.0);
+    A_serial.SpMV(x_serial, y_serial);
+
+    for(IndexType i = 0; i < y.LocalSize(); ++i) {
+        IndexType global_i = y.GetNumbering().GlobalId(i);
+        KRATOS_EXPECT_NEAR(y[i], y_serial(global_i), 1e-14);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixClear, KratosMPICoreFastSuite)
+{
+    //Clear() emulates CsrMatrix::Clear(): it releases the data of both blocks and
+    //zeroes their sizes, and it also drops all distributed-only state (nonlocal
+    //cached data and communication plans).
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+    int world_size = r_comm.Size();
+    int my_rank = r_comm.Rank();
+
+    auto dofs_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(40, world_size, my_rank);
+    auto el_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(31, world_size, my_rank);
+    const auto connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(el_bounds);
+
+    auto A = AssembleDistributedMatrix(r_comm, dofs_bounds, connectivities);
+
+    //Sanity check: the assembled matrix is non-empty (NormFrobenius sums over all ranks)
+    KRATOS_EXPECT_GT(A.NormFrobenius(), 0.0);
+
+    A.Clear();
+
+    KRATOS_EXPECT_EQ(A.GetDiagonalBlock().nnz(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(A.GetOffDiagonalBlock().nnz(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(A.GetDiagonalBlock().size2(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(A.GetOffDiagonalBlock().size2(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_NEAR(A.NormFrobenius(), 0.0, 1e-14);
+}
+
 } // namespace Kratos::Testing

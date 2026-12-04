@@ -130,6 +130,8 @@ public:
     :
         mrComm(rOther.mrComm),
         mpNumbering(make_unique<DistributedNumbering<IndexType>>(*rOther.mpNumbering)),
+        mImportedDataSize(rOther.mImportedDataSize),
+        mToSendByColor(rOther.mToSendByColor),
         mLocalIByColor(rOther.mLocalIByColor),
         mLocallyOwnedIds(rOther.mLocallyOwnedIds),
         mIdOfLocallyOwnedTerms(rOther.mIdOfLocallyOwnedTerms),

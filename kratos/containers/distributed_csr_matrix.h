@@ -277,6 +277,22 @@ public:
     ///@{
     void Clear()
     {
+        //emulate CsrMatrix::Clear(): release the data of both blocks (diagonal and off-diagonal) and zero their sizes,
+        //then drop all the distributed-only state (nonlocal cached data and communication plans)
+        GetDiagonalBlock().Clear();
+        GetOffDiagonalBlock().Clear();
+
+        mNonLocalData.clear();
+        mOffDiagonalLocalIds.clear();
+        mOffDiagonalGlobalIds.clear();
+
+        mfem_assemble_colors.clear();
+        mRecvCachedIJ.clear();
+        mSendCachedIJ.clear();
+        mPointersToRecvValues.clear();
+        mPointersToSendValues.clear();
+
+        mpVectorImporter.reset();
     }
 
     inline const DistributedNumbering<TIndexType>& GetRowNumbering() const
