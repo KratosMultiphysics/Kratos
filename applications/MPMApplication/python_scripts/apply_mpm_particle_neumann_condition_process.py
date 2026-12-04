@@ -25,14 +25,15 @@ class ApplyMPMParticleNeumannConditionProcess(KratosMultiphysics.Process):
                 "local_axes"                      : {}
             }  """ )
 
-        # Trick: allow "modulus" and "direction" to be a double or a string value (otherwise the ValidateAndAssignDefaults might fail)
+        # Trick: allow "modulus" to be a double or a string value (otherwise the ValidateAndAssignDefaults might fail)
         if settings.Has("modulus"):
             if settings["modulus"].IsString():
                 default_parameters["modulus"].SetString("0.0")
 
+        # "direction" must be a list with three components (each one either a number or a function string)
         if settings.Has("direction"):
-            if settings["direction"].IsString():
-                default_parameters["direction"].SetString("Automatic")
+            if not settings["direction"].IsArray() or settings["direction"].size() != 3:
+                raise Exception('Parameter "direction" must be a list with three components')
 
         # Assign this here since it will change the "interval" prior to validation
         self.interval = KratosMultiphysics.IntervalUtility(settings)
