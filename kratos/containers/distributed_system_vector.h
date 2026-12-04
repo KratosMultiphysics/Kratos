@@ -208,7 +208,10 @@ public:
 
     TDataType Norm() const
     {
-        TDataType norm_squared = mLocalData.Norm();
+        //note: DenseVector has no Norm() member on all backends, so we reduce manually (same idiom as Dot)
+        TDataType norm_squared = IndexPartition<IndexType>(mLocalData.size()).template for_each<SumReduction<TDataType>>([&](IndexType i){
+                return mLocalData[i]*mLocalData[i];
+            });
         norm_squared = GetComm().SumAll(norm_squared);
         return std::sqrt(norm_squared);
     }
