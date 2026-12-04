@@ -152,7 +152,7 @@ namespace Kratos::MaterialPointGeneratorUtility
                         Vector N;
 
                         // FindPointOnMesh find the background element in which a given point falls and the relative shape functions
-                        bool is_found = SearchStructure.FindPointOnMesh(xg[0], N, pelem, result_begin);
+                        bool is_found = SearchStructure.FindPointOnMesh(xg[0], N, pelem, result_begin, results.size());
                         std::string error_msg = "Search failed: unable to find a background grid ";
                         error_msg += "geometry containing the material point element having coordinates ";
                         KRATOS_ERROR_IF_NOT(is_found) << error_msg << xg[0] << std::endl;
@@ -442,7 +442,7 @@ namespace Kratos::MaterialPointGeneratorUtility
                             Vector N;
 
                             // FindPointOnMesh find the background element in which a given point falls and the relative shape functions
-                            bool is_found = SearchStructure.FindPointOnMesh(mpc_xg[0], N, pelem, result_begin);
+                            bool is_found = SearchStructure.FindPointOnMesh(mpc_xg[0], N, pelem, result_begin, results.size());
                             std::string error_msg = "Search failed: unable to find a background grid ";
                             error_msg += "geometry containing the material point condition having coordinates ";
                             KRATOS_ERROR_IF_NOT(is_found) << error_msg << mpc_xg[0] << std::endl;
@@ -491,7 +491,7 @@ namespace Kratos::MaterialPointGeneratorUtility
                                 typename BinBasedFastPointLocator<TDimension>::ResultIteratorType result_begin = results.begin();
                                 Element::Pointer pelem;
                                 Vector N;
-                                bool is_found = SearchStructure.FindPointOnMesh(mpc_xg[0], N, pelem, result_begin);
+                                bool is_found = SearchStructure.FindPointOnMesh(mpc_xg[0], N, pelem, result_begin, results.size());
                                 std::string error_msg = "Search failed: unable to find a background grid ";
                                 error_msg += "geometry containing the material point condition having coordinates ";
                                 KRATOS_ERROR_IF_NOT(is_found) << error_msg << mpc_xg[0] << std::endl;

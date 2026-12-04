@@ -299,13 +299,12 @@ namespace Kratos::MPMSearchElementUtility
             ? r_process_info.GetValue(IS_PQMPM) : false;
 
         // Search background grid and make element active
-        const int max_result = 1000;
-
         #pragma omp parallel
         {
             BinBasedFastPointLocator<TDimension> SearchStructure(rBackgroundGridModelPart);
             SearchStructure.UpdateSearchDatabase();
-            typename BinBasedFastPointLocator<TDimension>::ResultContainerType results(max_result);
+            // The results container must be able to hold MaxNumberOfResults entries
+            typename BinBasedFastPointLocator<TDimension>::ResultContainerType results(MaxNumberOfResults);
             Vector N; // thread-local shape function values
 
             // Element search and assign background grid
