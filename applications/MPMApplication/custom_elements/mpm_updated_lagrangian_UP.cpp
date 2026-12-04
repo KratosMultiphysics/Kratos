@@ -175,7 +175,7 @@ void MPMUpdatedLagrangianUP::UpdateGaussPoint( GeneralVariables & rVariables, co
     {
         if (r_N(0, i) > std::numeric_limits<double>::epsilon())
         {
-            auto r_geometry = GetGeometry();
+            const auto& r_geometry = GetGeometry();
             array_1d<double, 3 > nodal_acceleration = ZeroVector(3);
             if (r_geometry[i].SolutionStepsDataHas(ACCELERATION))
                 nodal_acceleration = r_geometry[i].FastGetSolutionStepValue(ACCELERATION);
