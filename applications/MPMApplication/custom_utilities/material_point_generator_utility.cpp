@@ -727,6 +727,12 @@ namespace Kratos::MaterialPointGeneratorUtility
                 break;
             }
         }
+        else
+        {
+            KRATOS_ERROR << "Material point generation is not available for element geometry type "
+                << rGeom.Name() << ". Available geometries are: Triangle2D3, Quadrilateral2D4, "
+                << "Tetrahedra3D4 and Hexahedra3D8." << std::endl;
+        }
         rN = rGeom.ShapeFunctionsValues(rIntegrationMethod);
     }
 
@@ -800,6 +806,12 @@ namespace Kratos::MaterialPointGeneratorUtility
                 break;
             }
 
+        }
+        else
+        {
+            KRATOS_ERROR << "Material point condition generation is not available for condition geometry type "
+                << rGeom.Name() << ". Available geometries are: Line2D2, Line3D2, Triangle3D3 and "
+                << "Quadrilateral3D4." << std::endl;
         }
     }
 
