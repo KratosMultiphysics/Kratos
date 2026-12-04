@@ -536,6 +536,8 @@ public:
     }
 
     // y += A^t*x  -- where A is *this
+    // NOTE ON OWNERSHIP: when pTransposeExporter is nullptr a new exporter is constructed and returned;
+    // in that case the caller owns the returned pointer and must delete it (reuse it by passing it back in later calls)
     DistributedVectorExporter<TIndexType>* TransposeSpMV(const DistributedSystemVector<TDataType,TIndexType>& x,
             DistributedSystemVector<TDataType,TIndexType>& y,
             DistributedVectorExporter<TIndexType>* pTransposeExporter = nullptr
@@ -557,6 +559,7 @@ public:
     }
 
     // y += A^t*x  -- where A is *this
+    // NOTE ON OWNERSHIP: same as the overload above (returned exporter must be deleted by the caller when it was created on the fly)
     DistributedVectorExporter<TIndexType>* TransposeSpMV(
         TDataType alpha,
         const DistributedSystemVector<TDataType,TIndexType>& x,

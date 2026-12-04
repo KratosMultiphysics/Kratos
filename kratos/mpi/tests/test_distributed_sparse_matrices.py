@@ -129,6 +129,14 @@ class TestDistributedSparseMatrices(KratosUnittest.TestCase):
 
         y = A@b
 
+        #TransposeSpMV through the binding (the binding owns and releases the on-the-fly exporter it creates).
+        #A is the FEM assembly of a uniform element matrix and therefore symmetric, so A^T b must equal A b
+        y_transposed = KratosMultiphysics.mpi.DistributedSystemVector(Agraph)
+        y_transposed.SetValue(0.0)
+        A.TransposeSpMV(b, y_transposed)
+        for i in range(y.LocalSize()):
+            self.assertEqual(y_transposed[i], y[i], 1e-14)
+
         #SpMM: B = A*A, checked against the square of the reference matrix Aref_all
         B = A.SpMM(A)
 

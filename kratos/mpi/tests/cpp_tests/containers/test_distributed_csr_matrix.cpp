@@ -395,7 +395,8 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixRectangularMatrix, KratosMPICoreFa
     //check TransposeSpMV
     x.SetValue(0.0);
     y.SetValue(1.0);
-    A.TransposeSpMV(y,x);
+    //note: TransposeSpMV constructs (and returns ownership of) an exporter when none is passed, the caller must delete it
+    std::unique_ptr<DistributedVectorExporter<IndexType>> p_transpose_exporter(A.TransposeSpMV(y, x));
 
     std::vector<double> reference_transpose_spmv_res{20,8,16,20,8,32,28,4,52,16,8,24,12};
     for(unsigned int i=0; i<x.LocalSize(); ++i) {
