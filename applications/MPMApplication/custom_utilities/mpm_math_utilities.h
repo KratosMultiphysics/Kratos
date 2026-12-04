@@ -82,7 +82,7 @@ public:
         )
     {
         if(Dimension == 2){
-            if (rRotationMatrix.size1() != 2 && rRotationMatrix.size2() != 2)
+            if (rRotationMatrix.size1() != 2 || rRotationMatrix.size2() != 2)
                 rRotationMatrix.resize(2,2,false);
             noalias(rRotationMatrix) = IdentityMatrix(Dimension);
 
@@ -96,8 +96,8 @@ public:
             rRotationMatrix(1,1) =  rNormalVector[0]/aux;
         }
         else if (Dimension == 3){
-            if (rRotationMatrix.size1() != 3 && rRotationMatrix.size2() != 3)
-                rRotationMatrix.resize(2,2,false);
+            if (rRotationMatrix.size1() != 3 || rRotationMatrix.size2() != 3)
+                rRotationMatrix.resize(3,3,false);
             noalias(rRotationMatrix) = IdentityMatrix(Dimension);
 
             double aux = rNormalVector[0]*rNormalVector[0] + rNormalVector[1]*rNormalVector[1] + rNormalVector[2]*rNormalVector[2];
@@ -134,8 +134,8 @@ public:
             MPMMathUtilities<double>::Normalize(rT1);
 
             rRotationMatrix(1,0) = rT1[0];
-            rRotationMatrix(1,0) = rT1[1];
-            rRotationMatrix(1,0) = rT1[2];
+            rRotationMatrix(1,1) = rT1[1];
+            rRotationMatrix(1,2) = rT1[2];
 
             // The third base component is chosen as N x T1, which is normalized by construction
             rRotationMatrix(2,0) = rRotationMatrix(0,1)*rT1[2] - rRotationMatrix(0,2)*rT1[1];
