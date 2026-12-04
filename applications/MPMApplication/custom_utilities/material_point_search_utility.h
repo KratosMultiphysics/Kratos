@@ -153,16 +153,18 @@ namespace Kratos::MPMSearchElementUtility
         const ModelPart& rBackgroundGridModelPart,
         const array_1d<double, 3>& rCoordinates,
         Element& rMasterMaterialPoint,
-        typename GeometryType::Pointer pQuadraturePointGeometry,
+        typename GeometryType::Pointer pGridGeometry,
         const double Tolerance
         )
     {
         KRATOS_TRY;
 
+        // Local coordinates of the material point in the background grid element containing it
         array_1d<double, 3> local_coords;
-        pQuadraturePointGeometry->IsInside(rCoordinates, local_coords, Tolerance);
+        pGridGeometry->IsInside(rCoordinates, local_coords, Tolerance);
+        // The quadrature point geometry to be partitioned is the one of the material point
         PQMPMPartitionUtilities::PartitionMasterMaterialPointsIntoSubPoints(rBackgroundGridModelPart, rCoordinates,
-            local_coords, rMasterMaterialPoint, pQuadraturePointGeometry, Tolerance);
+            local_coords, rMasterMaterialPoint, rMasterMaterialPoint.pGetGeometry(), Tolerance);
 
         KRATOS_CATCH("");
     }
