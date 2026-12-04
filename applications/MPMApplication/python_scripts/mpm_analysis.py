@@ -46,6 +46,9 @@ class MpmAnalysis(AnalysisStage):
         # check if friction BC is set
         friction_active = False
 
+        if not project_parameters.Has("processes"):
+            return
+
         for proc_list in project_parameters["processes"].values():
             for proc in proc_list.values():
                 if proc.Has("process_name") and proc["process_name"].GetString() == "ApplyMPMSlipBoundaryProcess":
@@ -56,6 +59,8 @@ class MpmAnalysis(AnalysisStage):
                         break
 
         if friction_active:
+            if not project_parameters["solver_settings"].Has("auxiliary_variables_list"):
+                project_parameters["solver_settings"].AddEmptyArray("auxiliary_variables_list")
             aux_var_list = project_parameters["solver_settings"]["auxiliary_variables_list"].GetStringArray()
 
             aux_var_list_new = list(set(aux_var_list + aux_var_friction))
@@ -71,6 +76,9 @@ class MpmAnalysis(AnalysisStage):
         # check if Lagrange condition is set
         lagrange_condition = False
 
+        if not project_parameters.Has("processes"):
+            return
+
         for proc_list in project_parameters["processes"].values():
             for proc in proc_list.values():
                 if proc.Has("python_module") and (proc["python_module"].GetString() == "apply_mpm_particle_dirichlet_condition_process" or proc["python_module"].GetString() == "apply_mpm_coupling_interface_dirichlet_condition_process"):
@@ -80,6 +88,8 @@ class MpmAnalysis(AnalysisStage):
                         break
 
         if lagrange_condition:
+            if not project_parameters["solver_settings"].Has("auxiliary_variables_list"):
+                project_parameters["solver_settings"].AddEmptyArray("auxiliary_variables_list")
             aux_var_list = project_parameters["solver_settings"]["auxiliary_variables_list"].GetStringArray()
             aux_var_list_new = list(set(aux_var_list + aux_var_lagrange))
             project_parameters["solver_settings"]["auxiliary_variables_list"].SetStringArray(aux_var_list_new)
