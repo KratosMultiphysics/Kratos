@@ -52,6 +52,8 @@ class AssignInitialVelocityToMaterialPointProcess(KratosMultiphysics.Process):
             self.mpm_material_model_part_name = model_part_name.replace('Initial_','')
         elif not model_part_name.startswith('MPM_Material.'):
             self.mpm_material_model_part_name = "MPM_Material." + model_part_name
+        else:
+            self.mpm_material_model_part_name = model_part_name
 
         # Default settings
         self.modulus = settings["modulus"].GetDouble()
