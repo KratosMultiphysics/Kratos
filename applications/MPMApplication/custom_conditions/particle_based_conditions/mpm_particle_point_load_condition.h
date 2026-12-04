@@ -222,8 +222,8 @@ private:
     ///@name Member Variables
     ///@{
 
-    array_1d<double, 3> m_point_load;
-    array_1d<double, 3> m_delta_xg;
+    array_1d<double, 3> m_point_load = ZeroVector(3);
+    array_1d<double, 3> m_delta_xg = ZeroVector(3);
 
     ///@}
     ///@name Private Operators

@@ -138,10 +138,10 @@ protected:
     ///@{
 
 
-    array_1d<double, 3> m_imposed_displacement;
-    array_1d<double, 3> m_imposed_velocity;
-    array_1d<double, 3> m_imposed_acceleration;
-    array_1d<double, 3> m_contact_force;
+    array_1d<double, 3> m_imposed_displacement = ZeroVector(3);
+    array_1d<double, 3> m_imposed_velocity = ZeroVector(3);
+    array_1d<double, 3> m_imposed_acceleration = ZeroVector(3);
+    array_1d<double, 3> m_contact_force = ZeroVector(3);
 
     ///@}
     ///@name Protected Operations

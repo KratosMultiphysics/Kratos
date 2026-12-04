@@ -305,11 +305,11 @@ protected:
     ///@name Protected member Variables
     ///@{
 
-    array_1d<double, 3> m_xg;
-    array_1d<double, 3> m_displacement;
-    array_1d<double, 3> m_acceleration;
-    array_1d<double, 3> m_velocity;
-    array_1d<double, 3> m_normal;
+    array_1d<double, 3> m_xg = ZeroVector(3);
+    array_1d<double, 3> m_displacement = ZeroVector(3);
+    array_1d<double, 3> m_acceleration = ZeroVector(3);
+    array_1d<double, 3> m_velocity = ZeroVector(3);
+    array_1d<double, 3> m_normal = ZeroVector(3);
     double m_area;
 
     ///@}
