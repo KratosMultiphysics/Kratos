@@ -588,7 +588,10 @@ void MPMUpdatedLagrangianUP::CalculateAndAddLHS(
     CalculateAndAddKuum( rLeftHandSideMatrix, rVariables, rIntegrationWeight );
 
     // Operation performed: add Kg to the rLefsHandSideMatrix
-    if (!rCurrentProcessInfo.Has(IGNORE_GEOMETRIC_STIFFNESS))
+    const bool is_ignore_geometric_stiffness = (rCurrentProcessInfo.Has(IGNORE_GEOMETRIC_STIFFNESS))
+        ? rCurrentProcessInfo.GetValue(IGNORE_GEOMETRIC_STIFFNESS)
+        : false;
+    if (!is_ignore_geometric_stiffness)
     {
         CalculateAndAddKuugUP(rLeftHandSideMatrix, rVariables, rIntegrationWeight);
     }
