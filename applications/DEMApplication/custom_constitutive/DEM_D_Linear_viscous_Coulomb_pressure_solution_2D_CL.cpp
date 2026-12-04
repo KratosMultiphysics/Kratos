@@ -25,8 +25,11 @@ namespace Kratos {
         const array_1d<double, 3>& r_my_coordinates = element1->GetGeometry()[0].Coordinates();
         const array_1d<double, 3>& r_other_coordinates = element2->GetGeometry()[0].Coordinates();
         const double distance = norm_2(r_other_coordinates - r_my_coordinates);
-        const double h = (distance * distance + my_radius * my_radius - other_radius * other_radius) / (2.0 * distance);
-        const double contact_area = Globals::Pi * std::max(0.0, my_radius * my_radius - h * h);
+        const double height = (distance * distance + my_radius * my_radius - other_radius * other_radius) / (2.0 * distance);
+        const double a_squared = std::max(0.0, my_radius * my_radius - height * height);
+        const double a = std::sqrt(a_squared);
+        const double thickness = 1.0; //default thickness for 2D DEM
+        const double contact_area = 2.0 * a * thickness;
 
         return contact_area;
 
@@ -51,7 +54,7 @@ namespace Kratos {
 
         if (pressure_solution_constant_Zd > 0.0 && pressure_solution_normal_force > 0.0 && effective_indentation > 0.0 && contact_area > std::numeric_limits<double>::epsilon()) {
             
-            pressure_solution_rate = Globals::Pi * pressure_solution_constant_Zd * pressure_solution_normal_force / (contact_area * contact_area);
+            pressure_solution_rate = 3.0 * pressure_solution_constant_Zd * pressure_solution_normal_force / (contact_area * contact_area  * contact_area); //h^2 is not shown here as it is equal to 1.0
             //In the reference paper, Zd := 4(DCS)\Omega / RT. So the pressure_solution_rate here is for one-side of the contact.
             //Thus, we need a 2-times of pressure_solution_rate
             proposed_increment = 2 * pressure_solution_rate * r_process_info[DELTA_TIME];
