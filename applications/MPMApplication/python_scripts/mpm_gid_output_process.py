@@ -95,7 +95,7 @@ class MPMGiDOutputProcess(KratosMultiphysics.Process):
         elif output_control_type == "step":
             self.output_control_is_time = False
         else:
-            msg = "{0} Error: Unknown value \"{1}\" read for parameter \"{2}\"".format(self.__class__.__name__,output_file_label,"file_label")
+            msg = "{0} Error: Unknown value \"{1}\" read for parameter \"{2}\"".format(self.__class__.__name__,output_control_type,"output_control_type")
             raise Exception(msg)
 
         self.output_frequency = result_file_configuration["output_interval"].GetDouble()
