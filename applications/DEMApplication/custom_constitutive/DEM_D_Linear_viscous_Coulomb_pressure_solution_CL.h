@@ -49,6 +49,12 @@ namespace Kratos {
                             bool& sliding, double LocalCoordSystem[3][3]) override;
         
         virtual double CalculateContactArea(SphericParticle* element1,SphericParticle* element2);
+        virtual double CalculateActualIncrementFromPressureSolution(const ProcessInfo& r_process_info, 
+                                                                    double indentation,
+                                                                    double contact_area,
+                                                                    double LocalElasticContactForce2,
+                                                                    SphericParticle* element1,
+                                                                    SphericParticle* element2);
 
         double mPressureSolutionIndentation = 0.0;
 
