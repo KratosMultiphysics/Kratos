@@ -77,8 +77,7 @@ class MPMExplicitSolver(MPMSolver):
         scheme_type = self.settings["scheme_type"].GetString()
 
         if scheme_type == "forward_euler":
-            stress_update_option = 10
-            stress_update = self.settings["stress_update"].GetString() #0 = USF, 1 = USL, 2 = MUSL
+            stress_update =self.settings["stress_update"].GetString() #0 = USF, 1 = USL, 2 = MUSL
             if stress_update == "usf":
                 stress_update_option = 0
             elif stress_update == "usl":
@@ -88,6 +87,7 @@ class MPMExplicitSolver(MPMSolver):
             else:
                 err_msg = "The requested stress update \"" + stress_update + "\" is not available!\n"
                 err_msg += "Available options are: \"usf\", \"usl\",\"musl\""
+                raise Exception(err_msg)
             grid_model_part.ProcessInfo.SetValue(KratosMPM.EXPLICIT_STRESS_UPDATE_OPTION, stress_update_option)
             grid_model_part.ProcessInfo.SetValue(KratosMPM.IS_EXPLICIT_CENTRAL_DIFFERENCE, False)
         elif scheme_type == "central_difference":
