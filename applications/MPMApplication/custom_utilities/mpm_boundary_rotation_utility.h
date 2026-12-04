@@ -90,8 +90,8 @@ public:
 	/// Destructor.
 	~MPMBoundaryRotationUtility() override {}
 
-	/// Assignment operator.
-	MPMBoundaryRotationUtility& operator=(MPMBoundaryRotationUtility const& rOther) {}
+	/// Assignment operator (not allowed: the base class holds const and reference members).
+	MPMBoundaryRotationUtility& operator=(MPMBoundaryRotationUtility const& rOther) = delete;
 
 	///@}
 	///@name Operators
