@@ -9,4 +9,4 @@ def Factory(settings, model):
         raise Exception("expected input shall be a model object")
     wrng_msg = "Process `particle_json_output_process` is replaced by `mpm_json_output_process`."
     IssueDeprecationWarning("MPMApplication:",wrng_msg)
-    return ParticleJsonOutputProcess(model, settings["Parameters"])
+    return MPMJsonOutputProcess(model, settings["Parameters"])

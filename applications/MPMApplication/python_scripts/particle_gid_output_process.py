@@ -12,4 +12,4 @@ def Factory(settings, model):
     model_part = model[settings["Parameters"]["model_part_name"].GetString()]
     output_name = settings["Parameters"]["output_name"].GetString()
     postprocess_parameters = settings["Parameters"]["postprocess_parameters"]
-    return ParticleGiDOutputProcess(model_part, output_name, postprocess_parameters)
+    return MPMGiDOutputProcess(model_part, output_name, postprocess_parameters)
