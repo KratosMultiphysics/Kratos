@@ -53,8 +53,6 @@ Penalty coefficient used in the `"penalty"` and `"perturbed_lagrange"` methods t
 String identifying the variable whose value is to be imposed using the Penalty method.
 Admissible values are:
 * `"DISPLACEMENT"`
-* `"VELOCITY"`
-* `"ACCELERATION"`
 
 ##### `constrained`
 Specifies the type of Dirichlet boundary condition to be imposed. Admissible values are:

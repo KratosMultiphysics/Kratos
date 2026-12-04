@@ -105,7 +105,7 @@ class ApplyMPMParticleDirichletConditionProcess(KratosMultiphysics.Process):
 
         # get variable imposed and check
         variable_name = settings["variable_name"].GetString()
-        variable_name_list = ["DISPLACEMENT","VELOCITY","ACCELERATION"]
+        variable_name_list = ["DISPLACEMENT"]
         if(variable_name in variable_name_list):
             self.variable = KratosMultiphysics.KratosGlobals.GetVariable(variable_name)
         else:
