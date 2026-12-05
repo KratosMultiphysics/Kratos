@@ -88,6 +88,20 @@ void GapSbmLoadSolidGreenLagrangeCondition::SetFiniteStrainParameters(
     rValues.SetCharacteristicGeometryLength(GetCharacteristicGeometryLengthScalar());
 }
 
+void GapSbmLoadSolidGreenLagrangeCondition::CalculateRightHandSide(
+    VectorType& rRightHandSideVector, const ProcessInfo& rCurrentProcessInfo)
+{
+    KRATOS_TRY
+
+    // The nominal traction is fixed, but its quadrature point must also
+    // have an admissible deformation before the solver accepts the state.
+    Matrix gradients, F, B;
+    CalculateGreenKinematics(gradients, F, B);
+    GapSbmLoadSolidCondition::CalculateRightHandSide(rRightHandSideVector, rCurrentProcessInfo);
+
+    KRATOS_CATCH("")
+}
+
 void GapSbmLoadSolidGreenLagrangeCondition::InitializeSolutionStep(
     const ProcessInfo& rCurrentProcessInfo)
 {

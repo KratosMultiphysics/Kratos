@@ -548,9 +548,18 @@ class MechanicalSolver(PythonSolver):
     def _create_line_search_strategy(self):
         computing_model_part = self.GetComputingModelPart()
         mechanical_scheme = self._GetScheme()
-        linear_solver = self._GetLinearSolver()
         mechanical_convergence_criterion = self._GetConvergenceCriterion()
         builder_and_solver = self._GetBuilderAndSolver()
+        settings = self.settings["solving_strategy_settings"]["advanced_settings"].Clone()
+        if settings.Has("use_admissible_backtracking") and settings["use_admissible_backtracking"].GetBool():
+            for key in ("max_iteration", "compute_reactions", "reform_dofs_at_each_step",
+                        "move_mesh_flag", "use_old_stiffness_in_first_iteration"):
+                settings.AddValue(key, self.settings[key])
+            return KratosMultiphysics.LineSearchStrategy(
+                computing_model_part, mechanical_scheme, mechanical_convergence_criterion,
+                builder_and_solver, settings)
+
+        linear_solver = self._GetLinearSolver()
         strategy = KratosMultiphysics.LineSearchStrategy(computing_model_part,
                                                      mechanical_scheme,
                                                      linear_solver,

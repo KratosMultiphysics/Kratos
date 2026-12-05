@@ -13,6 +13,9 @@
 #pragma once
 
 // System includes
+#include <cmath>
+#include <string>
+#include <vector>
 
 // External includes
 
@@ -250,6 +253,8 @@ public:
         // Validate and assign defaults
         ThisParameters = this->ValidateAndAssignParameters(ThisParameters, this->GetDefaultParameters());
         this->AssignSettings(ThisParameters);
+        pNewBuilderAndSolver->SetCalculateReactionsFlag(ThisParameters["compute_reactions"].GetBool());
+        pNewBuilderAndSolver->SetReshapeMatrixFlag(ThisParameters["reform_dofs_at_each_step"].GetBool());
     }
 
     /**
@@ -295,7 +300,8 @@ public:
             "second_alpha_value"         : 1.0,
             "min_alpha"                  : 0.1,
             "max_alpha"                  : 2.0,
-            "line_search_tolerance"      : 0.5
+            "line_search_tolerance"      : 0.5,
+            "use_admissible_backtracking": false
         })");
 
         // Getting base class default parameters
@@ -357,6 +363,7 @@ private:
     ///@name Protected member Variables
     ///@{
 
+    bool mUseAdmissibleBacktracking = false;
     int mMaxLineSearchIterations;   //Maximum number of iterations line search do
     double mFirstAlphaValue;        //First alpha guess value used for the first iteration
     double mSecondAlphaValue;       //Second alpha guess value used for the first iteration
@@ -411,6 +418,11 @@ protected:
         const bool MoveMesh
     ) override
     {
+        if (mUseAdmissibleBacktracking) {
+            Backtrack(A, Dx, b, MoveMesh);
+            return;
+        }
+
         typename TSchemeType::Pointer pScheme = this->GetScheme();
         typename TBuilderAndSolverType::Pointer pBuilderAndSolver = this->GetBuilderAndSolver();
 
@@ -503,6 +515,82 @@ protected:
         TSparseSpace::SetToZero(b);
     }
 
+private:
+    /// Backtracking on the assembled residual for a reversible static scheme.
+    void Backtrack(
+        TSystemMatrixType& rA,
+        TSystemVectorType& rDx,
+        TSystemVectorType& rb,
+        const bool MoveMesh)
+    {
+        auto p_scheme = this->GetScheme();
+        auto p_builder_and_solver = this->GetBuilderAndSolver();
+        auto& r_model_part = this->GetModelPart();
+        auto& r_dof_set = p_builder_and_solver->GetDofSet();
+
+        std::vector<double> previous_values;
+        previous_values.reserve(r_dof_set.size());
+        for (auto& r_dof : r_dof_set) {
+            previous_values.push_back(r_dof.GetSolutionStepValue());
+        }
+
+        const auto restore_iterate = [&]() {
+            auto value = previous_values.cbegin();
+            for (auto& r_dof : r_dof_set) {
+                r_dof.GetSolutionStepValue() = *value++;
+            }
+            if (MoveMesh) {
+                BaseType::MoveMesh();
+            }
+        };
+
+        TSystemVectorType trial_rhs(rb);
+        TSparseSpace::SetToZero(trial_rhs);
+        p_builder_and_solver->BuildRHS(p_scheme, r_model_part, trial_rhs);
+        const double initial_norm = TSparseSpace::TwoNorm(trial_rhs);
+        KRATOS_ERROR_IF_NOT(std::isfinite(initial_norm))
+            << "Non-finite residual at the start of Newton backtracking." << std::endl;
+
+        constexpr double armijo = 1.0e-4;
+        TSystemVectorType trial_increment(rDx);
+        double alpha = 1.0;
+        for (int attempt = 0; attempt < mMaxLineSearchIterations && alpha >= mMinAlpha; ++attempt, alpha *= 0.5) {
+            TSparseSpace::Assign(trial_increment, alpha, rDx);
+            TSparseSpace::SetToZero(trial_rhs);
+            try {
+                BaseType::UpdateDatabase(rA, trial_increment, rb, MoveMesh);
+                p_builder_and_solver->BuildRHS(p_scheme, r_model_part, trial_rhs);
+            } catch (const Exception& r_error) {
+                restore_iterate();
+                const std::string message = r_error.what();
+                if (message.find("Invalid deformation gradient determinant") == std::string::npos &&
+                    message.find("invalid deformation gradient determinant") == std::string::npos) {
+                    throw;
+                }
+                KRATOS_INFO_IF("LineSearchStrategy", this->GetEchoLevel() > 0)
+                    << "Rejected alpha=" << alpha << " due to an invalid deformation gradient determinant." << std::endl;
+                continue;
+            } catch (...) {
+                restore_iterate();
+                throw;
+            }
+
+            // Armijo condition for the merit function 0.5 * ||R||^2 along a Newton direction.
+            const double trial_norm = TSparseSpace::TwoNorm(trial_rhs);
+            if (std::isfinite(trial_norm) && trial_norm <= std::sqrt(1.0 - 2.0 * armijo * alpha) * initial_norm) {
+                rDx = trial_increment;
+                rb = trial_rhs;
+                KRATOS_INFO_IF("LineSearchStrategy", this->GetEchoLevel() > 0 && alpha < 1.0)
+                    << "Accepted alpha=" << alpha << " with residual norm " << trial_norm << std::endl;
+                return;
+            }
+            restore_iterate();
+        }
+        KRATOS_ERROR << "Newton backtracking found no admissible increment with sufficient residual decrease."
+                     << std::endl;
+    }
+
+protected:
     /**
      * @brief This method assigns settings to member variables
      * @param ThisParameters Parameters that are assigned to the member variables
@@ -516,6 +604,12 @@ protected:
         mMinAlpha = ThisParameters["min_alpha"].GetDouble();
         mMaxAlpha = ThisParameters["max_alpha"].GetDouble();
         mLineSearchTolerance = ThisParameters["line_search_tolerance"].GetDouble();
+        mUseAdmissibleBacktracking = ThisParameters["use_admissible_backtracking"].GetBool();
+        if (mUseAdmissibleBacktracking) {
+            KRATOS_ERROR_IF(mMaxLineSearchIterations < 1 || !(mMinAlpha > 0.0 && mMinAlpha <= 1.0))
+                << "Newton backtracking requires max_line_search_iterations >= 1 and 0 < min_alpha <= 1."
+                << std::endl;
+        }
     }
 
     /**

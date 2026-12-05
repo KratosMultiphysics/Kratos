@@ -75,10 +75,10 @@ void SbmLoadSolidCondition::InitializeMemberVariables()
     // Compute basis function order (Note: it is not allow to use different orders in different directions)
     if (mDim == 3) {
         mBasisFunctionsOrder = std::cbrt(r_DN_De[0].size1()) - 1;
-        mBasisFunctionsOrder*=3; //use complete Taylor expansion
+        // mBasisFunctionsOrder*=3; //use complete Taylor expansion
     } else {
         mBasisFunctionsOrder = std::sqrt(r_DN_De[0].size1()) - 1;
-        mBasisFunctionsOrder*=2; //use complete Taylor expansion
+        // mBasisFunctionsOrder*=2; //use complete Taylor expansion
     }
 
     // Compute the normals
