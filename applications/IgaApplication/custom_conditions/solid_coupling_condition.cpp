@@ -63,6 +63,8 @@ void SolidCouplingCondition::InitializeMaterial()
         const auto& N_values = r_geometry.ShapeFunctionsValues(this->GetIntegrationMethod());
         mpConstitutiveLaw = GetProperties()[CONSTITUTIVE_LAW]->Clone();
         mpConstitutiveLaw->InitializeMaterial(r_properties, r_geometry, row(N_values, 0));
+        mpConstitutiveLawB = GetProperties()[CONSTITUTIVE_LAW]->Clone();
+        mpConstitutiveLawB->InitializeMaterial(r_properties, r_geometry, row(N_values, 0));
     } else {
         KRATOS_ERROR << "A constitutive law needs to be specified for the condition with ID " << this->Id() << std::endl;
     }
@@ -71,23 +73,62 @@ void SolidCouplingCondition::InitializeMaterial()
 
 void SolidCouplingCondition::InitializeSolutionStep(const ProcessInfo& rCurrentProcessInfo)
 {
-    ConstitutiveLaw::Parameters constitutive_law_parameters(
-        GetTrueGeometry(), GetProperties(), rCurrentProcessInfo);
-
-    if (mpConstitutiveLaw->RequiresInitializeMaterialResponse()) {
-        mpConstitutiveLaw->InitializeMaterialResponse(
-            constitutive_law_parameters, ConstitutiveLaw::StressMeasure_Cauchy);
-    }
+    UpdateMaterialResponseForStep(rCurrentProcessInfo, false);
 }
 
 void SolidCouplingCondition::FinalizeSolutionStep(const ProcessInfo& rCurrentProcessInfo)
 {
-    ConstitutiveLaw::Parameters constitutive_law_parameters(
-        GetTrueGeometry(), GetProperties(), rCurrentProcessInfo);
+    UpdateMaterialResponseForStep(rCurrentProcessInfo, true);
+}
 
-    if (mpConstitutiveLaw->RequiresFinalizeMaterialResponse()) {
-        mpConstitutiveLaw->FinalizeMaterialResponse(
-            constitutive_law_parameters, ConstitutiveLaw::StressMeasure_Cauchy);
+void SolidCouplingCondition::UpdateMaterialResponseForStep(
+    const ProcessInfo& rCurrentProcessInfo, const bool IsFinalization)
+{
+    for (unsigned int side = 0; side < 2; ++side) {
+        ConstitutiveLaw& r_law = side == 0 ? *mpConstitutiveLaw : *mpConstitutiveLawB;
+        if ((!IsFinalization && !r_law.RequiresInitializeMaterialResponse()) ||
+            (IsFinalization && !r_law.RequiresFinalizeMaterialResponse())) {
+            continue;
+        }
+        const auto& r_patch = side == 0 ? GetGeometryA() : GetGeometryB();
+        const auto& r_constitutive_geometry = side == 0 ? GetConstitutiveGeometryA() : GetConstitutiveGeometryB();
+        const bool shift = side == 0 ? ShiftGeometryA() : ShiftGeometryB();
+        const Vector& r_distance = side == 0 ? mDistanceVectorA : mDistanceVectorB;
+        const auto& r_gradients = r_patch.ShapeFunctionsLocalGradients(r_patch.GetDefaultIntegrationMethod());
+        KRATOS_ERROR_IF(r_gradients.empty())
+            << "SolidCouplingCondition #" << Id() << ": missing shape function gradients on side " << side << std::endl;
+        const std::size_t n = r_patch.PointsNumber();
+        const std::size_t mat_size = n * mDim;
+        Matrix grad_N = r_gradients[0];
+        if (shift) {
+            Matrix grad_N_transposed = ZeroMatrix(3, n);
+            ComputeGradientTaylorExpansionContribution(r_patch, r_distance, grad_N_transposed);
+            grad_N = trans(grad_N_transposed);
+        }
+        Matrix B = ZeroMatrix(r_law.GetStrainSize(), mat_size);
+        CalculateB(r_patch, B, grad_N);
+        Vector displacement(mat_size);
+        if (side == 0) {
+            GetSolutionCoefficientVectorA(displacement);
+        } else {
+            GetSolutionCoefficientVectorB(displacement);
+        }
+        Vector strain = prod(B, displacement);
+        ConstitutiveVariables variables(r_law.GetStrainSize());
+        ConstitutiveLaw::Parameters values(r_constitutive_geometry, GetProperties(), rCurrentProcessInfo);
+        auto& r_options = values.GetOptions();
+        r_options.Set(ConstitutiveLaw::USE_ELEMENT_PROVIDED_STRAIN, true);
+        r_options.Set(ConstitutiveLaw::COMPUTE_STRESS, true);
+        r_options.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, true);
+        values.SetStrainVector(strain);
+        values.SetStressVector(variables.StressVector);
+        values.SetConstitutiveMatrix(variables.D);
+        if (IsFinalization) {
+            r_law.CalculateMaterialResponse(values, ConstitutiveLaw::StressMeasure_Cauchy);
+            r_law.FinalizeMaterialResponse(values, ConstitutiveLaw::StressMeasure_Cauchy);
+        } else {
+            r_law.InitializeMaterialResponse(values, ConstitutiveLaw::StressMeasure_Cauchy);
+        }
     }
 }
 
@@ -353,7 +394,7 @@ void SolidCouplingCondition::CalculateLeftHandSide(
     Vector old_strain_A = prod(B_A, old_displacement_coefficient_vector_A);
     const std::size_t strain_size_A = mpConstitutiveLaw->GetStrainSize();
     ConstitutiveVariables this_constitutive_variables_A(strain_size_A);
-    ApplyConstitutiveLaw(mat_size_A, old_strain_A, values_A, this_constitutive_variables_A);
+    ApplyConstitutiveLaw(*mpConstitutiveLaw, old_strain_A, values_A, this_constitutive_variables_A);
 
     const Matrix& r_D_A = values_A.GetConstitutiveMatrix();
 
@@ -362,9 +403,9 @@ void SolidCouplingCondition::CalculateLeftHandSide(
     Vector old_displacement_coefficient_vector_B(mat_size_B);
     GetSolutionCoefficientVectorB(old_displacement_coefficient_vector_B);
     Vector old_strain_on_true_B = prod(B_sum_B, old_displacement_coefficient_vector_B);
-    const std::size_t strain_size_true_B = mpConstitutiveLaw->GetStrainSize();
+    const std::size_t strain_size_true_B = mpConstitutiveLawB->GetStrainSize();
     ConstitutiveVariables this_constitutive_variables_true_B(strain_size_true_B);
-    ApplyConstitutiveLaw(mat_size_B, old_strain_on_true_B, values_true_B, this_constitutive_variables_true_B);
+    ApplyConstitutiveLaw(*mpConstitutiveLawB, old_strain_on_true_B, values_true_B, this_constitutive_variables_true_B);
 
     const Matrix& r_D_on_true_B = values_true_B.GetConstitutiveMatrix();
 
@@ -811,7 +852,7 @@ void SolidCouplingCondition::CalculateB(
 }
 
 void SolidCouplingCondition::ApplyConstitutiveLaw(
-    std::size_t matSize,
+    ConstitutiveLaw& rLaw,
     Vector& rStrain,
     ConstitutiveLaw::Parameters& rValues,
     ConstitutiveVariables& rConstitutiVariables)
@@ -825,7 +866,7 @@ void SolidCouplingCondition::ApplyConstitutiveLaw(
     rValues.SetStressVector(rConstitutiVariables.StressVector);
     rValues.SetConstitutiveMatrix(rConstitutiVariables.D);
 
-    mpConstitutiveLaw->CalculateMaterialResponse(rValues, ConstitutiveLaw::StressMeasure_Cauchy);
+    rLaw.CalculateMaterialResponse(rValues, ConstitutiveLaw::StressMeasure_Cauchy);
 }
 
 } // namespace Kratos

@@ -47,9 +47,6 @@ public:
     
     void Initialize(const ProcessInfo& rCurrentProcessInfo) override;
 
-    /// Evaluate cloned material laws without changing their committed history.
-    Parameters GetDiagnosticData(const ProcessInfo& rCurrentProcessInfo);
-
     /// Constructor with Id and geometry
     SbmLoadSolidCondition(
         IndexType NewId,

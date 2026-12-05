@@ -239,7 +239,7 @@ void RefPatchCouplingProcess::CreateConditionsFromBrepCurvesWithMirroredNeighbou
             const double dot_nm = normal_primary[0]*normal_mirror[0]
                                 + normal_primary[1]*normal_mirror[1]
                                 + normal_primary[2]*normal_mirror[2];
-            if (dot_nm > 0.0) {
+            if (std::abs(dot_nm + 1.0) > 1e-10) {
                 KRATOS_ERROR << "normals are not perpendicular: n*n = " << dot_nm << std::endl;
             }
 

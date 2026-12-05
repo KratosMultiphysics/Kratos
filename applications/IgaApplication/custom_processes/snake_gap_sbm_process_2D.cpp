@@ -944,7 +944,33 @@ void SnakeGapSbmProcess::CreateSbmExtendedGeometries2D()
         << " | Internal divisions: " << mInternalDivisions
         << " | Rel tol subdivisions: " << mGapRelativeToleranceForSubdivisions
         << " | Interp levels: " << mNumberOfInterpolationLevels << std::endl;
-    if (mpSkinModelPartInnerInitial->NumberOfNodes()>0 || mpSkinModelPartInnerInitial->NumberOfGeometries()>0) {
+    const bool has_inner_skin = mpSkinModelPartInnerInitial->NumberOfNodes() > 0 ||
+                                mpSkinModelPartInnerInitial->NumberOfGeometries() > 0;
+    const bool has_outer_skin = mpSkinModelPartOuterInitial->NumberOfNodes() > 0 ||
+                                mpSkinModelPartOuterInitial->NumberOfGeometries() > 0;
+    const bool use_for_multipatch = mUseForMultipatch;
+    bool coupling_is_inner = true;
+    if (use_for_multipatch && has_inner_skin && has_outer_skin) {
+        // MultipatchModeler creates this initial skin from the refined patch's
+        // surrogate. The other initial skin is the unchanged physical boundary.
+        const std::string coupling_initial_name = mpSkinModelPart->FullName() + "_initial";
+        const bool inner_is_coupling = mpSkinModelPartInnerInitial->FullName() == coupling_initial_name;
+        const bool outer_is_coupling = mpSkinModelPartOuterInitial->FullName() == coupling_initial_name;
+        KRATOS_ERROR_IF(inner_is_coupling == outer_is_coupling)
+            << "SnakeGapSbmProcess: cannot identify the multipatch coupling skin '"
+            << coupling_initial_name << "' among inner='" << mpSkinModelPartInnerInitial->FullName()
+            << "' and outer='" << mpSkinModelPartOuterInitial->FullName() << "'." << std::endl;
+        coupling_is_inner = inner_is_coupling;
+    }
+    // Restore the process-wide setting even if either skin processing throws.
+    struct MultipatchFlagRestore {
+        bool& rFlag;
+        const bool Original;
+        ~MultipatchFlagRestore() { rFlag = Original; }
+    } restore_multipatch_flag{mUseForMultipatch, use_for_multipatch};
+
+    if (has_inner_skin) {
+        mUseForMultipatch = use_for_multipatch && (!has_outer_skin || coupling_is_inner);
         const auto& r_surrogate_sub_model_part_inner = mpIgaModelPart->GetSubModelPart("surrogate_inner");
         auto& r_skin_sub_model_part_inner = mpSkinModelPart->GetSubModelPart("inner");
 
@@ -958,7 +984,8 @@ void SnakeGapSbmProcess::CreateSbmExtendedGeometries2D()
         KRATOS_INFO_IF("CreateSbmExtendedGeometries", mEchoLevel > 0)
             << "Finished creating the extended SBM geometries for the inner skin." << std::endl;
     }
-    if (mpSkinModelPartOuterInitial->NumberOfNodes()>0 || mpSkinModelPartOuterInitial->NumberOfGeometries()>0) {
+    if (has_outer_skin) {
+        mUseForMultipatch = use_for_multipatch && (!has_inner_skin || !coupling_is_inner);
         const auto& r_surrogate_sub_model_part_outer = mpIgaModelPart->GetSubModelPart("surrogate_outer");
         auto& r_skin_sub_model_part_outer = mpSkinModelPart->GetSubModelPart("outer");
         KRATOS_INFO_IF("CreateSbmExtendedGeometries", mEchoLevel > 0)

@@ -191,6 +191,7 @@ protected:
     array_1d<double, 3> mNormalPhysicalSpaceA = ZeroVector(3);
     array_1d<double, 3> mNormalPhysicalSpaceB = ZeroVector(3);
     ConstitutiveLaw::Pointer mpConstitutiveLaw;
+    ConstitutiveLaw::Pointer mpConstitutiveLawB;
 
     void ComputeTaylorExpansionContribution(const GeometryType& rGeometry, const Vector& rDistanceVector, Vector& H_sum_vec);
     void ComputeGradientTaylorExpansionContribution(const GeometryType& rGeometry, const Vector& rDistanceVector, Matrix& grad_H_sum);
@@ -218,10 +219,12 @@ protected:
 
     void CalculateB(const GeometryType& rGeometry, Matrix& rB, Matrix& r_DN_DX) const;
     void ApplyConstitutiveLaw(
-        std::size_t matSize,
+        ConstitutiveLaw& rLaw,
         Vector& rStrain,
         ConstitutiveLaw::Parameters& rValues,
         ConstitutiveVariables& rConstitutiVariables);
+    void UpdateMaterialResponseForStep(
+        const ProcessInfo& rCurrentProcessInfo, bool IsFinalization);
 
     unsigned int mDim = 0;
     IndexType mBasisFunctionsOrder = 0;

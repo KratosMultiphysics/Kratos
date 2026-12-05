@@ -612,8 +612,14 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates(
             // Split straight coupling curves at background knot lines.
             const bool is_coupling_layer = layer_name == "COUPLING_SIDE" ||
                 layer_name == "COUPLING_SIDE_OUTER" || layer_name == "COUPLING_SIDE_INNER";
+            // Multipatch coupling loops retain their original layer name:
+            // changing it also changes projection rules for closed interfaces.
+            // Generated straight segments carry the source patch and BREP id.
+            const bool is_multipatch_coupling_curve =
+                p_curve->Has(BREP_MODEL_PART_FULL_NAME) && p_curve->Has(BREP_ID) &&
+                p_curve->PolynomialDegree(0) == 1 && p_curve->PointsNumber() == 2;
             std::vector<double> curve_sample_parameters;
-            if (is_coupling_layer) {
+            if (is_coupling_layer || is_multipatch_coupling_curve) {
                 KRATOS_ERROR_IF(p_curve->PolynomialDegree(0) != 1 || p_curve->PointsNumber() != 2)
                     << "[SnakeSbmProcess] Coupling curve " << boundary_curve_id
                     << " must be a straight two-point linear NURBS curve." << std::endl;

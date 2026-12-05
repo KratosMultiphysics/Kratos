@@ -75,10 +75,10 @@ void SbmLoadSolidCondition::InitializeMemberVariables()
     // Compute basis function order (Note: it is not allow to use different orders in different directions)
     if (mDim == 3) {
         mBasisFunctionsOrder = std::cbrt(r_DN_De[0].size1()) - 1;
-        mBasisFunctionsOrder*=3; //use complete Taylor expansion
+        // mBasisFunctionsOrder*=3; //use complete Taylor expansion
     } else {
         mBasisFunctionsOrder = std::sqrt(r_DN_De[0].size1()) - 1;
-        mBasisFunctionsOrder*=2; //use complete Taylor expansion
+        // mBasisFunctionsOrder*=2; //use complete Taylor expansion
     }
 
     // Compute the normals
@@ -234,78 +234,6 @@ void SbmLoadSolidCondition::CalculateLocalSystem(
     KRATOS_CATCH("")
 }
 
-// Parameters SbmLoadSolidCondition::GetDiagnosticData(const ProcessInfo& rCurrentProcessInfo)
-// {
-//     KRATOS_TRY
-//     const auto& r_geometry = GetGeometry();
-//     const SizeType strain_size = mpConstitutiveLaw->GetStrainSize();
-//     const SizeType mat_size = r_geometry.size() * mDim;
-//     const auto& r_gradients = r_geometry.ShapeFunctionsLocalGradients(GetIntegrationMethod());
-//     Matrix gradients = r_gradients[0];
-//     if (mDim == 2) {
-//         Matrix jacobian, inverse(mDim, mDim);
-//         double determinant = 0.0;
-//         CalculateInitialJacobian(r_geometry, jacobian);
-//         MathUtils<double>::InvertMatrix(jacobian, inverse, determinant);
-//         noalias(gradients) = prod(r_gradients[0], inverse);
-//     }
-//     Matrix B = ZeroMatrix(strain_size, mat_size);
-//     CalculateB(B, gradients);
-//     Matrix extended_gradients = ZeroMatrix(strain_size, r_geometry.size());
-//     ComputeGradientTaylorExpansionContribution(mDistanceVector, extended_gradients);
-//     Matrix transposed_gradients = trans(extended_gradients);
-//     Matrix B_extended = ZeroMatrix(strain_size, mat_size);
-//     CalculateB(B_extended, transposed_gradients);
-//     Vector displacement(mat_size);
-//     GetSolutionCoefficientVector(displacement);
-//     Parameters result("{}");
-//     result.AddMatrix("B_surrogate", B);
-//     result.AddMatrix("B_true", B_extended);
-//     Vector surrogate_coordinates = r_geometry.Center().Coordinates();
-//     Vector true_coordinates = surrogate_coordinates + mDistanceVector;
-//     result.AddVector("coordinates_surrogate", surrogate_coordinates);
-//     result.AddVector("coordinates_true", true_coordinates);
-//     result.AddVector("span_sizes", GetValue(KNOT_SPAN_SIZES));
-//     result.AddVector("normal_surrogate", mNormalPhysicalSpace);
-//     result.AddVector("normal_true", mTrueNormal);
-//     result.AddDouble("normal_dot_product", mTrueDotSurrogateNormal);
-//     for (const bool is_projection : {false, true}) {
-//         auto p_law = (is_projection ? mpConstitutiveLawAtProjectionPoint : mpConstitutiveLaw)->Clone();
-//         Vector strain = prod(is_projection ? B_extended : B, displacement);
-//         ConstitutiveVariables variables(strain_size);
-//         ConstitutiveLaw::Parameters values(r_geometry, GetProperties(), rCurrentProcessInfo);
-//         values.GetOptions().Set(ConstitutiveLaw::USE_ELEMENT_PROVIDED_STRAIN, true);
-//         values.GetOptions().Set(ConstitutiveLaw::COMPUTE_STRESS, true);
-//         values.GetOptions().Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, true);
-//         const auto& r_spans = GetValue(KNOT_SPAN_SIZES);
-//         double squared_length = 0.0;
-//         for (SizeType i = 0; i < mDim; ++i) {
-//             squared_length += r_spans[i] * r_spans[i];
-//         }
-//         values.SetCharacteristicGeometryLength(0.5 * std::sqrt(squared_length));
-//         values.SetStrainVector(strain);
-//         values.SetStressVector(variables.StressVector);
-//         values.SetConstitutiveMatrix(variables.D);
-//         Parameters point("{}");
-//         if (KratosComponents<Variable<double>>::Has("ACCUMULATED_PLASTIC_STRAIN")) {
-//             const auto& r_alpha = KratosComponents<Variable<double>>::Get("ACCUMULATED_PLASTIC_STRAIN");
-//             double committed = 0.0;
-//             p_law->GetValue(r_alpha, committed);
-//             point.AddDouble("committed_equivalent_plastic_strain", committed);
-//             double trial = committed;
-//             p_law->CalculateValue(values, r_alpha, trial);
-//             point.AddDouble("equivalent_plastic_strain", trial);
-//         }
-//         p_law->CalculateMaterialResponse(values, ConstitutiveLaw::StressMeasure_Cauchy);
-//         point.AddVector("strain", strain);
-//         point.AddVector("stress", variables.StressVector);
-//         point.AddMatrix("tangent", variables.D);
-//         result.AddValue(is_projection ? "true" : "surrogate", point);
-//     }
-//     return result;
-//     KRATOS_CATCH("")
-// }
-
 void SbmLoadSolidCondition::CalculateLeftHandSide(
     MatrixType& rLeftHandSideMatrix,
     const ProcessInfo& rCurrentProcessInfo
@@ -321,7 +249,6 @@ void SbmLoadSolidCondition::CalculateLeftHandSide(
     const GeometryType::ShapeFunctionsGradientsType& r_DN_De = r_geometry.ShapeFunctionsLocalGradients(this->GetIntegrationMethod());
     const SizeType mat_size = number_of_control_points * mDim;
     const double int_to_reference_weight = GetValue(INTEGRATION_WEIGHT);
-    const double correction_factor = Has(SCALE_FACTOR) ? GetValue(SCALE_FACTOR) : 1.0;
 
     //resizing as needed the LHS
     if(rLeftHandSideMatrix.size1() != mat_size)
@@ -406,10 +333,10 @@ void SbmLoadSolidCondition::CalculateLeftHandSide(
                     Vector stress_column_u_sum = column(DB_sum, jglob);
                     CalculateTraction(stress_column_u_sum, mTrueNormal, sigma_u_n_sum);
 
-                    rLeftHandSideMatrix(iglob, jglob) -= correction_factor * r_N(0,i)*sigma_u_n[idim] * int_to_reference_weight;
+                    rLeftHandSideMatrix(iglob, jglob) -= r_N(0,i)*sigma_u_n[idim] * int_to_reference_weight;
                 
                     // SBM TERM
-                    rLeftHandSideMatrix(iglob, jglob) += correction_factor * r_N(0,i)*sigma_u_n_sum[idim]
+                    rLeftHandSideMatrix(iglob, jglob) += r_N(0,i)*sigma_u_n_sum[idim]
                                                         * int_to_reference_weight * mTrueDotSurrogateNormal;
                 }
             }
@@ -434,7 +361,6 @@ void SbmLoadSolidCondition::CalculateRightHandSide(
     const GeometryType::ShapeFunctionsGradientsType& r_DN_De = r_geometry.ShapeFunctionsLocalGradients(this->GetIntegrationMethod());
     const SizeType mat_size = number_of_control_points * mDim;
     const double int_to_reference_weight = GetValue(INTEGRATION_WEIGHT);
-    const double correction_factor = Has(SCALE_FACTOR) ? GetValue(SCALE_FACTOR) : 1.0;
 
     // resizing as needed the RHS
     if(rRightHandSideVector.size() != mat_size)
@@ -523,10 +449,10 @@ void SbmLoadSolidCondition::CalculateRightHandSide(
 
             // Residual terms
             // FLUX STANDARD TERM
-            rRightHandSideVector(iglob) += correction_factor * r_N(0,i) * normal_stress_old[idim] * int_to_reference_weight;
+            rRightHandSideVector(iglob) += r_N(0,i) * normal_stress_old[idim] * int_to_reference_weight;
         
             // // SBM TERM
-            rRightHandSideVector(iglob) -= correction_factor * r_N(0,i)*normal_stress_true_old[idim] * int_to_reference_weight * mTrueDotSurrogateNormal;
+            rRightHandSideVector(iglob) -= r_N(0,i)*normal_stress_true_old[idim] * int_to_reference_weight * mTrueDotSurrogateNormal;
         }
     }
     KRATOS_CATCH("")

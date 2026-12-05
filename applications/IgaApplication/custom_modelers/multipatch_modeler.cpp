@@ -109,10 +109,9 @@ GeometryModelerType GetGeometryModelerType(const Parameters& rParameters)
 
 void ConfigureGapSbmParams(Parameters& rParams)
 {
-    // Ensure fast NURBS import: use a small number of initial points
-    if (rParams.Has("number_initial_points_if_importing_nurbs")) {
-        rParams["number_initial_points_if_importing_nurbs"].SetInt(2);
-    } else {
+    // Keep an explicit ProjectParameters value so the mesh setup is editable
+    // from the input file. Fall back to a small import sample only when absent.
+    if (!rParams.Has("number_initial_points_if_importing_nurbs")) {
         rParams.AddEmptyValue("number_initial_points_if_importing_nurbs").SetInt(2);
     }
     // Mark parameters as coming from multipatch workflow
@@ -300,6 +299,22 @@ void MultipatchModeler::SetupModelPart()
 
     const bool is_immersed_inner = mpModel->HasModelPart(skin_model_part_inner_initial_name);
     const bool is_immersed_outer = mpModel->HasModelPart(skin_model_part_outer_initial_name);
+
+    const std::string refinement_boundary = r_parameters["refinement_boundary"].GetString();
+    KRATOS_ERROR_IF(refinement_boundary != "auto" && refinement_boundary != "inner" && refinement_boundary != "outer")
+        << "MultipatchModeler: refinement_boundary must be 'auto', 'inner' or 'outer'." << std::endl;
+    KRATOS_ERROR_IF(!body_fitted_coupling && refinement_boundary == "auto" &&
+                    is_immersed_inner && is_immersed_outer)
+        << "MultipatchModeler: both inner and outer skins are present; "
+        << "set refinement_boundary to 'inner' or 'outer'." << std::endl;
+    KRATOS_ERROR_IF(!body_fitted_coupling && refinement_boundary == "inner" && !is_immersed_inner)
+        << "MultipatchModeler: inner refinement requires the initial inner skin." << std::endl;
+    KRATOS_ERROR_IF(!body_fitted_coupling && refinement_boundary == "outer" && !is_immersed_outer)
+        << "MultipatchModeler: outer refinement requires the initial outer skin." << std::endl;
+    const bool refine_inner = refinement_boundary == "inner" ||
+        (refinement_boundary == "auto" && is_immersed_inner);
+    const bool refine_outer = refinement_boundary == "outer" ||
+        (refinement_boundary == "auto" && !is_immersed_inner && is_immersed_outer);
     
     if (!body_fitted_coupling) {
         KRATOS_INFO_IF("MultipatchModeler", mEchoLevel > 0)
@@ -369,25 +384,21 @@ void MultipatchModeler::SetupModelPart()
         if (patch_geometry_refinement_patch.Has("skin_model_part_outer_initial_name")) 
             skin_model_part_outer_initial_name = patch_geometry_refinement_patch["skin_model_part_outer_initial_name"].GetString();
 
-        if (is_immersed_inner && is_immersed_outer)
-            KRATOS_ERROR << "::[MultipatchModeler]:: simoultaneous inner/outer loop not implemented yet. Need to" <<
-                                "create two different refinement patches." << std::endl;
-                      
-        if (is_immersed_inner)
-        {
-            if (patch_geometry_refinement_patch.Has("create_surr_outer_from_surr_inner")) {
-                patch_geometry_refinement_patch["create_surr_outer_from_surr_inner"].SetBool(true);
-            } else {
-                patch_geometry_refinement_patch.AddEmptyValue("create_surr_outer_from_surr_inner").SetBool(true);
-            }
+        // A refinement patch receives only the physical skin being refined.
+        // The other physical skin remains in geometry_base for the base patch.
+        const char* excluded_skin = refine_inner ? "skin_model_part_outer_initial_name"
+                                                : "skin_model_part_inner_initial_name";
+        if (patch_geometry_refinement_patch.Has(excluded_skin)) {
+            patch_geometry_refinement_patch.RemoveValue(excluded_skin);
         }
-        else if (is_immersed_outer) 
-        {
-            if (patch_geometry_refinement_patch.Has("create_surr_inner_from_surr_outer")) {
-                patch_geometry_refinement_patch["create_surr_inner_from_surr_outer"].SetBool(true);
-            } else {
-                patch_geometry_refinement_patch.AddEmptyValue("create_surr_inner_from_surr_outer").SetBool(true);
-            }
+        if (refine_inner) {
+            if (!patch_geometry_refinement_patch.Has("create_surr_outer_from_surr_inner"))
+                patch_geometry_refinement_patch.AddEmptyValue("create_surr_outer_from_surr_inner");
+            patch_geometry_refinement_patch["create_surr_outer_from_surr_inner"].SetBool(true);
+        } else if (refine_outer) {
+            if (!patch_geometry_refinement_patch.Has("create_surr_inner_from_surr_outer"))
+                patch_geometry_refinement_patch.AddEmptyValue("create_surr_inner_from_surr_outer");
+            patch_geometry_refinement_patch["create_surr_inner_from_surr_outer"].SetBool(true);
         }
 
         // for only coupling (STUPID)
@@ -444,9 +455,9 @@ void MultipatchModeler::SetupModelPart()
     if (body_fitted_coupling) {
         p_immersed_initial = &CreateSkinCouplingModelPartForRefinements(immersed_initial_name);
     } else {
-        if (is_immersed_inner)
+        if (refine_inner)
             p_immersed_initial = &CreateSkinInnerInitialFromRefinementSurrogateOuter(immersed_initial_name);
-        else if (is_immersed_outer)
+        else if (refine_outer)
             p_immersed_initial = &CreateSkinOuterInitialFromRefinementSurrogateInner(immersed_initial_name);
         else 
             KRATOS_ERROR << "::[MultipatchModeler]:: Simoultaneous inner/outer loop not implemented." << std::endl;
@@ -482,14 +493,14 @@ void MultipatchModeler::SetupModelPart()
     Parameters patch_geometry = geometry_base.Clone();
     patch_geometry["model_part_name"].SetString(patch_full_name);
 
-    // For base patch, enforce use of the coupling skin we just created
-    if (patch_geometry.Has("skin_model_part_inner_initial_name")) patch_geometry.RemoveValue("skin_model_part_inner_initial_name");
+    // Replace only the refined physical skin with the coupling interface;
+    // retain the other physical boundary on the base patch.
+    const char* coupling_skin_key = refine_inner ? "skin_model_part_inner_initial_name"
+                                                 : "skin_model_part_outer_initial_name";
+    if (patch_geometry.Has(coupling_skin_key)) patch_geometry.RemoveValue(coupling_skin_key);
     if (patch_geometry.Has("skin_model_part_name")) patch_geometry.RemoveValue("skin_model_part_name");
-
-    if (is_immersed_inner)
-        patch_geometry.AddEmptyValue("skin_model_part_inner_initial_name").SetString(immersed_initial_name);
-    else if (is_immersed_outer)
-        patch_geometry.AddEmptyValue("skin_model_part_outer_initial_name").SetString(immersed_initial_name);
+    if (refine_inner || refine_outer)
+        patch_geometry.AddEmptyValue(coupling_skin_key).SetString(immersed_initial_name);
 
     patch_geometry.AddEmptyValue("skin_model_part_name").SetString(skin_name);
 
@@ -1960,6 +1971,7 @@ const Parameters MultipatchModeler::GetDefaultParameters() const
             "upper_point_uvw" : [1.0, 1.0, 0.0]
         },
         "refinement_regions" : [],
+        "refinement_boundary" : "auto",
         "child_patch_prefix" : "Patch",
         "geometry_parameters" : {},
         "analysis_parameters" : {},
