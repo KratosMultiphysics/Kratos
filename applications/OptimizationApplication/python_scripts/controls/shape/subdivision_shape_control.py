@@ -88,7 +88,7 @@ class SubdivisionShapeControl(Control):
                 "filter_function_type" : "linear",
                 "filter_radius_settings": {
                     "filter_radius_type": "constant",
-                    "filter_radius"     : 0.6
+                    "filter_radius"     : 0.2
                 },
                 "filtering_boundary_conditions": {
                     "damping_type"              : "nearest_entity",
