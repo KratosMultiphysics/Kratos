@@ -113,6 +113,9 @@ class StructuralMechanicsAnalysis(AnalysisStage):
     def _GetSimulationName(self):
         return "::[KSM Simulation]:: "
 
+    def GetAdjointAnalysis(self) -> AnalysisStage:
+        pass
+
 if __name__ == "__main__":
     from sys import argv
 

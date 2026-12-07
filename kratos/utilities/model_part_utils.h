@@ -24,6 +24,7 @@
 #include "includes/global_variables.h"
 #include "utilities/parallel_utilities.h"
 #include "utilities/reduction_utilities.h"
+#include "utilities/compare_elements_and_conditions_utility.h"
 
 namespace Kratos
 {
@@ -99,7 +100,7 @@ public:
     }
 
     /**
-     * @brief Add nodes to ModelPart from an ordered container. 
+     * @brief Add nodes to ModelPart from an ordered container.
      * @details By assuming that the input is ordered (by increasing Id), the nodes can be added more efficiently. Note that the function makes no check of the ordering, it is the responsability of the caller to ensure that it is correct.
      * @tparam TIteratorType Iterator type for the nodes to add.
      * @param rTargetModelPart ModelPart the nodes will be added to.
@@ -315,9 +316,9 @@ private:
    */
     template<class TIteratorType >
     static typename ModelPart::NodesContainerType JoinOrderedNodesContainerType(
-        TIteratorType iC1Begin,  
-        TIteratorType iC1End, 
-        TIteratorType iC2Begin,  
+        TIteratorType iC1Begin,
+        TIteratorType iC1End,
+        TIteratorType iC2Begin,
         TIteratorType iC2End
         )
     {
@@ -361,14 +362,14 @@ private:
 
         return aux;
     }
-  
+
     /**
     * @brief Checks if an entity is registered in Kratos and returns a reference to it.
     * @details This function checks if a given entity (either an Element or a Condition) is registered in Kratos. If the entity is registered, it returns a constant reference to it. If the entity is not registered, it throws an error with a descriptive message. Template parameter `TEntity` can be either `Element` or `Condition`. The function utilizes compile-time checks to generate appropriate error messages based on the entity type.
     * @tparam TEntity The type of the entity to check. Must be either `Element` or `Condition`.
     * @param rEntityName The name of the entity to check.
     * @return const TEntity& A constant reference to the entity.
-    * @throw Kratos::Exception If the entity is not registered in Kratos. The exception message will specify 
+    * @throw Kratos::Exception If the entity is not registered in Kratos. The exception message will specify
     * whether the missing entity is an Element or a Condition and remind to check the spelling and registration of the application.
     */
     template<class TEntity>
@@ -389,6 +390,143 @@ private:
             KRATOS_ERROR << buffer.str() << std::endl;
         }
         return KratosComponents<TEntity>::Get(rEntityName);
+    }
+
+    template<class TContainerType>
+    static void GenerateMappedEntities(
+        TContainerType& rDestinationContainer,
+        TContainerType& rOriginContainer,
+        const std::unordered_map<std::string, std::string>& rEntityNamesMap,
+        const std::vector<std::string>& rIgnoredNamesList)
+    {
+        KRATOS_TRY
+
+        KRATOS_ERROR_IF_NOT(rDestinationContainer.empty())
+            << "The container is not empty.";
+
+        using entity_type = typename TContainerType::value_type;
+
+        // create map with reference entities
+        std::map<std::string, const entity_type*> entities_table;
+        for(const auto& r_pair : rEntityNamesMap){
+            entities_table[r_pair.first] = &KratosComponents<entity_type>::Get(r_pair.second);
+        }
+
+        rDestinationContainer.reserve(rOriginContainer.size());
+
+        std::string current_name;
+        for (auto& r_entity : rOriginContainer) {
+            CompareElementsAndConditionsUtility::GetRegisteredName(r_entity, current_name);
+
+            if (std::find(rIgnoredNamesList.begin(), rIgnoredNamesList.end(), current_name) != rIgnoredNamesList.end()) {
+                // this needs to be in the rEntityNamesMap, otherwise, the adjoint model part will not be complete
+                auto it_reference_entity = entities_table.find(current_name);
+
+                KRATOS_ERROR_IF(it_reference_entity == entities_table.end())
+                    << "The \"" << current_name << "\" not found in the entity names map. Please add it to the entity map or to the ignored names list.";
+
+                auto p_entity = it_reference_entity->second->Create(
+                    r_entity.Id(),
+                    r_entity.pGetGeometry(),
+                    r_entity.pGetProperties()
+                );
+
+                p_entity->Set(Flags(r_entity));
+                rDestinationContainer.insert(rDestinationContainer.end(), p_entity);
+            }
+        }
+
+        KRATOS_CATCH("");
+    }
+
+    static void GenerateMappedModelPart(
+        ModelPart& rDestinationModelPart,
+        ModelPart& rOriginModelPart,
+        const std::unordered_map<std::string, std::string>& rElementNamesMap,
+        const std::vector<std::string>& rIgnoredElementNamesList,
+        const std::unordered_map<std::string, std::string>& rConditionNamesMap,
+        const std::vector<std::string>& rIgnoredConditionNamesList)
+    {
+        KRATOS_TRY
+
+        KRATOS_ERROR_IF(rDestinationModelPart.NumberOfNodes() != 0)
+            << "The output model part \"" << rDestinationModelPart.FullName() << "\" is not empty.";
+
+        rDestinationModelPart.SetNodalSolutionStepVariablesList(rOriginModelPart.pGetNodalSolutionStepVariablesList());
+        rDestinationModelPart.SetBufferSize( rOriginModelPart.GetBufferSize() );
+
+        // These should be safe for SubModelParts
+        rDestinationModelPart.SetProcessInfo( rOriginModelPart.pGetProcessInfo() );
+        rDestinationModelPart.PropertiesArray() = rOriginModelPart.PropertiesArray();
+        rDestinationModelPart.Tables() = rOriginModelPart.Tables();
+
+        // Assign the nodes to the new model part
+        rDestinationModelPart.AddNodes(rOriginModelPart.NodesBegin(), rOriginModelPart.NodesEnd());
+
+        // Assign the geometries to the new model part
+        rDestinationModelPart.Geometries() = rOriginModelPart.Geometries();
+
+        GenerateMappedEntities(rDestinationModelPart.Elements(), rOriginModelPart.Elements(), rElementNamesMap, rIgnoredElementNamesList);
+        GenerateMappedEntities(rDestinationModelPart.Conditions(), rOriginModelPart.Conditions(), rConditionNamesMap, rIgnoredConditionNamesList);
+
+        // now create the submodel part structure.
+        DuplicateSubModelParts(rDestinationModelPart, rOriginModelPart);
+
+        KRATOS_CATCH("");
+    }
+
+private:
+
+    static void DuplicateSubModelParts(
+        ModelPart& rDestinationModelPart,
+        ModelPart& rOriginModelPart)
+    {
+        KRATOS_TRY
+
+        for (auto i_part = rOriginModelPart.SubModelPartsBegin(); i_part != rOriginModelPart.SubModelPartsEnd(); ++i_part) {
+            if(!rDestinationModelPart.HasSubModelPart(i_part->Name())) {
+                rDestinationModelPart.CreateSubModelPart(i_part->Name());
+            }
+
+            ModelPart& r_destination_part = rDestinationModelPart.GetSubModelPart(i_part->Name());
+
+            r_destination_part.AddNodes(i_part->NodesBegin(), i_part->NodesEnd());
+
+            std::vector<ModelPart::IndexType> ids;
+            ids.reserve(i_part->Elements().size());
+
+            // Execute only if we created elements in the destination
+            if (rDestinationModelPart.NumberOfElements() > 0) {
+                //adding by index
+                for(auto it=i_part->ElementsBegin(); it!=i_part->ElementsEnd(); ++it) {
+                    ids.push_back(it->Id());
+                }
+                r_destination_part.AddElements(ids, 0); //adding by index
+            }
+
+            // Execute only if we created conditions in the destination
+            if (rDestinationModelPart.NumberOfConditions() > 0) {
+                ids.clear();
+                for(auto it=i_part->ConditionsBegin(); it!=i_part->ConditionsEnd(); ++it) {
+                    ids.push_back(it->Id());
+                }
+                r_destination_part.AddConditions(ids, 0);
+            }
+
+            // Execute only if there are geometries in the destination
+            if (rDestinationModelPart.NumberOfGeometries() > 0) {
+                ids.reserve(i_part->NumberOfGeometries());
+                for (const auto& r_geom : i_part->Geometries()) {
+                    ids.push_back(r_geom.Id());
+                }
+                r_destination_part.AddGeometries(ids);
+            }
+
+            // Recursively call this function to duplicate any child SubModelParts
+            DuplicateSubModelParts(*i_part, r_destination_part);
+        }
+
+        KRATOS_CATCH("");
     }
 
 }; // class ModelPartUtils

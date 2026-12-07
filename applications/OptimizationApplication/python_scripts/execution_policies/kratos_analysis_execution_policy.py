@@ -26,6 +26,7 @@ class KratosAnalysisExecutionPolicy(ExecutionPolicy):
             "model_part_names" : [],
             "analysis_module"  : "KratosMultiphysics",
             "analysis_type"    : "",
+            "is_step_analysis" : false,
             "analysis_settings": {},
             "analysis_output_settings": {
                      "nodal_solution_step_data_variables"         : [],
@@ -55,6 +56,7 @@ class KratosAnalysisExecutionPolicy(ExecutionPolicy):
 
         self.model_parts: 'list[Kratos.ModelPart]' = []
         self.analysis: AnalysisStage = getattr(import_module(analysis_full_module), analysis_type)(self.model, analysis_settings.Clone())
+        self.is_step_analysis = parameters["is_step_analysis"].GetBool()
 
         analysis_output_settings = self.parameters["analysis_output_settings"]
         analysis_output_settings.ValidateAndAssignDefaults(default_settings["analysis_output_settings"])
@@ -126,7 +128,10 @@ class KratosAnalysisExecutionPolicy(ExecutionPolicy):
                 raise RuntimeError(f"Model part \"{model_part.FullName()}\" has a state run with an analysis for a future step. [ current step = {current_step}, current_analysis = \"{self.GetName()}\", model part state step = {model_part_step}, model part analysis = \"{model_part_analysis}\", model part sub step info = \"{model_part_sub_step_info}\" ].")
 
         if run_analysis:
-            self.__RunAnalysis()
+            if not self.is_step_analysis:
+                self.__RunAnalysis()
+            else:
+                self.__RunSteppingAnalysis()
         else:
             if len(list_of_restart_files_to_load) == 0:
                 Kratos.Logger.PrintInfo(self.__class__.__name__, f"All the model parts are in the required state for analysis \"{self.GetName()}\" for step = {current_step}.")
@@ -193,6 +198,10 @@ class KratosAnalysisExecutionPolicy(ExecutionPolicy):
         self.analysis.FinalizeSolutionStep()
         self.analysis.OutputSolutionStep()
         self._OutputAnalysisData()
+
+        for model_part in self.model_parts:
+            model_part.SetValue(KratosOA.ANALYSIS_INFO, f"{self.optimization_problem.GetStep()};{self.GetName()};{self.optimization_problem.GetSubStepInfo()}")
+        Kratos.Logger.PrintInfo(self.__class__.__name__, f"Executed analysis in execution policy \"{self.GetName()}\" for step = {self.optimization_problem.GetStep()} with sub-step info = \"{self.optimization_problem.GetSubStepInfo()}\".")
 
     def __GetAnalysisInfo(self) -> 'tuple[list[int],list[str],list[str]]':
         list_of_steps: 'list[int]' = []

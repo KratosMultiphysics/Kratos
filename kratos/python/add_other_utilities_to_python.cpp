@@ -70,11 +70,12 @@
 #include "utilities/model_part_operation_utilities.h"
 #include "utilities/model_part_utils.h"
 #include "utilities/container_classification_utilities.h"
+#include "utilities/adjoint_utilities.h"
 
 namespace Kratos::Python {
 
 /**
- * @brief A thin wrapper for GetSortedListOfFileNameData. 
+ * @brief A thin wrapper for GetSortedListOfFileNameData.
  * @note The reason for having the wrapper is to replace the original lambda implementation as it causes gcc 4.8 to generate bad code on Centos7 which leads to memory corruption.
  * @todo Now that Centos support is dropped this cna be removed
  */
@@ -881,6 +882,12 @@ void AddOtherUtilitiesToPython(pybind11::module &m)
         .def("ClassifyByGeometryType", &ContainerClassificationUtilities::ClassifyByGeometryType<ModelPart::ElementsContainerType>)
         .def("ClassifyByGeometryType", &ContainerClassificationUtilities::ClassifyByGeometryType<ModelPart::ConditionsContainerType>)
         .def("ClassifyByGeometryType", &ContainerClassificationUtilities::ClassifyByGeometryType<ModelPart::GeometryContainerType>);
+
+    m.def_submodule("AdjointUtils", "Free-floating utility functions for adjoint operations.")
+        .def("AddAdjointVariables", &AdjointUtilities::AddAdjointVariables, py::arg("model_part"))
+        .def("AddAdjointDofs", &AdjointUtilities::AddAdjointDofs, py::arg("model_part"))
+        .def("ApplyAdjointFixities", &AdjointUtilities::ApplyAdjointFixities, py::arg("model_part"))
+    ;
 
 }
 

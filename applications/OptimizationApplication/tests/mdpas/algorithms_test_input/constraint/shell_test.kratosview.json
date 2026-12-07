@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "layers": [],
+  "view": {
+    "bookmarks": [],
+    "panes": [
+      {
+        "field": {
+          "selectedKey": "",
+          "modes": [
+            "contour"
+          ],
+          "colormap": "Rainbow",
+          "component": "mag",
+          "log": false,
+          "bands": 0,
+          "scalarBar": false,
+          "scalarBarOrientation": "vertical",
+          "isoValues": [],
+          "scale": 1,
+          "deformKey": "",
+          "deformScale": 1,
+          "deformAuto": true,
+          "symmetric": false,
+          "symmetricTouched": false,
+          "showExtremes": false,
+          "thresholdRule": "all"
+        },
+        "clip": {
+          "active": false,
+          "axis": 2,
+          "flipped": false,
+          "freeNormal": [
+            0,
+            0,
+            1
+          ],
+          "t": 0.5
+        },
+        "camera": {
+          "position": [
+            -8.855036136907525,
+            -1.3149655421786801,
+            4.836581606231377
+          ],
+          "focalPoint": [
+            -0.07072419570496977,
+            -2.4912869197153094,
+            0.53711039069943
+          ],
+          "viewUp": [
+            0.4374491087213891,
+            -0.019289839455475764,
+            0.8990362503106561
+          ],
+          "parallelScale": 2.5495097567963922
+        }
+      }
+    ],
+    "layerVisibility": {
+      "block:Elements:ShellThinElementCorotational3D3N": true,
+      "block:Conditions:PointLoadCondition3D1N": true,
+      "smp:Parts_Shell_structure": false,
+      "smp:DISPLACEMENT_disp_part": false,
+      "smp:PointLoad3D_load_part": false
+    },
+    "layerOpacity": {
+      "block:Elements:ShellThinElementCorotational3D3N": 1,
+      "block:Conditions:PointLoadCondition3D1N": 1,
+      "smp:Parts_Shell_structure": 1,
+      "smp:DISPLACEMENT_disp_part": 1,
+      "smp:PointLoad3D_load_part": 1
+    },
+    "paneLayout": "1x1"
+  }
+}

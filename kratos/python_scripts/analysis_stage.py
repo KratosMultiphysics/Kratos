@@ -4,6 +4,7 @@ from KratosMultiphysics.process_factory import KratosProcessFactory
 from KratosMultiphysics.kratos_utilities import IssueDeprecationWarning
 from KratosMultiphysics.model_parameters_factory import KratosModelParametersFactory
 from KratosMultiphysics.python_null_solver import PYTHON_NULL_SOLVER
+from KratosMultiphysics.adjoint_analysis_stage import AdjointAnalysisStage
 
 class AnalysisStage(object):
     """The base class for the AnalysisStage-classes in the applications
@@ -253,6 +254,9 @@ class AnalysisStage(object):
 
         From the given serializer, this method restores current class from a pure Python status (pickable) to the one in the serializer.
         """
+        pass
+
+    def GetAdjointAnalysisStage(self) -> AdjointAnalysisStage:
         pass
 
     def _GetSolver(self):

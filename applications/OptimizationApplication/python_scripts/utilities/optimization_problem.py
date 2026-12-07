@@ -45,6 +45,9 @@ class OptimizationProblem:
         # initialize the step
         self.__problem_data["step"] = 0
 
+        # initialize the sub step info
+        self.SetSubStepInfo("")
+
     def GetComponentType(self, component: Union[ExecutionPolicy, ResponseFunction, Control, MasterControl, ResponseRoutine]) -> Any:
         for k in self.__components.keys():
             if isinstance(component, k):
@@ -194,6 +197,17 @@ class OptimizationProblem:
         """
         return self.__problem_data["step"]
 
+    def SetSubStepInfo(self, sub_step_info: str) -> None:
+        self.__problem_data.SetValue("sub_step_info", sub_step_info, overwrite=True)
+
+    def GetSubStepInfo(self) -> str:
+        """Gets the sub step information of the optimization info
+
+        Returns:
+            str: Current sub step information of the optimization info
+        """
+        return self.__problem_data["sub_step_info"]
+
     def AdvanceStep(self) -> None:
         """Advances the problem data by one step.
 
@@ -204,6 +218,7 @@ class OptimizationProblem:
         current_step = self.__problem_data["step"]
         self.__problem_data.AdvanceStep()
         self.__problem_data["step"] = current_step + 1
+        self.SetSubStepInfo("")
 
     def GetProblemDataContainer(self) -> BufferedDict:
         """Gets the global problem data container.

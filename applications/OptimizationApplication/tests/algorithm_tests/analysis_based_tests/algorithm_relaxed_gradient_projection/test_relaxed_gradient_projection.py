@@ -1,7 +1,7 @@
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 
-from KratosMultiphysics.kratos_utilities import DeleteFileIfExisting
+from KratosMultiphysics.kratos_utilities import DeleteFileIfExisting, DeleteDirectoryIfExisting
 from KratosMultiphysics.OptimizationApplication.optimization_analysis import OptimizationAnalysis
 from KratosMultiphysics.compare_two_files_check_process import CompareTwoFilesCheckProcess
 import os
@@ -49,6 +49,7 @@ class TestRelaxedGradientProjectionAnalysis(KratosUnittest.TestCase):
             cta = Kratos.TensorAdaptors.DoubleCombinedTensorAdaptor(control_field, perform_store_data_recursively=False)
             cta.data[:] *= 2.0
             cta.StoreData()
+            analysis.optimization_problem.SetSubStepInfo("check_step_after_manual_modification") # now required to trigger another execution policy execute.
             value = constraint.CalculateStandardizedValue(cta)
             constraint.UpdateBufferSize()
             w = constraint.ComputeW()
@@ -80,6 +81,7 @@ class TestRelaxedGradientProjectionAnalysis(KratosUnittest.TestCase):
     def tearDownClass(cls) -> None:
         with KratosUnittest.WorkFolderScope(".", __file__):
             DeleteFileIfExisting("Structure.time")
+            DeleteDirectoryIfExisting("data")
 
 if __name__ == "__main__":
     KratosUnittest.main()

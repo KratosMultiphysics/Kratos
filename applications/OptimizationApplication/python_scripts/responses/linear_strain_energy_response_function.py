@@ -61,6 +61,7 @@ class LinearStrainEnergyResponseFunction(ResponseFunction):
 
     def CalculateGradient(self, physical_variable_gradient_map: 'dict[SupportedSensitivityFieldVariableTypes, Kratos.TensorAdaptors.DoubleCombinedTensorAdaptor]') -> None:
         # calculate the gradients
+        self.primal_analysis_execution_policy_decorator.Execute()
         for physical_variable, cta in physical_variable_gradient_map.items():
             KratosOA.ResponseUtils.LinearStrainEnergyResponseUtils.CalculateGradient(
                 physical_variable,

@@ -89,6 +89,9 @@ std::pair<NDDataIO::NDDataPointerType, Parameters> NDDataIO::Read(
     KRATOS_ERROR_IF_NOT(mpFile->HasPath(dataset_path))
         << "Path \"" << dataset_path << "\" does not exist.";
 
+    // get raw data dimensions of h5.
+    const auto& h5_dimensions = mpFile->GetDataDimensions(dataset_path);
+
     IndexType start_index{}, block_size{};
     if (HasPartitionTable(*mpFile, dataset_path)) {
         // partition table is available for the given data set.
@@ -107,14 +110,18 @@ std::pair<NDDataIO::NDDataPointerType, Parameters> NDDataIO::Read(
         if (HasPartitionTable(*mpFile, partition_path)) {
             std::tie(start_index, block_size) = StartIndexAndBlockSize(*mpFile, partition_path);
         } else {
-            KRATOS_ERROR << "Partition table not found for dataset at \""
-                         << dataset_path << "\" either at the dataset location or at \""
-                         << partition_path << "\".";
+            if (!mpFile->GetDataCommunicator().IsDistributed()) {
+                start_index = 0;
+                block_size = h5_dimensions[0];
+            } else {
+                KRATOS_ERROR << "Partition table not found for dataset at \""
+                             << dataset_path << "\" either at the dataset location or at \""
+                             << partition_path << "\".";
+            }
         }
     }
 
-    // get raw data dimensions of h5.
-    const auto& h5_dimensions = mpFile->GetDataDimensions(dataset_path);
+
     DenseVector<unsigned int> tensor_shape(h5_dimensions.size());
     tensor_shape[0] = block_size;
     std::copy(h5_dimensions.begin() + 1, h5_dimensions.end(), tensor_shape.data().begin() + 1);
