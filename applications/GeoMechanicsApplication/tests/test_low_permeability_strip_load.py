@@ -45,7 +45,7 @@ def set_quasi_newton_method_with_scaling(project_parameters, quasi_newton_method
         solver_settings.AddString("quasi_newton_type", quasi_newton_method)
         solver_settings.AddInt("quasi_newton_restart_interval", 100)
         solver_settings.AddInt("quasi_newton_max_rank", 10)
-        solver_settings["linear_solver_settings"]["scaling"].SetBool(True)
+        solver_settings["linear_solver_settings"].AddEmptyValue("scaling").SetBool(True)
 
 
 def set_linear_solver(project_parameters, linear_solver_settings):
@@ -171,23 +171,21 @@ class KratosGeoMechanicsLowPermeabilityStripLoadTests(KratosUnittest.TestCase):
 
     def test_quasi_newton_lbfgs_with_bicgstab(self):
         def modify(project_parameters):
-            set_quasi_newton_method_with_scaling(project_parameters, "lbfgs")
             set_linear_solver(
                 project_parameters,
                 """{
                     "solver_type": "bicgstab",
                     "tolerance": 1.0e-12,
                     "max_iteration": 5000,
-                    "preconditioner_type": "ilu0",
-                    "scaling": true
+                    "preconditioner_type": "ilu0"
                 }""",
             )
+            set_quasi_newton_method_with_scaling(project_parameters, "lbfgs")
 
         self.run_simulation_and_checks("quasi_newton_lbfgs_with_bicgstab", modify)
 
     def test_quasi_newton_broyden_with_amgcl(self):
         def modify(project_parameters):
-            set_quasi_newton_method_with_scaling(project_parameters, "broyden")
             set_linear_solver(
                 project_parameters,
                 """{
@@ -195,10 +193,10 @@ class KratosGeoMechanicsLowPermeabilityStripLoadTests(KratosUnittest.TestCase):
                     "tolerance": 1.0e-12,
                     "max_iteration": 1000,
                     "krylov_type": "bicgstab",
-                    "coarsening_type": "ruge_stuben",
-                    "scaling": true
+                    "coarsening_type": "ruge_stuben"
                 }""",
             )
+            set_quasi_newton_method_with_scaling(project_parameters, "broyden")
 
         self.run_simulation_and_checks("quasi_newton_broyden_with_amgcl", modify)
 
