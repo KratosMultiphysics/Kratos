@@ -957,15 +957,29 @@ namespace Kratos
 
         if (rBDrilling.size1() != 1|| rBDrilling.size2() != mat_size)                                 
             rBDrilling.resize(1, mat_size, false);                                                     
-        noalias(rBDrilling) = ZeroMatrix(1, mat_size);                                          
+        noalias(rBDrilling) = ZeroMatrix(1, mat_size);
 
+        // Unit normal of the reference mid-surface at this integration point
+        const Vector& n = mNormalVector[IntegrationPointIndex];
+
+        // Drilling strain: 0.5 * (curl(u) . n) - (theta . n)
         for (IndexType i = 0; i < number_of_control_points; ++i)
         {
-            IndexType index = i * 6;
+            const IndexType index = i * 6;
+            const double dN_dX = shape_functions_derivatives_global(i, 0);
+            const double dN_dY = shape_functions_derivatives_global(i, 1);
+            const double dN_dZ = shape_functions_derivatives_global(i, 2);
+            const double N = r_N(IntegrationPointIndex, i);
 
-            rBDrilling(0, index)     = -0.5 * shape_functions_derivatives_global(i, 1);
-            rBDrilling(0, index + 1) = 0.5 * shape_functions_derivatives_global(i, 0);
-            rBDrilling(0, index + 5) = - r_N(IntegrationPointIndex, i);
+            // 0.5 * (curl(u) . n)
+            rBDrilling(0, index)     = 0.5 * (n[1] * dN_dZ - n[2] * dN_dY);
+            rBDrilling(0, index + 1) = 0.5 * (n[2] * dN_dX - n[0] * dN_dZ);
+            rBDrilling(0, index + 2) = 0.5 * (n[0] * dN_dY - n[1] * dN_dX);
+
+            // - (theta . n)
+            rBDrilling(0, index + 3) = -N * n[0];
+            rBDrilling(0, index + 4) = -N * n[1];
+            rBDrilling(0, index + 5) = -N * n[2];
         }
     }
 
