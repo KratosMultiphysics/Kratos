@@ -34,7 +34,7 @@ class SubdivisionShapeMapper:
                                     self.cfg, **(anchor_kwargs or {}))
         dist = self.mp.dist
         self.anchor_report = {"max": float(dist.max()), "mean": float(dist.mean()),
-                              "worst_node": int(dist.argmax())}
+                              "worst_node": int(dist.argmax()), **self.mp.anchor_info}
         if max_anchor_distance is not None and dist.max() > max_anchor_distance:
             raise RuntimeError(f"FE node {self.anchor_report['worst_node']} is {dist.max():.3e} away from the limit "
                                f"surface (allowed {max_anchor_distance:.3e}). Check that the control polygon "

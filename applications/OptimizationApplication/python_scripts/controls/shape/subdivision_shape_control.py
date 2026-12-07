@@ -12,6 +12,7 @@ from KratosMultiphysics.OptimizationApplication.utilities.component_data_view im
 from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem import OptimizationProblem
 from KratosMultiphysics.OptimizationApplication.utilities.logger_utilities import time_decorator
 from KratosMultiphysics.OptimizationApplication.utilities.subd_shape import CatmullClarkLimit, SubdivisionShapeMapper, WeightingConfig, write_inspector_html
+from KratosMultiphysics.OptimizationApplication.utilities.subd_shape.mapping_diagnostics import diagnose_mapping, summary_text
 
 def Factory(model: Kratos.Model, parameters: Kratos.Parameters, optimization_problem: OptimizationProblem) -> Control:
     if not parameters.Has("name"):
@@ -102,6 +103,7 @@ class SubdivisionShapeControl(Control):
             },
             "cage_filter_backward_type"          : "auto",
             "inspector_output_file"              : "",
+            "output_mapping_diagnostics"         : false,
             "output_all_fields"                  : false
         }""")
         self.parameters.RecursivelyValidateAndAssignDefaults(default_settings)
@@ -138,6 +140,9 @@ class SubdivisionShapeControl(Control):
             self.__backward_integrated = self.cage_filter_backward_type == "integrated"
 
         self.output_all_fields = self.parameters["output_all_fields"].GetBool()
+        # adds the mapping diagnostics (prefix "diag_") to the control's output fields, so the optimization
+        # problem's output processes write them into the same files as shape_update; logs a summary per update
+        self.output_mapping_diagnostics = self.parameters["output_mapping_diagnostics"].GetBool()
 
         self.model_part_operation = ModelPartOperation(self.model, ModelPartOperation.OperationType.UNION, f"control_{self.GetName()}", controlled_model_part_names, False)
         self.model_part: 'Optional[Kratos.ModelPart]' = None                    # union of the controlled (FE) model parts
@@ -145,6 +150,8 @@ class SubdivisionShapeControl(Control):
         self.fe_nodes: 'Optional[Kratos.NodesArray]' = None                     # physical space container (FE surface nodes)
         self.cp_nodes: 'Optional[Kratos.NodesArray]' = None                     # control space container (control polygon nodes)
         self.__mapper = None
+        self.__fe_cells: 'list[list[int]]' = []                                  # FE surface cells (node rows), from the elements
+        self.__cp_faces: 'list[list[int]]' = []                                  # control polygon faces (node rows), from the conditions
 
     @time_decorator(methodName="GetName")
     def Initialize(self) -> None:
@@ -160,6 +167,7 @@ class SubdivisionShapeControl(Control):
 
         fe_cells = self.__GetCells(self.model_part, fe_id_to_row, entity="elements")
         cp_faces = self.__GetCells(self.control_polygon_model_part, cp_id_to_row, entity="conditions")
+        self.__fe_cells, self.__cp_faces = fe_cells, cp_faces                    # kept for the mapping diagnostics
         unused = set(range(len(cp_id_to_row))) - {v for face in cp_faces for v in face}
         if unused:
             unused_ids = [node.Id for row, node in enumerate(self.cp_nodes) if row in unused][:5]
@@ -200,7 +208,12 @@ class SubdivisionShapeControl(Control):
         Kratos.Logger.PrintInfo(self.__class__.__name__, f"Using OpenSubdiv {KratosOA.ControlUtils.CatmullClarkLimitCore.GetOpenSubdivVersion()}.")
         report = self.__mapper.anchor_report
         Kratos.Logger.PrintInfo(self.__class__.__name__, f"Anchored {len(fe_id_to_row)} FE nodes on the limit surface of {len(cp_faces)} control faces "
-                                                         f"({len(cp_id_to_row)} control points). Distance FE node to limit surface: max = {report['max']:.3e}, mean = {report['mean']:.3e}.")
+                                                         f"({len(cp_id_to_row)} control points). Distance FE node to limit surface: max = {report['max']:.3e}, mean = {report['mean']:.3e}. "
+                                                         f"Projected again (foot point was not the closest point): {report['n_stuck']}, improved: {report['n_retried_improved']}, still stuck: {report['n_still_stuck']}.")
+        if report["n_still_stuck"] > 0:
+            Kratos.Logger.PrintWarning(self.__class__.__name__, f"{report['n_still_stuck']} FE nodes are not anchored at their closest point on the limit surface "
+                                                                "even after projecting them again. Increase \"number_of_candidate_faces\" / \"samples_per_face\" "
+                                                                "or check whether these nodes lie beyond an open edge of the control polygon.")
         inspector_file = self.parameters["inspector_output_file"].GetString()
         if inspector_file != "":
             write_inspector_html(inspector_file, self.__mapper, cp_faces, fe_ids=[node.Id for node in self.fe_nodes],
@@ -325,6 +338,10 @@ class SubdivisionShapeControl(Control):
         shape_update = self.GetEmptyPhysicalField()
         shape_update.data[:] = shape_update_values.reshape(shape_update.data.shape)
 
+        # diagnostics of this step, evaluated on the geometry before it (like shape_update, the fields describe
+        # the step that leads to the geometry written in this iteration)
+        diagnostics = self.__ComputeMappingDiagnostics(control_point_update) if self.output_mapping_diagnostics else None
+
         self.__MoveNodes(self.fe_nodes, shape_update.data)
         cage_update = self.GetEmptyField()
         cage_update.data[:] = control_point_update.reshape(cage_update.data.shape)
@@ -336,11 +353,41 @@ class SubdivisionShapeControl(Control):
         # now output the fields
         un_buffered_data = ComponentDataView(self, self.optimization_problem).GetUnBufferedData()
         un_buffered_data.SetValue("shape_update", shape_update, overwrite=True)
+        if diagnostics is not None:
+            self.__StoreMappingDiagnostics(un_buffered_data, diagnostics)
         if self.output_all_fields:
             un_buffered_data.SetValue("shape_control", self.control_field.Clone(), overwrite=True)
             un_buffered_data.SetValue("shape_control_update", control_update.Clone(), overwrite=True)
             if self.filter is not None:
                 un_buffered_data.SetValue("control_polygon_update", cage_update.Clone(), overwrite=True)
+
+    def __ComputeMappingDiagnostics(self, control_point_update: np.ndarray) -> dict:
+        # geometry before this update; X = P C + D holds with the stored (constant) D
+        mp = self.__mapper.mp
+        report = diagnose_mapping(mp.ls, mp.C, mp.X, self.__fe_cells, mp.P, mp.anchors, mp.D, self.__cp_faces,
+                                  dC=control_point_update, verbose=False)
+        if np.abs(control_point_update).max() > 0.0:
+            Kratos.Logger.PrintInfo(self.__class__.__name__, f"Mapping diagnostics of step {self.optimization_problem.GetStep()}:\n{summary_text(report, 10)}")
+        point_data = dict(report["point"])
+        # "Warp By Vector" with diag_foot_point_offset shows the FE cells placed at their anchor points on the limit surface
+        point_data["foot_point_offset"] = point_data.pop("foot_point") - mp.X
+        return {"point": point_data, "cell": report["cell"], "ctrl": report["ctrl"]}
+
+    def __StoreMappingDiagnostics(self, un_buffered_data, diagnostics: dict) -> None:
+        """
+        Stores every diagnostics field as a tensor adaptor on the FE nodes, the FE elements (the cells used for the
+        mapping) or the control polygon nodes. The optimization problem's output processes (e.g. vtu) write them
+        with the other fields of this control. They are stored from Initialize on (with a zero update), because the
+        output processes fix their list of fields at the first output step.
+        """
+        for container, values in ((self.model_part.Nodes, diagnostics["point"]),
+                                  (self.__GetEntities(self.model_part, "elements"), diagnostics["cell"]),
+                                  (self.control_polygon_model_part.Nodes, diagnostics["ctrl"])):
+            for name, value in values.items():
+                array = np.asarray(value, dtype=float)
+                tensor_adaptor = Kratos.TensorAdaptors.DoubleTensorAdaptor(container, Kratos.DoubleNDData(list(array.shape), 0.0), copy=False)
+                tensor_adaptor.data[:] = array
+                un_buffered_data.SetValue(f"diag_{name}", tensor_adaptor, overwrite=True)
 
     @staticmethod
     def __MoveNodes(nodes: Kratos.NodesArray, displacement) -> None:
@@ -357,25 +404,27 @@ class SubdivisionShapeControl(Control):
         return np.array(position.data, dtype=float).reshape(-1, 3)
 
     @staticmethod
-    def __GetCells(model_part: Kratos.ModelPart, id_to_row: 'dict[int, int]', entity: Literal["conditions", "elements"] | None = None) -> 'list[list[int]]':
-        """Surface cells (conditions if available, otherwise elements) as lists of node rows."""
-        if entity not in ["conditions", "elements"]:
-            raise RuntimeError(f"'entity' should be specififed as either 'conditions' or 'elements'.")
-        
-        # entities = model_part.Conditions if model_part.NumberOfConditions() > 0 else model_part.Elements
-        if entity=="conditions" and model_part.NumberOfConditions() > 0:
-            entities = model_part.Conditions
-        elif entity=="elements" and model_part.NumberOfElements() > 0:
-            entities = model_part.Elements
+    def __GetEntities(model_part: Kratos.ModelPart, entity: Literal["conditions", "elements"]):
+        """The conditions or elements of the model part used as surface cells."""
+        if entity == "conditions":
+            if model_part.NumberOfConditions() == 0:
+                raise RuntimeError(f"Model part \"{model_part.FullName()}\" has no conditions. Its surface cells are read from the conditions.")
+            return model_part.Conditions
+        if entity == "elements":
+            if model_part.NumberOfElements() == 0:
+                raise RuntimeError(f"Model part \"{model_part.FullName()}\" has no elements. Its surface cells are read from the elements.")
+            return model_part.Elements
+        raise RuntimeError(f"'entity' should be specified as either 'conditions' or 'elements'. [ entity = {entity} ]")
 
+    @staticmethod
+    def __GetCells(model_part: Kratos.ModelPart, id_to_row: 'dict[int, int]', entity: Literal["conditions", "elements"]) -> 'list[list[int]]':
+        """Surface cells (the model part's conditions or elements, as given by entity) as lists of node rows."""
         cells = []
-        for entity in entities:
+        for item in SubdivisionShapeControl.__GetEntities(model_part, entity):
             try:
-                cells.append([id_to_row[node.Id] for node in entity.GetGeometry()])
+                cells.append([id_to_row[node.Id] for node in item.GetGeometry()])
             except KeyError as e:
-                raise RuntimeError(f"Entity {entity.Id} of model part \"{model_part.FullName()}\" uses node {e} which is not in the model part's nodes.") from e
-        if len(cells) == 0:
-            raise RuntimeError(f"Model part \"{model_part.FullName()}\" has neither conditions nor elements. Surface cells are required (nodal areas, control polygon faces).")
+                raise RuntimeError(f"Entity {item.Id} of model part \"{model_part.FullName()}\" uses node {e} which is not in the model part's nodes.") from e
         return cells
 
     def __GetRowsOfModelParts(self, model_part_names: 'list[str]', id_to_row: 'dict[int, int]', description: str) -> 'list[int]':

@@ -84,7 +84,7 @@ class SensitivityMapper:
         """
         self.ls, self.cells = ls, [np.asarray(c) for c in fe_cells]
         self.cfg = config or WeightingConfig()
-        self.P, self.anchors, self.D, self.dist = build_mapping(ls, C0, X0, **anchor_kwargs)
+        self.P, self.anchors, self.D, self.dist, self.anchor_info = build_mapping(ls, C0, X0, return_info=True, **anchor_kwargs)
         self._riesz = None
         self.version = 0          # incremented by every refresh(); lets dependants detect geometry changes
         self.refresh(C0)

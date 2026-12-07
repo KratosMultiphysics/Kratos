@@ -110,14 +110,8 @@ class CatmullClarkLimit:
 
 
 # -------------------------------------------------------------------- anchoring
-def project_nodes(ls, C, X, k_cand=4, iters=40, tol=1e-7, n_samples=4):
-    """
-    Batched closest-point projection of FE nodes X onto the limit surface S(C).
-    Starts from the k_cand nearest surface samples and runs projected Gauss-Newton
-    (u,v clamped to [0,1] of the candidate ptex face); the best candidate per node wins.
-    tol is limited by OpenSubdiv's single-precision (s,t); 1e-7 is the practical floor.
-    Returns ptex, s, t, dist  (all length n_nodes).
-    """
+def _project(ls, C, X, k_cand, iters, tol, n_samples):
+    """One projection pass: projected Gauss-Newton from the k_cand nearest samples, best candidate wins."""
     sf, ss, st = ls.face_samples(n_samples)
     tree = cKDTree(ls.points(C, sf, ss, st))
     K = min(k_cand, len(sf))
@@ -150,12 +144,80 @@ def project_nodes(ls, C, X, k_cand=4, iters=40, tol=1e-7, n_samples=4):
     return f[sel], u[sel], v[sel], dist[np.arange(len(X)), best]
 
 
-def build_mapping(ls, C0, X0, **kw):
-    """Anchor FE nodes; return P (n x m), anchors (ptex,s,t), D, projection distances."""
-    f, u, v, dist = project_nodes(ls, C0, X0, **kw)
+def _noise_floor(X):
+    """Distances below this are float noise of the single precision evaluation (relative 1e-6 of the model size)."""
+    X = np.asarray(X, float)
+    return 1e-6 * max(np.linalg.norm(X.max(axis=0) - X.min(axis=0)), 1e-300)
+
+
+def _stuck_on_border(ls, C, X, f, u, v, dist, tangential_tol=0.05, floor=None):
+    """
+    Nodes whose foot point is clamped on a ptex border while the residual X - S still has a tangential part:
+    the true closest point lies on another face that was not among the candidates.
+    """
+    on_border = (u <= 0.0) | (u >= 1.0) | (v <= 0.0) | (v >= 1.0)
+    if not on_border.any():
+        return on_border
+    W, Wu, Wv = ls.eval_batch(f, u, v)
+    Su, Sv = Wu @ C, Wv @ C
+    n = np.cross(Su, Sv); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-300)
+    r = X - W @ C
+    tang = np.linalg.norm(r - np.einsum("ij,ij->i", r, n)[:, None] * n, axis=1)
+    floor = _noise_floor(X) if floor is None else floor
+    return on_border & (dist > floor) & (tang > tangential_tol * dist)
+
+
+def project_nodes(ls, C, X, k_cand=4, iters=40, tol=1e-7, n_samples=4, retry_k_cand=32, retry_n_samples=8,
+                  retry_distance_factor=100.0, verify_n_samples=8, return_info=False):
+    """
+    Batched closest-point projection of FE nodes X onto the limit surface S(C).
+    Starts from the k_cand nearest surface samples and runs projected Gauss-Newton
+    (u,v clamped to [0,1] of the candidate ptex face); the best candidate per node wins.
+    Nodes that end clamped on a ptex border although the closest point lies beyond it (none of the
+    candidates was on the right face) are projected again with retry_k_cand / retry_n_samples
+    Nodes farther from the surface than retry_distance_factor * the median distance (and above the float noise
+    floor) are projected again as well: they may have converged on a wrong face away from its border.
+    Finally every node is checked against a denser sampling (verify_n_samples per ptex face side): a surface
+    sample closer than the foot point proves that the foot point is not the closest point (a local minimum
+    on a wrong face), and such nodes are projected again too.
+    (retry_k_cand = 0 switches the retry off). Without the retry such nodes get the weights of a wrong
+    surface point, which shows as jumps / zig-zags at the margin of control point supports.
+    tol is limited by OpenSubdiv's single-precision (s,t); 1e-7 is the practical floor.
+    Returns ptex, s, t, dist  (all length n_nodes) [, info dict].
+    """
+    X = np.asarray(X, float)
+    f, u, v, dist = _project(ls, C, X, k_cand, iters, tol, n_samples)
+    info = {"n_stuck": 0, "n_retried_improved": 0, "n_still_stuck": 0}
+    if retry_k_cand and retry_k_cand > 0:
+        floor = _noise_floor(X)
+        outlier = dist > max(floor, retry_distance_factor * np.median(dist))
+        flagged = _stuck_on_border(ls, C, X, f, u, v, dist, floor=floor) | outlier
+        if verify_n_samples and verify_n_samples > 0:
+            vf, vs, vt = ls.face_samples(max(verify_n_samples, n_samples))
+            d_sample, _ = cKDTree(ls.points(C, vf, vs, vt)).query(X, k=1)
+            flagged |= d_sample < dist - floor                  # a sample is closer: not the closest point
+        stuck = np.flatnonzero(flagged)
+        info["n_stuck"] = len(stuck)
+        if len(stuck):
+            f2, u2, v2, d2 = _project(ls, C, X[stuck], max(retry_k_cand, k_cand), iters, tol,
+                                      max(retry_n_samples, n_samples))
+            better = d2 < dist[stuck]
+            idx = stuck[better]
+            f[idx], u[idx], v[idx], dist[idx] = f2[better], u2[better], v2[better], d2[better]
+            info["n_retried_improved"] = int(better.sum())
+            still = _stuck_on_border(ls, C, X[stuck], f[stuck], u[stuck], v[stuck], dist[stuck], floor=floor)
+            if verify_n_samples and verify_n_samples > 0:
+                still |= d_sample[stuck] < dist[stuck] - floor
+            info["n_still_stuck"] = int(still.sum())
+    return (f, u, v, dist, info) if return_info else (f, u, v, dist)
+
+
+def build_mapping(ls, C0, X0, return_info=False, **kw):
+    """Anchor FE nodes; return P (n x m), anchors (ptex,s,t), D, projection distances [, projection info]."""
+    f, u, v, dist, info = project_nodes(ls, C0, X0, return_info=True, **kw)
     P = ls.eval_batch(f, u, v)[0]
     D = X0 - P @ C0              # constant offset, consistent with the stored (float32-accurate) P
-    return P, (f, u, v), D, dist
+    return (P, (f, u, v), D, dist, info) if return_info else (P, (f, u, v), D, dist)
 
 
 # -------------------------------------------------------------------- gradients
