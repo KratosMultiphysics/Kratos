@@ -84,9 +84,13 @@ class SubdivisionShapeControl(Control):
             "fixed_control_point_model_part_names": [],
             "use_cage_filter"                    : false,
             "cage_filter_settings"               : {
-                "filter_type"          : "explicit_filter",
-                "filter_function_type" : "linear",
-                "filter_radius_settings": {
+                "filter_type"               : "explicit_filter",
+                "node_cloud_mesh"           : false,
+                "filter_function_type"      : "linear",
+                "max_items_in_bucket"       : 10,
+                "echo_level"                : 0,
+                "store_filter_matrix"       : false,
+                "filter_radius_settings":{
                     "filter_radius_type": "constant",
                     "filter_radius"     : 0.2
                 },
