@@ -44,6 +44,8 @@ reference.
 |---|---|---|
 | `test_drained_reference` | Newton-Raphson, water pressure prescribed | off |
 | `test_newton_raphson_with_scaling` | Newton-Raphson | `"scaling": true` in `linear_solver_settings` |
-| `test_quasi_newton_lbfgs_with_scaling` | quasi-Newton (L-BFGS) | `"quasi_newton_scaling": true` |
-| `test_quasi_newton_broyden_with_scaling` | quasi-Newton (Broyden) | `"quasi_newton_scaling": true` |
-| `test_quasi_newton_none_with_scaling` | quasi-Newton without updates (modified Newton-Raphson) | `"quasi_newton_scaling": true` |
+| `test_quasi_newton_lbfgs_with_scaling` | quasi-Newton (L-BFGS) | `"scaling": true` in `linear_solver_settings` |
+| `test_quasi_newton_broyden_with_scaling` | quasi-Newton (Broyden) | `"scaling": true` in `linear_solver_settings` |
+| `test_quasi_newton_none_with_scaling` | quasi-Newton without updates (modified Newton-Raphson) | `"scaling": true` in `linear_solver_settings` |
+| `test_quasi_newton_lbfgs_with_bicgstab` | quasi-Newton (L-BFGS) with BiCGSTAB (ILU0) | `"scaling": true` in `linear_solver_settings` |
+| `test_quasi_newton_broyden_with_amgcl` | quasi-Newton (Broyden) with AMGCL (Ruge-Stuben, BiCGSTAB) | `"scaling": true` in `linear_solver_settings` |

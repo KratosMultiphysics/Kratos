@@ -144,7 +144,11 @@ def set_quasi_newton_method(project_parameters, quasi_newton_method, use_scaling
         solver_settings.AddString("quasi_newton_type", quasi_newton_method)
         solver_settings.AddInt("quasi_newton_restart_interval", 100)
         solver_settings.AddInt("quasi_newton_max_rank", 10)
-        solver_settings.AddBool("quasi_newton_scaling", use_scaling)
+        linear_solver_settings = solver_settings["linear_solver_settings"]
+        if linear_solver_settings.Has("scaling"):
+            linear_solver_settings["scaling"].SetBool(use_scaling)
+        else:
+            linear_solver_settings.AddBool("scaling", use_scaling)
 
 
 

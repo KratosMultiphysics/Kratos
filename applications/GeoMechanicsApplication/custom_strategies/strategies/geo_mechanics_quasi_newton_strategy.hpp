@@ -12,11 +12,19 @@
 
 #pragma once
 
+// System includes
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <vector>
+
 // Project includes
 #include "factories/linear_solver_factory.h"
 #include "includes/define.h"
 #include "includes/kratos_parameters.h"
 #include "includes/model_part.h"
+#include "linear_solvers/amgcl_solver.h"
+#include "linear_solvers/direct_solver.h"
 #include "solving_strategies/strategies/residualbased_newton_raphson_strategy.h"
 #include "utilities/parallel_utilities.h"
 
@@ -78,11 +86,12 @@ public:
         // only include validation with c++11 since raw_literals do not exist in c++03
         Parameters default_parameters(R"(
                 {
-                    "quasi_newton_type": "broyden",
-                    "quasi_newton_restart_interval": 50,
+                    "quasi_newton_type": "lbfgs",
+                    "quasi_newton_restart_interval": 100,
                     "quasi_newton_max_rank" : 10,
-                    "quasi_newton_scaling" : false
-
+                    "linear_solver_settings" : {
+                        "solver_type": "LinearSolversApplication.sparse_lu"
+                    }
                 }  )");
 
         // Validate against defaults -- this also ensures no type mismatch
@@ -101,20 +110,42 @@ public:
                          << "'. Valid options are 'broyden', 'lbfgs' and 'none'." << std::endl;
         }
 
-        mRestartInterval = rParameters["quasi_newton_restart_interval"].GetInt();
-        mMaxRank         = rParameters["quasi_newton_max_rank"].GetInt();
-        mUseScaling      = rParameters["quasi_newton_scaling"].GetBool();
+        const auto restart_interval = rParameters["quasi_newton_restart_interval"].GetInt();
+        KRATOS_ERROR_IF(restart_interval < 1)
+            << "'quasi_newton_restart_interval' must be at least 1, but it is " << restart_interval
+            << "." << std::endl;
+        mRestartInterval = static_cast<unsigned int>(restart_interval);
 
-        // A direct solver is required, as the strategy reuses the factorization of the initial stiffness matrix.
-        // The solver is created without scaling, since the ScalingSolver only scales within Solve(); when
-        // "quasi_newton_scaling" is enabled, the scaling is applied by this strategy instead.
-        auto linear_solver_settings = Parameters(R"(
-            {
-                "solver_type": "LinearSolversApplication.sparse_lu",
-                "scaling": false
-            }  )");
+        const auto max_rank = rParameters["quasi_newton_max_rank"].GetInt();
+        KRATOS_ERROR_IF(max_rank < 1) << "'quasi_newton_max_rank' must be at least 1, but it is " << max_rank
+                                      << ". Use 'quasi_newton_type': 'none' to apply no low-rank updates."
+                                      << std::endl;
+        mMaxRank = static_cast<unsigned int>(max_rank);
 
-        mpLinearSolver = LinearSolverFactoryType().Create(linear_solver_settings);
+        // The solver is created without scaling, since the ScalingSolver scales rA_0 in place, which breaks
+        // the reuse of rA_0; when "scaling" is enabled in the linear solver settings, the scaling is applied
+        // by this strategy instead.
+        auto linear_solver_settings = rParameters["linear_solver_settings"].Clone();
+        if (linear_solver_settings.Has("scaling")) {
+            mUseScaling = linear_solver_settings["scaling"].GetBool();
+            linear_solver_settings["scaling"].SetBool(false);
+        }
+        mpLinearSolver    = LinearSolverFactoryType().Create(linear_solver_settings);
+        mReuseSolverSetup = CanReuseSolverSetup(*mpLinearSolver);
+    }
+
+    /**
+     * @brief Returns whether the linear solver can be set up once per rA_0 (InitializeSolutionStep, e.g. a
+     *        factorization or an AMG hierarchy), and then solve repeatedly with that setup (PerformSolutionStep).
+     * @details Other solvers (e.g. iterative solvers, and solvers that only implement Solve()) solve the full
+     *          system each time rA_0^{-1} is applied.
+     */
+    static bool CanReuseSolverSetup(const TLinearSolver& rLinearSolver)
+    {
+        using DirectSolverType = DirectSolver<TSparseSpace, TDenseSpace>;
+        using AMGCLSolverType  = AMGCLSolver<TSparseSpace, TDenseSpace>;
+        return dynamic_cast<const DirectSolverType*>(&rLinearSolver) != nullptr ||
+               dynamic_cast<const AMGCLSolverType*>(&rLinearSolver) != nullptr;
     }
 
     bool SolveSolutionStep() override
@@ -137,10 +168,15 @@ public:
         unsigned int iteration_number                      = 1;
         r_model_part.GetProcessInfo()[NL_ITERATION_NUMBER] = iteration_number;
         p_scheme->InitializeNonLinIteration(r_model_part, rA, rDx, rb);
+        mpConvergenceCriteria->InitializeNonLinearIteration(r_model_part, r_dof_set, rA, rDx, rb);
         bool is_converged = mpConvergenceCriteria->PreCriteria(r_model_part, r_dof_set, rA, rDx, rb);
 
         TSparseSpace::SetToZero(rDx);
         TSparseSpace::SetToZero(rb);
+
+        // Each step starts from rA_0 without rank updates.
+        mBroydenRankStorage.Clear();
+        mLbfgsRankStorage.Clear();
 
         bool rebuild_lhs = false;
         if (BaseType::mRebuildLevel > 0 || !BaseType::mStiffnessMatrixIsBuilt) {
@@ -150,6 +186,7 @@ public:
         }
 
         TSystemVectorType rb_new(rb.size());
+        TSystemVectorType dx_reduced(rDx.size());
 
         for (; iteration_number <= mMaxIterationNumber; ++iteration_number) {
             r_model_part.GetProcessInfo()[NL_ITERATION_NUMBER] = iteration_number;
@@ -162,11 +199,13 @@ public:
             this->QuasiNewtonSolve(rA, rDx, rb, iteration_number, rebuild_lhs);
             rebuild_lhs = false;
 
+            // The rank updates use the reduced dx, the database, scheme and convergence criteria the full dx
+            TSparseSpace::Copy(rDx, dx_reduced);
             UpdateDatabaseReduced(rA, rDx, rb, has_constraints);
             BuildReducedResidual(rb_new);
 
             TSystemVectorType delta_b = rb - rb_new;
-            this->UpdateRankStorage(rA, rDx, delta_b);
+            this->UpdateRankStorage(dx_reduced, delta_b);
 
             TSparseSpace::Copy(rb_new, rb);
             MotherType::EchoInfo(iteration_number);
@@ -206,18 +245,27 @@ private:
         virtual ~RankStorage() = default;
     };
 
+    /// Compact representation of Broyden's ("good") method (Byrd, Nocedal & Schnabel, 1994):
+    ///   rA_k = rA_0 + (Y - rA_0 S) N^{-1} S^T,  with N = triu(S^T S),
+    /// where the columns of S and Y are the stored steps s_i and residual changes y_i. This equals Broyden's
+    /// method started from rA_0 with the stored pairs, so dropping the oldest pair keeps a consistent
+    /// approximation.
     struct BroydenRankStorage : RankStorage {
-        std::vector<TSystemVectorType> u_list; // u_i
-        std::vector<TSystemVectorType> v_list; // v_i
-        std::vector<TSystemVectorType> z_list; // z_i = rA0^{-1} u_i (cached)
+        std::vector<TSystemVectorType> v_list; // v_i = s_i
+        std::vector<TSystemVectorType> z_list; // z_i = rA_0^{-1} y_i - s_i
+        Matrix m_matrix; // M = N + S^T Z, updated with the pairs
+        bool   has_pending_step = false;
+        TSystemVectorType pending_dx; // step of the last solve, completed to a pair at the next solve
+        TSystemVectorType pending_w;  // rA_0^{-1} b of the last solve
 
         using RankStorage::Clear;
 
         void Clear() override
         {
-            u_list.clear();
             v_list.clear();
             z_list.clear();
+            m_matrix.resize(0, 0, false);
+            has_pending_step = false;
         }
     };
 
@@ -236,12 +284,13 @@ private:
         }
     };
 
-    QuasiNewtonType    mQuasiNewtonType = QuasiNewtonType::Broyden;
+    QuasiNewtonType    mQuasiNewtonType = QuasiNewtonType::LBFGS;
     LBFGSRankStorage   mLbfgsRankStorage;
     BroydenRankStorage mBroydenRankStorage;
     unsigned int       mRestartInterval = 100; // rebuild K0 every N iterations to refresh curvature
     unsigned int mMaxRank = 10; // maximum number of low-rank updates to store (Broyden or BFGS)
     bool mUseScaling      = false; // symmetrically scale rA_0 before factorization
+    bool mReuseSolverSetup = true; // set up the linear solver once per rA_0, instead of at every solve
     TSystemVectorType mScalingWeights; // w_i, such that the factorized matrix is W^{-1} rA_0 W^{-1}
     typename TLinearSolver::Pointer mpLinearSolver;
 
@@ -269,7 +318,8 @@ private:
         });
     }
 
-    /// Solves rA_0 rX = rB with the cached factorization, where rA_0 is the unscaled initial matrix.
+    /// Solves rA_0 rX = rB, where rA_0 is the unscaled initial matrix. When possible, the setup of the linear
+    /// solver (e.g. the factorization) is reused.
     void SolveWithA0(TSystemMatrixType& rA_0, TSystemVectorType& rX, const TSystemVectorType& rB)
     {
         TSystemVectorType rhs(rB);
@@ -278,7 +328,12 @@ private:
                 [&](std::size_t i) { rhs[i] /= mScalingWeights[i]; });
         }
 
-        mpLinearSolver->PerformSolutionStep(rA_0, rX, rhs);
+        // rX is the initial guess of iterative solvers
+        TSparseSpace::SetToZero(rX);
+        const auto is_solved = mReuseSolverSetup ? mpLinearSolver->PerformSolutionStep(rA_0, rX, rhs)
+                                                 : mpLinearSolver->Solve(rA_0, rX, rhs);
+        KRATOS_WARNING_IF("GeoMechanicsQuasiNewtonStrategy", !is_solved)
+            << "The linear solver did not converge when solving with the initial matrix." << std::endl;
 
         if (mUseScaling) {
             IndexPartition<std::size_t>(rX.size()).for_each(
@@ -286,66 +341,58 @@ private:
         }
     }
 
-    /// Computes rY = rA_0 rX, where rA_0 is the unscaled initial matrix (rA_0 = W A_s W when scaled).
-    void MultiplyWithA0(TSystemMatrixType& rA_0, const TSystemVectorType& rX, TSystemVectorType& rY)
+    /// Adds the pair of step rDx and rA_0^{-1} y, where y is the resulting residual change.
+    void UpdateBroydenRank(const TSystemVectorType& rDx, const TSystemVectorType& rA0InverseDb)
     {
-        if (!mUseScaling) {
-            TSparseSpace::Mult(rA_0, rX, rY);
-            return;
+        // ---- Append the new pair to the compact representation ----
+        //   v_k = rDx
+        //   z_k = rA_0^{-1} y_k - rDx
+        //   M   = N + S^T Z, where the new column follows from s_k + z_k = rA_0^{-1} y_k and the new row
+        //         has no contribution of N, since N is upper triangular
+
+        const TSystemVectorType& v_col = rDx;
+        if (TSparseSpace::Dot(v_col, rDx) <= 0.0) return; // a zero step carries no information
+
+        auto& r_v_list   = mBroydenRankStorage.v_list;
+        auto& r_z_list   = mBroydenRankStorage.z_list;
+        auto& r_m_matrix = mBroydenRankStorage.m_matrix;
+
+        // drop the oldest pair (the first row and column of M) when the maximum rank is reached
+        std::size_t first = 0;
+        if (r_v_list.size() >= mMaxRank) {
+            r_v_list.erase(r_v_list.begin());
+            r_z_list.erase(r_z_list.begin());
+            first = 1;
         }
 
-        TSystemVectorType scaled_x(rX.size());
-        IndexPartition<std::size_t>(rX.size()).for_each(
-            [&](std::size_t i) { scaled_x[i] = mScalingWeights[i] * rX[i]; });
-        TSparseSpace::Mult(rA_0, scaled_x, rY);
-        IndexPartition<std::size_t>(rY.size()).for_each([&](std::size_t i) { rY[i] *= mScalingWeights[i]; });
-    }
-
-    void UpdateBroydenRank(TSystemMatrixType& rA_0, const TSystemVectorType& rDx, const TSystemVectorType& rDb)
-    {
-        // ---- Build the new Broyden rank-1 column  ----
-        //   rA_k rDx = rA_0 rDx + U (V^T rDx)
-        //   db_hat = rA_k rDx
-        //   u_col = rDb - y_hat
-        //   v_col = rDx / (rDx . rDx)
-        //   z_col = rA_0^{-1} u_col
-
-        TSystemVectorType db_hat(rDx.size());
-
-        const double d_x_squared = TSparseSpace::Dot(rDx, rDx);
-        if (d_x_squared > std::numeric_limits<double>::epsilon()) {
-            const std::size_t k = mBroydenRankStorage.u_list.size();
-            MultiplyWithA0(rA_0, rDx, db_hat);
-            if (k > 0) {
-                Vector v_list_dot_dx(k);
-                for (std::size_t i = 0; i < k; ++i) {
-                    v_list_dot_dx[i] = TSparseSpace::Dot(mBroydenRankStorage.v_list[i], rDx);
-                }
-                for (std::size_t i = 0; i < k; ++i) {
-                    noalias(db_hat) += v_list_dot_dx[i] * mBroydenRankStorage.u_list[i];
-                }
+        const std::size_t k = r_v_list.size();
+        Matrix            m_matrix(k + 1, k + 1);
+        for (std::size_t i = 0; i < k; ++i) {
+            for (std::size_t j = 0; j < k; ++j) {
+                m_matrix(i, j) = r_m_matrix(i + first, j + first);
             }
-            TSystemVectorType u_col = rDb - db_hat;
-            TSystemVectorType v_col = rDx / d_x_squared;
+            m_matrix(i, k) = TSparseSpace::Dot(r_v_list[i], rA0InverseDb);
+            m_matrix(k, i) = TSparseSpace::Dot(v_col, r_z_list[i]);
+        }
+        m_matrix(k, k) = TSparseSpace::Dot(v_col, rA0InverseDb);
 
-            TSystemVectorType z_col(rDx.size());
-            SolveWithA0(rA_0, z_col, u_col);
+        r_m_matrix = m_matrix;
+        r_v_list.push_back(v_col);
+        r_z_list.push_back(rA0InverseDb - rDx);
 
-            if (mBroydenRankStorage.u_list.size() >= mMaxRank) {
-                mBroydenRankStorage.u_list.erase(mBroydenRankStorage.u_list.begin());
-                mBroydenRankStorage.v_list.erase(mBroydenRankStorage.v_list.begin());
-                mBroydenRankStorage.z_list.erase(mBroydenRankStorage.z_list.begin());
-            }
-            mBroydenRankStorage.u_list.push_back(u_col);
-            mBroydenRankStorage.v_list.push_back(v_col);
-            mBroydenRankStorage.z_list.push_back(z_col);
+        // M is singular if and only if the updated matrix is. In that (rare) case, restart from rA_0.
+        Vector unused_solution;
+        if (!SolveSmallDense(r_m_matrix, unused_solution, ZeroVector(k + 1))) {
+            mBroydenRankStorage.Clear();
         }
     }
 
     void UpdateLBFGSRank(const TSystemVectorType& rDx, const TSystemVectorType& rDb)
     {
+        // BFGS requires a positive curvature; the check is relative, such that it does not depend on units
         const double db_dot_dx = TSparseSpace::Dot(rDb, rDx);
-        if (db_dot_dx > std::numeric_limits<double>::epsilon()) {
+        if (db_dot_dx > std::numeric_limits<double>::epsilon() * TSparseSpace::TwoNorm(rDb) *
+                            TSparseSpace::TwoNorm(rDx)) {
             if (mLbfgsRankStorage.dx_list.size() >= mMaxRank) {
                 mLbfgsRankStorage.dx_list.erase(mLbfgsRankStorage.dx_list.begin());
                 mLbfgsRankStorage.db_list.erase(mLbfgsRankStorage.db_list.begin());
@@ -388,7 +435,13 @@ private:
             ScaleA0(rA_0);
         }
 
-        mpLinearSolver->InitializeSolutionStep(rA_0, rDx, rb); // factorize rA_0 (scaled, if enabled)
+        if (mpLinearSolver->AdditionalPhysicalDataIsNeeded()) {
+            mpLinearSolver->ProvideAdditionalData(rA_0, rDx, rb, p_builder_and_solver->GetDofSet(), r_model_part);
+        }
+
+        if (mReuseSolverSetup) {
+            mpLinearSolver->InitializeSolutionStep(rA_0, rDx, rb); // factorize rA_0 (scaled, if enabled)
+        }
 
         BaseType::mStiffnessMatrixIsBuilt = true;
     }
@@ -409,18 +462,15 @@ private:
         }
     }
 
+    /// Expands rDx from the reduced to the full space (dx = T dx_reduced), and updates the database with it.
     void UpdateDatabaseReduced(TSystemMatrixType& rA, TSystemVectorType& rDx, TSystemVectorType& rb, bool HasConstraints)
     {
-        auto p_builder_and_solver = MotherType::GetBuilderAndSolver();
-
         if (HasConstraints) {
-            auto&             rT = p_builder_and_solver->GetConstraintRelationMatrix();
-            TSystemVectorType dx_full(rDx.size());
-            TSparseSpace::Mult(rT, rDx, dx_full); // dx_full = T * dx_reduced
-            MotherType::UpdateDatabase(rA, dx_full, rb, BaseType::MoveMeshFlag());
-        } else {
-            MotherType::UpdateDatabase(rA, rDx, rb, BaseType::MoveMeshFlag());
+            auto& rT = MotherType::GetBuilderAndSolver()->GetConstraintRelationMatrix();
+            const TSystemVectorType dx_reduced = rDx;
+            TSparseSpace::Mult(rT, dx_reduced, rDx); // dx_full = T * dx_reduced
         }
+        MotherType::UpdateDatabase(rA, rDx, rb, BaseType::MoveMeshFlag());
     }
 
     void LBfgsSolve(TSystemMatrixType& rA_0, TSystemVectorType& rDx, TSystemVectorType& rb)
@@ -449,47 +499,64 @@ private:
         }
     }
 
-    /// Solves rDx = (rA_0 + U V^T)^{-1} rb (Sherman-Morrison-Woodbury).
+    /// Solves rDx = rA_k^{-1} rb (Sherman-Morrison-Woodbury), where rA_k = rA_0 + (Y - rA_0 S) N^{-1} S^T:
+    ///   rDx = w - Z M^{-1} (S^T w),  with w = rA_0^{-1} rb.
+    /// Since y_k = b_k - b_{k+1}, rA_0^{-1} y_k = w_k - w_{k+1} follows from the solves that are done anyway,
+    /// so the pair of the previous step is completed here, without an additional solve with rA_0.
     void ShermanMorrisSolve(TSystemMatrixType& rA_0, TSystemVectorType& rDx, TSystemVectorType& rb)
     {
-        SolveWithA0(rA_0, rDx, rb); // rDx = rA_0^{-1} rb
+        TSystemVectorType w(rb.size());
+        SolveWithA0(rA_0, w, rb); // w = rA_0^{-1} rb
 
-        // add the low rank correction, rDx = rDx - Z * (I + V^T Z)^{-1} (V^T rDx), where Z = rA_0^{-1} U
-        const std::size_t k = mBroydenRankStorage.u_list.size();
+        if (mBroydenRankStorage.has_pending_step) {
+            const TSystemVectorType a0_inverse_db = mBroydenRankStorage.pending_w - w;
+            UpdateBroydenRank(mBroydenRankStorage.pending_dx, a0_inverse_db);
+        }
+
+        TSparseSpace::Copy(w, rDx);
+
+        // add the low rank correction, rDx = rDx - Z * M^{-1} (S^T rDx)
+        const std::size_t k = mBroydenRankStorage.v_list.size();
         if (k > 0) {
             Vector v_list_dot_dx(k);
             for (std::size_t i = 0; i < k; ++i) {
                 v_list_dot_dx[i] = TSparseSpace::Dot(mBroydenRankStorage.v_list[i], rDx);
             }
-            // Calculates: aux_matrix = I + V^T Z, where Z = rA_0^{-1} U
-            Matrix aux_matrix(k, k);
-            for (std::size_t i = 0; i < k; ++i) {
-                for (std::size_t j = 0; j < k; ++j) {
-                    aux_matrix(i, j) =
-                        (i == j ? 1.0 : 0.0) + TSparseSpace::Dot(mBroydenRankStorage.v_list[i],
-                                                                 mBroydenRankStorage.z_list[j]);
-                }
-            }
 
-            // Calculates: alpha = aux_matrix^{-1} (V^T rDx)
-            Vector alpha;
-            SolveSmallDense(aux_matrix, alpha, v_list_dot_dx);
+            // Calculates: alpha = M^{-1} (S^T rDx)
+            Vector     alpha;
+            const auto is_solved = SolveSmallDense(mBroydenRankStorage.m_matrix, alpha, v_list_dot_dx);
+            KRATOS_ERROR_IF_NOT(is_solved)
+                << "Singular matrix in GeoMechanicsQuasiNewtonStrategy SolveSmallDense." << std::endl;
             for (std::size_t j = 0; j < k; ++j) {
                 noalias(rDx) -= alpha[j] * mBroydenRankStorage.z_list[j];
             }
         }
+
+        mBroydenRankStorage.pending_dx       = rDx;
+        mBroydenRankStorage.pending_w        = w;
+        mBroydenRankStorage.has_pending_step = true;
     }
 
     /**
      * @brief Solve a small dense k x k linear system M * x = b using
      *        Gaussian elimination with partial pivoting.
      *        Note: rM and rRhs are taken by value (mutated locally).
+     * @return false when M is singular relative to its largest entry.
      */
-    void SolveSmallDense(Matrix rM, Vector& rSolution, Vector rRhs)
+    static bool SolveSmallDense(Matrix rM, Vector& rSolution, Vector rRhs)
     {
         const std::size_t k = rRhs.size();
         rSolution.resize(k, false);
-        if (k == 0) return;
+        if (k == 0) return true;
+
+        double largest_entry = 0.0;
+        for (std::size_t i = 0; i < k; ++i) {
+            for (std::size_t j = 0; j < k; ++j) {
+                largest_entry = std::max(largest_entry, std::abs(rM(i, j)));
+            }
+        }
+        const double tolerance = std::numeric_limits<double>::epsilon() * static_cast<double>(k) * largest_entry;
 
         for (std::size_t i = 0; i < k; ++i) {
             std::size_t pivot     = i;
@@ -501,9 +568,8 @@ private:
                     pivot     = r;
                 }
             }
-            if (pivot_val < std::numeric_limits<double>::epsilon()) {
-                KRATOS_ERROR
-                    << "Singular matrix in GeoMechanicsQuasiNewtonStrategy SolveSmallDense." << std::endl;
+            if (pivot_val <= tolerance) {
+                return false;
             }
             if (pivot != i) {
                 for (std::size_t c = i; c < k; ++c)
@@ -527,6 +593,7 @@ private:
             }
             rSolution[i] = s / rM(i, i);
         }
+        return true;
     }
 
     void QuasiNewtonSolve(TSystemMatrixType& rA_0,
@@ -561,13 +628,13 @@ private:
         }
     }
 
-    void UpdateRankStorage(TSystemMatrixType& rA_0, TSystemVectorType& rDx, TSystemVectorType& rDeltaB)
+    void UpdateRankStorage(const TSystemVectorType& rDx, const TSystemVectorType& rDeltaB)
     {
         if (mQuasiNewtonType == QuasiNewtonType::LBFGS) {
             this->UpdateLBFGSRank(rDx, rDeltaB);
 
         } else if (mQuasiNewtonType == QuasiNewtonType::Broyden) {
-            this->UpdateBroydenRank(rA_0, rDx, rDeltaB);
+            // the pair of this step is completed at the next solve, see ShermanMorrisSolve
         } else if (mQuasiNewtonType == QuasiNewtonType::None) {
             // no low-rank updates, only the factorization of rA_0 is reused
         } else {
