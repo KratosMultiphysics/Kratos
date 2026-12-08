@@ -53,6 +53,11 @@ class TestLinearLoadCombinationStages(KratosUnittest.TestCase):
             self.assertAlmostEqual(rhss["lc2"][node_1_x_index], 0.0, places=12)
             self.assertAlmostEqual(rhss["lc2"][node_2_x_index], 1.0, places=12)
 
+            # A load case with several processes yields one RHS containing all their contributions
+            self.assertIn("lc3", rhss)
+            self.assertAlmostEqual(rhss["lc3"][node_1_x_index], 1.0, places=12)
+            self.assertAlmostEqual(rhss["lc3"][node_2_x_index], 1.0, places=12)
+
             self.assertEqual(len(fixities), 4)
             self._CheckFixityDefinition(
                 fixities["fix1"],
