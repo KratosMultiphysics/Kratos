@@ -11,6 +11,7 @@ class LinearLoadCombinationPreparationAnalysis(AnalysisStage):
         self.model = model
         self.settings = project_parameters["solver_settings"]
         self.scheme_settings = project_parameters["future_scheme_settings"]
+        self.__CheckBuilder()
         self.model_part_name = self.settings["model_part_name"].GetString()
         
         if self.model_part_name == "":
@@ -28,8 +29,8 @@ class LinearLoadCombinationPreparationAnalysis(AnalysisStage):
 
         super().__init__(model, project_parameters)
         if self.project_parameters.Has("process_combinations"):
-            if self.project_parameters["process_combinations"].Has("load_processes"):
-                self.load_processes = self.project_parameters["process_combinations"]["load_processes"]
+            if self.project_parameters["process_combinations"].Has("load_cases"):
+                self.load_cases = self.project_parameters["process_combinations"]["load_cases"]
                 self.load_variables = self.__GetLoadVariables()
             if self.project_parameters["process_combinations"].Has("fixity_processes"):
                 self.__PrepareFixityDataBase()
@@ -48,20 +49,22 @@ class LinearLoadCombinationPreparationAnalysis(AnalysisStage):
             self.fixities[process_id] = fixity_definition
         
     def __BuildRHSsFromModelPart(self):
-
-        #stores right hand sides
+        """Builds one RHS per load case. All load processes of a load case contribute to the same RHS."""
         self.rhss = {}
+        factory = KratosProcessFactory(self.model)
 
-        for load_definition in self.load_processes.values():
+        for load_case in self.load_cases.values():
+            load_case_id = load_case["load_case_id"].GetString()
+            if load_case_id in self.rhss:
+                raise Exception(f"Load case '{load_case_id}' is defined more than once.")
+
             self.__ResetLoadVariables()
-            process_id = load_definition["process_id"].GetString() #get the loadcase id
-            process = self.__CreateProcess(load_definition) 
-            process.ExecuteInitialize()
-            process.ExecuteBeforeSolutionLoop()
-            process.ExecuteInitializeSolutionStep()
+            for process in factory.ConstructListOfProcesses(load_case["processes"]):
+                process.ExecuteInitialize()
+                process.ExecuteBeforeSolutionLoop()
+                process.ExecuteInitializeSolutionStep()
 
-            rhs = self.__BuildRHS()
-            self.rhss[process_id] = rhs.copy()
+            self.rhss[load_case_id] = self.__BuildRHS()
         KratosMultiphysics.Logger.PrintInfo("::[LinearLoadCombinationPreparationAnalysis]:: ", "RHSs built")
 
     def __ResetLoadVariables(self):
@@ -78,25 +81,38 @@ class LinearLoadCombinationPreparationAnalysis(AnalysisStage):
         self.scheme.Build(rhs)
         return rhs.copy()
 
-    def __CreateProcess(self, process_definition):
-        """Create one process from an explicit process definition.
-
-        The RHS vectors are built loadcase by loadcase, requiring each load process to be constructed and executed independently. The base class method takes a process list name, e.g. "processes", and creates all processes stored under that key.
-        """
-        factory = KratosProcessFactory(self.model) #instantiate factory
-        # the function "ConstructListOfProcesses" expects a Parameters array, so the process_list is stores in one here
-        process_list = KratosMultiphysics.Parameters("[]") 
-        process_list.Append(process_definition) 
-        return factory.ConstructListOfProcesses(process_list)[0] # function returns a list, but we create processes one by one so it only holds one entry
-
-
+    def __CheckBuilder(self):
+        """The unconstrained LHS is reused with different fixities, which requires a fixity-independent equation numbering (block build)."""
+        builder_name = "block_builder" # default of the scheme
+        if self.scheme_settings.Has("build_settings"):
+            builder_name = self.scheme_settings["build_settings"]["name"].GetString()
+        if builder_name != "block_builder":
+            raise Exception(f"'{builder_name}' is not supported. The elimination builder numbers the equations according to the fixities, which breaks the reuse of the unconstrained LHS. Use 'block_builder'.")
+        
     def RunSolutionLoop(self):
-        """Changed it because only matrix generation is done"""
+        """Run a single pass through the solution step hooks.
+        
+        This stage does not advance in time: it only assembles the system arrays once."""
         self.InitializeSolutionStep()
+        self.SolveSolutionStep()
+        self.FinalizeSolutionStep()
+        self.OutputSolutionStep()
+
+    def InitializeSolutionStep(self):
+        super().InitializeSolutionStep()
+        self.scheme.InitializeSolutionStep(self.strategy_data)
+        self.scheme.Predict(self.strategy_data)
+
+    def SolveSolutionStep(self):
         if self.compute_mass_matrix:
             self.__BuildMassMatrix(self.lumped_mass_matrix)
         self.__BuildLHS()
         self.__BuildRHSsFromModelPart()
+        return True
+
+    def FinalizeSolutionStep(self):
+        super().FinalizeSolutionStep()
+        self.scheme.FinalizeSolutionStep(self.strategy_data)
     
     def __BuildMassMatrix(self, lumped=False):
         linear_system = self.strategy_data.GetLinearSystem()
@@ -121,7 +137,7 @@ class LinearLoadCombinationPreparationAnalysis(AnalysisStage):
         self.__InitializeScheme()
     
     def __InitializeScheme(self):
-        self.strategy_data = KratosMultiphysics.Future.ImplicitStrategyData() #stores all arrays required to setup linear system
+        self.strategy_data = KratosMultiphysics.Future.ImplicitStrategyData() #stores DOF set, eff. DOF set, linear system, eff. linear system, constraint matrices
         self.scheme = KratosMultiphysics.Future.StaticScheme(self.main_model_part, self.scheme_settings) # scheme settings from json file
         self.scheme.Initialize(self.strategy_data) #initialize the scheme
 
@@ -154,23 +170,19 @@ class LinearLoadCombinationPreparationAnalysis(AnalysisStage):
     def __GetLoadVariables(self):
         load_variables = {}
 
-        for load_definition in self.load_processes.values():
-            process_id = load_definition["process_id"].GetString()
-            parameters = load_definition["Parameters"]
+        for load_case in self.load_cases.values():
+            load_case_id = load_case["load_case_id"].GetString()
+            for process_definition in load_case["processes"].values():
+                parameters = process_definition["Parameters"]
 
-            if not parameters.Has("variable_name"):
-                raise RuntimeError(
-                    f"Load process '{process_id}' does not define 'Parameters.variable_name'"
-                )
-            
-            variable_name = parameters["variable_name"].GetString()
+                if not parameters.Has("variable_name"):
+                    raise RuntimeError(f"A load process of load case '{load_case_id}' does not define 'Parameters.variable_name'")
 
-            if not KratosMultiphysics.KratosGlobals.HasVariable(variable_name):
-                raise RuntimeError(
-                    f"Load process '{process_id}' uses the unregistered variable {variable_name}"
-                )
-            
-            load_variables[variable_name] = (KratosMultiphysics.KratosGlobals.GetVariable(variable_name))
+                variable_name = parameters["variable_name"].GetString()
+                if not KratosMultiphysics.KratosGlobals.HasVariable(variable_name):
+                    raise RuntimeError(f"A load process of load case '{load_case_id}' uses the unregistered variable {variable_name}")
+
+                load_variables[variable_name] = KratosMultiphysics.KratosGlobals.GetVariable(variable_name)
 
         return list(load_variables.values())
         
@@ -180,7 +192,8 @@ class LinearLoadCombinationPreparationAnalysis(AnalysisStage):
         The main purpose of this function is to retrieve any data (in a key-value format) from outside the stage.
         Note that even though it can be called at any point, it is intended to be called at the end of the stage run.
         """
-        return {"lhs": self.lhs,
+        return {"lhs": self.lhs.copy(),
+                "scheme": self.scheme,
                 "strategy_data": self.strategy_data,
                 "fixities": self.fixities,
                 "rhss": self.rhss,
