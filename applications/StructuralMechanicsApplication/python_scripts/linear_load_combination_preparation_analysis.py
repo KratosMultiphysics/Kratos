@@ -13,6 +13,7 @@ class LinearLoadCombinationPreparationAnalysis(AnalysisStage):
         self.scheme_settings = project_parameters["future_scheme_settings"]
         self.__CheckBuilder()
         self.model_part_name = self.settings["model_part_name"].GetString()
+        self.mass_matrix = None
         
         if self.model_part_name == "":
             raise Exception('Please specify a model_part name!')
@@ -46,6 +47,7 @@ class LinearLoadCombinationPreparationAnalysis(AnalysisStage):
         self.fixities = {}
         for fixity_definition in self.project_parameters["process_combinations"]["fixity_processes"].values():
             process_id = fixity_definition["process_id"].GetString()
+            self.__CheckHomogeneousFixity(process_id, fixity_definition)
             self.fixities[process_id] = fixity_definition
         
     def __BuildRHSsFromModelPart(self):
@@ -104,9 +106,9 @@ class LinearLoadCombinationPreparationAnalysis(AnalysisStage):
         self.scheme.Predict(self.strategy_data)
 
     def SolveSolutionStep(self):
+        self.__BuildLHS()
         if self.compute_mass_matrix:
             self.__BuildMassMatrix(self.lumped_mass_matrix)
-        self.__BuildLHS()
         self.__BuildRHSsFromModelPart()
         return True
 
@@ -115,11 +117,10 @@ class LinearLoadCombinationPreparationAnalysis(AnalysisStage):
         self.scheme.FinalizeSolutionStep(self.strategy_data)
     
     def __BuildMassMatrix(self, lumped=False):
-        linear_system = self.strategy_data.GetLinearSystem()
-        mass_matrix = linear_system.GetMatrix(KratosMultiphysics.Future.SparseMatrixTag.LHS)
+        self.mass_matrix = self.lhs.copy()
+        self.mass_matrix.SetValue(0.0)
         self.main_model_part.ProcessInfo[KratosMultiphysics.COMPUTE_LUMPED_MASS_MATRIX] = lumped
-        mass_matrix.SetValue(0.0)
-        self.scheme.BuildMassMatrix(mass_matrix)
+        self.scheme.BuildMassMatrix(self.mass_matrix)
         KratosMultiphysics.Logger.PrintInfo("::[LinearLoadCombinationPreparationAnalysis]:: ", "Lumped mass matrix built" if lumped else "Consistent mass matrix built")
 
     def __BuildLHS(self):
@@ -193,11 +194,25 @@ class LinearLoadCombinationPreparationAnalysis(AnalysisStage):
         Note that even though it can be called at any point, it is intended to be called at the end of the stage run.
         """
         return {"lhs": self.lhs.copy(),
+                "mass_matrix": self.mass_matrix,
                 "scheme": self.scheme,
                 "strategy_data": self.strategy_data,
                 "fixities": self.fixities,
                 "rhss": self.rhss,
                 "model_part_name": self.main_model_part.FullName()}
+
+    def __CheckHomogeneousFixity(self, process_id, fixity_definition):
+        """Superposition requires homogeneous fixities: prescribed values do not scale with the load factors."""
+        parameters = fixity_definition["Parameters"]
+        if not parameters.Has("value"):
+            return
+        value = parameters["value"]
+        components = value.values() if value.IsArray() else [value]
+        for component in components:
+            if component.IsNull():
+                continue
+            if not component.IsNumber() or component.GetDouble() != 0.0:
+                raise Exception(f"Fixity '{process_id}' prescribes the value {value.WriteJsonString()}. Only homogeneous fixities (value 0.0) can be superimposed.")
 
 if __name__ == "__main__":
     from sys import argv
