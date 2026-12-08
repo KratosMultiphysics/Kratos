@@ -322,6 +322,16 @@ void MultipatchModeler::SetupModelPart()
         // Refinement patch
         //----------------------------------------------------------------------------------------------------------------------------------------------
         Parameters patch_geometry_refinement_patch = geometry_base.Clone();
+        if (patch_geometry_refinement_patch.Has("align_surrogate_with_base_knot_spans") &&
+            patch_geometry_refinement_patch["align_surrogate_with_base_knot_spans"].GetBool()) {
+            if (patch_geometry_refinement_patch.Has("base_number_of_knot_spans")) {
+                patch_geometry_refinement_patch["base_number_of_knot_spans"].SetVector(
+                    geometry_base["number_of_knot_spans"].GetVector());
+            } else {
+                patch_geometry_refinement_patch.AddEmptyValue("base_number_of_knot_spans")
+                    .SetVector(geometry_base["number_of_knot_spans"].GetVector());
+            }
+        }
         // Remove GAP-SBM specific keys from the generic patch geometry,
         // so that when used with NurbsGeometryModelerSbm (e.g. for refinement patch),
         // it doesn't carry GAP-only options.
@@ -1186,6 +1196,15 @@ ModelPart& MultipatchModeler::InitializeSetup(
     if (has_geometry_params) rGeometryBaseOut = r_parameters["geometry_parameters"];
     if (has_analysis_params) rAnalysisBaseOut = r_parameters["analysis_parameters"];
 
+    if (r_parameters.Has("align_surrogate_with_base_knot_spans")) {
+        const bool align_surrogate = r_parameters["align_surrogate_with_base_knot_spans"].GetBool();
+        if (rGeometryBaseOut.Has("align_surrogate_with_base_knot_spans")) {
+            rGeometryBaseOut["align_surrogate_with_base_knot_spans"].SetBool(align_surrogate);
+        } else {
+            rGeometryBaseOut.AddEmptyValue("align_surrogate_with_base_knot_spans").SetBool(align_surrogate);
+        }
+    }
+
     KRATOS_INFO_IF("MultipatchModeler", mEchoLevel > 1)
         << "has_geometry_params=" << (has_geometry_params ? "true" : "false")
         << " | has_analysis_params=" << (has_analysis_params ? "true" : "false") << std::endl;
@@ -1212,6 +1231,18 @@ ModelPart& MultipatchModeler::InitializeSetup(
         assign_default_vector(rGeometryBaseOut, "upper_point_uvw", base_upper_uvw);
         assign_default_vector(rGeometryBaseOut, "lower_point_xyz", base_lower_uvw);
         assign_default_vector(rGeometryBaseOut, "upper_point_xyz", base_upper_uvw);
+
+        if (rGeometryBaseOut.Has("align_surrogate_with_base_knot_spans") &&
+            rGeometryBaseOut["align_surrogate_with_base_knot_spans"].GetBool()) {
+            const Vector lower = rGeometryBaseOut["lower_point_uvw"].GetVector();
+            const Vector upper = rGeometryBaseOut["upper_point_uvw"].GetVector();
+            KRATOS_ERROR_IF(lower.size() < 2 || upper.size() < 2 ||
+                std::abs(lower[0] - base_lower_uvw[0]) > 1e-12 ||
+                std::abs(lower[1] - base_lower_uvw[1]) > 1e-12 ||
+                std::abs(upper[0] - base_upper_uvw[0]) > 1e-12 ||
+                std::abs(upper[1] - base_upper_uvw[1]) > 1e-12)
+                << "MultipatchModeler: surrogate alignment requires geometry bounds to match base_domain bounds." << std::endl;
+        }
     }
 
     // Collect unique analysis target submodel parts and map condition-name -> parts
@@ -1477,6 +1508,15 @@ MultipatchModeler::PatchPreparationResult MultipatchModeler::PreparePatchGeometr
 
     // Build parameters for GAP-SBM modeler from prepared geometry
     Parameters gap_params = prep.PatchGeometryForSbmCoupling.Clone();
+    if (is_base_patch && gap_params.Has("align_surrogate_with_base_knot_spans") &&
+        gap_params["align_surrogate_with_base_knot_spans"].GetBool()) {
+        if (gap_params.Has("base_number_of_knot_spans")) {
+            gap_params["base_number_of_knot_spans"].SetVector(gap_params["number_of_knot_spans"].GetVector());
+        } else {
+            gap_params.AddEmptyValue("base_number_of_knot_spans")
+                .SetVector(gap_params["number_of_knot_spans"].GetVector());
+        }
+    }
 
     // Ensure GAP-SBM-specific keys are forwarded if they exist on base geometry
     EnsureGapKeyFromBase(gap_params, r_geometry_base, "gap_sbm_type");
@@ -1972,6 +2012,7 @@ const Parameters MultipatchModeler::GetDefaultParameters() const
         },
         "refinement_regions" : [],
         "refinement_boundary" : "auto",
+        "align_surrogate_with_base_knot_spans" : false,
         "child_patch_prefix" : "Patch",
         "geometry_parameters" : {},
         "analysis_parameters" : {},

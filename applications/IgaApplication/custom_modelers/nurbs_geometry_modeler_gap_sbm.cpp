@@ -1832,6 +1832,10 @@ void NurbsGeometryModelerGapSbm::CreateAndAddRegularGrid2D(
         snake_parameters.AddBool("create_surr_outer_from_surr_inner", mParameters["create_surr_outer_from_surr_inner"].GetBool());
     if (mParameters.Has("create_surr_inner_from_surr_outer"))
         snake_parameters.AddBool("create_surr_inner_from_surr_outer", mParameters["create_surr_inner_from_surr_outer"].GetBool());
+    if (mParameters.Has("align_surrogate_with_base_knot_spans"))
+        snake_parameters.AddBool("align_surrogate_with_base_knot_spans", mParameters["align_surrogate_with_base_knot_spans"].GetBool());
+    if (mParameters.Has("base_number_of_knot_spans"))
+        snake_parameters.AddVector("base_number_of_knot_spans", mParameters["base_number_of_knot_spans"].GetVector());
 
 
     // Create the surrogate_sub_model_part for inner and outer
@@ -2010,6 +2014,10 @@ void NurbsGeometryModelerGapSbm::CreateAndAddRegularGrid3D(
         snake_parameters.AddBool("create_surr_outer_from_surr_inner", mParameters["create_surr_outer_from_surr_inner"].GetBool());
     if (mParameters.Has("create_surr_inner_from_surr_outer"))
         snake_parameters.AddBool("create_surr_inner_from_surr_outer", mParameters["create_surr_inner_from_surr_outer"].GetBool());
+    if (mParameters.Has("align_surrogate_with_base_knot_spans"))
+        snake_parameters.AddBool("align_surrogate_with_base_knot_spans", mParameters["align_surrogate_with_base_knot_spans"].GetBool());
+    if (mParameters.Has("base_number_of_knot_spans"))
+        snake_parameters.AddVector("base_number_of_knot_spans", mParameters["base_number_of_knot_spans"].GetVector());
     if (mParameters.Has("use_for_multipatch"))
         snake_parameters.AddBool("use_for_multipatch", mParameters["use_for_multipatch"].GetBool());
     if (mParameters.Has("use_for_local_refinement"))
@@ -2123,6 +2131,8 @@ const Parameters NurbsGeometryModelerGapSbm::GetDefaultParameters() const
         "replace_local_refinement_closures_with_enhanced_conditions": false,
         "create_surr_outer_from_surr_inner": false,
         "create_surr_inner_from_surr_outer": false,
+        "align_surrogate_with_base_knot_spans": false,
+        "base_number_of_knot_spans": [0, 0],
         "offset_for_refinement_in_physical_coord": 0.0,
         "gap_approximation_order": 0,
         "gap_element_name": "",
@@ -2173,6 +2183,8 @@ const Parameters NurbsGeometryModelerGapSbm::GetValidParameters() const
         "replace_local_refinement_closures_with_enhanced_conditions": false,
         "create_surr_outer_from_surr_inner": false,
         "create_surr_inner_from_surr_outer": false,
+        "align_surrogate_with_base_knot_spans": false,
+        "base_number_of_knot_spans": [0, 0],
         "offset_for_refinement_in_physical_coord": 0.0,
         "gap_approximation_order": 0,
         "skin_model_part_inner_initial_name": "r_skin_model_part_inner_initial",

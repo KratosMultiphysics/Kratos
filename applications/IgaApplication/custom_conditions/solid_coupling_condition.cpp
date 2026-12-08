@@ -25,7 +25,12 @@ namespace Kratos
 
 void SolidCouplingCondition::Initialize(const ProcessInfo& rCurrentProcessInfo)
 {
-    InitializeMaterial();
+    if (!rCurrentProcessInfo.Has(IS_RESTARTED) || !rCurrentProcessInfo[IS_RESTARTED]) {
+        InitializeMaterial();
+    } else {
+        KRATOS_ERROR_IF_NOT(mpConstitutiveLaw && mpConstitutiveLawB)
+            << "SolidCouplingCondition #" << Id() << ": missing constitutive laws in restart." << std::endl;
+    }
     InitializeMemberVariables();
     InitializeShiftVectors();
     const GeometryType::IntegrationPointsArrayType& r_integration_points = GetTrueGeometry().IntegrationPoints(this->GetIntegrationMethod());
@@ -617,6 +622,56 @@ void SolidCouplingCondition::CalculateRightHandSide(
         rRightHandSideVector.resize(size, false);
     }
     noalias(rRightHandSideVector) = -prod(lhs, values);
+
+    // Replace D_tangent * strain by the actual stress in the consistency
+    // traction. The adjoint and penalty contributions remain those in lhs.
+    // When D_tangent depends on strain, lhs is a frozen-tangent approximation
+    // of the derivative of the complete nonlinear residual.
+    Vector traction_correction = ZeroVector(2);
+    Vector shape_values[2];
+    const GeometryType* patches[2] = {&GetGeometryA(), &GetGeometryB()};
+    for (unsigned int side = 0; side < 2; ++side) {
+        const auto& r_patch = *patches[side];
+        ConstitutiveLaw& r_law = side == 0 ? *mpConstitutiveLaw : *mpConstitutiveLawB;
+        const auto& r_geometry = side == 0 ? GetConstitutiveGeometryA() : GetConstitutiveGeometryB();
+        const bool shift = side == 0 ? ShiftGeometryA() : ShiftGeometryB();
+        const Vector& r_distance = side == 0 ? mDistanceVectorA : mDistanceVectorB;
+        const std::size_t n = r_patch.PointsNumber();
+        shape_values[side] = row(r_patch.ShapeFunctionsValues(), 0);
+        Matrix gradient = r_patch.ShapeFunctionsLocalGradients(r_patch.GetDefaultIntegrationMethod())[0];
+        if (shift) {
+            ComputeTaylorExpansionContribution(r_patch, r_distance, shape_values[side]);
+            Matrix shifted_gradient = ZeroMatrix(3, n);
+            ComputeGradientTaylorExpansionContribution(r_patch, r_distance, shifted_gradient);
+            gradient = trans(shifted_gradient);
+        }
+        Matrix B = ZeroMatrix(mDim, n * mDim);
+        CalculateB(r_patch, B, gradient);
+        Vector displacement;
+        if (side == 0) {
+            GetSolutionCoefficientVectorA(displacement);
+        } else {
+            GetSolutionCoefficientVectorB(displacement);
+        }
+        Vector strain = prod(B, displacement);
+        ConstitutiveVariables constitutive_variables(r_law.GetStrainSize());
+        ConstitutiveLaw::Parameters parameters(r_geometry, GetProperties(), rCurrentProcessInfo);
+        ApplyConstitutiveLaw(r_law, strain, parameters, constitutive_variables);
+        Vector delta_stress = constitutive_variables.StressVector - prod(constitutive_variables.D, strain);
+        traction_correction[0] += 0.5 * (delta_stress[0] * mNormalPhysicalSpaceA[0] + delta_stress[2] * mNormalPhysicalSpaceA[1]);
+        traction_correction[1] += 0.5 * (delta_stress[2] * mNormalPhysicalSpaceA[0] + delta_stress[1] * mNormalPhysicalSpaceA[1]);
+    }
+    const double weight = GetValue(INTEGRATION_WEIGHT);
+    for (unsigned int side = 0; side < 2; ++side) {
+        const std::size_t offset = side == 0 ? 0 : plus_values.size();
+        const double sign = side == 0 ? 1.0 : -1.0;
+        for (IndexType i = 0; i < shape_values[side].size(); ++i) {
+            for (IndexType component = 0; component < 2; ++component) {
+                rRightHandSideVector[offset + 2*i + component] +=
+                    sign * shape_values[side][i] * traction_correction[component] * weight;
+            }
+        }
+    }
 }
 
 void SolidCouplingCondition::EquationIdVector(

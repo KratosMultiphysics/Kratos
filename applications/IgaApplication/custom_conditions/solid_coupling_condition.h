@@ -121,17 +121,43 @@ public:
         return GeometryData::IntegrationMethod::GI_GAUSS_1;
     }
 
+    // Public forwarding accessors used by the Python coupling-geometry helper.
+    const GeometryType& GetGeometryAForPythonBinding() const { return GetGeometryA(); }
+    const GeometryType& GetGeometryBForPythonBinding() const { return GetGeometryB(); }
+
 protected:
     friend class Serializer;
 
     void save(Serializer& rSerializer) const override
     {
         KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, Condition);
+        rSerializer.save("ConstitutiveLawA", mpConstitutiveLaw);
+        rSerializer.save("ConstitutiveLawB", mpConstitutiveLawB);
+        rSerializer.save("Dim", mDim);
+        rSerializer.save("BasisFunctionsOrder", mBasisFunctionsOrder);
+        rSerializer.save("IsGapSbmCoupling", mIsGapSbmCoupling);
+        rSerializer.save("NormalParameterSpaceA", mNormalParameterSpaceA);
+        rSerializer.save("NormalParameterSpaceB", mNormalParameterSpaceB);
+        rSerializer.save("NormalPhysicalSpaceA", mNormalPhysicalSpaceA);
+        rSerializer.save("NormalPhysicalSpaceB", mNormalPhysicalSpaceB);
+        rSerializer.save("DistanceVectorA", mDistanceVectorA);
+        rSerializer.save("DistanceVectorB", mDistanceVectorB);
     }
 
     void load(Serializer& rSerializer) override
     {
         KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, Condition);
+        rSerializer.load("ConstitutiveLawA", mpConstitutiveLaw);
+        rSerializer.load("ConstitutiveLawB", mpConstitutiveLawB);
+        rSerializer.load("Dim", mDim);
+        rSerializer.load("BasisFunctionsOrder", mBasisFunctionsOrder);
+        rSerializer.load("IsGapSbmCoupling", mIsGapSbmCoupling);
+        rSerializer.load("NormalParameterSpaceA", mNormalParameterSpaceA);
+        rSerializer.load("NormalParameterSpaceB", mNormalParameterSpaceB);
+        rSerializer.load("NormalPhysicalSpaceA", mNormalPhysicalSpaceA);
+        rSerializer.load("NormalPhysicalSpaceB", mNormalPhysicalSpaceB);
+        rSerializer.load("DistanceVectorA", mDistanceVectorA);
+        rSerializer.load("DistanceVectorB", mDistanceVectorB);
     }
 
     void InitializeMemberVariables();

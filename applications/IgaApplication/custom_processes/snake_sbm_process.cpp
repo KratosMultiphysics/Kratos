@@ -60,6 +60,37 @@ int CalculateKnotSpanIndex(
     return static_cast<int>(std::floor(normalized_coordinate));
 }
 
+std::vector<std::vector<int>> AlignMaskToBaseKnotSpans(
+    const std::vector<std::vector<int>>& rMask,
+    const int FactorU,
+    const int FactorV,
+    const bool IncludeIfAny)
+{
+    if (rMask.empty() || rMask.front().empty()) return rMask;
+    const std::size_t rows = rMask.size();
+    const std::size_t columns = rMask.front().size();
+    KRATOS_ERROR_IF(FactorU <= 0 || FactorV <= 0 || columns % FactorU != 0 || rows % FactorV != 0)
+        << "[SnakeSbmProcess] Refined knot spans must be integer multiples of base knot spans." << std::endl;
+    std::vector<std::vector<int>> aligned(rows, std::vector<int>(columns, 0));
+    for (std::size_t row = 0; row < rows; row += FactorV) {
+        for (std::size_t column = 0; column < columns; column += FactorU) {
+            bool selected = !IncludeIfAny;
+            for (int j = 0; j < FactorV; ++j) {
+                for (int i = 0; i < FactorU; ++i) {
+                    const bool value = rMask[row + j][column + i] == 1;
+                    selected = IncludeIfAny ? selected || value : selected && value;
+                }
+            }
+            if (selected) {
+                for (int j = 0; j < FactorV; ++j)
+                    for (int i = 0; i < FactorU; ++i)
+                        aligned[row + j][column + i] = 1;
+            }
+        }
+    }
+    return aligned;
+}
+
 array_1d<double, 3> ClosestPointOnTriangle(
     const Point& rPoint,
     const Geometry<Node>& rTriangle)
@@ -217,7 +248,10 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates2D(bool RemoveIslands)
         }
 
         CreateTheSnakeCoordinates<true>(*mpSkinModelPartInnerInitial, mNumberOfInnerLoops, mLambdaInner, mEchoLevel, *mpIgaModelPart, *mpSkinModelPart, mNumberInitialPointsIfImportingNurbs,
-                                         mOffsetForRefinementInPhysicalCoord, RemoveIslands, mCreateSurrOuterFromSurrInner, false);
+                                         mOffsetForRefinementInPhysicalCoord, RemoveIslands, mCreateSurrOuterFromSurrInner, false,
+                                         mThisParameters["align_surrogate_with_base_knot_spans"].GetBool(),
+                                         mThisParameters["base_number_of_knot_spans"][0].GetInt(),
+                                         mThisParameters["base_number_of_knot_spans"][1].GetInt());
     }
 
     if (!mCreateSurrOuterFromSurrInner) {
@@ -230,7 +264,10 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates2D(bool RemoveIslands)
                 mpSkinModelPart->CreateNewProperties(0);
             }
             CreateTheSnakeCoordinates<false>(*mpSkinModelPartOuterInitial, 1, mLambdaOuter, mEchoLevel, *mpIgaModelPart, *mpSkinModelPart,
-                                             mNumberInitialPointsIfImportingNurbs, mOffsetForRefinementInPhysicalCoord, false, false, mCreateSurrInnerFromSurrOuter);
+                                             mNumberInitialPointsIfImportingNurbs, mOffsetForRefinementInPhysicalCoord, false, false, mCreateSurrInnerFromSurrOuter,
+                                             mThisParameters["align_surrogate_with_base_knot_spans"].GetBool(),
+                                             mThisParameters["base_number_of_knot_spans"][0].GetInt(),
+                                             mThisParameters["base_number_of_knot_spans"][1].GetInt());
         }
     }
 }    
@@ -248,7 +285,10 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates(
     const double OffsetForRefinementInPhysicalCoord,
     bool RemoveIslands,
     bool CreateOuterFromInner,
-    bool CreateInnerFromOuter)
+    bool CreateInnerFromOuter,
+    bool AlignWithBaseKnotSpans,
+    int BaseNumberOfKnotSpansU,
+    int BaseNumberOfKnotSpansV)
 { 
     KRATOS_ERROR_IF(rIgaModelPart.GetValue(KNOT_VECTOR_U).size() == 0) << "::[SnakeSbmProcess]::" 
                 << "The iga model part has KNOT_VECTOR_U of size 0" << std::endl;
@@ -697,18 +737,18 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates(
                     }
                 }
 
-                if (is_inner &&
-                            (knot_span_uv[0][0] < 0 || knot_span_uv[0][0] >= n_knot_spans_uv[0] ||
-                            knot_span_uv[1][0] < 0 || knot_span_uv[1][0] >= n_knot_spans_uv[1] ||
-                            knot_span_uv[0][1] < 0 || knot_span_uv[0][1] >= n_knot_spans_uv[0] ||
-                            knot_span_uv[1][1] < 0 || knot_span_uv[1][1] >= n_knot_spans_uv[1]) )
-                    KRATOS_ERROR << "[SnakeSbmUtilities]:: The skin boundary provided is bigger than the background geometry in the parameter space." << std::endl;
-
                 // additional check knot_span_uv computation on the domain border [especially for outer boundary]
                 if (knot_span_uv[0][0] == n_knot_spans_uv[0]) knot_span_uv[0][0]--; 
                 if (knot_span_uv[1][0] == n_knot_spans_uv[1]) knot_span_uv[1][0]--;
                 if (knot_span_uv[0][1] == n_knot_spans_uv[0]) knot_span_uv[0][1]--; 
                 if (knot_span_uv[1][1] == n_knot_spans_uv[1]) knot_span_uv[1][1]--;
+
+                if (is_inner &&
+                    (knot_span_uv[0][0] < 0 || knot_span_uv[0][0] >= n_knot_spans_uv[0] ||
+                     knot_span_uv[1][0] < 0 || knot_span_uv[1][0] >= n_knot_spans_uv[1] ||
+                     knot_span_uv[0][1] < 0 || knot_span_uv[0][1] >= n_knot_spans_uv[0] ||
+                     knot_span_uv[1][1] < 0 || knot_span_uv[1][1] >= n_knot_spans_uv[1]))
+                    KRATOS_ERROR << "[SnakeSbmUtilities]:: The skin boundary provided is bigger than the background geometry in the parameter space." << std::endl;
 
                 std::vector<double> local_coords{first_point_local_coord[0], second_point_local_coord[0]};
                 
@@ -836,6 +876,15 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates(
         do {
             RemoveDiagonalContacts(outer_knot_spans_available, true);
         } while (FillEnclosedZeroIslands(outer_knot_spans_available));
+        if (AlignWithBaseKnotSpans) {
+            KRATOS_ERROR_IF(BaseNumberOfKnotSpansU <= 0 || BaseNumberOfKnotSpansV <= 0 ||
+                static_cast<int>(n_knot_spans_uv[0]) % BaseNumberOfKnotSpansU != 0 ||
+                static_cast<int>(n_knot_spans_uv[1]) % BaseNumberOfKnotSpansV != 0)
+                << "[SnakeSbmProcess] Refined knot spans must be integer multiples of base knot spans." << std::endl;
+            outer_knot_spans_available = AlignMaskToBaseKnotSpans(outer_knot_spans_available,
+                static_cast<int>(n_knot_spans_uv[0]) / BaseNumberOfKnotSpansU,
+                static_cast<int>(n_knot_spans_uv[1]) / BaseNumberOfKnotSpansV, true);
+        }
         CreateSurrogateBuondaryFromSnakeOuterWithoutBoundaryCheck(
             n_knot_spans_uv, knot_vector_u, knot_vector_v, starting_pos_uv,
             outer_knot_spans_available, r_surrogate_sub_model_part_outer);
@@ -845,6 +894,15 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates(
             knot_spans_available, refinement_patch_size_u, refinement_patch_size_v);
         KeepLargestOneIsland(inner_knot_spans_available);
         RemoveDiagonalContacts(inner_knot_spans_available, false);
+        if (AlignWithBaseKnotSpans) {
+            KRATOS_ERROR_IF(BaseNumberOfKnotSpansU <= 0 || BaseNumberOfKnotSpansV <= 0 ||
+                static_cast<int>(n_knot_spans_uv[0]) % BaseNumberOfKnotSpansU != 0 ||
+                static_cast<int>(n_knot_spans_uv[1]) % BaseNumberOfKnotSpansV != 0)
+                << "[SnakeSbmProcess] Refined knot spans must be integer multiples of base knot spans." << std::endl;
+            inner_knot_spans_available = AlignMaskToBaseKnotSpans(inner_knot_spans_available,
+                static_cast<int>(n_knot_spans_uv[0]) / BaseNumberOfKnotSpansU,
+                static_cast<int>(n_knot_spans_uv[1]) / BaseNumberOfKnotSpansV, false);
+        }
         CreateSurrogateBuondaryFromSnakeInnerWithoutBoundaryCheck(
             n_knot_spans_uv, knot_vector_u, knot_vector_v, starting_pos_uv,
             inner_knot_spans_available, r_surrogate_sub_model_part_inner);
@@ -908,9 +966,11 @@ void SnakeSbmProcess::SnakeStep(
         for (int tangent_span = first_span; tangent_span <= last_span; ++tangent_span) {
             for (const int normal_span : {EdgeIndex - 1, EdgeIndex}) {
                 if (IsUEdge && normal_span >= 0 && normal_span < span_count_u) {
-                    rKnotSpansAvailable[IdMatrix][tangent_span][normal_span] = edge_touch_state;
+                    int& r_state = rKnotSpansAvailable[IdMatrix][tangent_span][normal_span];
+                    if (r_state != 2) r_state = edge_touch_state;
                 } else if (!IsUEdge && normal_span >= 0 && normal_span < span_count_v) {
-                    rKnotSpansAvailable[IdMatrix][normal_span][tangent_span] = edge_touch_state;
+                    int& r_state = rKnotSpansAvailable[IdMatrix][normal_span][tangent_span];
+                    if (r_state != 2) r_state = edge_touch_state;
                 }
             }
         }
@@ -976,14 +1036,14 @@ void SnakeSbmProcess::SnakeStep(
         else if (rKnotSpansUV[0][0] != rKnotSpansUV[0][1]) { // u knot value is crossed
             // Find the "rKnotSpansAvailable" using the intersection
             const int cut_state = lies_on_knot_edge ? edge_touch_state : 2;
-            rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][0]] = cut_state;
-            rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][1]] = cut_state;
+            if (cut_state == 2 || rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][0]] != 2) rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][0]] = cut_state;
+            if (cut_state == 2 || rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][1]] != 2) rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][1]] = cut_state;
         }
         else if (rKnotSpansUV[1][0] != rKnotSpansUV[1][1]) { // v knot value is crossed
             // Find the "rKnotSpansAvailable" using the intersection (Snake_coordinate classic -> External Boundary)
             const int cut_state = lies_on_knot_edge ? edge_touch_state : 2;
-            rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][0]] = cut_state;
-            rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][1]][rKnotSpansUV[0][0]] = cut_state;
+            if (cut_state == 2 || rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][0]] != 2) rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][0]] = cut_state;
+            if (cut_state == 2 || rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][1]][rKnotSpansUV[0][0]] != 2) rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][1]][rKnotSpansUV[0][0]] = cut_state;
         }
     }
     if (!is_splitted) {
@@ -1065,9 +1125,11 @@ void SnakeSbmProcess::SnakeStepNurbs(
         for (int tangent_span = first_span; tangent_span <= last_span; ++tangent_span) {
             for (const int normal_span : {EdgeIndex - 1, EdgeIndex}) {
                 if (IsUEdge && normal_span >= 0 && normal_span < span_count_u) {
-                    rKnotSpansAvailable[IdMatrix][tangent_span][normal_span] = edge_touch_state;
+                    int& r_state = rKnotSpansAvailable[IdMatrix][tangent_span][normal_span];
+                    if (r_state != 2) r_state = edge_touch_state;
                 } else if (!IsUEdge && normal_span >= 0 && normal_span < span_count_v) {
-                    rKnotSpansAvailable[IdMatrix][normal_span][tangent_span] = edge_touch_state;
+                    int& r_state = rKnotSpansAvailable[IdMatrix][normal_span][tangent_span];
+                    if (r_state != 2) r_state = edge_touch_state;
                 }
             }
         }
@@ -1173,15 +1235,15 @@ void SnakeSbmProcess::SnakeStepNurbs(
         else if (rKnotSpansUV[0][0] != rKnotSpansUV[0][1]) { // u knot value is crossed
             // Find the "knot_spans_available" using the intersection
             const int cut_state = lies_on_knot_edge ? edge_touch_state : 2;
-            rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][0]] = cut_state;
-            rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][1]] = cut_state;
+            if (cut_state == 2 || rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][0]] != 2) rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][0]] = cut_state;
+            if (cut_state == 2 || rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][1]] != 2) rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][1]] = cut_state;
 
         }
         else if (rKnotSpansUV[1][0] != rKnotSpansUV[1][1]) { // v knot value is crossed
             // Find the "knot_spans_available" using the intersection (Snake_coordinate classic -> External Boundary)
             const int cut_state = lies_on_knot_edge ? edge_touch_state : 2;
-            rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][0]] = cut_state;
-            rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][1]][rKnotSpansUV[0][0]] = cut_state;
+            if (cut_state == 2 || rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][0]] != 2) rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][0]][rKnotSpansUV[0][0]] = cut_state;
+            if (cut_state == 2 || rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][1]][rKnotSpansUV[0][0]] != 2) rKnotSpansAvailable[IdMatrix][rKnotSpansUV[1][1]][rKnotSpansUV[0][0]] = cut_state;
         }
     }
     if (!is_splitted) {
@@ -1475,6 +1537,17 @@ void SnakeSbmProcess::MarkKnotSpansAvailable(
                         if (IsPointInsideSkinBoundary(gauss_point, rPointsBin, rSkinModelPart)) {rKnotSpansAvailable[IdMatrix][i-1][j+1] = 1;}
                     }
 
+                // A span touched only along a knot edge is wholly on one side of
+                // the skin. Classify its center independently of Lambda.
+                if (current_state == 3) {
+                    const Point center(
+                        (j + 0.5) * rKnotStepUV[0] + rStartingPosition[0],
+                        (i + 0.5) * rKnotStepUV[1] + rStartingPosition[1], 0.0);
+                    rKnotSpansAvailable[IdMatrix][i][j] =
+                        IsPointInsideSkinBoundary(center, rPointsBin, rSkinModelPart) ? 1 : -1;
+                    continue;
+                }
+
                 // Create 49 "fake" gauss_points to check if the majority are inside or outside
                 const int num_fake_gauss_points = 7;
                 int number_of_inside_gaussian_points = 0;
@@ -1500,34 +1573,7 @@ void SnakeSbmProcess::MarkKnotSpansAvailable(
                 }
             
                 // Mark the knot span as available or not depending on the number of Gauss Points Inside/Outside
-                bool all_inset_vertices_inside = false;
-                if (current_state == 3 && number_of_inside_gaussian_points == num_fake_gauss_points * num_fake_gauss_points) {
-                    const double vertex_tolerance = 1.0e-12 * std::min(rKnotStepUV[0], rKnotStepUV[1]);
-                    all_inset_vertices_inside = true;
-                    for (const double inset_x : {vertex_tolerance, rKnotStepUV[0] - vertex_tolerance}) {
-                        for (const double inset_y : {vertex_tolerance, rKnotStepUV[1] - vertex_tolerance}) {
-                            const Point inset_vertex(
-                                rStartingPosition[0] + j * rKnotStepUV[0] + inset_x,
-                                rStartingPosition[1] + i * rKnotStepUV[1] + inset_y,
-                                0.0);
-                            const double classification_tolerance = std::min(
-                                0.1 * vertex_tolerance,
-                                1.0e-14 * std::max({1.0, std::abs(inset_vertex.X()), std::abs(inset_vertex.Y())}));
-                            if (!IsPointInsideSkinBoundary(
-                                    inset_vertex, rPointsBin, rSkinModelPart, classification_tolerance)) {
-                                all_inset_vertices_inside = false;
-                                break;
-                            }
-                        }
-                        if (!all_inset_vertices_inside) {
-                            break;
-                        }
-                    }
-                }
-
-                if (all_inset_vertices_inside) {
-                    rKnotSpansAvailable[IdMatrix][i][j] = 1;
-                } else if (number_of_inside_gaussian_points <= Lambda*num_fake_gauss_points*num_fake_gauss_points) {
+                if (number_of_inside_gaussian_points <= Lambda*num_fake_gauss_points*num_fake_gauss_points) {
                     rKnotSpansAvailable[IdMatrix][i][j] = -1; // Cut knot spans that have been checked
                 }
                 else{
@@ -1682,8 +1728,8 @@ void SnakeSbmProcess::CreateSurrogateBuondaryFromSnakeInner(
                     int node1_i = i; int node1_j = j;   
                     int node2_i = i; int node2_j = j+1; 
 
-                    IndexType id_node_1 = id_surrogate_first_node + node1_i + node1_j*rNumberKnotSpans[0];
-                    IndexType id_node_2 = id_surrogate_first_node + node2_i + node2_j*rNumberKnotSpans[0];
+                    IndexType id_node_1 = id_surrogate_first_node + node1_i + node1_j*(rNumberKnotSpans[0] + 1);
+                    IndexType id_node_2 = id_surrogate_first_node + node2_i + node2_j*(rNumberKnotSpans[0] + 1);
                     RetrieveOrCreateNodeInModelPart(rSurrogateModelPartInner, id_node_1, node1_i, node1_j, rKnotVectorU, rKnotVectorV);
                     RetrieveOrCreateNodeInModelPart(rSurrogateModelPartInner, id_node_2, node2_i, node2_j, rKnotVectorU, rKnotVectorV);
                     auto p_condition = rSurrogateModelPartInner.CreateNewCondition("LineCondition2D2N", id_surrogate_condition, {{id_node_2, id_node_1}}, p_cond_prop );
@@ -1702,8 +1748,8 @@ void SnakeSbmProcess::CreateSurrogateBuondaryFromSnakeInner(
                 int node1_i = i; int node1_j = j;   
                 int node2_i = i; int node2_j = j+1; 
 
-                IndexType id_node_1 = id_surrogate_first_node + node1_i + node1_j*rNumberKnotSpans[0];
-                IndexType id_node_2 = id_surrogate_first_node + node2_i + node2_j*rNumberKnotSpans[0];
+                IndexType id_node_1 = id_surrogate_first_node + node1_i + node1_j*(rNumberKnotSpans[0] + 1);
+                IndexType id_node_2 = id_surrogate_first_node + node2_i + node2_j*(rNumberKnotSpans[0] + 1);
                 RetrieveOrCreateNodeInModelPart(rSurrogateModelPartInner, id_node_1, node1_i, node1_j, rKnotVectorU, rKnotVectorV);
                 RetrieveOrCreateNodeInModelPart(rSurrogateModelPartInner, id_node_2, node2_i, node2_j, rKnotVectorU, rKnotVectorV);
                 auto p_condition = rSurrogateModelPartInner.CreateNewCondition("LineCondition2D2N", id_surrogate_condition, {{id_node_2, id_node_1}}, p_cond_prop );
@@ -1733,8 +1779,8 @@ void SnakeSbmProcess::CreateSurrogateBuondaryFromSnakeInner(
                     int node1_i = i;   int node1_j = j;
                     int node2_i = i+1; int node2_j = j;
 
-                    IndexType id_node_1 = id_surrogate_first_node + node1_i + node1_j*rNumberKnotSpans[0];
-                    IndexType id_node_2 = id_surrogate_first_node + node2_i + node2_j*rNumberKnotSpans[0];
+                    IndexType id_node_1 = id_surrogate_first_node + node1_i + node1_j*(rNumberKnotSpans[0] + 1);
+                    IndexType id_node_2 = id_surrogate_first_node + node2_i + node2_j*(rNumberKnotSpans[0] + 1);
                     RetrieveOrCreateNodeInModelPart(rSurrogateModelPartInner, id_node_1, node1_i, node1_j, rKnotVectorU, rKnotVectorV);
                     RetrieveOrCreateNodeInModelPart(rSurrogateModelPartInner, id_node_2, node2_i, node2_j, rKnotVectorU, rKnotVectorV);
   
@@ -1752,8 +1798,8 @@ void SnakeSbmProcess::CreateSurrogateBuondaryFromSnakeInner(
                 int node1_i = i;   int node1_j = j;
                 int node2_i = i+1; int node2_j = j;
 
-                IndexType id_node_1 = id_surrogate_first_node + node1_i + node1_j*(rNumberKnotSpans[0]);
-                IndexType id_node_2 = id_surrogate_first_node + node2_i + node2_j*(rNumberKnotSpans[0]);
+                IndexType id_node_1 = id_surrogate_first_node + node1_i + node1_j*(rNumberKnotSpans[0] + 1);
+                IndexType id_node_2 = id_surrogate_first_node + node2_i + node2_j*(rNumberKnotSpans[0] + 1);
                 RetrieveOrCreateNodeInModelPart(rSurrogateModelPartInner, id_node_1, node1_i, node1_j, rKnotVectorU, rKnotVectorV);
                 RetrieveOrCreateNodeInModelPart(rSurrogateModelPartInner, id_node_2, node2_i, node2_j, rKnotVectorU, rKnotVectorV);
                 auto p_condition = rSurrogateModelPartInner.CreateNewCondition("LineCondition2D2N", id_surrogate_condition, {{id_node_1, id_node_2}}, p_cond_prop );

@@ -89,6 +89,8 @@ public:
             "skin_model_part_name" : "SkinModelPart",
             "create_surr_outer_from_surr_inner": false,
             "create_surr_inner_from_surr_outer": false,
+            "align_surrogate_with_base_knot_spans": false,
+            "base_number_of_knot_spans": [0, 0],
             "echo_level" : 0,
             "lambda_inner" : 0.5,
             "lambda_outer" : 0.5,
@@ -131,7 +133,10 @@ protected:
         const double OffsetForRefinementInPhysicalCoord,
         bool RemoveIslands = false,
         bool CreateOuterFromInner = false,
-        bool CreateInnerFromOuter = false
+        bool CreateInnerFromOuter = false,
+        bool AlignWithBaseKnotSpans = false,
+        int BaseNumberOfKnotSpansU = 0,
+        int BaseNumberOfKnotSpansV = 0
         );
 
 
