@@ -11,7 +11,6 @@ from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem_u
 from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem_utilities import GetComponentHavingDataByFullName
 from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem_utilities import TensorAdaptorData
 from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem_utilities import CombinedTensorAdaptorData
-from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem_utilities import GetModelPart
 
 class TensorAdaptorOutput(abc.ABC):
     @abc.abstractmethod
@@ -47,8 +46,8 @@ class OptimizationProblemFieldOutputProcess(Kratos.OutputProcess):
             self.InitializeVtuOutputIO()
             self.initialized_vtu_outputs = True
 
-        for tensor_adaptor_vtu_output in self.list_of_tensor_adaptor_outputs:
-            tensor_adaptor_vtu_output.WriteOutput()
+        for tensor_adaptor_output in self.list_of_tensor_adaptor_outputs:
+            tensor_adaptor_output.WriteOutput()
 
         self.last_step_written = self.optimization_problem.GetStep()
 
@@ -86,17 +85,14 @@ class OptimizationProblemFieldOutputProcess(Kratos.OutputProcess):
                      isinstance(global_v, Kratos.TensorAdaptors.BoolTensorAdaptor):
                     self.__AddTensorAdaptor(TensorAdaptorData(global_k, global_v))
 
-    def _GetModelPart(self, container) -> Kratos.ModelPart:
-        return GetModelPart(self.model, container)
-
     def __AddTensorAdaptor(self, tensor_adaptor_data: TensorAdaptorData) -> bool:
-        found_vtu_output = False
-        for tensor_adaptor_vtu_output in self.list_of_tensor_adaptor_outputs:
-            if tensor_adaptor_vtu_output.AddTensorAdaptorData(tensor_adaptor_data):
-                found_vtu_output = True
+        found_output = False
+        for tensor_adaptor_output in self.list_of_tensor_adaptor_outputs:
+            if tensor_adaptor_output.AddTensorAdaptorData(tensor_adaptor_data):
+                found_output = True
                 break
 
-        if not found_vtu_output:
+        if not found_output:
             tensor_adaptor_output = self._CreateTensorAdaptorOutput(tensor_adaptor_data)
             tensor_adaptor_output.AddTensorAdaptorData(tensor_adaptor_data)
             self.list_of_tensor_adaptor_outputs.append(tensor_adaptor_output)
