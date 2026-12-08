@@ -8,6 +8,7 @@
 //                   Kratos default license: kratos/license.txt
 //
 //  Main authors:    Wataru Fukuda
+//                   Juan Ignacio Camarotti
 //
 
 // header includes
@@ -25,6 +26,26 @@ namespace Kratos
         const std::vector<double>& rSpansU,
         const std::vector<double>& rSpansV,
         IntegrationInfo& rIntegrationInfo)
+    {
+        // tensor product grid of the spans, all with the rule of rIntegrationInfo
+        std::vector<std::array<double, 4>> cells;
+        for (IndexType i = 0; i + 1 < rSpansU.size(); ++i)
+            for (IndexType j = 0; j + 1 < rSpansV.size(); ++j)
+                cells.push_back({rSpansU[i], rSpansU[i + 1], rSpansV[j], rSpansV[j + 1]});
+        const std::vector<std::array<SizeType, 2>> cell_degrees(cells.size(), {
+            rIntegrationInfo.GetNumberOfIntegrationPointsPerSpan(0) - 1,
+            rIntegrationInfo.GetNumberOfIntegrationPointsPerSpan(1) - 1});
+
+        CreateBrepSurfaceTrimmingIntegrationPoints(rIntegrationPoints, rOuterLoops, rInnerLoops, cells, cell_degrees);
+    }
+
+    template<bool TShiftedBoundary>
+    void LocalRefinedBrepTrimmingUtilities<TShiftedBoundary>::CreateBrepSurfaceTrimmingIntegrationPoints(
+        IntegrationPointsArrayType& rIntegrationPoints,
+        const DenseVector<DenseVector<BrepCurveOnLocalRefinedSurfacePointerType>>& rOuterLoops,
+        const DenseVector<DenseVector<BrepCurveOnLocalRefinedSurfacePointerType>>& rInnerLoops,
+        const std::vector<std::array<double, 4>>& rCells,
+        const std::vector<std::array<SizeType, 2>>& rCellDegrees)
     {
         for (IndexType i_outer_loops = 0; i_outer_loops < rOuterLoops.size(); ++i_outer_loops) {
 
@@ -71,14 +92,18 @@ namespace Kratos
                 }
             }
 
-            for (IndexType i = 0; i < rSpansU.size() - 1; ++i) {
-                for (IndexType j = 0; j < rSpansV.size() - 1; ++j) {
+            for (IndexType i_cell = 0; i_cell < rCells.size(); ++i_cell) {
+                {
+                    const auto& r_cell = rCells[i_cell];
+                    const SizeType points_u = rCellDegrees[i_cell][0] + 1;
+                    const SizeType points_v = rCellDegrees[i_cell][1] + 1;
+
                     Clipper2Lib::Clipper64 clipper_operation_outer;
                     clipper_operation_outer.AddSubject(all_loops);
 
                     Clipper2Lib::Rect64 rectangle = Clipper2Lib::Rect64(
-                        static_cast<cInt>(rSpansU[i] / factor), static_cast<cInt>(rSpansV[j] / factor),
-                        static_cast<cInt>(rSpansU[i + 1] / factor), static_cast<cInt>(rSpansV[j + 1] / factor));
+                        static_cast<cInt>(r_cell[0] / factor), static_cast<cInt>(r_cell[2] / factor),
+                        static_cast<cInt>(r_cell[1] / factor), static_cast<cInt>(r_cell[3] / factor));
 
                     solution_outer = Clipper2Lib::RectClip(rectangle, all_loops);
 
@@ -101,7 +126,7 @@ namespace Kratos
                         continue;
                     }
                     else if (std::abs(1-clip_area/span_area) < 1e-6) {
-                        const IndexType number_of_integration_points = rIntegrationInfo.GetNumberOfIntegrationPointsPerSpan(0) * rIntegrationInfo.GetNumberOfIntegrationPointsPerSpan(1);
+                        const IndexType number_of_integration_points = points_u * points_v;
 
                         IndexType initial_integration_size = rIntegrationPoints.size();
 
@@ -114,9 +139,9 @@ namespace Kratos
 
                         IntegrationPointUtilities::IntegrationPoints2D(
                             integration_point_iterator,
-                            rIntegrationInfo.GetNumberOfIntegrationPointsPerSpan(0), rIntegrationInfo.GetNumberOfIntegrationPointsPerSpan(1),
-                            rSpansU[i], rSpansU[i + 1],
-                            rSpansV[j], rSpansV[j + 1]);
+                            points_u, points_v,
+                            r_cell[0], r_cell[1],
+                            r_cell[2], r_cell[3]);
                     }
                     else {
                         std::vector<Matrix> triangles;
@@ -125,7 +150,7 @@ namespace Kratos
                             LocalRefinedBrepTrimmingUtilities::Triangulate_OPT(solution_inner[i], triangles, factor, span_area);
                         }
 
-                        const SizeType number_of_points = std::max(rIntegrationInfo.GetNumberOfIntegrationPointsPerSpan(0), rIntegrationInfo.GetNumberOfIntegrationPointsPerSpan(1));
+                        const SizeType number_of_points = std::max(points_u, points_v);
 
                         const IndexType number_of_integration_points = triangles.size() * IntegrationPointUtilities::s_gauss_triangle[number_of_points].size();
 

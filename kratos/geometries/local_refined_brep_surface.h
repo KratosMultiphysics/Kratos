@@ -8,6 +8,7 @@
 //                   Kratos default license: kratos/license.txt
 //
 //  Main authors:    Wataru Fukuda
+//                   Juan Ignacio Camarotti
 //
 
 #pragma once
@@ -276,15 +277,15 @@ public:
         }
         else
         {
-            std::vector<double> spans_u, spans_v;
-            mpLocalRefinedSurface->SpansLocalSpace(spans_u, 0);
-            mpLocalRefinedSurface->SpansLocalSpace(spans_v, 1);
+            // each active cell with the Gauss rule of its own level
+            std::vector<std::array<double, 4>> cells;
+            std::vector<std::array<SizeType, 2>> cell_degrees;
+            mpLocalRefinedSurface->GetActiveCells(cells, cell_degrees);
 
             BrepTrimmingUtilitiesType::CreateBrepSurfaceTrimmingIntegrationPoints(
                 rIntegrationPoints,
                 mOuterLoopArray, mInnerLoopArray,
-                spans_u, spans_v,
-                rIntegrationInfo);
+                cells, cell_degrees);
         }
     }
 

@@ -8,6 +8,7 @@
 //                   Kratos default license: kratos/license.txt
 //
 //  Main authors:    Wataru Fukuda
+//                   Juan Ignacio Camarotti
 //
 
 #pragma once
@@ -62,6 +63,15 @@ namespace Kratos
             const std::vector<double>& rSpansU,
             const std::vector<double>& rSpansV,
             IntegrationInfo& rIntegrationInfo);
+
+        /// Same for a list of cells [u0, u1, v0, v1], e.g. the active cells of a hierarchical surface;
+        /// each cell is integrated with (p+1) x (q+1) Gauss points of its own degrees rCellDegrees[i] = {p, q}.
+        static void CreateBrepSurfaceTrimmingIntegrationPoints(
+            IntegrationPointsArrayType& rIntegrationPoints,
+            const DenseVector<DenseVector<BrepCurveOnLocalRefinedSurfacePointerType>>& rOuterLoops,
+            const DenseVector<DenseVector<BrepCurveOnLocalRefinedSurfacePointerType>>& rInnerLoops,
+            const std::vector<std::array<double, 4>>& rCells,
+            const std::vector<std::array<SizeType, 2>>& rCellDegrees);
 
         // This function computes the triangulation of a given knot span. This function is used for the IgaVTKOutputProcess
         static void ComputeSpanTriangulation(

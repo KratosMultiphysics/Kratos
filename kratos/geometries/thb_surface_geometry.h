@@ -8,6 +8,7 @@
 //                   Kratos default license: kratos/license.txt
 //
 //  Main authors:    Wataru Fukuda
+//                   Juan Ignacio Camarotti
 //
 
 #pragma once
@@ -815,10 +816,23 @@ public:
 
     std::vector<std::array<double,4>> GetActiveCells() const
     {
+        std::vector<std::array<double,4>> cells;
+        std::vector<std::array<SizeType,2>> degrees;
+        GetActiveCells(cells, degrees);
+        return cells;
+    }
+
+    /// Active cells [u0, u1, v0, v1] together with the degrees {p, q} of their level.
+    void GetActiveCells(
+        std::vector<std::array<double,4>>& rCells,
+        std::vector<std::array<SizeType,2>>& rDegrees) const
+    {
         KRATOS_ERROR_IF(mLevels.empty())
             << "THBSurfaceGeometry::GetActiveCells: no levels defined." << std::endl;
 
-        std::vector<std::array<double,4>> cells;
+        std::vector<std::array<double,4>>& cells = rCells;
+        cells.clear();
+        rDegrees.clear();
         for (SizeType l = 0; l < mLevels.size(); ++l) {
             const auto spans_u = KnotSpanIntervals(mLevels[l].KnotsU);
             const auto spans_v = KnotSpanIntervals(mLevels[l].KnotsV);
@@ -828,12 +842,31 @@ public:
                     const double mv = 0.5 * (sv.GetT0() + sv.GetT1());
                     const bool in_this = (l == 0) || IsInsideDomain(mu, mv, l);
                     const bool in_next = (l + 1 < mLevels.size()) && IsInsideDomain(mu, mv, l + 1);
-                    if (in_this && !in_next)
+                    if (in_this && !in_next) {
                         cells.push_back({su.GetT0(), su.GetT1(), sv.GetT0(), sv.GetT1()});
+                        rDegrees.push_back({mLevels[l].DegreeU, mLevels[l].DegreeV});
+                    }
                 }
             }
         }
-        return cells;
+    }
+
+    /**
+     * @brief Default quadrature: (p+1) x (q+1) Gauss points per span, with the highest
+     *        degrees of all levels, so that one rule is exact on every cell of the hierarchy.
+     *        Used where a single rule is applied to all spans, e.g. the trimmed integration.
+     */
+    IntegrationInfo GetDefaultIntegrationInfo() const override
+    {
+        SizeType max_degree_u = 0;
+        SizeType max_degree_v = 0;
+        for (const auto& r_level : mLevels) {
+            max_degree_u = std::max(max_degree_u, r_level.DegreeU);
+            max_degree_v = std::max(max_degree_v, r_level.DegreeV);
+        }
+        return IntegrationInfo(
+            { max_degree_u + 1, max_degree_v + 1 },
+            { IntegrationInfo::QuadratureMethod::GAUSS, IntegrationInfo::QuadratureMethod::GAUSS });
     }
 
     /**
@@ -1221,13 +1254,38 @@ private:
         const THBLevel& previous_level    = mLevels[last_level_index];
         const SizeType polynomial_degree_u = previous_level.DegreeU;
         const SizeType polynomial_degree_v = previous_level.DegreeV;
-        const SizeType num_cps_u_coarse    = previous_level.KnotsU.size() - polynomial_degree_u + 1;
-        const SizeType num_cps_v_coarse    = previous_level.KnotsV.size() - polynomial_degree_v + 1;
 
         const Matrix M_U = ComputeRefinementMatrix1D(previous_level.KnotsU, rKnotsU, polynomial_degree_u);
         const Matrix M_V = ComputeRefinementMatrix1D(previous_level.KnotsV, rKnotsV, polynomial_degree_v);
-        const SizeType num_cps_u_fine = M_U.size1();
-        const SizeType num_cps_v_fine = M_V.size1();
+
+        AppendRefinedLevel(M_U, M_V, polynomial_degree_u, polynomial_degree_v, rKnotsU, rKnotsV, CreateNode, NextNodeId);
+    }
+
+    /**
+     * @brief Appends a new level whose basis is obtained from the last level by the
+     *        1D refinement matrices M_U and M_V (knot insertion, degree elevation or both).
+     *
+     * The control points are mapped in homogeneous coordinates, P^w' = (M_V x M_U) P^w,
+     * so that rational (NURBS) levels reproduce the geometry exactly and the refined
+     * weights w' = (M_V x M_U) w are stored for the new level.
+     */
+    template<typename TNodeFactory>
+    void AppendRefinedLevel(
+        const Matrix& rMU,
+        const Matrix& rMV,
+        const SizeType DegreeU,
+        const SizeType DegreeV,
+        const Vector& rKnotsU,
+        const Vector& rKnotsV,
+        TNodeFactory CreateNode,
+        IndexType NextNodeId)
+    {
+        const SizeType last_level_index = mLevels.size() - 1;
+        const THBLevel& previous_level  = mLevels[last_level_index];
+        const SizeType num_cps_u_coarse = rMU.size2();
+        const SizeType num_cps_v_coarse = rMV.size2();
+        const SizeType num_cps_u_fine   = rMU.size1();
+        const SizeType num_cps_v_fine   = rMV.size1();
 
         const SizeType coarse_cp_offset = ControlPointOffset(last_level_index);
 
@@ -1251,10 +1309,10 @@ private:
             for (SizeType j_u = 0; j_u < num_cps_u_fine; ++j_u) {
                 double x = 0.0, y = 0.0, z = 0.0, weight_new = 0.0;
                 for (SizeType i_v = 0; i_v < num_cps_v_coarse; ++i_v) {
-                    const double coeff_v = M_V(j_v, i_v);
+                    const double coeff_v = rMV(j_v, i_v);
                     if (std::abs(coeff_v) < 1e-15) continue;
                     for (SizeType i_u = 0; i_u < num_cps_u_coarse; ++i_u) {
-                        const double coeff = coeff_v * M_U(j_u, i_u);
+                        const double coeff = coeff_v * rMU(j_u, i_u);
                         if (std::abs(coeff) < 1e-15) continue;
                         const SizeType flat = i_v * num_cps_u_coarse + i_u;
                         const auto& pt = this->GetPoint(coarse_cp_offset + flat);
@@ -1274,7 +1332,7 @@ private:
         }
 
         mLevels.push_back(THBLevel{
-            previous_level.DegreeU, previous_level.DegreeV, rKnotsU, rKnotsV,
+            DegreeU, DegreeV, rKnotsU, rKnotsV,
             is_rational ? new_weights : Vector()});
         mLevels.back().CoordsSnapshot = std::move(fine_coords_snapshot);
         mActiveFunctions.push_back(
@@ -1746,48 +1804,7 @@ private:
         const auto [fine_knots_u, M_U] = ComputeDegreeElevationMatrix1D(previous_level.KnotsU, p_u);
         const auto [fine_knots_v, M_V] = ComputeDegreeElevationMatrix1D(previous_level.KnotsV, p_v);
 
-        const SizeType num_cps_u_coarse = previous_level.KnotsU.size() - p_u + 1;
-        const SizeType num_cps_v_coarse = previous_level.KnotsV.size() - p_v + 1;
-        const SizeType num_cps_u_fine   = M_U.size1();
-        const SizeType num_cps_v_fine   = M_V.size1();
-
-        const SizeType coarse_cp_offset = ControlPointOffset(last_index);
-
-        IndexType next_node_id = NextNodeId;
-        if (next_node_id == 0) {
-            next_node_id = 1;
-            for (SizeType i = 0; i < this->PointsNumber(); ++i)
-                next_node_id = std::max(next_node_id, this->GetPoint(i).Id() + IndexType(1));
-        }
-
-        std::vector<std::array<double, 3>> fine_coords_snapshot_p;
-        fine_coords_snapshot_p.reserve(num_cps_u_fine * num_cps_v_fine);
-
-        for (SizeType j_v = 0; j_v < num_cps_v_fine; ++j_v) {
-            for (SizeType j_u = 0; j_u < num_cps_u_fine; ++j_u) {
-                double x = 0.0, y = 0.0, z = 0.0;
-                for (SizeType i_v = 0; i_v < num_cps_v_coarse; ++i_v) {
-                    const double coeff_v = M_V(j_v, i_v);
-                    if (std::abs(coeff_v) < 1e-15) continue;
-                    for (SizeType i_u = 0; i_u < num_cps_u_coarse; ++i_u) {
-                        const double coeff = coeff_v * M_U(j_u, i_u);
-                        if (std::abs(coeff) < 1e-15) continue;
-                        const auto& pt = this->GetPoint(
-                            coarse_cp_offset + i_v * num_cps_u_coarse + i_u);
-                        x += coeff * pt.X();
-                        y += coeff * pt.Y();
-                        z += coeff * pt.Z();
-                    }
-                }
-                this->Points().push_back(CreateNode(next_node_id++, x, y, z));
-                fine_coords_snapshot_p.push_back({x, y, z});
-            }
-        }
-
-        mLevels.push_back(THBLevel{p_u + 1, p_v + 1, fine_knots_u, fine_knots_v, {}});
-        mLevels.back().CoordsSnapshot = std::move(fine_coords_snapshot_p);
-        mActiveFunctions.push_back(
-            std::vector<bool>(num_cps_u_fine * num_cps_v_fine, true));
+        AppendRefinedLevel(M_U, M_V, p_u + 1, p_v + 1, fine_knots_u, fine_knots_v, CreateNode, NextNodeId);
     }
 
     /// Private implementation for k-refinement: degree elevation + knot bisection in one step.
@@ -1826,43 +1843,7 @@ private:
         Matrix M_k_v(num_cps_v_fine, num_cps_v_coarse, 0.0);
         noalias(M_k_v) = prod(M_h_v, M_p_v);
 
-        const SizeType coarse_cp_offset = ControlPointOffset(last_index);
-
-        IndexType next_node_id = NextNodeId;
-        if (next_node_id == 0) {
-            next_node_id = 1;
-            for (SizeType i = 0; i < this->PointsNumber(); ++i)
-                next_node_id = std::max(next_node_id, this->GetPoint(i).Id() + IndexType(1));
-        }
-
-        std::vector<std::array<double, 3>> fine_coords_snapshot;
-        fine_coords_snapshot.reserve(num_cps_u_fine * num_cps_v_fine);
-
-        for (SizeType j_v = 0; j_v < num_cps_v_fine; ++j_v) {
-            for (SizeType j_u = 0; j_u < num_cps_u_fine; ++j_u) {
-                double x = 0.0, y = 0.0, z = 0.0;
-                for (SizeType i_v = 0; i_v < num_cps_v_coarse; ++i_v) {
-                    const double coeff_v = M_k_v(j_v, i_v);
-                    if (std::abs(coeff_v) < 1e-15) continue;
-                    for (SizeType i_u = 0; i_u < num_cps_u_coarse; ++i_u) {
-                        const double coeff = coeff_v * M_k_u(j_u, i_u);
-                        if (std::abs(coeff) < 1e-15) continue;
-                        const auto& pt = this->GetPoint(
-                            coarse_cp_offset + i_v * num_cps_u_coarse + i_u);
-                        x += coeff * pt.X();
-                        y += coeff * pt.Y();
-                        z += coeff * pt.Z();
-                    }
-                }
-                this->Points().push_back(CreateNode(next_node_id++, x, y, z));
-                fine_coords_snapshot.push_back({x, y, z});
-            }
-        }
-
-        mLevels.push_back(THBLevel{p_u + 1, p_v + 1, bisected_knots_u, bisected_knots_v, {}});
-        mLevels.back().CoordsSnapshot = std::move(fine_coords_snapshot);
-        mActiveFunctions.push_back(
-            std::vector<bool>(num_cps_u_fine * num_cps_v_fine, true));
+        AppendRefinedLevel(M_k_u, M_k_v, p_u + 1, p_v + 1, bisected_knots_u, bisected_knots_v, CreateNode, NextNodeId);
     }
 
     ///@}
