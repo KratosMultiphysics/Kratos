@@ -119,18 +119,11 @@ def AssembleTestSuites():
         # 3p Shell KL
         TShell3pElementTests,
         ScordelisRoofShell3pTest,
-        TTestScordelisRoofTHBHRefinement,
-        TTestScordelisRoofTHBPRefinement,
-        TTestScordelisRoofTHBKRefinement,
-        TTestScordelisRoofTHBHRefinementTrimmed,
+        # THB local refinement (h, p, trimmed, weak supports and coupling, curves)
         TTestScordelisRoofTHBPRefinementTrimmed,
-        TTestScordelisRoofTHBKRefinementTrimmed,
-        TTestPlateWithHoleTHBHRefinement,
         TTestPlateWithHoleTHBPRefinement,
-        TTestPlateWithHoleTHBKRefinement,
         TTestSimplySupportedPlateTHBHRefinement,
         TTestSimplySupportedPlateTHBPRefinement,
-        TTestSimplySupportedPlateTHBKRefinement,
         TTestTHBCurveBeam,
         LinearBeamShell3pTest,
         LinearBeamShell3pAdditiveSchwarzTest,
@@ -194,7 +187,16 @@ def AssembleTestSuites():
     validationSuite.addTests(nightSuite)
     validationSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([
         TShell5pHierarchicLinearScordelisTest,
-        TShell5pHierarchicNonLinearThickBeamTest
+        TShell5pHierarchicNonLinearThickBeamTest,
+        # THB local refinement: remaining methods, k-refinement and the graded meshes around the hole
+        TTestScordelisRoofTHBHRefinement,
+        TTestScordelisRoofTHBPRefinement,
+        TTestScordelisRoofTHBKRefinement,
+        TTestScordelisRoofTHBHRefinementTrimmed,
+        TTestScordelisRoofTHBKRefinementTrimmed,
+        TTestPlateWithHoleTHBHRefinement,
+        TTestPlateWithHoleTHBKRefinement,
+        TTestSimplySupportedPlateTHBKRefinement,
     ]))
 
     allSuite = suites['all']
