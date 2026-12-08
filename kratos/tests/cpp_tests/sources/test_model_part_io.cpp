@@ -447,5 +447,30 @@ KRATOS_TEST_CASE_IN_SUITE(ModelPartIOWriteConstraintsDifferentVariables, KratosC
     }
 }
 
+KRATOS_TEST_CASE_IN_SUITE(ModelPartIOEmptyConstraintDeclarationThrows, KratosCoreFastSuite) {
+    // The line after "Begin Constraints <Name>" carries the slave (first word) and
+    // master variables. With an empty line, words.size()-1 underflows to ~SizeType(0)
+    // (and words[0] reads out of bounds), used to read an absurd number of master
+    // DOFs. Note that a single word is legal (1x0 constraints): only the empty case
+    // must be rejected.
+    Kratos::shared_ptr<std::iostream> p_input(new std::stringstream(
+        R"input(
+                Begin ModelPartData
+                End ModelPartData
+
+                Begin Constraints LinearMasterSlaveConstraint
+
+                End Constraints
+        )input"));
+
+    Model current_model;
+    ModelPart& r_model_part = current_model.CreateModelPart("Main");
+
+    ModelPartIO model_part_io(p_input);
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        model_part_io.ReadModelPart(r_model_part),
+        "Empty constraint declaration line");
+}
+
 }  // namespace Testing.
 }  // namespace Kratos.
