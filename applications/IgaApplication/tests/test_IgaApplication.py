@@ -27,6 +27,19 @@ from iga_test_factory import MembraneSinglePatchFourPointSailImplicitDynamic as 
 from shell_3p_element_tests import Shell3pElementTests as TShell3pElementTests
 # 3p Shell KL
 from iga_test_factory import ScordelisRoofShell3pTest as ScordelisRoofShell3pTest
+from test_scordelis_roof_thb import TestScordelisRoofTHBHRefinement as TTestScordelisRoofTHBHRefinement
+from test_scordelis_roof_thb import TestScordelisRoofTHBPRefinement as TTestScordelisRoofTHBPRefinement
+from test_scordelis_roof_thb import TestScordelisRoofTHBKRefinement as TTestScordelisRoofTHBKRefinement
+from test_scordelis_roof_thb import TestScordelisRoofTHBHRefinementTrimmed as TTestScordelisRoofTHBHRefinementTrimmed
+from test_scordelis_roof_thb import TestScordelisRoofTHBPRefinementTrimmed as TTestScordelisRoofTHBPRefinementTrimmed
+from test_scordelis_roof_thb import TestScordelisRoofTHBKRefinementTrimmed as TTestScordelisRoofTHBKRefinementTrimmed
+from test_plate_with_hole_thb import TestPlateWithHoleTHBHRefinement as TTestPlateWithHoleTHBHRefinement
+from test_plate_with_hole_thb import TestPlateWithHoleTHBPRefinement as TTestPlateWithHoleTHBPRefinement
+from test_plate_with_hole_thb import TestPlateWithHoleTHBKRefinement as TTestPlateWithHoleTHBKRefinement
+from test_simply_supported_plate_thb import TestSimplySupportedPlateTHBHRefinement as TTestSimplySupportedPlateTHBHRefinement
+from test_simply_supported_plate_thb import TestSimplySupportedPlateTHBPRefinement as TTestSimplySupportedPlateTHBPRefinement
+from test_simply_supported_plate_thb import TestSimplySupportedPlateTHBKRefinement as TTestSimplySupportedPlateTHBKRefinement
+from test_thb_curve_beam import TestTHBCurveBeam as TTestTHBCurveBeam
 from iga_test_factory import LinearBeamShell3pTest as LinearBeamShell3pTest
 # 3p Shell Kl, solved with additive schwarz preconditioner
 from iga_test_factory import LinearBeamShell3pAdditiveSchwarzTest as LinearBeamShell3pAdditiveSchwarzTest
@@ -106,6 +119,19 @@ def AssembleTestSuites():
         # 3p Shell KL
         TShell3pElementTests,
         ScordelisRoofShell3pTest,
+        TTestScordelisRoofTHBHRefinement,
+        TTestScordelisRoofTHBPRefinement,
+        TTestScordelisRoofTHBKRefinement,
+        TTestScordelisRoofTHBHRefinementTrimmed,
+        TTestScordelisRoofTHBPRefinementTrimmed,
+        TTestScordelisRoofTHBKRefinementTrimmed,
+        TTestPlateWithHoleTHBHRefinement,
+        TTestPlateWithHoleTHBPRefinement,
+        TTestPlateWithHoleTHBKRefinement,
+        TTestSimplySupportedPlateTHBHRefinement,
+        TTestSimplySupportedPlateTHBPRefinement,
+        TTestSimplySupportedPlateTHBKRefinement,
+        TTestTHBCurveBeam,
         LinearBeamShell3pTest,
         LinearBeamShell3pAdditiveSchwarzTest,
         # 5p Shell Director
