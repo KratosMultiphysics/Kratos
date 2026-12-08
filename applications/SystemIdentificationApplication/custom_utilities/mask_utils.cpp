@@ -26,7 +26,7 @@
 // Application includes
 #include "custom_utilities/filtering/filter_utils.h"
 #include "custom_utilities/optimization_utils.h"
-#include "custom_utilities/smooth_clamper.h"
+#include "custom_utilities/control/smooth_clamper.h"
 
 // Include base h
 #include "mask_utils.h"

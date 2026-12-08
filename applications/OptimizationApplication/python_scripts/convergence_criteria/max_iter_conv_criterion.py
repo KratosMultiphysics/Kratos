@@ -28,8 +28,8 @@ class MaxIterConvCriterion(ConvergenceCriterion):
         data_view = ComponentDataView("algorithm", self.__optimization_problem)
         data_view.GetUnBufferedData()["max_iterations"] = self.__max_iter
 
-        if self.__max_iter <= 0:
-            raise RuntimeError(f"The number of max iterations cannot be zero or negative.")
+        if self.__max_iter < 0:
+            raise RuntimeError(f"The number of max iterations cannot negative.")
 
     def Initialize(self):
         pass

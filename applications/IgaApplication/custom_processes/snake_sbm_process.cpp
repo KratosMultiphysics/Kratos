@@ -1,13 +1,12 @@
-//    |  /           |
-//    ' /   __| _` | __|  _ \   __|
-//    . \  |   (   | |   (   |\__ `
-//   _|\_\_|  \__,_|\__|\___/ ____/
-//                   Multi-Physics
+//  KRATOS  _____________
+//         /  _/ ____/   |
+//         / // / __/ /| |
+//       _/ // /_/ / ___ |
+//      /___/\____/_/  |_| Application
 //
 //  License:         BSD License
-//                   Kratos default license: kratos/license.txt
+//                   Kratos default license: kratos/IGAStructuralMechanicsApplication/license.txt
 //
-
 // System includes
 
 // External includes
@@ -15,9 +14,12 @@
 // Project includes
 #include "snake_sbm_process.h"
 #include "iga_application_variables.h"
+#include "custom_utilities/snake_sbm_utilities.h"
 
 namespace Kratos
 {
+//-------------------------------
+
 SnakeSbmProcess::SnakeSbmProcess(
     Model& rModel, Parameters ThisParameters) : 
     Process(),
@@ -55,6 +57,8 @@ SnakeSbmProcess::SnakeSbmProcess(
 }
 
     
+//-------------------------------
+
 void SnakeSbmProcess::CreateTheSnakeCoordinates(bool RemoveIslands)
 {   
     // Vector know_w = mpIgaModelPart->GetValue(KNOT_VECTOR_W);
@@ -67,6 +71,8 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates(bool RemoveIslands)
     }
 }   
 
+
+//-------------------------------
 
 void SnakeSbmProcess::CreateTheSnakeCoordinates2D(bool RemoveIslands)
 {   
@@ -95,6 +101,8 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates2D(bool RemoveIslands)
 }    
 
 
+
+//-------------------------------
 
 void SnakeSbmProcess::GenerateOuterInitialFromSurrogateInner()
 {
@@ -296,7 +304,9 @@ void SnakeSbmProcess::GenerateOuterInitialFromSurrogateInner()
     }
 }
 
+//-------------------------------
 template <bool TIsInnerLoop>
+
 void SnakeSbmProcess::CreateTheSnakeCoordinates(
     const ModelPart& rSkinModelPartInitial,
     const std::size_t NumberOfLoops,
@@ -348,8 +358,8 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates(
     starting_pos_uv[1] = knot_vector_v[0];
 
     std::vector<Vector> parameter_external_coordinates(2);
-    parameter_external_coordinates[0].resize(2);
-    parameter_external_coordinates[1].resize(2);
+    parameter_external_coordinates[0].resize(2, false);
+    parameter_external_coordinates[1].resize(2, false);
 
     parameter_external_coordinates[0][0] = knot_vector_u[0];
     parameter_external_coordinates[1][0] = knot_vector_v[0];
@@ -392,6 +402,7 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates(
         KRATOS_INFO_IF("::[SnakeSbmProcess]::", !is_inner) << "Outer :: Starting SnakeStep" << std::endl;
     }
             
+    r_skin_sub_model_part.SetValue(NEIGHBOUR_GEOMETRIES, std::vector<Geometry<Node>::Pointer>());
     if (rSkinModelPartInitial.NumberOfConditions() > 0) {
 
         auto p_skin_sub_model_part_loop = &(r_skin_sub_model_part.GetSubModelPart("0"));
@@ -457,6 +468,13 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates(
     else if (rSkinModelPartInitial.Geometries().size()>0) // if the skin model part is defined by nurbs geometries
     {
         is_skin_nurbs = true;
+        // Store pointers to the input NURBS curves in the skin submodel part.
+        std::vector<Geometry<Node>::Pointer> nurbs_curves;
+        nurbs_curves.reserve(rSkinModelPartInitial.NumberOfGeometries());
+        for (const auto& r_geometry : rSkinModelPartInitial.Geometries()) {
+            nurbs_curves.push_back(rSkinModelPartInitial.pGetGeometry(r_geometry.Id()));
+        }
+        r_skin_sub_model_part.SetValue(NEIGHBOUR_GEOMETRIES, nurbs_curves);
         // number of sampling points per curve side
         const int number_initial_points_if_importing_nurbs = NumberInitialPointsIfImportingNurbs; 
         int first_node_id = r_skin_sub_model_part.GetRootModelPart().NumberOfNodes()+1;
@@ -776,6 +794,8 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates(
 }
 
 
+//-------------------------------
+
 void SnakeSbmProcess::SnakeStep(
     const int IdMatrix, 
     const std::vector<std::vector<int>>& rKnotSpansUV, 
@@ -873,6 +893,8 @@ void SnakeSbmProcess::SnakeStep(
     }
 }
 
+
+//-------------------------------
 
 void SnakeSbmProcess::SnakeStepNurbs(
             const int IdMatrix, 
@@ -1052,6 +1074,8 @@ void SnakeSbmProcess::SnakeStepNurbs(
 }
 
 
+//-------------------------------
+
 bool SnakeSbmProcess::IsPointInsideSkinBoundary(
     const Point& rPoint1, 
     DynamicBins& rPointsBin, 
@@ -1120,7 +1144,7 @@ bool SnakeSbmProcess::IsPointInsideSkinBoundary(
         }
         const Node prev_extended_node(0, prev_extended_coordinates[0], prev_extended_coordinates[1], prev_extended_coordinates[2]);
         
-        if (SegmentsIntersect(temp_point, main_extended_node, prev_extended_node, r_prev_second_node)) {
+        if (SnakeSbmUtilities::SegmentsIntersect(temp_point, main_extended_node, prev_extended_node, r_prev_second_node)) {
             return cross_product_previous_z > 0.0;
         }
     }
@@ -1135,6 +1159,8 @@ bool SnakeSbmProcess::IsPointInsideSkinBoundary(
     *   2) We check the 8 neighbor knot spans and set them to 1|0  if inside|outside
     *   3) We check all the cut knot spans and set them    to 1|-1 if inside|outside 
     */
+//-------------------------------
+
 void SnakeSbmProcess::MarkKnotSpansAvailable(
     const int IdMatrix,
     DynamicBins& rPointsBin, 
@@ -1236,6 +1262,8 @@ void SnakeSbmProcess::MarkKnotSpansAvailable(
     }
 }
 
+//-------------------------------
+
 void SnakeSbmProcess::RetrieveOrCreateNodeInModelPart(
     ModelPart& rModelPart,
     const IndexType NodeId,
@@ -1272,6 +1300,8 @@ void SnakeSbmProcess::RetrieveOrCreateNodeInModelPart(
         " 0"  -> exterior knot spans OR very interior knot spans (more 
                     than one ks away from surrogate boundary)
     */
+//-------------------------------
+
    void SnakeSbmProcess::CreateSurrogateBuondaryFromSnakeInner(
     const int IdMatrix, 
     const ModelPart& rSkinModelPartInner, 
@@ -1448,9 +1478,13 @@ void SnakeSbmProcess::RetrieveOrCreateNodeInModelPart(
     ensure_dummy_node(id_surrogate_last_condition, 1.0, 0.0, 0.0);
     std::vector<ModelPart::IndexType> elem_nodes{id_surrogate_first_condition, id_surrogate_last_condition};
     rSurrogateModelPartInner.CreateNewElement("Element2D2N", elem_id, elem_nodes, p_cond_prop);
+
+    SetSurrogateNormals2D(rSurrogateModelPartInner);
 }
 
 
+
+//-------------------------------
 
 void SnakeSbmProcess::CreateSurrogateBuondaryFromSnakeOuter(
     const int IdMatrix, 
@@ -1687,7 +1721,58 @@ void SnakeSbmProcess::CreateSurrogateBuondaryFromSnakeOuter(
             }
         }
     }
+
+    SetSurrogateNormals2D(rSurrogateModelPartOuter);
 }
+
+//-------------------------------
+
+void SnakeSbmProcess::SetSurrogateNormals2D(
+    ModelPart& rSurrogateModelPart)
+{
+    for (auto& r_node : rSurrogateModelPart.Nodes()) {
+        r_node.SetValue(NORMAL, ZeroVector(3));
+    }
+
+    std::unordered_set<IndexType> initialized_node_ids;
+    initialized_node_ids.reserve(rSurrogateModelPart.NumberOfNodes());
+
+    for (auto& r_condition : rSurrogateModelPart.Conditions()) {
+        auto& r_geometry = r_condition.GetGeometry();
+        if (r_geometry.PointsNumber() != 2) {
+            continue;
+        }
+
+        array_1d<double, 3> normal = ZeroVector(3);
+        normal[0] = r_geometry[1].Y() - r_geometry[0].Y();
+        normal[1] = r_geometry[0].X() - r_geometry[1].X();
+
+        const double normal_norm = norm_2(normal);
+        if (normal_norm <= std::numeric_limits<double>::epsilon()) {
+            continue;
+        }
+
+        normal /= normal_norm;
+
+        if (r_condition.Is(BOUNDARY)) {
+            normal *= -1.0;
+        }
+
+        for (IndexType i_node = 0; i_node < 2; ++i_node) {
+            auto& r_node = r_geometry[i_node];
+            if (initialized_node_ids.insert(r_node.Id()).second) {
+                r_node.SetValue(NORMAL, normal);
+            } else {
+                array_1d<double, 3> averaged_normal = r_node.GetValue(NORMAL);
+                averaged_normal += normal;
+                averaged_normal /= 2.0;
+                r_node.SetValue(NORMAL, averaged_normal);
+            }
+        }
+    }
+}
+
+//-------------------------------
 
 bool SnakeSbmProcess::IsInside(
     const std::vector<std::vector<int>>& rKnotSpanUV,
@@ -1699,7 +1784,9 @@ bool SnakeSbmProcess::IsInside(
             rKnotSpanUV[1][1] < 0 || rKnotSpanUV[1][1] >= rNumberKnotSpansUV[1]); 
 }
 
+//-------------------------------
 template <bool TIsInnerLoop>
+
 void SnakeSbmProcess::KeepLargestZeroIsland(std::vector<std::vector<int>>& rGrid) 
 {
     const int row_count = static_cast<int>(rGrid.size());
@@ -1819,6 +1906,8 @@ void SnakeSbmProcess::KeepLargestZeroIsland(std::vector<std::vector<int>>& rGrid
     }
 }
 
+//-------------------------------
+
 void SnakeSbmProcess::CreateTheSnakeCoordinates3D()
 {   
     // Initilize the property of skin_model_part_in and out
@@ -1838,7 +1927,9 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates3D()
 }
 
 
+//-------------------------------
 template <bool TIsInnerLoop>
+
 void SnakeSbmProcess::CreateTheSnakeCoordinates3D(
     const ModelPart& rSkinModelPartInitial,
     const std::size_t NumberOfLoops,
@@ -1898,9 +1989,9 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates3D(
 
     // Set PARAMETER_SPACE_CORNERS
     std::vector<Vector> parameter_external_coordinates(3);
-    parameter_external_coordinates[0].resize(2); // U
-    parameter_external_coordinates[1].resize(2); // V
-    parameter_external_coordinates[2].resize(2); // W
+    parameter_external_coordinates[0].resize(2, false); // U
+    parameter_external_coordinates[1].resize(2, false); // V
+    parameter_external_coordinates[2].resize(2, false); // W
 
     parameter_external_coordinates[0][0] = knot_vector_u[0];
     parameter_external_coordinates[1][0] = knot_vector_v[0];
@@ -2088,6 +2179,8 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates3D(
 }
 
 
+//-------------------------------
+
 bool SnakeSbmProcess::IsInside3D(
     const std::vector<std::vector<int>>& rKnotSpanUVW,
     const std::vector<int>& NumberKnotSpansUVW)
@@ -2103,6 +2196,8 @@ bool SnakeSbmProcess::IsInside3D(
 
     return false;  // All nodes are inside
 }
+
+//-------------------------------
 
 void SnakeSbmProcess::RemoveIslands3D(
     std::vector<std::vector<std::vector<std::vector<int>>>>& rKnotSpansAvailable)
@@ -2153,6 +2248,8 @@ void SnakeSbmProcess::RemoveIslands3D(
     rKnotSpansAvailable = std::move(cleaned_knot_spans);
 }
 
+
+//-------------------------------
 
 void SnakeSbmProcess::SnakeStep3D(
     const int IdMatrix, 
@@ -2366,6 +2463,8 @@ void SnakeSbmProcess::SnakeStep3D(
 *   2) We check the 26 neighbor knot spans and set them to 1|0  if inside|outside
 *   3) We check all the cut knot spans and set them     to 1|-1 if inside|outside 
 */
+//-------------------------------
+
 void SnakeSbmProcess::MarkKnotSpansAvailable3D(
     const int IdMatrix,
     DynamicBins& rPointsBin, 
@@ -2458,6 +2557,8 @@ void SnakeSbmProcess::MarkKnotSpansAvailable3D(
 }
 
 
+//-------------------------------
+
 bool SnakeSbmProcess::IsPointInsideSkinBoundary3D(
     const Point& rPoint1, 
     DynamicBins& rPointsBin, 
@@ -2503,6 +2604,8 @@ bool SnakeSbmProcess::IsPointInsideSkinBoundary3D(
     " 0"  -> exterior knot spans OR very interior knot spans (more 
                 than one ks away from surrogate boundary)
 */
+//-------------------------------
+
 void SnakeSbmProcess::CreateSurrogateBuondaryFromSnakeInner3D(
     const int IdMatrix, 
     const ModelPart& rSkinModelPartInner, 
@@ -2718,6 +2821,8 @@ void SnakeSbmProcess::CreateSurrogateBuondaryFromSnakeInner3D(
     " 0"  -> exterior knot spans OR very interior knot spans (more 
                 than one ks away from surrogate boundary)
 */
+//-------------------------------
+
 void SnakeSbmProcess::CreateSurrogateBuondaryFromSnakeOuter3D(
     const int IdMatrix, 
     const ModelPart& rSkinModelPartOuter, 

@@ -13,7 +13,7 @@ def Factory(model: Kratos.Model, parameters: Kratos.Parameters, optimization_pro
 
 class TensorAdaptorVtuOutput(TensorAdaptorOutput):
     def __init__(self,  model_part: Kratos.ModelPart, parameters: Kratos.Parameters, optimization_problem: OptimizationProblem):
-        self.model_part = model_part.GetRootModelPart()
+        self.model_part = model_part
         self.optimization_problem = optimization_problem
 
         if parameters["save_output_files_in_folder"].GetBool():

@@ -17,7 +17,7 @@
 #include "utilities/reduction_utilities.h"
 
 // Application includes
-#include "custom_utilities/smooth_clamper.h"
+#include "custom_utilities/control/smooth_clamper.h"
 #include "system_identification_application_variables.h"
 
 // Include base h

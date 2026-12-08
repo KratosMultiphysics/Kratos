@@ -15,7 +15,7 @@
 #include "custom_workflows/solving_strategy_wrapper.hpp"
 #include "geo_mechanics_application_variables.h"
 #include "linear_solvers/linear_solver.h"
-#include "spaces/ublas_space.h"
+#include "spaces/default_spaces.h"
 #include "tests/cpp_tests/geo_mechanics_fast_suite.h"
 
 namespace
@@ -46,7 +46,7 @@ const std::string testParameters = R"(
         "block_builder":                      true,
         "solution_type":                      "Quasi-Static",
         "scheme_type":                        "Backward_Euler",
-        "reset_displacements":                false,
+        "reset_totals":                       false,
         "newmark_beta":                       0.25,
         "newmark_gamma":                      0.5,
         "newmark_theta":                      0.5,
@@ -91,8 +91,8 @@ using namespace Kratos;
 namespace Kratos::Testing
 {
 
-using SparseSpaceType  = UblasSpace<double, CompressedMatrix, Vector>;
-using DenseSpaceType   = UblasSpace<double, Matrix, Vector>;
+using SparseSpaceType  = TDefaultSparseSpace<double>;
+using DenseSpaceType   = TDefaultDenseSpace<double>;
 using LinearSolverType = LinearSolver<SparseSpaceType, DenseSpaceType>;
 using SolvingStrategyFactoryType = SolvingStrategyFactory<SparseSpaceType, DenseSpaceType, LinearSolverType>;
 using SolvingStrategyWrapperType = SolvingStrategyWrapper<SparseSpaceType, DenseSpaceType>;
@@ -116,11 +116,11 @@ ModelPart& CreateDummyModelPart(Model& rModel)
     return r_model_part;
 }
 
-SolvingStrategyWrapperType CreateWrapperWithEmptyProcessInfo(ModelPart& rModelPart)
+SolvingStrategyWrapperType CreateWrapperWithEmptyProcessInfo(ModelPart& rModelPart, bool MoveMesh = true)
 {
-    const auto reset_displacements = true;
+    const auto reset_totals = true;
     return SolvingStrategyWrapperType{
-        SolvingStrategyFactoryType::Create(Parameters{testParameters}, rModelPart), reset_displacements};
+        SolvingStrategyFactoryType::Create(Parameters{testParameters}, rModelPart), reset_totals, MoveMesh};
 }
 
 KRATOS_TEST_CASE_IN_SUITE(GetNumberOfIterationsFromStrategyWrapper_ReturnsCorrectNumber, KratosGeoMechanicsFastSuite)
@@ -299,5 +299,32 @@ KRATOS_TEST_CASE_IN_SUITE(RestoreNodalDisplacementsAndRotationsOnRequest, Kratos
     KRATOS_EXPECT_VECTOR_EQ(p_node->GetSolutionStepValue(DISPLACEMENT, 0), old_displacement)
     KRATOS_EXPECT_VECTOR_EQ(p_node->GetSolutionStepValue(ROTATION, 0), old_rotation)
 }
+
+class RestoreNodePositionsFixture : public ::testing::TestWithParam<std::tuple<bool, std::vector<double>>>
+{
+};
+
+TEST_P(RestoreNodePositionsFixture, RestoringDisplacementsUpdatesNodePositionsOnlyWhenMoveMeshIsTrue)
+{
+    const auto& [move_mesh, expected_position] = GetParam();
+
+    Model model;
+    auto& r_model_part     = CreateDummyModelPart(model);
+    auto  strategy_wrapper = CreateWrapperWithEmptyProcessInfo(r_model_part, move_mesh);
+    r_model_part.AddNodalSolutionStepVariable(DISPLACEMENT);
+
+    auto p_node                                   = r_model_part.CreateNewNode(1, 0.0, 0.0, 0.0);
+    p_node->GetSolutionStepValue(DISPLACEMENT, 1) = array_1d<double, 3>{1.0, 2.0, 3.0};
+    p_node->GetSolutionStepValue(DISPLACEMENT, 0) = array_1d<double, 3>{10.0, 20.0, 30.0};
+
+    strategy_wrapper.RestorePositionsAndDOFVectorToStartOfStep();
+
+    KRATOS_EXPECT_VECTOR_EQ(p_node->Coordinates(), expected_position);
+}
+
+INSTANTIATE_TEST_SUITE_P(KratosGeoMechanicsFastSuite,
+                         RestoreNodePositionsFixture,
+                         ::testing::Values(std::make_tuple(true, std::vector<double>{1.0, 2.0, 3.0}),
+                                           std::make_tuple(false, std::vector<double>{0.0, 0.0, 0.0})));
 
 } // namespace Kratos::Testing

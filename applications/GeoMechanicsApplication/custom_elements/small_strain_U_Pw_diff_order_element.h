@@ -14,9 +14,9 @@
 #pragma once
 
 #include "custom_elements/U_Pw_base_element.h"
+#include "includes/default_interface.h"
 #include "includes/kratos_export_api.h"
 #include "includes/smart_pointers.h"
-#include "includes/ublas_interface.h"
 
 #include <iosfwd>
 #include <memory>
@@ -25,6 +25,8 @@
 
 namespace Kratos
 {
+
+class Serializer;
 
 class KRATOS_API(GEO_MECHANICS_APPLICATION) SmallStrainUPwDiffOrderElement : public UPwBaseElement
 {
@@ -203,8 +205,7 @@ protected:
     std::vector<Matrix> CalculateBMatrices(const GeometryType::ShapeFunctionsGradientsType& rDN_DXContainer,
                                            const Matrix& rNContainer) const;
 
-    Vector GetPressures(size_t n_nodes) const;
-    void   AssignPressureToIntermediateNodes();
+    void AssignPressureToIntermediateNodes();
 
     virtual Vector CalculateGreenLagrangeStrain(const Matrix& rDeformationGradient) const;
 
@@ -224,8 +225,6 @@ protected:
                                         std::vector<Vector>& rStrainVectors,
                                         std::vector<Vector>& rStressVectors,
                                         std::vector<Matrix>& rConstitutiveMatrices);
-
-    [[nodiscard]] Vector GetPressureSolutionVector() const;
 
     [[nodiscard]] std::vector<double> CalculateDegreesOfSaturation(const std::vector<double>& rFluidPressures);
     [[nodiscard]] std::vector<double> CalculateDerivativesOfSaturation(const std::vector<double>& rFluidPressures);
@@ -247,7 +246,7 @@ private:
 
     // Serialization
 
-    friend class Serializer;
+    friend Serializer;
 
     void save(Serializer& rSerializer) const override;
 

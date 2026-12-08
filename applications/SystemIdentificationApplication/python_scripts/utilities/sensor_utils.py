@@ -1,5 +1,6 @@
 import typing
 from pathlib import Path
+import math, numpy
 
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.OptimizationApplication as KratosOA
@@ -37,6 +38,10 @@ def CreateSensors(sensor_model_part: Kratos.ModelPart, domain_model_part: Kratos
         except:
             pass
 
+    # One spatial search over the domain elements, shared by all sensors, so each sensor's Create
+    # locates its element(s) without a linear search. Built lazily since empty bins are not searchable.
+    domain_bins: 'typing.Optional[Kratos.GeometricalObjectsBins]' = None
+
     list_of_sensors: 'list[KratosSI.Sensors.Sensor]' = []
     for parameters in list_of_parameters:
         if not parameters.Has("type"):
@@ -46,7 +51,13 @@ def CreateSensors(sensor_model_part: Kratos.ModelPart, domain_model_part: Kratos
         if not sensor_type_name in dict_of_sensor_types.keys():
             raise RuntimeError(f"Unsupported sensor type = \"{sensor_type_name}\" requested. Followings are supported:\n\t" + "\n\t".join(dict_of_sensor_types.keys()))
 
-        sensor: KratosSI.Sensors.Sensor = dict_of_sensor_types[sensor_type_name].Create(domain_model_part, sensor_model_part, len(list_of_sensors) + 1, parameters)
+        if domain_bins is None:
+            if domain_model_part.NumberOfElements() == 0:
+                raise RuntimeError(f"The domain model part \"{domain_model_part.FullName()}\" has no elements to locate the sensors in.")
+            # same local coordinate tolerance as the former brute force point locator
+            domain_bins = Kratos.GeometricalObjectsBins(domain_model_part.Elements, 1e-6)
+
+        sensor: KratosSI.Sensors.Sensor = dict_of_sensor_types[sensor_type_name].Create(domain_model_part, sensor_model_part, len(list_of_sensors) + 1, parameters, domain_bins)
         list_of_sensors.append(sensor)
 
     return list_of_sensors
@@ -76,7 +87,7 @@ def PrintSensorListToCSV(output_file_name: Path, list_of_sensors: 'list[KratosSI
         first_sensor = list_of_sensors[0]
 
         # write the csv id
-        file_output.write("sensor_id")
+        file_output.write("index")
 
         # store converters to CSV in dicts
         params_value_dict: 'dict[str, typing.Callable[[Kratos.Parameters], str]]' = {}
@@ -159,3 +170,37 @@ def AddMaskStatusController(sensor_group_data: ComponentDataView, sensor_mask_na
         sensor_group_data.GetUnBufferedData()[f"mask_status_controllers/{sensor_mask_name}"] = []
 
     sensor_group_data.GetUnBufferedData()[f"mask_status_controllers/{sensor_mask_name}"].append(mask_status_controller)
+
+def SetSensorNormalizationFactor(list_of_sensors: 'list[KratosSI.Sensors.Sensor]', sensor_normalization_settings: Kratos.Parameters) -> None:
+    sensor_normalization_type = sensor_normalization_settings["type"].GetString()
+
+    measured_values = numpy.array([sensor.GetNode().GetValue(KratosSI.SENSOR_MEASURED_VALUE) for sensor in list_of_sensors], dtype=numpy.float64)
+
+    def local_maximum_measured_value(x: numpy.ndarray, parameters: Kratos.Parameters) -> numpy.ndarray:
+        if not parameters.Has("epsilon"):
+            raise RuntimeError(f"""The sensor normalization settings for type \"local_maximum_measured_value\"
+                                must have an \"epsilon\" value.""")
+        if parameters["epsilon"].GetDouble() < 0.0:
+            raise RuntimeError(f"""The sensor normalization settings for type \"local_maximum_measured_value\"
+                                must have a non-negative \"epsilon\" value.""")
+        epsilon = parameters["epsilon"].GetDouble()
+        max_measured_value = numpy.max(numpy.abs(x))
+        return numpy.maximum(numpy.abs(x), epsilon * max_measured_value)
+
+    normalization_dict = {
+        ""                            : lambda x, _: numpy.ones(x.shape, dtype=numpy.float64),
+        "none"                        : lambda x, _: numpy.ones(x.shape, dtype=numpy.float64),
+        "maximum_measured_value"      : lambda x, _: numpy.max(numpy.abs(x)) * numpy.ones(x.shape, dtype=numpy.float64),
+        "average_measured_value"      : lambda x, _: numpy.average(numpy.abs(x)) * numpy.ones(x.shape, dtype=numpy.float64),
+        "local_measured_value"        : lambda x, _: numpy.abs(x),
+        "local_maximum_measured_value": local_maximum_measured_value
+    }
+
+    if sensor_normalization_type not in normalization_dict:
+        raise RuntimeError(f"Unsupported sensor normalization type \"{sensor_normalization_type}\". Supported types are:\n\t" + "\n\t".join(normalization_dict.keys()))
+
+    normalization_factors = normalization_dict[sensor_normalization_type](measured_values, sensor_normalization_settings)
+    for i, sensor in enumerate(list_of_sensors):
+        if math.isclose(normalization_factors[i], 0.0, abs_tol=1e-16):
+            raise RuntimeError(f"The normalization factor for sensor \"{sensor.GetName()}\" is approximately zero ({normalization_factors[i]}). Cannot normalize.")
+        sensor.GetNode().SetValue(KratosSI.SENSOR_NORMALIZATION_FACTOR, normalization_factors[i])

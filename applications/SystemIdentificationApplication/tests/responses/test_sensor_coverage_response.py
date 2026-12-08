@@ -1,5 +1,6 @@
 import numpy as np
 import KratosMultiphysics as Kratos
+import KratosMultiphysics.OptimizationApplication as KratosOA
 import KratosMultiphysics.SystemIdentificationApplication as KratosSI
 import KratosMultiphysics.KratosUnittest as UnitTest
 from KratosMultiphysics.SystemIdentificationApplication.utilities.sensor_utils import CreateSensors
@@ -144,7 +145,7 @@ class TestSensorCoverageResponse(UnitTest.TestCase):
             mask = sensor.GetTensorAdaptor("mask_exp")
             total_mask.data[:] += mask.data[:] * sensor_status
 
-        total_mask = KratosSI.SmoothClamper(0, 1).ProjectForward(total_mask)
+        total_mask = KratosOA.ControlUtils.SmoothClamper(0, 1).ProjectForward(total_mask)
         for mask_status_controller in GetMaskStatusControllers(self.sensor_group_data, "mask_exp"):
             mask_status_controller.Update()
         response_value = self.response.CalculateValue()

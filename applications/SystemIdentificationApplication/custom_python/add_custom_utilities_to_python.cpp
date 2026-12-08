@@ -22,7 +22,6 @@
 // Application includes
 #include "custom_utilities/control_utils.h"
 #include "custom_utilities/mask_utils.h"
-#include "custom_utilities/smooth_clamper.h"
 #include "custom_utilities/sensor_utils.h"
 #include "custom_utilities/distance_matrix.h"
 #include "custom_utilities/sensor_mask_status.h"
@@ -45,13 +44,6 @@ void AddCustomUtilitiesToPython(pybind11::module& m)
     control_utils.def("GetIntegrationPoints", [](const ModelPart::ElementsContainerType& rContainer){ std::vector<Point> result; ControlUtils::GetIntegrationPoints(result, rContainer); return result; }, py::arg("container"));
     control_utils.def("GetIntegrationPointAreas", [](const ModelPart::ConditionsContainerType& rContainer){ std::vector<double> result; ControlUtils::GetIntegrationPointAreas(result, rContainer); return result; }, py::arg("container"));
     control_utils.def("GetIntegrationPointAreas", [](const ModelPart::ElementsContainerType& rContainer){ std::vector<double> result; ControlUtils::GetIntegrationPointAreas(result, rContainer); return result; }, py::arg("container"));
-
-    py::class_<SmoothClamper, typename SmoothClamper::Pointer>(m, "SmoothClamper")
-        .def(py::init<const double, const double>(), py::arg("min"), py::arg("max"))
-        .def("ProjectForward", py::overload_cast<const TensorAdaptor<double>&>(&SmoothClamper::ProjectForward, py::const_), py::arg("x_tensor_adaptor"))
-        .def("CalculateForwardProjectionGradient", py::overload_cast<const TensorAdaptor<double>&>(&SmoothClamper::CalculateForwardProjectionGradient, py::const_), py::arg("x_tensor_adaptor"))
-        .def("ProjectBackward", py::overload_cast<const TensorAdaptor<double>&>(&SmoothClamper::ProjectBackward, py::const_), py::arg("y_tensor_adaptor"))
-        ;
 
     auto mask_utils = m.def_submodule("MaskUtils");
     mask_utils.def("GetMaskSize", &MaskUtils::GetMaskSize, py::arg("mask_tensor_adaptor"), py::arg("required_minimum_redundancy") = 1);

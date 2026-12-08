@@ -22,7 +22,7 @@
 #include "utilities/reduction_utilities.h"
 
 // Application includes
-#include "custom_utilities/smooth_clamper.h"
+#include "custom_utilities/control/smooth_clamper.h"
 
 // Include base h
 #include "sensor_coverage_response_utils.h"

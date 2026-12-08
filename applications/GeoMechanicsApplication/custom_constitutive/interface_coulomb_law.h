@@ -23,6 +23,7 @@ namespace Kratos
 
 class ConstitutiveLawDimension;
 class CoulombImpl;
+class Serializer;
 
 class KRATOS_API(GEO_MECHANICS_APPLICATION) InterfaceCoulombLaw : public ConstitutiveLaw
 {
@@ -78,8 +79,14 @@ private:
     [[nodiscard]] Geo::SigmaTau CalculateTrialTractionVector(const Vector& rRelativeDisplacementVector,
                                                              double NormalStiffness,
                                                              double ShearStiffness) const;
+    std::size_t CalculateAdaptiveNumberOfSubSteps(const Geo::SigmaTau& rTrialTraction,
+                                                  const Matrix&        rElasticMatrix) const;
 
-    friend class Serializer;
+    double      mMaxRelativeOvershoot       = 1.0;
+    int         mMaxNumberOfSubSteps        = 1;
+    std::size_t mCalculatedNumberOfSubSteps = 0;
+
+    friend Serializer;
     void save(Serializer& rSerializer) const override;
     void load(Serializer& rSerializer) override;
 }; // Class InterfaceMohrCoulomb

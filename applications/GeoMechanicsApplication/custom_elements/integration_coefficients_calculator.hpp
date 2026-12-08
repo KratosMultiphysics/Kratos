@@ -14,12 +14,13 @@
 
 #include "geo_aliases.h"
 #include "geometries/geometry.h"
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 
 namespace Kratos
 {
 
 class Element;
+class Serializer;
 
 class IntegrationCoefficientModifier
 {
@@ -64,7 +65,7 @@ public:
 private:
     std::unique_ptr<IntegrationCoefficientModifier> mCoefficientModifier;
 
-    friend class Serializer;
+    friend Serializer;
     void save(const Serializer& rSerializer) const;
     void load(const Serializer& rSerializer);
 };
