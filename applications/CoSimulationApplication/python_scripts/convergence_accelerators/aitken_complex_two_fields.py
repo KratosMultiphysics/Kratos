@@ -117,7 +117,7 @@ class AitkenComplexTwoFieldsConvergenceAccelerator(CoSimulationConvergenceAccele
         else:
             r_diff = self.R[0] - self.R[1]
 
-            numerator = np.vdot(self.R[1], r_diff)
+            numerator = np.vdot(r_diff, self.R[1])
             denominator = np.vdot(r_diff, r_diff)
 
             if abs(denominator) < 1e-30:
