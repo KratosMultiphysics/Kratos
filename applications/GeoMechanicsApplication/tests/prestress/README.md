@@ -4,7 +4,7 @@ Test cases for prestressed structural elements, run by `../test_prestress.py`.
 
 There are variants for trusses and beams respectively. Each variant consists of two structural elements in series, fixed at both ends. The first element is prestressed in the first stage.
 
-_**Note: the prestress is applied using the 'set initial state process' and not by using the TRUSS_PRESTRESS_PK2/BEAM_PRESTRESS_PK2 material parameters. Using these material parameters leads to issues in multistage geomechanical calculations, so it is advised to always use the initial state to prestress elements in a geomechanical computation.**_
+> _**Note: the prestress is applied using the 'set initial state process' and not by using the TRUSS_PRESTRESS_PK2/BEAM_PRESTRESS_PK2 material parameters. Using these material parameters leads to issues in multistage geomechanical calculations, so it is advised to always use the initial state to prestress elements in a geomechanical computation.**_
 
 1. **Prestress stage**: the first element is prestressed.
 2. **No change stage**: nothing changes, so the results must stay the same.
