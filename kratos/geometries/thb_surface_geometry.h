@@ -825,7 +825,7 @@ public:
     /// Active cells [u0, u1, v0, v1] together with the degrees {p, q} of their level.
     void GetActiveCells(
         std::vector<std::array<double,4>>& rCells,
-        std::vector<std::array<SizeType,2>>& rDegrees) const
+        std::vector<std::array<SizeType,2>>& rDegrees) const override
     {
         KRATOS_ERROR_IF(mLevels.empty())
             << "THBSurfaceGeometry::GetActiveCells: no levels defined." << std::endl;
@@ -1064,7 +1064,7 @@ public:
     void InsertKnotsGlobal(
         const SizeType NbPerSpanU,
         const SizeType NbPerSpanV,
-        ModelPart& rModelPart)
+        ModelPart& rModelPart) override
     {
         KRATOS_ERROR_IF(!mIsEliminated)
             << "THBSurfaceGeometry::InsertKnotsGlobal: must be called after EliminateInactiveFunctions."

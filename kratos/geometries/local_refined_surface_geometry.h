@@ -14,6 +14,8 @@
 #pragma once
 
 // System includes
+#include <array>
+#include <vector>
 
 // External includes
 
@@ -21,6 +23,8 @@
 #include "geometries/geometry.h"
 
 namespace Kratos {
+
+class ModelPart;
 
 template <int TWorkingSpaceDimension, class TContainerPointType>
 class LocalRefinedSurfaceGeometry : public Geometry<typename TContainerPointType::value_type>
@@ -75,6 +79,19 @@ public:
     ///@}
     ///@name Interface for locally refined geometries
     ///@{
+
+    /// Active cells [u0, u1, v0, v1] of the refined mesh with the degrees {p, q} used on each cell
+    /// (e.g. for the integration of trimmed surfaces).
+    virtual void GetActiveCells(
+        std::vector<std::array<double, 4>>& rCells,
+        std::vector<std::array<SizeType, 2>>& rDegrees) const = 0;
+
+    /// Global refinement: inserts NbPerSpanU / NbPerSpanV knots into every span of the whole
+    /// refined geometry; new control points are created in rModelPart.
+    virtual void InsertKnotsGlobal(
+        const SizeType NbPerSpanU,
+        const SizeType NbPerSpanV,
+        ModelPart& rModelPart) = 0;
 
     virtual void GetActiveBoundaryPoints(
         double LocalCoordinateU,

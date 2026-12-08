@@ -25,6 +25,8 @@ class RefinementInputs:
             with open(local_refinement_file_name, 'r') as local_refinement_file:
                 self.local_refinement = json.load(local_refinement_file)
         self.brep_ids = [brep["brep_id"] for brep in self.local_refinement["breps"]]
+        # local refinement technique (e.g. "THB"), taken from the given file
+        self.refinement_type = self.local_refinement["breps"][0]["local_refinement"][0]["type"]
         self.folder = tempfile.TemporaryDirectory()
 
     def Cleanup(self):
@@ -43,7 +45,7 @@ class RefinementInputs:
         return self._WriteLocalRefinement(f"local_{method}_{number_of_levels}.json", entries)
 
     def FullRefinement(self, method, number_of_levels):
-        entries = [{"type": "THB", "refinement_level": level, "refinement_method": method,
+        entries = [{"type": self.refinement_type, "refinement_level": level, "refinement_method": method,
                     "refined_region": {"u_range": [0.0, 1.0], "v_range": [0.0, 1.0]}}
                    for level in range(1, number_of_levels + 1)]
         return self._WriteLocalRefinement(f"full_{method}_{number_of_levels}.json", {brep_id: entries for brep_id in self.brep_ids})
