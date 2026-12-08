@@ -3,7 +3,7 @@
         "name": "Orchestrators.KratosMultiphysics.SequentialOrchestrator",
         "settings": {
             "echo_level": 0,
-            "execution_list": ["1_prestress_stage", "2_no_change_stage", "stage_3_extension"],
+            "execution_list": ["1_prestress_stage", "2_no_change_stage", "3_extension_stage"],
             "load_from_checkpoint": null,
             "stage_checkpoints": false
         }
@@ -272,7 +272,7 @@
                 }
             }
         },
-        "stage_3_extension": {
+        "3_extension_stage": {
             "stage_preprocess": {
 
             },

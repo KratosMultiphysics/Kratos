@@ -4,6 +4,8 @@ Test cases for prestressed structural elements, run by `../test_prestress.py`.
 
 There are variants for trusses and beams respectively. Each variant consists of two structural elements in series, fixed at both ends. The first element is prestressed in the first stage.
 
+_**Note: the prestress is applied using the 'set initial state process' and not by using the TRUSS_PRESTRESS_PK2/BEAM_PRESTRESS_PK2 material parameters. Using these material parameters leads to issues in multistage geomechanical calculations, so it is advised to always use the initial state to prestress elements in a geomechanical computation.**_
+
 1. **Prestress stage**: the first element is prestressed.
 2. **No change stage**: nothing changes, so the results must stay the same.
 3. **Extension stage**: the structure is extended, which changes the displacements and axial force.
@@ -30,7 +32,7 @@ Both elements are described using:
 
 The following stages can be distinguished:
 - Stage 1: Both end nodes are fixed in the x-direction and `TrussA` is prestressed with a stress of 1.0 N/m2. Since the ends are fixed, the elements balance the prestress: `TrussA` contracts and `TrussB` is stretched, so the middle node moves in the negative x-direction.
-- Stage 2: Nothing changes. Due to the `ApplyFinalStressesOfPreviousStageToInitialState` process, the stage displacement is expected to be 0.0, since the internal forces are already in equilibrium.
+- Stage 2: Nothing changes. Since the internal forces in stage 1 area already in equilibrium and the `ApplyFinalStressesOfPreviousStageToInitialState` process transfers the stresses, the stage displacement is expected to be 0.0.
 - Stage 3: The left node stays fixed and the right node is displaced 1m in the positive x-direction.
 
 ## Assertions
