@@ -125,15 +125,20 @@ KRATOS_TEST_CASE_IN_SUITE(FutureLinearSolversRigidBodyModePinningParameters, Kra
     // Default construction builds the default inner solver (skyline LU)
     Future::RigidBodyModePinningSolver<Future::SerialLinearAlgebraTraits> default_solver;
 
-    // Construction from explicit parameters (inner solver and tolerance)
+    // Construction from explicit parameters (inner solver and pinning settings)
     const Parameters pinning_settings(R"({
         "solver_type" : "rigid_body_mode_pinning",
         "inner_solver_settings" : {
             "solver_type" : "eigen_sparse_lu"
         },
-        "tolerance" : 1.0e-4
+        "residual_tolerance" : 1.0e-4,
+        "use_element_topology" : false,
+        "max_svd_candidates" : 64,
+        "echo_level" : 0
     })");
     Future::RigidBodyModePinningSolver<Future::SerialLinearAlgebraTraits> parameter_solver(pinning_settings);
+    KRATOS_EXPECT_NEAR(parameter_solver.GetResidualTolerance(), 1.0e-4, 1e-12);
+    KRATOS_EXPECT_FALSE(parameter_solver.GetUseElementTopology());
 
     // An unknown inner solver type must raise a Kratos error
     const Parameters bad_settings(R"({
