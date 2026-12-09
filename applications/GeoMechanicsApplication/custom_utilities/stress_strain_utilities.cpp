@@ -88,6 +88,7 @@ double StressStrainUtilities::CalculateLodeAngle(const Vector& rStressVector)
 
 double StressStrainUtilities::CalculateLodeAngle(const Geo::PrincipalStresses& rPrincipalStresses)
 {
+    // https://en.wikipedia.org/wiki/Lode_coordinates
     auto principal_stress = rPrincipalStresses.Values();
     std::sort(principal_stress.begin(), principal_stress.end(), std::greater<>{});
     const auto p = CalculateMeanStress(rPrincipalStresses);
