@@ -57,13 +57,8 @@ TYPED_TEST(TestPQThetaFixture, PQTheta_CanBeConstructedFromAnyVectorWithSizeOf3)
     EXPECT_NEAR(stress_state.Theta(), initialization_vector[2], Defaults::absolute_tolerance);
 }
 
-TEST_F(KratosGeoMechanicsFastSuiteWithoutKernel,
-       PQTheta_RaisesADebugErrorWhenAttemptingToConstructFromAVectorWithSizeUnequalTo3)
+TEST_F(KratosGeoMechanicsFastSuiteWithoutKernel, PQTheta_RaisesAnErrorWhenAttemptingToConstructFromAVectorWithSizeUnequalTo3)
 {
-#ifndef KRATOS_DEBUG
-    GTEST_SKIP() << "This test requires a debug build";
-#endif
-
     // Arrange
     const auto too_short = UblasUtilities::CreateVector({1.0});
     const auto too_long  = UblasUtilities::CreateVector({2.0, 3.0, 4.0, 5.0});
