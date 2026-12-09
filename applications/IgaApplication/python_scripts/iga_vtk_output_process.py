@@ -111,9 +111,7 @@ class IgaVTKOutputProcess(KM.OutputProcess):
     def PrintOutput(self):
         time = float(self.model_part.ProcessInfo[KM.TIME])
 
-        # start a new file with the first output, append afterwards
-        file_mode = "w" if self.printed_step_count == 0 else "a"
-        with h5.File(self.output_file_name, file_mode) as file:
+        with h5.File(self.output_file_name, "a") as file:
             # Create or retrieve root group
             if "VTKHDF" not in file:
                 root = file.create_group("VTKHDF")
