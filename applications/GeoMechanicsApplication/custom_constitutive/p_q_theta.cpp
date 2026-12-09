@@ -12,7 +12,6 @@
 //
 
 #include <cmath> // for std::abs
-#include <functional>
 #include <numbers>
 
 #include "custom_constitutive/p_q_theta.hpp"
