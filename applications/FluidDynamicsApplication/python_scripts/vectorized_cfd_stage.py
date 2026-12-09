@@ -783,8 +783,7 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
             # Normalize the slip normals once (geometry is constant in time). The values match the
             # previous per-step renormalization of raw normals copies exactly. The full-size raw
             # nodal normals are not used anywhere else, so they are released here.
-            self.slip_unit_normals, self.slip_zero_normal_indices = \
-                self.ComputeUnitNormalsFromGlobal(self.normals, self.slip_node_ids)
+            self.slip_unit_normals, self.slip_zero_normal_indices = self.ComputeUnitNormalsFromGlobal(self.normals, self.slip_node_ids)
             self.normals = None
             self.normals_adaptor = None
 
