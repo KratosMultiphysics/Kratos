@@ -134,12 +134,16 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
         # dof set and equation ids (the dof set is needed as additional data of the linear system)
         dof_set = KratosMultiphysics.DofsArrayType()
         KratosMultiphysics.BlockBuildDofArrayUtility.SetUpDofArray(mp, dof_set)
-        KratosMultiphysics.DofArrayUtilities.SetDofEquationIds(dof_set)
+        for i_eq, dof in enumerate(dof_set):
+            dof.EquationId = i_eq
 
         scheme = KratosMultiphysics.ResidualBasedIncrementalUpdateStaticScheme()
 
         A, b, n_dofs = self._build_system(mp, process_info, scheme, dof_set)
         x_pinned = KratosMultiphysics.SystemVector(n_dofs)
+
+        # set the linear system with the additional data (model part and dof set) needed by the pinning solver
+        linear_system = KratosMultiphysics.Future.LinearSystem(A, b, x_pinned, mp, dof_set, "rigid_body_pinning_linear_system")
 
         # keep a copy of the original system: the solver modifies A and b in place
         A_ref = A.copy()
@@ -148,18 +152,15 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
         # right hand side b = K u_ref belongs to the range of K, so the system is consistent
         self.assertGreater(max(abs(b_ref[i]) for i in range(n_dofs)), 0.0)
 
-        linear_solver = KratosMultiphysics.Future.RigidBodyModePinningSolver(
-            KratosMultiphysics.Parameters("""{
+        linear_solver_settings = KratosMultiphysics.Parameters("""{
                 "solver_type": "rigid_body_mode_pinning",
-                "inner_solver_settings": {
+                "inner_solver_settings" : {
                     "solver_type": "skyline_lu_factorization"
                 },
-                "tolerance": 1.0e-6,
-                "echo_level": 1
-            }"""))
-        linear_system = KratosMultiphysics.Future.LinearSystem(A, b, x_pinned, "rigid_body_pinning")
-        linear_system.SetAdditionalData(mp, dof_set)
-
+                "residual_tolerance": 1.0e-8,
+                "echo_level": 0
+            }""")
+        linear_solver = KratosMultiphysics.Future.RigidBodyModePinningSolver(linear_solver_settings)
         linear_solver.Initialize(linear_system)
         linear_solver.PrepareAdditionalData(linear_system)
         linear_solver.InitializeSolutionStep(linear_system)
@@ -229,7 +230,8 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
         # dof set and equation ids (the dof set is needed as additional data of the linear system)
         dof_set = KratosMultiphysics.DofsArrayType()
         KratosMultiphysics.BlockBuildDofArrayUtility.SetUpDofArray(mp, dof_set)
-        KratosMultiphysics.DofArrayUtilities.SetDofEquationIds(dof_set)
+        for i_eq, dof in enumerate(dof_set):
+            dof.EquationId = i_eq
 
         scheme = KratosMultiphysics.ResidualBasedIncrementalUpdateStaticScheme()
 
@@ -253,8 +255,7 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
                 "inner_solver_settings" : {
                     "solver_type": "skyline_lu_factorization"
                 },
-                "tolerance": 1.0e-6,
-                "echo_level": 1
+                "echo_level": 0
             }"""))
         linear_solver.Initialize(A, x_pinned, b)
         linear_solver.ProvideAdditionalData(A, x_pinned, b, dof_set, mp)
@@ -305,11 +306,63 @@ class TestRigidBodyModePinning(KratosUnittest.TestCase):
         self.assertTrue(linear_solver.PerformSolutionStep(A_restart, x_pinned_restart, b_restart))
         self.assertLess(np.linalg.norm(np.array(x_pinned_restart) - x_expected), 1.0e-8 * expected_norm)
 
+    def test_rigid_body_mode_pinning_current_interface_block_system(self):
+        """Additional data for the full system, but the solver is driven with a block of it.
+
+        Wrapping solvers may provide the additional data with the full system matrix while
+        handing only a reordered sub-block to the wrapped solver (MixedULMLinearSolver does
+        exactly this in the contact application). The rigid body modes must follow the dofs
+        that are actually solved (the provided dof set), not the size of the full matrix.
+        """
+        mp = self._create_model_part()
+        process_info = mp.ProcessInfo
+
+        dof_set = KratosMultiphysics.DofsArrayType()
+        KratosMultiphysics.BlockBuildDofArrayUtility.SetUpDofArray(mp, dof_set)
+        for i_eq, dof in enumerate(dof_set):
+            dof.EquationId = i_eq
+
+        scheme = KratosMultiphysics.ResidualBasedIncrementalUpdateStaticScheme()
+        A_csr, b_csr, n_dofs = self._build_system(mp, process_info, scheme, dof_set)
+        A, b = self._convert_to_current_interface(A_csr, b_csr, n_dofs)
+        x_pinned = KratosMultiphysics.Vector(n_dofs)
+        KratosMultiphysics.SparseSpace().SetToZeroVector(x_pinned)
+
+        # The full matrix is larger than the block that is actually solved, as if some
+        # dofs (e.g. Lagrange multipliers) had been condensed out. Only its size is used
+        # while providing the additional data.
+        n_condensed_dofs = 4
+        A_full = KratosMultiphysics.CompressedMatrix(n_dofs + n_condensed_dofs, n_dofs + n_condensed_dofs)
+
+        linear_solver = KratosMultiphysics.LinearSolverFactory().Create(
+            KratosMultiphysics.Parameters("""{
+                "solver_type": "rigid_body_mode_pinning",
+                "inner_solver_settings" : {
+                    "solver_type": "skyline_lu_factorization"
+                },
+                "echo_level": 0
+            }"""))
+        linear_solver.Initialize(A, x_pinned, b)
+        linear_solver.ProvideAdditionalData(A_full, x_pinned, b, dof_set, mp)
+        linear_solver.InitializeSolutionStep(A, x_pinned, b)
+        self.assertTrue(linear_solver.PerformSolutionStep(A, x_pinned, b))
+
+        x_expected = self._expected_solution(mp, n_dofs)
+        expected_norm = np.linalg.norm(x_expected)
+        self.assertGreater(expected_norm, 1.0e-6)
+        self.assertLess(np.linalg.norm(np.array(x_pinned) - x_expected), 1.0e-8 * expected_norm)
+
     def test_parameters_constructor(self):
         # the default constructor builds the default inner solver (skyline LU)
         self.assertIsNotNone(KratosMultiphysics.Future.RigidBodyModePinningSolver())
         self.assertIsNotNone(KratosMultiphysics.Future.RigidBodyModePinningSolver(
-            KratosMultiphysics.Parameters('{"inner_solver_settings": {"solver_type": "eigen_sparse_lu"}, "tolerance": 1.0e-4}')))
+            KratosMultiphysics.Parameters('''{
+                "inner_solver_settings": {"solver_type": "eigen_sparse_lu"},
+                "residual_tolerance": 1.0e-4,
+                "use_element_topology": false,
+                "max_svd_candidates": 64,
+                "echo_level": 0
+            }''')))
         # an unknown inner solver type must raise an error
         with self.assertRaisesRegex(RuntimeError, "unknown"):
             KratosMultiphysics.Future.RigidBodyModePinningSolver(
