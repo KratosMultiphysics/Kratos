@@ -916,7 +916,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         vnew[:] = vold
         for i in range(n_stages):
             aux = dt * b[i]
-            # Original (kept for reference): vnew += aux * self.k[i]
             stage_scratch = self.pool.Get(1, vnew.shape)
             xp.multiply(aux, self.k[i], out=stage_scratch)
             vnew += stage_scratch
