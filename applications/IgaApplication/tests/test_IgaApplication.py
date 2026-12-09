@@ -33,6 +33,9 @@ from test_scordelis_roof_thb import TestScordelisRoofTHBKRefinement as TTestScor
 from test_scordelis_roof_thb import TestScordelisRoofTHBHRefinementTrimmed as TTestScordelisRoofTHBHRefinementTrimmed
 from test_scordelis_roof_thb import TestScordelisRoofTHBPRefinementTrimmed as TTestScordelisRoofTHBPRefinementTrimmed
 from test_scordelis_roof_thb import TestScordelisRoofTHBKRefinementTrimmed as TTestScordelisRoofTHBKRefinementTrimmed
+from test_scordelis_roof_thb import TestScordelisRoofTHBHRefinementGlobal as TTestScordelisRoofTHBHRefinementGlobal
+from test_scordelis_roof_thb import TestScordelisRoofTHBPRefinementGlobal as TTestScordelisRoofTHBPRefinementGlobal
+from test_scordelis_roof_thb import TestScordelisRoofTHBKRefinementGlobal as TTestScordelisRoofTHBKRefinementGlobal
 from test_plate_with_hole_thb import TestPlateWithHoleTHBHRefinement as TTestPlateWithHoleTHBHRefinement
 from test_plate_with_hole_thb import TestPlateWithHoleTHBPRefinement as TTestPlateWithHoleTHBPRefinement
 from test_plate_with_hole_thb import TestPlateWithHoleTHBKRefinement as TTestPlateWithHoleTHBKRefinement
@@ -122,6 +125,7 @@ def AssembleTestSuites():
         ScordelisRoofShell3pTest,
         # THB local refinement (h, p, trimmed, weak supports and coupling, curves)
         TTestScordelisRoofTHBPRefinementTrimmed,
+        TTestScordelisRoofTHBPRefinementGlobal,
         TTestPlateWithHoleTHBPRefinement,
         TTestSimplySupportedPlateTHBHRefinement,
         TTestSimplySupportedPlateTHBPRefinement,
@@ -196,6 +200,8 @@ def AssembleTestSuites():
         TTestScordelisRoofTHBKRefinement,
         TTestScordelisRoofTHBHRefinementTrimmed,
         TTestScordelisRoofTHBKRefinementTrimmed,
+        TTestScordelisRoofTHBHRefinementGlobal,
+        TTestScordelisRoofTHBKRefinementGlobal,
         TTestPlateWithHoleTHBHRefinement,
         TTestPlateWithHoleTHBKRefinement,
         TTestSimplySupportedPlateTHBKRefinement,

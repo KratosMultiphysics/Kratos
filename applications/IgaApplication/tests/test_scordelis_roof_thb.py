@@ -147,5 +147,56 @@ class TestScordelisRoofTHBKRefinementTrimmed(_ScordelisRoofTHBTrimmedTests, Krat
     refinement_method = "k"
 
 
+class _ScordelisRoofTHBGlobalRefinementTests:
+    """Global knot insertion (RefinementModeler) on a THB surface built with one refinement method: the
+    hierarchy is rebuilt from the refined level 0, so THB over the whole patch + global h-refinement
+    equals the uniform refinement h, then the method, and local hierarchies keep the exact geometry."""
+
+    refinement_method = None
+
+    @classmethod
+    def setUpClass(cls):
+        inputs = RefinementInputs(LOCAL_REFINEMENT)
+        try:
+            m = cls.refinement_method
+            global_h = inputs.UniformRefinement("h")
+            cls.uniform = _EvaluateSolution(RunAnalysis(PROJECT_PARAMETERS, refinements_file_name=inputs.UniformRefinement(["h", m])))
+            cls.thb_full = _EvaluateSolution(RunAnalysis(
+                PROJECT_PARAMETERS, local_ref_file_name=inputs.FullRefinement(m, 1), refinements_file_name=global_h))
+            cls.thb_local = _EvaluateSolution(RunAnalysis(
+                PROJECT_PARAMETERS, local_ref_file_name=inputs.LocalRefinement(m), refinements_file_name=global_h))
+        finally:
+            inputs.Cleanup()
+        cls.scale = max(np.abs(d).max() for d in cls.thb_local[1].values())
+
+    def test_thb_global_refinement_equals_uniform_refinement(self):
+        for key, d_uniform in self.uniform[1].items():
+            self.assertLess(np.abs(self.thb_full[1][key] - d_uniform).max(), 1e-8 * self.scale)
+
+    def test_thb_local_and_global_refinement(self):
+        for (i, j), x in self.thb_local[0].items():
+            self.assertAlmostEqual(np.hypot(x[1], x[2]), RADIUS, 10)
+        d = self.thb_local[1]
+        for i in range(LAST + 1):
+            for j in range(LAST + 1):
+                self.assertLess(np.abs(d[i, j][1:] - d[LAST - i, j][1:]).max(), 1e-8 * self.scale)
+        self.assertAlmostEqual(-d[MIDDLE, 0][2], REFERENCE_FREE_EDGE_DISPLACEMENT, delta=0.02 * REFERENCE_FREE_EDGE_DISPLACEMENT)
+
+
+@KratosUnittest.skipIfApplicationsNotAvailable("LinearSolversApplication")
+class TestScordelisRoofTHBHRefinementGlobal(_ScordelisRoofTHBGlobalRefinementTests, KratosUnittest.TestCase):
+    refinement_method = "h"
+
+
+@KratosUnittest.skipIfApplicationsNotAvailable("LinearSolversApplication")
+class TestScordelisRoofTHBPRefinementGlobal(_ScordelisRoofTHBGlobalRefinementTests, KratosUnittest.TestCase):
+    refinement_method = "p"
+
+
+@KratosUnittest.skipIfApplicationsNotAvailable("LinearSolversApplication")
+class TestScordelisRoofTHBKRefinementGlobal(_ScordelisRoofTHBGlobalRefinementTests, KratosUnittest.TestCase):
+    refinement_method = "k"
+
+
 if __name__ == '__main__':
     KratosUnittest.main()

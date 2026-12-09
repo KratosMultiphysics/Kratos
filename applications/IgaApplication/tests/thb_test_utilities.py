@@ -55,13 +55,17 @@ class RefinementInputs:
             {"brep_id": brep_id, "locally_refined": True, "local_refinement": entries}
             for brep_id, entries in entries_per_brep.items()]})
 
-    def UniformRefinement(self, method, number_of_levels):
-        degree_elevation, knots_per_span = REFINEMENT_STEPS[method]
-        step = {"brep_ids": self.brep_ids, "geometry_type": "NurbsSurface", "model_part_name": "IgaModelPart",
-                "parameters": {"insert_nb_per_span_u": knots_per_span, "insert_nb_per_span_v": knots_per_span,
-                               "increase_degree_u": degree_elevation, "increase_degree_v": degree_elevation}}
+    def UniformRefinement(self, methods, number_of_levels=1):
+        """Uniform refinement steps; methods is one method applied number_of_levels times or a list of methods."""
+        methods = [methods] * number_of_levels if isinstance(methods, str) else list(methods)
+        steps = []
+        for method in methods:
+            degree_elevation, knots_per_span = REFINEMENT_STEPS[method]
+            steps.append({"brep_ids": self.brep_ids, "geometry_type": "NurbsSurface", "model_part_name": "IgaModelPart",
+                          "parameters": {"insert_nb_per_span_u": knots_per_span, "insert_nb_per_span_v": knots_per_span,
+                                         "increase_degree_u": degree_elevation, "increase_degree_v": degree_elevation}})
         # the RefinementModeler expects the .iga.json extension
-        return self._Write(f"uniform_{method}_{number_of_levels}.iga.json", {"refinements": [step] * number_of_levels})
+        return self._Write(f"uniform_{''.join(methods)}.iga.json", {"refinements": steps})
 
     def Geometry(self, geometry_file_name, **surface_settings):
         with KratosUnittest.WorkFolderScope(".", __file__):
