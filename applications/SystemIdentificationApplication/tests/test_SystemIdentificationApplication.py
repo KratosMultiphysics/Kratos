@@ -14,6 +14,7 @@ import responses.test_sensor_localization_response
 import responses.test_sensor_isolation_response
 import responses.test_sensor_inverse_distance_summation_response
 import responses.test_sensor_resolution_matrix_response
+import responses.test_mask_aggregation_response
 import test_mask_utils
 import test_sensor_utils
 import test_distance_matrix
@@ -21,6 +22,7 @@ import test_sensor_utils
 import test_control_utils
 import test_sensor_generator_analysis
 import test_convergence_criterion
+import test_srf_sensor_placement_pipeline
 
 def AssembleTestSuites():
     suites = KratosUnittest.KratosSuites
@@ -56,6 +58,9 @@ def AssembleTestSuites():
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_sensor_isolation_response.TestSensorIsolationResponse]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_sensor_inverse_distance_summation_response.TestSensorInverseDistanceSummationResponse]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_sensor_resolution_matrix_response.TestSensorResolutionMatrixResponse]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_mask_aggregation_response.TestMaskAggregationResponse]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([test_srf_sensor_placement_pipeline.TestSpatialRandomFieldGeneratorAnalysis]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([test_srf_sensor_placement_pipeline.TestThreeStepSRFSensorPlacementPipeline]))
 
     nightSuite = suites['nightly']
     nightSuite.addTests(smallSuite)

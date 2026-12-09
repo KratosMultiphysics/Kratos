@@ -171,6 +171,30 @@ def AddMaskStatusController(sensor_group_data: ComponentDataView, sensor_mask_na
 
     sensor_group_data.GetUnBufferedData()[f"mask_status_controllers/{sensor_mask_name}"].append(mask_status_controller)
 
+def GetRegisteredMaskNames(sensor_group_data: ComponentDataView) -> 'list[str]':
+    unbuffered = sensor_group_data.GetUnBufferedData()
+    if unbuffered.HasValue("mask_status_controllers"):
+        controllers_map = unbuffered.GetValue("mask_status_controllers").GetMap()
+        return [k for k, v in controllers_map.items() if isinstance(v, list)]
+    return []
+
+def GetAllMaskStatusControllers(sensor_group_data: ComponentDataView) -> 'list[typing.Any]':
+    controllers: 'list[typing.Any]' = []
+    for mask_name in GetRegisteredMaskNames(sensor_group_data):
+        controllers.extend(GetMaskStatusControllers(sensor_group_data, mask_name))
+    return controllers
+
+def ResolveMaskNames(
+    sensor_group_data: ComponentDataView,
+    sensor_mask_names: 'list[str]'
+) -> 'list[str]':
+    resolved_names = list(sensor_mask_names)
+    if len(resolved_names) == 0:
+        resolved_names = GetRegisteredMaskNames(sensor_group_data)
+    if len(resolved_names) == 0:
+        raise RuntimeError("No sensor mask names provided or registered.")
+    return resolved_names
+
 def SetSensorNormalizationFactor(list_of_sensors: 'list[KratosSI.Sensors.Sensor]', sensor_normalization_settings: Kratos.Parameters) -> None:
     sensor_normalization_type = sensor_normalization_settings["type"].GetString()
 
