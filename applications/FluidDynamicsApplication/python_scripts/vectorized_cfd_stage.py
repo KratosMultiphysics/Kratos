@@ -796,8 +796,7 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
             # Restrict the assembled outlet normals to the boundary nodes and renormalize once
             # (matching the previous per-step renormalization exactly). The full-size global
             # array is not used anywhere else, so it is released here.
-            self.outlet_unit_normals, self.outlet_zero_normal_indices = \
-                self.ComputeUnitNormalsFromGlobal(self.unit_normals_outlet, self.outlet_node_ids)
+            self.outlet_unit_normals, self.outlet_zero_normal_indices = self.ComputeUnitNormalsFromGlobal(self.unit_normals_outlet, self.outlet_node_ids)
             self.unit_normals_outlet = None
 
     def GetNodeIndicesFromFlag(self, flag):
