@@ -724,7 +724,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         self.pool.Release(aux_scalar)
 
         # Solve with the lumped mass matrix to get the nodal values of the projection
-        # pi_div *= self.Minv[::self.dim] # Strided view to take one value every self.dim (old field-sized Minv)
         pi_div *= self.Minv               # Minv is nodal now, no strided extraction needed
         return pi_div
 
