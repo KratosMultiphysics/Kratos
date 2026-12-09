@@ -2,12 +2,12 @@
 import KratosMultiphysics as KM
 import KratosMultiphysics.IgaApplication
 import numpy as np
-from math import comb
+from math import comb, factorial
 from pathlib import Path
 import base64
 import xml.etree.ElementTree as ET
 
-VTK_TRIANGLE = 5
+VTK_BEZIER_TRIANGLE = 76
 VTK_BEZIER_QUADRILATERAL = 77
 
 
@@ -19,7 +19,9 @@ class IgaBezierVtuOutputProcess(KM.OutputProcess):
     """Writes BRep surfaces (NURBS or locally refined, e.g. THB) as VTK Bezier cells (.vtu, one file per output step
     plus a .pvd collection). Every knot span / active cell that is not cut by the trimming curves is written as a rational
     Bezier quadrilateral of its own degree, i.e. geometry and nodal fields are represented exactly. Cells cut by the
-    trimming curves are written as linear triangles of their triangulation, cells outside the trimmed domain are skipped.
+    trimming curves are written as rational Bezier triangles of degree p + q over the triangles of their parametric
+    triangulation, which represent the surface and the fields exactly as well (the trimmed boundary follows the
+    tessellated trimming curve). Cells outside the trimmed domain are skipped.
     Requires ParaView 5.6 or newer (Bezier cells)."""
 
     def __init__(self, model, params):
@@ -58,6 +60,8 @@ class IgaBezierVtuOutputProcess(KM.OutputProcess):
         self.printed_step_count = 0
         self.pvd_entries = []
         self._layout = None
+        self._nodes = []         # control points used by the output; the sample points refer to their index
+        self._node_index = {}
         self._bernstein_inv_cache = {}
 
     def ExecuteBeforeSolutionLoop(self):
@@ -74,7 +78,9 @@ class IgaBezierVtuOutputProcess(KM.OutputProcess):
         file_name = self.output_file_name.parent / f"{self.output_file_name.name}_{self.printed_step_count}.vtu"
         point_data = {"RationalWeights": self._layout["weights"]}
         for var in self.nodal_variables:
-            point_data[var.Name()] = self.__EvaluateField(var)
+            nodal_values = np.array([np.atleast_1d(node.GetSolutionStepValue(var)) for node in self._nodes], dtype=float)
+            values = np.concatenate([self.__ToBezierCell(cell, nodal_values)[0] for cell in self._layout["cells"]])
+            point_data[var.Name()] = values[:, 0] if values.shape[1] == 1 else values
         _WriteVtu(file_name, self._layout, point_data)
 
         # collection file for the time series
@@ -86,15 +92,14 @@ class IgaBezierVtuOutputProcess(KM.OutputProcess):
         self.__controller.Update()
 
     def __BuildLayout(self):
-        """Output points and cells. Bezier cells store the sample points (with shape function data) and the
-        Bernstein inversion needed to turn sampled values into Bezier control values."""
-        points, weights, connectivity, offsets, types, degrees = [], [], [], [], [], []
-        samples = []  # per output cell: ("bezier", p_u, p_v, [(nodes, N)], W) or ("linear", [(nodes, N)])
+        """Cells of all BRep surfaces with their sample points, then the Bezier control points and weights."""
+        weight_by_node_id = {}
+        cells = []  # (vtk type, degrees, sample points [(control point indices, shape function values)])
 
         for brep_id in self.brep_surface_ids:
             brep = self.model_part.GetGeometry(brep_id)
-            weight_by_node_id = brep.GetLocalRefinedSurface().WeightsByNodeId() \
-                if hasattr(brep, "GetLocalRefinedSurface") else brep.WeightsByNodeId()
+            weight_by_node_id.update(brep.GetLocalRefinedSurface().WeightsByNodeId()
+                                     if hasattr(brep, "GetLocalRefinedSurface") else brep.WeightsByNodeId())
 
             for (u0, u1, v0, v1), (p_u, p_v) in _CellsWithDegrees(brep):
                 if abs(u1 - u0) < 1e-12 or abs(v1 - v0) < 1e-12:
@@ -103,82 +108,98 @@ class IgaBezierVtuOutputProcess(KM.OutputProcess):
                 is_cut, triangles = brep.ComputeSpanTriangulationLocalSpace(u0, u1, v0, v1)
 
                 if not is_cut:
-                    # (p+1) x (q+1) equidistant samples of W x and W, converted to Bezier control values
-                    grid = [[self.__ShapeFunctionData(brep, u, v)
-                             for v in np.linspace(v0, v1, p_v + 1)] for u in np.linspace(u0, u1, p_u + 1)]
-                    W = np.array([[_Denominator(nodes, N, weight_by_node_id) for nodes, N in row] for row in grid])
-                    X = np.array([[_Interpolate(nodes, N, lambda node: (node.X0, node.Y0, node.Z0)) for nodes, N in row]
-                                  for row in grid])
-                    W_bezier = self.__ToBezier(W, p_u, p_v)
-                    X_bezier = np.stack([self.__ToBezier(W * X[..., c], p_u, p_v) for c in range(3)], axis=-1) \
-                        / W_bezier[..., np.newaxis]
-
-                    offsets_cell = len(points)
-                    for (i, j) in _TensorIndexToVtk(p_u, p_v):
-                        points.append(X_bezier[i, j])
-                        weights.append(W_bezier[i, j])
-                    connectivity.extend(range(offsets_cell, len(points)))
-                    types.append(VTK_BEZIER_QUADRILATERAL)
-                    degrees.append((p_u, p_v, 0))
-                    samples.append(("bezier", p_u, p_v, grid, W))
-                    offsets.append(len(connectivity))
+                    # (p+1) x (q+1) equidistant samples (u-major), converted to the Bezier control values
+                    samples = [self.__Sample(brep, u, v)
+                               for u in np.linspace(u0, u1, p_u + 1) for v in np.linspace(v0, v1, p_v + 1)]
+                    cells.append((VTK_BEZIER_QUADRILATERAL, (p_u, p_v), samples))
                 else:
-                    # cut cell: linear triangles of the trimmed part (none if the cell lies outside)
+                    # cut cell: one Bezier triangle of degree p + q per triangle of the parametric triangulation of the
+                    # trimmed part (none if the cell lies outside); a straight triangle in the parameter space is mapped
+                    # to a rational surface triangle of degree p + q, sampled at the lattice points of the triangle
+                    n = p_u + p_v
                     for triangle in triangles:
-                        vertex_data = [self.__ShapeFunctionData(brep, triangle[k, 0], triangle[k, 1]) for k in range(3)]
-                        offsets_cell = len(points)
-                        for nodes, N in vertex_data:
-                            points.append(_Interpolate(nodes, N, lambda node: (node.X0, node.Y0, node.Z0)))
-                            weights.append(1.0)
-                        connectivity.extend(range(offsets_cell, len(points)))
-                        types.append(VTK_TRIANGLE)
-                        degrees.append((1, 1, 0))
-                        samples.append(("linear", vertex_data))
-                        offsets.append(len(connectivity))
+                        corner_0, corner_1, corner_2 = (np.array([triangle[k, 0], triangle[k, 1]]) for k in range(3))
+                        samples = [self.__Sample(brep, *(corner_0 + (b0 * (corner_1 - corner_0) + b1 * (corner_2 - corner_0)) / n))
+                                   for b0, b1, _ in _TriangleIndexToVtk(n)]
+                        cells.append((VTK_BEZIER_TRIANGLE, (n, n), samples))
 
-        if len(types) == 0:
+        if len(cells) == 0:
             raise RuntimeError(
                 f"No cells were generated for the Bezier VTU output of brep_surface_ids={self.brep_surface_ids}."
             )
 
+        # NURBS denominator W = 1 / sum(R_i / w_i) at the samples (rational basis R_i = w_i B_i / W)
+        inverse_weights = np.array([1.0 / weight_by_node_id.get(node.Id, 1.0) for node in self._nodes])
+        initial_coordinates = np.array([[node.X0, node.Y0, node.Z0] for node in self._nodes])
+        layout_cells = []
+        points, weights, types, degrees, offsets = [], [], [], [], []
+        for vtk_type, cell_degrees, samples in cells:
+            W = np.array([1.0 / (N @ inverse_weights[rows]) for rows, N in samples])
+            cell = {"type": vtk_type, "degrees": cell_degrees, "samples": samples, "W": W}
+            cell_points, cell_weights = self.__ToBezierCell(cell, initial_coordinates)
+            layout_cells.append(cell)
+            points.append(cell_points)
+            weights.append(cell_weights)
+            types.append(vtk_type)
+            degrees.append((*cell_degrees, 0))
+            offsets.append(sum(len(p) for p in points))
+
         return {
-            "points": np.array(points, dtype=np.float64),
-            "weights": np.array(weights, dtype=np.float64),
-            "connectivity": np.array(connectivity, dtype=np.int64),
+            "points": np.concatenate(points),
+            "weights": np.concatenate(weights),
+            "connectivity": np.arange(offsets[-1], dtype=np.int64),
             "offsets": np.array(offsets, dtype=np.int64),
             "types": np.array(types, dtype=np.uint8),
             "degrees": np.array(degrees, dtype=np.int32),
-            "samples": samples,
+            "cells": layout_cells,
         }
 
-    def __EvaluateField(self, variable):
-        """Nodal field at the output points: Bezier control values of W f / W for Bezier cells, point values otherwise."""
-        values = []
-        for sample in self._layout["samples"]:
-            if sample[0] == "bezier":
-                _, p_u, p_v, grid, W = sample
-                f = np.array([[_AsVector(_Interpolate(nodes, N, lambda node: node.GetSolutionStepValue(variable)))
-                               for nodes, N in row] for row in grid])
-                W_bezier = self.__ToBezier(W, p_u, p_v)
-                f_bezier = np.stack([self.__ToBezier(W * f[..., c], p_u, p_v) for c in range(f.shape[-1])], axis=-1) \
-                    / W_bezier[..., np.newaxis]
-                values.extend(f_bezier[i, j] for (i, j) in _TensorIndexToVtk(p_u, p_v))
-            else:
-                values.extend(_AsVector(_Interpolate(nodes, N, lambda node: node.GetSolutionStepValue(variable)))
-                              for nodes, N in sample[1])
-        values = np.array(values, dtype=np.float64)
-        return values[:, 0] if values.shape[1] == 1 else values
+    def __ToBezierCell(self, cell, nodal_values):
+        """Bezier control values (VTK order) of a nodal quantity on a cell, and the Bezier weights:
+        the samples of W * value are converted to Bezier coefficients and divided by those of W."""
+        W = cell["W"]
+        values = np.array([N @ nodal_values[rows] for rows, N in cell["samples"]])
+        if cell["type"] == VTK_BEZIER_QUADRILATERAL:
+            p_u, p_v = cell["degrees"]
+            shape = (p_u + 1, p_v + 1)
+            W_bezier = self.__ToBezier(W.reshape(shape), p_u, p_v)
+            weighted = np.stack([self.__ToBezier((W * values[:, c]).reshape(shape), p_u, p_v)
+                                 for c in range(values.shape[1])], axis=-1)
+            order = _TensorIndexToVtk(p_u, p_v)
+            W_bezier = np.array([W_bezier[i, j] for i, j in order])
+            weighted = np.array([weighted[i, j] for i, j in order])
+        else:
+            n = cell["degrees"][0]
+            W_bezier = self.__TriangleBernsteinInverse(n) @ W
+            weighted = self.__TriangleBernsteinInverse(n) @ (W[:, np.newaxis] * values)
+        return weighted / W_bezier[:, np.newaxis], W_bezier
 
-    def __ShapeFunctionData(self, brep, u, v):
-        local_coordinates = KM.Array3([float(u), float(v), 0.0])
-        node_ids, N = brep.EvaluateShapeFunctionsAtLocalCoordinates(local_coordinates, 0)
+    def __Sample(self, brep, u, v):
+        """Control point indices and shape function values at the local coordinates (u, v)."""
+        node_ids, N = brep.EvaluateShapeFunctionsAtLocalCoordinates(KM.Array3([float(u), float(v), 0.0]), 0)
         if len(node_ids) == 0:
             raise RuntimeError(f"No active control points found for geometry {brep.Id} at ({u}, {v}).")
-        return [self.model_part.GetNode(node_id) for node_id in node_ids], np.array(N)
+        rows = []
+        for node_id in node_ids:
+            if node_id not in self._node_index:
+                self._node_index[node_id] = len(self._nodes)
+                self._nodes.append(self.model_part.GetNode(node_id))
+            rows.append(self._node_index[node_id])
+        return np.array(rows, dtype=np.int64), np.array(N)
 
     def __ToBezier(self, sampled_values, p_u, p_v):
         """Bezier control values from values sampled at (p_u+1) x (p_v+1) equidistant points."""
         return self.__BernsteinInverse(p_u) @ sampled_values @ self.__BernsteinInverse(p_v).T
+
+    def __TriangleBernsteinInverse(self, n):
+        """Bezier control values of a degree-n triangle from values at its lattice points (both in VTK order)."""
+        key = ("triangle", n)
+        if key not in self._bernstein_inv_cache:
+            lattice = _TriangleIndexToVtk(n)
+            M = np.array([[factorial(n) / (factorial(i) * factorial(j) * factorial(k))
+                           * (a / n) ** i * (b / n) ** j * (c / n) ** k for i, j, k in lattice] for a, b, c in lattice])
+            self._bernstein_inv_cache[key] = np.linalg.inv(M)
+        return self._bernstein_inv_cache[key]
 
     def __BernsteinInverse(self, p):
         if p not in self._bernstein_inv_cache:
@@ -210,19 +231,6 @@ def _UniqueBreakpoints(knots, tolerance=1e-10):
     return out
 
 
-def _Interpolate(nodes, N, value_of_node):
-    return sum(N_i * np.array(value_of_node(node), dtype=float) for N_i, node in zip(N, nodes))
-
-
-def _Denominator(nodes, N, weight_by_node_id):
-    """NURBS denominator W from the rational basis R_i = w_i B_i / W: sum(R_i / w_i) = 1 / W."""
-    return 1.0 / sum(N_i / weight_by_node_id.get(node.Id, 1.0) for N_i, node in zip(N, nodes))
-
-
-def _AsVector(value):
-    return np.atleast_1d(np.asarray(value, dtype=float))
-
-
 def _TensorIndexToVtk(p_u, p_v):
     """Order of the (p_u+1) x (p_v+1) Bezier control points of a VTK Bezier quadrilateral."""
     order = [(0, 0), (p_u, 0), (p_u, p_v), (0, p_v)]
@@ -231,6 +239,21 @@ def _TensorIndexToVtk(p_u, p_v):
     order += [(i, p_v) for i in range(1, p_u)]             # edge 2: +u (VTK orders all edges in +u / +v)
     order += [(0, j) for j in range(1, p_v)]               # edge 3: +v
     order += [(i, j) for j in range(1, p_v) for i in range(1, p_u)]
+    return order
+
+
+def _TriangleIndexToVtk(n):
+    """Barycentric indices (b0, b1, b2), b0 + b1 + b2 = n, of the control points of a VTK Bezier triangle of degree n
+    in VTK order: vertices, edges 0-1, 1-2, 2-0, then the interior recursively. The point (b0, b1, b2) lies at the
+    parametric position (b0, b1) / n."""
+    if n == 0:
+        return [(0, 0, 0)]
+    order = [(0, 0, n), (n, 0, 0), (0, n, 0)]
+    order += [(i, 0, n - i) for i in range(1, n)]
+    order += [(n - i, i, 0) for i in range(1, n)]
+    order += [(0, n - i, i) for i in range(1, n)]
+    if n >= 3:
+        order += [(i + 1, j + 1, k + 1) for i, j, k in _TriangleIndexToVtk(n - 3)]
     return order
 
 
