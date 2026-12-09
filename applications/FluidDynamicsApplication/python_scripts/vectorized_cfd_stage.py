@@ -915,7 +915,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
             self.k[i] *= self.Minv_rho[:, None]
 
         # RK final update
-        # Original (kept for reference): vnew = xp.empty_like(vold), i.e. a new allocation at every substep
         vnew = self.vfrac_buf
         vnew[:] = vold
         for i in range(n_stages):
