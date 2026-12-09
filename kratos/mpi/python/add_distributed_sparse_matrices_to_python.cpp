@@ -209,9 +209,9 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         .def("TransposeSpMV", [](DistributedCsrMatrix<double,IndexType>& rA,
                         DistributedSystemVector<double,IndexType>& x,
                         DistributedSystemVector<double,IndexType>& y){
-            //TransposeSpMV returns ownership of an on-the-fly constructed exporter when none is passed;
+            //TransposeSpMV always returns the exporter it used (constructing one on the fly when none is passed);
             //the exporter is not exposed to python, so the binding owns and releases it here
-            std::unique_ptr<DistributedVectorExporter<IndexType>> p_transpose_exporter(rA.TransposeSpMV(x,y));
+            auto p_transpose_exporter = rA.TransposeSpMV(x,y);
         })
         .def("SpMM", [](const DistributedCsrMatrix<double,IndexType>& self,
                         const DistributedCsrMatrix<double,IndexType>& rB){

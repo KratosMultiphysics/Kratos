@@ -10,7 +10,6 @@
 //  Main authors:    Riccardo Rossi
 
 // System includes
-#include <memory>
 #include <set>
 #include <utility>
 
@@ -395,13 +394,36 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixRectangularMatrix, KratosMPICoreFa
     //check TransposeSpMV
     x.SetValue(0.0);
     y.SetValue(1.0);
-    //note: TransposeSpMV constructs (and returns ownership of) an exporter when none is passed, the caller must delete it
-    std::unique_ptr<DistributedVectorExporter<IndexType>> p_transpose_exporter(A.TransposeSpMV(y, x));
+    //note: TransposeSpMV always returns the exporter it used (constructed on the fly here), owned by the caller
+    auto p_transpose_exporter = A.TransposeSpMV(y, x);
 
     std::vector<double> reference_transpose_spmv_res{20,8,16,20,8,32,28,4,52,16,8,24,12};
     for(unsigned int i=0; i<x.LocalSize(); ++i) {
         IndexType global_i = x.GetNumbering().GlobalId(i);
         KRATOS_EXPECT_NEAR(x[i],  reference_transpose_spmv_res[global_i], 1e-14 );
+    }
+
+    //the deprecated raw-pointer overload is exercised here (so it is instantiated and stays correct)
+    //and must behave identically: first call creates the exporter, second one reuses it, caller owns it
+    x.SetValue(0.0);
+    y.SetValue(1.0);
+    DistributedVectorExporter<IndexType>* p_raw_exporter = nullptr;
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
+    p_raw_exporter = A.TransposeSpMV(y, x, p_raw_exporter);
+    p_raw_exporter = A.TransposeSpMV(y, x, p_raw_exporter);
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
+    KRATOS_EXPECT_NE(nullptr, p_raw_exporter);
+    delete p_raw_exporter;
+
+    //each of the two deprecated TransposeSpMV calls above added A^t * (vector of ones) to the reset x
+    for(unsigned int i=0; i<x.LocalSize(); ++i) {
+        IndexType global_i = x.GetNumbering().GlobalId(i);
+        KRATOS_EXPECT_NEAR(x[i], 2.0*reference_transpose_spmv_res[global_i], 1e-14 );
     }
 
 }
@@ -670,10 +692,12 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixTransposeSpMVAlphaBeta, KratosMPIC
         y2[i] = yv;
     }
 
-    std::unique_ptr<DistributedVectorExporter<IndexType>> p_exporter(A.TransposeSpMV(alpha, x, beta, y));
+    auto p_exporter = A.TransposeSpMV(alpha, x, beta, y);
 
-    auto p_exporter2 = A.TransposeSpMV(alpha, x, beta, y2, p_exporter.get());
-    KRATOS_EXPECT_EQ(p_exporter.get(), p_exporter2);
+    DistributedVectorExporter<IndexType>* p_exporter_raw = p_exporter.get();
+    auto p_exporter2 = A.TransposeSpMV(alpha, x, beta, y2, std::move(p_exporter));
+    KRATOS_EXPECT_EQ(p_exporter_raw, p_exporter2.get()); //the same exporter was reused and returned back
+    KRATOS_EXPECT_EQ(nullptr, p_exporter.get());         //moved out of on the call above
 
     SystemVector<> x_serial(40);
     SystemVector<> y_serial(40);

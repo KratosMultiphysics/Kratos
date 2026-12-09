@@ -14,6 +14,7 @@
 
 // System includes
 #include <iostream>
+#include <memory>
 
 // External includes
 
@@ -538,11 +539,13 @@ public:
     // y += A^t*x  -- where A is *this
     // NOTE: this call INCREMENTS y (y += A^t*x); as with the rest of the framework (uninitializing
     // constructors of SystemVector/DistributedSystemVector) the caller must have initialized y beforehand
-    // NOTE ON OWNERSHIP: when pTransposeExporter is nullptr a new exporter is constructed and returned;
-    // in that case the caller owns the returned pointer and must delete it (reuse it by passing it back in later calls)
-    DistributedVectorExporter<TIndexType>* TransposeSpMV(const DistributedSystemVector<TDataType,TIndexType>& x,
+    // OWNERSHIP: the exporter used for the off-diagonal contribution is ALWAYS returned:
+    //   - if no exporter is passed one is constructed here (constructing it requires communication, so for
+    //     repeated use the caller should keep the returned exporter and pass it back in on later calls)
+    //   - if an exporter is passed it is moved in and returned again (it is moved-from after the call)
+    std::unique_ptr<DistributedVectorExporter<TIndexType>> TransposeSpMV(const DistributedSystemVector<TDataType,TIndexType>& x,
             DistributedSystemVector<TDataType,TIndexType>& y,
-            DistributedVectorExporter<TIndexType>* pTransposeExporter = nullptr
+            std::unique_ptr<DistributedVectorExporter<TIndexType>> pTransposeExporter = nullptr
                                                         ) const
     {
         GetDiagonalBlock().TransposeSpMV(x.GetLocalData(),y.GetLocalData());
@@ -550,10 +553,10 @@ public:
         DenseVector<TDataType> non_local_transpose_data = ZeroVector(GetOffDiagonalBlock().size2());
         GetOffDiagonalBlock().TransposeSpMV(x.GetLocalData(),non_local_transpose_data);
 
-        if(pTransposeExporter == nullptr) //if a nullptr is passed the DistributedVectorExporter is constructed on the flight
+        if(pTransposeExporter == nullptr) //if no exporter is passed in, construct one on the fly
         {
             //constructing the exporter requires communication, so the efficiency of the TransposeSpMV can be increased by passing a constructed exporter
-            pTransposeExporter = new DistributedVectorExporter<TIndexType>(GetComm(),mOffDiagonalGlobalIds,y.GetNumbering());
+            pTransposeExporter = std::make_unique<DistributedVectorExporter<TIndexType>>(GetComm(),mOffDiagonalGlobalIds,y.GetNumbering());
         }
         pTransposeExporter->Apply(y,non_local_transpose_data);
 
@@ -561,13 +564,27 @@ public:
     }
 
     // y += A^t*x  -- where A is *this
-    // NOTE ON OWNERSHIP: same as the overload above (returned exporter must be deleted by the caller when it was created on the fly)
-    DistributedVectorExporter<TIndexType>* TransposeSpMV(
+    // NOTE ON OWNERSHIP: the returned exporter is (and always was) owned by the caller
+    KRATOS_DEPRECATED_MESSAGE("TransposeSpMV with a raw exporter pointer is deprecated; pass and receive the exporter as std::unique_ptr (this overload forwards to the unique_ptr version)")
+    DistributedVectorExporter<TIndexType>* TransposeSpMV(const DistributedSystemVector<TDataType,TIndexType>& x,
+            DistributedSystemVector<TDataType,TIndexType>& y,
+            DistributedVectorExporter<TIndexType>* pTransposeExporter
+                                                        ) const
+    {
+        //note: pTransposeExporter has no default on purpose, so that plain TransposeSpMV(x, y) calls
+        //resolve unambiguously to the std::unique_ptr overload above (raw callers must pass an exporter
+        //explicitly and keep owning the returned one, exactly as before)
+        return TransposeSpMV(x, y, std::unique_ptr<DistributedVectorExporter<TIndexType>>(pTransposeExporter)).release();
+    }
+
+    // y = alpha*A^t*x + beta*y  -- where A is *this
+    // NOTE ON OWNERSHIP: same as the overload above (the exporter used is always returned)
+    std::unique_ptr<DistributedVectorExporter<TIndexType>> TransposeSpMV(
         TDataType alpha,
         const DistributedSystemVector<TDataType,TIndexType>& x,
         TDataType beta,
         DistributedSystemVector<TDataType,TIndexType>& y,
-        DistributedVectorExporter<TIndexType>* pTransposeExporter = nullptr
+        std::unique_ptr<DistributedVectorExporter<TIndexType>> pTransposeExporter = nullptr
     ) const
     {
         GetDiagonalBlock().TransposeSpMV(alpha,x.GetLocalData(),beta,y.GetLocalData());
@@ -575,14 +592,29 @@ public:
         DenseVector<TDataType> non_local_transpose_data = ZeroVector(GetOffDiagonalBlock().size2());
         GetOffDiagonalBlock().TransposeSpMV(alpha,x.GetLocalData(),beta,non_local_transpose_data);
 
-        if(pTransposeExporter == nullptr) //if a nullptr is passed the DistributedVectorExporter is constructed on the flight
+        if(pTransposeExporter == nullptr) //if no exporter is passed in, construct one on the fly
         {
             //constructing the exporter requires communication, so the efficiency of the TransposeSpMV can be increased by passing a constructed exporter
-            pTransposeExporter = new DistributedVectorExporter<TIndexType>(GetComm(),mOffDiagonalGlobalIds,y.GetNumbering());
+            pTransposeExporter = std::make_unique<DistributedVectorExporter<TIndexType>>(GetComm(),mOffDiagonalGlobalIds,y.GetNumbering());
         }
         pTransposeExporter->Apply(y,non_local_transpose_data);
 
         return pTransposeExporter;
+    }
+
+    // y = alpha*A^t*x + beta*y  -- where A is *this
+    // NOTE ON OWNERSHIP: the returned exporter is (and always was) owned by the caller
+    KRATOS_DEPRECATED_MESSAGE("TransposeSpMV with a raw exporter pointer is deprecated; pass and receive the exporter as std::unique_ptr (this overload forwards to the unique_ptr version)")
+    DistributedVectorExporter<TIndexType>* TransposeSpMV(
+        TDataType alpha,
+        const DistributedSystemVector<TDataType,TIndexType>& x,
+        TDataType beta,
+        DistributedSystemVector<TDataType,TIndexType>& y,
+        DistributedVectorExporter<TIndexType>* pTransposeExporter
+    ) const
+    {
+        //see the note on the other deprecated overload (no default, to keep overload resolution unambiguous)
+        return TransposeSpMV(alpha, x, beta, y, std::unique_ptr<DistributedVectorExporter<TIndexType>>(pTransposeExporter)).release();
     }
 
     TDataType NormFrobenius() const
