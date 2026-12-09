@@ -42,7 +42,7 @@ conditions)
 ### Residual convergence with master-slave constraints
 
 See [residual convergence with master-slave constraints](custom_utilities/README.md#residual-convergence-with-master-slave-constraints)
-for the `residual_representation` solver setting.
+for the strategy-dependent handling of master and slave residuals.
 
 ### How to compile Geo-Mechanics Application
 

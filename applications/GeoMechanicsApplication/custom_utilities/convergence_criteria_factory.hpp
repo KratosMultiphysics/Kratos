@@ -100,30 +100,10 @@ private:
         const auto entries_to_copy = std::vector{"residual_absolute_tolerance"s, "residual_relative_tolerance"s};
         const auto convergence_inputs =
             ParametersUtilities::CopyOptionalParameters(rSolverSettings, entries_to_copy);
-        return std::make_shared<ResidualCriterionType>(
-            convergence_inputs, GetResidualRepresentationFromSolverSettings(rSolverSettings));
-    }
-
-    static typename ResidualCriterionType::ResidualRepresentation GetResidualRepresentationFromSolverSettings(const Parameters& rSolverSettings)
-    {
-        if (rSolverSettings.Has("residual_representation"s)) {
-            const auto representation =
-                GeoStringUtilities::ToLower(rSolverSettings["residual_representation"s].GetString());
-            if (representation == "raw"s) {
-                return ResidualCriterionType::ResidualRepresentation::Raw;
-            }
-            if (representation == "constraint_reduced"s) {
-                return ResidualCriterionType::ResidualRepresentation::ConstraintReduced;
-            }
-            KRATOS_ERROR << "Unknown residual_representation (" << representation
-                         << "), supported values are: raw, constraint_reduced." << std::endl;
-        }
-
-        if (rSolverSettings.Has("strategy_type"s) &&
-            GeoStringUtilities::ToLower(rSolverSettings["strategy_type"s].GetString()) == "quasi_newton"s) {
-            return ResidualCriterionType::ResidualRepresentation::ConstraintReduced;
-        }
-        return ResidualCriterionType::ResidualRepresentation::Raw;
+        const auto use_master_residuals =
+            rSolverSettings.Has("strategy_type"s) &&
+            GeoStringUtilities::ToLower(rSolverSettings["strategy_type"s].GetString()) == "quasi_newton"s;
+        return std::make_shared<ResidualCriterionType>(convergence_inputs, use_master_residuals);
     }
 
     static ConvergenceCriterionSharedPtr CreateWaterPressureCriterion(const Parameters& rSolverSettings)

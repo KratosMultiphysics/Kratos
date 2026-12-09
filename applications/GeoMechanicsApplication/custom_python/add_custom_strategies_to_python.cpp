@@ -64,7 +64,6 @@ void AddCustomStrategiesToPython(pybind11::module& m)
     using ResidualCriteriaType = ResidualCriteria<SparseSpaceType, LocalSpaceType>;
     using GeoMechanicsResidualCriteriaType =
         GeoMechanicsResidualCriteria<SparseSpaceType, LocalSpaceType>;
-    using ResidualRepresentation = GeoMechanicsResidualCriteriaType::ResidualRepresentation;
     using ConvergenceCriteriaFactoryType =
         ConvergenceCriteriaFactory<SparseSpaceType, LocalSpaceType>;
 
@@ -93,22 +92,12 @@ void AddCustomStrategiesToPython(pybind11::module& m)
     using GeoMechanicsNewtonRaphsonStrategyWithSeepageType =
         GeoMechanicsNewtonRaphsonStrategyWithSeepage<SparseSpaceType, LocalSpaceType, LinearSolverType>;
 
-    py::enum_<ResidualRepresentation>(m, "GeoMechanicsResidualRepresentation", py::module_local(),
-                                      "Residual representation used by the GeoMechanics residual criterion.")
-        .value("Raw", ResidualRepresentation::Raw, "Excludes master and slave residual DOFs.")
-        .value("ConstraintReduced", ResidualRepresentation::ConstraintReduced,
-               "Retains independent master residual DOFs and excludes slave DOFs.");
-
     py::class_<GeoMechanicsResidualCriteriaType, std::shared_ptr<GeoMechanicsResidualCriteriaType>,
                ResidualCriteriaType>(
         m, "GeoMechanicsResidualCriteria", py::module_local(),
-        "Residual convergence criterion with configurable MPC residual representation.")
-        .def(py::init<Parameters, ResidualRepresentation>(), py::arg("parameters"),
-             py::arg("representation"),
-             "Constructs the criterion from tolerance parameters and a residual representation.")
-        .def("GetResidualRepresentation",
-             &GeoMechanicsResidualCriteriaType::GetResidualRepresentation,
-             "Returns the residual representation used by this criterion.");
+        "Residual convergence criterion with strategy-dependent master residual handling.")
+        .def(py::init<Parameters>(), py::arg("parameters"),
+             "Constructs the criterion from tolerance parameters.");
 
     m.def(
         "CreateGeoMechanicsResidualCriterion",
@@ -118,11 +107,6 @@ void AddCustomStrategiesToPython(pybind11::module& m)
                 solver_settings["convergence_criterion"].SetString("residual_criterion");
             } else {
                 solver_settings.AddString("convergence_criterion", "residual_criterion");
-            }
-
-            if (solver_settings.Has("residual_representation") &&
-                solver_settings["residual_representation"].GetString().empty()) {
-                solver_settings.RemoveValue("residual_representation");
             }
 
             auto p_criterion = ConvergenceCriteriaFactoryType::Create(solver_settings);

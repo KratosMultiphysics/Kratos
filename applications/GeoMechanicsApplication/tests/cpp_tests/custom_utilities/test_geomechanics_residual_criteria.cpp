@@ -85,11 +85,10 @@ KRATOS_TEST_CASE_IN_SUITE(GeoMechanicsResidualCriteria_MasksActiveConstraintDofs
 
     KRATOS_EXPECT_EQ(criterion.GetActiveDofs(), (std::vector<int>{0, 0, 0, 1}));
 
-    TestableGeoMechanicsResidualCriteria reduced_criterion{
-        GeoMechanicsResidualCriteriaType::ResidualRepresentation::ConstraintReduced};
-    reduced_criterion.ComputeActiveDofs(r_model_part, dof_set);
+    TestableGeoMechanicsResidualCriteria master_residual_criterion{true};
+    master_residual_criterion.ComputeActiveDofs(r_model_part, dof_set);
 
-    KRATOS_EXPECT_EQ(reduced_criterion.GetActiveDofs(), (std::vector<int>{1, 0, 0, 1}));
+    KRATOS_EXPECT_EQ(master_residual_criterion.GetActiveDofs(), (std::vector<int>{1, 0, 0, 1}));
 }
 
 KRATOS_TEST_CASE_IN_SUITE(GeoMechanicsResidualCriteria_ConvergesForRawTiedDofResidual, KratosGeoMechanicsFastSuite)
@@ -123,7 +122,7 @@ KRATOS_TEST_CASE_IN_SUITE(GeoMechanicsResidualCriteria_ConvergesForRawTiedDofRes
     KRATOS_EXPECT_TRUE(criterion.PostCriteria(r_model_part, dof_set, A, dx, rb));
 }
 
-KRATOS_TEST_CASE_IN_SUITE(GeoMechanicsResidualCriteria_RetainsMastersForReducedResidual, KratosGeoMechanicsFastSuite)
+KRATOS_TEST_CASE_IN_SUITE(GeoMechanicsResidualCriteria_RetainsMasterResidualWhenEnabled, KratosGeoMechanicsFastSuite)
 {
     Model model;
     auto& r_model_part = model.CreateModelPart("Main");
@@ -143,8 +142,7 @@ KRATOS_TEST_CASE_IN_SUITE(GeoMechanicsResidualCriteria_RetainsMastersForReducedR
     dof_set.push_back(r_master_node.pGetDof(WATER_PRESSURE));
     dof_set.push_back(r_slave_node.pGetDof(WATER_PRESSURE));
 
-    GeoMechanicsResidualCriteriaType criterion{
-        GeoMechanicsResidualCriteriaType::ResidualRepresentation::ConstraintReduced};
+    GeoMechanicsResidualCriteriaType criterion{true};
     CompressedMatrix A;
     Vector           dx(2);
     Vector           rb(2);

@@ -30,27 +30,24 @@ public:
     using TDataType               = typename BaseType::TDataType;
     using TSystemVectorType       = typename BaseType::TSystemVectorType;
 
-    enum class ResidualRepresentation { Raw, ConstraintReduced };
-
-    explicit GeoMechanicsResidualCriteria(ResidualRepresentation Representation = ResidualRepresentation::Raw)
-        : BaseType(), mResidualRepresentation(Representation)
+    explicit GeoMechanicsResidualCriteria(bool UseMasterResiduals = false)
+        : BaseType(), mUseMasterResiduals(UseMasterResiduals)
     {
     }
 
-    explicit GeoMechanicsResidualCriteria(Parameters ThisParameters,
-                                          ResidualRepresentation Representation = ResidualRepresentation::Raw)
-        : BaseType(std::move(ThisParameters)), mResidualRepresentation(Representation)
+    explicit GeoMechanicsResidualCriteria(Parameters ThisParameters, bool UseMasterResiduals = false)
+        : BaseType(std::move(ThisParameters)), mUseMasterResiduals(UseMasterResiduals)
     {
     }
 
     typename ConvergenceCriteriaType::Pointer Create(Parameters ThisParameters) const override
     {
-        return Kratos::make_shared<GeoMechanicsResidualCriteria>(std::move(ThisParameters), mResidualRepresentation);
+        return Kratos::make_shared<GeoMechanicsResidualCriteria>(std::move(ThisParameters), mUseMasterResiduals);
     }
 
-    [[nodiscard]] ResidualRepresentation GetResidualRepresentation() const
+    [[nodiscard]] bool UsesMasterResiduals() const
     {
-        return mResidualRepresentation;
+        return mUseMasterResiduals;
     }
 
 protected:
@@ -64,10 +61,10 @@ protected:
             }
         }
 
-        // Raw residuals include both sides of an MPC; reduced residuals retain the independent master equations.
+        // Master residuals are included only for Quasi-Newton; slave residuals are always excluded.
         for (const auto& r_constraint : rModelPart.MasterSlaveConstraints()) {
             if (r_constraint.IsActive()) {
-                if (mResidualRepresentation == ResidualRepresentation::Raw) {
+                if (!mUseMasterResiduals) {
                     for (const auto& p_master_dof : r_constraint.GetMasterDofsVector()) {
                         this->mActiveDofs[p_master_dof->EquationId()] = 0;
                     }
@@ -93,7 +90,7 @@ protected:
     }
 
 private:
-    ResidualRepresentation mResidualRepresentation;
+    bool mUseMasterResiduals;
 };
 
 } // namespace Kratos

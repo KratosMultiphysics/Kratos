@@ -97,7 +97,6 @@ class GeoMechanicalSolver(PythonSolver):
             "displacement_absolute_tolerance": 1.0e-9,
             "residual_relative_tolerance": 1.0e-4,
             "residual_absolute_tolerance": 1.0e-9,
-            "residual_representation": "",
             "desired_iterations"         : 4,
             "max_radius_factor"          : 20.0,
             "min_radius_factor"          : 0.5,
