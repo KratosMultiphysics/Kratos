@@ -563,20 +563,6 @@ public:
         return pTransposeExporter;
     }
 
-    // y += A^t*x  -- where A is *this
-    // NOTE ON OWNERSHIP: the returned exporter is (and always was) owned by the caller
-    KRATOS_DEPRECATED_MESSAGE("TransposeSpMV with a raw exporter pointer is deprecated; pass and receive the exporter as std::unique_ptr (this overload forwards to the unique_ptr version)")
-    DistributedVectorExporter<TIndexType>* TransposeSpMV(const DistributedSystemVector<TDataType,TIndexType>& x,
-            DistributedSystemVector<TDataType,TIndexType>& y,
-            DistributedVectorExporter<TIndexType>* pTransposeExporter
-                                                        ) const
-    {
-        //note: pTransposeExporter has no default on purpose, so that plain TransposeSpMV(x, y) calls
-        //resolve unambiguously to the std::unique_ptr overload above (raw callers must pass an exporter
-        //explicitly and keep owning the returned one, exactly as before)
-        return TransposeSpMV(x, y, std::unique_ptr<DistributedVectorExporter<TIndexType>>(pTransposeExporter)).release();
-    }
-
     // y = alpha*A^t*x + beta*y  -- where A is *this
     // NOTE ON OWNERSHIP: same as the overload above (the exporter used is always returned)
     std::unique_ptr<DistributedVectorExporter<TIndexType>> TransposeSpMV(
@@ -600,21 +586,6 @@ public:
         pTransposeExporter->Apply(y,non_local_transpose_data);
 
         return pTransposeExporter;
-    }
-
-    // y = alpha*A^t*x + beta*y  -- where A is *this
-    // NOTE ON OWNERSHIP: the returned exporter is (and always was) owned by the caller
-    KRATOS_DEPRECATED_MESSAGE("TransposeSpMV with a raw exporter pointer is deprecated; pass and receive the exporter as std::unique_ptr (this overload forwards to the unique_ptr version)")
-    DistributedVectorExporter<TIndexType>* TransposeSpMV(
-        TDataType alpha,
-        const DistributedSystemVector<TDataType,TIndexType>& x,
-        TDataType beta,
-        DistributedSystemVector<TDataType,TIndexType>& y,
-        DistributedVectorExporter<TIndexType>* pTransposeExporter
-    ) const
-    {
-        //see the note on the other deprecated overload (no default, to keep overload resolution unambiguous)
-        return TransposeSpMV(alpha, x, beta, y, std::unique_ptr<DistributedVectorExporter<TIndexType>>(pTransposeExporter)).release();
     }
 
     TDataType NormFrobenius() const

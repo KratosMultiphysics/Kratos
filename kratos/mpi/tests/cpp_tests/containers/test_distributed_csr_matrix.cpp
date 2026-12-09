@@ -403,29 +403,6 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixRectangularMatrix, KratosMPICoreFa
         KRATOS_EXPECT_NEAR(x[i],  reference_transpose_spmv_res[global_i], 1e-14 );
     }
 
-    //the deprecated raw-pointer overload is exercised here (so it is instantiated and stays correct)
-    //and must behave identically: first call creates the exporter, second one reuses it, caller owns it
-    x.SetValue(0.0);
-    y.SetValue(1.0);
-    DistributedVectorExporter<IndexType>* p_raw_exporter = nullptr;
-#if defined(__GNUC__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-#endif
-    p_raw_exporter = A.TransposeSpMV(y, x, p_raw_exporter);
-    p_raw_exporter = A.TransposeSpMV(y, x, p_raw_exporter);
-#if defined(__GNUC__)
-#pragma GCC diagnostic pop
-#endif
-    KRATOS_EXPECT_NE(nullptr, p_raw_exporter);
-    delete p_raw_exporter;
-
-    //each of the two deprecated TransposeSpMV calls above added A^t * (vector of ones) to the reset x
-    for(unsigned int i=0; i<x.LocalSize(); ++i) {
-        IndexType global_i = x.GetNumbering().GlobalId(i);
-        KRATOS_EXPECT_NEAR(x[i], 2.0*reference_transpose_spmv_res[global_i], 1e-14 );
-    }
-
 }
 
 KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrix1DLaplacianAMGCLConstruction, KratosMPICoreFastSuite)
