@@ -320,4 +320,31 @@ KRATOS_TEST_CASE_IN_SUITE(CSRMatrixFindValueIndex, KratosCoreFastSuite)
     KRATOS_CHECK_EQUAL(A.FindValueIndex(2,4), 5);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(CSRMatrixClear, KratosCoreFastSuite)
+{
+    //Clear() must release the sparsity pattern and the values, so that size1/size2/nnz all report zero
+    SparseContiguousRowGraph<> Agraph(3);
+    Agraph.AddEntry(0,0); Agraph.AddEntry(0,3);
+    Agraph.AddEntry(1,1);
+    Agraph.AddEntry(2,3); Agraph.AddEntry(2,4);
+    Agraph.Finalize();
+
+    CsrMatrix<double> A(Agraph);
+    A.BeginAssemble();
+    A.AssembleEntry(1.0,0,0); A.AssembleEntry(7.0,0,3);
+    A.AssembleEntry(3.0,1,1);
+    A.AssembleEntry(7.0,2,3); A.AssembleEntry(7.0,2,4);
+    A.FinalizeAssemble();
+
+    //Sanity check before clearing
+    KRATOS_CHECK_EQUAL(A.size1(), 3);
+    KRATOS_CHECK_EQUAL(A.nnz(), 5);
+
+    A.Clear();
+
+    KRATOS_CHECK_EQUAL(A.size1(), 0);
+    KRATOS_CHECK_EQUAL(A.size2(), 0);
+    KRATOS_CHECK_EQUAL(A.nnz(), 0);
+}
+
 } // namespace Kratos::Testing
