@@ -1130,8 +1130,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         v_new_dirichlet = (v.ravel()[self.fix_vel_indices]).copy()
         v_old_dirichlet = (vold.ravel()[self.fix_vel_indices]).copy()
 
-        # Original (kept for reference): TODO allocate this once and reuse it; vnew = xp.empty_like(vold)
-        # Now allocated once in AllocateWorkArrays (self.vnew_buf) and reused by every call of this method.
         vnew = self.vnew_buf
 
         # Perform substepping
