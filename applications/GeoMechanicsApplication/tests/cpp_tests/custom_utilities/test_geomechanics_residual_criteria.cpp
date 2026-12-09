@@ -143,9 +143,9 @@ KRATOS_TEST_CASE_IN_SUITE(GeoMechanicsResidualCriteria_RetainsMasterResidualWhen
     dof_set.push_back(r_slave_node.pGetDof(WATER_PRESSURE));
 
     GeoMechanicsResidualCriteriaType criterion{true};
-    CompressedMatrix A;
-    Vector           dx(2);
-    Vector           rb(2);
+    CompressedMatrix                 A;
+    Vector                           dx(2);
+    Vector                           rb(2);
     rb[0] = 1.0;
     rb[1] = 0.0;
 

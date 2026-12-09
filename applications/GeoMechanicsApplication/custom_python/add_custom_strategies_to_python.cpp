@@ -61,11 +61,9 @@ void AddCustomStrategiesToPython(pybind11::module& m)
     using BaseSchemeType = Scheme<SparseSpaceType, LocalSpaceType>;
     using BuilderAndSolverType = BuilderAndSolver<SparseSpaceType, LocalSpaceType, LinearSolverType>;
     using ConvergenceCriteriaType = ConvergenceCriteria<SparseSpaceType, LocalSpaceType>;
-    using ResidualCriteriaType = ResidualCriteria<SparseSpaceType, LocalSpaceType>;
-    using GeoMechanicsResidualCriteriaType =
-        GeoMechanicsResidualCriteria<SparseSpaceType, LocalSpaceType>;
-    using ConvergenceCriteriaFactoryType =
-        ConvergenceCriteriaFactory<SparseSpaceType, LocalSpaceType>;
+    using ResidualCriteriaType    = ResidualCriteria<SparseSpaceType, LocalSpaceType>;
+    using GeoMechanicsResidualCriteriaType = GeoMechanicsResidualCriteria<SparseSpaceType, LocalSpaceType>;
+    using ConvergenceCriteriaFactoryType = ConvergenceCriteriaFactory<SparseSpaceType, LocalSpaceType>;
 
     using NewmarkQuasistaticUPwSchemeType = NewmarkQuasistaticUPwScheme<SparseSpaceType, LocalSpaceType>;
     using NewmarkQuasistaticDampedUPwSchemeType =
@@ -92,33 +90,26 @@ void AddCustomStrategiesToPython(pybind11::module& m)
     using GeoMechanicsNewtonRaphsonStrategyWithSeepageType =
         GeoMechanicsNewtonRaphsonStrategyWithSeepage<SparseSpaceType, LocalSpaceType, LinearSolverType>;
 
-    py::class_<GeoMechanicsResidualCriteriaType, std::shared_ptr<GeoMechanicsResidualCriteriaType>,
-               ResidualCriteriaType>(
+    py::class_<GeoMechanicsResidualCriteriaType, std::shared_ptr<GeoMechanicsResidualCriteriaType>, ResidualCriteriaType>(
         m, "GeoMechanicsResidualCriteria", py::module_local(),
         "Residual convergence criterion with strategy-dependent master residual handling.")
-        .def(py::init<Parameters>(), py::arg("parameters"),
-             "Constructs the criterion from tolerance parameters.");
+        .def(py::init<Parameters>(), py::arg("parameters"), "Constructs the criterion from tolerance parameters.");
 
-    m.def(
-        "CreateGeoMechanicsResidualCriterion",
-        [](const Parameters& rSolverSettings) {
-            Parameters solver_settings(rSolverSettings.WriteJsonString());
-            if (solver_settings.Has("convergence_criterion")) {
-                solver_settings["convergence_criterion"].SetString("residual_criterion");
-            } else {
-                solver_settings.AddString("convergence_criterion", "residual_criterion");
-            }
+    m.def("CreateGeoMechanicsResidualCriterion", [](const Parameters& rSolverSettings) {
+        Parameters solver_settings(rSolverSettings.WriteJsonString());
+        if (solver_settings.Has("convergence_criterion")) {
+            solver_settings["convergence_criterion"].SetString("residual_criterion");
+        } else {
+            solver_settings.AddString("convergence_criterion", "residual_criterion");
+        }
 
-            auto p_criterion = ConvergenceCriteriaFactoryType::Create(solver_settings);
-            auto p_residual_criterion =
-                std::dynamic_pointer_cast<GeoMechanicsResidualCriteriaType>(p_criterion);
-            KRATOS_ERROR_IF_NOT(p_residual_criterion)
-                << "The convergence criteria factory did not create a GeoMechanics residual criterion."
-                << std::endl;
-            return p_residual_criterion;
-        },
-        py::arg("solver_settings"),
-        "Creates a GeoMechanics residual criterion using the convergence criteria factory.");
+        auto p_criterion = ConvergenceCriteriaFactoryType::Create(solver_settings);
+        auto p_residual_criterion = std::dynamic_pointer_cast<GeoMechanicsResidualCriteriaType>(p_criterion);
+        KRATOS_ERROR_IF_NOT(p_residual_criterion)
+            << "The convergence criteria factory did not create a GeoMechanics residual criterion."
+            << std::endl;
+        return p_residual_criterion;
+    }, py::arg("solver_settings"), "Creates a GeoMechanics residual criterion using the convergence criteria factory.");
 
     py::class_<NewmarkQuasistaticUPwSchemeType, typename NewmarkQuasistaticUPwSchemeType::Pointer, BaseSchemeType>(
         m, "NewmarkQuasistaticUPwScheme", py::module_local())

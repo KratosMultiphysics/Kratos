@@ -45,10 +45,7 @@ public:
         return Kratos::make_shared<GeoMechanicsResidualCriteria>(std::move(ThisParameters), mUseMasterResiduals);
     }
 
-    [[nodiscard]] bool UsesMasterResiduals() const
-    {
-        return mUseMasterResiduals;
-    }
+    [[nodiscard]] bool UsesMasterResiduals() const { return mUseMasterResiduals; }
 
 protected:
     void ComputeActiveDofs(ModelPart& rModelPart, const DofsArrayType& rDofSet) override

@@ -146,8 +146,7 @@ KRATOS_TEST_CASE_IN_SUITE(Create_Throws_WhenConvergenceCriterionIsUnknown, Krato
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(ConvergenceCriteriaFactoryType::Create(invalid_parameters), "The convergence_criterion (something_unknown) is unknown, supported criteria are: and_criterion, displacement_and_water_pressure_criterion, displacement_criterion, or_criterion, residual_criterion, water_pressure_criterion");
 }
 
-class CreateResidualCriterionMasterResidualTest
-    : public ::testing::TestWithParam<std::pair<std::string, bool>>
+class CreateResidualCriterionMasterResidualTest : public ::testing::TestWithParam<std::pair<std::string, bool>>
 {
 };
 
@@ -164,11 +163,9 @@ TEST_P(CreateResidualCriterionMasterResidualTest, SelectsMasterResidualUsageFrom
 INSTANTIATE_TEST_SUITE_P(
     KratosGeoMechanicsFastSuiteWithoutKernel,
     CreateResidualCriterionMasterResidualTest,
-    ::testing::Values(
-        std::make_pair(R"({"convergence_criterion": "residual_criterion", "strategy_type": "newton_raphson"})"s,
-                       false),
-        std::make_pair(R"({"convergence_criterion": "residual_criterion", "strategy_type": "Quasi_Newton"})"s,
-                       true),
-        std::make_pair(R"({"convergence_criterion": "residual_criterion"})"s, false)));
+    ::testing::Values(std::make_pair(R"({"convergence_criterion": "residual_criterion", "strategy_type": "newton_raphson"})"s,
+                                     false),
+                      std::make_pair(R"({"convergence_criterion": "residual_criterion", "strategy_type": "Quasi_Newton"})"s, true),
+                      std::make_pair(R"({"convergence_criterion": "residual_criterion"})"s, false)));
 
 } // namespace Kratos::Testing
