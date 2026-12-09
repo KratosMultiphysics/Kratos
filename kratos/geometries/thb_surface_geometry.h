@@ -1061,6 +1061,12 @@ public:
             + "D THBSurfaceGeometry (" + std::to_string(mLevels.size()) + " level(s))";
     }
 
+    /**
+     * @brief Global refinement: inserts NbPerSpanU / NbPerSpanV knots into every span of level 0 and
+     *        rebuilds the finer levels from it with the same steps they were created with (knot
+     *        bisection, degree elevation or both) and the same refinement domains. Inserting the
+     *        knots into every level separately would break the nesting of degree-elevated levels.
+     */
     void InsertKnotsGlobal(
         const SizeType NbPerSpanU,
         const SizeType NbPerSpanV,
@@ -1073,129 +1079,135 @@ public:
         using NodeType = Node;
         using TempSurfType = NurbsSurfaceGeometry<3, PointerVector<NodeType>>;
 
-        const SizeType n_levels = mLevels.size();
-        std::vector<PointerVector<NodeType>> new_points(n_levels);
-        std::vector<Vector>                  new_weights(n_levels);
-
-        for (SizeType l = 0; l < n_levels; ++l) {
-            const SizeType num_cps_u = NumberOfControlPointsU(l);
-            const SizeType num_cps_v = NumberOfControlPointsV(l);
-            const bool is_rational = (mLevels[l].Weights.size() > 0);
-
-            // Reconstruct full CP grid: active CPs from packed points, inactive from CoordsSnapshot.
-            PointerVector<NodeType> full_points;
-            full_points.resize(num_cps_u * num_cps_v);
-            Vector full_weights(num_cps_u * num_cps_v);
-            for (SizeType flat = 0; flat < num_cps_u * num_cps_v; ++flat) {
-                const double weight = is_rational ? mLevels[l].Weights[flat] : 1.0;
-                full_weights[flat] = weight;
-                if (mActiveFunctions[l][flat]) {
-                    const SizeType packed = mActiveOffset[l] + static_cast<SizeType>(mActiveLocalIndex[l][flat]);
-                    const auto& pt = *this->pGetPoint(packed);
-                    full_points(flat) = Kratos::make_intrusive<NodeType>(0, pt.X(), pt.Y(), pt.Z());
-                } else {
-                    const auto& c = mLevels[l].CoordsSnapshot[flat];
-                    full_points(flat) = Kratos::make_intrusive<NodeType>(0, c[0], c[1], c[2]);
-                }
+        // Steps that create every level from the one below: {degree elevation, knot bisection}
+        std::vector<std::pair<bool, bool>> level_steps;
+        for (SizeType l = 1; l < mLevels.size(); ++l) {
+            const THBLevel& r_coarse = mLevels[l - 1];
+            const THBLevel& r_fine = mLevels[l];
+            const bool elevate = (r_fine.DegreeU == r_coarse.DegreeU + 1) && (r_fine.DegreeV == r_coarse.DegreeV + 1);
+            KRATOS_ERROR_IF(!elevate && (r_fine.DegreeU != r_coarse.DegreeU || r_fine.DegreeV != r_coarse.DegreeV))
+                << "THBSurfaceGeometry::InsertKnotsGlobal: unsupported degree change between levels "
+                << l - 1 << " and " << l << "." << std::endl;
+            Vector knots_u = elevate ? ComputeDegreeElevationMatrix1D(r_coarse.KnotsU, r_coarse.DegreeU).first : r_coarse.KnotsU;
+            Vector knots_v = elevate ? ComputeDegreeElevationMatrix1D(r_coarse.KnotsV, r_coarse.DegreeV).first : r_coarse.KnotsV;
+            const bool bisect = !SameKnots(knots_u, r_fine.KnotsU) || !SameKnots(knots_v, r_fine.KnotsV);
+            if (bisect) {
+                knots_u = BisectKnots(knots_u);
+                knots_v = BisectKnots(knots_v);
             }
-
-            // Extract unique span boundaries from a knot vector.
-            auto span_boundaries = [](const Vector& knots) {
-                std::vector<double> boundaries;
-                for (SizeType k = 0; k < knots.size(); ++k)
-                    if (boundaries.empty() || knots[k] > boundaries.back() + 1e-12)
-                        boundaries.push_back(knots[k]);
-                return boundaries;
-            };
-
-            // Compute knots to insert uniformly per span.
-            std::vector<double> knots_to_insert_u, knots_to_insert_v;
-            if (NbPerSpanU > 0) {
-                const auto boundaries = span_boundaries(mLevels[l].KnotsU);
-                for (SizeType i = 0; i + 1 < boundaries.size(); ++i) {
-                    const double delta_u = (boundaries[i+1] - boundaries[i]) / (NbPerSpanU + 1);
-                    for (SizeType j = 1; j <= NbPerSpanU; ++j)
-                        knots_to_insert_u.push_back(boundaries[i] + delta_u * j);
-                }
-            }
-            if (NbPerSpanV > 0) {
-                const auto boundaries = span_boundaries(mLevels[l].KnotsV);
-                for (SizeType i = 0; i + 1 < boundaries.size(); ++i) {
-                    const double delta_v = (boundaries[i+1] - boundaries[i]) / (NbPerSpanV + 1);
-                    for (SizeType j = 1; j <= NbPerSpanV; ++j)
-                        knots_to_insert_v.push_back(boundaries[i] + delta_v * j);
-                }
-            }
-
-            // Apply KnotRefinementU, then KnotRefinementV on the intermediate result.
-            PointerVector<NodeType> points_after_u = full_points;
-            Vector knots_u_refined = mLevels[l].KnotsU;
-            Vector weights_after_u = full_weights;
-            if (NbPerSpanU > 0) {
-                auto p_temp = Kratos::make_shared<TempSurfType>(
-                    full_points, mLevels[l].DegreeU, mLevels[l].DegreeV,
-                    mLevels[l].KnotsU, mLevels[l].KnotsV, full_weights);
-                NurbsSurfaceRefinementUtilities::KnotRefinementU(*p_temp, knots_to_insert_u,
-                    points_after_u, knots_u_refined, weights_after_u);
-            }
-
-            PointerVector<NodeType> points_final = points_after_u;
-            Vector knots_v_refined = mLevels[l].KnotsV;
-            Vector weights_final   = weights_after_u;
-            if (NbPerSpanV > 0) {
-                auto p_temp = Kratos::make_shared<TempSurfType>(
-                    points_after_u, mLevels[l].DegreeU, mLevels[l].DegreeV,
-                    knots_u_refined, mLevels[l].KnotsV, weights_after_u);
-                NurbsSurfaceRefinementUtilities::KnotRefinementV(*p_temp, knots_to_insert_v,
-                    points_final, knots_v_refined, weights_final);
-            }
-
-            // Store results and update level knot vectors.
-            new_points[l]  = points_final;
-            new_weights[l] = weights_final;
-            mLevels[l].KnotsU = knots_u_refined;
-            mLevels[l].KnotsV = knots_v_refined;
-            if (is_rational)
-                mLevels[l].Weights = weights_final;
+            KRATOS_ERROR_IF(!SameKnots(knots_u, r_fine.KnotsU) || !SameKnots(knots_v, r_fine.KnotsV))
+                << "THBSurfaceGeometry::InsertKnotsGlobal: level " << l << " is not obtained from level "
+                << l - 1 << " by uniform knot bisection and/or degree elevation." << std::endl;
+            level_steps.emplace_back(elevate, bisect);
         }
 
-        // Recompute active functions with the refined knot vectors.
-        for (SizeType l = 0; l < n_levels; ++l)
-            mActiveFunctions[l].assign(NumberOfControlPointsU(l) * NumberOfControlPointsV(l), true);
-        ComputeActiveFunctions();
+        // Full control point grid of level 0: active points from the packed points, inactive ones from the snapshot
+        const THBLevel level_0 = mLevels[0];
+        const SizeType num_cps_u = NumberOfControlPointsU(0);
+        const SizeType num_cps_v = NumberOfControlPointsV(0);
+        const bool is_rational = (level_0.Weights.size() > 0);
+        PointerVector<NodeType> full_points;
+        full_points.resize(num_cps_u * num_cps_v);
+        Vector full_weights(num_cps_u * num_cps_v);
+        for (SizeType flat = 0; flat < num_cps_u * num_cps_v; ++flat) {
+            full_weights[flat] = is_rational ? level_0.Weights[flat] : 1.0;
+            if (mActiveFunctions[0][flat]) {
+                const auto& r_point = *this->pGetPoint(mActiveOffset[0] + static_cast<SizeType>(mActiveLocalIndex[0][flat]));
+                full_points(flat) = Kratos::make_intrusive<NodeType>(0, r_point.X(), r_point.Y(), r_point.Z());
+            } else {
+                const auto& r_coordinates = level_0.CoordsSnapshot[flat];
+                full_points(flat) = Kratos::make_intrusive<NodeType>(0, r_coordinates[0], r_coordinates[1], r_coordinates[2]);
+            }
+        }
 
-        // Remove old nodes and rebuild packed Points().
-        for (auto& rPt : this->Points())
-            rPt.Set(TO_ERASE, true);
+        // Knots inserted uniformly into every span of level 0
+        const auto knots_to_insert = [](const Vector& rKnots, const SizeType NbPerSpan) {
+            std::vector<double> boundaries, knots;
+            for (SizeType k = 0; k < rKnots.size(); ++k)
+                if (boundaries.empty() || rKnots[k] > boundaries.back() + 1e-12)
+                    boundaries.push_back(rKnots[k]);
+            for (SizeType i = 0; i + 1 < boundaries.size(); ++i)
+                for (SizeType j = 1; j <= NbPerSpan; ++j)
+                    knots.push_back(boundaries[i] + (boundaries[i + 1] - boundaries[i]) * j / (NbPerSpan + 1));
+            return knots;
+        };
+
+        PointerVector<NodeType> points_after_u = full_points;
+        Vector knots_u_refined = level_0.KnotsU;
+        Vector weights_after_u = full_weights;
+        if (NbPerSpanU > 0) {
+            auto p_surface = Kratos::make_shared<TempSurfType>(
+                full_points, level_0.DegreeU, level_0.DegreeV, level_0.KnotsU, level_0.KnotsV, full_weights);
+            std::vector<double> inserted_knots_u = knots_to_insert(level_0.KnotsU, NbPerSpanU);
+            NurbsSurfaceRefinementUtilities::KnotRefinementU(*p_surface, inserted_knots_u,
+                points_after_u, knots_u_refined, weights_after_u);
+        }
+        PointerVector<NodeType> points_refined = points_after_u;
+        Vector knots_v_refined = level_0.KnotsV;
+        Vector weights_refined = weights_after_u;
+        if (NbPerSpanV > 0) {
+            auto p_surface = Kratos::make_shared<TempSurfType>(
+                points_after_u, level_0.DegreeU, level_0.DegreeV, knots_u_refined, level_0.KnotsV, weights_after_u);
+            std::vector<double> inserted_knots_v = knots_to_insert(level_0.KnotsV, NbPerSpanV);
+            NurbsSurfaceRefinementUtilities::KnotRefinementV(*p_surface, inserted_knots_v,
+                points_refined, knots_v_refined, weights_refined);
+        }
+
+        // Replace all control points by the refined level 0
+        for (auto& r_point : this->Points())
+            r_point.Set(TO_ERASE, true);
         rModelPart.RemoveNodesFromAllLevels(TO_ERASE);
 
-        IndexType next_id = rModelPart.Nodes().empty() ? 1
-                          : (rModelPart.NodesEnd() - 1)->Id() + 1;
-        PointsArrayType packed_points;
-        mActiveOffset.resize(n_levels);
-        mActiveLocalIndex.resize(n_levels);
-        SizeType running_offset = 0;
+        ModelPart& r_root_model_part = rModelPart.GetRootModelPart();
+        IndexType next_id = 1;
+        for (const auto& r_node : r_root_model_part.Nodes())
+            next_id = std::max(next_id, r_node.Id() + 1);
+        PointsArrayType level_0_points;
+        for (SizeType i = 0; i < points_refined.size(); ++i)
+            level_0_points.push_back(rModelPart.CreateNewNode(next_id++, points_refined[i][0], points_refined[i][1], points_refined[i][2]));
 
-        for (SizeType l = 0; l < n_levels; ++l) {
-            const SizeType new_num_cps = NumberOfControlPointsU(l) * NumberOfControlPointsV(l);
-            mActiveOffset[l] = running_offset;
-            mActiveLocalIndex[l].assign(new_num_cps, -1);
-            int packed_count = 0;
-            for (SizeType flat = 0; flat < new_num_cps; ++flat) {
-                if (mActiveFunctions[l][flat]) {
-                    auto p_node = rModelPart.CreateNewNode(next_id++,
-                        new_points[l][flat][0],
-                        new_points[l][flat][1],
-                        new_points[l][flat][2]);
-                    packed_points.push_back(p_node);
-                    mActiveLocalIndex[l][flat] = packed_count++;
-                    ++running_offset;
-                }
-            }
+        // Rebuild the hierarchy: refined level 0, the finer levels with their original steps and the refinement domains
+        const RefinementDomainContainer refinement_domains = mRefinementDomains;
+        mLevels.clear();
+        mActiveFunctions.clear();
+        mRefinementDomains.clear();
+        mTruncationData.clear();
+        mActiveOffset.clear();
+        mActiveLocalIndex.clear();
+        mIsEliminated = false;
+
+        this->Points() = level_0_points;
+        mLevels.push_back(THBLevel{level_0.DegreeU, level_0.DegreeV, knots_u_refined, knots_v_refined,
+                                   is_rational ? weights_refined : Vector()});
+        mActiveFunctions.push_back(std::vector<bool>(level_0_points.size(), true));
+        auto& r_snapshot = mLevels[0].CoordsSnapshot;
+        for (const auto& r_point : level_0_points)
+            r_snapshot.push_back({r_point.X(), r_point.Y(), r_point.Z()});
+
+        for (const auto& [elevate, bisect] : level_steps) {
+            if (elevate && bisect)
+                AddLevelByKRefinement(rModelPart, 1);
+            else if (elevate)
+                AddLevelByPRefinement(rModelPart, 1);
+            else
+                AddLevelByHRefinement(1, rModelPart, 1);
         }
 
-        this->Points() = packed_points;
+        mRefinementDomains = refinement_domains;
+        ComputeActiveFunctions();
         ComputeTruncationData();
+        EliminateInactiveFunctions(rModelPart);
+    }
+
+    /// True if both knot vectors are equal up to a tolerance.
+    static bool SameKnots(const Vector& rKnotsA, const Vector& rKnotsB)
+    {
+        if (rKnotsA.size() != rKnotsB.size())
+            return false;
+        for (SizeType i = 0; i < rKnotsA.size(); ++i)
+            if (std::abs(rKnotsA[i] - rKnotsB[i]) > 1e-10)
+                return false;
+        return true;
     }
 
     void PrintInfo(std::ostream& rOStream) const override { rOStream << Info(); }

@@ -190,23 +190,9 @@ class IgaBezierVtuOutputProcess(KM.OutputProcess):
 
 def _CellsWithDegrees(brep):
     """Knot span cells (u0, u1, v0, v1) with their degrees (p, q): the active cells of a locally refined surface
-    (degree of the level of each cell), the knot spans of a NURBS surface otherwise."""
-    if hasattr(brep, "GetLocalRefinedSurface"):
-        levels = brep.GetLocalRefinedSurface().Levels()
-        level_spans = [(int(level.DegreeU), int(level.DegreeV),
-                        _UniqueBreakpoints(level.KnotsU), _UniqueBreakpoints(level.KnotsV)) for level in levels]
-        cells = []
-        for (u0, u1, v0, v1) in brep.GetActiveCells():
-            # finest level containing the cell as a knot span
-            for p_u, p_v, spans_u, spans_v in reversed(level_spans):
-                if _HasSpan(spans_u, u0, u1) and _HasSpan(spans_v, v0, v1):
-                    cells.append(((u0, u1, v0, v1), (p_u, p_v)))
-                    break
-            else:
-                raise RuntimeError(
-                    f"Could not locate the active cell ({u0}, {u1}) x ({v0}, {v1}) in the knot spans "
-                    f"of any level of brep {brep.Id}.")
-        return cells
+    (degrees of the level of each cell), the knot spans of a NURBS surface otherwise."""
+    if hasattr(brep, "GetActiveCellsWithDegrees"):
+        return [(tuple(cell), tuple(degrees)) for cell, degrees in brep.GetActiveCellsWithDegrees()]
 
     spans_u = _UniqueBreakpoints(brep.KnotsU())
     spans_v = _UniqueBreakpoints(brep.KnotsV())
@@ -222,11 +208,6 @@ def _UniqueBreakpoints(knots, tolerance=1e-10):
         if not out or k - out[-1] > tolerance:
             out.append(k)
     return out
-
-
-def _HasSpan(unique_knots, a, b, tolerance=1e-10):
-    return any(abs(unique_knots[i] - a) <= tolerance and abs(unique_knots[i + 1] - b) <= tolerance
-               for i in range(len(unique_knots) - 1))
 
 
 def _Interpolate(nodes, N, value_of_node):

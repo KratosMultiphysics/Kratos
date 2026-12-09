@@ -624,6 +624,17 @@ void  AddGeometriesToPython(pybind11::module& m)
                 result.append(py::make_tuple(c[0], c[1], c[2], c[3]));
             return result;
         })
+        .def("GetActiveCellsWithDegrees", [](const LocalRefinedBrepSurface3DType& self) {
+            // active cells (u0, u1, v0, v1) with the degrees (p, q) of their level
+            std::vector<std::array<double, 4>> cells;
+            std::vector<std::array<std::size_t, 2>> degrees;
+            self.pGetLocalRefinedSurface()->GetActiveCells(cells, degrees);
+            py::list result;
+            for (std::size_t i = 0; i < cells.size(); ++i)
+                result.append(py::make_tuple(py::make_tuple(cells[i][0], cells[i][1], cells[i][2], cells[i][3]),
+                                             py::make_tuple(degrees[i][0], degrees[i][1])));
+            return result;
+        })
         .def("ComputeSpanTriangulationLocalSpace",
             [](const LocalRefinedBrepSurface3DType& self,
                const double u0, const double u1,
