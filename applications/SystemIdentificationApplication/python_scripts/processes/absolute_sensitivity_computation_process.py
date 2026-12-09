@@ -1,6 +1,6 @@
+import numpy as np
 import KratosMultiphysics as Kratos
 from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem import OptimizationProblem
-from KratosMultiphysics.OptimizationApplication.utilities.union_utilities import ContainerExpressionTypes
 from KratosMultiphysics.OptimizationApplication.utilities.component_data_view import ComponentDataView
 
 def Factory(_: Kratos.Model, parameters: Kratos.Parameters, optimization_problem: OptimizationProblem) -> Kratos.Process:
@@ -38,6 +38,7 @@ class AbsoluteSensitivityComputationProcess(Kratos.Process):
         sensor_group_data = ComponentDataView(self.sensor_group_name, self.optimization_problem)
 
         for input_name, output_name in self.expressions_names_list:
-            expression: ContainerExpressionTypes = sensor_group_data.GetUnBufferedData().GetValue(input_name)
-            abs_expression = Kratos.Expression.Utils.Abs(expression)
-            sensor_group_data.GetUnBufferedData().SetValue(output_name, abs_expression.Clone(), overwrite=True)
+            expression: Kratos.TensorAdaptors.DoubleTensorAdaptor = sensor_group_data.GetUnBufferedData().GetValue(input_name)
+            abs_expression = expression.Clone()
+            abs_expression.data[:] = np.abs(expression.data)
+            sensor_group_data.GetUnBufferedData().SetValue(output_name, abs_expression, overwrite=True)

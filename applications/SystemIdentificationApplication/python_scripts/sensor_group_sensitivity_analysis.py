@@ -51,6 +51,9 @@ class SensorGroupSensitivityAnalysis(OptimizationAnalysis):
 
         self._algorithm = OptimizationComponentFactory(self.model, algorithm_settings, self.optimization_problem)
 
+    def GetAlgorithm(self) -> ResponseSensitivityAnalysis:
+        return self._algorithm
+
     def __Solve(self) -> None:
         # first get the sensors list
         sensor_group_data = ComponentDataView(self.sensor_group_name, self.optimization_problem)
@@ -114,3 +117,17 @@ class SensorGroupSensitivityAnalysis(OptimizationAnalysis):
                         process.PrintOutput()
 
             Kratos.Logger.PrintInfo(self.__class__.__name__, f"Finished sensor analysis for \"{execution_policy.GetName()}\"." )
+
+
+if __name__ == "__main__":
+    from sys import argv
+
+    if len(argv) > 2:
+        raise RuntimeError("Usage: python3 sensor_group_sensitivity_analysis.py [parameters.json]")
+
+    param_file_name = argv[1] if len(argv) == 2 else "SensorGroupSensitivityParameters.json"
+    with open(param_file_name, "r") as param_file:
+        params = Kratos.Parameters(param_file.read())
+
+    model = Kratos.Model()
+    SensorGroupSensitivityAnalysis(model, params).Run()

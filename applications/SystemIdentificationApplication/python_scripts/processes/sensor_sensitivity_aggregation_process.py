@@ -41,9 +41,12 @@ class SensorSensitivityAggregationProcess(Kratos.Process):
                 found_sensor = True
                 for tensor_adaptor_name in self.tensor_adaptor_names:
                     tensor_adaptor: Kratos.TensorAdaptors.DoubleTensorAdaptor = sensor_group_data.GetUnBufferedData().GetValue(tensor_adaptor_name)
-                    current_output_tensor_adaptor_name = self.output_tensor_adaptor_name.replace("<TEST_ANALYSIS_NAME>", test_analysis_name)
-                    current_output_tensor_adaptor_name = current_output_tensor_adaptor_name.replace("<TENSOR_ADAPTOR_NAME>", tensor_adaptor_name)
-                    sensor.AddTensorAdaptor(current_output_tensor_adaptor_name, tensor_adaptor)
+                    current_output_tensor_adaptor_name = (
+                        self.output_tensor_adaptor_name
+                        .replace("<TEST_ANALYSIS_NAME>", test_analysis_name)
+                        .replace("<TENSOR_ADAPTOR_NAME>", tensor_adaptor_name)
+                    )
+                    sensor.AddTensorAdaptor(current_output_tensor_adaptor_name, tensor_adaptor.Clone())
                 break
 
         if not found_sensor:
