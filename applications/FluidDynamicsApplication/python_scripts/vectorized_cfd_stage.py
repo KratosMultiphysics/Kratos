@@ -748,8 +748,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         self.pool.Release(pi_press_el)
 
         # Solve with the lumped mass matrix to get the nodal values of the projection
-        # pi_press = pi_press.ravel()
-        # pi_press *= self.Minv          # (old field-sized Minv on the flat view)
         pi_press *= self.Minv[:, None]    # broadcast over the dim axis (same values as the tiled Minv)
 
         # Return the projection values as a nodal data array (nnodes*dim)
