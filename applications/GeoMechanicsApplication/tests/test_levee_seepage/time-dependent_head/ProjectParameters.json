@@ -3,7 +3,10 @@
         "name": "Orchestrators.KratosMultiphysics.SequentialOrchestrator",
         "settings": {
             "echo_level": 2,
-            "execution_list": ["find_phreatic_surface_and_outflow_region_steady_state", "find_phreatic_surface_and_outflow_region_transient"],
+            "execution_list": [
+                "find_phreatic_surface_and_outflow_region_steady_state",
+                "find_phreatic_surface_and_outflow_region_transient"
+            ],
             "load_from_checkpoint": null,
             "stage_checkpoints": false
         }
@@ -255,7 +258,7 @@
                 "problem_data": {
                     "problem_name": "levee_seepage_find_phreatic_surface_and_outflow_region",
                     "start_time": 0.0,
-                    "end_time": 864000.0,
+                    "end_time": 8.64e+05,
                     "echo_level": 2,
                     "parallel_type": "OpenMP",
                     "number_of_threads": 1
@@ -272,7 +275,7 @@
                     },
                     "solution_type": "transient_groundwater_flow",
                     "time_stepping": {
-                        "time_step": 4320.0,
+                        "time_step": 4.32e+03,
                         "max_delta_time_factor": 1.0
                     },
                     "buffer_size": 2,
