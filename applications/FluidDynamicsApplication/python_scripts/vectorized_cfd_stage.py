@@ -155,7 +155,7 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
     def ApplyOutletBackflowCorrection(self, v):
         # Outlet normals are pre-normalized once in GetOutletIndices (boundary node order);
         # the zero-normal nodes were detected there and are treated as no-slip.
-        n_unit = self.outlet_unit_normals
+        n_unit = self.outlet_normals_onlyoutlet
         v_outlet = v[self.outlet_node_ids]
 
         # Remove normal velocity component to prevent inflow
@@ -222,13 +222,9 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
     def ComputeElementalConvectiveOperatorSpectralRadius(self, v, out=None):
         # Get the average velocity at each element
         v_elemental = self.ElemData(v, self.connectivity, out=self.v_el) # shape (num_elements, num_nodes_per_element, dim)
-        # Sum into a persistent scratch and divide in place (same operations as the old
-        # line below, which allocated an (nelem, dim) temporary per call; TODO now addressed):
-        # v_el_mean = xp.sum(v_elemental, axis=1) / self.n_in_el #TODO: avoid allocation
+        # The mean is accumulated directly into a persistent scratch, avoiding the
+        # (nelem, dim) temporary that the original one-liner allocated on every call.
         v_el_mean = self.v_el_mean_scratch
-        # Original implementation (kept for reference):
-        # xp.sum(v_elemental, axis=1, out=v_el_mean)
-        # v_el_mean /= self.n_in_el
         self.cfd_utils.ComputeElementalMean(v_elemental, out=v_el_mean)
 
         nelem, nnode = self.DN.shape[0], self.DN.shape[1]
@@ -601,7 +597,11 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         normals_outlet = self.normals_outlet_adaptor.data.reshape((n_outlet_geom, n_outlet_int_pts, 3))
         normals_outlet = xp.asarray(normals_outlet[:,:,:self.dim], dtype=cfd_utils.PRECISION) # Drop third component in 2D
 
-        self.unit_normals_outlet = xp.zeros((len(self.model_part.Nodes), self.dim), dtype=cfd_utils.PRECISION) # Assembled in global node indices (same convention as self.connectivity_outlet and self.normals)
+        # Outlet normals stored in GLOBAL node numbering: (nnodes, dim), one row per model-part node,
+        # zero on non-outlet nodes, same index convention as self.connectivity_outlet and self.normals.
+        # This is a setup-time array only: GetOutletIndices restricts it to self.outlet_normals_onlyoutlet
+        # (one row per outlet node, ordered exactly as self.outlet_node_ids) and then releases it.
+        self.outlet_normals_global_numbering = xp.zeros((len(self.model_part.Nodes), self.dim), dtype=cfd_utils.PRECISION) # Assembled in global node indices (same convention as self.connectivity_outlet and self.normals)
         # Note that when the model part has no outlet geometries the adaptor data is empty (shape (0,0,0))
         # and the squeeze of the integration point dimension below would not apply, leading to shape errors.
         # In that case the outlet normals are simply left at zero and the assembly is skipped.
@@ -609,8 +609,8 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
             if self.normals_outlet_adaptor.data.shape[1] != 0:
                 normals_outlet = xp.squeeze(normals_outlet, axis=1) # Drop integration point dimension (note that we are using a single integration point, so this is safe)
             outlet_elem_normals = xp.repeat(normals_outlet[:, None, :], self.connectivity_outlet.shape[1], axis=1) # Replicate elemental normal to every local node
-            self.cfd_utils.AssembleVector(self.connectivity_outlet, outlet_elem_normals, self.unit_normals_outlet) # Assemble the geometry normals to the nodes
-        self.unit_normals_outlet /= (xp.linalg.norm(self.unit_normals_outlet, axis=1, keepdims=True) + 1.0e-12) # Normalize avoiding division by zero
+            self.cfd_utils.AssembleVector(self.connectivity_outlet, outlet_elem_normals, self.outlet_normals_global_numbering) # Assemble the geometry normals to the nodes
+        self.outlet_normals_global_numbering /= (xp.linalg.norm(self.outlet_normals_global_numbering, axis=1, keepdims=True) + 1.0e-12) # Normalize avoiding division by zero
 
         # Calculate the wall tangential projector (I - n⊗n) to be used in the wall condition
         #I = xp.eye(self.dim, dtype=cfd_utils.PRECISION)
@@ -622,7 +622,7 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         self.slip_unit_normals = None            # normalized slip normals (boundary node order)
         self.slip_zero_normal_indices = None
         self.outlet_node_ids = None
-        self.outlet_unit_normals = None          # normalized outlet normals (boundary node order)
+        self.outlet_normals_onlyoutlet = None          # unit outlet normals restricted to the outlet nodes ONLY: (n_outlet_nodes, dim), ordered exactly as self.outlet_node_ids; built once by GetOutletIndices from self.outlet_normals_global_numbering
         self.outlet_zero_normal_indices = None
         self.fix_pres_indices = None
 
@@ -789,8 +789,8 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
             # Restrict the assembled outlet normals to the boundary nodes and renormalize once
             # (matching the previous per-step renormalization exactly). The full-size global
             # array is not used anywhere else, so it is released here.
-            self.outlet_unit_normals, self.outlet_zero_normal_indices = self.ComputeUnitNormalsFromGlobal(self.unit_normals_outlet, self.outlet_node_ids)
-            self.unit_normals_outlet = None
+            self.outlet_normals_onlyoutlet, self.outlet_zero_normal_indices = self.ComputeUnitNormalsFromGlobal(self.outlet_normals_global_numbering, self.outlet_node_ids)
+            self.outlet_normals_global_numbering = None
 
     def GetNodeIndicesFromFlag(self, flag):
         # Get flag nodal data
@@ -890,7 +890,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
             for j, a_ij in enumerate(A[i]):
                 if a_ij != 0.0:
                     aux = dt * a_ij
-                    # Original (kept for reference): self.v_stage += aux * self.k[j]
                     # The product goes into a pool scratch buffer (pool is free at this point) instead of a new temporary.
                     stage_scratch = self.pool.Get(1, self.v_stage.shape)
                     xp.multiply(aux, self.k[j], out=stage_scratch)
@@ -1400,7 +1399,7 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
     #     # We use the 0 position of the pool as it is ensured to be sufficient as the number of wall elements is always less than the number of volume elements
     #     beta = 0.0 #TODO: think on how to handle this properly
     #     res_outlet_shape = v_elemental_outlet.shape
-    #     res_outlet = self.cfd_utils.ComputeOutletBackflowContribution(self.N_boundary, v_elemental_outlet, self.unit_normals_outlet, self.rho, beta, out=self.pool.Get(0,res_outlet_shape))
+    #     res_outlet = self.cfd_utils.ComputeOutletBackflowContribution(self.N_boundary, v_elemental_outlet, self.outlet_normals_global_numbering, self.rho, beta, out=self.pool.Get(0,res_outlet_shape))
     #     res_outlet *= self.outlet_areas[:, None, None]
 
     #     # Vectorized assembly of the outlet contributions into the nodal residual

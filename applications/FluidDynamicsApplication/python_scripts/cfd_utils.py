@@ -738,18 +738,18 @@ class CFDUtils:
         if out is None:
             out = xp.empty((nelem, n_in_el), dtype=DN.dtype)
 
-        # Original implementation (kept for reference / CPU fallback):
+        # Original implementation (pre-PR master, kept for reference):
         # self._ensure_temporaries(nelem, n_in_el, dim)
         # nd = n_in_el * dim
+        #
+        # # Step 1: divergence div[e] = sum_{J,k} DN[e,J,k] * uel[e,J,k]
         # DN_flat = DN.reshape(nelem, nd)
         # uel_flat = uel.reshape(nelem, nd)
-        # t_end = self._pool.Get(self.TMP_A, (nelem, nd))
-        # t_e = self._pool.Get(self.TMP_B, (nelem,))
-        # xp.multiply(DN_flat, uel_flat, out=t_end)
-        # xp.sum(t_end, axis=1, out=t_e)
-        # xp.multiply(t_e[:, None], N[None, :], out=out)
-        # self._pool.Release(self.TMP_A)
-        # self._pool.Release(self.TMP_B)
+        # xp.multiply(DN_flat, uel_flat, out=self._tmp_e_nd)
+        # xp.sum(self._tmp_e_nd, axis=1, out=self._tmp_e)
+        #
+        # # Step 2: out[e,I] = N[I] * div[e]
+        # xp.multiply(self._tmp_e[:, None], N[None, :], out=out)
 
         if USE_CUPY:
             _apply_elementwise_nodal_divergence_gpu(DN, uel, N, out)
@@ -977,20 +977,43 @@ class CFDUtils:
         if out is None:
             out = xp.empty(out_shape, dtype=field.dtype)
 
-        # Original implementation (kept for reference / CPU fallback):
+        # Original implementation (pre-PR master, kept for reference):
         # self._ensure_temporaries(nelem, nnode, dim)
-        # t_eik = self._pool.Get(self.TMP_A, (nelem, nnode, dim))
-        # t_ed = self._pool.Get(self.TMP_B, (nelem, dim))
-        # xp.multiply(DN, field[:, :, None], out=t_eik)
-        # xp.sum(t_eik, axis=1, out=t_ed)
-        # xp.matmul(DN, t_ed[:, :, None], out=out[:, :, None])
-        # self._pool.Release(self.TMP_A)
-        # self._pool.Release(self.TMP_B)
-        # t_edd = self._pool.Get(self.TMP_A, (nelem, dim, dim))
-        # grad_view = t_edd[:, :, :ncomp]
-        # xp.matmul(DN.swapaxes(1, 2), field, out=grad_view)
-        # xp.matmul(DN, grad_view, out=out)
-        # self._pool.Release(self.TMP_A)
+        #
+        # # Scalar field
+        # if field.ndim == 2:
+        #     if out is None:
+        #         out = xp.empty((nelem, nnode), dtype=field.dtype)
+        #
+        #     # Use _tmp_eik for intermediate (shape: nelem, nnode, dim)
+        #     # grad[:, m] = sum_node DN[:, :, m] * field
+        #     xp.multiply(DN, field[:, :, None], out=self._tmp_eik)
+        #     xp.sum(self._tmp_eik, axis=1, out=self._tmp_ed)  # (nelem, dim)
+        #
+        #     # Accumulate: out[e, i] = sum_m DN[e, i, m] * grad[e, m]
+        #     # This is: out = DN @ grad[:, :, None] → (nelem, nnode, 1)
+        #     xp.matmul(DN, self._tmp_ed[:, :, None], out=out[:, :, None])
+        #
+        #     return out
+        #
+        # # Vector field
+        # elif field.ndim == 3:
+        #     _, _, ncomp = field.shape
+        #     if out is None:
+        #         out = xp.empty((nelem, nnode, ncomp), dtype=field.dtype)
+        #
+        #     # Use _tmp_edd for grad (shape: nelem, dim, dim) — slice to (nelem, dim, ncomp)
+        #     grad_view = self._tmp_edd[:, :, :ncomp]
+        #
+        #     # grad = DN^T @ field → (nelem, dim, ncomp)
+        #     xp.matmul(DN.swapaxes(1, 2), field, out=grad_view)
+        #
+        #     # out = DN @ grad → (nelem, nnode, ncomp)
+        #     xp.matmul(DN, grad_view, out=out)
+        #
+        #     return out
+        #
+        # raise ValueError("Field must have shape (E,nnode) or (E,nnode,dim)")
 
         if USE_CUPY:
             _apply_laplacian_gpu(DN, field, out)
@@ -1386,18 +1409,22 @@ class CFDUtils:
         # Factor as: S[e,k,l] = sum_{j,m} M[j,m] * a[e,j,k] * beta[e,m,l]
         # Then: out[e,i,l] = sum_k DN[e,i,k] * S[e,k,l]
 
-        # Original implementation (kept for reference / CPU fallback):
-        # beta = conv_elemental - pi_elemental
-        # n_elem, n_node, n_dim = beta.shape
-        # M_e = self.GetElementalMassMatrix(n_dim)
+        # Original implementation (pre-PR master, kept for reference):
         # self._ensure_temporaries(n_elem, n_node, n_dim)
-        # t_eik = self._pool.Get(self.TMP_A, (n_elem, n_node, n_dim))
-        # t_edd = self._pool.Get(self.TMP_B, (n_elem, n_dim, n_dim))
-        # xp.matmul(M_e[None, :, :], beta, out=t_eik)
-        # xp.matmul(a_elemental.swapaxes(1, 2), t_eik, out=t_edd)
-        # xp.matmul(DN, t_edd, out=out)
-        # self._pool.Release(self.TMP_A)
-        # self._pool.Release(self.TMP_B)
+        #
+        # # Step 1: Compute temp[e,j,l] = sum_m M[j,m] * beta[e,m,l]
+        # # Batched matmul: M @ beta[e] for all elements at once
+        # # Use _tmp_eik as temp buffer (shape: nelem, n_node, n_dim)
+        # xp.matmul(M_e[None, :, :], beta, out=self._tmp_eik)
+        #
+        # # Step 2: Compute S[e,k,l] = sum_j a[e,j,k] * temp[e,j,l]
+        # # Transpose a to (n_elem, n_dim, n_node) then matmul with temp
+        # # Use _tmp_edd as S buffer (shape: nelem, dim, dim)
+        # xp.matmul(a_elemental.swapaxes(1, 2), self._tmp_eik, out=self._tmp_edd)
+        #
+        # # Step 3: Compute out[e,i,l] = sum_k DN[e,i,k] * S[e,k,l]
+        # # Use out parameter to avoid implicit temporary from matmul
+        # xp.matmul(DN, self._tmp_edd, out=out)
 
         if USE_CUPY:
             M_e = self.GetElementalMassMatrix(n_dim)
@@ -1502,15 +1529,17 @@ class CFDUtils:
         if out is None:
             out = xp.empty((nelem, n_node), dtype=DN.dtype)
 
-        # Original implementation (kept for reference / CPU fallback):
+        # Original implementation (pre-PR master, kept for reference):
         # self._ensure_temporaries(nelem, n_node, n_dim)
-        # t_ed = self._pool.Get(self.TMP_B, (nelem, n_dim))
-        # t_eik = self._pool.Get(self.TMP_A, (nelem, n_node, n_dim))
-        # xp.matmul(Pi_press_el.swapaxes(1, 2), N, out=t_ed)
-        # xp.multiply(DN, t_ed[:, None, :], out=t_eik)
-        # xp.sum(t_eik, axis=2, out=out)
-        # self._pool.Release(self.TMP_B)
-        # self._pool.Release(self.TMP_A)
+        #
+        # # Step 1: Compute temp[e,k] = sum_J N[J] * Pi_press_el[e,J,k]
+        # # Using matmul: Pi_press_el.swapaxes(1,2) @ N gives (nelem, dim, n_node) @ (n_node,) -> (nelem, dim)
+        # xp.matmul(Pi_press_el.swapaxes(1, 2), N, out=self._tmp_ed)
+        #
+        # # Step 2: Compute out[e,I] = sum_k DN[e,I,k] * temp[e,k]
+        # # Use _tmp_eik as intermediate buffer for DN * temp, then sum over k
+        # xp.multiply(DN, self._tmp_ed[:, None, :], out=self._tmp_eik)
+        # xp.sum(self._tmp_eik, axis=2, out=out)
 
         if USE_CUPY:
             _apply_pressure_stabilization_projection_gpu(DN, Pi_press_el, N, out)
@@ -1877,10 +1906,6 @@ class CFDUtils:
             # Returning 'b' itself would alias the caller's buffer (e.g., a pool slot that is
             # released right after the solve and then re-acquired). The exact solution of
             # A x = 0 is x = 0, so return a fresh zero vector instead.
-            # Original (kept for reference):
-            # if return_info_dict:
-            #     return b, {"converged": True, "iterations": 0, "reason": "zero rhs"}
-            # return b, 0
             x_zero = xp.zeros_like(b)
             if return_info_dict:
                 return x_zero, {"converged": True, "iterations": 0, "reason": "zero rhs"}
@@ -1926,66 +1951,8 @@ class CFDUtils:
             rho1 = rho
             rho = dot(xp, r, z)
 
-            # ORIGINAL per-scalar blocking reads and checks (kept for reference):
-            # rho_host = float(rho)
-            # # if not bool(xp.isfinite(rho)) or rho_host <= 0.0:
-            # #     print("norm of r = ",norm(xp,r))
-            # #     print("norm of z=M@r= ",norm(xp,z))
-            # #     print("bool(xp.isfinite(rho))= ",bool(xp.isfinite(rho)))
-            # #     print("rho_host= ",rho_host)
-            # #     reason = "non-positive or non-finite r^T M r"
-            # #     break
-            #
-            # if not bool(xp.isfinite(rho)):
-            #     print("norm of r = ",norm(xp,r))
-            #     print("norm of z=M@r= ",norm(xp,z))
-            #     print("bool(xp.isfinite(rho))= ",bool(xp.isfinite(rho)))
-            #     print("rho_host= ",rho_host)
-            #     reason = "non-finite r^T M r"
-            #     break
-            #
-            #
-            # if rho_host < 0.0: 
-            #     print("norm of r = ",norm(xp,r))
-            #     print("norm of z=M@r= ",norm(xp,z))
-            #     print("bool(xp.isfinite(rho))= ",bool(xp.isfinite(rho)))
-            #     print("rho_host= ",rho_host)
-            #     print("rho_host < 0 - going on as without preconditioner")
-            #     reason = " r^T M r < 0"
-            #     break
-            #
-            # #just proceed as nothing in the case it is exactly 0
-            # if rho_host == 0.0:
-            #     print("rho_host == 0 - simply proceeding even though this should not happen")
-            #     pass
-            #
-            #
-            # if restart_p:
-            #     p = z.copy() if hasattr(z, "copy") else z
-            #     restart_p = False
-            # else:
-            #     beta = rho / rho1
-            #     # In-place update: bit-identical to 'p = z + beta * p' (same elementwise multiply
-            #     # then add), but avoids one vector allocation + copy per iteration.
-            #     # p = z + beta * p
-            #     p *= beta
-            #     p += z
-            #
-            # q = matvec(p)
-            # denom = dot(xp, p, q)
-            # denom_host = float(denom)
-            #
-            # if not bool(xp.isfinite(denom)) or denom_host <= 0.0:
-            #     reason = "non-positive or nstop_atolon-finite p^T A p"
-            #     break
-            #
-            # alpha = rho / denom
-            #
-            # if not bool(xp.isfinite(alpha)):
-            #     reason = "non-finite alpha"
-            #     break
-            # Note on the blocking reads: the per-scalar reads and checks that used to be here are kept
-            # below as comments. They required ~6 separate device->host transfers per iteration. Now
+            # Note on the blocking reads: the per-scalar reads and checks that used to be here
+            # required ~6 separate device->host transfers per iteration. Now
             # rho, denom and alpha are read back together with ONE transfer, and all decisions use those
             # host values in the same order. Nothing is written to x or r before these decisions, so the
             # breakdown exits return exactly the same x as before.

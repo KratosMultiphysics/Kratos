@@ -261,7 +261,7 @@ class TestVectorizedCFDStageHelpers(UnitTest.TestCase):
                       [7.0, 7.0]])  # zero-normal outlet node -> velocity forced to zero
 
         # Production-like setup: normals normalized once, zero-normal nodes detected once
-        stage.outlet_unit_normals, stage.outlet_zero_normal_indices = \
+        stage.outlet_normals_onlyoutlet, stage.outlet_zero_normal_indices = \
             stage.ComputeUnitNormalsFromGlobal(normals, stage.outlet_node_ids)
 
         stage.ApplyOutletBackflowCorrection(v)
@@ -279,7 +279,7 @@ class TestVectorizedCFDStageHelpers(UnitTest.TestCase):
 
         # The stored boundary normals are unit-length where defined (normalized once, untouched after)
         np.testing.assert_allclose(
-            np.linalg.norm(np.asarray(stage.outlet_unit_normals)[:3], axis=1),
+            np.linalg.norm(np.asarray(stage.outlet_normals_onlyoutlet)[:3], axis=1),
             np.ones(3), rtol=1e-12, atol=1e-12)
 
     def test_ApplyVelocitySlipConditions_removes_normal_component(self):
