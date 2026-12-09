@@ -60,6 +60,10 @@
 
 namespace Kratos::Python
 {
+
+/// Type tag to pass a geometry type to the generic binding lambdas below.
+template<class TType>
+struct THBCurveTypeTag { using type = TType; };
     using IndexType = std::size_t;
     using SizeType = std::size_t;
     using NodeType = Node;
@@ -716,77 +720,82 @@ void  AddGeometriesToPython(pybind11::module& m)
             "Elevate degree in V by `times`. Returns (points, knots_v, weights).")
         ;
 
-    // THB-Spline curve geometry
-    using THBCurveGeometry3DType = THBCurveGeometry<3, NodeContainerType>;
+    // THB-Spline curve geometries (2D and 3D)
+    // the level and refinement domain classes of the 2D curve get the suffix 2D, the 3D ones keep the plain name
+    const auto add_thb_curve_geometry = [&m](auto TypeTag, const std::string& rSuffix, const std::string& rSubtypeSuffix) {
+        using TCurveType = typename decltype(TypeTag)::type;
 
-    py::class_<THBCurveGeometry3DType::THBLevel>(m, "THBCurveLevel")
-        .def_readonly("Degree",  &THBCurveGeometry3DType::THBLevel::Degree)
-        .def_readonly("Knots",   &THBCurveGeometry3DType::THBLevel::Knots)
-        .def_readonly("Weights", &THBCurveGeometry3DType::THBLevel::Weights)
-        ;
+        py::class_<typename TCurveType::THBLevel>(m, (std::string("THBCurveLevel") + rSubtypeSuffix).c_str())
+            .def_readonly("Degree",  &TCurveType::THBLevel::Degree)
+            .def_readonly("Knots",   &TCurveType::THBLevel::Knots)
+            .def_readonly("Weights", &TCurveType::THBLevel::Weights)
+            ;
 
-    py::class_<THBCurveGeometry3DType::THBRefinementDomain>(m, "THBCurveRefinementDomain")
-        .def_readonly("Level", &THBCurveGeometry3DType::THBRefinementDomain::Level)
-        .def_readonly("MinT",  &THBCurveGeometry3DType::THBRefinementDomain::MinT)
-        .def_readonly("MaxT",  &THBCurveGeometry3DType::THBRefinementDomain::MaxT)
-        ;
+        py::class_<typename TCurveType::THBRefinementDomain>(m, (std::string("THBCurveRefinementDomain") + rSubtypeSuffix).c_str())
+            .def_readonly("Level", &TCurveType::THBRefinementDomain::Level)
+            .def_readonly("MinT",  &TCurveType::THBRefinementDomain::MinT)
+            .def_readonly("MaxT",  &TCurveType::THBRefinementDomain::MaxT)
+            ;
 
-    py::class_<THBCurveGeometry3DType, THBCurveGeometry3DType::Pointer, GeometryType>(m, "THBCurveGeometry3D")
-        .def(py::init<const PointsArrayType&, const SizeType, const Vector&>())
-        .def(py::init<const PointsArrayType&, const SizeType, const Vector&, const Vector&>())
-        .def("AddLevelByHRefinement",
-             py::overload_cast<const Vector&, const Vector&>(&THBCurveGeometry3DType::AddLevelByHRefinement),
-             py::arg("knots"), py::arg("weights") = Vector())
-        .def("AddLevelByHRefinement",
-             py::overload_cast<const Vector&, ModelPart&, const Vector&>(&THBCurveGeometry3DType::AddLevelByHRefinement),
-             py::arg("knots"), py::arg("model_part"), py::arg("weights") = Vector())
-        .def("AddLevelByHRefinement",
-             py::overload_cast<const SizeType>(&THBCurveGeometry3DType::AddLevelByHRefinement),
-             py::arg("n_levels"))
-        .def("AddLevelByHRefinement",
-             py::overload_cast<const SizeType, ModelPart&>(&THBCurveGeometry3DType::AddLevelByHRefinement),
-             py::arg("n_levels"), py::arg("model_part"))
-        .def("AddLevelByDegreeElevation",
-             py::overload_cast<>(&THBCurveGeometry3DType::AddLevelByDegreeElevation))
-        .def("AddLevelByDegreeElevation",
-             py::overload_cast<ModelPart&>(&THBCurveGeometry3DType::AddLevelByDegreeElevation),
-             py::arg("model_part"))
-        .def("AddLevelByDegreeElevation",
-             py::overload_cast<ModelPart&, IndexType>(&THBCurveGeometry3DType::AddLevelByDegreeElevation),
-             py::arg("model_part"), py::arg("starting_id"))
-        .def("AddLevelByKRefinement",
-             py::overload_cast<>(&THBCurveGeometry3DType::AddLevelByKRefinement))
-        .def("AddLevelByKRefinement",
-             py::overload_cast<ModelPart&>(&THBCurveGeometry3DType::AddLevelByKRefinement),
-             py::arg("model_part"))
-        .def("AddLevelByKRefinement",
-             py::overload_cast<ModelPart&, IndexType>(&THBCurveGeometry3DType::AddLevelByKRefinement),
-             py::arg("model_part"), py::arg("starting_id"))
-        .def("AddRefinementDomain", &THBCurveGeometry3DType::AddRefinementDomain,
-             py::arg("level"), py::arg("min_t"), py::arg("max_t"))
-        .def("NumberOfLevels",      &THBCurveGeometry3DType::NumberOfLevels)
-        .def("PolynomialDegree",    &THBCurveGeometry3DType::PolynomialDegree)
-        .def("Levels", [](const THBCurveGeometry3DType& self) {
-            return self.Levels();
-        })
-        .def("RefinementDomains", [](const THBCurveGeometry3DType& self) {
-            return self.RefinementDomains();
-        })
-        .def("GetActiveFunctions", [](const THBCurveGeometry3DType& self, SizeType level) {
-            const auto& flags = self.GetActiveFunctions(level);
-            return std::vector<bool>(flags.begin(), flags.end());
-        }, py::arg("level"))
-        .def("NumberOfActiveFunctions", &THBCurveGeometry3DType::NumberOfActiveFunctions,
-             py::arg("level"))
-        .def("IsTruncated", [](const THBCurveGeometry3DType& self, SizeType level, SizeType flat_index) {
-            return !self.GetTruncationData(level, flat_index).empty();
-        }, py::arg("level"), py::arg("flat_index"))
-        .def("EliminateInactiveFunctions", &THBCurveGeometry3DType::EliminateInactiveFunctions,
-             py::arg("model_part"))
-        .def("GetDefaultIntegrationInfo", &THBCurveGeometry3DType::GetDefaultIntegrationInfo)
-        .def("EvaluateShapeFunctions", &THBCurveGeometry3DType::EvaluateShapeFunctions,
-             py::arg("t_values"))
-        ;
+        py::class_<TCurveType, typename TCurveType::Pointer, GeometryType>(m, (std::string("THBCurveGeometry") + rSuffix).c_str())
+            .def(py::init<const PointsArrayType&, const SizeType, const Vector&>())
+            .def(py::init<const PointsArrayType&, const SizeType, const Vector&, const Vector&>())
+            .def("AddLevelByHRefinement",
+                 py::overload_cast<const Vector&, const Vector&>(&TCurveType::AddLevelByHRefinement),
+                 py::arg("knots"), py::arg("weights") = Vector())
+            .def("AddLevelByHRefinement",
+                 py::overload_cast<const Vector&, ModelPart&, const Vector&>(&TCurveType::AddLevelByHRefinement),
+                 py::arg("knots"), py::arg("model_part"), py::arg("weights") = Vector())
+            .def("AddLevelByHRefinement",
+                 py::overload_cast<const SizeType>(&TCurveType::AddLevelByHRefinement),
+                 py::arg("n_levels"))
+            .def("AddLevelByHRefinement",
+                 py::overload_cast<const SizeType, ModelPart&>(&TCurveType::AddLevelByHRefinement),
+                 py::arg("n_levels"), py::arg("model_part"))
+            .def("AddLevelByDegreeElevation",
+                 py::overload_cast<>(&TCurveType::AddLevelByDegreeElevation))
+            .def("AddLevelByDegreeElevation",
+                 py::overload_cast<ModelPart&>(&TCurveType::AddLevelByDegreeElevation),
+                 py::arg("model_part"))
+            .def("AddLevelByDegreeElevation",
+                 py::overload_cast<ModelPart&, IndexType>(&TCurveType::AddLevelByDegreeElevation),
+                 py::arg("model_part"), py::arg("starting_id"))
+            .def("AddLevelByKRefinement",
+                 py::overload_cast<>(&TCurveType::AddLevelByKRefinement))
+            .def("AddLevelByKRefinement",
+                 py::overload_cast<ModelPart&>(&TCurveType::AddLevelByKRefinement),
+                 py::arg("model_part"))
+            .def("AddLevelByKRefinement",
+                 py::overload_cast<ModelPart&, IndexType>(&TCurveType::AddLevelByKRefinement),
+                 py::arg("model_part"), py::arg("starting_id"))
+            .def("AddRefinementDomain", &TCurveType::AddRefinementDomain,
+                 py::arg("level"), py::arg("min_t"), py::arg("max_t"))
+            .def("NumberOfLevels",      &TCurveType::NumberOfLevels)
+            .def("PolynomialDegree",    &TCurveType::PolynomialDegree)
+            .def("Levels", [](const TCurveType& self) {
+                return self.Levels();
+            })
+            .def("RefinementDomains", [](const TCurveType& self) {
+                return self.RefinementDomains();
+            })
+            .def("GetActiveFunctions", [](const TCurveType& self, SizeType level) {
+                const auto& flags = self.GetActiveFunctions(level);
+                return std::vector<bool>(flags.begin(), flags.end());
+            }, py::arg("level"))
+            .def("NumberOfActiveFunctions", &TCurveType::NumberOfActiveFunctions,
+                 py::arg("level"))
+            .def("IsTruncated", [](const TCurveType& self, SizeType level, SizeType flat_index) {
+                return !self.GetTruncationData(level, flat_index).empty();
+            }, py::arg("level"), py::arg("flat_index"))
+            .def("EliminateInactiveFunctions", &TCurveType::EliminateInactiveFunctions,
+                 py::arg("model_part"))
+            .def("GetDefaultIntegrationInfo", &TCurveType::GetDefaultIntegrationInfo)
+            .def("EvaluateShapeFunctions", &TCurveType::EvaluateShapeFunctions,
+                 py::arg("t_values"))
+            ;
+    };
+    add_thb_curve_geometry(THBCurveTypeTag<THBCurveGeometry<3, NodeContainerType>>{}, "3D", "");
+    add_thb_curve_geometry(THBCurveTypeTag<THBCurveGeometry<2, NodeContainerType>>{}, "2D", "2D");
 
 }
 

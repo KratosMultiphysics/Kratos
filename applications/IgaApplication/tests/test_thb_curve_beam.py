@@ -55,14 +55,16 @@ def _SolveCantilever(element_name, method=None, domain=None):
     nodes = KM.NodesVector()
     for i, abscissa in enumerate(_GrevilleAbscissae(KNOTS, DEGREE)):
         nodes.append(model_part.CreateNewNode(i + 1, LENGTH * abscissa, 0.0, 0.0))
+    # the 2D beam elements need curves with a 2D working space
     if method is None:
-        curve = KM.NurbsCurveGeometry3D(nodes, DEGREE, KM.Vector(KNOTS))
+        curve = KM.NurbsCurveGeometry2D(nodes, DEGREE, KM.Vector(KNOTS))
     else:
-        curve = KM.THBCurveGeometry3D(nodes, DEGREE, KM.Vector(KNOTS))
+        curve = KM.THBCurveGeometry2D(nodes, DEGREE, KM.Vector(KNOTS))
         _Refine(curve, model_part, method, domain)
 
     quadrature_point_geometries = KM.GeometriesVector()
     curve.CreateQuadraturePointGeometries(quadrature_point_geometries, 3)
+    assert all(quadrature_point_geometries[i].WorkingSpaceDimension() == 2 for i in range(len(quadrature_point_geometries)))
     for i in range(len(quadrature_point_geometries)):
         model_part.CreateNewElement(element_name, i + 1, quadrature_point_geometries[i], properties)
 
