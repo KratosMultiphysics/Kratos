@@ -2,7 +2,7 @@
     "orchestrator": {
         "name": "Orchestrators.KratosMultiphysics.SequentialOrchestrator",
         "settings": {
-            "echo_level": 0,
+            "echo_level": 2,
             "execution_list": ["find_phreatic_surface_and_outflow_region_steady_state", "find_phreatic_surface_and_outflow_region_transient"],
             "load_from_checkpoint": null,
             "stage_checkpoints": false
@@ -40,7 +40,7 @@
                     "problem_name": "levee_seepage_find_phreatic_surface_and_outflow_region",
                     "start_time": -1.0,
                     "end_time": 0.0,
-                    "echo_level": 1,
+                    "echo_level": 2,
                     "parallel_type": "OpenMP",
                     "number_of_threads": 1
                 },
@@ -54,13 +54,13 @@
                     "material_import_settings": {
                         "materials_filename": "MaterialParameters.json"
                     },
-                    "solution_type": "Steady_State_Groundwater_Flow",
+                    "solution_type": "static",
                     "time_stepping": {
                         "time_step": 1.0,
                         "max_delta_time_factor": 1.0
                     },
                     "buffer_size": 2,
-                    "echo_level": 1,
+                    "echo_level": 2,
                     "clear_storage": false,
                     "compute_reactions": true,
                     "move_mesh_flag": false,
@@ -256,7 +256,7 @@
                     "problem_name": "levee_seepage_find_phreatic_surface_and_outflow_region",
                     "start_time": 0.0,
                     "end_time": 864000.0,
-                    "echo_level": 1,
+                    "echo_level": 2,
                     "parallel_type": "OpenMP",
                     "number_of_threads": 1
                 },
@@ -272,11 +272,11 @@
                     },
                     "solution_type": "transient_groundwater_flow",
                     "time_stepping": {
-                        "time_step": 86400.0,
+                        "time_step": 4320.0,
                         "max_delta_time_factor": 1.0
                     },
                     "buffer_size": 2,
-                    "echo_level": 1,
+                    "echo_level": 2,
                     "clear_storage": false,
                     "compute_reactions": true,
                     "move_mesh_flag": false,
@@ -287,9 +287,9 @@
                         "scaling": true
                     },
                     "strategy_type": "newton_raphson_with_seepage",
-                    "convergence_criterion": "residual_criterion",
-                    "residual_relative_tolerance": 1.0e-04,
-                    "residual_absolute_tolerance": 1.0e-09,
+                    "convergence_criterion": "water_pressure_criterion",
+                    "water_pressure_relative_tolerance": 1.0e-02,
+                    "water_pressure_absolute_tolerance": 1.0e-09,
                     "min_iterations": 6,
                     "max_iterations": 300,
                     "number_cycles": 1,

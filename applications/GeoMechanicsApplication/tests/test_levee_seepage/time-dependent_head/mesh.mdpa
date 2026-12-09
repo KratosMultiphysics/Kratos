@@ -1474,8 +1474,7 @@ Begin Conditions GeoSeepageCondition2D2N
        17          0    89    88 
        18          0    90    89 
        19          0    91    90 
-       20          0    92    91 
-       21          0    11    92 
+       20          0    92    91
 End Conditions
 
 Begin SubModelPart Aquifer
@@ -2556,7 +2555,6 @@ Begin SubModelPart Seepage_face
     Begin SubModelPartNodes
             9
            10
-           11
            74
            75
            76
@@ -2598,7 +2596,6 @@ Begin SubModelPart Seepage_face
            18
            19
            20
-           21
     End SubModelPartConditions
 End SubModelPart
 
