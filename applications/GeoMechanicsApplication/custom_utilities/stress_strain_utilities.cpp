@@ -53,7 +53,7 @@ double StressStrainUtilities::CalculateVonMisesStress(const Geo::PrincipalStress
         0.5 * (std::pow(r_principal_stress_values[0] - r_principal_stress_values[1], 2) +
                std::pow(r_principal_stress_values[1] - r_principal_stress_values[2], 2) +
                std::pow(r_principal_stress_values[2] - r_principal_stress_values[0], 2));
-    return std::sqrt(std::max(sigma_equivalent, 0.));
+    return std::sqrt(sigma_equivalent);
 }
 
 double StressStrainUtilities::CalculateTrace(const Vector& rStressVector)
