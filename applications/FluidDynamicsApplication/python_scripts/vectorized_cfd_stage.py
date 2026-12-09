@@ -134,9 +134,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         self.cfd_utils.AssembleVector(self.connectivity, Mel, Mscalar)
         # Returned in nodal (scalar) form: every consumer multiplies it against a (nnodes, dim)
         # field, where the per-component tile below broadcasted the same value dim times.
-        # The field-sized (nnodes*dim) form is kept for reference; values are unchanged:
-        # M = xp.tile(Mscalar[:, xp.newaxis], (1, self.dim)) # Broadcast the scalar mass to all velocity components
-        # return M.ravel()
         return Mscalar
 
     def ApplyVelocityDirichletConditions(self, vold, v_end_of_step, dt_factor, v):
