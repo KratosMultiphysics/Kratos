@@ -149,6 +149,7 @@ void SbmSolidGreenLagrangeCondition::CalculateLeftHandSide(
     CalculateTractionAndTangent(gradients, F, B, variables, traction, tangent);
     KRATOS_ERROR_IF(mInitialTractionTangent.size1() != mDim || mInitialTractionTangent.size2() != dofs)
         << "InitializeSolutionStep must be called before assembling condition " << Id() << std::endl;
+    const Matrix& r_adjoint_tangent = GetProperties()[PENALTY_FACTOR] == -2.0 ? tangent : mInitialTractionTangent;
     Vector H = ZeroVector(nodes);
     ComputeTaylorExpansionContribution(H);
     const Matrix& r_N = GetGeometry().ShapeFunctionsValues(GetIntegrationMethod());
@@ -172,7 +173,7 @@ void SbmSolidGreenLagrangeCondition::CalculateLeftHandSide(
                     double flux = 0.0, adjoint = 0.0;
                     for (IndexType k = 0; k < mDim; ++k) {
                         flux += projector(i,k) * tangent(k,col);
-                        adjoint += mInitialTractionTangent(k,row) * projector(k,j);
+                        adjoint += r_adjoint_tangent(k,row) * projector(k,j);
                     }
                     rLeftHandSideMatrix(row,col) += weight * (mPenalty * r_N(0,a) * H[b] * projector(i,j)
                         - r_N(0,a) * flux - mNitschePenalty * H[b] * adjoint);
@@ -198,6 +199,7 @@ void SbmSolidGreenLagrangeCondition::CalculateRightHandSide(
     CalculateTractionAndTangent(gradients, F, B, variables, traction, tangent);
     KRATOS_ERROR_IF(mInitialTractionTangent.size1() != mDim || mInitialTractionTangent.size2() != dofs)
         << "InitializeSolutionStep must be called before assembling condition " << Id() << std::endl;
+    const Matrix& r_adjoint_tangent = GetProperties()[PENALTY_FACTOR] == -2.0 ? tangent : mInitialTractionTangent;
     Vector H = ZeroVector(nodes);
     ComputeTaylorExpansionContribution(H);
     const Matrix& r_N = GetGeometry().ShapeFunctionsValues(GetIntegrationMethod());
@@ -225,7 +227,7 @@ void SbmSolidGreenLagrangeCondition::CalculateRightHandSide(
         for (IndexType i = 0; i < mDim; ++i) {
             const IndexType row = a * mDim + i;
             double adjoint = 0.0;
-            for (IndexType k = 0; k < mDim; ++k) adjoint += mInitialTractionTangent(k,row) * projected_gap[k];
+            for (IndexType k = 0; k < mDim; ++k) adjoint += r_adjoint_tangent(k,row) * projected_gap[k];
             rRightHandSideVector[row] += weight * (r_N(0,a) * (mPenalty * projected_gap[i] + projected_traction[i])
                 - mNitschePenalty * adjoint);
         }

@@ -82,8 +82,8 @@ void GapSbmSolidCondition::InitializeMemberVariables()
 
     // https://doi.org/10.1016/j.cma.2023.116301 (A penalty-free Shifted Boundary Method of arbitrary order)
     mNitschePenalty = GetProperties().Has(NITSCHE_STABILIZATION_FACTOR) ? GetProperties()[NITSCHE_STABILIZATION_FACTOR] : 1.0;
-    if (penalty == -1.0) {
-        mPenalty = 0.0;
+    if (penalty == -1.0 || penalty == -2.0) {
+        mPenalty = penalty == -2.0 ? 10.0 * GetProperties()[YOUNG_MODULUS] : 0.0;
         mNitschePenalty = -1.0;
     } 
     else 
@@ -208,6 +208,7 @@ void GapSbmSolidCondition::CalculateLeftHandSide(
     #endif
 
     Matrix DB_sum = prod(r_D_on_true, B_sum);
+    const Matrix& r_adjoint_db = GetProperties()[PENALTY_FACTOR] == -2.0 ? DB_sum : mDBOld;
 
     // Differential area
     double penalty_integration = mPenalty * integration_weight;
@@ -246,7 +247,7 @@ void GapSbmSolidCondition::CalculateLeftHandSide(
                         // // [\sigma_1(w) \dot n] \dot n (-u_1 \dot n)
                         // //*********************************************** */
                         Vector sigma_w_n;
-                        Vector stress_column_w = column(mDBOld, iglob);
+                        Vector stress_column_w = column(r_adjoint_db, iglob);
                         CalculateTraction(stress_column_w, mNormalPhysicalSpace, sigma_w_n);
 
                         double sigma_w_n_dot_direction = inner_prod(sigma_w_n, direction);
@@ -270,7 +271,7 @@ void GapSbmSolidCondition::CalculateLeftHandSide(
                     rLeftHandSideMatrix(iglob, mDim*j+idim) += N_sum_vec(i)*N_sum_vec(j)* penalty_integration;
 
                     Vector sigma_w_n = ZeroVector(3);
-                    Vector stress_column_w = column(mDBOld, iglob);
+                    Vector stress_column_w = column(r_adjoint_db, iglob);
                     CalculateTraction(stress_column_w, mNormalPhysicalSpace, sigma_w_n);
                     
                     for (IndexType jdim = 0; jdim < mDim; jdim++) {
@@ -352,6 +353,18 @@ void GapSbmSolidCondition::CalculateRightHandSide(
 
     #endif
 
+    Matrix current_db;
+    if (GetProperties()[PENALTY_FACTOR] == -2.0) {
+#ifdef ANALYTICAL_TANGENT
+        Matrix tangent = ZeroMatrix(3, 3);
+        AnalyticalJ2ResponseUtility::AnalyticalConstitutiveMatrix(tangent, old_strain_on_true, GetProperties());
+        current_db = prod(tangent, B_sum);
+#else
+        current_db = prod(values_true.GetConstitutiveMatrix(), B_sum);
+#endif
+    }
+    const Matrix& r_adjoint_db = GetProperties()[PENALTY_FACTOR] == -2.0 ? current_db : mDBOld;
+
     // compute the old_displacement solution on the true boundary
     Vector old_displacement = ZeroVector(3);
     for (IndexType i = 0; i < number_of_control_points; ++i) {
@@ -402,7 +415,7 @@ void GapSbmSolidCondition::CalculateRightHandSide(
                 // // rhs -> [\sigma_1(w) \dot n] \dot n (-g_{n,0})
                 // //*********************************************** */
                 Vector sigma_w_n;
-                Vector stress_column_w = column(mDBOld, iglob);
+                Vector stress_column_w = column(r_adjoint_db, iglob);
                 CalculateTraction(stress_column_w, mNormalPhysicalSpace, sigma_w_n);
 
                 double cut_sigma_w_n_dot_direction = inner_prod(sigma_w_n, direction);
@@ -434,7 +447,7 @@ void GapSbmSolidCondition::CalculateRightHandSide(
                 rRightHandSideVector[iglob] += N_sum_vec(i)*(u_D - old_displacement)[idim]* penalty_integration;
 
                 Vector sigma_w_n;
-                Vector stress_column_w = column(mDBOld, iglob);
+                Vector stress_column_w = column(r_adjoint_db, iglob);
                 CalculateTraction(stress_column_w, mNormalPhysicalSpace, sigma_w_n);
 
                 for (IndexType jdim = 0; jdim < mDim; jdim++) {

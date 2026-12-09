@@ -87,8 +87,8 @@ void GapSbmSolidInterfaceCondition::InitializeMemberVariables(
 
     // https://doi.org/10.1016/j.cma.2023.116301 (A penalty-free Shifted Boundary Method of arbitrary order)
     mNitschePenalty = GetProperties().Has(NITSCHE_STABILIZATION_FACTOR) ? GetProperties()[NITSCHE_STABILIZATION_FACTOR] : 1.0;
-    if (penalty == -1.0) {
-        mPenalty = 0.0;
+    if (penalty == -1.0 || penalty == -2.0) {
+        mPenalty = penalty == -2.0 ? 10.0 * GetProperties()[YOUNG_MODULUS] : 0.0;
         mNitschePenalty = -1.0;
     } 
     else 
@@ -244,6 +244,9 @@ void GapSbmSolidInterfaceCondition::CalculateLeftHandSide(
     // compute the DB product
     Matrix DB_sum_plus = prod(r_D_on_true_plus, B_sum_plus);
     Matrix DB_sum_minus = prod(r_D_on_true_minus, B_sum_minus);
+    const bool current_adjoint = GetProperties()[PENALTY_FACTOR] == -2.0;
+    const Matrix& r_adjoint_db_plus = current_adjoint ? DB_sum_plus : mDBOldPlus;
+    const Matrix& r_adjoint_db_minus = current_adjoint ? DB_sum_minus : mDBOldMinus;
 
     // ASSEMBLE
     //-----------------------------------------------------
@@ -350,7 +353,7 @@ void GapSbmSolidInterfaceCondition::CalculateLeftHandSide(
             const int iglob = mDim*i+idim;
 
             Vector sigma_w_n_plus = ZeroVector(3);
-            Vector stress_column_w = column(mDBOldPlus, iglob);
+            Vector stress_column_w = column(r_adjoint_db_plus, iglob);
             CalculateTraction(stress_column_w, mNormalPhysicalSpace, sigma_w_n_plus);
 
             for (IndexType j = 0; j < number_of_control_points_plus; j++) {
@@ -392,7 +395,7 @@ void GapSbmSolidInterfaceCondition::CalculateLeftHandSide(
             const int iglob = mDim*i+idim + shift_dof;
 
             Vector sigma_w_n_minus = ZeroVector(3);
-            Vector stress_column_w = column(mDBOldMinus, iloc);
+            Vector stress_column_w = column(r_adjoint_db_minus, iloc);
             CalculateTraction(stress_column_w, mNormalPhysicalSpace, sigma_w_n_minus);
 
             for (IndexType j = 0; j < number_of_control_points_plus; j++) {
@@ -507,6 +510,15 @@ void GapSbmSolidInterfaceCondition::CalculateRightHandSide(
     Vector old_stress_minus = ZeroVector(3);
     CalculateTraction(r_stress_on_true_minus, mNormalPhysicalSpace, old_stress_minus);
 
+    const bool current_adjoint = GetProperties()[PENALTY_FACTOR] == -2.0;
+    Matrix current_db_plus, current_db_minus;
+    if (current_adjoint) {
+        current_db_plus = prod(values_true_plus.GetConstitutiveMatrix(), B_sum_plus);
+        current_db_minus = prod(values_true_minus.GetConstitutiveMatrix(), B_sum_minus);
+    }
+    const Matrix& r_adjoint_db_plus = current_adjoint ? current_db_plus : mDBOldPlus;
+    const Matrix& r_adjoint_db_minus = current_adjoint ? current_db_minus : mDBOldMinus;
+
     // compute the old_displacement solution on the true boundary
     Vector old_displacement_plus = ZeroVector(3);
     for (IndexType i = 0; i < number_of_control_points_plus; ++i) {
@@ -554,7 +566,6 @@ void GapSbmSolidInterfaceCondition::CalculateRightHandSide(
     // Differential area
     double penalty_integration = mPenalty * integration_weight;
 
-    // The adjoint operator is fixed at InitializeSolutionStep.
     // ASSEMBLE
     //-----------------------------------------------------
     for (IndexType i = 0; i < number_of_control_points_plus; i++) {
@@ -562,7 +573,7 @@ void GapSbmSolidInterfaceCondition::CalculateRightHandSide(
             const int iglob = mDim*i+idim;
 
             Vector sigma_w_n_plus = ZeroVector(3);
-            Vector stress_column_w = column(mDBOldPlus, iglob);
+            Vector stress_column_w = column(r_adjoint_db_plus, iglob);
             CalculateTraction(stress_column_w, mNormalPhysicalSpace, sigma_w_n_plus);
 
             // PENALTY RESIDUAL TERM
@@ -584,7 +595,7 @@ void GapSbmSolidInterfaceCondition::CalculateRightHandSide(
             const int iglob = mDim*i+idim + shift_dof;
 
             Vector sigma_w_n_minus = ZeroVector(3);
-            Vector stress_column_w = column(mDBOldMinus, iloc);
+            Vector stress_column_w = column(r_adjoint_db_minus, iloc);
             CalculateTraction(stress_column_w, mNormalPhysicalSpace, sigma_w_n_minus);
 
             // PENALTY RESIDUAL TERM

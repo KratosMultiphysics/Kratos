@@ -82,8 +82,8 @@ void SbmSolidCondition::InitializeMemberVariables()
 
     // https://doi.org/10.1016/j.cma.2023.116301 (A penalty-free Shifted Boundary Method of arbitrary order)
     mNitschePenalty = GetProperties().Has(NITSCHE_STABILIZATION_FACTOR) ? GetProperties()[NITSCHE_STABILIZATION_FACTOR] : 1.0;
-    if (penalty == -1.0) {
-        mPenalty = 0.0;
+    if (penalty == -1.0 || penalty == -2.0) {
+        mPenalty = penalty == -2.0 ? 10.0 * GetProperties()[YOUNG_MODULUS] : 0.0;
         mNitschePenalty = -1.0;
     }
     else
@@ -262,6 +262,8 @@ void SbmSolidCondition::CalculateLeftHandSide(
 
 
     const Matrix DB = prod(r_D,B);
+    // For -2, update the adjoint with the current tangent but neglect its derivative.
+    const Matrix& r_adjoint_db = GetProperties()[PENALTY_FACTOR] == -2.0 ? DB : mDBOld;
 
     // compute Taylor expansion contribution: H_sum_vec
     Vector H_sum_vec = ZeroVector(number_of_control_points);
@@ -300,7 +302,7 @@ void SbmSolidCondition::CalculateLeftHandSide(
                         // // [\sigma_1(w) \dot n] \dot n (-u_1 \dot n)
                         // //*********************************************** */
                         Vector sigma_w_n;
-                        Vector stress_column_w = column(mDBOld, iglob);
+                        Vector stress_column_w = column(r_adjoint_db, iglob);
                         CalculateTraction(stress_column_w, mNormalPhysicalSpace, sigma_w_n);
 
                         double sigma_w_n_dot_direction = inner_prod(sigma_w_n, direction);
@@ -325,7 +327,7 @@ void SbmSolidCondition::CalculateLeftHandSide(
                     rLeftHandSideMatrix(iglob, mDim*j+idim) += r_N(0,i)*H_sum_vec(j)* penalty_integration;
 
                     Vector sigma_w_n;
-                    Vector stress_column_w = column(mDBOld, iglob);
+                    Vector stress_column_w = column(r_adjoint_db, iglob);
                     CalculateTraction(stress_column_w, mNormalPhysicalSpace, sigma_w_n);
 
                     for (IndexType jdim = 0; jdim < mDim; jdim++) {
@@ -413,6 +415,11 @@ void SbmSolidCondition::CalculateRightHandSide(
     ApplyConstitutiveLaw(mat_size, old_strain, Values, this_constitutive_variables);
 
     const Vector& r_stress_vector = Values.GetStressVector();
+    Matrix current_db;
+    if (GetProperties()[PENALTY_FACTOR] == -2.0) {
+        current_db = prod(Values.GetConstitutiveMatrix(), B);
+    }
+    const Matrix& r_adjoint_db = GetProperties()[PENALTY_FACTOR] == -2.0 ? current_db : mDBOld;
 
     // Differential area
     double penalty_integration = mPenalty * int_to_reference_weight;
@@ -466,7 +473,7 @@ void SbmSolidCondition::CalculateRightHandSide(
                 // // rhs -> [\sigma_1(w) \dot n] \dot n (-g_{n,0})
                 // //*********************************************** */
                 Vector sigma_w_n;
-                Vector stress_column_w = column(mDBOld, iglob);
+                Vector stress_column_w = column(r_adjoint_db, iglob);
                 CalculateTraction(stress_column_w, mNormalPhysicalSpace, sigma_w_n);
 
                 double sigma_w_n_dot_direction = inner_prod(sigma_w_n, direction);
@@ -508,7 +515,7 @@ void SbmSolidCondition::CalculateRightHandSide(
                 rRightHandSideVector[iglob] += r_N(0,i)*(u_D-old_displacement)[idim]* penalty_integration;
 
                 Vector sigma_w_n;
-                Vector stress_column_w = column(mDBOld, iglob);
+                Vector stress_column_w = column(r_adjoint_db, iglob);
                 CalculateTraction(stress_column_w, mNormalPhysicalSpace, sigma_w_n);
 
 

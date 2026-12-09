@@ -141,6 +141,9 @@ void GapSbmSolidInterfaceGreenLagrangeCondition::CalculateLeftHandSide(
     Matrix tangent_plus, tangent_minus;
     CalculateNominalTractionAndTangent(gradients_plus, F_plus, B_plus, vars_plus, traction_plus, tangent_plus);
     CalculateNominalTractionAndTangent(gradients_minus, F_minus, B_minus, vars_minus, traction_minus, tangent_minus);
+    const bool current_adjoint = GetProperties()[PENALTY_FACTOR] == -2.0;
+    const Matrix& r_adjoint_plus = current_adjoint ? tangent_plus : mInitialTractionTangentPlus;
+    const Matrix& r_adjoint_minus = current_adjoint ? tangent_minus : mInitialTractionTangentMinus;
 
     const SizeType total_dofs = dofs_plus + dofs_minus;
     rLHS = ZeroMatrix(total_dofs, total_dofs);
@@ -159,7 +162,7 @@ void GapSbmSolidInterfaceGreenLagrangeCondition::CalculateLeftHandSide(
                     const IndexType col = b * mDim + j;
                     rLHS(row, col) += weight * (-0.5 * H_plus[a] * tangent_plus(i, col)
                         + mPenalty * H_plus[a] * H_plus[b] * (i == j)
-                        - 0.5 * mNitschePenalty * H_plus[b] * mInitialTractionTangentPlus(j, row));
+                        - 0.5 * mNitschePenalty * H_plus[b] * r_adjoint_plus(j, row));
                 }
             }
             for (IndexType b = 0; b < nodes_minus; ++b) {
@@ -167,7 +170,7 @@ void GapSbmSolidInterfaceGreenLagrangeCondition::CalculateLeftHandSide(
                     const IndexType col = b * mDim + j;
                     rLHS(row, shift + col) += weight * (-0.5 * H_plus[a] * tangent_minus(i, col)
                         - mPenalty * H_plus[a] * H_minus[b] * (i == j)
-                        + 0.5 * mNitschePenalty * H_minus[b] * mInitialTractionTangentPlus(j, row));
+                        + 0.5 * mNitschePenalty * H_minus[b] * r_adjoint_plus(j, row));
                 }
             }
         }
@@ -181,7 +184,7 @@ void GapSbmSolidInterfaceGreenLagrangeCondition::CalculateLeftHandSide(
                     const IndexType col = b * mDim + j;
                     rLHS(row, col) += weight * (0.5 * H_minus[a] * tangent_plus(i, col)
                         - mPenalty * H_minus[a] * H_plus[b] * (i == j)
-                        - 0.5 * mNitschePenalty * H_plus[b] * mInitialTractionTangentMinus(j, local_row));
+                        - 0.5 * mNitschePenalty * H_plus[b] * r_adjoint_minus(j, local_row));
                 }
             }
             for (IndexType b = 0; b < nodes_minus; ++b) {
@@ -189,7 +192,7 @@ void GapSbmSolidInterfaceGreenLagrangeCondition::CalculateLeftHandSide(
                     const IndexType col = b * mDim + j;
                     rLHS(row, shift + col) += weight * (0.5 * H_minus[a] * tangent_minus(i, col)
                         + mPenalty * H_minus[a] * H_minus[b] * (i == j)
-                        + 0.5 * mNitschePenalty * H_minus[b] * mInitialTractionTangentMinus(j, local_row));
+                        + 0.5 * mNitschePenalty * H_minus[b] * r_adjoint_minus(j, local_row));
                 }
             }
         }
@@ -218,14 +221,17 @@ void GapSbmSolidInterfaceGreenLagrangeCondition::CalculateRightHandSide(
     ConstitutiveVariables vars_minus(mpConstitutiveLawMinus->GetStrainSize());
     ConstitutiveLaw::Parameters values_plus(r_plus_geometry, GetProperties(), rCurrentProcessInfo);
     ConstitutiveLaw::Parameters values_minus(r_minus_geometry, GetProperties(), rCurrentProcessInfo);
-    SetFiniteStrainParameters(F_plus, values_plus, vars_plus, false);
-    SetFiniteStrainParameters(F_minus, values_minus, vars_minus, false);
+    const bool current_adjoint = GetProperties()[PENALTY_FACTOR] == -2.0;
+    SetFiniteStrainParameters(F_plus, values_plus, vars_plus, current_adjoint);
+    SetFiniteStrainParameters(F_minus, values_minus, vars_minus, current_adjoint);
     mpConstitutiveLaw->CalculateMaterialResponse(values_plus, ConstitutiveLaw::StressMeasure_PK2);
     mpConstitutiveLawMinus->CalculateMaterialResponse(values_minus, ConstitutiveLaw::StressMeasure_PK2);
     Vector traction_plus, traction_minus;
     Matrix tangent_plus, tangent_minus;
     CalculateNominalTractionAndTangent(gradients_plus, F_plus, B_plus, vars_plus, traction_plus, tangent_plus);
     CalculateNominalTractionAndTangent(gradients_minus, F_minus, B_minus, vars_minus, traction_minus, tangent_minus);
+    const Matrix& r_adjoint_plus = current_adjoint ? tangent_plus : mInitialTractionTangentPlus;
+    const Matrix& r_adjoint_minus = current_adjoint ? tangent_minus : mInitialTractionTangentMinus;
     Vector gap = ZeroVector(mDim);
     for (IndexType a = 0; a < nodes_plus; ++a)
         for (IndexType i = 0; i < mDim; ++i) gap[i] += H_plus[a] * u_plus[a * mDim + i];
@@ -240,7 +246,7 @@ void GapSbmSolidInterfaceGreenLagrangeCondition::CalculateRightHandSide(
             const IndexType row = a * mDim + i;
             double adjoint = 0.0;
             for (IndexType j = 0; j < mDim; ++j)
-                adjoint += 0.5 * mNitschePenalty * gap[j] * mInitialTractionTangentPlus(j, row);
+                adjoint += 0.5 * mNitschePenalty * gap[j] * r_adjoint_plus(j, row);
             rRHS[row] += weight * (H_plus[a] * (average_traction[i] - mPenalty * gap[i]) + adjoint);
         }
     }
@@ -250,7 +256,7 @@ void GapSbmSolidInterfaceGreenLagrangeCondition::CalculateRightHandSide(
             const IndexType local_row = a * mDim + i;
             double adjoint = 0.0;
             for (IndexType j = 0; j < mDim; ++j)
-                adjoint += 0.5 * mNitschePenalty * gap[j] * mInitialTractionTangentMinus(j, local_row);
+                adjoint += 0.5 * mNitschePenalty * gap[j] * r_adjoint_minus(j, local_row);
             rRHS[row] += weight * (-H_minus[a] * average_traction[i] + mPenalty * H_minus[a] * gap[i] + adjoint);
         }
     }

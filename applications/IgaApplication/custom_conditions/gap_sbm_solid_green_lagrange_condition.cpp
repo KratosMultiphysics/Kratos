@@ -156,6 +156,7 @@ void GapSbmSolidGreenLagrangeCondition::CalculateLeftHandSide(
     KRATOS_ERROR_IF(mInitialTractionTangent.size1() != mDim || mInitialTractionTangent.size2() != dofs)
         << "InitializeSolutionStep must be called before assembling condition " << Id() << std::endl;
 
+    const Matrix& r_adjoint_tangent = GetProperties()[PENALTY_FACTOR] == -2.0 ? tangent : mInitialTractionTangent;
     Matrix projector = IdentityMatrix(mDim);
     if (Has(DIRECTION)) {
         const Vector& r_direction = GetValue(DIRECTION);
@@ -177,7 +178,7 @@ void GapSbmSolidGreenLagrangeCondition::CalculateLeftHandSide(
                     double flux = 0.0, adjoint = 0.0;
                     for (IndexType k = 0; k < mDim; ++k) {
                         flux += projector(i, k) * tangent(k, col);
-                        adjoint += mInitialTractionTangent(k, row) * projector(k, j);
+                        adjoint += r_adjoint_tangent(k, row) * projector(k, j);
                     }
                     rLeftHandSideMatrix(row, col) += weight * (mPenalty * H[a] * H[b] * projector(i, j)
                         - H[a] * flux - mNitschePenalty * H[b] * adjoint);
@@ -195,8 +196,13 @@ void GapSbmSolidGreenLagrangeCondition::CalculateRightHandSide(
     CalculateGapKinematics(H, gradients, F, B);
     ConstitutiveVariables variables(mpConstitutiveLaw->GetStrainSize());
     ConstitutiveLaw::Parameters values(GetGeometry(), GetProperties(), rCurrentProcessInfo);
-    SetConstitutiveParameters(F, values, variables, false);
+    const bool current_adjoint = GetProperties()[PENALTY_FACTOR] == -2.0;
+    SetConstitutiveParameters(F, values, variables, current_adjoint);
     mpConstitutiveLaw->CalculateMaterialResponse(values, ConstitutiveLaw::StressMeasure_PK2);
+    Matrix tangent;
+    if (current_adjoint) {
+        CalculateNominalTractionTangent(gradients, F, B, variables, tangent);
+    }
     const Matrix stress = MathUtils<double>::StressVectorToTensor(variables.StressVector);
     Vector normal = ZeroVector(mDim);
     for (IndexType i = 0; i < mDim; ++i) normal[i] = mNormalPhysicalSpace[i];
@@ -216,6 +222,7 @@ void GapSbmSolidGreenLagrangeCondition::CalculateRightHandSide(
         for (IndexType i = 0; i < mDim; ++i) gap[i] -= H[a] * r_u[i];
     }
 
+    const Matrix& r_adjoint_tangent = GetProperties()[PENALTY_FACTOR] == -2.0 ? tangent : mInitialTractionTangent;
     Matrix projector = IdentityMatrix(mDim);
     if (Has(DIRECTION)) {
         const Vector& r_direction = GetValue(DIRECTION);
@@ -236,7 +243,7 @@ void GapSbmSolidGreenLagrangeCondition::CalculateRightHandSide(
             const IndexType row = a * mDim + i;
             double adjoint = 0.0;
             for (IndexType k = 0; k < mDim; ++k)
-                adjoint += mInitialTractionTangent(k, row) * projected_gap[k];
+                adjoint += r_adjoint_tangent(k, row) * projected_gap[k];
             rRightHandSideVector[row] = weight * (H[a] * (mPenalty * projected_gap[i] + projected_traction[i])
                 - mNitschePenalty * adjoint);
         }

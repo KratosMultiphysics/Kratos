@@ -18,6 +18,7 @@
 // Project includes
 #include "includes/define.h"
 #include "iga_application.h"
+#include "custom_conditions/solid_coupling_condition.h"
 #include "iga_application_variables.h"
 #include "custom_elements/gap_sbm_solid_element.h"
 #include "custom_python/add_custom_utilities_to_python.h"
@@ -36,6 +37,20 @@ PYBIND11_MODULE(KratosIgaApplication, m)
         KratosApplication>(m, "KratosIgaApplication")
         .def(py::init<>())
     ;
+
+    m.def("GetCouplingGeometryCenters", [](Condition& rCondition) {
+        const auto* p_coupling =
+            dynamic_cast<const SolidCouplingCondition*>(&rCondition);
+        if (p_coupling == nullptr) {
+            throw std::runtime_error(
+                "GetCouplingGeometryCenters expects a SolidCouplingCondition.");
+        }
+        const auto& center_a = p_coupling->GetGeometryAForPythonBinding().Center();
+        const auto& center_b = p_coupling->GetGeometryBForPythonBinding().Center();
+        return py::make_tuple(
+            py::make_tuple(center_a.X(), center_a.Y()),
+            py::make_tuple(center_b.X(), center_b.Y()));
+    });
 
     KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, CROSS_AREA)
 
