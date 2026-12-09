@@ -701,8 +701,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         self.pool.Release(convective)
 
         # Solve with the lumped mass matrix to get the nodal values of the projection
-        # pi_conv = pi_conv.ravel()
-        # pi_conv *= self.Minv          # (old field-sized Minv on the flat view)
         pi_conv *= self.Minv[:, None]   # broadcast over the dim axis (same values as the tiled Minv)
 
         # Return the projection as a nodal data array (nnodes*dim)
@@ -726,7 +724,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         self.pool.Release(aux_scalar)
 
         # Solve with the lumped mass matrix to get the nodal values of the projection
-        # pi_div *= self.Minv[::self.dim] # Strided view to take one value every self.dim (old field-sized Minv)
         pi_div *= self.Minv               # Minv is nodal now, no strided extraction needed
         return pi_div
 
@@ -911,18 +908,13 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
             #v_stage_el_wall = self.ElemData(self.v_stage, self.connectivity_wall, out=self.v_el_wall)
             self.ComputeVelocityResidual(v_stage_el, pel, b_el, conv_proj_el, div_proj_el, self.DN, gamma=gamma, out=self.k[i])
             #self.ComputeVelocityResidualWall(v_stage_el_wall, out=self.k[i])
-            # k[i] *= (1/rho) * Minv, with the constant (1/rho)*Minv factor pre-eliminated in
-            # Initialize (Minv_rho is nodal and broadcasts over dim). Values are the same as:
-            # self.k[i].reshape(-1)[:] *= (1.0/self.rho) * self.Minv
             self.k[i] *= self.Minv_rho[:, None]
 
         # RK final update
-        # Original (kept for reference): vnew = xp.empty_like(vold), i.e. a new allocation at every substep
         vnew = self.vfrac_buf
         vnew[:] = vold
         for i in range(n_stages):
             aux = dt * b[i]
-            # Original (kept for reference): vnew += aux * self.k[i]
             stage_scratch = self.pool.Get(1, vnew.shape)
             xp.multiply(aux, self.k[i], out=stage_scratch)
             vnew += stage_scratch
@@ -1136,8 +1128,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         v_new_dirichlet = (v.ravel()[self.fix_vel_indices]).copy()
         v_old_dirichlet = (vold.ravel()[self.fix_vel_indices]).copy()
 
-        # Original (kept for reference): TODO allocate this once and reuse it; vnew = xp.empty_like(vold)
-        # Now allocated once in AllocateWorkArrays (self.vnew_buf) and reused by every call of this method.
         vnew = self.vnew_buf
 
         # Perform substepping
@@ -1342,9 +1332,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         # -(rho·a·∇w,tau_1·rho·a·∇u) + (rho·a·∇w,tau_1·rho·Pi_conv)
         convective_stab = self.cfd_utils.ComputeMomentumStabilization(DN, v_elemental, a_grad_elemental, proj_elemental, out=self.pool.Get(1,v_elemental.shape)) #a_grad_elemental is actually still tmp_elem here
         convective_stab *= self.rho * self.rho
-        # Same arithmetic, applied in place instead of through one extra elemental-sized
-        # temporary (old line kept for reference):
-        # res -= convective_stab * self.tau_1[:, None, None] #assemble convective stabilization contribution
         convective_stab *= self.tau_1[:, None, None]
         res -= convective_stab #assemble convective stabilization contribution
         self.pool.Release(convective_stab)
@@ -1352,9 +1339,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
 
         #-(∇w,∇u)
         t0 = time.perf_counter()
-        # Same arithmetic, applied in place on the pool buffer instead of through one extra
-        # elemental-sized temporary (old line kept for reference):
-        # res -= self.dyn_visc * self.cfd_utils.ApplyLaplacian(DN, v_elemental, out=self.pool.Get(1,v_elemental.shape))
         visc_lap = self.cfd_utils.ApplyLaplacian(DN, v_elemental, out=self.pool.Get(1,v_elemental.shape))
         visc_lap *= self.dyn_visc
         res -= visc_lap
@@ -1564,11 +1548,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
                 KM.Logger.PrintWarning("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
     
                 sol, status = cfd_utils.sparse_linalg.cg(self.L, rhs, x0=previous_p, rtol=self.pressure_tolerance, M=precond,maxiter=self.pressure_max_iteration)
-                # Original (kept for reference): trusted the solver status alone, and the rest of 'info' was not updated:
-                # if status==0:
-                #     info["converged"] = True #FIXME: all the rest of the content of info is rubbish...
-                # Now the solution is accepted only if its TRUE residual, on the matrix actually used
-                # (possibly symmetrized above), meets the same relative tolerance.
                 true_residual_norm = float(xp.linalg.norm(rhs - self.L @ sol))
                 info["residual_norm"] = true_residual_norm
                 if status == 0 and true_residual_norm <= self.pressure_tolerance * float(xp.linalg.norm(rhs)):
