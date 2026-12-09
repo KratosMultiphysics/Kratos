@@ -1550,11 +1550,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
                 KM.Logger.PrintWarning("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
     
                 sol, status = cfd_utils.sparse_linalg.cg(self.L, rhs, x0=previous_p, rtol=self.pressure_tolerance, M=precond,maxiter=self.pressure_max_iteration)
-                # Original (kept for reference): trusted the solver status alone, and the rest of 'info' was not updated:
-                # if status==0:
-                #     info["converged"] = True #FIXME: all the rest of the content of info is rubbish...
-                # Now the solution is accepted only if its TRUE residual, on the matrix actually used
-                # (possibly symmetrized above), meets the same relative tolerance.
                 true_residual_norm = float(xp.linalg.norm(rhs - self.L @ sol))
                 info["residual_norm"] = true_residual_norm
                 if status == 0 and true_residual_norm <= self.pressure_tolerance * float(xp.linalg.norm(rhs)):
