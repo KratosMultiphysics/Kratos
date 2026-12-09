@@ -163,6 +163,15 @@ void UPwBaseElement::GetDofList(DofsVectorType& rElementalDofList, const Process
 
 GeometryData::IntegrationMethod UPwBaseElement::GetIntegrationMethod() const
 {
+    // A 2x2(x2) Gauss rule under-integrates the 9-noded quadrilateral and the 27-noded hexahedron.
+    // Their spurious zero-energy modes propagate through a mesh and make the global stiffness
+    // matrix singular (e.g. with the diagonal-only stiffness used by the K0 procedure).
+    if (const auto geometry_type = this->GetGeometry().GetGeometryType();
+        geometry_type == GeometryData::KratosGeometryType::Kratos_Quadrilateral2D9 ||
+        geometry_type == GeometryData::KratosGeometryType::Kratos_Hexahedra3D27) {
+        return GeometryData::IntegrationMethod::GI_GAUSS_3;
+    }
+
     switch (this->GetGeometry().GetGeometryOrderType()) {
         using enum GeometryData::KratosGeometryOrderType;
         using enum GeometryData::IntegrationMethod;
