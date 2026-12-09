@@ -1334,9 +1334,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         # -(rho·a·∇w,tau_1·rho·a·∇u) + (rho·a·∇w,tau_1·rho·Pi_conv)
         convective_stab = self.cfd_utils.ComputeMomentumStabilization(DN, v_elemental, a_grad_elemental, proj_elemental, out=self.pool.Get(1,v_elemental.shape)) #a_grad_elemental is actually still tmp_elem here
         convective_stab *= self.rho * self.rho
-        # Same arithmetic, applied in place instead of through one extra elemental-sized
-        # temporary (old line kept for reference):
-        # res -= convective_stab * self.tau_1[:, None, None] #assemble convective stabilization contribution
         convective_stab *= self.tau_1[:, None, None]
         res -= convective_stab #assemble convective stabilization contribution
         self.pool.Release(convective_stab)
