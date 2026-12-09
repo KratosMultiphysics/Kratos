@@ -909,9 +909,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
             #v_stage_el_wall = self.ElemData(self.v_stage, self.connectivity_wall, out=self.v_el_wall)
             self.ComputeVelocityResidual(v_stage_el, pel, b_el, conv_proj_el, div_proj_el, self.DN, gamma=gamma, out=self.k[i])
             #self.ComputeVelocityResidualWall(v_stage_el_wall, out=self.k[i])
-            # k[i] *= (1/rho) * Minv, with the constant (1/rho)*Minv factor pre-eliminated in
-            # Initialize (Minv_rho is nodal and broadcasts over dim). Values are the same as:
-            # self.k[i].reshape(-1)[:] *= (1.0/self.rho) * self.Minv
             self.k[i] *= self.Minv_rho[:, None]
 
         # RK final update
