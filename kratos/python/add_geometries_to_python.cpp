@@ -500,6 +500,20 @@ void  AddGeometriesToPython(pybind11::module& m)
             py::arg("local_coordinates"),
             py::arg("derivative_order") = 0
         )
+        .def("WeightsByNodeId", [](const BrepSurfaceType& self)
+            {
+                // weight of each control point of the underlying NURBS surface (1 for non-rational surfaces)
+                const auto p_surface = std::dynamic_pointer_cast<typename BrepSurfaceType::NurbsSurfaceType>(
+                    self.pGetGeometryPart(GeometryType::BACKGROUND_GEOMETRY_INDEX));
+                KRATOS_ERROR_IF(p_surface == nullptr) << "BrepSurface: the background geometry is not a NURBS surface." << std::endl;
+                const Vector& r_weights = p_surface->Weights();
+                std::unordered_map<IndexType, double> result;
+                for (IndexType i = 0; i < p_surface->size(); ++i) {
+                    result[(*p_surface)[i].Id()] = r_weights.size() > 0 ? r_weights[i] : 1.0;
+                }
+                return result;
+            }
+        )
         .def("KnotsU", [](const BrepSurfaceType& self)
             {
                 return self.KnotsU();

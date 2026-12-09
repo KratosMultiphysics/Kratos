@@ -40,6 +40,7 @@ from test_simply_supported_plate_thb import TestSimplySupportedPlateTHBHRefineme
 from test_simply_supported_plate_thb import TestSimplySupportedPlateTHBPRefinement as TTestSimplySupportedPlateTHBPRefinement
 from test_simply_supported_plate_thb import TestSimplySupportedPlateTHBKRefinement as TTestSimplySupportedPlateTHBKRefinement
 from test_thb_curve_beam import TestTHBCurveBeam as TTestTHBCurveBeam
+from test_iga_bezier_vtu_output_process import TestIgaBezierVtuOutputProcess as TTestIgaBezierVtuOutputProcess
 from iga_test_factory import LinearBeamShell3pTest as LinearBeamShell3pTest
 # 3p Shell Kl, solved with additive schwarz preconditioner
 from iga_test_factory import LinearBeamShell3pAdditiveSchwarzTest as LinearBeamShell3pAdditiveSchwarzTest
@@ -125,6 +126,7 @@ def AssembleTestSuites():
         TTestSimplySupportedPlateTHBHRefinement,
         TTestSimplySupportedPlateTHBPRefinement,
         TTestTHBCurveBeam,
+        TTestIgaBezierVtuOutputProcess,
         LinearBeamShell3pTest,
         LinearBeamShell3pAdditiveSchwarzTest,
         # 5p Shell Director
