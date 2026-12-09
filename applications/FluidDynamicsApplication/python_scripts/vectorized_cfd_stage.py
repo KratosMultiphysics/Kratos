@@ -1341,9 +1341,6 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
 
         #-(∇w,∇u)
         t0 = time.perf_counter()
-        # Same arithmetic, applied in place on the pool buffer instead of through one extra
-        # elemental-sized temporary (old line kept for reference):
-        # res -= self.dyn_visc * self.cfd_utils.ApplyLaplacian(DN, v_elemental, out=self.pool.Get(1,v_elemental.shape))
         visc_lap = self.cfd_utils.ApplyLaplacian(DN, v_elemental, out=self.pool.Get(1,v_elemental.shape))
         visc_lap *= self.dyn_visc
         res -= visc_lap
