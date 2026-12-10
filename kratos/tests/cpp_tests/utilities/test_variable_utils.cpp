@@ -59,14 +59,14 @@ KRATOS_TEST_CASE_IN_SUITE(VariableUtilsSetHistoricalVariablesToZero, KratosCoreF
 
     // Values are properly allocated
     const double tolerance = 1.0e-12;
-    const auto ZeroArray = ZeroVector(3);
-    const auto ZeroMatrix = ZeroMatrix(0,0);
+    const Vector zero_array = ZeroVector(3);
+    const Matrix zero_matrix = ZeroMatrix(0,0);
     for (const auto& r_node : r_test_model_part.Nodes()) {
         KRATOS_EXPECT_NEAR(r_node.FastGetSolutionStepValue(PRESSURE), 0.0, tolerance);
         KRATOS_EXPECT_NEAR(r_node.FastGetSolutionStepValue(TEMPERATURE), 0.0, tolerance);
-        KRATOS_EXPECT_VECTOR_NEAR(r_node.FastGetSolutionStepValue(VELOCITY), ZeroArray, tolerance);
-        KRATOS_EXPECT_VECTOR_NEAR(r_node.FastGetSolutionStepValue(DISPLACEMENT), ZeroArray, tolerance);
-        KRATOS_EXPECT_MATRIX_NEAR(r_node.FastGetSolutionStepValue(DEFORMATION_GRADIENT), ZeroMatrix, tolerance);
+        KRATOS_EXPECT_VECTOR_NEAR(r_node.FastGetSolutionStepValue(VELOCITY), zero_array, tolerance);
+        KRATOS_EXPECT_VECTOR_NEAR(r_node.FastGetSolutionStepValue(DISPLACEMENT), zero_array, tolerance);
+        KRATOS_EXPECT_MATRIX_NEAR(r_node.FastGetSolutionStepValue(DEFORMATION_GRADIENT), zero_matrix, tolerance);
     }
 }
 
@@ -84,8 +84,8 @@ KRATOS_TEST_CASE_IN_SUITE(VariableUtilsSetNonHistoricalVariablesToZeroNodes, Kra
 
     // Values are properly allocated
     const double tolerance = 1.0e-12;
-    const auto zero_array = ZeroVector(3);
-    const auto zero_matrix = ZeroMatrix(0,0);
+    const Vector zero_array = ZeroVector(3);
+    const Matrix zero_matrix = ZeroMatrix(0,0);
     for (const auto& r_node : r_test_model_part.Nodes()) {
         KRATOS_EXPECT_NEAR(r_node.GetValue(PRESSURE), 0.0, tolerance);
         KRATOS_EXPECT_NEAR(r_node.GetValue(TEMPERATURE), 0.0, tolerance);
@@ -114,8 +114,8 @@ KRATOS_TEST_CASE_IN_SUITE(VariableUtilsSetNonHistoricalVariablesToZeroElements, 
 
     // Values are properly allocated
     const double tolerance = 1.0e-12;
-    const auto zero_array = ZeroVector(3);
-    const auto zero_matrix = ZeroMatrix(0,0);
+    const Vector zero_array = ZeroVector(3);
+    const Matrix zero_matrix = ZeroMatrix(0,0);
     for (const auto& r_element : r_test_model_part.Elements()) {
         KRATOS_EXPECT_NEAR(r_element.GetValue(PRESSURE), 0.0, tolerance);
         KRATOS_EXPECT_NEAR(r_element.GetValue(TEMPERATURE), 0.0, tolerance);
@@ -144,8 +144,8 @@ KRATOS_TEST_CASE_IN_SUITE(VariableUtilsSetNonHistoricalVariablesToZeroConditions
 
     // Values are properly allocated
     const double tolerance = 1.0e-12;
-    const auto zero_array = ZeroVector(3);
-    const auto zero_matrix = ZeroMatrix(0,0);
+    const Vector zero_array = ZeroVector(3);
+    const Matrix zero_matrix = ZeroMatrix(0,0);
     for (const auto& r_condition : r_test_model_part.Conditions()) {
         KRATOS_EXPECT_NEAR(r_condition.GetValue(PRESSURE), 0.0, tolerance);
         KRATOS_EXPECT_NEAR(r_condition.GetValue(TEMPERATURE), 0.0, tolerance);
