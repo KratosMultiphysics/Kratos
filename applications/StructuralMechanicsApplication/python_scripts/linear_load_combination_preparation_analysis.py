@@ -117,6 +117,7 @@ class LinearLoadCombinationPreparationAnalysis(AnalysisStage):
         self.scheme.FinalizeSolutionStep(self.strategy_data)
     
     def __BuildMassMatrix(self, lumped=False):
+        # The builder does not allocate a mass matrix. It has the same sparsity pattern as the LHS, so a copy of the LHS is used.
         self.mass_matrix = self.lhs.copy()
         self.mass_matrix.SetValue(0.0)
         self.main_model_part.ProcessInfo[KratosMultiphysics.COMPUTE_LUMPED_MASS_MATRIX] = lumped

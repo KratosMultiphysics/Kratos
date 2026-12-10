@@ -199,7 +199,41 @@ class TestLinearLoadCombinationStages(KratosUnittest.TestCase):
             self.assertAlmostEqual(second_solution[4][node_1_x_index], expected_displacement, places=12)
             self.assertAlmostEqual(second_solution[4][node_2_x_index], 0.0, places=12)
 
-    def _RunPreparation(self):
+    def test_non_zero_prescribed_value_is_rejected(self):
+        def set_non_zero_value(parameters):
+            parameters["process_combinations"]["fixity_processes"][0]["Parameters"]["value"][0].SetDouble(1.0)
+
+        with KratosUnittest.WorkFolderScope("linear_load_combination_test", __file__):
+            with self.assertRaisesRegex(Exception, "Only homogeneous fixities"):
+                self._RunPreparation(set_non_zero_value)
+
+    def test_mass_matrix(self):
+        def request_mass_matrix(mass_matrix_type):
+            return lambda parameters: parameters.AddString("mass_matrix", mass_matrix_type)
+
+        density = 7850.0
+        cross_area = 350.0
+        length = 1000.0
+        total_mass = density * cross_area * length
+
+        with KratosUnittest.WorkFolderScope("linear_load_combination_test", __file__):
+            for mass_matrix_type, expected_diagonal, expected_off_diagonal in [
+                ("consistent", total_mass / 3.0, total_mass / 6.0),
+                ("lumped", total_mass / 2.0, 0.0),
+            ]:
+                _, _, preparation_data = self._RunPreparation(request_mass_matrix(mass_matrix_type))
+                mass_matrix = preparation_data["mass_matrix"]
+                dofset = preparation_data["strategy_data"].GetDofSet()
+                node_1_x_index = self._FindDofIndex(dofset, node_id=1, variable=KratosMultiphysics.DISPLACEMENT_X)
+                node_2_x_index = self._FindDofIndex(dofset, node_id=2, variable=KratosMultiphysics.DISPLACEMENT_X)
+
+                self.assertAlmostEqual(mass_matrix[node_1_x_index, node_1_x_index], expected_diagonal, delta=1e-9 * total_mass)
+                self.assertAlmostEqual(mass_matrix[node_1_x_index, node_2_x_index], expected_off_diagonal, delta=1e-9 * total_mass)
+
+                # The stiffness matrix must not be overwritten by the mass matrix
+                self.assertAlmostEqual(preparation_data["lhs"][node_1_x_index, node_1_x_index], 210000.0 * cross_area / length, places=9)
+
+    def _RunPreparation(self, modify_parameters=None):
         project_parameters = self._ReadParameters("ProjectParameters.json")
         model = KratosMultiphysics.Model()
 
@@ -207,7 +241,11 @@ class TestLinearLoadCombinationStages(KratosUnittest.TestCase):
             project_parameters,
             self._PREPARATION_STAGE_NAME,
         )
+
+        if modify_parameters is not None:
+            modify_parameters(preparation_parameters)
         preparation = LinearLoadCombinationPreparationAnalysis(model, preparation_parameters)
+        
 
         # The stage must add its nodal variables before nodes are imported.
         self._ImportModelPart(model)
