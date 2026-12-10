@@ -213,17 +213,16 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                 "levee_seepage_find_phreatic_surface_and_outflow_region_transient.post.res"
             )
 
-        output_times = [86400.0 * i for i in range(1, 11)]  # 1 day to 10 days in seconds
+        output_times_in_days = range(1, 11)
 
         model_part = project.GetModel().GetModelPart(
             "PorousDomain.porous_computational_model_part"
         )
         node_ids = [node.Id for node in model_part.Nodes]
 
-        for time in output_times:
-
+        for time_in_days in output_times_in_days:
             pressures, fluxes, saturations = (
-                GiDOutputFileReader.nodal_values_at_time(variable, time, output_data, node_ids)
+                GiDOutputFileReader.nodal_values_at_time(variable, time_in_days * 86400.0, output_data, node_ids)
                 for variable in ("WATER_PRESSURE", "FLUID_FLUX_VECTOR", "EFFECTIVE_SATURATION")
             )
             nodal_values = {
@@ -250,10 +249,10 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
             if test_helper.want_test_plots():
                 reference_phreatic = []
                 self._create_profile_plot(
-                    file_path, f"phreatic_line_at_time_{time}.svg", phreatic, reference_phreatic, "X [m]", "Y [m]"
+                    file_path, f"phreatic_line_at_day_{time_in_days}.svg", phreatic, reference_phreatic, "X [m]", "Y [m]"
                 )
                 self._create_profile_plot(
-                    file_path, f"fluxes_for_x_20_at_time_{time}.svg",
+                    file_path, f"fluxes_for_x_20_at_day_{time_in_days}.svg",
                     [
                         (self._flux_magnitude_per_day(values), y)
                         for y, values in flux_profile
@@ -261,7 +260,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                     [], "|Flux| [m/d]", "Y [m]",
                 )
                 self._create_profile_plot(
-                    file_path, f"saturation_for_x_4_at_time_{time}.svg",
+                    file_path, f"saturation_for_x_4_at_day_{time_in_days}.svg",
                     [(values, y) for y, values in saturation_profile],
                     [],
                     "Effective saturation [-]", "Y [m]",
