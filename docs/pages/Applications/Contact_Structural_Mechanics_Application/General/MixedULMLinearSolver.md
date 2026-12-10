@@ -199,8 +199,7 @@ $$
 \mathbf{K}_{\lambda u} & \mathbf{K}_{\lambda\lambda}
 \end{pmatrix}
 \begin{pmatrix} \Delta\mathbf{u} \\ \Delta\boldsymbol{\lambda} \end{pmatrix}
-=
-\begin{pmatrix} \mathbf{r}_u \\ \mathbf{r}_\lambda \end{pmatrix}
+= \begin{pmatrix} \mathbf{r}_u \\ \mathbf{r}_\lambda \end{pmatrix}
 $$
 
 Reorder the rows/columns by block type (see next section); the multiplier
