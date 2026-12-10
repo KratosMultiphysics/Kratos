@@ -1,14 +1,25 @@
 import pathlib
 
+# The solution stage currently factorizes with scipy. Once it uses a Kratos linear solver,
+# this guard, the conditional import and the skipUnless decorator can be removed.
+try:
+    import scipy
+    scipy_is_available = True
+except ImportError:
+    scipy_is_available = False
+    
 import KratosMultiphysics
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 
 from KratosMultiphysics.modelers.import_mdpa_modeler import ImportMDPAModeler
 from KratosMultiphysics.StructuralMechanicsApplication.linear_load_combination_preparation_analysis import LinearLoadCombinationPreparationAnalysis
-from KratosMultiphysics.StructuralMechanicsApplication.linear_load_combination_solution_analysis import LinearLoadCombinationSolutionAnalysis
 from KratosMultiphysics.project import Project
 from KratosMultiphysics.StructuralMechanicsApplication.structural_sequential_orchestrator import StructuralSequentialOrchestrator
 
+if scipy_is_available:
+    from KratosMultiphysics.StructuralMechanicsApplication.linear_load_combination_solution_analysis import LinearLoadCombinationSolutionAnalysis
+
+@KratosUnittest.skipUnless(scipy_is_available, "Missing required module: Scipy")
 class TestLinearLoadCombinationStages(KratosUnittest.TestCase):
 
     _PREPARATION_STAGE_NAME = "prepare_lhs_and_rhss"
