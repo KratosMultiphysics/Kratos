@@ -36,7 +36,7 @@ summary: Usage, options and detailed working principles of the mixed displacemen
 Structural Mechanics Application (CSMA)** for the mixed
 displacement / Lagrange-multiplier (U–LM) systems produced by the dual-mortar
 ALM contact conditions. Dual ("Neumann–Neumann") shape functions make the
-mortar matrix $\mathbf{D}$ diagonal per slave node, so the multiplier block
+mortar matrix $$\mathbf{D}$$ diagonal per slave node, so the multiplier block
 can be **statically condensed**: the (usually ill-conditioned and
 indefinite) saddle-point system is reduced to a **pure displacement problem**
 that any standard inner linear solver can handle, and the multiplier
@@ -51,7 +51,7 @@ Key properties:
   interface to the builder-and-solver. The builder-and-solver always sees and
   assembles the **full U–LM system**; the condensation is entirely internal
   to this class.
-- It works on the **incremental unknowns** $(\Delta\mathbf{u}, \Delta\boldsymbol\lambda)$
+- It works on the **incremental unknowns** $$(\Delta\mathbf{u}, \Delta\boldsymbol\lambda)$$
   assembled by the strategy at each Newton iteration.
 - If the dual condensation is not valid for the current active set, it
   **reports failure** (returning `false`) instead of producing garbage, so a
@@ -173,8 +173,8 @@ and `(pInnerSolver, rParams)`.
 | `tolerance` | `1.0e-6` | Stored through the `IterativeSolver` interface. The condensation itself does not iterate and does not consult it; the **inner solver's own tolerance** governs the block solve. |
 | `max_iteration_number` | `200` | Same status as `tolerance` (interface compatibility with iterative solvers). |
 | `check_dual_lm_condensation` | `true` | Run the validity checks below on every fill; if they fail the solver refuses to condense and a fallback (if present) re-solves the full system. |
-| `dual_lm_zero_row_tolerance` | `1.0e-12` | A row of the dual mortar matrix $\mathbf{D}$ with norm below this value is treated as a zero row (a degenerate cut), which invalidates $\mathbf{D}^{-1}$. |
-| `dual_lm_off_node_tolerance` | `1.0e-6` | Relative threshold on the largest off-diagonal (other-node) coupling in a row of the active-LM block $\mathbf{K}_{S_A LM_A}$. Dual shape functions require each slave multiplier row to couple (numerically) only to its own node; a worst off-node ratio above this value means the mortar cut is too distorted for dual functions and the condensation would be wrong. A warning reports the number of bad rows and the worst ratio. |
+| `dual_lm_zero_row_tolerance` | `1.0e-12` | A row of the dual mortar matrix $$\mathbf{D}$$ with norm below this value is treated as a zero row (a degenerate cut), which invalidates $$\mathbf{D}^{-1}$$. |
+| `dual_lm_off_node_tolerance` | `1.0e-6` | Relative threshold on the largest off-diagonal (other-node) coupling in a row of the active-LM block $$\mathbf{K}_{S_A LM_A}$$. Dual shape functions require each slave multiplier row to couple (numerically) only to its own node; a worst off-node ratio above this value means the mortar cut is too distorted for dual functions and the condensation would be wrong. A warning reports the number of bad rows and the worst ratio. |
 | `echo_level` | `0` | `0` silent; `2` print condensed RHS and solution; `3` also print the LHS (full and condensed); `>= 4` additionally write them as `.mm` / `.mm.rhs` Matrix-Market files. |
 
 Related settings that live in `contact_settings`, not here:
@@ -205,10 +205,9 @@ $$
 
 Reorder the rows/columns by block type (see next section); the multiplier
 rows of an **active** slave node read
-$\; \mathbf{K}_{S_A u}\,\Delta\mathbf{u} + \mathbf{D}\,\Delta\boldsymbol\lambda_A
-   + (\text{other } \lambda \text{ couplings}) = \mathbf{r}_{S_A}$, where
-$\mathbf{D} = \mathbf{K}_{S_A LM_A}$ is diagonal (dual shape functions).
-Solving these rows for $\Delta\boldsymbol\lambda_A$ and substituting
+$$\mathbf{K}_{S_A u}\,\Delta\mathbf{u} + \mathbf{D}\,\Delta\boldsymbol\lambda_A + (\text{other } \lambda \text{ couplings}) = \mathbf{r}_{S_A}$$,
+where $$\mathbf{D} = \mathbf{K}_{S_A LM_A}$$ is diagonal (dual shape functions).
+Solving these rows for $$\Delta\boldsymbol\lambda_A$$ and substituting
 eliminates the multipliers (thesis eqs. 4.37–4.40).
 
 ### DoF classification — ProvideAdditionalData
@@ -267,13 +266,13 @@ subsequent calls (`FillBlockMatrices(false, ...)`) only refill the values.
 
 The condensation itself (thesis eqs. 4.38–4.39):
 
-- $\mathbf{P} = \mathbf{K}_{M\,LM_A}\,\mathbf{D}^{-1}$ and
-  $\mathbf{C} = \mathbf{K}_{LM_A LM_A}\,\mathbf{D}^{-1}$;
+- $$\mathbf{P} = \mathbf{K}_{M\,LM_A}\,\mathbf{D}^{-1}$$ and
+  $$\mathbf{C} = \mathbf{K}_{LM_A LM_A}\,\mathbf{D}^{-1}$$;
 - the condensed displacement matrix `mKDispModified` is assembled as the
   displacement block with
-  - **master rows** corrected by $-\mathbf{P}\,[\mathbf{K}_{S_A\,\cdot}]$, and
+  - **master rows** corrected by $$-\mathbf{P}\,[\mathbf{K}_{S_A\,\cdot}]$$, and
   - **active-slave rows** replaced by
-    $\mathbf{K}_{LM_A\,\cdot} - \mathbf{C}\,[\mathbf{K}_{S_A\,\cdot}]$,
+    $$\mathbf{K}_{LM_A\,\cdot} - \mathbf{C}\,[\mathbf{K}_{S_A\,\cdot}]$$,
   followed by a symmetry restoration of the structural block
   (`EnsureStructuralSymmetryMatrix`).
 - `mKLMAModified` / `mKLMIModified` store the (diagonal-shaped) recovery
@@ -286,7 +285,7 @@ values are overwritten in place.
 ### Validity of the dual condensation
 
 If `check_dual_lm_condensation` is on, every fill checks the active-LM block
-$\mathbf{K}_{S_A LM_A}$:
+$$\mathbf{K}_{S_A LM_A}$$:
 
 - **zero rows** (below `dual_lm_zero_row_tolerance`) — a degenerate cut;
 - **off-node couplings**: for a valid dual construction each multiplier row
@@ -308,13 +307,13 @@ With the condensed pieces in place, one solve iteration is:
 2. `mpSolverDispBlock->Solve(mKDispModified, mDisp, mResidualDisp)` — the
    inner solver runs its **complete pipeline exactly once** (see the contract
    section);
-3. `SetUPart(rX, mDisp)` — write $\Delta\mathbf{u}$ back into the full
+3. `SetUPart(rX, mDisp)` — write $$\Delta\mathbf{u}$$ back into the full
    solution vector;
 4. multiplier recovery (thesis eq. 4.40): the multiplier residual parts are
    extracted (`GetLMAPart` / `GetLMIPart`) and the increments are obtained by
    applying the precomputed operators,
-   $\Delta\boldsymbol\lambda_A = \mathbf{mKLMAModified}\,\mathbf{r}_{LM_A}$,
-   $\Delta\boldsymbol\lambda_I = \mathbf{mKLMIModified}\,\mathbf{r}_{LM_I}$,
+   $$\Delta\boldsymbol\lambda_A = \mathrm{mKLMAModified}\,\mathbf{r}_{LM_A}$$,
+   $$\Delta\boldsymbol\lambda_I = \mathrm{mKLMIModified}\,\mathbf{r}_{LM_I}$$,
    then written back with `SetLMAPart` / `SetLMIPart`.
 
 The overall return is `disp_solved && DUAL_LM_IS_VALID`. The strategy then
