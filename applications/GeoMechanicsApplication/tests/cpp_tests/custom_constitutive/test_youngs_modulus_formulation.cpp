@@ -134,7 +134,7 @@ KRATOS_TEST_CASE_IN_SUITE(GeoYoungsModulusFormulations_GetYoungsModulus_Dispatch
 {
     GeoYoungsModulusFormulations::YoungsModulusVariant variant = GeoYoungsModulusFormulations::Constant{};
     Properties properties;
-    const auto dummy_stress = CreateFilled<Vector>(6, 0.0);
+    const Vector dummy_stress = ZeroVector(6);
 
     constexpr auto reference_youngs_modulus = 15000.0;
     const auto     result                   = GeoYoungsModulusFormulations::GetYoungsModulus(

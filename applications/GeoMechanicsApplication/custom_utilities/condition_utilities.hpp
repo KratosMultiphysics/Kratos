@@ -87,7 +87,7 @@ public:
 
     static double CalculateIntegrationCoefficient(const Matrix& rJacobian, double Weight)
     {
-        auto vector = CreateFilled<Vector>(rJacobian.size1(), 0.0);
+        Vector vector = ZeroVector(rJacobian.size1());
         if (rJacobian.size1() == 2) {
             vector = column(rJacobian, 0);
         } else if (rJacobian.size1() == 3) {

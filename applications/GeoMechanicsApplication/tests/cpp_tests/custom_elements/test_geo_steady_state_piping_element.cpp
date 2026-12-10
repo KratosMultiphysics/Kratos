@@ -512,7 +512,7 @@ KRATOS_TEST_CASE_IN_SUITE(GeoSteadyStatePwPipingElementReturnsPermeabilityMatrix
 
     // Assert
     KRATOS_EXPECT_EQ(permeability_matrices.size(), 2);
-    const auto expected_permeability_matrix = CreateFilled<Matrix>(1, 1, std::pow(pipe_height, 3) / 12.0);
+    const Matrix expected_permeability_matrix = ScalarMatrix(1, 1, std::pow(pipe_height, 3) / 12.0);
     KRATOS_EXPECT_MATRIX_RELATIVE_NEAR(permeability_matrices[0], expected_permeability_matrix,
                                        Defaults::relative_tolerance);
     KRATOS_EXPECT_MATRIX_RELATIVE_NEAR(permeability_matrices[1], expected_permeability_matrix,
