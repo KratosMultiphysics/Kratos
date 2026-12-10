@@ -147,9 +147,6 @@ void SbmLoadSolidCondition::InitializeSbmMemberVariables()
         noalias(mDistanceVector) = mpProjectionNode->Coordinates() - r_geometry.Center().Coordinates();
 
         // dot product n dot n_tilde
-
-        mDistanceVector = ZeroVector(3);
-        mTrueNormal = mNormalPhysicalSpace; //FIXME:
         mTrueDotSurrogateNormal = inner_prod(mNormalPhysicalSpace, mTrueNormal);
         return;
     }
@@ -210,11 +207,7 @@ void SbmLoadSolidCondition::InitializeSbmMemberVariables()
     }
 
     // dot product n dot n_tilde
-
-    mDistanceVector = ZeroVector(3);
-    mTrueNormal = mNormalPhysicalSpace; //FIXME:
     mTrueDotSurrogateNormal = inner_prod(mNormalPhysicalSpace, mTrueNormal);
-
 }
 
 void SbmLoadSolidCondition::CalculateLocalSystem(

@@ -13,6 +13,7 @@
 #pragma once
 
 // System includes
+#include <string>
 
 // External includes
 
@@ -423,15 +424,70 @@ protected:
         int it = 0;
         double xprevious = 0.0;
 
+        // The IGA finite-strain entities mark inadmissible deformation gradients.
+        // Retry only those errors; unrelated assembly failures must propagate.
+        auto evaluate_trial = [&](double& rAlpha) {
+            constexpr int max_backtracks = 20;
+            for (int attempt = 0; attempt <= max_backtracks; ++attempt) {
+                TSparseSpace::Assign(aux, rAlpha - xprevious, Dx);
+                BaseType::UpdateDatabase(A, aux, b, MoveMesh);
+                xprevious = rAlpha;
+                TSparseSpace::SetToZero(b);
+                try {
+                    pBuilderAndSolver->BuildRHS(pScheme, BaseType::GetModelPart(), b);
+                    // Use the fixed Newton direction, not the increment between trials.
+                    return TSparseSpace::Dot(Dx, b);
+                } catch (const std::exception& rException) {
+                    const std::string message = rException.what();
+                    const std::string marker = "KRATOS_INVALID_DEFORMATION_GRADIENT";
+                    bool only_invalid_gradients = message.find(marker) != std::string::npos;
+                    std::size_t thread_pos = message.find(" caught exception: ");
+                    while (only_invalid_gradients && thread_pos != std::string::npos) {
+                        const std::size_t next = message.find(" caught exception: ", thread_pos + 1);
+                        const std::size_t tagged = message.find(marker, thread_pos);
+                        only_invalid_gradients = tagged != std::string::npos &&
+                            (next == std::string::npos || tagged < next);
+                        thread_pos = next;
+                    }
+                    if (message.find(" caught unknown exception:") != std::string::npos) {
+                        only_invalid_gradients = false;
+                    }
+                    // Return to the beginning of this Newton correction before retrying.
+                    TSparseSpace::Assign(aux, -xprevious, Dx);
+                    BaseType::UpdateDatabase(A, aux, b, MoveMesh);
+                    xprevious = 0.0;
+                    TSparseSpace::SetToZero(b);
+                    if (!only_invalid_gradients) {
+                        throw;
+                    }
+                    if (attempt == max_backtracks) {
+                        std::string initial_state_error;
+                        try {
+                            pBuilderAndSolver->BuildRHS(pScheme, BaseType::GetModelPart(), b);
+                        } catch (const std::exception& rInitialException) {
+                            initial_state_error = rInitialException.what();
+                        }
+                        TSparseSpace::SetToZero(b);
+                        KRATOS_ERROR_IF_NOT(initial_state_error.empty())
+                            << "Line search: residual assembly failed at the state before the Newton correction. "
+                            << "Error at the initial state: " << initial_state_error << std::endl;
+                        KRATOS_ERROR
+                            << "Line search could not find a positive deformation gradient after "
+                            << max_backtracks << " reductions; the initial state was valid. "
+                            << "Last alpha: " << rAlpha << ". Last error: " << message << std::endl;
+                    }
+                    rAlpha *= 0.5;
+                    KRATOS_WARNING("LineSearchStrategy")
+                        << "Invalid deformation gradient; retrying with alpha = " << rAlpha << std::endl;
+                }
+            }
+            return 0.0;
+        };
+
         //Compute residual with 1 coefficient update (x1)
         //since no update was performed yet, this includes an increment wrt the previous
         //solution of x1*Dx
-        TSparseSpace::Assign(aux,x1-xprevious, Dx);
-        xprevious = x1;
-        BaseType::UpdateDatabase(A,aux,b,MoveMesh);
-        TSparseSpace::SetToZero(b);
-        pBuilderAndSolver->BuildRHS(pScheme, BaseType::GetModelPart(), b );
-        double r1 = TSparseSpace::Dot(aux,b);
+        double r1 = evaluate_trial(x1);
 
         double rmax = std::abs(r1);
         while(!converged && it < mMaxLineSearchIterations) {
@@ -439,12 +495,7 @@ protected:
             //Compute residual with 2 coefficient update (x2)
             //since the database was initialized with x1*Dx
             //we need to apply ONLY THE INCREMENT, that is (x2-xprevious)*Dx
-            TSparseSpace::Assign(aux,x2-xprevious, Dx);
-            xprevious = x2;
-            BaseType::UpdateDatabase(A,aux,b,MoveMesh);
-            TSparseSpace::SetToZero(b);
-            pBuilderAndSolver->BuildRHS(pScheme, BaseType::GetModelPart(), b );
-            double r2 = TSparseSpace::Dot(aux,b);
+            double r2 = evaluate_trial(x2);
 
             if(it == 0) {
                 rmax = std::max(rmax,std::abs(r2));
@@ -463,9 +514,7 @@ protected:
             }
 
             //Perform final update
-            TSparseSpace::Assign(aux,x-xprevious, Dx);
-            xprevious = x;
-            BaseType::UpdateDatabase(A,aux,b,MoveMesh);
+            const double rf = evaluate_trial(x);
             if(rmin < mLineSearchTolerance*rmax) {
                 KRATOS_INFO("LineSearchStrategy") << "LINE SEARCH it " << it << " coeff = " << x <<  " r1 = " << r1 << " r2 = " << r2 << std::endl;
                 converged = true;
@@ -473,11 +522,7 @@ protected:
                 break;
             }
 
-            //note that we compute the next residual only if it is strictly needed (we break on the line before if it is not needed)
-            TSparseSpace::SetToZero(b);
-            pBuilderAndSolver->BuildRHS(pScheme, BaseType::GetModelPart(), b );
-            double rf = TSparseSpace::Dot(aux,b);
-
+            // The final trial was assembled above to check its admissibility.
             KRATOS_INFO("LineSearchStrategy") << "LINE SEARCH it " << it << " coeff = " << x << " rf = " << rf << " r1 = " << r1 << " r2 = " << r2 << std::endl;
 
 

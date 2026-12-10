@@ -244,8 +244,8 @@ void SolidGreenLagrangeElement::CalculateLeftHandSide(
     const Matrix deformation_gradient = CalculateDeformationGradient(DN_DX);
     const double det_deformation_gradient = MathUtils<double>::Det(deformation_gradient);
     KRATOS_ERROR_IF_NOT(std::isfinite(det_deformation_gradient) && det_deformation_gradient > 0.0)
-        << "SolidGreenLagrangeElement has an invalid deformation gradient determinant: "
-        << det_deformation_gradient << std::endl;
+        << "KRATOS_INVALID_DEFORMATION_GRADIENT: SolidGreenLagrangeElement " << Id()
+        << " has an invalid deformation gradient determinant: " << det_deformation_gradient << std::endl;
 
     ConstitutiveVariables constitutive_variables(strain_size);
 
@@ -341,8 +341,8 @@ void SolidGreenLagrangeElement::CalculateRightHandSide(VectorType& rRightHandSid
     const Matrix deformation_gradient = CalculateDeformationGradient(DN_DX);
     const double det_deformation_gradient = MathUtils<double>::Det(deformation_gradient);
     KRATOS_ERROR_IF_NOT(std::isfinite(det_deformation_gradient) && det_deformation_gradient > 0.0)
-        << "SolidGreenLagrangeElement has an invalid deformation gradient determinant: "
-        << det_deformation_gradient << std::endl;
+        << "KRATOS_INVALID_DEFORMATION_GRADIENT: SolidGreenLagrangeElement " << Id()
+        << " has an invalid deformation gradient determinant: " << det_deformation_gradient << std::endl;
 
     Matrix B(strain_size, mat_size);
     CalculateBMatrix(deformation_gradient, DN_DX, B);
@@ -487,8 +487,8 @@ void SolidGreenLagrangeElement::FinalizeSolutionStep(const ProcessInfo& rCurrent
     const Matrix deformation_gradient = CalculateDeformationGradient(DN_DX);
     const double det_deformation_gradient = MathUtils<double>::Det(deformation_gradient);
     KRATOS_ERROR_IF_NOT(std::isfinite(det_deformation_gradient) && det_deformation_gradient > 0.0)
-        << "SolidGreenLagrangeElement has an invalid deformation gradient determinant: "
-        << det_deformation_gradient << std::endl;
+        << "KRATOS_INVALID_DEFORMATION_GRADIENT: SolidGreenLagrangeElement " << Id()
+        << " has an invalid deformation gradient determinant: " << det_deformation_gradient << std::endl;
 
     ConstitutiveLaw::Parameters values(r_geometry, GetProperties(), rCurrentProcessInfo);
     ConstitutiveVariables constitutive_variables(strain_size);
@@ -567,8 +567,8 @@ void SolidGreenLagrangeElement::InitializeSolutionStep(const ProcessInfo& rCurre
     const Matrix deformation_gradient = CalculateDeformationGradient(DN_DX);
     const double det_deformation_gradient = MathUtils<double>::Det(deformation_gradient);
     KRATOS_ERROR_IF_NOT(std::isfinite(det_deformation_gradient) && det_deformation_gradient > 0.0)
-        << "SolidGreenLagrangeElement has an invalid deformation gradient determinant: "
-        << det_deformation_gradient << std::endl;
+        << "KRATOS_INVALID_DEFORMATION_GRADIENT: SolidGreenLagrangeElement " << Id()
+        << " has an invalid deformation gradient determinant: " << det_deformation_gradient << std::endl;
 
     ConstitutiveLaw::Parameters values(r_geometry, GetProperties(), rCurrentProcessInfo);
     ConstitutiveVariables constitutive_variables(strain_size);

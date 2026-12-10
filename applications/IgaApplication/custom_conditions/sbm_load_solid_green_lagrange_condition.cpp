@@ -27,7 +27,7 @@ void SbmLoadSolidGreenLagrangeCondition::CalculateReferenceGradients(
     KRATOS_ERROR_IF(mDim != 2 && mDim != 3) << "Unsupported dimension " << mDim << std::endl;
     const auto& r_local_gradients = r_geometry.ShapeFunctionsLocalGradients(GetIntegrationMethod());
     Matrix jacobian;
-    jacobian = IdentityMatrix(mDim); // DEBUG: assume an identity parametric-to-physical mapping.
+    CalculateInitialJacobian(r_geometry, jacobian);
     Matrix inverse_jacobian(mDim, mDim);
     double determinant = 0.0;
     MathUtils<double>::InvertMatrix(jacobian, inverse_jacobian, determinant);
@@ -43,7 +43,7 @@ void SbmLoadSolidGreenLagrangeCondition::CalculateReferenceGradients(
 }
 
 void SbmLoadSolidGreenLagrangeCondition::CalculateDeformationGradientAndB(
-    const Matrix& rGradients, Matrix& rF, Matrix& rB) const
+    const Matrix& rGradients, Matrix& rF, Matrix& rB, const char* pLocation) const
 {
     const SizeType nodes = GetGeometry().size();
     const SizeType strain_size = mpConstitutiveLaw->GetStrainSize();
@@ -57,7 +57,10 @@ void SbmLoadSolidGreenLagrangeCondition::CalculateDeformationGradientAndB(
     }
     const double determinant = MathUtils<double>::Det(rF);
     KRATOS_ERROR_IF_NOT(std::isfinite(determinant) && determinant > 0.0)
-        << "Invalid deformation gradient determinant " << determinant << " in condition " << Id() << std::endl;
+        << "KRATOS_INVALID_DEFORMATION_GRADIENT: Invalid deformation gradient determinant "
+        << determinant << " at " << pLocation << " in condition " << Id()
+        << "; integration point " << GetGeometry().Center()
+        << "; projection distance " << mDistanceVector << std::endl;
     rB = ZeroMatrix(strain_size, nodes * mDim);
     for (IndexType a = 0; a < nodes; ++a) {
         for (IndexType i = 0; i < mDim; ++i) {
@@ -145,8 +148,8 @@ void SbmLoadSolidGreenLagrangeCondition::CalculateLeftHandSide(
     const SizeType dofs = r_geometry.size() * mDim;
     Matrix gradients, projected_gradients, F, projected_F, B, projected_B;
     CalculateReferenceGradients(gradients, projected_gradients);
-    CalculateDeformationGradientAndB(gradients, F, B);
-    CalculateDeformationGradientAndB(projected_gradients, projected_F, projected_B);
+    CalculateDeformationGradientAndB(gradients, F, B, "surrogate");
+    CalculateDeformationGradientAndB(projected_gradients, projected_F, projected_B, "projection");
     ConstitutiveVariables variables(mpConstitutiveLaw->GetStrainSize());
     ConstitutiveVariables projected_variables(mpConstitutiveLawAtProjectionPoint->GetStrainSize());
     ConstitutiveLaw::Parameters values(r_geometry, GetProperties(), rCurrentProcessInfo);
@@ -179,8 +182,8 @@ void SbmLoadSolidGreenLagrangeCondition::CalculateRightHandSide(
     const SizeType dofs = r_geometry.size() * mDim;
     Matrix gradients, projected_gradients, F, projected_F, B, projected_B;
     CalculateReferenceGradients(gradients, projected_gradients);
-    CalculateDeformationGradientAndB(gradients, F, B);
-    CalculateDeformationGradientAndB(projected_gradients, projected_F, projected_B);
+    CalculateDeformationGradientAndB(gradients, F, B, "surrogate");
+    CalculateDeformationGradientAndB(projected_gradients, projected_F, projected_B, "projection");
     ConstitutiveVariables variables(mpConstitutiveLaw->GetStrainSize());
     ConstitutiveVariables projected_variables(mpConstitutiveLawAtProjectionPoint->GetStrainSize());
     ConstitutiveLaw::Parameters values(r_geometry, GetProperties(), rCurrentProcessInfo);
@@ -193,8 +196,7 @@ void SbmLoadSolidGreenLagrangeCondition::CalculateRightHandSide(
     CalculateNominalTraction(F, variables.StressVector, mNormalPhysicalSpace, traction);
     CalculateNominalTraction(projected_F, projected_variables.StressVector, mTrueNormal, projected_traction);
 
-    // const auto& r_force = mpProjectionNode->GetValue(FORCE);
-    const auto& r_force = this->GetValue(FORCE);
+    const auto& r_force = mpProjectionNode->GetValue(FORCE);
     const Matrix& r_N = r_geometry.ShapeFunctionsValues(GetIntegrationMethod());
     const double weight = GetValue(INTEGRATION_WEIGHT);
     rRightHandSideVector = ZeroVector(dofs);
@@ -211,8 +213,8 @@ void SbmLoadSolidGreenLagrangeCondition::InitializeSolutionStep(const ProcessInf
     const auto& r_geometry = GetGeometry();
     Matrix gradients, projected_gradients, F, projected_F, B, projected_B;
     CalculateReferenceGradients(gradients, projected_gradients);
-    CalculateDeformationGradientAndB(gradients, F, B);
-    CalculateDeformationGradientAndB(projected_gradients, projected_F, projected_B);
+    CalculateDeformationGradientAndB(gradients, F, B, "surrogate");
+    CalculateDeformationGradientAndB(projected_gradients, projected_F, projected_B, "projection");
     ConstitutiveVariables variables(mpConstitutiveLaw->GetStrainSize());
     ConstitutiveVariables projected_variables(mpConstitutiveLawAtProjectionPoint->GetStrainSize());
     ConstitutiveLaw::Parameters values(r_geometry, GetProperties(), rCurrentProcessInfo);
@@ -232,8 +234,8 @@ void SbmLoadSolidGreenLagrangeCondition::FinalizeSolutionStep(const ProcessInfo&
     const auto& r_geometry = GetGeometry();
     Matrix gradients, projected_gradients, F, projected_F, B, projected_B;
     CalculateReferenceGradients(gradients, projected_gradients);
-    CalculateDeformationGradientAndB(gradients, F, B);
-    CalculateDeformationGradientAndB(projected_gradients, projected_F, projected_B);
+    CalculateDeformationGradientAndB(gradients, F, B, "surrogate");
+    CalculateDeformationGradientAndB(projected_gradients, projected_F, projected_B, "projection");
     ConstitutiveVariables variables(mpConstitutiveLaw->GetStrainSize());
     ConstitutiveVariables projected_variables(mpConstitutiveLawAtProjectionPoint->GetStrainSize());
     ConstitutiveLaw::Parameters values(r_geometry, GetProperties(), rCurrentProcessInfo);

@@ -40,7 +40,8 @@ public:
 
 private:
     void CalculateReferenceGradients(Matrix& rSurrogateGradients, Matrix& rProjectedGradients);
-    void CalculateDeformationGradientAndB(const Matrix& rGradients, Matrix& rF, Matrix& rB) const;
+    void CalculateDeformationGradientAndB(
+        const Matrix& rGradients, Matrix& rF, Matrix& rB, const char* pLocation) const;
     void SetConstitutiveParameters(const Matrix& rF, ConstitutiveLaw::Parameters& rValues,
         ConstitutiveVariables& rVariables, bool ComputeTangent) const;
     void CalculateNominalTraction(const Matrix& rF, const Vector& rPK2Stress,

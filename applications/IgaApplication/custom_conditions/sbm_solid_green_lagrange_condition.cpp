@@ -47,7 +47,8 @@ void SbmSolidGreenLagrangeCondition::CalculateKinematics(
     }
     const double det_f = MathUtils<double>::Det(rF);
     KRATOS_ERROR_IF_NOT(std::isfinite(det_f) && det_f > 0.0)
-        << "Invalid deformation gradient determinant " << det_f << " in condition " << Id() << std::endl;
+        << "KRATOS_INVALID_DEFORMATION_GRADIENT: Invalid deformation gradient determinant "
+        << det_f << " in condition " << Id() << std::endl;
 
     rB = ZeroMatrix(strain_size, nodes * mDim);
     for (IndexType a = 0; a < nodes; ++a) {
@@ -204,8 +205,8 @@ void SbmSolidGreenLagrangeCondition::CalculateRightHandSide(
     ComputeTaylorExpansionContribution(H);
     const Matrix& r_N = GetGeometry().ShapeFunctionsValues(GetIntegrationMethod());
     Vector gap = ZeroVector(mDim);
-    // const auto& r_prescribed = mpProjectionNode->GetValue(DISPLACEMENT);
-    const auto& r_prescribed = this->GetValue(DISPLACEMENT);
+    const auto& r_prescribed = mpProjectionNode->GetValue(DISPLACEMENT);
+    // const auto& r_prescribed = this->GetValue(DISPLACEMENT); //FIXME:
     for (IndexType i = 0; i < mDim; ++i) gap[i] = r_prescribed[i];
     for (IndexType a = 0; a < nodes; ++a) {
         const auto& r_u = GetGeometry()[a].FastGetSolutionStepValue(DISPLACEMENT);

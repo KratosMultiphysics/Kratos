@@ -1415,8 +1415,19 @@ void IgaModelerSbm::CreateConditions(
             count_list_closest_condition++;
         }
     } else {
-        // TODO: 3D case
-        KRATOS_ERROR << "CreateConditions: 3D case not implemented yet." << std::endl;
+        // 3D case
+        for (auto it = rGeometriesBegin; it != rGeometriesEnd; ++it) {
+            auto p_condition = rReferenceCondition.Create(rIdCounter, (*it), pProperties);
+            const IndexType cond_id = rListIdClosestCondition[count_list_closest_condition];
+            Condition::Pointer p_skin_condition = &rSkinModelPart.GetCondition(cond_id);
+            p_condition->SetValue(
+                NEIGHBOUR_CONDITIONS, GlobalPointersVector<Condition>({p_skin_condition}));
+            p_condition->SetValue(IDENTIFIER, IsInner ? "inner" : "outer");
+            p_condition->SetValue(KNOT_SPAN_SIZES, KnotSpanSizes);
+            new_condition_list.push_back(p_condition);
+            ++rIdCounter;
+            ++count_list_closest_condition;
+        }
     }
     
     r_layer_model_part.AddConditions(new_condition_list.begin(), new_condition_list.end());
