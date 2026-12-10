@@ -275,7 +275,7 @@
                     },
                     "solution_type": "transient_groundwater_flow",
                     "time_stepping": {
-                        "time_step": 4.32e+03,
+                        "time_step": 1.728e+04,
                         "max_delta_time_factor": 1.0
                     },
                     "buffer_size": 2,
@@ -291,7 +291,7 @@
                     },
                     "strategy_type": "newton_raphson_with_seepage",
                     "convergence_criterion": "water_pressure_criterion",
-                    "water_pressure_relative_tolerance": 1.0e-02,
+                    "water_pressure_relative_tolerance": 1.0e-03,
                     "water_pressure_absolute_tolerance": 1.0e-09,
                     "min_iterations": 6,
                     "max_iterations": 300,
