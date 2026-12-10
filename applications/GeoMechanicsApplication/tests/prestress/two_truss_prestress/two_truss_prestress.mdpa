@@ -1,0 +1,60 @@
+Begin Properties 0
+End Properties
+
+Begin Nodes
+    1   0.0000000000   0.0000000000   0.0000000000
+    2   1.0000000000   0.0000000000   0.0000000000
+    3   2.0000000000   0.0000000000   0.0000000000
+End Nodes
+
+Begin Elements LinearTrussElement2D2N
+        1          0     1       2 
+        2          0     2       3 
+End Elements
+
+Begin SubModelPart TrussA
+    Begin SubModelPartNodes
+            1
+            2
+    End SubModelPartNodes
+    Begin SubModelPartElements
+            1
+    End SubModelPartElements
+End SubModelPart
+
+Begin SubModelPart TrussB
+    Begin SubModelPartNodes
+            2
+            3
+    End SubModelPartNodes
+    Begin SubModelPartElements
+            2
+    End SubModelPartElements
+End SubModelPart
+
+Begin SubModelPart X_fixed_ends
+    Begin SubModelPartNodes
+            1
+            3
+    End SubModelPartNodes
+End SubModelPart
+
+Begin SubModelPart X_fixed_left
+    Begin SubModelPartNodes
+            1
+    End SubModelPartNodes
+End SubModelPart
+
+Begin SubModelPart X_fixed_right
+    Begin SubModelPartNodes
+            3
+    End SubModelPartNodes
+End SubModelPart
+
+Begin SubModelPart Y_fixed_all
+    Begin SubModelPartNodes
+            1
+            2
+            3
+    End SubModelPartNodes
+End SubModelPart
