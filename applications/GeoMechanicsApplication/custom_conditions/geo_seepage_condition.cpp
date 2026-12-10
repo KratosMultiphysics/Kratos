@@ -50,7 +50,9 @@ int GeoSeepageCondition::Check(const ProcessInfo& rCurrentProcessInfo) const
         << "GeoSeepageCondition " << Id() << " needs at least two nodes, but has "
         << GetGeometry().PointsNumber() << std::endl;
 
-    KRATOS_ERROR_IF(GetValue(NEIGHBOUR_ELEMENTS).size() > 1)
+    const auto& r_neighbouring_elements = GetValue(NEIGHBOUR_ELEMENTS);
+    KRATOS_ERROR_IF(std::count_if(r_neighbouring_elements.ptr_begin(), r_neighbouring_elements.ptr_end(),
+                                  [](auto& rp_element) { return rp_element->IsActive(); }) > 1)
         << "The seepage condition with ID " << Id()
         << " has more than one neighbouring element, which is not allowed\n";
 

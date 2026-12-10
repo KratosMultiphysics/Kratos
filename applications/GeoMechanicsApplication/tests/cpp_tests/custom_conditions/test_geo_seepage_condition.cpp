@@ -96,19 +96,35 @@ KRATOS_TEST_CASE_IN_SUITE(GeoSeepageConditionCheckThrowsWhenNodeHasNoWaterPressu
                                       "Missing degree of freedom for WATER_PRESSURE on node 1")
 }
 
-KRATOS_TEST_CASE_IN_SUITE(GeoSeepageConditionCheckThrowsWhenItHasMoreThanOneNeighbouringElement,
+KRATOS_TEST_CASE_IN_SUITE(GeoSeepageConditionCheckThrowsWhenItHasMoreThanOneActiveNeighbouringElement,
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto  model              = Model{};
     auto& r_model_part       = CreateModelPartWithTwoWaterPressureNodes(model);
     auto  condition          = CreateSeepageCondition(r_model_part);
     auto  neighbour_elements = GlobalPointersVector<Element>{};
-    // Add two null pointers, to pretend the condition has two neighbouring elements
-    neighbour_elements.push_back({});
-    neighbour_elements.push_back({});
+    // Add two active, default-constructed elements, to pretend the condition has two neighbouring elements
+    neighbour_elements.push_back(std::make_shared<Element>());
+    neighbour_elements.push_back(std::make_shared<Element>());
     condition.SetValue(NEIGHBOUR_ELEMENTS, neighbour_elements);
 
     KRATOS_EXPECT_EXCEPTION_IS_THROWN([[maybe_unused]] const auto result = condition.Check(ProcessInfo{}), "The seepage condition with ID 1 has more than one neighbouring element, which is not allowed")
+}
+
+KRATOS_TEST_CASE_IN_SUITE(GeoSeepageConditionCheckDoesNotThrowWhenItHasOneActiveNeighbouringElement,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto  model              = Model{};
+    auto& r_model_part       = CreateModelPartWithTwoWaterPressureNodes(model);
+    auto  condition          = CreateSeepageCondition(r_model_part);
+    auto  neighbour_elements = GlobalPointersVector<Element>{};
+    // Add two default-constructed elements, to pretend the condition has two neighbouring elements
+    neighbour_elements.push_back(std::make_shared<Element>());
+    neighbour_elements.push_back(std::make_shared<Element>());
+    neighbour_elements[1].Set(ACTIVE, false); // Make the second element inactive, so the condition has only one active neighbour
+    condition.SetValue(NEIGHBOUR_ELEMENTS, neighbour_elements);
+
+    EXPECT_EQ(condition.Check(ProcessInfo{}), 0);
 }
 
 } // namespace Kratos::Testing

@@ -110,7 +110,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
     def _flux_magnitude_per_day(self, values):
         return per_second_to_per_day(math.hypot(*values))
 
-    def no_test_levee_seepage(self):
+    def test_levee_seepage(self):
         file_path = test_helper.get_file_path('test_levee_seepage')
         with KratosUnittest.WorkFolderScope(file_path, __file__):
             reference_phreatic = self._read_reference(
@@ -128,8 +128,6 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
             output_data = GiDOutputFileReader().read_output_from(
                 "levee_seepage_find_phreatic_surface_and_outflow_region.post.res"
             )
-
-        return
 
         self.assertTrue(all(flux >= 0.0 for _, flux in reference_flux))
         self.assertTrue(all(0.0 <= value <= 1.0 for _, value in reference_saturation))
@@ -210,7 +208,65 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
         with KratosUnittest.WorkFolderScope(file_path, __file__):
             with open("ProjectParameters.json", "r") as f:
                 project_parameters = Kratos.Parameters(f.read())
-            helper_utilities.run_orchestrator(project_parameters)
+            project = helper_utilities.run_orchestrator(project_parameters)
+            output_data = GiDOutputFileReader().read_output_from(
+                "levee_seepage_find_phreatic_surface_and_outflow_region_transient.post.res"
+            )
+
+        output_times = [86400.0 * i for i in range(1, 11)]  # 1 day to 10 days in seconds
+
+        model_part = project.GetModel().GetModelPart(
+            "PorousDomain.porous_computational_model_part"
+        )
+        node_ids = [node.Id for node in model_part.Nodes]
+
+        for time in output_times:
+
+            pressures, fluxes, saturations = (
+                GiDOutputFileReader.nodal_values_at_time(variable, time, output_data, node_ids)
+                for variable in ("WATER_PRESSURE", "FLUID_FLUX_VECTOR", "EFFECTIVE_SATURATION")
+            )
+            nodal_values = {
+                node_id: (pressure, *flux, saturation)
+                for node_id, pressure, flux, saturation in zip(
+                    node_ids, pressures, fluxes, saturations
+                )
+            }
+            phreatic = [
+                (x, self._phreatic_elevation(
+                    self._section_profile(model_part, nodal_values, x), x
+                ))
+                for x in range(0, 16)
+            ]
+            flux_profile = [
+                (y, values[1:4])
+                for y, values in self._section_profile(model_part, nodal_values, 20.0)
+            ]
+            saturation_profile = [
+                (y, values[4])
+                for y, values in self._section_profile(model_part, nodal_values, 4.0)
+            ]
+
+            if test_helper.want_test_plots():
+                reference_phreatic = []
+                self._create_profile_plot(
+                    file_path, f"phreatic_line_at_time_{time}.svg", phreatic, reference_phreatic, "X [m]", "Y [m]"
+                )
+                self._create_profile_plot(
+                    file_path, f"fluxes_for_x_20_at_time_{time}.svg",
+                    [
+                        (self._flux_magnitude_per_day(values), y)
+                        for y, values in flux_profile
+                    ],
+                    [], "|Flux| [m/d]", "Y [m]",
+                )
+                self._create_profile_plot(
+                    file_path, f"saturation_for_x_4_at_time_{time}.svg",
+                    [(values, y) for y, values in saturation_profile],
+                    [],
+                    "Effective saturation [-]", "Y [m]",
+                )
+
 
 
 if __name__ == '__main__':
