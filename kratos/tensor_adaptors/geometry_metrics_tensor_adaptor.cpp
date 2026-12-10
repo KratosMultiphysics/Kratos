@@ -32,7 +32,7 @@ DenseVector<unsigned int> GetShape(
 {
     switch (CurrentMetric) {
         case GeometryMetricsTensorAdaptor::Metric::DomainSize:
-            return DenseVector<unsigned int>(1, NumberOfEntities);
+            return CreateFilled<DenseVector<unsigned int>>(1, NumberOfEntities);
     }
 
     return DenseVector<unsigned int>(0);

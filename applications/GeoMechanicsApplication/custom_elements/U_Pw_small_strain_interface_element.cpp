@@ -289,7 +289,7 @@ void UPwSmallStrainInterfaceElement<TDim, TNumNodes>::ModifyInactiveElementStres
 template <unsigned int TDim, unsigned int TNumNodes>
 Vector UPwSmallStrainInterfaceElement<TDim, TNumNodes>::SetFullStressVector(const Vector& rStressVector) const
 {
-    Vector full_stress_vector(6, 0);
+    Vector full_stress_vector = ZeroVector(6);
 
     if constexpr (TDim == 2) {
         full_stress_vector[2] = rStressVector[1];

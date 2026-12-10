@@ -50,7 +50,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedSystemVectorAssembly, KratosMPICoreFastSuit
     b.SetValue(0.0);
     b.BeginAssemble();
     for(const auto& c : connectivities) {
-        Vector vdata(c.size(),1.0);
+        Vector vdata = ScalarVector(c.size(), 1.0);
         b.Assemble(vdata,c);
     }
     b.FinalizeAssemble();

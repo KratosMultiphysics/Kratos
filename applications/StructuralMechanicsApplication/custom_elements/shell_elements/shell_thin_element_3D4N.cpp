@@ -434,7 +434,7 @@ void ShellThinElement3D4N<TKinematics>::CalculateLaminaStrains(CalculationData& 
     double kap_xy = data.generalizedStrains[5];    //this is still engineering
 
     // Get ply thicknesses
-    Vector ply_thicknesses = Vector(section->NumberOfPlies(), 0.0);
+    Vector ply_thicknesses = ZeroVector(section->NumberOfPlies());
     section->GetPlyThicknesses(GetProperties(), ply_thicknesses);
 
     // Resize output vector. 2 Surfaces for each ply
@@ -517,13 +517,13 @@ double ShellThinElement3D4N<TKinematics>::CalculateTsaiWuPlaneStress(const Calcu
     bool disable_in_plane_interaction = false;
 
     // First, F_i
-    Vector F_i = Vector(3, 0.0);
+    Vector F_i = ZeroVector(3);
     F_i[0] = 1.0 / rLamina_Strengths(0, 0) - 1.0 / rLamina_Strengths(0, 1);
     F_i[1] = 1.0 / rLamina_Strengths(0, 2) - 1.0 / rLamina_Strengths(1, 0);
     F_i[2] = 0.0;
 
     // Second, F_ij
-    Matrix F_ij = Matrix(3, 3, 0.0);
+    Matrix F_ij = ZeroMatrix(3, 3);
     F_ij.clear();
     F_ij(0, 0) = 1.0 / rLamina_Strengths(0, 0) / rLamina_Strengths(0, 1);    // 11
     F_ij(1,1) = 1.0 / rLamina_Strengths(0, 2) / rLamina_Strengths(1, 0);    // 22
@@ -744,7 +744,7 @@ void ShellThinElement3D4N<TKinematics>::InitializeCalculationData(CalculationDat
     const double A = data.LCS0.Area();
 
     for (int i = 0; i < 4; i++) {
-        data.r_cartesian[i] = Vector(3, 0.0);
+        data.r_cartesian[i] = ZeroVector(3);
     }
     data.r_cartesian[0] = data.LCS0.P1();
     data.r_cartesian[1] = data.LCS0.P2();
@@ -882,7 +882,7 @@ void ShellThinElement3D4N<TKinematics>::InitializeCalculationData(CalculationDat
 
         //filter matrix for higher order rotation strain field
         //eqn 5.2.14
-        Matrix H_theta = Matrix(5, 12, 0.0);
+        Matrix H_theta = ZeroMatrix(5, 12);
         H_theta(4, 0) = x42 / f;
         H_theta(4, 1) = x13 / f;
         H_theta(4, 2) = x24 / f;
@@ -926,7 +926,7 @@ void ShellThinElement3D4N<TKinematics>::InitializeCalculationData(CalculationDat
         v_h[3] = (-1.0*A_0 - A_1 + A_2) / 2.0 / A_0;
 
         //filter matrix for higher order translations strain field
-        Matrix H_tv = Matrix(2, 12, 0.0);
+        Matrix H_tv = ZeroMatrix(2, 12);
         for (int i = 0; i < 4; i++) {
             // x-components
             H_tv(0, i) = v_h[i] * s_xi[0];
@@ -938,7 +938,7 @@ void ShellThinElement3D4N<TKinematics>::InitializeCalculationData(CalculationDat
         }
 
         //eqn 5.2.26
-        Matrix H = Matrix(7, 12, 0.0);
+        Matrix H = ZeroMatrix(7, 12);
         for (int col = 0; col < 12; col++) {
             for (int row = 0; row < 5; row++) {
                 H(row, col) = H_theta(row, col);
@@ -1017,10 +1017,10 @@ void ShellThinElement3D4N<TKinematics>::InitializeCalculationData(CalculationDat
         Vector s_24 = Vector(data.r_cartesian[3] - data.r_cartesian[1]);
         s_24 /= std::sqrt(inner_prod(s_24, s_24));
 
-        Matrix Q1 = Matrix(3, 7, 0.0);
-        Matrix Q2 = Matrix(3, 7, 0.0);
-        Matrix Q3 = Matrix(3, 7, 0.0);
-        Matrix Q4 = Matrix(3, 7, 0.0);
+        Matrix Q1 = ZeroMatrix(3, 7);
+        Matrix Q2 = ZeroMatrix(3, 7);
+        Matrix Q3 = ZeroMatrix(3, 7);
+        Matrix Q4 = ZeroMatrix(3, 7);
 
         Q1(0, 0) = rho1*chi_xi_i[0];
         Q1(0, 1) = rho2*chi_xi_i[0];
@@ -1120,7 +1120,7 @@ void ShellThinElement3D4N<TKinematics>::InitializeCalculationData(CalculationDat
         //Q4(2, 5) = beta2 * c_13_xi / l_13;    beta2 = 0
         //Q4(2, 6) = -1.0*beta2 * c_13_eta / l_13;    beta2 = 0
 
-        Matrix T_13_inv = Matrix(3, 3, 0.0);
+        Matrix T_13_inv = ZeroMatrix(3, 3);
         T_13_inv(0, 0) = s_xi[0] * s_xi[0];
         T_13_inv(0, 1) = s_xi[1] * s_xi[1];
         T_13_inv(0, 2) = s_xi[0] * s_xi[1];
@@ -1131,7 +1131,7 @@ void ShellThinElement3D4N<TKinematics>::InitializeCalculationData(CalculationDat
         T_13_inv(2, 1) = s_24[1] * s_24[1];
         T_13_inv(2, 2) = s_24[0] * s_24[1];
 
-        Matrix T_24_inv = Matrix(3, 3, 0.0);
+        Matrix T_24_inv = ZeroMatrix(3, 3);
         T_24_inv(0, 0) = s_xi[0] * s_xi[0];
         T_24_inv(0, 1) = s_xi[1] * s_xi[1];
         T_24_inv(0, 2) = s_xi[0] * s_xi[1];
@@ -1142,8 +1142,8 @@ void ShellThinElement3D4N<TKinematics>::InitializeCalculationData(CalculationDat
         T_24_inv(2, 1) = s_13[1] * s_13[1];
         T_24_inv(2, 2) = s_13[0] * s_13[1];
 
-        Matrix T_13 = Matrix(3, 3, 0.0);
-        Matrix T_24 = Matrix(3, 3, 0.0);
+        Matrix T_13 = ZeroMatrix(3, 3);
+        Matrix T_24 = ZeroMatrix(3, 3);
         double t13invdet = MathUtils<double>::Det(T_13_inv);
         MathUtils<double>::InvertMatrix(T_13_inv, T_13, t13invdet);
         double t24invdet = MathUtils<double>::Det(T_24_inv);
@@ -1267,14 +1267,14 @@ void ShellThinElement3D4N<TKinematics>::InitializeCalculationData(CalculationDat
         double xi = r_coordinates[0];
         double eta = r_coordinates[1];
 
-        Matrix DKQ_temp = Matrix(2, 2, 0.0);
+        Matrix DKQ_temp = ZeroMatrix(2, 2);
         DKQ_temp(0, 0) = x21 + x34 + eta*(x12 + x34);
         DKQ_temp(0, 1) = y21 + y34 + eta*(y12 + y34);
         DKQ_temp(1, 0) = x32 + x41 + xi*(x12 + x34);
         DKQ_temp(1, 1) = y32 + y41 + xi*(y12 + y34);
         DKQ_temp = DKQ_temp / 4;
         double det = MathUtils<double>::Det(DKQ_temp);
-        Matrix DKQ_temp_inv = Matrix(2, 2, 0.0);
+        Matrix DKQ_temp_inv = ZeroMatrix(2, 2);
         DKQ_temp_inv(0, 0) = DKQ_temp(1, 1);
         DKQ_temp_inv(1, 1) = DKQ_temp(0, 0);
         DKQ_temp_inv(0, 1) = -1.0 * DKQ_temp(0, 1);
@@ -1335,7 +1335,7 @@ void ShellThinElement3D4N<TKinematics>::CalculateBMatrix(CalculationData& data)
     //---------------------------------------------
     // set to zero the total B matrix
     data.B.clear();
-    Matrix B_mem = Matrix(3, 12, 0.0);
+    Matrix B_mem = ZeroMatrix(3, 12);
 
     // --------------------------------------------
     //     ANDES MEMBRANE FORMULATION
@@ -1358,7 +1358,7 @@ void ShellThinElement3D4N<TKinematics>::CalculateBMatrix(CalculationData& data)
         double xi = r_coordinates[0];
         double eta = r_coordinates[1];
 
-        Matrix dN = CreateFilled<Matrix>(4, 2, 0.0);
+        Matrix dN = ZeroMatrix(4, 2);
 
         // dN/dxi and dN/deta
         ShellUtilities::ShapeFunc_NaturalDerivatives(xi, eta, dN);
@@ -1381,7 +1381,7 @@ void ShellThinElement3D4N<TKinematics>::CalculateBMatrix(CalculationData& data)
         //---------------------------------------------
         // membrane higher order part B_h
         // already calculated in calculate B_h_mats func
-        Matrix B_h = Matrix(3, 7, 0.0);
+        Matrix B_h = ZeroMatrix(3, 7);
         const Matrix& shapeFunctionsValues =
             geom.ShapeFunctionsValues(this->GetIntegrationMethod());
         B_h += shapeFunctionsValues(data.gpIndex, 0) * data.B_h_1;
@@ -1401,12 +1401,12 @@ void ShellThinElement3D4N<TKinematics>::CalculateBMatrix(CalculationData& data)
     // --------------------------------------------
     //     DKQ BENDING FORMULATION
     //---------------------------------------------
-    Matrix B_bend_total = Matrix(3, 12, 0.0);
+    Matrix B_bend_total = ZeroMatrix(3, 12);
 
-    Vector dpsiX_dxi = Vector(12, 0.0);
-    Vector dpsiX_deta = Vector(12, 0.0);
-    Vector dpsiY_dxi = Vector(12, 0.0);
-    Vector dpsiY_deta = Vector(12, 0.0);
+    Vector dpsiX_dxi = ZeroVector(12);
+    Vector dpsiX_deta = ZeroVector(12);
+    Vector dpsiY_dxi = ZeroVector(12);
+    Vector dpsiY_deta = ZeroVector(12);
     const GeometryType::IntegrationPointsArrayType& integrationPoints =
         geom.IntegrationPoints(this->GetIntegrationMethod());
 
@@ -1500,7 +1500,7 @@ void ShellThinElement3D4N<TKinematics>::CalculateBMatrix(CalculationData& data)
     j22 = data.DKQ_invJac[data.gpIndex](1, 1);
 
     //Assemble into B matrix
-    Matrix B_bend_DKQ = Matrix(3, 12, 0.0);
+    Matrix B_bend_DKQ = ZeroMatrix(3, 12);
     for (int col = 0; col < 12; col++) {
         B_bend_DKQ(0, col) += j11*dpsiX_dxi(col) + j12*dpsiX_deta(col);
 
@@ -1906,7 +1906,7 @@ TryCalculateOnIntegrationPoints_GeneralizedStrainsOrStresses
                 }
 
                 // Calculate Tsai-Wu criterion for each ply
-                Vector tsai_output = Vector(9, 0.0);
+                Vector tsai_output = ZeroVector(9);
                 tsai_output.clear();
                 double temp_tsai_wu = 0.0;
                 for (unsigned int ply = 0; ply < section->NumberOfPlies(); ply++) {

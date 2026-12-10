@@ -59,11 +59,18 @@ namespace Kratos
 
 
     typedef boost::numeric::ublas::vector<double> Vector;
-    typedef unit_vector<double> UnitVector;
-    typedef zero_vector<double> ZeroVector;
-    typedef scalar_vector<double> ScalarVector;
-    //typedef sparse_vector<double> SparseVector;
-    typedef mapped_vector<double> SparseVector;
+    
+    template<class T = double>
+    using UnitVector = unit_vector<T>;
+
+    template<class T = double>
+    using ZeroVector = zero_vector<T>;
+
+    template<class T = double>
+    using ScalarVector = scalar_vector<T>;
+
+    template<class T = double>
+    using SparseVector = mapped_vector<T>;
 
     typedef compressed_vector<double> CompressedVector;
     typedef coordinate_vector<double> CoordinateVector;
@@ -71,16 +78,34 @@ namespace Kratos
     typedef vector_slice<Vector> VectorSlice;
 
     typedef matrix<double> Matrix;
-    typedef identity_matrix<double> IdentityMatrix;
-    typedef zero_matrix<double> ZeroMatrix;
-    typedef scalar_matrix<double> ScalarMatrix;
-    typedef triangular_matrix<double> TriangularMatrix;
-    typedef symmetric_matrix<double> SymmetricMatrix;
-    typedef hermitian_matrix<double> HermitianMatrix;
-    typedef banded_matrix<double> BandedMatrix;
-    //typedef sparse_matrix<double> SparseMatrix;
-    typedef mapped_matrix<double> SparseMatrix;
-    typedef coordinate_matrix<double> CoordinateMatrix;
+
+    template<class T = double>
+    using IdentityMatrix = identity_matrix<T>;
+
+    template<class T = double>
+    using ZeroMatrix = zero_matrix<T>;
+
+    template<class T = double>
+    using ScalarMatrix = scalar_matrix<T>;
+
+    template<class T = double>
+    using TriangularMatrix = triangular_matrix<T>;
+
+    template<class T = double>
+    using SymmetricMatrix = symmetric_matrix<T>;
+
+    template<class T = double>
+    using HermitianMatrix = hermitian_matrix<T>;
+
+    template<class T = double>
+    using BandedMatrix = banded_matrix<T>;
+
+    template<class T = double>
+    using SparseMatrix = mapped_matrix<T>;
+
+    template<class T = double>
+    using CoordinateMatrix = coordinate_matrix<T>;
+
     typedef matrix_column<Matrix> MatrixColumn;
     typedef matrix_vector_range<Matrix> MatrixVectorRange;
     typedef matrix_vector_slice<Matrix> MatrixVectorSlice;

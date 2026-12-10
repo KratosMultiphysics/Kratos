@@ -7,7 +7,7 @@ namespace Kratos
         ModelPart& rModelPart,
         Parameters& rParameters):
     mrModelPart(rModelPart),
-    mrGravity(CreateFilled<array_1d<double, 3>>(0.0))
+    mrGravity(ZeroVector(3))
     {
         // Read settings from parameters
         KRATOS_ERROR_IF_NOT( rParameters.Has("gravity") ) <<

@@ -355,11 +355,11 @@ namespace Kratos {
 
       ModelPart& section_model_part_1 = this_model.CreateModelPart("section_1", 3);
 
-      Vector origin(3, 0.0);
+      Vector origin = ZeroVector(3);
       origin(0) = 1.0/3.0;
       origin(1) = 1.0/3.0;
 
-      Vector versor(3, 0.0);
+      Vector versor = ZeroVector(3);
       versor(1) = 1.0;
 
       ComputeWingSectionVariableProcess<ComputeWingSectionVariableProcessSettings::BodyFittedRun> ComputeWingSectionVariableProcessDefault(
@@ -435,11 +435,11 @@ namespace Kratos {
 
       ModelPart& section_model_part_1 = this_model.CreateModelPart("section_1", 3);
 
-      Vector origin(3, 0.0);
+      Vector origin = ZeroVector(3);
       origin(0) = 1.0/3.0;
       origin(1) = 1.0/3.0;
 
-      Vector versor(3, 0.0);
+      Vector versor = ZeroVector(3);
       versor(1) = 1.0;
 
       ComputeWingSectionVariableProcess<ComputeWingSectionVariableProcessSettings::EmbeddedRun> ComputeWingSectionVariableProcessDefault(

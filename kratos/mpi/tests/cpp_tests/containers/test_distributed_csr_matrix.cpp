@@ -53,7 +53,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixConstruction, KratosMPICoreFastSui
     DistributedCsrMatrix<double,IndexType> A(A_graph);
     A.BeginAssemble();
     for(const auto& c : connectivities) {
-        Matrix data(c.size(),c.size(),1.0);
+        Matrix data = ScalarMatrix(c.size(), c.size(), 1.0);
         A.Assemble(data,c);
     }
     A.FinalizeAssemble();
@@ -89,7 +89,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixSpMV, KratosMPICoreFastSuite)
     DistributedCsrMatrix<double, IndexType> A(A_graph);
     A.BeginAssemble();
     for(const auto& c : connectivities) {
-        Matrix data(c.size(),c.size(),1.0);
+        Matrix data = ScalarMatrix(c.size(), c.size(), 1.0);
         A.Assemble(data,c);
     }
     A.FinalizeAssemble();
@@ -132,7 +132,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixToAMGCLMatrix, KratosCoreFastSuite
     DistributedCsrMatrix<double, IndexType> A(A_graph);
     A.BeginAssemble();
     for(const auto& c : connectivities) {
-        Matrix data(c.size(),c.size(),1.0);
+        Matrix data = ScalarMatrix(c.size(), c.size(), 1.0);
         A.Assemble(data,c);
     }
     A.FinalizeAssemble();
@@ -199,7 +199,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixRectangularMatrix, KratosMPICoreFa
     for(const auto& c : all_connectivities) {
         std::vector<IndexType> row_ids = c;
         std::vector<IndexType> col_ids{row_ids[0]/col_divider, row_ids[1]/col_divider};
-        Matrix data(row_ids.size(),col_ids.size(),1.0);
+        Matrix data = ScalarMatrix(row_ids.size(), col_ids.size(), 1.0);
         A_serial.Assemble(data,row_ids, col_ids);
     }
     A_serial.FinalizeAssemble();
@@ -237,7 +237,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixRectangularMatrix, KratosMPICoreFa
     for(const auto& c : connectivities) {
         std::vector<IndexType> row_ids = c;
         std::vector<IndexType> col_ids{row_ids[0]/col_divider, row_ids[1]/col_divider};
-        Matrix data(row_ids.size(),col_ids.size(),1.0);
+        Matrix data = ScalarMatrix(row_ids.size(), col_ids.size(), 1.0);
         A.Assemble(data,row_ids, col_ids);
     }
     A.FinalizeAssemble();
@@ -455,7 +455,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixDiagonalValues, KratosMPICoreFastS
     DistributedCsrMatrix<double,IndexType> A(A_graph);
     A.BeginAssemble();
     for(const auto& c : connectivities) {
-        Matrix data(c.size(),c.size(),1.0);
+        Matrix data = ScalarMatrix(c.size(), c.size(), 1.0);
         A.Assemble(data,c);
     }
     A.FinalizeAssemble();
