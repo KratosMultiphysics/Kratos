@@ -52,6 +52,15 @@ Element::Pointer IsotropicShellElement::Create(IndexType NewId, GeometryType::Po
     return Kratos::make_intrusive< IsotropicShellElement >(NewId, pGeom, pProperties);
 }
 
+Element::Pointer IsotropicShellElement::Clone(IndexType NewId, NodesArrayType const& ThisNodes) const
+{
+    KRATOS_WARNING_ONCE("DeprecatedElement") << "The legacy element 'IsotropicShellElement' is deprecated and will be removed. Please use 'CSDSG3ThickShellLinearElement3D3N' instead." << std::endl;
+    Element::Pointer p_new_elem = Create(NewId, ThisNodes, pGetProperties());
+    p_new_elem->SetData(this->GetData());
+    p_new_elem->Set(Flags(*this));
+    return p_new_elem;
+}
+
 IsotropicShellElement::~IsotropicShellElement()
 {
 }

@@ -123,6 +123,17 @@ Element::Pointer ShellThickElement3D3N<TKinematics>::Create(IndexType NewId,
     return Kratos::make_intrusive< ShellThickElement3D3N >(NewId, pGeom, pProperties);
 }
 
+template <ShellKinematics TKinematics>
+Element::Pointer ShellThickElement3D3N<TKinematics>::Clone(IndexType NewId, NodesArrayType const& rThisNodes) const
+{
+    KRATOS_WARNING_ONCE("DeprecatedElement") << "The legacy element 'ShellThickElement3D3N' is deprecated and will be removed. Please use '"
+        << (TKinematics == ShellKinematics::NONLINEAR_COROTATIONAL ? "CSDSG3ThickShellCorotationalElement3D3N" : "CSDSG3ThickShellLinearElement3D3N") << "' instead." << std::endl;
+    Element::Pointer p_new_elem = Create(NewId, rThisNodes, pGetProperties());
+    p_new_elem->SetData(this->GetData());
+    p_new_elem->Set(Flags(*this));
+    return p_new_elem;
+}
+
 
 // =====================================================================================
 //

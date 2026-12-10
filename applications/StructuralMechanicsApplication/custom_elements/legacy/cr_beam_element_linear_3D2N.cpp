@@ -49,6 +49,16 @@ CrBeamElementLinear3D2N::Create(IndexType NewId,
                NewId, pGeom, pProperties);
 }
 
+Element::Pointer
+CrBeamElementLinear3D2N::Clone(IndexType NewId, NodesArrayType const& rThisNodes) const
+{
+    KRATOS_WARNING_ONCE("DeprecatedElement") << "The legacy element 'CrBeamElementLinear3D2N' is deprecated and will be removed. Please use 'LinearTimoshenkoBeamElement3D2N' instead." << std::endl;
+    Element::Pointer p_new_elem = Create(NewId, rThisNodes, pGetProperties());
+    p_new_elem->SetData(this->GetData());
+    p_new_elem->Set(Flags(*this));
+    return p_new_elem;
+}
+
 CrBeamElementLinear3D2N::~CrBeamElementLinear3D2N() {}
 
 

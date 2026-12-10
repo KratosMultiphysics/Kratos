@@ -89,6 +89,17 @@ public:
         PropertiesType::Pointer pProperties
     ) const override;
 
+    /**
+     * @brief Clones the element, warning that this legacy element is deprecated
+     * @param NewId The Id of the new created element
+     * @param ThisNodes The array containing nodes
+     * @return The pointer to the cloned element
+     */
+    Element::Pointer Clone(
+        IndexType NewId,
+        NodesArrayType const& ThisNodes
+    ) const override;
+
     void EquationIdVector(
         EquationIdVectorType& rResult,
         const ProcessInfo& rCurrentProcessInfo) const override;
