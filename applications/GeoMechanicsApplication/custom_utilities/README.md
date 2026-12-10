@@ -1,5 +1,16 @@
 # Utilities
 
+## Residual convergence with master-slave constraints
+
+The residual criterion selects master residual handling from `strategy_type`:
+
+- `quasi_newton` includes independent master DOFs in the convergence norm and
+  excludes slave DOFs.
+- Other strategies exclude both master and slave DOFs from the convergence norm.
+
+This behavior is fixed by the strategy type and cannot be overridden through solver
+settings. It applies to residual-based criteria, including those nested in
+`and_criterion` and `or_criterion`.
 
 ## Transport Equation utilities
 
