@@ -684,7 +684,8 @@ void CSDSG3ThickShellElement3D3N<IS_COROTATIONAL>::CalculateBmTriangle(
     rB(2, 12) = x21;
     rB(2, 13) = y12;
 
-    const double alpha = 1.5;
+    const double drilling_contribution = (GetProperties().Has(DRILLING_DOFS_CONTRIBUTION_FACTOR)) ? GetProperties()[DRILLING_DOFS_CONTRIBUTION_FACTOR] : 1.0;
+    const double alpha = 1.5 * drilling_contribution;
     const double temp = alpha / 6.0;
     const double temp2 = 2.0 * temp;
 
