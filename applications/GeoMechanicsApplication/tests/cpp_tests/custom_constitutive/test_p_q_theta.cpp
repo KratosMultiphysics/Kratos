@@ -79,6 +79,7 @@ TEST_F(KratosGeoMechanicsFastSuiteWithoutKernel, PQTheta_RaisesAnErrorWhenAttemp
     const auto nan_value     = UblasUtilities::CreateVector({NAN, 2.0, 0.3});
     const auto pos_inf_value = UblasUtilities::CreateVector({INFINITY, 2.0, 0.3});
     const auto neg_inf_value = UblasUtilities::CreateVector({-INFINITY, 2.0, 0.3});
+    const auto neg_q_value   = UblasUtilities::CreateVector({2.0, -2.0, 0.3});
     const auto out_of_pos_range_theta =
         UblasUtilities::CreateVector({-2.0, 3.0, (1.0 + 1.0e-10) * std::numbers::pi / 6.0});
     const auto out_of_neg_range_theta =
@@ -91,6 +92,8 @@ TEST_F(KratosGeoMechanicsFastSuiteWithoutKernel, PQTheta_RaisesAnErrorWhenAttemp
                                       "Invalid PQTheta: at least one value is non-finite: inf");
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{neg_inf_value},
                                       "Invalid PQTheta: at least one value is non-finite: -inf");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{neg_q_value},
+                                      "Invalid PQTheta: Q = -2 is negative.");
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         Geo::PQTheta{out_of_pos_range_theta},
         "Invalid PQTheta: Theta = 0.523599 is out of the range [-pi/6, pi/6].");
