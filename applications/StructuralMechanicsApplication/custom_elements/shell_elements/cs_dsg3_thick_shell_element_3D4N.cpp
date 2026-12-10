@@ -41,7 +41,7 @@ void CSDSG3ThickShellElement3D4N<IS_COROTATIONAL>::BuildTriangleGeometries()
     for (IndexType iTri = 0; iTri < msTriangleNodes.size(); ++iTri) {
         if (mpTriangleGeometries[iTri] == nullptr) {
             const auto& r_tri_nodes = msTriangleNodes[iTri];
-            mpTriangleGeometries[iTri] = Kratos::make_intrusive<Triangle3D3<NodeType>>(
+            mpTriangleGeometries[iTri] = Kratos::make_shared<Triangle3D3<NodeType>>(
                 r_quad_geometry.pGetPoint(r_tri_nodes[0]),
                 r_quad_geometry.pGetPoint(r_tri_nodes[1]),
                 r_quad_geometry.pGetPoint(r_tri_nodes[2]));

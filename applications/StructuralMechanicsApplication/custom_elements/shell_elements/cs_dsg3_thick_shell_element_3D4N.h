@@ -74,6 +74,8 @@ public:
     using NodesArrayType = typename BaseType::NodesArrayType;
     using MatrixType = typename BaseType::MatrixType;
     using VectorType = typename BaseType::VectorType;
+    using NodeType = typename BaseType::NodeType;
+    using SizeType = typename BaseType::SizeType;
     using bounded_3_matrix = typename BaseType::bounded_3_matrix; // rotation matrix
     using CoordinateTransformationPointerType = typename BaseType::CoordinateTransformationPointerType;
 
