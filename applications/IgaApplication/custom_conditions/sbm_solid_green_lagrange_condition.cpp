@@ -204,7 +204,8 @@ void SbmSolidGreenLagrangeCondition::CalculateRightHandSide(
     ComputeTaylorExpansionContribution(H);
     const Matrix& r_N = GetGeometry().ShapeFunctionsValues(GetIntegrationMethod());
     Vector gap = ZeroVector(mDim);
-    const auto& r_prescribed = mpProjectionNode->GetValue(DISPLACEMENT);
+    // const auto& r_prescribed = mpProjectionNode->GetValue(DISPLACEMENT);
+    const auto& r_prescribed = this->GetValue(DISPLACEMENT);
     for (IndexType i = 0; i < mDim; ++i) gap[i] = r_prescribed[i];
     for (IndexType a = 0; a < nodes; ++a) {
         const auto& r_u = GetGeometry()[a].FastGetSolutionStepValue(DISPLACEMENT);

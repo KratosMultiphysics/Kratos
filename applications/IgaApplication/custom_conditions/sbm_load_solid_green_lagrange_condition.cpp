@@ -192,7 +192,9 @@ void SbmLoadSolidGreenLagrangeCondition::CalculateRightHandSide(
     Vector traction, projected_traction;
     CalculateNominalTraction(F, variables.StressVector, mNormalPhysicalSpace, traction);
     CalculateNominalTraction(projected_F, projected_variables.StressVector, mTrueNormal, projected_traction);
-    const auto& r_force = mpProjectionNode->GetValue(FORCE);
+
+    // const auto& r_force = mpProjectionNode->GetValue(FORCE);
+    const auto& r_force = this->GetValue(FORCE);
     const Matrix& r_N = r_geometry.ShapeFunctionsValues(GetIntegrationMethod());
     const double weight = GetValue(INTEGRATION_WEIGHT);
     rRightHandSideVector = ZeroVector(dofs);

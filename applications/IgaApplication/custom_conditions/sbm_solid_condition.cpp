@@ -149,6 +149,8 @@ void SbmSolidCondition::InitializeSbmMemberVariables()
         mpProjectionNode = &r_projection_nodes[0];
         mDistanceVector.resize(3);
         noalias(mDistanceVector) = mpProjectionNode->Coordinates() - r_geometry.Center().Coordinates();
+
+        mDistanceVector = ZeroVector(3);//FIXME:
         return;
     }
     // Retrieve projection
@@ -172,7 +174,8 @@ void SbmSolidCondition::InitializeSbmMemberVariables()
     this->SetValue(PROJECTION_NODE_COORDINATES, mpProjectionNode->Coordinates());
 
     mDistanceVector.resize(3);
-    noalias(mDistanceVector) = mpProjectionNode->Coordinates() - r_geometry.Center().Coordinates();
+    mDistanceVector = ZeroVector(3);//FIXME:
+    // noalias(mDistanceVector) = mpProjectionNode->Coordinates() - r_geometry.Center().Coordinates();
 }
 
 void SbmSolidCondition::CalculateLocalSystem(
