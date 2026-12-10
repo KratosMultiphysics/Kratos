@@ -1,5 +1,7 @@
 from importlib import import_module
-from typing import Optional
+from pathlib import Path
+import re
+from typing import Any, Optional
 import h5py
 import numpy as np
 
@@ -12,6 +14,8 @@ from KratosMultiphysics.OptimizationApplication.execution_policies.execution_pol
 from KratosMultiphysics.OptimizationApplication.utilities.component_data_view import ComponentDataView
 from KratosMultiphysics.OptimizationApplication.utilities.helper_utilities import GetClassModuleFromKratos
 from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem import OptimizationProblem
+
+_ANALYSIS_INFO_VARIABLE = getattr(KratosOA, "ANALYSIS_INFO", Kratos.IDENTIFIER)
 
 
 class _SharedMaterialSamplesState:
@@ -40,6 +44,18 @@ class _SharedMaterialSamplesState:
         self.h5_file_name = parameters["h5_file_name"].GetString()
         self.dataset_template = parameters["dataset_template"].GetString()
         self.consider_recursive_property_update = parameters["consider_recursive_property_update"].GetBool()
+        self.is_step_analysis = parameters["is_step_analysis"].GetBool()
+        self.restart_file_directory = Path(parameters["restart_file_directory"].GetString())
+
+        analysis_output_settings = parameters["analysis_output_settings"]
+        self.nodal_solution_step_data_variables = self._GetVariablesList(analysis_output_settings["nodal_solution_step_data_variables"].GetStringArray())
+        self.nodal_data_value_variables = self._GetVariablesList(analysis_output_settings["nodal_data_value_variables"].GetStringArray())
+        self.element_data_value_variables = self._GetVariablesList(analysis_output_settings["element_data_value_variables"].GetStringArray())
+        self.element_properties_value_variables = self._GetVariablesList(analysis_output_settings["element_properties_value_variables"].GetStringArray())
+        self.element_integration_point_value_variables = self._GetVariablesList(analysis_output_settings["element_integration_point_value_variables"].GetStringArray())
+        self.condition_data_value_variables = self._GetVariablesList(analysis_output_settings["condition_data_value_variables"].GetStringArray())
+        self.condition_properties_value_variables = self._GetVariablesList(analysis_output_settings["condition_properties_value_variables"].GetStringArray())
+        self.condition_integration_point_value_variables = self._GetVariablesList(analysis_output_settings["condition_integration_point_value_variables"].GetStringArray())
 
         prop_var_name = parameters["property_variable_name"].GetString()
         if Kratos.KratosGlobals.GetVariableType(prop_var_name) != "Double":
@@ -109,7 +125,42 @@ class _SharedMaterialSamplesState:
 
         self._initialized = True
 
-    def ExecuteSample(self, sample_index: int) -> None:
+    @staticmethod
+    def _GetVariablesList(variable_names_list: 'list[str]') -> 'list[Any]':
+        return [Kratos.KratosGlobals.GetVariable(variable_name) for variable_name in variable_names_list]
+
+    def _GetSubStepInfo(self) -> str:
+        if hasattr(self.optimization_problem, "GetSubStepInfo"):
+            return self.optimization_problem.GetSubStepInfo()
+        return ""
+
+    def _GetAnalysisInfo(self) -> 'tuple[list[int], list[str], list[str]]':
+        list_of_steps: 'list[int]' = []
+        list_of_analyses: 'list[str]' = []
+        list_of_sub_step_info: 'list[str]' = []
+        for model_part in self.model_parts:
+            analysis_info = model_part.GetValue(_ANALYSIS_INFO_VARIABLE) if model_part.Has(_ANALYSIS_INFO_VARIABLE) else ""
+            if analysis_info == "":
+                list_of_steps.append(-1)
+                list_of_analyses.append("")
+                list_of_sub_step_info.append("")
+            else:
+                data = analysis_info.split(";")
+                if len(data) == 3:
+                    list_of_steps.append(int(data[0]))
+                    list_of_analyses.append(data[1])
+                    list_of_sub_step_info.append(data[2])
+                else:
+                    raise RuntimeError(
+                        f"Corrupted \"ANALYSIS_INFO\" tag found in model part "
+                        f"[ model part name = \"{model_part.FullName()}\", ANALYSIS_INFO = \"{analysis_info}\" ]."
+                    )
+        return (list_of_steps, list_of_analyses, list_of_sub_step_info)
+
+    def _GetRestartFilePrefix(self, policy_name: str, model_part: Kratos.ModelPart, step: int) -> Path:
+        return self.restart_file_directory / f"execution_policy_{policy_name}_model_part_{model_part.FullName()}_step_{step}"
+
+    def _ApplySampleProperties(self, sample_index: int) -> None:
         primal_mp = self.model[self.primal_model_part_name]
         ds_name = (
             self.dataset_template
@@ -137,12 +188,142 @@ class _SharedMaterialSamplesState:
                 primal_mp.Elements, self.property_variable
             )
 
+    def _OutputAnalysisData(self, policy: ExecutionPolicy) -> None:
+        unbuffered_data = ComponentDataView(policy, self.optimization_problem).GetUnBufferedData()
+        for model_part in self.model_parts:
+            for variable in self.nodal_solution_step_data_variables:
+                nodal_field = Kratos.TensorAdaptors.HistoricalVariableTensorAdaptor(model_part.Nodes, variable)
+                nodal_field.CollectData()
+                unbuffered_data.SetValue(variable.Name(), nodal_field, overwrite=True)
+            for variable in self.nodal_data_value_variables:
+                nodal_field = Kratos.TensorAdaptors.VariableTensorAdaptor(model_part.Nodes, variable)
+                nodal_field.CollectData()
+                unbuffered_data.SetValue(variable.Name(), nodal_field, overwrite=True)
+            for variable in self.element_data_value_variables:
+                elem_field = Kratos.TensorAdaptors.VariableTensorAdaptor(model_part.Elements, variable)
+                elem_field.CollectData()
+                unbuffered_data.SetValue(variable.Name(), elem_field, overwrite=True)
+            for variable in self.element_properties_value_variables:
+                elem_field = KratosOA.TensorAdaptors.PropertiesVariableTensorAdaptor(model_part.Elements, variable)
+                elem_field.CollectData()
+                unbuffered_data.SetValue(variable.Name(), elem_field, overwrite=True)
+            for variable in self.element_integration_point_value_variables:
+                elem_field = Kratos.TensorAdaptors.GaussPointVariableTensorAdaptor(model_part.Elements, variable, model_part.ProcessInfo)
+                elem_field.CollectData()
+                unbuffered_data.SetValue(variable.Name(), elem_field, overwrite=True)
+            for variable in self.condition_data_value_variables:
+                cond_field = Kratos.TensorAdaptors.VariableTensorAdaptor(model_part.Conditions, variable)
+                cond_field.CollectData()
+                unbuffered_data.SetValue(variable.Name(), cond_field, overwrite=True)
+            for variable in self.condition_properties_value_variables:
+                cond_field = KratosOA.TensorAdaptors.PropertiesVariableTensorAdaptor(model_part.Conditions, variable)
+                cond_field.CollectData()
+                unbuffered_data.SetValue(variable.Name(), cond_field, overwrite=True)
+            for variable in self.condition_integration_point_value_variables:
+                cond_field = Kratos.TensorAdaptors.GaussPointVariableTensorAdaptor(model_part.Conditions, variable, model_part.ProcessInfo)
+                cond_field.CollectData()
+                unbuffered_data.SetValue(variable.Name(), cond_field, overwrite=True)
+
+    def _RunAnalysis(self, policy: ExecutionPolicy, sample_index: int) -> None:
+        self._ApplySampleProperties(sample_index)
         self.analysis.time = self.analysis.project_parameters["problem_data"]["start_time"].GetDouble()
         for model_part in self.model_parts:
             model_part.ProcessInfo.SetValue(Kratos.STEP, 0)
             model_part.ProcessInfo.SetValue(Kratos.TIME, 0)
             model_part.ProcessInfo.SetValue(Kratos.DELTA_TIME, 0)
         self.analysis.RunSolutionLoop()
+        self._OutputAnalysisData(policy)
+
+        sub_step_info = self._GetSubStepInfo()
+        step = self.optimization_problem.GetStep()
+        for model_part in self.model_parts:
+            model_part.SetValue(_ANALYSIS_INFO_VARIABLE, f"{step};{policy.GetName()};{sub_step_info}")
+        Kratos.Logger.PrintInfo(
+            self.__class__.__name__,
+            f"Executed analysis in execution policy \"{policy.GetName()}\" for step = {step} with sub-step info = \"{sub_step_info}\"."
+        )
+
+    def _RunSteppingAnalysis(self, policy: ExecutionPolicy, sample_index: int) -> None:
+        self._ApplySampleProperties(sample_index)
+        self.analysis.time = self.analysis._AdvanceTime()
+        self.analysis.InitializeSolutionStep()
+        _ = self.analysis.SolveSolutionStep()
+        self.analysis.FinalizeSolutionStep()
+        self.analysis.OutputSolutionStep()
+        self._OutputAnalysisData(policy)
+
+        sub_step_info = self._GetSubStepInfo()
+        step = self.optimization_problem.GetStep()
+        for model_part in self.model_parts:
+            model_part.SetValue(_ANALYSIS_INFO_VARIABLE, f"{step};{policy.GetName()};{sub_step_info}")
+        Kratos.Logger.PrintInfo(
+            self.__class__.__name__,
+            f"Executed analysis in execution policy \"{policy.GetName()}\" for step = {step} with sub-step info = \"{sub_step_info}\"."
+        )
+
+    def ExecuteSample(self, policy: ExecutionPolicy, sample_index: int) -> None:
+        run_analysis = False
+        current_step = self.optimization_problem.GetStep()
+        current_sub_step_info = self._GetSubStepInfo()
+        list_of_steps, list_of_analyses, list_of_sub_step_info = self._GetAnalysisInfo()
+
+        list_of_restart_files_to_load: 'list[tuple[Kratos.ModelPart, str]]' = []
+        for model_part, model_part_step, model_part_analysis, model_part_sub_step_info in zip(
+            self.model_parts, list_of_steps, list_of_analyses, list_of_sub_step_info
+        ):
+            if model_part_step < current_step:
+                run_analysis = True
+            elif model_part_step == current_step:
+                if model_part_analysis == policy.GetName() and model_part_sub_step_info == current_sub_step_info:
+                    pass
+                else:
+                    if model_part_sub_step_info == "":
+                        self.restart_file_directory.mkdir(exist_ok=True, parents=True)
+                        save_prefix = self._GetRestartFilePrefix(model_part_analysis, model_part, current_step)
+                        Kratos.Logger.PrintInfo(
+                            self.__class__.__name__,
+                            f"Saving state of \"{model_part.FullName()}\" for analysis \"{model_part_analysis}\" for step = {model_part_step}."
+                        )
+                        Kratos.FileSerializer(str(save_prefix), Kratos.SerializerTraceType.SERIALIZER_NO_TRACE, True).Save(
+                            model_part.FullName(), model_part
+                        )
+
+                    if current_sub_step_info == "":
+                        load_prefix = self._GetRestartFilePrefix(policy.GetName(), model_part, current_step)
+                        if Path(f"{load_prefix}.rest").is_file():
+                            list_of_restart_files_to_load.append((model_part, str(load_prefix)))
+                        else:
+                            run_analysis = True
+                    else:
+                        run_analysis = True
+            else:
+                raise RuntimeError(
+                    f"Model part \"{model_part.FullName()}\" has a state run with an analysis for a future step. "
+                    f"[ current step = {current_step}, current_analysis = \"{policy.GetName()}\", "
+                    f"model part state step = {model_part_step}, model part analysis = \"{model_part_analysis}\", "
+                    f"model part sub step info = \"{model_part_sub_step_info}\" ]."
+                )
+
+        if run_analysis:
+            if not self.is_step_analysis:
+                self._RunAnalysis(policy, sample_index)
+            else:
+                self._RunSteppingAnalysis(policy, sample_index)
+        else:
+            if len(list_of_restart_files_to_load) == 0:
+                Kratos.Logger.PrintInfo(
+                    self.__class__.__name__,
+                    f"All the model parts are in the required state for analysis \"{policy.GetName()}\" for step = {current_step}."
+                )
+            else:
+                for model_part, file_prefix in list_of_restart_files_to_load:
+                    Kratos.Logger.PrintInfo(
+                        self.__class__.__name__,
+                        f"Loading state of \"{model_part.FullName()}\" for analysis \"{policy.GetName()}\" for step = {current_step}."
+                    )
+                    Kratos.FileSerializer(file_prefix, Kratos.SerializerTraceType.SERIALIZER_NO_TRACE, True).Load(
+                        model_part.FullName(), model_part
+                    )
 
     def Finalize(self) -> None:
         if self._finalized:
@@ -180,7 +361,7 @@ class MaterialSamplesExecutionPolicy(ExecutionPolicy):
         return self._shared.GetAnalysisModelPart()
 
     def Execute(self) -> None:
-        self._shared.ExecuteSample(self._sample_index)
+        self._shared.ExecuteSample(self, self._sample_index)
 
 
 def Factory(
@@ -207,16 +388,31 @@ def Factory(
         "sample_indices"                    : [],
         "policy_name_template"              : "<NAME>_sample_<SAMPLE_INDEX>",
         "consider_recursive_property_update": false,
+        "is_step_analysis"                  : false,
+        "restart_file_directory"            : "data",
         "analysis_module"                   : "KratosMultiphysics",
         "analysis_type"                     : "",
-        "analysis_settings"                 : {}
+        "analysis_settings"                 : {},
+        "analysis_output_settings"          : {
+            "nodal_solution_step_data_variables"         : [],
+            "nodal_data_value_variables"                 : [],
+            "element_data_value_variables"               : [],
+            "element_properties_value_variables"         : [],
+            "element_integration_point_value_variables"  : [],
+            "condition_data_value_variables"             : [],
+            "condition_properties_value_variables"       : [],
+            "condition_integration_point_value_variables": []
+        }
     }""")
     settings.ValidateAndAssignDefaults(default_settings)
+    settings["analysis_output_settings"].ValidateAndAssignDefaults(default_settings["analysis_output_settings"])
 
     h5_file_name = settings["h5_file_name"].GetString()
     if h5_file_name == "":
         raise RuntimeError("MaterialSamplesExecutionPolicy requires a non-empty \"h5_file_name\".")
 
+    dataset_template = settings["dataset_template"].GetString()
+    prop_var_name = settings["property_variable_name"].GetString()
     requested_indices = [int(v) for v in settings["sample_indices"].GetVector()]
     with h5py.File(h5_file_name, "r") as h5_file:
         if len(requested_indices) > 0:
@@ -224,9 +420,25 @@ def Factory(
         elif "metadata" in h5_file and "sample_indices" in h5_file["metadata"]:
             sample_indices = [int(v) for v in h5_file["metadata"]["sample_indices"][:]]
         else:
-            raise RuntimeError(
-                f"No \"sample_indices\" provided and \"/metadata/sample_indices\" not found in \"{h5_file_name}\"."
+            pattern_str = (
+                re.escape(dataset_template)
+                .replace(re.escape("<VARIABLE_NAME>"), re.escape(prop_var_name))
+                .replace(re.escape("<SAMPLE_INDEX>"), r"(\d+)")
+                .lstrip("/")
             )
+            compiled_pattern = re.compile(pattern_str)
+            discovered: 'list[int]' = []
+            def _CollectSampleIndex(name: str, obj: 'h5py.Group | h5py.Dataset') -> None:
+                if isinstance(obj, h5py.Dataset):
+                    match = compiled_pattern.fullmatch(name)
+                    if match is not None:
+                        discovered.append(int(match.group(1)))
+            h5_file.visititems(_CollectSampleIndex)
+            sample_indices = sorted(set(discovered))
+            if len(sample_indices) == 0:
+                raise RuntimeError(
+                    f"No \"sample_indices\" provided and no datasets matched \"{dataset_template}\" in \"{h5_file_name}\"."
+                )
 
         if len(sample_indices) == 0:
             raise RuntimeError("At least one material sample index is required.")
