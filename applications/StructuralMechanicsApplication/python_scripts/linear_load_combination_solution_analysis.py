@@ -72,11 +72,24 @@ class LinearLoadCombinationSolutionAnalysis(AnalysisStage):
         self.reference_values = self.dofset.GetValues()
 
     def RunSolutionLoop(self):
-        """Runs a single pass through the solution step hooks."""
+        """Solves all load cases once. Each combination is then finalized and output as its own step."""
         self.InitializeSolutionStep()
         self.SolveSolutionStep()
-        self.FinalizeSolutionStep()
-        self.OutputSolutionStep()
+
+        process_info = self.main_model_part.ProcessInfo
+        step = process_info[KratosMultiphysics.STEP]
+        for i, (combination_id, solution) in enumerate(self.combination_solutions.items()):
+            process_info[KratosMultiphysics.STEP] = combination_id
+            if i > 0:
+                # The first combination reuses the initialization of the solve
+                self.__RestoreReferenceValues()
+                self.InitializeSolutionStep()
+            self.dofset.SetValues(solution)
+            self.FinalizeSolutionStep()
+            self.OutputSolutionStep()
+
+        self.__RestoreReferenceValues()
+        process_info[KratosMultiphysics.STEP] = step
 
     def InitializeSolutionStep(self):
         super().InitializeSolutionStep()
@@ -92,28 +105,17 @@ class LinearLoadCombinationSolutionAnalysis(AnalysisStage):
         return True
 
     def FinalizeSolutionStep(self):
-        super().FinalizeSolutionStep()
         self.scheme.FinalizeSolutionStep(self.strategy_data)
+        super().FinalizeSolutionStep()
 
     def OutputSolutionStep(self):
-        """Writes one output step per combination. The combination id is used as STEP, so it appears in the output file names."""
-        process_info = self.main_model_part.ProcessInfo
-        step = process_info[KratosMultiphysics.STEP]
-
-        for combination_id, solution in self.combination_solutions.items():
-            self.dofset.SetValues(solution)
-            process_info[KratosMultiphysics.STEP] = combination_id
-
-            for process in self._GetListOfProcesses():
-                process.ExecuteBeforeOutputStep()
-            for output_process in self._GetListOfOutputProcesses():
-                output_process.PrintOutput()
-            for process in self._GetListOfProcesses():
-                process.ExecuteAfterOutputStep()
-
-            self.__RestoreReferenceValues()
-
-        process_info[KratosMultiphysics.STEP] = step
+        """Writes the output of the current combination. The output controllers are bypassed, since the combination ids used as STEP need not increase."""
+        for process in self._GetListOfProcesses():
+            process.ExecuteBeforeOutputStep()
+        for output_process in self._GetListOfOutputProcesses():
+            output_process.PrintOutput()
+        for process in self._GetListOfProcesses():
+            process.ExecuteAfterOutputStep()
 
     def __FactorizeEffectiveLHS(self):
         # The block builder applies the Dirichlet conditions in place, so each stage works on its own copy of the unconstrained LHS
