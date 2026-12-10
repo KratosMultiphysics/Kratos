@@ -60,17 +60,10 @@ namespace Kratos
 
     typedef boost::numeric::ublas::vector<double> Vector;
     
-    template<class T = double>
-    using UnitVector = unit_vector<T>;
-
-    template<class T = double>
-    using ZeroVector = zero_vector<T>;
-
-    template<class T = double>
-    using ScalarVector = scalar_vector<T>;
-
-    template<class T = double>
-    using SparseVector = mapped_vector<T>;
+    using UnitVector = unit_vector<double>;
+    using ZeroVector = zero_vector<double>;
+    using ScalarVector = scalar_vector<double>;
+    using SparseVector = mapped_vector<double>;
 
     typedef compressed_vector<double> CompressedVector;
     typedef coordinate_vector<double> CoordinateVector;
@@ -79,32 +72,15 @@ namespace Kratos
 
     typedef matrix<double> Matrix;
 
-    template<class T = double>
-    using IdentityMatrix = identity_matrix<T>;
-
-    template<class T = double>
-    using ZeroMatrix = zero_matrix<T>;
-
-    template<class T = double>
-    using ScalarMatrix = scalar_matrix<T>;
-
-    template<class T = double>
-    using TriangularMatrix = triangular_matrix<T>;
-
-    template<class T = double>
-    using SymmetricMatrix = symmetric_matrix<T>;
-
-    template<class T = double>
-    using HermitianMatrix = hermitian_matrix<T>;
-
-    template<class T = double>
-    using BandedMatrix = banded_matrix<T>;
-
-    template<class T = double>
-    using SparseMatrix = mapped_matrix<T>;
-
-    template<class T = double>
-    using CoordinateMatrix = coordinate_matrix<T>;
+    using IdentityMatrix = identity_matrix<double>;
+    using ZeroMatrix = zero_matrix<double>;
+    using ScalarMatrix = scalar_matrix<double>;
+    using TriangularMatrix = triangular_matrix<double>;
+    using SymmetricMatrix = symmetric_matrix<double>;
+    using HermitianMatrix = hermitian_matrix<double>;
+    using BandedMatrix = banded_matrix<double>;
+    using SparseMatrix = mapped_matrix<double>;
+    using CoordinateMatrix = coordinate_matrix<double>;
 
     typedef matrix_column<Matrix> MatrixColumn;
     typedef matrix_vector_range<Matrix> MatrixVectorRange;

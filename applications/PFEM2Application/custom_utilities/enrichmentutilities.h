@@ -770,7 +770,7 @@ namespace Kratos
 
 		}
 
-	      array_1d<int,(2+1)> replacement_shape_function_nodes = ZeroVector<int>(3);
+	      array_1d<int,(2+1)> replacement_shape_function_nodes = CreateFilled<array_1d<int,(2+1)>>(3, 0);
 	      for (int index_shape_function = 0; index_shape_function < 3; index_shape_function++) //replacement shape function
 		{
 		  int active_node=-1;
@@ -1361,7 +1361,7 @@ namespace Kratos
 
 		}
 
-	      array_1d<int,(2+1)> replacement_shape_function_nodes = ZeroVector<int>(3);
+	      array_1d<int,(2+1)> replacement_shape_function_nodes = CreateFilled<array_1d<int,(2+1)>>(3, 0);
 	      for (int index_shape_function = 0; index_shape_function < 3; index_shape_function++) //replacement shape function
 		{
 		  int active_node=-1;
