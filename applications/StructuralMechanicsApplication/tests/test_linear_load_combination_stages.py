@@ -19,6 +19,7 @@ from KratosMultiphysics.StructuralMechanicsApplication.structural_sequential_orc
 if scipy_is_available:
     from KratosMultiphysics.StructuralMechanicsApplication.linear_load_combination_solution_analysis import LinearLoadCombinationSolutionAnalysis
 
+@KratosUnittest.skipUnless(hasattr(KratosMultiphysics, "Future"),"Requires Kratos built with KRATOS_USE_FUTURE=ON",)
 @KratosUnittest.skipUnless(scipy_is_available, "Missing required module: Scipy")
 class TestLinearLoadCombinationStages(KratosUnittest.TestCase):
 
