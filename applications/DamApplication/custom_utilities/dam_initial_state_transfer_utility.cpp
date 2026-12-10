@@ -115,7 +115,7 @@ void AssignPointData(const std::vector<PointData>& rPointData)
     for (const auto& r_data : rPointData) {
         for (std::size_t i = 0; i < r_data.Laws.size(); ++i) {
             auto& r_law = *r_data.Laws[i];
-            Vector initial_strain = ZeroVector(r_data.Stresses[i].size(), 0.0);
+            Vector initial_strain = ZeroVector(r_data.Stresses[i].size());
             if (r_data.InitialStrains.size() == r_data.Stresses.size()) {
                 initial_strain = r_data.InitialStrains[i];
             }
