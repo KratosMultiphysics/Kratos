@@ -133,7 +133,7 @@ void TotalLagrangianDisplacementParticle<TKernelType, TDim>::CalculateAll(
     }
     Values.SetStrainVector(this_constitutive_variables.StrainVector);
 
-    double gauss_weight = r_geom[0].GetValue(VOLUME);
+    double gauss_weight = r_geom[0].GetValue(INTEGRATION_WEIGHT);
     VectorType body_force(TDim);
     SPHElementUtilities::GetLocalBodyForces(*this, body_force);
 
@@ -205,7 +205,7 @@ void TotalLagrangianDisplacementParticle<TKernelType, TDim>::CalculateDeformatio
         const auto& JPcoords = r_neighbours[i]->GetGeometry()[0].GetInitialPosition();
         const auto& JP_current_position = r_neighbours[i]->GetGeometry()[0].Coordinates();
         
-        const double weight = r_neighbours[i]->GetGeometry()[0].GetValue(VOLUME);
+        const double volume = r_neighbours[i]->GetGeometry()[0].GetValue(VOLUME);
 
         for (IndexType d = 0; d < TDim; d++) X_AB_target[d] = IPcoords[d] - JPcoords[d];
 
@@ -215,12 +215,15 @@ void TotalLagrangianDisplacementParticle<TKernelType, TDim>::CalculateDeformatio
             
         for (IndexType d = 0; d < TDim; d++){
             nodal_values[d] = JP_current_position[d];
-            rDW_DX(i, d) = weight * dkernel[d];
+            rDW_DX(i, d) = volume * dkernel[d];
         }
 
-        rF += weight * outer_prod(nodal_values, dkernel);
-        rW[i] = weight * kernel;
+        rF += volume * outer_prod(nodal_values, dkernel);
+        //rW[i] = weight * kernel;
     }
+
+    const int self_index = this->GetNeighbourPosition(r_neighbours);
+    rW[self_index] = 1.0;
 }
 
 template<class TKernelType, std::size_t TDim>
@@ -324,13 +327,13 @@ void TotalLagrangianDisplacementParticle<TKernelType, TDim>::CalculateAndAddPena
     VectorType X_AB_target(TDim), normal(TDim), dkernel(TDim), displacement_jump(TDim);
     MatrixType AcousticTensor(TDim, TDim);
 
-    const int self_index = GetNeighbourPosition(r_neighbours);
+    const int self_index = this->GetNeighbourPosition(r_neighbours);
 
     const double alpha = rProcessInfo.GetValue(PENALIZATION_COEFFICIENT);
     const double h = rProcessInfo.GetValue(SMOOTHING_LENGTH);
 
     const auto& IPcoords = this->GetGeometry()[0].GetInitialPosition();
-    const double weight1 = this->GetGeometry()[0].GetValue(VOLUME);
+    const double weight1 = this->GetGeometry()[0].GetValue(INTEGRATION_WEIGHT);
 
     for (IndexType i = 0; i < number_of_neigh; ++i){
 
@@ -390,13 +393,13 @@ void TotalLagrangianDisplacementParticle<TKernelType, TDim>::CalculateAndAddDiss
     VectorType X_AB_target(TDim), normal(TDim), dkernel(TDim), jump(TDim);
     MatrixType DissipationMatrix(TDim, TDim);
 
-    const int self_index = GetNeighbourPosition(r_neighbours);
+    const int self_index = this->GetNeighbourPosition(r_neighbours);
 
     const double alpha = rProcessInfo.GetValue(DISSIPATION_COEFFICIENT);
     const double h = rProcessInfo.GetValue(SMOOTHING_LENGTH);
 
     const auto& IPcoords = this->GetGeometry()[0].GetInitialPosition();
-    const double weight1 = this->GetGeometry()[0].GetValue(VOLUME);
+    const double weight1 = this->GetGeometry()[0].GetValue(INTEGRATION_WEIGHT);
     const double density = r_props[DENSITY];
 
     SPHElementUtilities::ComputeWaveSpeed(pressure_wave_speed, shear_wave_speed, r_props);
@@ -454,7 +457,7 @@ void TotalLagrangianDisplacementParticle<TKernelType, TDim>::CalculateOnIntegrat
             const auto& JPcoords = r_neighbours[i]->GetGeometry()[0].GetInitialPosition();
             const auto& JP_current_position = r_neighbours[i]->GetGeometry()[0].Coordinates();
 
-            const double weight = r_neighbours[i]->GetGeometry()[0].GetValue(VOLUME);
+            const double weight = r_neighbours[i]->GetGeometry()[0].GetValue(INTEGRATION_WEIGHT);
 
             for (IndexType d = 0; d < TDim; d++) X_AB_target[d] = IPcoords[d] - JPcoords[d];
 

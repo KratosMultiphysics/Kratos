@@ -296,7 +296,7 @@ void TotalLagrangianMixedStrainParticle<TKernelType, TDim>::CalculateAll(
     }
     cl_values.SetStrainVector(this_constitutive_variables.StrainVector);
 
-    const double gauss_weight = r_geom[0].GetValue(VOLUME);
+    const double gauss_weight = r_geom[0].GetValue(INTEGRATION_WEIGHT);
 
     CalculateKinematicVariables(this_kinematic_variables, rProcessInfo);
     this->CalculateConstitutiveVariables(this_constitutive_variables, this_kinematic_variables, cl_values, ConstitutiveLaw::StressMeasure_PK2);
@@ -473,18 +473,17 @@ void TotalLagrangianMixedStrainParticle<TKernelType, TDim>::CalculateLinearMomen
 )
 {
     KRATOS_TRY
-
-    const SizeType number_of_neigh = this->GetValue(NEIGHBOURS).size();
+    
+    const auto& r_neighbours = this->GetValue(NEIGHBOURS);
+    const int self_index = this->GetNeighbourPosition(r_neighbours);
     
     // Only external forces contributions are taken into account at the moment 
     VectorType body_force(TDim); 
     SPHElementUtilities::GetLocalBodyForces(*this, body_force, Step);
 
-    for (IndexType i = 0; i < number_of_neigh; ++i){
-        const SizeType index = i * TDim;
-        for (IndexType d = 0; d < TDim; ++d)
-            rRHSv[index + d] += weight * rThisKinematicVariables.W[i] * body_force[d];
-    }
+    const SizeType index = self_index * TDim;
+    for (IndexType d = 0; d < TDim; ++d)
+        rRHSv[index + d] += weight * body_force[d];
 
     // Adding stress contribution to the residual vector
     noalias(rRHSv) -= weight * prod(trans(rThisKinematicVariables.B), rStressVector);
@@ -501,13 +500,13 @@ void TotalLagrangianMixedStrainParticle<TKernelType, TDim>::CalculateGeometrical
 {
     KRATOS_TRY
     const auto& r_neighbours = this->GetValue(NEIGHBOURS);
-    const SizeType number_of_neigh = r_neighbours.size();
+    const int self_index = this->GetNeighbourPosition(r_neighbours);
 
     const MatrixType E = IdentityMatrix(TDim);
     VectorType e(TDim), temp_vec(TDim * TDim);
     MatrixType temp(TDim, TDim);
 
-    for (IndexType i = 0; i < number_of_neigh; ++i){
+    for (IndexType i = 0; i < r_neighbours.size(); ++i){
         for (IndexType d = 0; d < TDim; ++d){
             
             e = column(E, d); 
@@ -515,15 +514,12 @@ void TotalLagrangianMixedStrainParticle<TKernelType, TDim>::CalculateGeometrical
             temp_vec = SPHElementUtilities::NonSymmetricTensorToVector<TDim>(temp);
             
             const SizeType col_index = i * TDim + d;
-            
-            for (IndexType ii = 0; ii < number_of_neigh; ++ii){
+            const SizeType row_start = TDim * TDim * self_index;
                 
-                const SizeType row_start = TDim * TDim * ii;
-                
-                for (IndexType k = 0; k < TDim * TDim; ++k){
-                    rK21(row_start + k, col_index) += weight * rThisKinematicVariables.W[ii] * temp_vec[k];
-                }
+            for (IndexType k = 0; k < TDim * TDim; ++k){
+                rK21(row_start + k, col_index) += weight * temp_vec[k];
             }
+            
         }
     }
 
@@ -541,12 +537,12 @@ void TotalLagrangianMixedStrainParticle<TKernelType, TDim>::CalculateGeometrical
     KRATOS_TRY
 
     const auto& r_neighbours = this->GetValue(NEIGHBOURS);
-    const SizeType number_of_neigh = r_neighbours.size();
+    const int self_index = this->GetNeighbourPosition(r_neighbours);
 
     VectorType temp_residual(TDim * TDim), vel_aux(TDim);
     MatrixType temp = ZeroMatrix(TDim, TDim); 
 
-    for (IndexType i = 0; i < number_of_neigh; ++i){
+    for (IndexType i = 0; i < r_neighbours.size(); ++i){
         
         const array_1d<double, 3>& velocity = r_neighbours[i]->GetGeometry()[0].FastGetSolutionStepValue(VELOCITY, Step);
         for (IndexType d = 0; d < TDim; ++d) vel_aux[d] = velocity[d];
@@ -556,9 +552,7 @@ void TotalLagrangianMixedStrainParticle<TKernelType, TDim>::CalculateGeometrical
 
     temp_residual = SPHElementUtilities::NonSymmetricTensorToVector<TDim>(temp);
 
-    for (IndexType i = 0; i < number_of_neigh; ++i){
-        noalias(project(rRHSF, range(TDim * TDim * i, TDim * TDim * (i + 1)))) += temp_residual * rThisKinematicVariables.W[i];
-    }
+    noalias(project(rRHSF, range(TDim * TDim * self_index, TDim * TDim * (self_index + 1)))) += temp_residual;
 
     rRHSF *= weight;
 
@@ -644,10 +638,10 @@ void TotalLagrangianMixedStrainParticle<TKernelType, TDim>::CalculateMassMatrix(
     if constexpr (TDim == 2) thickness = r_prop.Has(THICKNESS) ? r_prop[THICKNESS] : 1.0;
 
     const auto& GPcoords = r_geom[0].GetInitialPosition();
-    const double gauss_weight = r_geom[0].GetValue(VOLUME);
+    const double gauss_weight = r_geom[0].GetValue(INTEGRATION_WEIGHT);
 
     double factor = density * thickness * gauss_weight;
-    bool compute_lumped_mass_matrix = SPHElementUtilities::ComputeLumpedMassMatrix(r_prop, rProcessInfo);
+    const bool compute_lumped_mass_matrix = SPHElementUtilities::ComputeLumpedMassMatrix(r_prop, rProcessInfo);
 
     if (compute_lumped_mass_matrix){
         int this_id = this->Id();
@@ -723,7 +717,7 @@ void TotalLagrangianMixedStrainParticle<TKernelType, TDim>::CalculateAndAddUpwin
 
         const auto& r_neighbour_initial_position = r_neighbours[i]->GetGeometry()[0].GetInitialPosition();
         for (IndexType d = 0; d < TDim; ++d)
-            X_AB_target[d] = - r_initial_position[d] + r_neighbour_initial_position[d];
+            X_AB_target[d] = r_initial_position[d] - r_neighbour_initial_position[d];
 
         SPHElementUtilities::ComputeVelocityJump(velocity_jump, *this, *r_neighbours[i], X_AB_target, Step);
         
@@ -797,7 +791,7 @@ void TotalLagrangianMixedStrainParticle<TKernelType, TDim>::CalculateAndAddUpwin
                     deformation_gradient_index = indices[row][col];
                 }
                 // Compute the contribution of the reconstructed velocity. The vector \dot{F} X_AB is directly considered.
-                const VectorType reconstructed_velocity_contribution = 0.5 * deformation_rate_derivative_factor * initial_distance[col] * column(stabilization_matrix, row);
+                const VectorType reconstructed_velocity_contribution = - 0.5 * deformation_rate_derivative_factor * initial_distance[col] * column(stabilization_matrix, row);
                 const SizeType neighbour_column = TDim * TDim * i + deformation_gradient_index;
                 const SizeType self_column = TDim * TDim * self_index + deformation_gradient_index;
                 
@@ -851,18 +845,20 @@ void TotalLagrangianMixedStrainParticle<TKernelType, TDim>::CalculatePairUpwindS
     ComputeKernelCorrectionUtilities::ApplyKernelGradientCorrection(*this, kernel_b_at_a, dkernel_b_at_a);
     ComputeKernelCorrectionUtilities::ApplyKernelGradientCorrectionInverted(rNeighbour, kernel_a_at_b, dkernel_a_at_b);
 
-    const VectorType skew_kernel_gradient = 0.5 * (dkernel_b_at_a - dkernel_a_at_b);
+    const double weight_b_at_a = r_geom[0].GetValue(INTEGRATION_WEIGHT) * r_geom_neigh[0].GetValue(VOLUME);
+    const double weight_a_at_b = r_geom_neigh[0].GetValue(INTEGRATION_WEIGHT) * r_geom[0].GetValue(VOLUME);
+
+    const VectorType skew_kernel_gradient = 0.5 * (weight_b_at_a * dkernel_b_at_a - weight_a_at_b * dkernel_a_at_b);
 
     double pressure_wave_speed, shear_wave_speed;
     SPHElementUtilities::ComputeWaveSpeed(pressure_wave_speed, shear_wave_speed, r_props);
 
     const double density = r_props[DENSITY];
-    const double volume_product = r_geom[0].GetValue(VOLUME) * r_geom_neigh[0].GetValue(VOLUME);
     const double coeff = rProcessInfo.GetValue(DISSIPATION_COEFFICIENT);
 
     normal = current_distance / norm_dist;
 
-    double factor = coeff * volume_product * density * norm_2(skew_kernel_gradient);
+    double factor = coeff * density * norm_2(skew_kernel_gradient);
     rStabilizationMatrix = factor * (pressure_wave_speed * outer_prod(normal, normal) + shear_wave_speed * (IdentityMatrix(TDim) - outer_prod(normal, normal)));
 
 }
@@ -911,7 +907,7 @@ void TotalLagrangianMixedStrainParticle<TKernelType, TDim>::CalculateKernelsAndK
         const auto& JPcoords = r_neighbours[i]->GetGeometry()[0].GetInitialPosition();
         const auto& JP_current_position = r_neighbours[i]->GetGeometry()[0].Coordinates();
         
-        const double weight = r_neighbours[i]->GetGeometry()[0].GetValue(VOLUME);
+        const double volume = r_neighbours[i]->GetGeometry()[0].GetValue(VOLUME);
 
         for (IndexType d = 0; d < TDim; d++) 
             X_AB_target[d] = IPcoords[d] - JPcoords[d];
@@ -921,10 +917,15 @@ void TotalLagrangianMixedStrainParticle<TKernelType, TDim>::CalculateKernelsAndK
         ComputeKernelCorrectionUtilities::ApplyKernelGradientCorrection(*this, kernel, dkernel);
             
         for (IndexType d = 0; d < TDim; d++) 
-            rDW_DX(i, d) = weight * dkernel[d];
+            rDW_DX(i, d) = volume * dkernel[d];
 
-        rW[i] = weight * kernel;
+        //rW[i] = weight * kernel; if we approximate the virtual conjugate test function using kernel approximation. 
     }
+
+    const int self_index = this->GetNeighbourPosition(r_neighbours);
+    rW[self_index] = 1.0; // The test function is approximated using the nodal value (Dirac delta function) of the kernel function. 
+    // This version is the only one implemented, this specificatin helps to remeber that also the other way could be possible. 
+
 }
 
 template<class TKernelType, std::size_t TDim>

@@ -306,7 +306,7 @@ void SmallDisplacementParticle<TKernelType, TDim>::CalculateAll(
     }
     cl_values.SetStrainVector(this_constitutive_variables.StrainVector);
 
-    double gauss_weight = r_geom[0].GetValue(VOLUME);
+    double gauss_weight = r_geom[0].GetValue(INTEGRATION_WEIGHT);
     SPHElementUtilities::GetLocalBodyForces(*this, body_force);
 
     CalculateKinematicVariables(this_kinematic_variables, rProcessInfo);
@@ -345,7 +345,7 @@ void SmallDisplacementParticle<TKernelType, TDim>::CalculateKinematicVariables(K
 
     for (IndexType i = 0; i < r_neighbours.size(); ++i){
         const auto& JPcoords = r_neighbours[i]->GetGeometry()[0].GetInitialPosition();
-        const double weight = r_neighbours[i]->GetGeometry()[0].GetValue(VOLUME);
+        const double volume = r_neighbours[i]->GetGeometry()[0].GetValue(VOLUME);
 
         for (IndexType d = 0; d < TDim; d++) X_AB_target[d] = IPcoords[d] - JPcoords[d];
 
@@ -353,11 +353,14 @@ void SmallDisplacementParticle<TKernelType, TDim>::CalculateKinematicVariables(K
         TKernelType::ComputeKernelGradientValue(dkernel, h, X_AB_target);
         ComputeKernelCorrectionUtilities::ApplyKernelGradientCorrection(*this, kernel, dkernel);
 
-        rW[i] = weight * kernel;
+        //rW[i] = weight * kernel;
         for (IndexType d = 0; d < TDim; d++){ 
-            rDW_DX(i, d) = weight * dkernel[d];
+            rDW_DX(i, d) = volume * dkernel[d];
         }
     }
+
+    const int self_index = GetNeighbourPosition(r_neighbours);
+    rW[self_index] = 1.0; 
 
     if constexpr (TDim == 2){
         SPHElementUtilities::Calculate2DB(rThisKinematicVariables.B, IdentityMatrix(TDim), rThisKinematicVariables.DW_DX, number_of_neigh);
@@ -464,7 +467,7 @@ void SmallDisplacementParticle<TKernelType, TDim>::CalculateMassMatrix(MatrixTyp
         thickness = r_prop.Has(THICKNESS) ? r_prop[THICKNESS] : 1.0;
     }
     const auto& GPcoords = r_geom[0].GetInitialPosition();
-    const double gauss_weight = r_geom[0].GetValue(VOLUME);
+    const double gauss_weight = r_geom[0].GetValue(INTEGRATION_WEIGHT);
 
     double factor = gauss_weight * density * thickness;
     bool compute_lumped_mass_matrix = SPHElementUtilities::ComputeLumpedMassMatrix(r_prop, rProcessInfo);
@@ -548,9 +551,9 @@ void SmallDisplacementParticle<TKernelType, TDim>::CalculateOnIntegrationPoints(
             ++index;
         }
     } else if (mThisConstitutiveLaw->Has(rVariable)){
-        GetValueOnConstituitiveLaw(rVariable, rOutput);
+        GetValueOnConstitutiveLaw(rVariable, rOutput);
     } else {
-        CalculateOnIntegrationPoints(rVariable, rOutput, rProcessInfo);
+        CalculateOnConstitutiveLaw(rVariable, rOutput, rProcessInfo);
     }
 }
 
@@ -582,9 +585,6 @@ void SmallDisplacementParticle<TKernelType, TDim>::CalculateOnIntegrationPoints(
             TKernelType::ComputeKernelValue(kernel, h, X_AB_target);
             rOutput[i] = kernel;
         }
-
-    } else if (mThisConstitutiveLaw->Has(rVariable)){
-        GetValueOnConstituitiveLaw(rVariable, rOutput);
     } else if (rVariable == STRAIN_ENERGY){
         const SizeType strain_size = mThisConstitutiveLaw->GetStrainSize();
         KinematicVariables this_kinematic_variables(strain_size, dimension, number_of_neigh);
@@ -618,8 +618,10 @@ void SmallDisplacementParticle<TKernelType, TDim>::CalculateOnIntegrationPoints(
         double StrainEnergy = 0.0;
         mThisConstitutiveLaw->CalculateValue(cl_values, STRAIN_ENERGY, StrainEnergy);
         rOutput[0] = StrainEnergy;
+    } else if (mThisConstitutiveLaw->Has(rVariable)){
+        GetValueOnConstitutiveLaw(rVariable, rOutput);
     } else {
-        CalculateOnIntegrationPoints(rVariable, rOutput, rProcessInfo);
+        CalculateOnConstitutiveLaw(rVariable, rOutput, rProcessInfo);
     }
 }
 
