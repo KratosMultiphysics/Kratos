@@ -17,6 +17,7 @@
 #include "tests/cpp_tests/geo_mechanics_fast_suite_without_kernel.h"
 #include "tests/cpp_tests/test_utilities.h"
 
+#include <numbers>
 #include <vector>
 
 namespace Kratos::Testing
@@ -70,6 +71,32 @@ TEST_F(KratosGeoMechanicsFastSuiteWithoutKernel, PQTheta_RaisesAnErrorWhenAttemp
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         Geo::PQTheta{too_long},
         "Cannot construct a PQTheta instance: expected 3 values, but got 4 value(s)");
+}
+
+TEST_F(KratosGeoMechanicsFastSuiteWithoutKernel, PQTheta_RaisesAnErrorWhenAttemptingToConstructFromInappropriateValues)
+{
+    // Arrange
+    const auto nan_value     = UblasUtilities::CreateVector({NAN, 2.0, 0.3});
+    const auto pos_inf_value = UblasUtilities::CreateVector({INFINITY, 2.0, 0.3});
+    const auto neg_inf_value = UblasUtilities::CreateVector({-INFINITY, 2.0, 0.3});
+    const auto out_of_pos_range_theta =
+        UblasUtilities::CreateVector({-2.0, 3.0, (1.0 + 1.0e-10) * std::numbers::pi / 6.0});
+    const auto out_of_neg_range_theta =
+        UblasUtilities::CreateVector({-2.0, 3.0, -(1.0 + 1.0e-10) * std::numbers::pi / 6.0});
+
+    // Act & Assert
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{nan_value},
+                                      "Invalid PQTheta: at least one value is non-finite: nan");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{pos_inf_value},
+                                      "Invalid PQTheta: at least one value is non-finite: inf");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{neg_inf_value},
+                                      "Invalid PQTheta: at least one value is non-finite: -inf");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        Geo::PQTheta{out_of_pos_range_theta},
+        "Invalid PQTheta: Theta = 0.523599 is out of the range [-pi/6, pi/6].");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        Geo::PQTheta{out_of_neg_range_theta},
+        "Invalid PQTheta: Theta = -0.523599 is out of the range [-pi/6, pi/6].");
 }
 
 TEST_F(KratosGeoMechanicsFastSuiteWithoutKernel, PQTheta_RaisesAnErrorWhenAttemptingToConstructFromAVectorWithWrongValues)
