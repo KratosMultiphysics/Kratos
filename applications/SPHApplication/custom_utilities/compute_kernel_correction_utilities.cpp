@@ -23,9 +23,9 @@ void ComputeKernelCorrectionUtilities::ComputeWeightedSums(ModelPart& rThisModel
         IP->CalculateOnIntegrationPoints(SPH_KERNEL_GRADIENT, dkernel, rThisModelPart.GetProcessInfo());
 
         for (IndexType index = 0; index < r_neighbours.size(); index++ ){
-            
-            const auto& JP = r_neighbours[index];
-            const double volume = JP->GetGeometry()[0].GetValue(VOLUME);
+
+            const auto& r_geom_neigh = r_neighbours[index]->GetGeometry();
+            const double volume = r_geom_neigh[0].GetValue(VOLUME);
             
             vw_kernel_aux += volume * kernel[index];
             noalias(vw_dkernel_aux) += volume * dkernel[index];
@@ -141,17 +141,17 @@ bool ComputeKernelCorrectionUtilities::VerifyKernelCorrection(ModelPart& rThisMo
 
         for (IndexType index = 0; index < r_neighbours.size(); index++){
             
-            auto& JP = r_neighbours[index];
+            auto& r_geom_neigh = r_neighbours[index]->GetGeometry();
 
             Vector X_AB_target(domain_size);
-            const auto& JPcoords = JP->GetGeometry()[0].Coordinates();
+            const auto& JPcoords = r_geom_neigh[0].Coordinates();
             for (IndexType d = 0; d < domain_size; d++){
                 X_AB_target[d] = IPcoords[d] - JPcoords[d];
             }
 
             ApplyKernelGradientCorrection(IP, kernel[index], dkernel[index]);
 
-            const double volume = JP->GetGeometry()[0].GetValue(VOLUME);
+            const double volume = r_geom_neigh[0].GetValue(VOLUME);
 
             control1 += volume * kernel[index];
             noalias(control2) += volume * dkernel[index];
