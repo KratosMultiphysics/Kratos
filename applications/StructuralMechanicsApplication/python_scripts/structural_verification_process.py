@@ -29,11 +29,16 @@ class StructuralVerificationProcess(KratosMultiphysics.Process):
             self.evaluations.append((component, methods))
 
     def ExecuteFinalizeSolutionStep(self):
+        #LinearLoadCombinationStage: This function is called after each combination (can be used to collect data over loadcases)
         self.results = {}
         for component, methods in self.evaluations:
             component.PrepareAnalysis()
             for method in methods:
                 self.results[(component.name, method.name)] = method.Evaluate(component)
+
+    def ExecuteFinalize(self):
+        #LinearLoadCombinationStage: This function is called after all combinations in that stage have been processed
+        pass
 
     def GetReserveFactors(self) -> dict[str, float]:
         """Fixed keys '<component>.<method>'; inf if not applicable, never NaN."""
