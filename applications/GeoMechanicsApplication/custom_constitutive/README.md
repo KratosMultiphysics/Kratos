@@ -637,6 +637,7 @@ In exponential hardening, the material properties of the Coulomb yield surface f
 
 where $\phi_{\mathrm{res}}$, $c_{\mathrm{res}}$, and $\psi_{\mathrm{res}}$ are the residual values and are user-defined parameters. The variables $a_{\phi}$, $a_c$, and $a_{\psi}$ are shape factors that control the rate of hardening and are also user-defined.
 Note that $\phi_{\mathrm{res}}$ and $\psi_{\mathrm{res}}$ should be given in $^\circ$ like $\phi$ and $\psi$. Internally, they are converted to radians. $c_{res}$ should be given in the same units as $c$. The shape factors $a_{\phi}$, $a_c$, and $a_{\psi}$ are dimensionless.
+The coefficient vectors are: GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS = [$\phi_{\mathrm{res}}$, $a_{\phi}$], GEO_COHESION_FUNCTION_COEFFICIENTS = [$c_{\mathrm{res}}$, $a_c$], and GEO_DILATANCY_ANGLE_FUNCTION_COEFFICIENTS = [$\psi_{\mathrm{res}}$, $a_{\psi}$].
 
 #### Iterative process
 
