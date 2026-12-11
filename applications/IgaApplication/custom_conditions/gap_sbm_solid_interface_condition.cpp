@@ -89,6 +89,8 @@ void GapSbmSolidInterfaceCondition::InitializeMemberVariables(
     mNitschePenalty = GetProperties().Has(NITSCHE_STABILIZATION_FACTOR) ? GetProperties()[NITSCHE_STABILIZATION_FACTOR] : 1.0;
     if (penalty == -1.0 || penalty == -2.0) {
         mPenalty = penalty == -2.0 ? 10.0 * GetProperties()[YOUNG_MODULUS] : 0.0;
+        
+        mPenalty = mBasisFunctionsOrder * mBasisFunctionsOrder * mPenalty / h;
         mNitschePenalty = -1.0;
     } 
     else 
