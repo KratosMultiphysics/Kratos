@@ -773,7 +773,7 @@ std::vector<Vector> UPwInterfaceElement::CalculateProjectedGravity() const
         const auto& r_shape_function_values = shape_function_values_at_integration_points[i];
         const auto  body_acceleration =
             std::inner_product(r_shape_function_values.begin(), r_shape_function_values.end(),
-                               mid_volume_accelerations.begin(), CreateFilled<array_1d<double, 3>>(0.0));
+                               mid_volume_accelerations.begin(), array_1d<double, 3>(ZeroVector(3)));
         const auto global_to_geometry_rotation =
             mfpCalculateRotationMatrix(r_pw_mid_geometry, r_integration_points[i]);
         const auto global_to_material_rotation =
