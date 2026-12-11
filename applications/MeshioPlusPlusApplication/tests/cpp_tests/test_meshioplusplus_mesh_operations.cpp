@@ -2621,7 +2621,7 @@ KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsGetCapabilities, KratosMes
 {
     const Parameters capabilities = MeshioPlusPlusMeshOperations::GetCapabilities();
     for (const std::string key : {"occt", "netgen", "mmg", "mmg_elas", "tetrahedralize_backends",
-                                  "quad_remeshers", "boolean", "cutcells"}) {
+                                  "quad_remeshers", "boolean", "cutcells", "graph_partitioners", "crs"}) {
         KRATOS_EXPECT_TRUE(capabilities.Has(key));
     }
     KRATOS_EXPECT_EQ(capabilities["occt"].GetBool(), meshioplusplus::fit_cad_has_occt());
@@ -3708,6 +3708,54 @@ KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsMeshBoolean, KratosMeshioP
     const Parameters report = MeshioPlusPlusMeshOperations::MeshBoolean(
         r_first, r_second, Parameters(R"({})"), r_destination);
     KRATOS_EXPECT_GT(report["triangles"].GetInt(), 0);
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsPartitionMethods, KratosMeshioPlusPlusFastSuite)
+{
+    const auto available = MeshioPlusPlusMeshOperations::GetCapabilities()["graph_partitioners"].GetStringArray();
+    for (const std::string method : {"sfc", "kahip", "metis", "scotch"}) {
+        // "sfc" is native, so it is always there whatever the list says
+        if (method != "sfc" && std::find(available.begin(), available.end(), method) == available.end()) {
+            continue;
+        }
+        Model model;
+        auto& r_source = model.CreateModelPart("source");
+        PopulateCubeOfTetrahedra(r_source);
+        auto& r_destination = model.CreateModelPart("destination");
+        Parameters settings = OperationSettings("partition", R"({"number_of_parts" : 2})");
+        settings.AddString("partition_method", method);
+        const Parameters report = MeshioPlusPlusMeshOperations::Execute(r_source, settings, r_destination);
+        KRATOS_EXPECT_EQ(report["number_of_pieces"].GetInt(), 2);
+    }
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsConvertCoordinatesCrs, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_source = model.CreateModelPart("source");
+    // One degree of longitude and of latitude, so the check does not depend on the axis order
+    r_source.CreateNewNode(1, 0.0, 0.0, 0.0);
+    r_source.CreateNewNode(2, 1.0, 1.0, 0.0);
+    r_source.CreateNewNode(3, 1.0, 0.0, 0.0);
+    r_source.CreateNewElement("Element2D3N", 1, {1, 2, 3}, r_source.CreateNewProperties(1));
+    auto& r_destination = model.CreateModelPart("destination");
+    const auto settings = OperationSettings("convert_coordinates", R"({"coordinates_system" : "crs",
+        "coordinates_source_crs" : "EPSG:4326", "coordinates_target_crs" : "EPSG:3857"})");
+
+    if (!MeshioPlusPlusMeshOperations::GetCapabilities()["crs"].GetBool()) {
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+            MeshioPlusPlusMeshOperations::Execute(r_source, settings, r_destination), "PROJ");
+        return;
+    }
+    MeshioPlusPlusMeshOperations::Execute(r_source, settings, r_destination);
+    // Web Mercator: one degree at the equator is about 111.3 km
+    KRATOS_EXPECT_NEAR(r_destination.GetNode(2).X(), 111319.49, 1.0);
 }
 
 } // namespace Kratos::Testing
