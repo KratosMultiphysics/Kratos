@@ -24,6 +24,7 @@
 #include "future/containers/define_linear_algebra_serial.h"
 #include "future/python/add_strategies_to_python.h"
 #include "future/solving_strategies/builders/builder.h"
+#include "future/solving_strategies/schemes/bdf_scheme.h"
 #include "future/solving_strategies/schemes/implicit_scheme.h"
 #include "future/solving_strategies/schemes/static_scheme.h"
 #include "future/solving_strategies/strategies/strategy.h"
@@ -60,6 +61,9 @@ void AddStrategiesToPython(py::module& m)
     ;
 
     using BuilderType = Future::Builder<Future::SerialLinearAlgebraTraits>;
+    using VectorType = typename BuilderType::VectorType;
+    using MatrixType = typename BuilderType::MatrixType;
+    using DofsArrayType = typename BuilderType::DofsArrayType;
     py::class_<BuilderType, typename BuilderType::Pointer>(m, "Builder")
         .def(py::init<ModelPart &, Parameters>())
         .def("AllocateLinearSystem", py::overload_cast<ImplicitStrategyDataType&>(&BuilderType::AllocateLinearSystem))
@@ -71,7 +75,8 @@ void AddStrategiesToPython(py::module& m)
         .def("SetUpSparseMatrixGraph", &BuilderType::SetUpSparseMatrixGraph)
         .def("SetUpMasterSlaveConstraintsGraph", &BuilderType::SetUpMasterSlaveConstraintsGraph)
         .def("ApplyLinearSystemConstraints", &BuilderType::ApplyLinearSystemConstraints, py::arg("implicit_strategy_data"), py::arg("right_hand_side_only") = false)
-        .def("CalculateSolutionVector", &BuilderType::CalculateSolutionVector)
+        .def("ApplyConstraintsToSolution", py::overload_cast<const VectorType&, const MatrixType&, const VectorType&, VectorType&>(&BuilderType::ApplyConstraintsToSolution, py::const_))
+        .def("ApplyConstraintsToSolution", py::overload_cast<const DofsArrayType&, const MatrixType&, const VectorType&, VectorType&>(&BuilderType::ApplyConstraintsToSolution, py::const_))
         .def("Clear", &BuilderType::Clear)
         .def("GetModelPart", [&](const BuilderType &rThis) -> const ModelPart& { return rThis.GetModelPart(); }, py::return_value_policy::reference_internal)
         .def("GetEchoLevel", &BuilderType::GetEchoLevel)
@@ -80,8 +85,8 @@ void AddStrategiesToPython(py::module& m)
 
     using BlockBuilderType = Future::BlockBuilder<Future::SerialLinearAlgebraTraits>;
     py::class_<BlockBuilderType, typename BlockBuilderType::Pointer>(m, "BlockBuilder")
-    .def(py::init<ModelPart &, Parameters>())
-    ;
+        .def(py::init<ModelPart &, Parameters>())
+        ;
 
     using EliminationBuilderType = Future::EliminationBuilder<Future::SerialLinearAlgebraTraits>;
     py::class_<EliminationBuilderType, typename EliminationBuilderType::Pointer>(m, "EliminationBuilder")
@@ -120,6 +125,13 @@ void AddStrategiesToPython(py::module& m)
     using StaticSchemeType = Future::StaticScheme<Future::SerialLinearAlgebraTraits>;
     py::class_<StaticSchemeType, typename StaticSchemeType::Pointer, ImplicitSchemeType>(m, "StaticScheme")
         .def(py::init<ModelPart&, Parameters>())
+    ;
+
+    using BDFSchemeType = Future::BDFScheme<Future::SerialLinearAlgebraTraits>;
+    py::class_<BDFSchemeType, typename BDFSchemeType::Pointer, ImplicitSchemeType>(m, "BDFScheme")
+        .def(py::init<ModelPart&, Parameters>())
+        .def("GetOrder", &BDFSchemeType::GetOrder)
+        .def("GetBDFCoefficients", &BDFSchemeType::GetBDFCoefficients)
     ;
 
     py::class_<Strategy, typename Strategy::Pointer>(m, "Strategy")
