@@ -43,9 +43,6 @@ PQTheta::InternalVectorType PQTheta::MakeVector(double P, double Q, double Theta
 
 void PQTheta::CheckValues() const
 {
-    KRATOS_ERROR_IF(mValues[1] < 0.0) << "Invalid PQTheta: Q = " << mValues[1] << " is negative.\n";
-    KRATOS_ERROR_IF(std::abs(mValues[2]) > std::numbers::pi / 6.0)
-        << "Invalid PQTheta: Theta = " << mValues[2] << " is out of the range [-pi/6, pi/6].\n";
     auto first_non_finite =
         std::find_if(mValues.begin(), mValues.end(), [](auto value) { return !std::isfinite(value); });
     KRATOS_ERROR_IF(first_non_finite != mValues.end())
