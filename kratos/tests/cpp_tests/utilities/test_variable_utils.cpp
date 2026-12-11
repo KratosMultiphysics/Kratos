@@ -245,8 +245,8 @@ KRATOS_TEST_CASE_IN_SUITE(VariableUtilsClearHistoricalData, KratosCoreFastSuite)
 
     // Values are properly allocated
     const double tolerance = 1.0e-12;
-    const auto zero_array = ZeroVector(3);
-    const auto zero_matrix = ZeroMatrix(0,0);
+    const Vector zero_array = ZeroVector(3);
+    const Matrix zero_matrix = ZeroMatrix(0,0);
     for (const auto& r_node : r_test_model_part.Nodes()) {
         KRATOS_EXPECT_NEAR(r_node.FastGetSolutionStepValue(PRESSURE), 0.0, tolerance);
         KRATOS_EXPECT_NEAR(r_node.FastGetSolutionStepValue(TEMPERATURE), 0.0, tolerance);
