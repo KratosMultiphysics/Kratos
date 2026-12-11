@@ -31,7 +31,7 @@ public:
     using InternalVectorType                  = BoundedVector<double, msVectorSize>;
 
     PQTheta() = default;
-    PQTheta(double P, double Q, double Theta); // Pressure, deviatoric stress, Lode angle in radians
+    PQTheta(double P, double Q, double Theta); // Pressure, equivalent deviatoric stress, Lode angle in radians
 
     explicit PQTheta(const InternalVectorType& rValues);
 
