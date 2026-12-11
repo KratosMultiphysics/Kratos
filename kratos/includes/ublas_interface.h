@@ -20,7 +20,14 @@
 #include <boost/numeric/ublas/matrix.hpp>
 #include <boost/numeric/ublas/vector.hpp>
 #include <boost/numeric/ublas/vector_proxy.hpp>
+#ifdef _MSC_VER
+// Boost uBLAS restores this macro to an undefined backup token on MSVC.
+#pragma push_macro("_ITERATOR_DEBUG_LEVEL")
+#endif
 #include <boost/numeric/ublas/vector_sparse.hpp>
+#ifdef _MSC_VER
+#pragma pop_macro("_ITERATOR_DEBUG_LEVEL")
+#endif
 #include <boost/numeric/ublas/vector_expression.hpp>
 #include <boost/numeric/ublas/matrix_proxy.hpp>
 #include <boost/numeric/ublas/symmetric.hpp>
