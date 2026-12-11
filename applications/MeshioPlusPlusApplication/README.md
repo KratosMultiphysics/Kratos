@@ -191,6 +191,8 @@ The application includes tests to check the proper functioning of the applicatio
 
     * *`adapt_volume` — native tetrahedral remeshing towards a graded size field (`"adapt_volume_hmin"`/`"hmax"`, or the nodal array `"size_array"`) under a Hausdorff bound; no MMG needed. `octree_mesh` runs it as a post stage with `"octree_mesh_post_adapt"`, and its volume fix (`"octree_mesh_volume_fix"`, on by default) repairs degenerate and inverted tetrahedra. `check_tetrahedra` reports inverted, degenerate and overlapping ones*
 
+    * *`partition` takes `"partition_method"` (`"auto"`, `"sfc"`, `"kahip"`, `"metis"` or `"scotch"`; `GetCapabilities()["graph_partitioners"]` lists the ones the linked meshio++ carries), and `convert_coordinates` with `"coordinates_system" : "crs"` reprojects the nodes between `"coordinates_source_crs"` and `"coordinates_target_crs"` (EPSG codes or WKT2; needs meshio++ built with PROJ)*
+
     * *`remesh_quads` — quad remeshing of a surface by an installed QuadriFlow or Instant Meshes (`GetCapabilities()["quad_remeshers"]`)*
 
     * *`subdivide_surface` (Loop or Catmull-Clark smooth subdivision), `offset_surface` and `thicken` (a surface moved, or given a thickness, along its normals), `remove_islands` (small connected components), `flip_normals` and `clip` (a triangle surface cut by a plane and capped)*
