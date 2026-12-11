@@ -3,6 +3,36 @@
 
 import math
 
+_TIME_STEP_SUFFIX = "xtime-step"
+
+
+def parse_mass_source_relaxation_time(value):
+    """Validate seconds or a positive multiple of the current time step."""
+    error = "Mass-source relaxation time must be positive finite seconds or a multiple such as 10xtime-step"
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        raise ValueError(error)
+    if isinstance(value, str):
+        value = value.strip()
+    step_based = isinstance(value, str) and value.endswith(_TIME_STEP_SUFFIX)
+    try:
+        amount = float(value.removesuffix(_TIME_STEP_SUFFIX) if step_based else value)
+    except (ValueError, OverflowError) as exc:
+        raise ValueError(error) from exc
+    if not math.isfinite(amount) or amount <= 0.0:
+        raise ValueError(error)
+    if step_based:
+        return repr(amount).removesuffix(".0") + _TIME_STEP_SUFFIX
+    return amount
+
+
+def _correction_timescale(dt, correction_time):
+    timescale = dt if correction_time is None else correction_time
+    if isinstance(timescale, str) and timescale.endswith(_TIME_STEP_SUFFIX):
+        timescale = float(timescale.removesuffix(_TIME_STEP_SUFFIX)) * dt
+    if not isinstance(timescale, (int, float)) or not math.isfinite(timescale) or timescale <= 0.0:
+        raise ValueError("Volume feedback correction time must be finite and positive")
+    return timescale
+
 
 def accumulate_source_work(previous, power, dt):
     """Trapezoidal work from accepted discrete source powers."""
@@ -31,9 +61,7 @@ def calculate_feedback(reference, water_area, gap_water, gap_air, dt, tank_area,
     if (not all(math.isfinite(value) for value in values) or dt <= 0.0 or tank_area <= 0.0 or
             min(reference, water_area, gap_water, gap_air) < 0.0):
         raise ValueError("Volume feedback requires finite non-negative areas and positive time step and tank area")
-    timescale = dt if correction_time is None else correction_time
-    if not math.isfinite(timescale) or timescale <= 0.0:
-        raise ValueError("Volume feedback correction time must be finite and positive")
+    timescale = _correction_timescale(dt, correction_time)
     error = water_area - reference
     threshold = 1e-12 * tank_area
     small_gaps = [name for name, gap in (("water", gap_water), ("air", gap_air)) if gap < threshold]
@@ -48,6 +76,7 @@ def calculate_feedback(reference, water_area, gap_water, gap_air, dt, tank_area,
         "mass_source_reference_water_area": reference,
         "mass_source_water_area": water_area,
         "mass_source_water_error": error,
+        "mass_source_correction_time": timescale,
         "mass_source_water_gap_area": gap_water,
         "mass_source_air_gap_area": gap_air,
         "mass_source_water_rate": sources[0],
@@ -59,28 +88,33 @@ def calculate_feedback(reference, water_area, gap_water, gap_air, dt, tank_area,
     }
 
 
-def calculate_one_phase_feedback(reference, water_area, gap_water, dt, *, correction_time=None):
+def calculate_one_phase_feedback(reference, water_area, gap_water, dt, *, correction_time=None,
+                                 distribution="gap_only"):
     """Return the water-gap source for an outward-positive volume error."""
     if (not all(math.isfinite(value) for value in (reference, water_area, gap_water, dt)) or
             dt <= 0.0 or min(reference, water_area, gap_water) < 0.0):
         raise ValueError("One-phase volume feedback requires finite non-negative areas and a positive time step")
-    timescale = dt if correction_time is None else correction_time
-    if not math.isfinite(timescale) or timescale <= 0.0:
-        raise ValueError("Volume feedback correction time must be finite and positive")
+    timescale = _correction_timescale(dt, correction_time)
     error = water_area - reference
-    if gap_water == 0.0:
+    if distribution not in ("gap_only", "full_domain"):
+        raise ValueError("Invalid one-phase mass source distribution")
+    support_area = gap_water if distribution == "gap_only" else water_area
+    if support_area == 0.0:
         if error != 0.0:
             raise ValueError("Cannot apply one-phase volume feedback: water gap area is zero and volume error is nonzero")
         rate = 0.0
     else:
-        rate = -error / (gap_water * timescale)
+        rate = -error / (support_area * timescale)
     return {
         "mass_source_reference_water_area": reference,
         "mass_source_water_area": water_area,
         "mass_source_water_error": error,
+        "mass_source_correction_time": timescale,
         "mass_source_water_gap_area": gap_water,
+        "mass_source_distribution": distribution,
+        "mass_source_support_area": support_area,
         "mass_source_water_rate": rate,
-        "mass_source_water_integral": rate * gap_water,
-        "mass_source_integral": rate * gap_water,
+        "mass_source_water_integral": rate * support_area,
+        "mass_source_integral": rate * support_area,
         "mass_source_pressure_gauge_residual": None,
     }
