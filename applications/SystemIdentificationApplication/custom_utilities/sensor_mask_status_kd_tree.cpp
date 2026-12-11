@@ -47,20 +47,35 @@ void SensorMaskStatusKDTree::RadiusSearch(
     const double Radius,
     std::vector<ResultType> &IndicesDistances) const
 {
+    RadiusSearch(rQueryPoint.data().begin(), Radius, IndicesDistances);
+}
+
+void SensorMaskStatusKDTree::RadiusSearch(
+    const double* pQueryPoint,
+    const double Radius,
+    std::vector<ResultType> &IndicesDistances) const
+{
     KRATOS_TRY
 
     if (mUseKDTree) {
-        mpKDTreeIndex->radiusSearch(rQueryPoint.data().begin(), Radius, IndicesDistances, nanoflann::SearchParameters());
+        mpKDTreeIndex->radiusSearch(pQueryPoint, Radius, IndicesDistances, nanoflann::SearchParameters(0.0f, false));
     } else {
         // do the radius search manually.
         const Matrix& r_sensor_mask_status = mpSensorMaskStatus->GetMaskStatuses();
+        const IndexType number_of_elements = r_sensor_mask_status.size1();
+        const IndexType number_of_sensors = r_sensor_mask_status.size2();
+        const double* p_data = r_sensor_mask_status.data().begin();
 
         IndicesDistances.clear();
-        IndicesDistances.reserve(r_sensor_mask_status.size1());
+        IndicesDistances.reserve(number_of_elements);
 
-        for (unsigned int i_element = 0; i_element < r_sensor_mask_status.size1(); ++i_element) {
-            const Vector& r_element_mask = row(r_sensor_mask_status, i_element);
-            const double l1_distance = norm_1(rQueryPoint - r_element_mask);
+        for (unsigned int i_element = 0; i_element < number_of_elements; ++i_element) {
+            const double* p_row = p_data + i_element * number_of_sensors;
+            double l1_distance = 0.0;
+            #pragma omp simd reduction(+:l1_distance)
+            for (IndexType s = 0; s < number_of_sensors; ++s) {
+                l1_distance += std::abs(pQueryPoint[s] - p_row[s]);
+            }
             if (l1_distance <= Radius) {
                 IndicesDistances.emplace_back(i_element, l1_distance);
             }

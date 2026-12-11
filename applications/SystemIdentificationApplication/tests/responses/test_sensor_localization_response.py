@@ -285,6 +285,64 @@ class TestSensorLocalizationResponse(UnitTest.TestCase):
             node.SetValue(KratosSI.SENSOR_STATUS, node.GetValue(KratosSI.SENSOR_STATUS) - delta)
             self.assertAlmostEqual(fd_sensitivity, analytical_gradient.data[i], 5)
 
+    def test_BinaryAndNonBinaryConsistencyAndFD(self):
+        # Binary masks with duplicate rows: compare KD-tree vs brute-force and FD gradients.
+        for i, node in enumerate(self.sensor_model_part.Nodes):
+            node.SetValue(KratosSI.SENSOR_STATUS, 0.2 + 0.2 * i)
+        self.sensor_mask_status.Update()
+        self.sensor_mask_status_kd_tree.Update()
+
+        utils_kd = KratosSI.Responses.SensorLocalizationResponseUtils(self.sensor_mask_status_kd_tree, 5.0, 1e-3)
+        kd_tree_brute = KratosSI.SensorMaskStatusKDTree(self.sensor_mask_status, 100, 0, False)
+        kd_tree_brute.Update()
+        utils_brute = KratosSI.Responses.SensorLocalizationResponseUtils(kd_tree_brute, 5.0, 1e-3)
+
+        for dissim in [0.5, 100.0]:
+            v_kd = utils_kd.CalculateValue(dissim)
+            v_br = utils_brute.CalculateValue(dissim)
+            self.assertAlmostEqual(v_kd, v_br, 10)
+            g_kd = utils_kd.CalculateGradient(dissim).data
+            g_br = utils_brute.CalculateGradient(dissim).data
+            self.assertTrue(np.allclose(g_kd, g_br, atol=1e-10))
+
+        # Non-binary continuous masks: verify general path with both KD-tree and brute-force vs FD.
+        cont_masks = []
+        for idx, vals in enumerate([
+            [0.0, 0.3, 0.0, 0.3, 1.0, 0.0],
+            [0.7, 0.2, 0.0, 0.7, 0.0, 1.0],
+            [0.0, 0.0, 0.5, 0.9, 0.0, 0.0],
+            [0.1, 0.4, 1.0, 0.1, 0.8, 1.0],
+        ]):
+            ta = Kratos.TensorAdaptors.VariableTensorAdaptor(self.domain_model_part.Elements, Kratos.PRESSURE)
+            ta.data[:] = np.array(vals, dtype=np.float64)
+            cont_masks.append(ta)
+
+        cont_status = KratosSI.SensorMaskStatus(self.sensor_model_part, cont_masks, 0)
+        cont_kd = KratosSI.SensorMaskStatusKDTree(cont_status, 100, 0, True)
+        cont_br = KratosSI.SensorMaskStatusKDTree(cont_status, 100, 0, False)
+        cont_status.Update()
+        cont_kd.Update()
+        cont_br.Update()
+
+        u_cont_kd = KratosSI.Responses.SensorLocalizationResponseUtils(cont_kd, 5.0, 1e-3)
+        u_cont_br = KratosSI.Responses.SensorLocalizationResponseUtils(cont_br, 5.0, 1e-3)
+        val_kd = u_cont_kd.CalculateValue(2.0)
+        val_br = u_cont_br.CalculateValue(2.0)
+        self.assertAlmostEqual(val_kd, val_br, 10)
+        grad_kd = u_cont_kd.CalculateGradient(2.0).data.copy()
+        grad_br = u_cont_br.CalculateGradient(2.0).data.copy()
+        self.assertTrue(np.allclose(grad_kd, grad_br, atol=1e-10))
+
+        delta = 1e-7
+        for i, node in enumerate(self.sensor_model_part.Nodes):
+            orig = node.GetValue(KratosSI.SENSOR_STATUS)
+            node.SetValue(KratosSI.SENSOR_STATUS, orig + delta)
+            cont_status.Update()
+            cont_kd.Update()
+            fd = (u_cont_kd.CalculateValue(2.0) - val_kd) / delta
+            node.SetValue(KratosSI.SENSOR_STATUS, orig)
+            self.assertAlmostEqual(fd, grad_kd[i], 5)
+
     def __UpdateStatusDependents(self) -> None:
         for mask_status_controller in GetMaskStatusControllers(self.sensor_group_data, "mask_exp"):
             mask_status_controller.Update()

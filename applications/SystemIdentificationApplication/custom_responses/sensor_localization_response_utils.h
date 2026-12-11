@@ -14,6 +14,7 @@
 // System includes
 
 // External includes
+#include <Eigen/Dense>
 
 // Project includes
 #include "includes/define.h"
@@ -70,6 +71,28 @@ private:
     std::vector<double> mClusterSizeRatios;
 
     TensorAdaptor<double>::Pointer mpSensitivities;
+
+    bool mIsBinaryMask = false;
+
+    std::vector<IndexType> mUniqueIndices;
+
+    std::vector<IndexType> mElementToUniqueIndex;
+
+    std::vector<double> mUniqueDomainSizeRatio;
+
+    Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> mUniqueMasksEigen;
+
+    Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> mWorkMatrix;
+
+    Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> mWorkSensMatrix;
+
+    ///@}
+    ///@name Private operations
+    ///@{
+
+    double CalculateValueBinary(const double AllowedDissimilarity, const double SearchRadius);
+
+    double CalculateValueGeneral(const double AllowedDissimilarity, const double SearchRadius);
 
     ///@}
 };

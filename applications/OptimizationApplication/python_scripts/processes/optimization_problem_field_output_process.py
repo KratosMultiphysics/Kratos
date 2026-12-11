@@ -65,7 +65,8 @@ class OptimizationProblemFieldOutputProcess(Kratos.OutputProcess):
         for component_name in self.list_of_component_names:
             list_of_components.append(GetComponentHavingDataByFullName(component_name, self.optimization_problem))
 
-        list_of_control_names: 'list[str]' = ComponentDataView("algorithm", self.optimization_problem).GetUnBufferedData().GetValue("controls").split(",")
+        if ComponentDataView("algorithm", self.optimization_problem).GetUnBufferedData().HasValue("controls"):
+            list_of_control_names: 'list[str]' = ComponentDataView("algorithm", self.optimization_problem).GetUnBufferedData().GetValue("controls").split(",")
 
         global_values_map = self.optimization_problem.GetProblemDataContainer().GetMap()
         for global_k, global_v in global_values_map.items():
