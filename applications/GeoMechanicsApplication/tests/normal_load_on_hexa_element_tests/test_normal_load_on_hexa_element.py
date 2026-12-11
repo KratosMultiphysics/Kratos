@@ -11,7 +11,7 @@ class KratosGeoMechanicsNormalLoadHexaTests(KratosUnittest.TestCase):
     """
 
     def test_hexa_8n_normal_load(self):
-        test_name = 'hexa_8n_normal_load'
+        test_name = os.path.join('normal_load_on_hexa_element_tests', 'hexa_8n_normal_load')
         file_path = test_helper.get_file_path(test_name)
         test_helper.run_kratos(file_path)
 

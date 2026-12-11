@@ -25,7 +25,9 @@ class KratosGeoMechanicsResetPositionsOnNonConvergence(KratosUnittest.TestCase):
     def setUp(self):
         super().setUp()
 
-        self.test_root = test_helper.get_file_path("reset_positions_on_non_convergence")
+        self.test_root = test_helper.get_file_path(
+            os.path.join("reset_positions_on_non_convergence_tests", "reset_positions_on_non_convergence")
+        )
         self.test_path = os.path.join(self.test_root, self.get_test_dir_name())
 
         shutil.rmtree(self.test_path, ignore_errors=True)

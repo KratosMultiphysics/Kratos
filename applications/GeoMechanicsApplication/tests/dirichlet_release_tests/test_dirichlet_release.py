@@ -21,7 +21,7 @@ class KratosGeoMechanicsDirichletReleaseTests(KratosUnittest.TestCase):
         stage 1) compress with 0.1 [m]
         stage 2) release the prescribed displacement, meaning the stress should be 0
         """
-        test_name = "dirichlet_release"
+        test_name = os.path.join("dirichlet_release_tests", "dirichlet_release")
         project_path = test_helper.get_file_path(test_name)
         n_stages = 2
         run_multiple_stages.run_stages(project_path, n_stages)

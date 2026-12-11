@@ -72,10 +72,13 @@ class TestElementaryGroundWaterFlow(KratosUnittest.TestCase):
 
     def test_hydrostatic_conditions(self):
         """ Hydrostatic conditions test """
-        test_name = 'test_elementary_groundwater_flow/benchmark_1_hydrostatic.gid'
+        test_name = os.path.join(
+            "elementary_groundwater_flow_tests",
+            "test_elementary_groundwater_flow",
+            "benchmark_1_hydrostatic.gid",
+        )
         self.latex_writer.filename = \
-            test_helper.get_file_path(
-                "test_elementary_groundwater_flow/benchmark_1_hydrostatic.gid/benchmark_1_hydrostatic.tex")
+            test_helper.get_file_path(os.path.join(test_name, "benchmark_1_hydrostatic.tex"))
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
         simulation = test_helper.run_kratos(file_path)
         p3 = {"value_name": "water pressure at n3 [kPa]", "test_result": -20000,
@@ -97,10 +100,13 @@ class TestElementaryGroundWaterFlow(KratosUnittest.TestCase):
 
     def test_saturated_flow_pressure_bound(self):
         """ Fully saturated soil with pressure boundary """
-        test_name = 'test_elementary_groundwater_flow/benchmark_1_saturated_flow_pressure_bound.gid'
+        test_name = os.path.join(
+            "elementary_groundwater_flow_tests",
+            "test_elementary_groundwater_flow",
+            "benchmark_1_saturated_flow_pressure_bound.gid",
+        )
         self.latex_writer.filename = \
-            test_helper.get_file_path("test_elementary_groundwater_flow/benchmark_1_saturated_flow_pressure_bound.gid/"
-                                      "benchmark_1_saturated_flow_pressure_bound.tex")
+            test_helper.get_file_path(os.path.join(test_name, "benchmark_1_saturated_flow_pressure_bound.tex"))
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
         simulation = test_helper.run_kratos(file_path)
         flow_rate_1 = test_helper.get_hydraulic_discharge(simulation)[0]
@@ -144,11 +150,14 @@ class TestElementaryGroundWaterFlow(KratosUnittest.TestCase):
 
     def test_saturated_flow_head_bound(self):
         """ Fully saturated soil with head boundary """
-        test_name = 'test_elementary_groundwater_flow/benchmark_3_saturated_flow_head_bound.gid'
+        test_name = os.path.join(
+            "elementary_groundwater_flow_tests",
+            "test_elementary_groundwater_flow",
+            "benchmark_3_saturated_flow_head_bound.gid",
+        )
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
         self.latex_writer.filename = \
-            test_helper.get_file_path("test_elementary_groundwater_flow/benchmark_3_saturated_flow_head_bound.gid/"
-                                      "benchmark_3_saturated_flow_head_bound.tex")
+            test_helper.get_file_path(os.path.join(test_name, "benchmark_3_saturated_flow_head_bound.tex"))
         simulation = test_helper.run_kratos(file_path)
         flow_rate_1 = test_helper.get_hydraulic_discharge(simulation)[0]
         flow_rate_2 = test_helper.get_hydraulic_discharge(simulation)[1]
@@ -193,7 +202,11 @@ class TestElementaryGroundWaterFlow(KratosUnittest.TestCase):
 
     def test_saturated_flux_bound(self):
         """ Fully saturated soil with flux boundary """
-        test_name = 'test_elementary_groundwater_flow/benchmark_4_saturated_flux_bound.gid'
+        test_name = os.path.join(
+            "elementary_groundwater_flow_tests",
+            "test_elementary_groundwater_flow",
+            "benchmark_4_saturated_flux_bound.gid",
+        )
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
         simulation = test_helper.run_kratos(file_path)
         flow_rate_1 = test_helper.get_hydraulic_discharge(simulation)[0]
