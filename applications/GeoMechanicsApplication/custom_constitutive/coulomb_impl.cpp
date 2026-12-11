@@ -59,12 +59,9 @@ std::optional<TensionCutoff> CreateOptionalTensionCutOff(const Properties& rMate
     return std::nullopt;
 }
 
-template <typename YieldSurfaceType, typename StressStateType>
-bool IsAdmissibleStressState(const YieldSurfaceType& rYieldSurface, const StressStateType& rTrialStressState)
+bool IsAdmissibleYieldValue(double YieldValue)
 {
-    const auto yield_function_value = rYieldSurface.YieldFunctionValue(rTrialStressState);
-    const auto tolerance            = 1.0e-10 * (1.0 + std::abs(yield_function_value));
-    return yield_function_value < tolerance;
+    return YieldValue < 1.0e-10 * (1.0 + std::abs(YieldValue));
 }
 
 } // namespace
@@ -97,33 +94,74 @@ std::unique_ptr<CoulombImpl> CoulombImpl::Clone() const
     return p_result;
 }
 
+double CoulombImpl::InterfaceShearStrength(double NormalTraction) const
+{
+    return mCoulombYieldSurface.GetCohesion() -
+           NormalTraction * std::tan(mCoulombYieldSurface.GetFrictionAngleInRadians());
+}
+
 bool CoulombImpl::IsAdmissibleStressState(const Geo::SigmaTau& rTrialTraction)
 {
-    return IsAdmissibleStressState<>(rTrialTraction);
+    if (!IsAdmissibleYieldValue(rTrialTraction.Tau() - InterfaceShearStrength(rTrialTraction.Sigma())))
+        return false;
+    if (mTensionCutOff && !IsAdmissibleYieldValue(rTrialTraction.Sigma() - mTensionCutOff->GetTensileStrength()))
+        return false;
+
+    mPlasticityStatus = PlasticityStatus::ELASTIC;
+    return true;
 }
 
-bool CoulombImpl::IsAdmissibleStressState(const Geo::PrincipalStresses& rTrialPrincipalStresses)
+Geo::SigmaTau CoulombImpl::DoReturnMapping(const Geo::SigmaTau& rTrialTraction, const Matrix& rElasticMatrix)
 {
-    return IsAdmissibleStressState<>(rTrialPrincipalStresses);
-}
+    // The interface caller supplies the shear magnitude and restores its sign after the return.
+    const auto trial_normal = rTrialTraction.Sigma();
+    const auto trial_shear  = rTrialTraction.Tau();
+    const auto kappa_start  = mCoulombYieldSurface.GetKappa();
+    auto       result       = rTrialTraction;
+    for (std::size_t i = 0; i < mMaxNumberOfPlasticIterations; ++i) {
+        const auto tan_phi = std::tan(mCoulombYieldSurface.GetFrictionAngleInRadians());
+        const auto tan_psi = std::tan(mCoulombYieldSurface.GetDilatancyAngleInRadians());
+        if (mTensionCutOff) {
+            const auto cutoff = mTensionCutOff->GetTensileStrength();
+            if (trial_normal >= cutoff && trial_shear <= InterfaceShearStrength(cutoff)) {
+                mPlasticityStatus = PlasticityStatus::TENSION_CUT_OFF;
+                return Geo::SigmaTau{cutoff, trial_shear};
+            }
+        }
 
-Geo::SigmaTau CoulombImpl::DoReturnMapping(const Geo::SigmaTau& rTrialTraction,
-                                           const Matrix&        rElasticConstitutiveTensor,
-                                           Geo::PrincipalStresses::AveragingType AveragingType)
-{
-    auto sigma_tau_to_sigma_tau = [](const Geo::SigmaTau& rTraction) { return rTraction; };
-    return DoReturnMapping<>(rTrialTraction, sigma_tau_to_sigma_tau, rElasticConstitutiveTensor, AveragingType);
-}
+        const auto normal_correction = rElasticMatrix(0, 0) * tan_psi;
+        const auto shear_stiffness   = rElasticMatrix(1, 1);
+        auto plastic_slip = (trial_shear - InterfaceShearStrength(trial_normal)) /
+                            (shear_stiffness + tan_phi * normal_correction);
+        auto plastic_opening = plastic_slip * tan_psi;
+        result = Geo::SigmaTau{trial_normal - plastic_slip * normal_correction,
+                               trial_shear - plastic_slip * shear_stiffness};
 
-Geo::PrincipalStresses CoulombImpl::DoReturnMapping(const Geo::PrincipalStresses& rTrialPrincipalStresses,
-                                                    const Matrix& rElasticConstitutiveTensor,
-                                                    Geo::PrincipalStresses::AveragingType AveragingType)
-{
-    auto principal_stresses_to_sigma_tau = [](const Geo::PrincipalStresses& rPrincipalStresses) {
-        return StressStrainUtilities::TransformPrincipalStressesToSigmaTau(rPrincipalStresses);
-    };
-    return DoReturnMapping<>(rTrialPrincipalStresses, principal_stresses_to_sigma_tau,
-                             rElasticConstitutiveTensor, AveragingType);
+        if (mTensionCutOff && result.Sigma() > mTensionCutOff->GetTensileStrength() &&
+            InterfaceShearStrength(mTensionCutOff->GetTensileStrength()) >= 0.0) {
+            const auto cutoff = mTensionCutOff->GetTensileStrength();
+            result            = Geo::SigmaTau{cutoff, InterfaceShearStrength(cutoff)};
+            plastic_slip      = (trial_shear - result.Tau()) / shear_stiffness;
+            plastic_opening   = plastic_slip * tan_psi;
+            mPlasticityStatus = PlasticityStatus::TENSION_MOHR_COULOMB_CORNER;
+        } else if (result.Tau() < 0.0 && tan_phi > 0.0) {
+            result            = mCoulombYieldSurface.CalculateApex();
+            plastic_slip      = trial_shear / shear_stiffness;
+            plastic_opening   = (trial_normal - result.Sigma()) / rElasticMatrix(0, 0);
+            mPlasticityStatus = PlasticityStatus::TENSION_APEX;
+        } else {
+            mPlasticityStatus = PlasticityStatus::MOHR_COULOMB_FAILURE;
+        }
+
+        // Plane-strain plastic gap: normal opening and engineering shear slip.
+        // Only the Coulomb flow contributes to hardening at the tension cutoff corner.
+        const auto delta_kappa = std::sqrt(4.0 * plastic_opening * plastic_opening +
+                                           3.0 * plastic_slip * plastic_slip) / 3.0;
+        mCoulombYieldSurface.SetKappa(kappa_start + delta_kappa);
+        if (std::abs(result.Tau() - InterfaceShearStrength(result.Sigma())) < mAbsoluteYieldFunctionValueTolerance)
+            break;
+    }
+    return result;
 }
 
 void CoulombImpl::SaveKappaOfCoulombYieldSurface()
@@ -136,28 +174,29 @@ void CoulombImpl::RestoreKappaOfCoulombYieldSurface()
     mCoulombYieldSurface.SetKappa(mSavedKappaOfCoulombYieldSurface);
 }
 
-template <typename StressStateType>
-bool CoulombImpl::IsAdmissibleStressState(const StressStateType& rTrialStressState)
+void CoulombImpl::SwapKappaOfCoulombYieldSurface()
 {
-    if (!::IsAdmissibleStressState(mCoulombYieldSurface, rTrialStressState)) return false;
+    const auto trial_kappa = mCoulombYieldSurface.GetKappa();
+    RestoreKappaOfCoulombYieldSurface();
+    mSavedKappaOfCoulombYieldSurface = trial_kappa;
+}
 
-    if (mTensionCutOff && !::IsAdmissibleStressState(*mTensionCutOff, rTrialStressState))
+bool CoulombImpl::IsAdmissibleStressState(const Geo::PrincipalStresses& rTrialStressState)
+{
+    if (!IsAdmissibleYieldValue(mCoulombYieldSurface.YieldFunctionValue(rTrialStressState))) return false;
+    if (mTensionCutOff && !IsAdmissibleYieldValue(mTensionCutOff->YieldFunctionValue(rTrialStressState)))
         return false;
 
     mPlasticityStatus = PlasticityStatus::ELASTIC;
     return true;
 }
 
-template <typename StressStateType, typename StressStateToSigmaTauFunctionType>
-StressStateType CoulombImpl::DoReturnMapping(const StressStateType& rTrialStressState,
-                                             const StressStateToSigmaTauFunctionType& rStressStateToSigmaTau,
-                                             const Matrix& rElasticConstitutiveTensor,
-                                             Geo::PrincipalStresses::AveragingType AveragingType)
+Geo::PrincipalStresses CoulombImpl::DoReturnMapping(const Geo::PrincipalStresses& rTrialStressState,
+                                                    const Matrix& rElasticConstitutiveTensor,
+                                                    Geo::PrincipalStresses::AveragingType AveragingType)
 {
-    auto result = StressStateType{};
-
-    const auto trial_traction = rStressStateToSigmaTau(rTrialStressState);
-
+    auto       result         = Geo::PrincipalStresses{};
+    const auto trial_traction = StressStrainUtilities::TransformPrincipalStressesToSigmaTau(rTrialStressState);
     auto kappa_start = mCoulombYieldSurface.GetKappa();
     for (auto counter = std::size_t{0}; counter < mMaxNumberOfPlasticIterations; ++counter) {
         if (mTensionCutOff) {
@@ -233,29 +272,11 @@ bool CoulombImpl::IsStressAtCornerReturnZone(const Geo::SigmaTau& rTrialTraction
            0.0;
 }
 
-Geo::SigmaTau CoulombImpl::ReturnStressAtTensionApexReturnZone(const Geo::SigmaTau&) const
-{
-    return Geo::SigmaTau{mTensionCutOff->GetTensileStrength(), 0.0};
-}
-
 Geo::PrincipalStresses CoulombImpl::ReturnStressAtTensionApexReturnZone(const Geo::PrincipalStresses& rTrialPrincipalStresses) const
 {
     return StressStrainUtilities::TransformSigmaTauToPrincipalStresses(
-        ReturnStressAtTensionApexReturnZone(
-            StressStrainUtilities::TransformPrincipalStressesToSigmaTau(rTrialPrincipalStresses)),
+        Geo::SigmaTau{mTensionCutOff->GetTensileStrength(), 0.0},
         rTrialPrincipalStresses);
-}
-
-Geo::SigmaTau CoulombImpl::ReturnStressAtTensionCutoffReturnZone(const Geo::SigmaTau& rTrialTraction,
-                                                                 const Matrix& rElasticConstitutiveTensor,
-                                                                 Geo::PrincipalStresses::AveragingType AveragingType) const
-{
-    const auto derivative_of_flow_function =
-        mTensionCutOff->DerivativeOfFlowFunction(rTrialTraction, AveragingType);
-    const auto lambda = mTensionCutOff->CalculatePlasticMultiplier(
-        rTrialTraction, derivative_of_flow_function, rElasticConstitutiveTensor);
-    return rTrialTraction +
-           Geo::SigmaTau{lambda * prod(rElasticConstitutiveTensor, derivative_of_flow_function)};
 }
 
 Geo::PrincipalStresses CoulombImpl::ReturnStressAtTensionCutoffReturnZone(
@@ -270,18 +291,6 @@ Geo::PrincipalStresses CoulombImpl::ReturnStressAtTensionCutoffReturnZone(
     return rTrialPrincipalStresses +
            Geo::PrincipalStresses{lambda * prod(subrange(rElasticConstitutiveTensor, 0, 3, 0, 3),
                                                 derivative_of_flow_function)};
-}
-
-Geo::SigmaTau CoulombImpl::ReturnStressAtRegularFailureZone(const Geo::SigmaTau& rTrialTraction,
-                                                            const Matrix& rElasticConstitutiveTensor,
-                                                            Geo::PrincipalStresses::AveragingType AveragingType) const
-{
-    const auto derivative_of_flow_function =
-        mCoulombYieldSurface.DerivativeOfFlowFunction(rTrialTraction, AveragingType);
-    const auto lambda = mCoulombYieldSurface.CalculatePlasticMultiplier(
-        rTrialTraction, derivative_of_flow_function, rElasticConstitutiveTensor);
-    return rTrialTraction +
-           Geo::SigmaTau{lambda * prod(rElasticConstitutiveTensor, derivative_of_flow_function)};
 }
 
 Geo::PrincipalStresses CoulombImpl::ReturnStressAtRegularFailureZone(const Geo::PrincipalStresses& rTrialPrincipalStresses,
@@ -335,15 +344,6 @@ Geo::PrincipalStresses CoulombImpl::ReturnStressAtCornerPoint(const Geo::Princip
            Geo::PrincipalStresses{
                plastic_multipliers[0] * principal_stress_correction_Coulomb.Values() +
                plastic_multipliers[1] * principal_stress_correction_tension_cut_off.Values()};
-}
-
-Geo::SigmaTau CoulombImpl::ReturnStressAtCornerPoint(const Geo::SigmaTau&,
-                                                     const Matrix&,
-                                                     Geo::PrincipalStresses::AveragingType AveragingType) const
-{
-    KRATOS_DEBUG_ERROR_IF(AveragingType != Geo::PrincipalStresses::AveragingType::NO_AVERAGING) << "When returning the traction to the corner point, averaging of principal stresses is not supported\n";
-
-    return CalculateCornerPoint();
 }
 
 PlasticityStatus CoulombImpl::GetPlasticityStatus() const { return mPlasticityStatus; }

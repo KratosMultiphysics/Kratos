@@ -170,6 +170,8 @@ void InterfaceCoulombLaw::CalculateMaterialResponseCauchy(Parameters& rConstitut
         return;
     }
 
+    // Every nonlinear iteration starts from the last finalized displacement, traction and kappa.
+    mpCoulombImpl->SaveKappaOfCoulombYieldSurface();
     const auto& r_properties = rConstitutiveLawParameters.GetMaterialProperties();
     const auto elastic_matrix = mpConstitutiveDimension->CalculateElasticConstitutiveTensor(r_properties);
     const auto normal_stiffness = r_properties[INTERFACE_NORMAL_STIFFNESS];
@@ -221,8 +223,7 @@ void InterfaceCoulombLaw::CalculateMaterialResponseCauchy(Parameters& rConstitut
         trial_sigma_tau.Tau() = std::abs(trial_sigma_tau.Tau());
 
         if (!mpCoulombImpl->IsAdmissibleStressState(trial_sigma_tau)) {
-            mapped_sigma_tau = mpCoulombImpl->DoReturnMapping(
-                trial_sigma_tau, elastic_matrix, Geo::PrincipalStresses::AveragingType::NO_AVERAGING);
+            mapped_sigma_tau = mpCoulombImpl->DoReturnMapping(trial_sigma_tau, elastic_matrix);
             if (negative) mapped_sigma_tau.Tau() *= -1.0;
         }
 
@@ -231,6 +232,8 @@ void InterfaceCoulombLaw::CalculateMaterialResponseCauchy(Parameters& rConstitut
         committed_displacement = sub_displacement;
     }
 
+    // Keep the trial kappa available for finalization and restore the committed one for a retry.
+    mpCoulombImpl->SwapKappaOfCoulombYieldSurface();
     rConstitutiveLawParameters.GetStressVector() = mTractionVector;
 }
 
@@ -239,8 +242,7 @@ std::size_t InterfaceCoulombLaw::CalculateAdaptiveNumberOfSubSteps(const Geo::Si
 {
     // make sure that kappa is not updated while calculating the number of required sub steps
     mpCoulombImpl->SaveKappaOfCoulombYieldSurface();
-    const auto mapped_sigma_tau = mpCoulombImpl->DoReturnMapping(
-        rTrialTraction, rElasticMatrix, Geo::PrincipalStresses::AveragingType::NO_AVERAGING);
+    const auto mapped_sigma_tau = mpCoulombImpl->DoReturnMapping(rTrialTraction, rElasticMatrix);
     mpCoulombImpl->RestoreKappaOfCoulombYieldSurface();
 
     const auto trial_values  = rTrialTraction.CopyTo<Vector>();
@@ -268,6 +270,7 @@ Geo::SigmaTau InterfaceCoulombLaw::CalculateTrialTractionVector(const Vector& rR
 
 void InterfaceCoulombLaw::FinalizeMaterialResponseCauchy(Parameters& rConstitutiveLawParameters)
 {
+    mpCoulombImpl->RestoreKappaOfCoulombYieldSurface();
     mRelativeDisplacementVectorFinalized = rConstitutiveLawParameters.GetStrainVector();
     mTractionVectorFinalized             = mTractionVector;
     mCalculatedNumberOfSubSteps          = 0;

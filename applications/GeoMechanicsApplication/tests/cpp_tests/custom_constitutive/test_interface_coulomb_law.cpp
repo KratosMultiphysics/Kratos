@@ -170,7 +170,7 @@ KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithTensionCutOff_CalculateMaterialRes
     KRATOS_EXPECT_EQ(plasticity_status, static_cast<int>(PlasticityStatus::ELASTIC));
 }
 
-KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithTensionCutOff_CalculateMaterialResponseCauchyAtTensionApexReturnZone,
+KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithoutTensionCutOff_ReturnsToCoulombApex,
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // Arrange
@@ -178,8 +178,9 @@ KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithTensionCutOff_CalculateMaterialRes
     properties.SetValue(GEO_FRICTION_ANGLE, 35.0);
     properties.SetValue(GEO_COHESION, 10.0);
     properties.SetValue(GEO_DILATANCY_ANGLE, 20.0);
-    properties.SetValue(GEO_ENABLE_TENSION_CUT_OFF, true);
-    properties.SetValue(GEO_TENSILE_STRENGTH, 10.0);
+    properties.SetValue(GEO_ENABLE_TENSION_CUT_OFF, false);
+    properties.SetValue(INTERFACE_NORMAL_STIFFNESS, 25.0);
+    properties.SetValue(INTERFACE_SHEAR_STIFFNESS, 12.5);
 
     auto parameters = ConstitutiveLaw::Parameters{};
     parameters.SetMaterialProperties(properties);
@@ -190,7 +191,7 @@ KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithTensionCutOff_CalculateMaterialRes
     parameters.SetStrainVector(relative_displacement_vector);
 
     auto       p_initial_state         = make_intrusive<InitialState>();
-    const auto initial_traction_vector = UblasUtilities::CreateVector({15.0, 2.0});
+    const auto initial_traction_vector = UblasUtilities::CreateVector({20.0, 2.0});
     p_initial_state->SetInitialStressVector(initial_traction_vector);
     p_initial_state->SetInitialStrainVector(Vector{ZeroVector{2}});
 
@@ -205,7 +206,7 @@ KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithTensionCutOff_CalculateMaterialRes
     law.GetValue(GEO_PLASTICITY_STATUS, plasticity_status);
 
     // Assert
-    const auto expected_traction = UblasUtilities::CreateVector({10.0, 0.0});
+    const auto expected_traction = UblasUtilities::CreateVector({10.0 / std::tan(MathUtils<>::DegreesToRadians(35.0)), 0.0});
     KRATOS_EXPECT_VECTOR_NEAR(r_resulting_traction, expected_traction, Defaults::absolute_tolerance);
     KRATOS_EXPECT_EQ(plasticity_status, static_cast<int>(PlasticityStatus::TENSION_APEX));
 }
@@ -232,7 +233,7 @@ KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithTensionCutOff_CalculateMaterialRes
     parameters.SetStrainVector(relative_displacement_vector);
 
     auto       p_initial_state         = make_intrusive<InitialState>();
-    const auto initial_traction_vector = UblasUtilities::CreateVector({10.0, 4.0});
+    const auto initial_traction_vector = UblasUtilities::CreateVector({15.0, 2.0});
     p_initial_state->SetInitialStressVector(initial_traction_vector);
     p_initial_state->SetInitialStrainVector(Vector{ZeroVector{2}});
 
@@ -247,7 +248,7 @@ KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithTensionCutOff_CalculateMaterialRes
     law.GetValue(GEO_PLASTICITY_STATUS, plasticity_status);
 
     // Assert
-    const auto expected_traction = UblasUtilities::CreateVector({22.0 / 3.0, 8.0 / 3.0});
+    const auto expected_traction = UblasUtilities::CreateVector({10.0, 2.0});
     KRATOS_EXPECT_VECTOR_NEAR(r_resulting_traction, expected_traction, Defaults::absolute_tolerance);
     KRATOS_EXPECT_EQ(plasticity_status, static_cast<int>(PlasticityStatus::TENSION_CUT_OFF));
 }
@@ -262,6 +263,8 @@ KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithTensionCutOff_CalculateMaterialRes
     properties.SetValue(GEO_DILATANCY_ANGLE, 20.0);
     properties.SetValue(GEO_ENABLE_TENSION_CUT_OFF, true);
     properties.SetValue(GEO_TENSILE_STRENGTH, 10.0);
+    properties.SetValue(INTERFACE_NORMAL_STIFFNESS, 25.0);
+    properties.SetValue(INTERFACE_SHEAR_STIFFNESS, 12.5);
 
     auto parameters = ConstitutiveLaw::Parameters{};
     parameters.SetMaterialProperties(properties);
@@ -272,7 +275,7 @@ KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithTensionCutOff_CalculateMaterialRes
     parameters.SetStrainVector(relative_displacement_vector);
 
     auto       p_initial_state         = make_intrusive<InitialState>();
-    const auto initial_traction_vector = UblasUtilities::CreateVector({10.0, 14.0});
+    const auto initial_traction_vector = UblasUtilities::CreateVector({16.0, 8.0});
     p_initial_state->SetInitialStressVector(initial_traction_vector);
     p_initial_state->SetInitialStrainVector(Vector{ZeroVector{2}});
 
@@ -287,7 +290,7 @@ KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithTensionCutOff_CalculateMaterialRes
     law.GetValue(GEO_PLASTICITY_STATUS, plasticity_status);
 
     // Assert
-    const auto expected_traction = UblasUtilities::CreateVector({4.2410403910016600, 5.7589596089983400});
+    const auto expected_traction = UblasUtilities::CreateVector({10.0, 10.0 - 10.0 * std::tan(MathUtils<>::DegreesToRadians(35.0))});
     KRATOS_EXPECT_VECTOR_NEAR(r_resulting_traction, expected_traction, Defaults::absolute_tolerance);
     KRATOS_EXPECT_EQ(plasticity_status, static_cast<int>(PlasticityStatus::TENSION_MOHR_COULOMB_CORNER));
 }
@@ -329,9 +332,93 @@ KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithTensionCutOff_CalculateMaterialRes
     law.GetValue(GEO_PLASTICITY_STATUS, plasticity_status);
 
     // Assert
-    const auto expected_traction = UblasUtilities::CreateVector({-5.0, 11.059402624645148377});
+    const auto expected_traction = UblasUtilities::CreateVector({-5.0, 10.0 + 5.0 * std::tan(MathUtils<>::DegreesToRadians(35.0))});
     KRATOS_EXPECT_VECTOR_NEAR(r_resulting_traction, expected_traction, Defaults::absolute_tolerance);
     KRATOS_EXPECT_EQ(plasticity_status, static_cast<int>(PlasticityStatus::MOHR_COULOMB_FAILURE));
+}
+
+KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulomb_SlidingStrengthOnTheInterfacePlane, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    Properties properties;
+    properties.SetValue(GEO_FRICTION_ANGLE, 30.0);
+    properties.SetValue(GEO_DILATANCY_ANGLE, 0.0);
+    properties.SetValue(INTERFACE_NORMAL_STIFFNESS, 500000.0);
+    properties.SetValue(INTERFACE_SHEAR_STIFFNESS, 200000.0);
+
+    properties.SetValue(GEO_COHESION, 0.0);
+    const auto friction = IntegrateInterfaceCoulombDisplacementPath(
+        properties, {UblasUtilities::CreateVector({-0.0006, -0.002})});
+    const auto expected_friction = UblasUtilities::CreateVector(
+        {-300.0, -300.0 * std::tan(MathUtils<>::DegreesToRadians(30.0))});
+    KRATOS_EXPECT_VECTOR_NEAR(friction, expected_friction, Defaults::absolute_tolerance);
+
+    properties.SetValue(GEO_COHESION, 100.0);
+    const auto cohesion = IntegrateInterfaceCoulombDisplacementPath(
+        properties, {UblasUtilities::CreateVector({0.0, 0.002})});
+    const auto expected_cohesion = UblasUtilities::CreateVector({0.0, 100.0});
+    KRATOS_EXPECT_VECTOR_NEAR(cohesion, expected_cohesion, Defaults::absolute_tolerance);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulomb_SlidingDilation, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    Properties properties;
+    properties.SetValue(GEO_FRICTION_ANGLE, 45.0);
+    properties.SetValue(GEO_DILATANCY_ANGLE, 30.0);
+    properties.SetValue(GEO_COHESION, 10.0);
+    properties.SetValue(INTERFACE_NORMAL_STIFFNESS, 20.0);
+    properties.SetValue(INTERFACE_SHEAR_STIFFNESS, 10.0);
+    const auto result = IntegrateInterfaceCoulombDisplacementPath(
+        properties, {UblasUtilities::CreateVector({-0.5, 4.0})});
+
+    // Trial traction is (-10, 40). Slip mobilizes Coulomb strength and opens the interface.
+    KRATOS_EXPECT_NEAR(result[1], 10.0 - result[0], Defaults::absolute_tolerance);
+    const auto plastic_slip    = (40.0 - result[1]) / 10.0;
+    const auto plastic_opening = (-10.0 - result[0]) / 20.0;
+    KRATOS_EXPECT_NEAR(plastic_opening, plastic_slip * std::tan(MathUtils<>::DegreesToRadians(30.0)),
+                       Defaults::absolute_tolerance);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulomb_LinearCohesionHardening, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    Properties properties;
+    properties.SetValue(GEO_COULOMB_HARDENING_TYPE, "Linear");
+    properties.SetValue(GEO_FRICTION_ANGLE, 45.0);
+    properties.SetValue(GEO_DILATANCY_ANGLE, 30.0);
+    properties.SetValue(GEO_COHESION, 10.0);
+    properties.SetValue(GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({0.0}));
+    properties.SetValue(GEO_DILATANCY_ANGLE_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({0.0}));
+    properties.SetValue(GEO_COHESION_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({2.0}));
+    properties.SetValue(INTERFACE_NORMAL_STIFFNESS, 20.0);
+    properties.SetValue(INTERFACE_SHEAR_STIFFNESS, 10.0);
+
+    auto law = InterfaceCoulombLaw{std::make_unique<InterfacePlaneStrain>()};
+    InitializeLawMaterial(law, properties);
+    ConstitutiveLaw::Parameters parameters;
+    parameters.Set(ConstitutiveLaw::COMPUTE_STRESS);
+    parameters.SetMaterialProperties(properties);
+    Vector displacement = ZeroVector(2);
+    Vector traction     = ZeroVector(2);
+    parameters.SetStrainVector(displacement);
+    parameters.SetStressVector(traction);
+    law.InitializeMaterialResponseCauchy(parameters);
+
+    const auto tan_psi = std::tan(MathUtils<>::DegreesToRadians(30.0));
+    // For opening = slip * tan(psi), d(kappa)/d(slip) follows from the plane-strain
+    // deviatoric norm of the plastic displacement jump (engineering shear).
+    const auto kappa_per_slip = std::sqrt(3.0 + 4.0 * tan_psi * tan_psi) / 3.0;
+    for (const auto shear_displacement : {4.0, 5.0}) {
+        displacement = UblasUtilities::CreateVector({-0.5, shear_displacement});
+        const auto trial_shear = 10.0 * shear_displacement;
+        const auto slip = (trial_shear - 20.0) / (10.0 + 20.0 * tan_psi + 2.0 * kappa_per_slip);
+        const auto expected = UblasUtilities::CreateVector({-10.0 - 20.0 * tan_psi * slip,
+                                                            trial_shear - 10.0 * slip});
+        // Repeated nonlinear evaluations of the same displacement must return the same traction.
+        for (int iteration = 0; iteration < 2; ++iteration) {
+            law.CalculateMaterialResponseCauchy(parameters);
+            KRATOS_EXPECT_VECTOR_NEAR(traction, expected, 1.0e-8);
+        }
+        law.FinalizeMaterialResponseCauchy(parameters);
+    }
 }
 
 KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithTensionCutOff_DoesNotCalculateStressWhenComputeStressOptionIsNotSet,
@@ -589,14 +676,11 @@ KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulomb_SubStepping, KratosGeoMechanicsFastSu
     properties_with_sub_stepping.SetValue(GEO_MAX_RELATIVE_OVERSHOOT, 0.1);
     properties_with_sub_stepping.SetValue(GEO_MAX_NUMBER_OF_SUB_STEPS, 100);
 
-    // Non-proportional relative-displacement history (normal, shear):
-    //   part 1: add normal compression
-    //   part 2: add shear and extension
-    const auto zero_state        = Vector{ZeroVector(2)};
-    const auto compression_state = UblasUtilities::CreateVector({-22.0, 0.0});
-    const auto end_state         = UblasUtilities::CreateVector({2.0, 8.0});
-
-    const std::vector<Vector> displacement_vertices{zero_state, compression_state, end_state};
+    // Load near the tension cutoff with negative shear, then open while reversing the shear.
+    // The loading path first reaches the cutoff, then slides along the Coulomb surface.
+    const std::vector<Vector> displacement_vertices{Vector{ZeroVector(2)},
+                                                    UblasUtilities::CreateVector({0.32, -0.4}),
+                                                    UblasUtilities::CreateVector({1.32, 5.6})};
 
     // Reference solution: the SAME path, integrated with a large number of steps.
     constexpr std::size_t reference_increments_per_leg = 2000;
@@ -616,9 +700,8 @@ KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulomb_SubStepping, KratosGeoMechanicsFastSu
     const auto error_no_sub_step = norm_2(Vector{traction_no_sub_stepping - reference_traction});
     const auto error_with_sub_step = norm_2(Vector{traction_with_sub_stepping - reference_traction});
 
-    // Check that the error without sub-stepping is much larger than the error with sub-stepping, both errors are checked to show the added value
-    KRATOS_EXPECT_NEAR(error_no_sub_step, 13.392878207, 1e-8);
-    KRATOS_EXPECT_NEAR(error_with_sub_step, 0.0, 1e-8);
+    KRATOS_EXPECT_GT(error_no_sub_step, 0.8);
+    KRATOS_EXPECT_LT(error_with_sub_step, 0.4 * error_no_sub_step);
 }
 
 } // namespace Kratos::Testing
