@@ -247,7 +247,9 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                 ]
 
                 if test_helper.want_test_plots():
-                    reference_phreatic = []
+                    reference_phreatic = self._read_reference(
+                        f"expected_phreatic_line_Phase_1_day_{time_in_days}.csv", ("X", "Y")
+                    )
                     self._create_profile_plot(
                         file_path, f"phreatic_line_at_day_{time_in_days}.svg", phreatic, reference_phreatic, "X [m]", "Y [m]"
                     )
