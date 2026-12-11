@@ -239,44 +239,44 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
             )
 
             output_times_in_days = range(1, 11)
-
             model_part = project.GetModel().GetModelPart(
                 "PorousDomain.porous_computational_model_part"
             )
             node_ids = [node.Id for node in model_part.Nodes]
 
-            subplot_titles = [f"Day {day}" for day in output_times_in_days]
-            phreatic_line_data_series_per_day = []
-            flux_data_series_per_day = []
-            effective_saturation_data_series_per_day = []
+            if test_helper.want_test_plots():
+                subplot_titles = [f"Day {day}" for day in output_times_in_days]
+                phreatic_line_data_series_per_day = []
+                flux_data_series_per_day = []
+                effective_saturation_data_series_per_day = []
 
-            for time_in_days in output_times_in_days:
-                pressures, fluxes, saturations = (
-                    GiDOutputFileReader.nodal_values_at_time(variable, time_in_days * 86400.0, transient_analysis_output, node_ids)
-                    for variable in ("WATER_PRESSURE", "FLUID_FLUX_VECTOR", "EFFECTIVE_SATURATION")
-                )
-                nodal_values = {
-                    node_id: (pressure, *flux, saturation)
-                    for node_id, pressure, flux, saturation in zip(
-                        node_ids, pressures, fluxes, saturations
+                # Add results of the transient analysis to the plots for each day
+                for time_in_days in output_times_in_days:
+                    pressures, fluxes, saturations = (
+                        GiDOutputFileReader.nodal_values_at_time(variable, time_in_days * 86400.0, transient_analysis_output, node_ids)
+                        for variable in ("WATER_PRESSURE", "FLUID_FLUX_VECTOR", "EFFECTIVE_SATURATION")
                     )
-                }
-                phreatic = [
-                    (x, self._phreatic_elevation(
-                        self._section_profile(model_part, nodal_values, x), x
-                    ))
-                    for x in range(0, 16)
-                ]
-                flux_profile = [
-                    (y, values[1:4])
-                    for y, values in self._section_profile(model_part, nodal_values, 20.0)
-                ]
-                saturation_profile = [
-                    (y, values[4])
-                    for y, values in self._section_profile(model_part, nodal_values, 4.0)
-                ]
+                    nodal_values = {
+                        node_id: (pressure, *flux, saturation)
+                        for node_id, pressure, flux, saturation in zip(
+                            node_ids, pressures, fluxes, saturations
+                        )
+                    }
+                    phreatic = [
+                        (x, self._phreatic_elevation(
+                            self._section_profile(model_part, nodal_values, x), x
+                        ))
+                        for x in range(0, 16)
+                    ]
+                    flux_profile = [
+                        (y, values[1:4])
+                        for y, values in self._section_profile(model_part, nodal_values, 20.0)
+                    ]
+                    saturation_profile = [
+                        (y, values[4])
+                        for y, values in self._section_profile(model_part, nodal_values, 4.0)
+                    ]
 
-                if test_helper.want_test_plots():
                     data_series_collection = []
                     data_series_collection.append(self._make_kratos_data_series(phreatic))
                     reference_phreatic = self._read_reference(
@@ -312,7 +312,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                     ))
                     effective_saturation_data_series_per_day.append(data_series_collection)
 
-            if test_helper.want_test_plots():
+                # For each result, create subplots that show how it evolves over time
                 self._create_profile_sub_plots(
                     Path(file_path) / "phreatic_lines.svg",
                     phreatic_line_data_series_per_day,
@@ -330,7 +330,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                     )
 
                 self._create_profile_sub_plots(
-                    Path(file_path) / "saturation_for_x_4.svg",
+                    Path(file_path) / "effective_saturation_for_x_4.svg",
                     effective_saturation_data_series_per_day,
                     subplot_titles,
                     xlabel="Effective saturation [-]",
