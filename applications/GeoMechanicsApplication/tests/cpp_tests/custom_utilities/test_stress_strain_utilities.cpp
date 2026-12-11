@@ -35,6 +35,15 @@ Geo::PrincipalStresses ScaledPrincipalStresses(Geo::PrincipalStresses PrincipalS
     }
     return PrincipalStress;
 }
+
+Geo::PQTheta ScaledPQTheta(const Geo::PQTheta& PQThetaStress)
+{
+    const auto stress_scale = std::abs(std::max(PQThetaStress.P(), PQThetaStress.Q()));
+    if (stress_scale == 0.0)
+        return Geo::PQTheta{PQThetaStress.P(), PQThetaStress.Q(), PQThetaStress.Theta()};
+    return Geo::PQTheta{PQThetaStress.P() / stress_scale, PQThetaStress.Q() / stress_scale,
+                        PQThetaStress.Theta()};
+}
 } // namespace
 
 namespace Kratos::Testing
@@ -373,17 +382,16 @@ TEST_P(ParameterizedPrincipalStressesToPQThetaTest, CheckTransformPrincipalStres
     const auto p_q_theta = StressStrainUtilities::TransformPrincipalStressesToPQTheta(principal_stresses);
 
     KRATOS_EXPECT_VECTOR_NEAR(p_q_theta.Values(), expected_p_q_theta.Values(), Defaults::absolute_tolerance)
-    KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(p_q_theta.Values(), expected_p_q_theta.Values(), Defaults::relative_tolerance)
+    KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(ScaledPQTheta(p_q_theta).Values(),
+                                       ScaledPQTheta(expected_p_q_theta).Values(), Defaults::relative_tolerance)
 
     const auto back_computed_principal_stresses =
         StressStrainUtilities::TransformPQThetaToPrincipalStresses(p_q_theta);
 
     KRATOS_EXPECT_VECTOR_NEAR(back_computed_principal_stresses.Values(),
                               principal_stresses.Values(), Defaults::absolute_tolerance)
-    const auto scaled_back_computed_principal_stresses =
-        ScaledPrincipalStresses(back_computed_principal_stresses);
     const auto scaled_principal_stresses = ScaledPrincipalStresses(principal_stresses);
-    KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(scaled_back_computed_principal_stresses.Values(),
+    KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(ScaledPrincipalStresses(back_computed_principal_stresses).Values(),
                                        scaled_principal_stresses.Values(), Defaults::relative_tolerance);
 
     // Independently check the inverse against the prescribed PQTheta state.
@@ -392,9 +400,7 @@ TEST_P(ParameterizedPrincipalStressesToPQThetaTest, CheckTransformPrincipalStres
 
     KRATOS_EXPECT_VECTOR_NEAR(expected_state_principal_stresses.Values(),
                               principal_stresses.Values(), Defaults::absolute_tolerance)
-    const auto scaled_expected_state_principal_stresses =
-        ScaledPrincipalStresses(expected_state_principal_stresses);
-    KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(scaled_expected_state_principal_stresses.Values(),
+    KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(ScaledPrincipalStresses(expected_state_principal_stresses).Values(),
                                        scaled_principal_stresses.Values(), Defaults::relative_tolerance)
 }
 
