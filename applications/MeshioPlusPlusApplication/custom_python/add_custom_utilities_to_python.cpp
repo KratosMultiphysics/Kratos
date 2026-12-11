@@ -99,6 +99,11 @@ void AddCustomUtilitiesToPython(pybind11::module& m)
             py::arg("destination_model_part"),
             "Where two surfaces interpenetrate or touch (exact triangle-triangle tests): the cell "
             "pairs in the report, the crossing segments in destination_model_part.")
+        .def_static("MeshBoolean", &MeshioPlusPlusMeshOperations::MeshBoolean,
+            py::arg("first_model_part"), py::arg("second_model_part"), py::arg("settings"),
+            py::arg("destination_model_part"),
+            "The union, difference or intersection of two closed surfaces (needs a meshio++ "
+            "boolean provider, see GetCapabilities()).")
         .def_static("Thickness", &MeshioPlusPlusMeshOperations::Thickness,
             py::arg("source_model_part"), py::arg("target_model_part"), py::arg("settings"),
             py::arg("destination_model_part"),
