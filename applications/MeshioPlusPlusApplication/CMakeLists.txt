@@ -18,7 +18,7 @@ include(pybind11Tools)
 #
 # Upgrading from a meshio++ older than v16.16.0 requires rebuilding this application once: the
 # C++ variants' SOVERSION is the ABI version, so the library this application needs is
-# libmeshioplusplus_core_kratos.so.37 rather than an earlier .so.N.
+# libmeshioplusplus_core_kratos.so.49 rather than an earlier .so.N.
 #
 # then point this configure at it with -Dmeshioplusplus_DIR=<prefix>/lib/cmake/meshioplusplus
 #
@@ -121,6 +121,16 @@ include(pybind11Tools)
 # C++ consumer calls nothing, and the capability queries (fit_cad_has_occt, mmg_available,
 # tetrahedralize_has_netgen) answer at run time.
 #
+# ABI 37 -> 49 (v18.1.0 -> v21.1.0) is a rebuild, not a relink. 38 (v18.3.0) grows CadReadOptions
+# (16 -> 32 bytes) and TetrahedralizeOptions (80 -> 112 bytes), both of which this application
+# fills. 40 (v19.0.0) turns MeshCadSurfaceExtras::mModelTolerances and mVirtualFaces on by default,
+# which "mesh_cad" follows, and grows OctreeMeshResult. 41 changes inline bodies of NDArray and the
+# logger. 42 (v20.0.0) is a source break: the face counts of FitCadResult moved into its mCounts
+# member. 43 grows FitPrimitivesOptions and FitPrimitivesResult; 44 to 46 (v20.0.0-v20.1.0) grow
+# OpenFoamWriteOptions, RepairOptions, OctreeMeshOptions, OctreeMeshResult, FitCadOptions,
+# FitCadResult and CadKernelProvider; 47 and 48 (v21.0.0) grow ExodusInfo and NurbsInfo; and 49
+# (v21.1.0) appends CadKernelProvider::mReadCsg for the OpenSCAD reader.
+#
 # A single ABI rather than a window, deliberately. Supporting several meant a
 # MESHIOPLUSPLUS_VERSION_AT_LEAST guard per feature, and the operations this application now
 # exposes (remesh v10.10.0, optimize_volume v10.14.0, estimate_error v10.2.0, the gid format
@@ -147,24 +157,17 @@ include(pybind11Tools)
 find_package(Threads)
 find_package(meshioplusplus CONFIG REQUIRED COMPONENTS CXX)
 
-if(NOT MESHIOPLUSPLUS_ABI_VERSION EQUAL 37)
+if(NOT MESHIOPLUSPLUS_ABI_VERSION EQUAL 49)
     message(FATAL_ERROR
-        "MeshioPlusPlusApplication needs meshio++ ABI 37, but the install at "
+        "MeshioPlusPlusApplication needs meshio++ ABI 49, but the install at "
         "'${meshioplusplus_DIR}' reports ABI ${MESHIOPLUSPLUS_ABI_VERSION} "
-        "(release ${meshioplusplus_VERSION}). ABI 37 is the meshio++ v18.0.0 tag onwards, and v18.1.0 holds it.")
+        "(release ${meshioplusplus_VERSION}). ABI 49 is meshio++ v21.1.0.")
 endif()
 
-if(meshioplusplus_VERSION VERSION_LESS 18.1.0)
+if(meshioplusplus_VERSION VERSION_LESS 21.1.0)
     message(FATAL_ERROR
-        "MeshioPlusPlusApplication needs meshio++ v18.1.0 or newer (for the parameterize, "
-        "geodesic_distance, laplacian_eigenmodes, morph, untangle, prepare_metric, "
-        "convert_coordinates, convex_hull, delaunay_2d, estimate_normals, reconstruct_surface, "
-        "register_rigid and adjacency operations on top of v18.0.0's select, tet_to_poly, "
-        "poly_to_tet, find_intersections, thickness, tetrahedralize, boundary_layer, extrude, "
-        "revolve, mirror, octree, octree_mesh, refine_patches, check_conformity, error_size and "
-        "MMG operations, the primitives generators, mesh_cad_surface and project_to_cad, the "
-        "optimize_volume objectives, the medit_sol format and the step, xplt, abaqus_fil, "
-        "lsdyna_binout and vtx write options), but the install at '${meshioplusplus_DIR}' is "
+        "MeshioPlusPlusApplication needs meshio++ v21.1.0 or newer, but the install at "
+        "'${meshioplusplus_DIR}' is "
         "release ${meshioplusplus_VERSION}.")
 endif()
 
