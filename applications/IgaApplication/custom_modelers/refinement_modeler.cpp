@@ -69,10 +69,11 @@ namespace Kratos
             << rParameters << std::endl;
         if (rParameters["geometry_type"].GetString() == "NurbsSurface") {
             for (IndexType n = 0; n < geometry_list.size(); ++n) {
-                // check if the geometry is a locally refined surface
+                // check if the geometry is a locally refined surface (the geometry itself or the background of a brep)
                 using LocalRefinedType = LocalRefinedSurfaceGeometry<3, PointerVector<NodeType>>;
-                auto p_local_refined = std::dynamic_pointer_cast<LocalRefinedType>(
-                    geometry_list(n)->pGetGeometryPart(GeometryType::BACKGROUND_GEOMETRY_INDEX));
+                auto p_local_refined = std::dynamic_pointer_cast<LocalRefinedType>((geometry_list[n].size() > 0)
+                    ? geometry_list(n)
+                    : geometry_list(n)->pGetGeometryPart(GeometryType::BACKGROUND_GEOMETRY_INDEX));
 
                 if (p_local_refined != nullptr) {
                     const SizeType nb_u = rParameters["parameters"].Has("insert_nb_per_span_u")
@@ -299,8 +300,9 @@ namespace Kratos
         } else if (rParameters["geometry_type"].GetString() == "LocalRefinedSurface") {
             for (IndexType n = 0; n < geometry_list.size(); ++n) {
                 using LocalRefinedType = LocalRefinedSurfaceGeometry<3, PointerVector<NodeType>>;
-                auto p_local_refined = std::dynamic_pointer_cast<LocalRefinedType>(
-                    geometry_list(n)->pGetGeometryPart(GeometryType::BACKGROUND_GEOMETRY_INDEX));
+                auto p_local_refined = std::dynamic_pointer_cast<LocalRefinedType>((geometry_list[n].size() > 0)
+                    ? geometry_list(n)
+                    : geometry_list(n)->pGetGeometryPart(GeometryType::BACKGROUND_GEOMETRY_INDEX));
 
                 KRATOS_ERROR_IF(p_local_refined == nullptr)
                     << "LocalRefinedSurface: background geometry is not a locally refined surface." << std::endl;

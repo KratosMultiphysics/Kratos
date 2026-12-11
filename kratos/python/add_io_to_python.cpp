@@ -203,8 +203,10 @@ void  AddIOToPython(pybind11::module& m)
     // Import of CAD models to the model part
     py::class_<CadJsonInput<>, CadJsonInput<>::Pointer>(m, "CadJsonInput")
         .def(py::init<const std::string &>())
-        .def(py::init<const std::string&, const std::string&>())
-        .def(py::init<const std::string&, const std::string&, std::size_t>())
+        .def(py::init<const std::string&, std::size_t>())
+        .def(py::init([](const std::string& rDataFileName, std::size_t EchoLevel, const std::string& rLocalRefFileName) {
+            return Kratos::make_shared<CadJsonInput<>>(rDataFileName, EchoLevel, ProjectionAlgorithm::NewtonRaphson, rLocalRefFileName);
+        }))
         .def(py::init<Parameters>())
         .def(py::init<Parameters, std::size_t>())
         .def("ReadModelPart", &CadJsonInput<>::ReadModelPart)
