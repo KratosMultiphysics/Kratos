@@ -486,6 +486,24 @@ class TestParameters(KratosUnittest.TestCase):
         self.assertTrue(kp.Has("new_array"))
         self.assertEqual(kp["new_array"].size(), 0)
 
+    def test_pop(self):
+        array = self.kp["level1"]["list_value"]
+        self.assertEqual(array.Pop(0).GetInt(), 3)
+        self.assertEqual(self.kp["level1"]["list_value"].WriteJsonString(), '["hi",false]')
+        self.assertFalse(array.Pop(1).GetBool())
+        self.assertEqual(array.Pop(0).GetString(), "hi")
+        self.assertEqual(array.size(), 0)
+
+    def test_pop_invalid_arguments(self):
+        array = Parameters("[1,2]")
+        with self.assertRaises(TypeError):
+            array.Pop(-1)
+        with self.assertRaisesRegex(RuntimeError, "Index exceeds array size"):
+            array.Pop(2)
+        with self.assertRaisesRegex(RuntimeError, "Pop requires an array"):
+            self.kp.Pop(0)
+        self.assertEqual(array.WriteJsonString(), "[1,2]")
+
     def test_iterators(self):
         kp = Parameters(json_string)
 

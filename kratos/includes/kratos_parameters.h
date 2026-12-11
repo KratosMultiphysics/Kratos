@@ -883,6 +883,15 @@ public:
     void Append(const Parameters& rValue);
 
     /**
+     * @brief Removes an array entry and preserves the order of the remaining entries.
+     * @param Index Zero-based index of the entry to remove.
+     * @return The removed value as an independent Parameters object.
+     * @throws Exception If the parameter is not an array or the index is out of range.
+     * @warning References to array entries at or after Index are invalidated.
+     */
+    Parameters Pop(const IndexType Index);
+
+    /**
      * @brief This method can be used in order to copy the values from existing Parameters object
      * @param OriginParameters The Parameters to be copied
      * @param rListParametersToCopy The list of Parameters to copy
