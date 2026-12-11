@@ -276,6 +276,10 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                     (y, values[1:4])
                     for y, values in self._section_profile(model_part, nodal_values, 20.0)
                 ]
+                saturation_profile = [
+                    (y, values[4])
+                    for y, values in self._section_profile(model_part, nodal_values, 4.0)
+                ]
 
                 # Add the phreatic lines of the initial steady-state analysis
                 data_series_collection = []
@@ -301,6 +305,19 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                     [(flux, y) for y, flux in reference_flux]
                 ))
                 flux_data_series_per_day.append(data_series_collection)
+
+                # Add the effective saturations of the initial steady-state analysis
+                data_series_collection = []
+                data_series_collection.append(self._make_kratos_data_series(
+                    [(values, y) for y, values in saturation_profile]
+                ))
+                reference_saturation = self._read_reference(
+                    "expected_saturation_at_x_4_InitialPhase.csv", ("Y", "Effective Saturation")
+                )
+                data_series_collection.append(self._make_reference_data_series(
+                    [(saturation, y) for y, saturation in reference_saturation]
+                ))
+                effective_saturation_data_series_per_day.append(data_series_collection)
 
                 # Add results of the transient analysis to the plots for each day
                 for time_in_days in output_times_in_days:
