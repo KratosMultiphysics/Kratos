@@ -28,13 +28,11 @@
 #include <boost/numeric/ublas/matrix.hpp>
 #include <boost/numeric/ublas/vector.hpp>
 #include <boost/numeric/ublas/banded.hpp>
-#include <boost/numeric/ublas/matrix_sparse.hpp>
 #include <boost/numeric/ublas/triangular.hpp>
 #include <boost/numeric/ublas/operation.hpp>
 #include <boost/numeric/ublas/lu.hpp>
 
 // Project includes
-#include "includes/define.h"
 #include "includes/model_part.h"
 #include "includes/node.h"
 #include "includes/dof.h"
@@ -49,6 +47,7 @@
 #include "geometries/tetrahedra_3d_4.h"
 #include "geometries/triangle_3d_3.h"
 #include "spatial_containers/spatial_containers.h"
+#include "includes/ublas_interface.h"
 
 namespace Kratos
 {
