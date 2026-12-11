@@ -575,7 +575,7 @@ public:
 
         for (auto& node_i : elem_i.GetGeometry())
         {
-            array_3d gradient_contribution = ZeroVector(0.0);
+            array_3d gradient_contribution = ZeroVector(3);
             double pert_elem_stress = 0;
 
             // x-direction
@@ -669,7 +669,7 @@ public:
 
             for (auto& node_i : cond_i.GetGeometry())
             {
-                array_3d gradient_contribution = ZeroVector(0.0);
+                array_3d gradient_contribution = ZeroVector(3);
                 Vector RHS_perturbed = Vector(RHS.size());
                 Vector derived_RHS = Vector(RHS.size());
 
