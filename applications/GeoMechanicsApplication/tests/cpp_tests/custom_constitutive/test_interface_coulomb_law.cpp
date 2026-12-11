@@ -419,6 +419,22 @@ KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulomb_LinearCohesionHardening, KratosGeoMec
         }
         law.FinalizeMaterialResponseCauchy(parameters);
     }
+
+    // Open to the cutoff without slip, then add shear while opening further.
+    // With this hardening modulus the first cohesion estimate exceeds the trial shear strength.
+    properties.SetValue(GEO_ENABLE_TENSION_CUT_OFF, true);
+    properties.SetValue(GEO_TENSILE_STRENGTH, 5.0);
+    properties.SetValue(GEO_COHESION_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({100.0}));
+    const auto corner_traction = IntegrateInterfaceCoulombDisplacementPath(
+        properties, {UblasUtilities::CreateVector({1.5, 0.2}), UblasUtilities::CreateVector({3.0, 1.5})});
+    const auto corner_slip = (15.0 - 5.0) / (10.0 + 100.0 * kappa_per_slip);
+    KRATOS_EXPECT_VECTOR_NEAR(corner_traction, UblasUtilities::CreateVector({5.0, 15.0 - 10.0 * corner_slip}),
+                              1.0e-8);
+
+    properties.SetValue(GEO_MAX_PLASTIC_ITERATIONS, 1);
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        IntegrateInterfaceCoulombDisplacementPath(properties, {UblasUtilities::CreateVector({1.5, 1.5})}),
+        "Interface Coulomb return mapping did not converge");
 }
 
 KRATOS_TEST_CASE_IN_SUITE(InterfaceCoulombWithTensionCutOff_DoesNotCalculateStressWhenComputeStressOptionIsNotSet,

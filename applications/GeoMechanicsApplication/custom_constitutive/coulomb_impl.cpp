@@ -22,6 +22,7 @@
 #include "geo_mechanics_application_variables.h"
 #include "includes/properties.h"
 #include "includes/serializer.h"
+#include "utilities/brent_iteration.h"
 #include "utilities/math_utils.h"
 
 #include <string>
@@ -113,55 +114,100 @@ bool CoulombImpl::IsAdmissibleStressState(const Geo::SigmaTau& rTrialTraction)
 
 Geo::SigmaTau CoulombImpl::DoReturnMapping(const Geo::SigmaTau& rTrialTraction, const Matrix& rElasticMatrix)
 {
+    const auto kappa_start = mCoulombYieldSurface.GetKappa();
+    const auto [initial_projection, initial_increment] = ProjectInterfaceTraction(rTrialTraction, rElasticMatrix);
+    if (initial_increment == 0.0) return initial_projection;
+    if (!mCoulombYieldSurface.HasHardening()) {
+        mCoulombYieldSurface.SetKappa(kappa_start + initial_increment);
+        return initial_projection;
+    }
+
+    // Match the hardening increment to the equivalent plastic gap of the projected traction.
+    // A pure cutoff or elastic projection at a trial kappa contributes zero Coulomb slip.
+    auto projection = initial_projection;
+    const auto residual = [&](double Increment) {
+        mCoulombYieldSurface.SetKappa(kappa_start + Increment);
+        const auto [traction, plastic_increment] = ProjectInterfaceTraction(rTrialTraction, rElasticMatrix);
+        projection = traction;
+        return Increment - plastic_increment;
+    };
+    const auto gap_tolerance = mAbsoluteYieldFunctionValueTolerance /
+                               std::max(rElasticMatrix(0, 0), rElasticMatrix(1, 1));
+    auto upper = initial_increment;
+    auto upper_residual = residual(upper);
+    auto iterations_left = static_cast<int>(mMaxNumberOfPlasticIterations);
+    while (upper_residual < -gap_tolerance && --iterations_left > 0) {
+        upper *= 2.0;
+        upper_residual = residual(upper);
+    }
+    if (std::abs(upper_residual) <= gap_tolerance) return projection;
+    if (upper_residual > 0.0 && iterations_left > 0) {
+        const auto root = BrentIteration::FindRoot(residual, 0.0, upper,
+                                                   std::min(gap_tolerance, std::numeric_limits<double>::epsilon()),
+                                                   iterations_left);
+        if (std::abs(residual(root)) <= gap_tolerance) return projection;
+    }
+    mCoulombYieldSurface.SetKappa(kappa_start);
+    KRATOS_ERROR << "Interface Coulomb return mapping did not converge in "
+                 << mMaxNumberOfPlasticIterations << " plastic iterations.";
+}
+
+std::pair<Geo::SigmaTau, double> CoulombImpl::ProjectInterfaceTraction(const Geo::SigmaTau& rTrialTraction,
+                                                                      const Matrix& rElasticMatrix)
+{
     // The interface caller supplies the shear magnitude and restores its sign after the return.
     const auto trial_normal = rTrialTraction.Sigma();
     const auto trial_shear  = rTrialTraction.Tau();
-    const auto kappa_start  = mCoulombYieldSurface.GetKappa();
-    auto       result       = rTrialTraction;
-    for (std::size_t i = 0; i < mMaxNumberOfPlasticIterations; ++i) {
-        const auto tan_phi = std::tan(mCoulombYieldSurface.GetFrictionAngleInRadians());
-        const auto tan_psi = std::tan(mCoulombYieldSurface.GetDilatancyAngleInRadians());
-        if (mTensionCutOff) {
-            const auto cutoff = mTensionCutOff->GetTensileStrength();
-            if (trial_normal >= cutoff && trial_shear <= InterfaceShearStrength(cutoff)) {
-                mPlasticityStatus = PlasticityStatus::TENSION_CUT_OFF;
-                return Geo::SigmaTau{cutoff, trial_shear};
-            }
+    if (mTensionCutOff) {
+        const auto cutoff = mTensionCutOff->GetTensileStrength();
+        if (trial_normal >= cutoff && trial_shear <= InterfaceShearStrength(cutoff)) {
+            mPlasticityStatus = PlasticityStatus::TENSION_CUT_OFF;
+            return {Geo::SigmaTau{cutoff, trial_shear}, 0.0};
         }
-
-        const auto normal_correction = rElasticMatrix(0, 0) * tan_psi;
-        const auto shear_stiffness   = rElasticMatrix(1, 1);
-        auto plastic_slip = (trial_shear - InterfaceShearStrength(trial_normal)) /
-                            (shear_stiffness + tan_phi * normal_correction);
-        auto plastic_opening = plastic_slip * tan_psi;
-        result = Geo::SigmaTau{trial_normal - plastic_slip * normal_correction,
-                               trial_shear - plastic_slip * shear_stiffness};
-
-        if (mTensionCutOff && result.Sigma() > mTensionCutOff->GetTensileStrength() &&
-            InterfaceShearStrength(mTensionCutOff->GetTensileStrength()) >= 0.0) {
-            const auto cutoff = mTensionCutOff->GetTensileStrength();
-            result            = Geo::SigmaTau{cutoff, InterfaceShearStrength(cutoff)};
-            plastic_slip      = (trial_shear - result.Tau()) / shear_stiffness;
-            plastic_opening   = plastic_slip * tan_psi;
-            mPlasticityStatus = PlasticityStatus::TENSION_MOHR_COULOMB_CORNER;
-        } else if (result.Tau() < 0.0 && tan_phi > 0.0) {
-            result            = mCoulombYieldSurface.CalculateApex();
-            plastic_slip      = trial_shear / shear_stiffness;
-            plastic_opening   = (trial_normal - result.Sigma()) / rElasticMatrix(0, 0);
-            mPlasticityStatus = PlasticityStatus::TENSION_APEX;
-        } else {
-            mPlasticityStatus = PlasticityStatus::MOHR_COULOMB_FAILURE;
-        }
-
-        // Plane-strain plastic gap: normal opening and engineering shear slip.
-        // Only the Coulomb flow contributes to hardening at the tension cutoff corner.
-        const auto delta_kappa = std::sqrt(4.0 * plastic_opening * plastic_opening +
-                                           3.0 * plastic_slip * plastic_slip) / 3.0;
-        mCoulombYieldSurface.SetKappa(kappa_start + delta_kappa);
-        if (std::abs(result.Tau() - InterfaceShearStrength(result.Sigma())) < mAbsoluteYieldFunctionValueTolerance)
-            break;
     }
-    return result;
+
+    const auto trial_yield_value = trial_shear - InterfaceShearStrength(trial_normal);
+    if (trial_yield_value <= 0.0) {
+        mPlasticityStatus = PlasticityStatus::ELASTIC;
+        return {rTrialTraction, 0.0};
+    }
+
+    const auto tan_phi           = std::tan(mCoulombYieldSurface.GetFrictionAngleInRadians());
+    const auto tan_psi           = std::tan(mCoulombYieldSurface.GetDilatancyAngleInRadians());
+    const auto normal_stiffness  = rElasticMatrix(0, 0);
+    const auto shear_stiffness   = rElasticMatrix(1, 1);
+    const auto normal_correction = normal_stiffness * tan_psi;
+    const auto denominator       = shear_stiffness + tan_phi * normal_correction;
+    KRATOS_ERROR_IF(denominator <= 0.0) << "The interface stiffness cannot return the trial traction to the Coulomb surface.";
+
+    auto plastic_slip    = trial_yield_value / denominator;
+    auto plastic_opening = plastic_slip * tan_psi;
+    auto result = Geo::SigmaTau{trial_normal - normal_stiffness * plastic_opening,
+                                trial_shear - shear_stiffness * plastic_slip};
+
+    if (mTensionCutOff && result.Sigma() > mTensionCutOff->GetTensileStrength() &&
+        InterfaceShearStrength(mTensionCutOff->GetTensileStrength()) >= 0.0) {
+        const auto cutoff = mTensionCutOff->GetTensileStrength();
+        result            = Geo::SigmaTau{cutoff, InterfaceShearStrength(cutoff)};
+        KRATOS_ERROR_IF(shear_stiffness == 0.0) << "Returning to the interface tension cutoff corner requires shear stiffness.";
+        plastic_slip      = (trial_shear - result.Tau()) / shear_stiffness;
+        plastic_opening   = plastic_slip * tan_psi;
+        mPlasticityStatus = PlasticityStatus::TENSION_MOHR_COULOMB_CORNER;
+    } else if (result.Tau() < 0.0 && tan_phi > 0.0) {
+        result = mCoulombYieldSurface.CalculateApex();
+        KRATOS_ERROR_IF(normal_stiffness == 0.0) << "Returning to the interface Coulomb apex requires normal stiffness.";
+        plastic_slip      = trial_shear / shear_stiffness;
+        plastic_opening   = (trial_normal - result.Sigma()) / normal_stiffness;
+        mPlasticityStatus = PlasticityStatus::TENSION_APEX;
+    } else {
+        mPlasticityStatus = PlasticityStatus::MOHR_COULOMB_FAILURE;
+    }
+
+    // Plane-strain plastic gap: normal opening and engineering shear slip.
+    // Only the Coulomb flow contributes to hardening at the tension cutoff corner.
+    const auto delta_kappa =
+        std::sqrt(4.0 * plastic_opening * plastic_opening + 3.0 * plastic_slip * plastic_slip) / 3.0;
+    return {result, delta_kappa};
 }
 
 void CoulombImpl::SaveKappaOfCoulombYieldSurface()

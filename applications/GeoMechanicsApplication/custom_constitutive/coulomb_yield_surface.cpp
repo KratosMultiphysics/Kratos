@@ -125,6 +125,11 @@ double CoulombYieldSurface::GetDilatancyAngleInRadians() const
     return mDilatancyAngleCalculator(mKappa);
 }
 
+bool CoulombYieldSurface::HasHardening() const
+{
+    return GetCoulombHardeningTypeFrom(mMaterialProperties) != "none";
+}
+
 double CoulombYieldSurface::GetKappa() const { return mKappa; }
 
 void CoulombYieldSurface::SetKappa(double kappa) { mKappa = kappa; }

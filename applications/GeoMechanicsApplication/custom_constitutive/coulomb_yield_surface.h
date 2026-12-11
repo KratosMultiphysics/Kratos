@@ -39,6 +39,7 @@ public:
     [[nodiscard]] double GetFrictionAngleInRadians() const;
     [[nodiscard]] double GetCohesion() const;
     [[nodiscard]] double GetDilatancyAngleInRadians() const;
+    [[nodiscard]] bool   HasHardening() const;
     [[nodiscard]] double GetKappa() const;
     void                 SetKappa(double kappa);
 

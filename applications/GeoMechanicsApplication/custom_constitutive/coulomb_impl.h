@@ -16,6 +16,7 @@
 #pragma once
 
 #include <optional>
+#include <utility>
 
 #include "coulomb_yield_surface.h"
 #include "custom_constitutive/principal_stresses.hpp"
@@ -63,6 +64,8 @@ private:
     std::size_t                  mMaxNumberOfPlasticIterations{100};
     PlasticityStatus             mPlasticityStatus{PlasticityStatus::ELASTIC};
 
+    [[nodiscard]] std::pair<Geo::SigmaTau, double> ProjectInterfaceTraction(
+        const Geo::SigmaTau& rTrialTraction, const Matrix& rElasticMatrix);
     [[nodiscard]] double InterfaceShearStrength(double NormalTraction) const;
     [[nodiscard]] Geo::SigmaTau CalculateCornerPoint() const;
     [[nodiscard]] bool IsStressAtTensionApexReturnZone(const Geo::SigmaTau& rTrialTraction) const;
