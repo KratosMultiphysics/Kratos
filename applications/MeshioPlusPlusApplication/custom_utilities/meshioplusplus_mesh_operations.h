@@ -141,8 +141,10 @@ public:
      * @brief Which optional meshio++ backends the linked library can use.
      * @details Answered at run time since meshio++ v18.0.0 (its provider registry): "occt"
      * (STEP/IGES reading and fit_cad's OpenCASCADE backend), "netgen" (tetrahedralize's Netgen
-     * backend), "mmg" (adapt, discretize_levelset, mesh_domain) and "mmg_elas" (move).
-     * @return The flags.
+     * backend), "mmg" (adapt, discretize_levelset, mesh_domain), "mmg_elas" (move), "boolean"
+     * (@ref MeshBoolean) and "cutcells" (cut), plus the name lists "tetrahedralize_backends" and
+     * "quad_remeshers" (remesh_quads).
+     * @return The flags and the name lists.
      */
     static Parameters GetCapabilities();
 
@@ -309,6 +311,25 @@ public:
      * @return The counts, the "clean" verdict and the intersecting cell pairs.
      */
     static Parameters FindIntersections(
+        const ModelPart& rFirst,
+        const ModelPart& rSecond,
+        Parameters Settings,
+        ModelPart& rDestination
+        );
+
+    /**
+     * @brief The union, difference or intersection of the volumes two closed surfaces enclose.
+     * @details Not reachable through @ref Execute because it takes two meshes. Needs a boolean
+     * provider in meshio++ (Manifold; GetCapabilities()["boolean"]). Settings:
+     * "boolean_operation" ("union", "difference" or "intersection") and "boolean_backend"
+     * (empty: the registered one).
+     * @param rFirst The first surface.
+     * @param rSecond The second surface.
+     * @param Settings The settings.
+     * @param rDestination The model part receiving the resulting surface.
+     * @return The backend that ran and the number of triangles.
+     */
+    static Parameters MeshBoolean(
         const ModelPart& rFirst,
         const ModelPart& rSecond,
         Parameters Settings,

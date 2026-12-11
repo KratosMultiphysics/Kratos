@@ -57,6 +57,16 @@
 #include "meshioplusplus/operations/tet_poly.hpp"
 #include "meshioplusplus/operations/tetrahedralize.hpp"
 #include "meshioplusplus/operations/thickness.hpp"
+#include "meshioplusplus/operations/adapt_volume.hpp"
+#include "meshioplusplus/operations/check_tetrahedra.hpp"
+#include "meshioplusplus/operations/clip.hpp"
+#include "meshioplusplus/operations/cut.hpp"
+#include "meshioplusplus/operations/flip_normals.hpp"
+#include "meshioplusplus/operations/mesh_boolean.hpp"
+#include "meshioplusplus/operations/offset_surface.hpp"
+#include "meshioplusplus/operations/remesh_quads.hpp"
+#include "meshioplusplus/operations/remove_islands.hpp"
+#include "meshioplusplus/operations/subdivide_surface.hpp"
 #include "meshioplusplus/operations/blend.hpp"
 #include "meshioplusplus/formats/cad_json.hpp"
 #include "meshioplusplus/operations/feature_edges.hpp"
@@ -144,7 +154,9 @@ const std::vector<std::string>& OperationNames()
             "tetrahedralize", "thickness",
             "convert_coordinates", "convex_hull", "delaunay_2d", "estimate_normals", "geodesic_distance",
             "laplacian_eigenmodes", "morph", "parameterize", "prepare_metric", "reconstruct_surface",
-            "untangle"
+            "untangle",
+            "adapt_volume", "check_tetrahedra", "clip", "cut", "flip_normals", "offset_surface",
+            "remesh_quads", "remove_islands", "subdivide_surface", "thicken"
         };
         std::sort(sorted_names.begin(), sorted_names.end());
         return sorted_names;
@@ -584,6 +596,83 @@ std::vector<std::uint8_t> ReadFrozenFlags(Parameters Settings)
 /***********************************************************************************/
 /***********************************************************************************/
 
+/// The settings of "adapt_volume", also the post stage of "octree_mesh". The "frozen" list is not
+/// read here: it indexes the input's points, which "octree_mesh" does not remesh.
+mio::AdaptVolumeOptions ReadAdaptVolumeOptions(Parameters Settings)
+{
+    mio::AdaptVolumeOptions options;
+    options.mHmin = Settings["adapt_volume_hmin"].GetDouble();
+    options.mHmax = Settings["adapt_volume_hmax"].GetDouble();
+    options.mHgrad = Settings["adapt_volume_hgrad"].GetDouble();
+    options.mHausd = Settings["adapt_volume_hausd"].GetDouble();
+    options.mHausdRelative = Settings["adapt_volume_hausd_relative"].GetBool();
+    options.mSizeArray = Settings["size_array"].GetString();
+    options.mCurvatureSizing = Settings["adapt_volume_curvature_sizing"].GetBool();
+    options.mFeatureAngle = Settings["feature_angle"].GetDouble();
+    options.mCornerAngle = Settings["adapt_volume_corner_angle"].GetDouble();
+    options.mMaxNormalDeviation = Settings["adapt_volume_max_normal_deviation"].GetDouble();
+    options.mPreserveBoundary = Settings["adapt_volume_preserve_boundary"].GetBool();
+    options.mPreserveFeatures = Settings["preserve_features"].GetBool();
+    options.mQualityMetric = mio::adapt_volume_quality_from_name(Settings["adapt_volume_quality"].GetString());
+    options.mQualityMin = Settings["adapt_volume_quality_min"].GetDouble();
+    options.mMaxIterations = Settings["adapt_volume_max_iterations"].GetInt();
+    options.mTargetMinDihedral = Settings["adapt_volume_target_min_dihedral"].GetDouble();
+    options.mMaterialArrays = Settings["adapt_volume_material_arrays"].GetStringArray();
+    options.mEnableCollapse = Settings["adapt_volume_collapse"].GetBool();
+    options.mEnableSplit = Settings["adapt_volume_split"].GetBool();
+    options.mEnableSwap = Settings["adapt_volume_swap"].GetBool();
+    options.mEnableSmooth = Settings["adapt_volume_smooth"].GetBool();
+    options.mBoundarySizing = mio::adapt_volume_boundary_sizing_from_name(Settings["adapt_volume_boundary_sizing"].GetString());
+    return options;
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+Parameters AdaptVolumeReport(const mio::AdaptVolumeResult& rResult)
+{
+    Parameters report(R"({})");
+    report.AddInt("tetrahedra_before", static_cast<int>(rResult.mNumTetsBefore));
+    report.AddInt("tetrahedra_after", static_cast<int>(rResult.mNumTetsAfter));
+    report.AddInt("points_before", static_cast<int>(rResult.mNumPointsBefore));
+    report.AddInt("points_after", static_cast<int>(rResult.mNumPointsAfter));
+    report.AddInt("collapsed", static_cast<int>(rResult.mNumCollapsed));
+    report.AddInt("split", static_cast<int>(rResult.mNumSplit));
+    report.AddInt("swapped", static_cast<int>(rResult.mNumSwapped));
+    report.AddInt("smoothed", static_cast<int>(rResult.mNumSmoothed));
+    report.AddDouble("min_dihedral_before", rResult.mMinDihedralBefore);
+    report.AddDouble("min_dihedral_after", rResult.mMinDihedralAfter);
+    report.AddDouble("max_dihedral_before", rResult.mMaxDihedralBefore);
+    report.AddDouble("max_dihedral_after", rResult.mMaxDihedralAfter);
+    report.AddDouble("mean_quality_before", rResult.mMeanQualityBefore);
+    report.AddDouble("mean_quality_after", rResult.mMeanQualityAfter);
+    report.AddDouble("max_boundary_deviation", rResult.mMaxBoundaryDeviation);
+    report.AddDouble("volume_before", rResult.mVolumeBefore);
+    report.AddDouble("volume_after", rResult.mVolumeAfter);
+    report.AddInt("iterations", rResult.mIterations);
+    report.AddStringArray("warnings", rResult.mWarnings);
+    return report;
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+/// The report "offset_surface" and "thicken" share.
+Parameters OffsetSurfaceReport(const mio::OffsetSurfaceResult& rResult)
+{
+    Parameters report(R"({})");
+    report.AddInt("not_visible_points", static_cast<int>(rResult.mNumNotVisible));
+    report.AddInt("clamped_points", static_cast<int>(rResult.mNumClamped));
+    report.AddInt("folded_faces", static_cast<int>(rResult.mNumFolded));
+    report.AddDouble("max_move", rResult.mMaxMove);
+    report.AddInt("rim_quads", static_cast<int>(rResult.mNumRimQuads));
+    report.AddStringArray("warnings", rResult.mWarnings);
+    return report;
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
 /// The criteria of "select"; each "select_*" switch turns one on, and the ones on intersect.
 mio::SelectOptions ReadSelectOptions(Parameters Settings)
 {
@@ -914,6 +1003,10 @@ Parameters MeshioPlusPlusMeshOperations::GetCapabilities()
     capabilities.AddBool("netgen", mio::tetrahedralize_has_netgen());
     capabilities.AddBool("mmg", mio::mmg_available());
     capabilities.AddBool("mmg_elas", mio::mmg_has_elas());
+    capabilities.AddStringArray("tetrahedralize_backends", mio::tetrahedralize_backends());
+    capabilities.AddStringArray("quad_remeshers", mio::remesh_quads_backends());
+    capabilities.AddBool("boolean", mio::has_boolean_provider());
+    capabilities.AddBool("cutcells", mio::cut_has_cutcells());
     return capabilities;
 }
 
@@ -1411,7 +1504,77 @@ Parameters MeshioPlusPlusMeshOperations::GetDefaultParameters()
         "reconstruct_resolution"                       : 0,
         "reconstruct_max_distance"                     : 0.0,
         "reconstruct_estimate_normals"                 : true,
-        "reconstruct_normals_k"                        : 16
+        "reconstruct_normals_k"                        : 16,
+
+        "tet_post_optimize"                            : false,
+
+        "octree_mesh_volume_fix"                       : true,
+        "octree_mesh_zero_volume_factor"               : 1e-6,
+        "octree_mesh_cap_flatness"                     : 0.01,
+        "octree_mesh_crossing_margin"                  : 0.01,
+        "octree_mesh_crossing_gap"                     : 0.05,
+        "octree_mesh_post_adapt"                       : false,
+
+        "adapt_volume_hmin"                            : 0.0,
+        "adapt_volume_hmax"                            : 0.0,
+        "adapt_volume_hgrad"                           : 1.3,
+        "adapt_volume_hausd"                           : 0.0,
+        "adapt_volume_hausd_relative"                  : false,
+        "adapt_volume_curvature_sizing"                : false,
+        "adapt_volume_corner_angle"                    : 30.0,
+        "adapt_volume_max_normal_deviation"            : 30.0,
+        "adapt_volume_preserve_boundary"               : false,
+        "adapt_volume_quality"                         : "min_dihedral",
+        "adapt_volume_quality_min"                     : -1.0,
+        "adapt_volume_max_iterations"                  : 10,
+        "adapt_volume_target_min_dihedral"             : 0.0,
+        "adapt_volume_material_arrays"                 : [],
+        "adapt_volume_collapse"                        : true,
+        "adapt_volume_split"                           : true,
+        "adapt_volume_swap"                            : true,
+        "adapt_volume_smooth"                          : true,
+        "adapt_volume_boundary_sizing"                 : "input",
+
+        "quads_backend"                                : "auto",
+        "quads_target_faces"                           : 0,
+        "quads_sharp"                                  : false,
+        "quads_boundary"                               : true,
+        "quads_adaptive"                               : false,
+        "quads_dominant"                               : false,
+        "quads_seed"                                   : 0,
+        "quads_max_cells"                              : 50000000,
+
+        "check_tet_zero_volume_factor"                 : 1e-6,
+
+        "subdivide_scheme"                             : "loop",
+        "subdivide_crease_angle"                       : 60.0,
+        "subdivide_interpolate_point_data"             : true,
+        "subdivide_record_parent_ids"                  : false,
+
+        "offset_distance"                              : 0.0,
+        "offset_smooth_iterations"                     : 0,
+        "thicken_thickness"                            : 0.0,
+        "thicken_side"                                 : "inward",
+
+        "islands_connectivity"                         : "edge",
+        "islands_min_diagonal"                         : 0.01,
+        "islands_min_area"                             : 0.0,
+        "islands_min_cells"                            : 0,
+        "islands_relative"                             : true,
+        "islands_dry_run"                              : false,
+
+        "clip_keep_below"                              : true,
+        "clip_cap"                                     : true,
+
+        "cut_level_sets"                               : [],
+        "cut_planes"                                   : [],
+        "cut_selection"                                : "",
+        "cut_include_uncut"                            : true,
+        "cut_backend"                                  : "auto",
+        "cut_degree"                                   : 2,
+        "cut_triangulate"                              : false,
+        "cut_order"                                    : 2,
+        "cut_record_parent_ids"                        : true
     })");
 
     return params;
@@ -2363,11 +2526,23 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
 
     } else if (operation == "tetrahedralize") {
         // Fills a closed triangle surface with tetrahedra: Netgen keeps the surface's triangles,
-        // the native octree backend fits it ("auto" takes Netgen when meshio++ has it).
+        // the native octree backend fits it ("auto" takes Netgen when meshio++ has it). The
+        // names GetCapabilities()["tetrahedralize_backends"] lists are accepted.
         mio::TetrahedralizeOptions options;
-        options.mBackend = ReadEnum<mio::TetrahedralizeBackend>(Settings, "tet_backend",
-            {{"auto", mio::TetrahedralizeBackend::Auto}, {"netgen", mio::TetrahedralizeBackend::Netgen},
-             {"octree", mio::TetrahedralizeBackend::Octree}});
+        const std::string backend = Settings["tet_backend"].GetString();
+        if (backend == "auto") {
+            options.mBackend = mio::TetrahedralizeBackend::Auto;
+        } else if (backend == "netgen") {
+            options.mBackend = mio::TetrahedralizeBackend::Netgen;
+        } else if (backend == "octree") {
+            options.mBackend = mio::TetrahedralizeBackend::Octree;
+        } else {
+            // A registered mesher ("tetgen", "gmsh", "ftetwild", a plugin's): meshio++ refuses
+            // an unknown or uninstalled one by name.
+            options.mBackend = mio::TetrahedralizeBackend::Named;
+            options.mProvider = backend;
+        }
+        options.mPostOptimize = Settings["tet_post_optimize"].GetBool();
         options.mMaxSize = Settings["tet_max_size"].GetDouble();
         options.mMaxVolume = Settings["tet_max_volume"].GetDouble();
         options.mGrading = Settings["tet_grading"].GetDouble();
@@ -2561,6 +2736,13 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         options.mUntangleIterations = Settings["octree_mesh_untangle_iterations"].GetInt();
         options.mMaxCells = Settings["max_cells"].GetInt();
         options.mMaxTets = Settings["octree_mesh_max_tets"].GetInt();
+        options.mVolumeFix = Settings["octree_mesh_volume_fix"].GetBool();
+        options.mZeroVolumeFactor = Settings["octree_mesh_zero_volume_factor"].GetDouble();
+        options.mCapFlatness = Settings["octree_mesh_cap_flatness"].GetDouble();
+        options.mCrossingMargin = Settings["octree_mesh_crossing_margin"].GetDouble();
+        options.mCrossingGap = Settings["octree_mesh_crossing_gap"].GetDouble();
+        options.mPostAdapt = Settings["octree_mesh_post_adapt"].GetBool();
+        options.mAdapt = ReadAdaptVolumeOptions(Settings);
         mio::OctreeMeshResult result = mio::octree_mesh(mesh, options);
         report.AddString("output", mio::octree_mesh_output_name(result.mOutput));
         report.AddVector("origin", ToVector(result.mOrigin));
@@ -2604,6 +2786,19 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         report.AddBool("guarantee_applies", result.mGuaranteeApplies);
         report.AddInt("winding_rechecks", static_cast<int>(result.mNumWindingRechecks));
         report.AddInt("winding_skipped", static_cast<int>(result.mNumWindingSkipped));
+        report.AddInt("gaps_filled", static_cast<int>(result.mNumGapsFilled));
+        report.AddInt("gaps_skipped", static_cast<int>(result.mNumGapsSkipped));
+        report.AddInt("collapsed", static_cast<int>(result.mNumCollapsed));
+        report.AddInt("caps_removed", static_cast<int>(result.mNumCapsRemoved));
+        report.AddInt("split", static_cast<int>(result.mNumSplit));
+        report.AddInt("slivers", static_cast<int>(result.mNumSlivers));
+        report.AddInt("untangled", static_cast<int>(result.mNumUntangled));
+        report.AddInt("reordered", static_cast<int>(result.mNumReordered));
+        report.AddInt("overlaps", static_cast<int>(result.mNumOverlaps));
+        report.AddBool("adapted", result.mAdapted);
+        if (result.mAdapted) {
+            report.AddValue("adapt", AdaptVolumeReport(result.mAdapt));
+        }
         report.AddStringArray("warnings", result.mWarnings);
         RenameResultArray(result.mMesh, mio::DataLocation::Point, mio::kSdfDistanceName,
                           Settings["output"].GetString());
@@ -2632,6 +2827,157 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         report.AddDouble("initial_energy", result.mInitialEnergy);
         report.AddDouble("energy", result.mEnergy);
         report.AddInt("stop", static_cast<int>(result.mStop));
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "adapt_volume") {
+        // Remeshes a tetrahedral mesh towards a graded size field, keeping the boundary within a
+        // Hausdorff bound; native, unlike the MMG-based "adapt".
+        mio::AdaptVolumeOptions options = ReadAdaptVolumeOptions(Settings);
+        options.mFrozen = ReadFrozenFlags(Settings["frozen"]);
+        mio::AdaptVolumeResult result = mio::adapt_volume(mesh, options);
+        report = AdaptVolumeReport(result);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "remesh_quads") {
+        // Quad remeshing of a surface by an external program (QuadriFlow, Instant Meshes);
+        // GetCapabilities()["quad_remeshers"] lists the ones found.
+        mio::RemeshQuadsOptions options;
+        options.mBackend = Settings["quads_backend"].GetString();
+        options.mTargetFaces = Settings["quads_target_faces"].GetInt();
+        options.mSharp = Settings["quads_sharp"].GetBool();
+        options.mBoundary = Settings["quads_boundary"].GetBool();
+        options.mAdaptive = Settings["quads_adaptive"].GetBool();
+        options.mDominant = Settings["quads_dominant"].GetBool();
+        options.mSeed = Settings["quads_seed"].GetInt();
+        options.mMaxCells = Settings["quads_max_cells"].GetInt();
+        mio::RemeshQuadsResult result = mio::remesh_quads(mesh, options);
+        report.AddString("backend", result.mBackend);
+        report.AddInt("quadrilaterals", static_cast<int>(result.mNumQuads));
+        report.AddInt("triangles", static_cast<int>(result.mNumTriangles));
+        report.AddInt("number_of_points", static_cast<int>(result.mNumPoints));
+        report.AddDouble("min_scaled_jacobian", result.mMinScaledJacobian);
+        report.AddDouble("mean_scaled_jacobian", result.mMeanScaledJacobian);
+        report.AddDouble("hausdorff_to_surface", result.mHausdorffToSurface);
+        report.AddStringArray("warnings", result.mWarnings);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "check_tetrahedra") {
+        // Report-only: inverted, degenerate and overlapping tetrahedra.
+        mio::TetrahedraCheckOptions options;
+        options.mZeroVolumeFactor = Settings["check_tet_zero_volume_factor"].GetDouble();
+        const mio::TetrahedraCheckResult result = mio::check_tetrahedra(mesh, options);
+        report.AddBool("valid", result.mValid);
+        report.AddInt("tetrahedra", static_cast<int>(result.mNumTetrahedra));
+        report.AddInt("inverted", static_cast<int>(result.mNumInverted));
+        report.AddInt("degenerate", static_cast<int>(result.mNumDegenerate));
+        report.AddInt("overlaps", static_cast<int>(result.mNumOverlaps));
+        report.AddDouble("min_volume", result.mMinVolume);
+        report.AddDouble("max_volume", result.mMaxVolume);
+        report.AddStringArray("warnings", result.mWarnings);
+        return report;
+
+    } else if (operation == "subdivide_surface") {
+        // Smooth subdivision (Loop or Catmull-Clark), unlike "subdivide", which keeps the shape.
+        mio::SubdivideSurfaceOptions options;
+        options.mScheme = mio::subdivision_scheme_from_name(Settings["subdivide_scheme"].GetString());
+        options.mLevels = Settings["levels"].GetInt();
+        options.mCreaseAngle = Settings["subdivide_crease_angle"].GetDouble();
+        options.mPreserveBoundary = Settings["preserve_boundary"].GetBool();
+        options.mInterpolatePointData = Settings["subdivide_interpolate_point_data"].GetBool();
+        options.mRecordParentIds = Settings["subdivide_record_parent_ids"].GetBool();
+        mio::SubdivideSurfaceResult result = mio::subdivide_surface(mesh, options);
+        report.AddInt("crease_edges", static_cast<int>(result.mNumCreaseEdges));
+        report.AddInt("boundary_edges", static_cast<int>(result.mNumBoundaryEdges));
+        report.AddStringArray("warnings", result.mWarnings);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "offset_surface") {
+        // Moves a surface along its normals.
+        mio::OffsetSurfaceOptions options;
+        options.mDistance = Settings["offset_distance"].GetDouble();
+        options.mSmoothIterations = Settings["offset_smooth_iterations"].GetInt();
+        mio::OffsetSurfaceResult result = mio::offset_surface(mesh, options);
+        report = OffsetSurfaceReport(result);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "thicken") {
+        // Gives a surface a thickness: both layers, joined along the open rim.
+        mio::ThickenOptions options;
+        options.mThickness = Settings["thicken_thickness"].GetDouble();
+        options.mSide = mio::thicken_side_from_name(Settings["thicken_side"].GetString());
+        options.mSmoothIterations = Settings["offset_smooth_iterations"].GetInt();
+        mio::OffsetSurfaceResult result = mio::thicken(mesh, options);
+        report = OffsetSurfaceReport(result);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "remove_islands") {
+        // Drops the connected components below a size, area or cell count threshold.
+        mio::RemoveIslandsOptions options;
+        options.mConnectivity = mio::island_connectivity_from_name(Settings["islands_connectivity"].GetString());
+        options.mMinDiagonal = Settings["islands_min_diagonal"].GetDouble();
+        options.mMinArea = Settings["islands_min_area"].GetDouble();
+        options.mMinCells = Settings["islands_min_cells"].GetInt();
+        options.mRelative = Settings["islands_relative"].GetBool();
+        options.mDryRun = Settings["islands_dry_run"].GetBool();
+        mio::RemoveIslandsResult result = mio::remove_islands(mesh, options);
+        report.AddInt("number_of_components", static_cast<int>(result.mNumComponents));
+        report.AddInt("components_removed", static_cast<int>(result.mNumRemoved));
+        report.AddInt("cells_removed", static_cast<int>(result.mNumCellsRemoved));
+        report.AddInt("points_removed", static_cast<int>(result.mNumPointsRemoved));
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "flip_normals") {
+        // Reverses the winding of the surface cells, of "region" only when given.
+        mio::FlipNormalsResult result = mio::flip_normals(mesh, Settings["region"].GetString());
+        report.AddInt("number_of_flipped", static_cast<int>(result.mNumFlipped));
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "clip") {
+        // Cuts a triangle surface by a plane, keeping one side and optionally capping the cut.
+        mio::ClipOptions options;
+        options.mOrigin = ReadVector3(Settings, "origin");
+        options.mNormal = ReadVector3(Settings, "normal");
+        options.mKeepBelow = Settings["clip_keep_below"].GetBool();
+        options.mCap = Settings["clip_cap"].GetBool();
+        mio::ClipResult result = mio::clip(mesh, options);
+        report.AddInt("triangles_kept", static_cast<int>(result.mNumKept));
+        report.AddInt("triangles_split", static_cast<int>(result.mNumSplit));
+        report.AddInt("cap_triangles", static_cast<int>(result.mNumCapTriangles));
+        report.AddInt("capped_loops", static_cast<int>(result.mNumLoops));
+        report.AddInt("open_chains", static_cast<int>(result.mNumOpenChains));
+        report.AddStringArray("warnings", result.mWarnings);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "cut") {
+        // The part of a mesh on one side of one or several level sets (nodal arrays carried in
+        // with the field data settings, or planes). Needs a meshio++ built with CutCells.
+        mio::CutOptions options;
+        options.mLevelSets = Settings["cut_level_sets"].GetStringArray();
+        for (std::size_t i = 0; i < Settings["cut_planes"].size(); ++i) {
+            Parameters plane = Settings["cut_planes"][i];
+            plane.ValidateAndAssignDefaults(Parameters(R"({
+                "origin" : [0.0, 0.0, 0.0],
+                "normal" : [1.0, 0.0, 0.0]
+            })"));
+            options.mPlanes.push_back({ReadVector3(plane, "origin"), ReadVector3(plane, "normal")});
+        }
+        options.mSelection = Settings["cut_selection"].GetString();
+        options.mIncludeUncut = Settings["cut_include_uncut"].GetBool();
+        options.mBackend = Settings["cut_backend"].GetString();
+        options.mDegree = Settings["cut_degree"].GetInt();
+        options.mTriangulate = Settings["cut_triangulate"].GetBool();
+        options.mOrder = Settings["cut_order"].GetInt();
+        options.mRecordParentIds = Settings["cut_record_parent_ids"].GetBool();
+        mio::CutLevelSetResult result = mio::cut_level_set(mesh, options);
+        report.AddInt("number_of_cells", static_cast<int>(result.mNumCells));
+        report.AddInt("cut_cells", static_cast<int>(result.mNumCutCells));
+        report.AddInt("uncut_cells", static_cast<int>(result.mNumUncutCells));
+        report.AddInt("pieces", static_cast<int>(result.mNumPieces));
+        report.AddInt("dimension", result.mDimension);
+        report.AddDouble("measure", result.mMeasure);
+        report.AddString("selection", result.mSelection);
+        report.AddString("backend", result.mBackend);
+        report.AddStringArray("warnings", result.mWarnings);
         StoreResult(result.mMesh, rDestination);
 
     } else if (operation == "select") {
@@ -3312,6 +3658,41 @@ Parameters MeshioPlusPlusMeshOperations::FindIntersections(
     mio::FindIntersectionsResult result = mio::find_intersections(first, second, ReadFindIntersectionsOptions(Settings));
     Parameters report = FindIntersectionsReport(result);
     StoreResult(result.mSegments, rDestination);
+    return report;
+
+    KRATOS_CATCH("")
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+Parameters MeshioPlusPlusMeshOperations::MeshBoolean(
+    const ModelPart& rFirst,
+    const ModelPart& rSecond,
+    Parameters Settings,
+    ModelPart& rDestination
+    )
+{
+    KRATOS_TRY
+
+    KRATOS_ERROR_IF(rFirst.IsDistributed() || rSecond.IsDistributed())
+        << "The meshio++ operations do not support distributed model parts" << std::endl;
+
+    Settings.ValidateAndAssignDefaults(Parameters(R"({
+        "boolean_operation" : "union",
+        "boolean_backend"   : ""
+    })"));
+
+    const mio::Mesh first = Internals::ModelPartToMesh(rFirst);
+    const mio::Mesh second = Internals::ModelPartToMesh(rSecond);
+    mio::MeshBooleanOptions options;
+    options.mOp = mio::boolean_op_from_name(Settings["boolean_operation"].GetString());
+    options.mBackend = Settings["boolean_backend"].GetString();
+    mio::MeshBooleanResult result = mio::mesh_boolean(first, second, options);
+    Parameters report(R"({})");
+    report.AddString("backend", result.mBackend);
+    report.AddInt("triangles", static_cast<int>(result.mNumTriangles));
+    StoreResult(result.mMesh, rDestination);
     return report;
 
     KRATOS_CATCH("")
