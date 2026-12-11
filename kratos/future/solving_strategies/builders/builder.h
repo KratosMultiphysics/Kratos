@@ -338,7 +338,7 @@ public:
      * @param rConstraintsConstantVector The constraints constant vector
      * @param rSolutionVector The solution vector
      */
-    void CalculateSolutionVector(
+    void ApplyConstraintsToSolution(
         const VectorType& rEffectiveSolutionVector,
         const MatrixType& rConstraintsRelationMatrix,
         const VectorType& rConstraintsConstantVector,
@@ -373,7 +373,7 @@ public:
      * @param rConstraintsConstantVector The constraints constant vector
      * @param rSolutionVector The solution vector
      */
-    void CalculateSolutionVector(
+    void ApplyConstraintsToSolution(
         const DofsArrayType& rEffectiveDofSet,
         const MatrixType& rConstraintsRelationMatrix,
         const VectorType& rConstraintsConstantVector,
@@ -391,7 +391,7 @@ public:
         });
 
         // Calculate the complete solution vector from the effective one
-        this->CalculateSolutionVector(y, rConstraintsRelationMatrix, rConstraintsConstantVector, rSolutionVector);
+        this->ApplyConstraintsToSolution(y, rConstraintsRelationMatrix, rConstraintsConstantVector, rSolutionVector);
     }
 
     /**

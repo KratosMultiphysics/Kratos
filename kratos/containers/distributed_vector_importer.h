@@ -130,6 +130,8 @@ public:
     :
         mrComm(rOther.mrComm),
         mpNumbering(make_unique<DistributedNumbering<IndexType>>(*rOther.mpNumbering)),
+        mImportedDataSize(rOther.mImportedDataSize),
+        mToSendByColor(rOther.mToSendByColor),
         mLocalIByColor(rOther.mLocalIByColor),
         mLocallyOwnedIds(rOther.mLocallyOwnedIds),
         mIdOfLocallyOwnedTerms(rOther.mIdOfLocallyOwnedTerms),
@@ -302,8 +304,8 @@ private:
     ///@name Un accessible methods
     ///@{
 
-    /// Assignment operator.
-    DistributedVectorImporter& operator=(DistributedVectorImporter const& rOther){}
+    /// Assignment operator. Not possible since mrComm is a reference member (the previous empty-body definition was undefined behaviour if ever called)
+    DistributedVectorImporter& operator=(DistributedVectorImporter const& rOther) = delete;
 
 
 

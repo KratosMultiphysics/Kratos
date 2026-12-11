@@ -991,7 +991,7 @@ private:
             // Apply the master-slave constraints to the prediction effective vector
             auto& r_dof_set = *(rImplicitStrategyData.pGetDofSet());
             VectorType x_p(r_dof_set.size());
-            (this->GetBuilder()).CalculateSolutionVector(y_p, *p_constraints_T, *p_constraints_Q, x_p); // x_p = T*y_p + q
+            (this->GetBuilder()).ApplyConstraintsToSolution(y_p, *p_constraints_T, *p_constraints_Q, x_p); // x_p = T*y_p + q
 
             // Update the nodal DOFs with the constrained prediction vector
             block_for_each(r_dof_set, [&x_p](DofType& rDof){
