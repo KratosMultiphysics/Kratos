@@ -29,6 +29,7 @@
 #include "utilities/reduction_utilities.h"
 #include "contact_structural_mechanics_application_variables.h"
 #include "utilities/sparse_matrix_multiplication_utility.h"
+#include "utilities/csr_block_extraction_utility.h"
 #include "custom_utilities/logging_settings.hpp"
 
 namespace Kratos
@@ -962,247 +963,57 @@ protected:
         if (NeedAllocation)
             AllocateBlocks();
 
-        // Get access to A data
-        // The CSR storage index type differs between the backends (std::size_t
-        // for uBLAS, signed for the Eigen wrapper); name it from the matrix's
-        // own array typedefs instead of hardcoding one or the other.
-        using MatrixIndexType = typename SparseMatrixType::index_array_type::value_type;
-        const MatrixIndexType* index1 = rA.index1_data().begin();
-        const MatrixIndexType* index2 = rA.index2_data().begin();
-        const double* values = rA.value_data().begin();
+        // The blocks of the saddle-point system are extracted out of A with the generic
+        // CSR block extraction utility: the classification into block groups
+        // (mWhichBlockType) and the global-to-local renumbering (mGlobalToLocalIndexing)
+        // computed above define the row/column partition, and the whole set of blocks is
+        // obtained with a single counting + a single filling pass over the original matrix.
+        const SizeType global_size = rA.size1();
 
-        // Allocate the auxiliary blocks by push_back
-        SparseMatrixType KMLMA(master_size, lm_active_size);            /// The master-active LM block (this is the big block of M)
-        SparseMatrixType KLMALMA(lm_active_size, lm_active_size);       /// The active LM-active LM block
-        SparseMatrixType KSALMA(slave_active_size, lm_active_size);     /// The active slave-active LM block (this is the big block of D, diagonal)
-        SparseMatrixType KLMILMI(lm_inactive_size, lm_inactive_size);   /// The inactive LM- inactive LM block (diagonal)
-
-        IndexType* KMLMA_ptr = new IndexType[master_size + 1];
-        IndexType* mKSAN_ptr = new IndexType[slave_active_size + 1];
-        IndexType* mKSAM_ptr = new IndexType[slave_active_size + 1];
-        IndexType* mKSASI_ptr = new IndexType[slave_active_size + 1];
-        IndexType* mKSASA_ptr = new IndexType[slave_active_size + 1];
-        IndexType* KSALMA_ptr = new IndexType[slave_active_size + 1];
-        IndexType* KLMILMI_ptr = new IndexType[lm_inactive_size + 1];
-        IndexType* KLMALMA_ptr = new IndexType[lm_active_size + 1];
-
-        IndexPartition<std::size_t>(master_size +1).for_each([&](std::size_t i) {
-            KMLMA_ptr[i] = 0;
-        });
-        IndexPartition<std::size_t>(slave_active_size +1).for_each([&](std::size_t i) {
-            mKSAN_ptr[i] = 0;
-            mKSAM_ptr[i] = 0;
-            mKSASI_ptr[i] = 0;
-            mKSASA_ptr[i] = 0;
-            KSALMA_ptr[i] = 0;
-        });
-        IndexPartition<std::size_t>(lm_inactive_size +1).for_each([&](std::size_t i) {
-            KLMILMI_ptr[i] = 0;
-        });
-        IndexPartition<std::size_t>(lm_active_size +1).for_each([&](std::size_t i) {
-            KLMALMA_ptr[i] = 0;
+        std::vector<unsigned char> block_group_of(global_size);
+        std::vector<IndexType> local_position_of(global_size);
+        IndexPartition<IndexType>(global_size).for_each([&](IndexType i) {
+            block_group_of[i] = static_cast<unsigned char>(mWhichBlockType[i]);
+            local_position_of[i] = mGlobalToLocalIndexing[i];
         });
 
-        // We iterate over original matrix
-        IndexPartition<std::size_t>(rA.size1()).for_each([&](std::size_t i) {
-            const IndexType row_begin = index1[i];
-            const IndexType row_end   = index1[i+1];
-            const IndexType local_row_id = mGlobalToLocalIndexing[i];
+        // The number of dofs of every block group, indexed by the BlockType enumeration value
+        const std::vector<IndexType> group_sizes = {
+            other_dof_size, master_size, slave_inactive_size,
+            slave_active_size, lm_inactive_size, lm_active_size};
 
-            IndexType KMLMA_cols = 0;
-            IndexType mKSAN_cols = 0;
-            IndexType mKSAM_cols = 0;
-            IndexType mKSASI_cols = 0;
-            IndexType mKSASA_cols = 0;
-            IndexType KSALMA_cols = 0;
-            IndexType KLMILMI_cols = 0;
-            IndexType KLMALMA_cols = 0;
+        const auto group = [](BlockType B) { return static_cast<IndexType>(B); };
 
-            if ( mWhichBlockType[i] == BlockType::MASTER) { // KMLMA
-                for (IndexType j=row_begin; j<row_end; j++) {
-                    const IndexType col_index = index2[j];
-                    if ( mWhichBlockType[col_index] == BlockType::LM_ACTIVE) { // KMLMA block
-                        ++KMLMA_cols;
-                    }
-                }
-                KRATOS_DEBUG_ERROR_IF(local_row_id > master_size) << "MASTER:: Local row ID: " << local_row_id <<" is greater than the number of rows " << master_size << std::endl;
-                KMLMA_ptr[local_row_id + 1] = KMLMA_cols;
-            } else if ( mWhichBlockType[i] == BlockType::SLAVE_ACTIVE) { //either KSAN or KSAM or KSASA or KSASA or KSALM
-                for (IndexType j=row_begin; j<row_end; j++) {
-                    const IndexType col_index = index2[j];
-                    if (mWhichBlockType[col_index] == BlockType::OTHER) {                 // KSAN block
-                        ++mKSAN_cols;
-                    } else if (mWhichBlockType[col_index] == BlockType::MASTER) {         // KSAM block
-                        ++mKSAM_cols;
-                    } else if (mWhichBlockType[col_index] == BlockType::SLAVE_INACTIVE) { // KSASI block
-                        ++mKSASI_cols;
-                    } else if (mWhichBlockType[col_index] == BlockType::SLAVE_ACTIVE) {   // KSASA block
-                        ++mKSASA_cols;
-                    } else if ( mWhichBlockType[col_index] == BlockType::LM_ACTIVE) {     // KSALMA block (diagonal)
-                        ++KSALMA_cols;
-                    }
-                }
-                KRATOS_DEBUG_ERROR_IF(local_row_id > slave_active_size) << "SLAVE_ACTIVE:: Local row ID: " << local_row_id <<" is greater than the number of rows " << slave_active_size << std::endl;
-                mKSAN_ptr[local_row_id + 1]  = mKSAN_cols;
-                mKSAM_ptr[local_row_id + 1]  = mKSAM_cols;
-                mKSASI_ptr[local_row_id + 1] = mKSASI_cols;
-                mKSASA_ptr[local_row_id + 1] = mKSASA_cols;
-                KSALMA_ptr[local_row_id + 1] = KSALMA_cols;
-            } else if ( mWhichBlockType[i] == BlockType::LM_INACTIVE) { // KLMILMI
-                for (IndexType j=row_begin; j<row_end; j++) {
-                    const IndexType col_index = index2[j];
-                    if (mWhichBlockType[col_index] == BlockType::LM_INACTIVE) { // KLMILMI block (diagonal)
-                        ++KLMILMI_cols;
-                    }
-                }
-                KRATOS_DEBUG_ERROR_IF(local_row_id > lm_inactive_size) << "LM_INACTIVE:: Local row ID: " << local_row_id <<" is greater than the number of rows " << lm_inactive_size << std::endl;
-                KLMILMI_ptr[local_row_id + 1] = KLMILMI_cols;
-            } else if ( mWhichBlockType[i] == BlockType::LM_ACTIVE) { // KLMALMA
-                for (IndexType j=row_begin; j<row_end; j++) {
-                    const IndexType col_index = index2[j];
-                    if (mWhichBlockType[col_index] == BlockType::LM_ACTIVE) { // KLMALMA block
-                        ++KLMALMA_cols;
-                    }
-                }
-                KRATOS_DEBUG_ERROR_IF(local_row_id > lm_active_size) << "LM_ACTIVE:: Local row ID: " << local_row_id <<" is greater than the number of rows " << lm_active_size << std::endl;
-                KLMALMA_ptr[local_row_id + 1] = KLMALMA_cols;
-            }
-        });
+        // Order matters: the blocks are consumed in this order below
+        const std::vector<CsrBlockExtractionUtility::BlockRequest> block_requests = {
+            {group(BlockType::MASTER),        group(BlockType::LM_ACTIVE)},        // KMLMA
+            {group(BlockType::SLAVE_ACTIVE),  group(BlockType::OTHER)},            // mKSAN
+            {group(BlockType::SLAVE_ACTIVE),  group(BlockType::MASTER)},           // mKSAM
+            {group(BlockType::SLAVE_ACTIVE),  group(BlockType::SLAVE_INACTIVE)},   // mKSASI
+            {group(BlockType::SLAVE_ACTIVE),  group(BlockType::SLAVE_ACTIVE)},     // mKSASA
+            {group(BlockType::SLAVE_ACTIVE),  group(BlockType::LM_ACTIVE)},        // KSALMA
+            {group(BlockType::LM_INACTIVE),   group(BlockType::LM_INACTIVE)},      // KLMILMI
+            {group(BlockType::LM_ACTIVE),     group(BlockType::LM_ACTIVE)}};       // KLMALMA
 
-        // We initialize the blocks sparse matrix
-        std::partial_sum(KMLMA_ptr, KMLMA_ptr + master_size + 1, KMLMA_ptr);
-        const std::size_t KMLMA_nonzero_values = KMLMA_ptr[master_size];
-        IndexType* aux_index2_KMLMA= new IndexType[KMLMA_nonzero_values];
-        double* aux_val_KMLMA= new double[KMLMA_nonzero_values];
+        const auto extracted_blocks = CsrBlockExtractionUtility::ExtractBlocksByGroup(
+            rA, block_group_of.data(), block_group_of.data(),
+            local_position_of.data(), local_position_of.data(),
+            group_sizes, group_sizes, block_requests);
 
-        std::partial_sum(mKSAN_ptr, mKSAN_ptr + slave_active_size + 1, mKSAN_ptr);
-        const std::size_t mKSAN_nonzero_values = mKSAN_ptr[slave_active_size];
-        IndexType* aux_index2_mKSAN= new IndexType[mKSAN_nonzero_values];
-        double* aux_val_mKSAN= new double[mKSAN_nonzero_values];
+        // Allocate the auxiliary blocks used only locally
+        SparseMatrixType KMLMA(master_size, lm_active_size);           /// The master-active LM block (this is the big block of M)
+        SparseMatrixType KSALMA(slave_active_size, lm_active_size);    /// The active slave-active LM block (this is the big block of D, diagonal)
+        SparseMatrixType KLMALMA(lm_active_size, lm_active_size);      /// The active LM-active LM block
+        SparseMatrixType KLMILMI(lm_inactive_size, lm_inactive_size);  /// The inactive LM-inactive LM block (diagonal)
 
-        std::partial_sum(mKSAM_ptr, mKSAM_ptr + slave_active_size + 1, mKSAM_ptr);
-        const std::size_t mKSAM_nonzero_values = mKSAM_ptr[slave_active_size];
-        IndexType* aux_index2_mKSAM= new IndexType[mKSAM_nonzero_values];
-        double* aux_val_mKSAM= new double[mKSAM_nonzero_values];
-
-        std::partial_sum(mKSASI_ptr, mKSASI_ptr + slave_active_size + 1, mKSASI_ptr);
-        const std::size_t mKSASI_nonzero_values = mKSASI_ptr[slave_active_size];
-        IndexType* aux_index2_mKSASI= new IndexType[mKSASI_nonzero_values];
-        double* aux_val_mKSASI= new double[mKSASI_nonzero_values];
-
-        std::partial_sum(mKSASA_ptr, mKSASA_ptr + slave_active_size + 1, mKSASA_ptr);
-        const std::size_t mKSASA_nonzero_values = mKSASA_ptr[slave_active_size];
-        IndexType* aux_index2_mKSASA= new IndexType[mKSASA_nonzero_values];
-        double* aux_val_mKSASA = new double[mKSASA_nonzero_values];
-
-        std::partial_sum(KSALMA_ptr, KSALMA_ptr + slave_active_size + 1, KSALMA_ptr);
-        const std::size_t KSALMA_nonzero_values = KSALMA_ptr[slave_active_size];
-        IndexType* aux_index2_KSALMA= new IndexType[KSALMA_nonzero_values];
-        double* aux_val_KSALMA = new double[KSALMA_nonzero_values];
-
-        std::partial_sum(KLMILMI_ptr, KLMILMI_ptr + lm_inactive_size + 1, KLMILMI_ptr);
-        const std::size_t KLMILMI_nonzero_values = KLMILMI_ptr[lm_inactive_size];
-        IndexType* aux_index2_KLMILMI= new IndexType[KLMILMI_nonzero_values];
-        double* aux_val_KLMILMI = new double[KLMILMI_nonzero_values];
-
-        std::partial_sum(KLMALMA_ptr, KLMALMA_ptr + lm_active_size + 1, KLMALMA_ptr);
-        const std::size_t KLMALMA_nonzero_values = KLMALMA_ptr[lm_active_size];
-        IndexType* aux_index2_KLMALMA = new IndexType[KLMALMA_nonzero_values];
-        double* aux_val_KLMALMA = new double[KLMALMA_nonzero_values];
-
-        // We iterate over original matrix
-        IndexPartition<std::size_t>(rA.size1()).for_each([&](std::size_t i) {
-            const IndexType row_begin = index1[i];
-            const IndexType row_end   = index1[i+1];
-            const IndexType local_row_id = mGlobalToLocalIndexing[i];
-
-            if ( mWhichBlockType[i] == BlockType::MASTER) { // KMLMA
-                IndexType KMLMA_row_beg = KMLMA_ptr[local_row_id];
-                IndexType KMLMA_row_end = KMLMA_row_beg;
-                for (IndexType j=row_begin; j<row_end; j++) {
-                    const IndexType col_index = index2[j];
-                    if ( mWhichBlockType[col_index] == BlockType::LM_ACTIVE) { // KMLMA block
-                        const double value = values[j];
-                        const IndexType local_col_id = mGlobalToLocalIndexing[col_index];
-                        aux_index2_KMLMA[KMLMA_row_end] = local_col_id;
-                        aux_val_KMLMA[KMLMA_row_end] = value;
-                        ++KMLMA_row_end;
-                    }
-                }
-            } else if ( mWhichBlockType[i] == BlockType::SLAVE_ACTIVE) { //either KSAN or KSAM or KSASA or KSASA or KSALM
-                IndexType mKSAN_row_beg = mKSAN_ptr[local_row_id];
-                IndexType mKSAN_row_end = mKSAN_row_beg;
-                IndexType mKSAM_row_beg = mKSAM_ptr[local_row_id];
-                IndexType mKSAM_row_end = mKSAM_row_beg;
-                IndexType mKSASI_row_beg = mKSASI_ptr[local_row_id];
-                IndexType mKSASI_row_end = mKSASI_row_beg;
-                IndexType mKSASA_row_beg = mKSASA_ptr[local_row_id];
-                IndexType mKSASA_row_end = mKSASA_row_beg;
-                IndexType KSALMA_row_beg = KSALMA_ptr[local_row_id];
-                IndexType KSALMA_row_end = KSALMA_row_beg;
-                for (IndexType j=row_begin; j<row_end; j++) {
-                    const IndexType col_index = index2[j];
-                    const double value = values[j];
-                    const IndexType local_col_id = mGlobalToLocalIndexing[col_index];
-                    if (mWhichBlockType[col_index] == BlockType::OTHER) {                 // KSAN block
-                        aux_index2_mKSAN[mKSAN_row_end] = local_col_id;
-                        aux_val_mKSAN[mKSAN_row_end] = value;
-                        ++mKSAN_row_end;
-                    } else if (mWhichBlockType[col_index] == BlockType::MASTER) {         // KSAM block
-                        aux_index2_mKSAM[mKSAM_row_end] = local_col_id;
-                        aux_val_mKSAM[mKSAM_row_end] = value;
-                        ++mKSAM_row_end;
-                    } else if (mWhichBlockType[col_index] == BlockType::SLAVE_INACTIVE) { // KSASI block
-                        aux_index2_mKSASI[mKSASI_row_end] = local_col_id;
-                        aux_val_mKSASI[mKSASI_row_end] = value;
-                        ++mKSASI_row_end;
-                    } else if (mWhichBlockType[col_index] == BlockType::SLAVE_ACTIVE) {   // KSASA block
-                        aux_index2_mKSASA[mKSASA_row_end] = local_col_id;
-                        aux_val_mKSASA[mKSASA_row_end] = value;
-                        ++mKSASA_row_end;
-                    } else if ( mWhichBlockType[col_index] == BlockType::LM_ACTIVE) {     // KSALMA block (diagonal)
-                        aux_index2_KSALMA[KSALMA_row_end] = local_col_id;
-                        aux_val_KSALMA[KSALMA_row_end] = value;
-                        ++KSALMA_row_end;
-                    }
-                }
-            } else if ( mWhichBlockType[i] == BlockType::LM_INACTIVE) { // KLMILMI
-                IndexType KLMILMI_row_beg = KLMILMI_ptr[local_row_id];
-                IndexType KLMILMI_row_end = KLMILMI_row_beg;
-                for (IndexType j=row_begin; j<row_end; j++) {
-                    const IndexType col_index = index2[j];
-                    if (mWhichBlockType[col_index] == BlockType::LM_INACTIVE) { // KLMILMI block (diagonal)
-                        const double value = values[j];
-                        const IndexType local_col_id = mGlobalToLocalIndexing[col_index];
-                        aux_index2_KLMILMI[KLMILMI_row_end] = local_col_id;
-                        aux_val_KLMILMI[KLMILMI_row_end] = value;
-                        ++KLMILMI_row_end;
-                    }
-                }
-            } else if ( mWhichBlockType[i] == BlockType::LM_ACTIVE) { // KLMALMA
-                IndexType KLMALMA_row_beg = KLMALMA_ptr[local_row_id];
-                IndexType KLMALMA_row_end = KLMALMA_row_beg;
-                for (IndexType j=row_begin; j<row_end; j++) {
-                    const IndexType col_index = index2[j];
-                    if (mWhichBlockType[col_index] == BlockType::LM_ACTIVE) { // KLMALMA block
-                        const double value = values[j];
-                        const IndexType local_col_id = mGlobalToLocalIndexing[col_index];
-                        aux_index2_KLMALMA[KLMALMA_row_end] = local_col_id;
-                        aux_val_KLMALMA[KLMALMA_row_end] = value;
-                        ++KLMALMA_row_end;
-                    }
-                }
-            }
-        });
-
-        CreateMatrix(KMLMA, master_size, lm_active_size, KMLMA_ptr, aux_index2_KMLMA, aux_val_KMLMA);
-        CreateMatrix(mKSAN, slave_active_size, other_dof_size, mKSAN_ptr, aux_index2_mKSAN, aux_val_mKSAN);
-        CreateMatrix(mKSAM, slave_active_size, master_size, mKSAM_ptr, aux_index2_mKSAM, aux_val_mKSAM);
-        CreateMatrix(mKSASI, slave_active_size, slave_inactive_size, mKSASI_ptr, aux_index2_mKSASI, aux_val_mKSASI);
-        CreateMatrix(mKSASA, slave_active_size, slave_active_size, mKSASA_ptr, aux_index2_mKSASA, aux_val_mKSASA);
-        CreateMatrix(KSALMA, slave_active_size, lm_active_size, KSALMA_ptr, aux_index2_KSALMA, aux_val_KSALMA);
-        CreateMatrix(KLMILMI, lm_inactive_size, lm_inactive_size, KLMILMI_ptr, aux_index2_KLMILMI, aux_val_KLMILMI);
-        CreateMatrix(KLMALMA, lm_active_size, lm_active_size, KLMALMA_ptr, aux_index2_KLMALMA, aux_val_KLMALMA);
+        CreateMatrixFromBlock(KMLMA,    extracted_blocks[0]);
+        CreateMatrixFromBlock(mKSAN,    extracted_blocks[1]);
+        CreateMatrixFromBlock(mKSAM,    extracted_blocks[2]);
+        CreateMatrixFromBlock(mKSASI,   extracted_blocks[3]);
+        CreateMatrixFromBlock(mKSASA,   extracted_blocks[4]);
+        CreateMatrixFromBlock(KSALMA,   extracted_blocks[5]);
+        CreateMatrixFromBlock(KLMILMI,  extracted_blocks[6]);
+        CreateMatrixFromBlock(KLMALMA,  extracted_blocks[7]);
 
         // The condensation performed below is only legitimate while the mortar operator D is diagonal, which is
         // exactly what the dual LM formulation buys us. A distorted cut breaks it, so we check it here
@@ -1269,41 +1080,50 @@ protected:
         // The auxiliary index structure
         const SizeType nrows = mKDispModified.size1();
         const SizeType ncols = mKDispModified.size2();
-        IndexType* K_disp_modified_ptr_aux1 = new IndexType[nrows + 1];
-        K_disp_modified_ptr_aux1[0] = 0;
 
-        IndexPartition<std::size_t>(rA.size1()).for_each([&](std::size_t i) {
-            if ( mWhichBlockType[i] == BlockType::OTHER) { //either KNN or KNM or KNSI or KNSA
-                ComputeNonZeroColumnsDispDoFs( index1, index2, values,  i, other_dof_initial_index, K_disp_modified_ptr_aux1);
-            } else if ( mWhichBlockType[i] == BlockType::MASTER) { //either KMN or KMM or KMSI or KMLM
-                ComputeNonZeroColumnsDispDoFs( index1, index2, values,  i, master_dof_initial_index, K_disp_modified_ptr_aux1);
-            } else if ( mWhichBlockType[i] == BlockType::SLAVE_INACTIVE) { //either KSIN or KSIM or KSISI or KSISA
-                ComputeNonZeroColumnsDispDoFs( index1, index2, values,  i, slave_inactive_dof_initial_index, K_disp_modified_ptr_aux1);
-            } else if ( mWhichBlockType[i] == BlockType::LM_ACTIVE) { //either KLMAM or KLMASI or KLMASA
-                ComputeNonZeroColumnsPartialDispDoFs( index1, index2, values,  i, assembling_slave_dof_initial_index, K_disp_modified_ptr_aux1);
-            }
-        });
-
-        // We initialize the final sparse matrix
-        std::partial_sum(K_disp_modified_ptr_aux1, K_disp_modified_ptr_aux1 + nrows + 1, K_disp_modified_ptr_aux1);
-        const SizeType nonzero_values_aux1 = K_disp_modified_ptr_aux1[nrows];
-        IndexType* aux_index2_K_disp_modified_aux1 = new IndexType[nonzero_values_aux1];
-        double* aux_val_K_disp_modified_aux1 = new double[nonzero_values_aux1];
-
-        IndexPartition<std::size_t>(rA.size1()).for_each([&](std::size_t i) {
-            if ( mWhichBlockType[i] == BlockType::OTHER) { //either KNN or KNM or KNSI or KNSA
-                ComputeAuxiliaryValuesDispDoFs( index1, index2, values,  i, other_dof_initial_index, K_disp_modified_ptr_aux1, aux_index2_K_disp_modified_aux1, aux_val_K_disp_modified_aux1);
-            } else if ( mWhichBlockType[i] == BlockType::MASTER) { //either KMN or KMM or KMSI or KMLM
-                ComputeAuxiliaryValuesDispDoFs( index1, index2, values,  i, master_dof_initial_index, K_disp_modified_ptr_aux1, aux_index2_K_disp_modified_aux1, aux_val_K_disp_modified_aux1);
-            } else if ( mWhichBlockType[i] == BlockType::SLAVE_INACTIVE) { //either KSIN or KSIM or KSISI or KSISA
-                ComputeAuxiliaryValuesDispDoFs( index1, index2, values,  i, slave_inactive_dof_initial_index, K_disp_modified_ptr_aux1, aux_index2_K_disp_modified_aux1, aux_val_K_disp_modified_aux1);
-            } else if ( mWhichBlockType[i] == BlockType::LM_ACTIVE) { //either KLMAM or KLMASI or KLMASA
-                ComputeAuxiliaryValuesPartialDispDoFs( index1, index2, values,  i, assembling_slave_dof_initial_index, K_disp_modified_ptr_aux1, aux_index2_K_disp_modified_aux1, aux_val_K_disp_modified_aux1);
+        // The first auxiliary matrix gathers, into the condensed displacement structure,
+        // every entry of A coupling displacement dofs: the OTHER/MASTER/SLAVE_INACTIVE
+        // rows keep their group-local positions offset into the condensed row space, the
+        // LM_ACTIVE rows take the place of the (removed) active-slave rows, and the
+        // SLAVE_ACTIVE/LM_INACTIVE rows do not enter at all. In the columns the same
+        // partition applies, with the LM columns dropped.
+        std::vector<IndexType> row_positions_aux1(global_size, CsrBlockExtractionUtility::SkipIndex);
+        std::vector<IndexType> column_positions_aux1(global_size, CsrBlockExtractionUtility::SkipIndex);
+        std::vector<std::uint64_t> row_exclusions_aux1(nrows, 0ull);
+        IndexPartition<IndexType>(global_size).for_each([&](IndexType i) {
+            const IndexType local_pos = mGlobalToLocalIndexing[i];
+            switch (static_cast<int>(mWhichBlockType[i])) {
+                case static_cast<int>(BlockType::OTHER):
+                    row_positions_aux1[i] = local_pos + other_dof_initial_index;
+                    column_positions_aux1[i] = local_pos + other_dof_initial_index;
+                    break;
+                case static_cast<int>(BlockType::MASTER):
+                    row_positions_aux1[i] = local_pos + master_dof_initial_index;
+                    column_positions_aux1[i] = local_pos + master_dof_initial_index;
+                    break;
+                case static_cast<int>(BlockType::SLAVE_INACTIVE):
+                    row_positions_aux1[i] = local_pos + slave_inactive_dof_initial_index;
+                    column_positions_aux1[i] = local_pos + slave_inactive_dof_initial_index;
+                    break;
+                case static_cast<int>(BlockType::SLAVE_ACTIVE):
+                    column_positions_aux1[i] = local_pos + assembling_slave_dof_initial_index;
+                    break;
+                case static_cast<int>(BlockType::LM_ACTIVE):
+                    row_positions_aux1[i] = local_pos + assembling_slave_dof_initial_index;
+                    // the assembled LM rows of the condensed system do not couple any OTHER column dof
+                    row_exclusions_aux1[row_positions_aux1[i]] = 1ull << static_cast<unsigned char>(BlockType::OTHER);
+                    break;
+                default: // LM_INACTIVE: neither rows nor columns of this group enter the condensed system
+                    break;
             }
         });
 
         // Create the first auxiliary matrix
-        CreateMatrix(mKDispModified, nrows, ncols, K_disp_modified_ptr_aux1, aux_index2_K_disp_modified_aux1, aux_val_K_disp_modified_aux1);
+        CreateMatrixFromBlock(mKDispModified, CsrBlockExtractionUtility::ExtractBlock(
+            rA, nrows, ncols,
+            row_positions_aux1.data(), column_positions_aux1.data(),
+            static_cast<IndexType>(BlockType::LM_ACTIVE) + 1u,
+            block_group_of.data(), row_exclusions_aux1.data()));
 
         // Now we create the second matrix block to sum
         IndexType* K_disp_modified_ptr_aux2 = new IndexType[nrows + 1];
@@ -1493,212 +1313,6 @@ private:
     ///@name Private Operations
     ///@{
 
-    /**
-     * @brief This method is mean to avoid code duplication when computing the non zero terms in the Aux1 matrix
-     * @param Index1 The indexes of nonzero rows
-     * @param Index2 The indexes of nonzero columns
-     * @param Values The array containing the values of the matrix
-     * @param CurrentRow The current row computed
-     * @param InitialIndex The index corresponding to the current row in the global contribution
-     * @param Ptr The nonzero terms of each column
-     */
-    template<class TIndexType> // the CSR index type differs between the backends
-    inline void ComputeNonZeroColumnsDispDoFs(
-        const TIndexType* Index1,
-        const TIndexType* Index2,
-        const double* Values,
-        const int CurrentRow,
-        const IndexType InitialIndex,
-        IndexType* Ptr
-        )
-    {
-        const IndexType row_begin = Index1[CurrentRow];
-        const IndexType row_end   = Index1[CurrentRow + 1];
-
-        IndexType cols = 0;
-
-        const IndexType local_row_id = mGlobalToLocalIndexing[CurrentRow] + InitialIndex;
-        for (IndexType j=row_begin; j<row_end; j++) {
-            const IndexType col_index = Index2[j];
-            if (mWhichBlockType[col_index] == BlockType::OTHER) {
-                ++cols;
-            } else if (mWhichBlockType[col_index] == BlockType::MASTER) {
-                ++cols;
-            } else if (mWhichBlockType[col_index] == BlockType::SLAVE_INACTIVE) {
-                ++cols;
-            } else if (mWhichBlockType[col_index] == BlockType::SLAVE_ACTIVE) {
-                ++cols;
-            }
-        }
-        Ptr[local_row_id + 1] = cols;
-    }
-
-    /**
-     * @brief This method is mean to avoid code duplication when computing the non zero terms in the Aux1 matrix
-     * @details The same as the previous one but not taking into account the contribution of the other dofs
-     * @param Index1 The indexes of nonzero rows
-     * @param Index2 The indexes of nonzero columns
-     * @param Values The array containing the values of the matrix
-     * @param CurrentRow The current row computed
-     * @param InitialIndex The index corresponding to the current row in the global contribution
-     * @param Ptr The nonzero terms of each column
-     */
-    template<class TIndexType> // the CSR index type differs between the backends
-    inline void ComputeNonZeroColumnsPartialDispDoFs(
-        const TIndexType* Index1,
-        const TIndexType* Index2,
-        const double* Values,
-        const int CurrentRow,
-        const IndexType InitialIndex,
-        IndexType* Ptr
-        )
-    {
-        const IndexType row_begin = Index1[CurrentRow];
-        const IndexType row_end   = Index1[CurrentRow + 1];
-
-        IndexType cols = 0;
-
-        const IndexType local_row_id = mGlobalToLocalIndexing[CurrentRow] + InitialIndex;
-        for (IndexType j=row_begin; j<row_end; j++) {
-            const IndexType col_index = Index2[j];
-            if (mWhichBlockType[col_index] == BlockType::MASTER) {
-                ++cols;
-            } else if (mWhichBlockType[col_index] == BlockType::SLAVE_INACTIVE) {
-                ++cols;
-            } else if (mWhichBlockType[col_index] == BlockType::SLAVE_ACTIVE) {
-                ++cols;
-            }
-        }
-        Ptr[local_row_id + 1] = cols;
-    }
-
-    /**
-     * @brief This method is mean to avoid code duplication when evaluate the terms of the Aux1 matrix
-     * @param Index1 The indexes of nonzero rows
-     * @param Index2 The indexes of nonzero columns
-     * @param Values The array containing the values of the matrix
-     * @param CurrentRow The current row computed
-     * @param InitialIndex The index corresponding to the current row in the global contribution
-     * @param Ptr The nonzero terms of each column
-     * @param AuxIndex2 The indexes of the non zero columns
-     * @param AuxVals The values of the final matrix
-     */
-    template<class TIndexType> // the CSR index type differs between the backends
-    inline void ComputeAuxiliaryValuesDispDoFs(
-        const TIndexType* Index1,
-        const TIndexType* Index2,
-        const double* Values,
-        const int CurrentRow,
-        const IndexType InitialIndex,
-        IndexType* Ptr,
-        IndexType* AuxIndex2,
-        double* AuxVals
-        )
-    {
-        // Auxiliary sizes
-        const SizeType other_dof_size = mOtherIndices.size();
-        const SizeType master_size = mMasterIndices.size();
-        const SizeType slave_inactive_size = mSlaveInactiveIndices.size();
-
-        // Auxiliary indexes
-        const SizeType other_dof_initial_index = 0;
-        const SizeType master_dof_initial_index = other_dof_size;
-        const SizeType slave_inactive_dof_initial_index = master_dof_initial_index + master_size;
-        const SizeType assembling_slave_dof_initial_index = slave_inactive_dof_initial_index + slave_inactive_size;
-
-        // Some indexes
-        const IndexType local_row_id = mGlobalToLocalIndexing[CurrentRow] + InitialIndex;
-
-        const IndexType row_begin_A = Index1[CurrentRow];
-        const IndexType row_end_A   = Index1[CurrentRow + 1];
-
-        const IndexType row_beg = Ptr[local_row_id];
-        IndexType row_end = row_beg;
-
-        for (IndexType j=row_begin_A; j<row_end_A; j++) {
-            const IndexType col_index = Index2[j];
-            const IndexType local_col_id = mGlobalToLocalIndexing[col_index];
-            const double value = Values[j];
-            if (mWhichBlockType[col_index] == BlockType::OTHER) {
-                AuxIndex2[row_end] = local_col_id + other_dof_initial_index;
-                AuxVals[row_end] = value;
-                ++row_end;
-            } else if (mWhichBlockType[col_index] == BlockType::MASTER) {
-                AuxIndex2[row_end] = local_col_id + master_dof_initial_index;
-                AuxVals[row_end] = value;
-                ++row_end;
-            } else if (mWhichBlockType[col_index] == BlockType::SLAVE_INACTIVE) {
-                AuxIndex2[row_end] = local_col_id + slave_inactive_dof_initial_index;
-                AuxVals[row_end] = value;
-                ++row_end;
-            } else if (mWhichBlockType[col_index] == BlockType::SLAVE_ACTIVE) {
-                AuxIndex2[row_end] = local_col_id + assembling_slave_dof_initial_index;
-                AuxVals[row_end] = value;
-                ++row_end;
-            }
-        }
-    }
-
-    /**
-     * @brief This method is mean to avoid code duplication when evaluate the terms of the Aux1 matrix
-     * @details The same as the previous one but not taking into account the contribution of the other dofs
-     * @param Index1 The indexes of nonzero rows
-     * @param Index2 The indexes of nonzero columns
-     * @param Values The array containing the values of the matrix
-     * @param CurrentRow The current row computed
-     * @param InitialIndex The index corresponding to the current row in the global contribution
-     * @param Ptr The nonzero terms of each column
-     * @param AuxIndex2 The indexes of the non zero columns
-     * @param AuxVals The values of the final matrix
-     */
-    template<class TIndexType> // the CSR index type differs between the backends
-    inline void ComputeAuxiliaryValuesPartialDispDoFs(
-        const TIndexType* Index1,
-        const TIndexType* Index2,
-        const double* Values,
-        const int CurrentRow,
-        const IndexType InitialIndex,
-        IndexType* Ptr,
-        IndexType* AuxIndex2,
-        double* AuxVals
-        )
-    {
-        // Auxiliary sizes
-        const SizeType other_dof_size = mOtherIndices.size();
-        const SizeType master_size = mMasterIndices.size();
-        const SizeType slave_inactive_size = mSlaveInactiveIndices.size();
-
-        // Auxiliary indexes
-        const SizeType master_dof_initial_index = other_dof_size;
-        const SizeType slave_inactive_dof_initial_index = master_dof_initial_index + master_size;
-        const SizeType assembling_slave_dof_initial_index = slave_inactive_dof_initial_index + slave_inactive_size;
-
-        // Some indexes
-        const IndexType local_row_id = mGlobalToLocalIndexing[CurrentRow] + InitialIndex;
-
-        const IndexType row_begin_A = Index1[CurrentRow];
-        const IndexType row_end_A   = Index1[CurrentRow + 1];
-
-        const IndexType row_beg = Ptr[local_row_id];
-        IndexType row_end = row_beg;
-
-        for (IndexType j=row_begin_A; j<row_end_A; j++) {
-            const IndexType col_index = Index2[j];
-            const IndexType local_col_id = mGlobalToLocalIndexing[col_index];
-            const double value = Values[j];
-            if (mWhichBlockType[col_index] == BlockType::MASTER) {
-                AuxIndex2[row_end] = local_col_id + master_dof_initial_index;
-                AuxVals[row_end] = value;
-                ++row_end;
-            } else if (mWhichBlockType[col_index] == BlockType::SLAVE_INACTIVE) {
-                AuxIndex2[row_end] = local_col_id + slave_inactive_dof_initial_index;
-                AuxVals[row_end] = value;
-                ++row_end;
-            } else if (mWhichBlockType[col_index] == BlockType::SLAVE_ACTIVE) {
-                AuxIndex2[row_end] = local_col_id + assembling_slave_dof_initial_index;
-                AuxVals[row_end] = value;
-                ++row_end;
-            }
         }
     }
 
@@ -2053,6 +1667,30 @@ private:
         delete[] Ptr;
         delete[] AuxIndex2;
         delete[] AuxVal;
+    }
+
+    /**
+     * @brief This method wraps the raw CSR storage produced by the CsrBlockExtractionUtility into a sparse matrix
+     * @detail It is the non-owning counterpart of CreateMatrix: the arrays live in the vectors of the block and
+     *         are not freed here. Matrices of zero rows or columns are left as they were allocated.
+     * @param AuxK The matrix solution
+     * @param Block The extracted block (its row/column arrays are sorted in place)
+     */
+    void CreateMatrixFromBlock(
+        SparseMatrixType& AuxK,
+        CsrBlockExtractionUtility::BlockData& Block
+        )
+    {
+        if (Block.NumRows == 0 || Block.NumColumns == 0)
+            return;
+
+        // We reorder the rows
+        SparseMatrixMultiplicationUtility::SortRows(Block.RowPtr.data(), Block.NumRows, Block.NumColumns,
+                                                    Block.ColumnIndices.data(), Block.Values.data());
+
+        // Finally we build the final matrix
+        SparseMatrixMultiplicationUtility::CreateSolutionMatrix(AuxK, Block.NumRows, Block.NumColumns,
+                                                                Block.RowPtr.data(), Block.ColumnIndices.data(), Block.Values.data());
     }
 
     /**
