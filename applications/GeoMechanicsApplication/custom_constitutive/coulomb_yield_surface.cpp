@@ -150,7 +150,11 @@ double CoulombYieldSurface::GetDilatancyAngleInRadians() const
 
 double CoulombYieldSurface::GetKappa() const { return mKappa; }
 
-void CoulombYieldSurface::SetKappa(double kappa) { mKappa = kappa; }
+void CoulombYieldSurface::SetKappa(double kappa)
+{
+    KRATOS_ERROR_IF(kappa < 0.0) << "Kappa must be non-negative, but got " << kappa << std::endl;
+    mKappa = kappa;
+}
 
 double CoulombYieldSurface::YieldFunctionValue(const Geo::SigmaTau& rSigmaTau) const
 {
