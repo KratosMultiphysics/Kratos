@@ -3081,6 +3081,8 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates3D(
                     if (p_surface->Has(IDENTIFIER)) {
                         p_first_triangle->SetValue(IDENTIFIER, p_surface->GetValue(IDENTIFIER));
                         p_second_triangle->SetValue(IDENTIFIER, p_surface->GetValue(IDENTIFIER));
+                        p_first_triangle->SetValue(LAYER_NAME, p_surface->GetValue(IDENTIFIER));
+                        p_second_triangle->SetValue(LAYER_NAME, p_surface->GetValue(IDENTIFIER));
                     }
                     if (p_surface->Has(CONDITION_NAME)) {
                         p_first_triangle->SetValue(CONDITION_NAME, p_surface->GetValue(CONDITION_NAME));
@@ -3288,6 +3290,21 @@ void SnakeSbmProcess::CreateTheSnakeCoordinates3D(
         }
     }
 
+
+    for (auto& r_layer : r_skin_sub_model_part.SubModelParts()) {
+        if (r_layer.HasSubModelPart("projection_data")) {
+            std::vector<IndexType> node_ids;
+            node_ids.reserve(3 * r_layer.NumberOfConditions());
+            for (const auto& r_condition : r_layer.Conditions()) {
+                for (const auto& r_node : r_condition.GetGeometry()) {
+                    node_ids.push_back(r_node.Id());
+                }
+            }
+            std::sort(node_ids.begin(), node_ids.end());
+            node_ids.erase(std::unique(node_ids.begin(), node_ids.end()), node_ids.end());
+            r_layer.GetSubModelPart("projection_data").AddNodes(node_ids);
+        }
+    }
 
     PointVector points;
     for (auto &i_cond : r_skin_sub_model_part.Conditions()) {
@@ -3697,10 +3714,14 @@ void SnakeSbmProcess::SnakeStep3D(
                                                                         {{ordered_ids[0], ordered_ids[1], ordered_ids[2]}}, p_cond_prop );
         if (!rLayerName.empty()) {
             p_cond1->SetValue(IDENTIFIER, rLayerName);
+            p_cond1->SetValue(LAYER_NAME, rLayerName);
             ModelPart& r_layer_model_part = rSkinModelPart.HasSubModelPart(rLayerName)
                 ? rSkinModelPart.GetSubModelPart(rLayerName)
                 : rSkinModelPart.CreateSubModelPart(rLayerName);
             r_layer_model_part.AddCondition(p_cond1);
+            if (!r_layer_model_part.HasSubModelPart("projection_data")) {
+                r_layer_model_part.CreateSubModelPart("projection_data");
+            }
         }
         if (!rConditionName.empty()) {
             p_cond1->SetValue(CONDITION_NAME, rConditionName);

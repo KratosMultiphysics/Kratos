@@ -25,6 +25,7 @@
 #include <future>
 #include <thread>
 #include <mutex>
+#include <string>
 
 // External includes
 #ifdef KRATOS_SMP_OPENMP
@@ -44,10 +45,20 @@
     #define KRATOS_CATCH_THREAD_EXCEPTION(ThreadNumber) \
     } catch(Exception& e) { \
         KRATOS_CRITICAL_SECTION \
-        err_stream << "Thread #" << ThreadNumber << " caught exception: " << e.what(); \
+        const std::string error_message = e.what(); \
+        const std::string invalid_gradient_marker = "KRATOS_INVALID_DEFORMATION_GRADIENT"; \
+        if (error_message.find(invalid_gradient_marker) == std::string::npos || \
+            err_stream.str().find(invalid_gradient_marker) == std::string::npos) { \
+            err_stream << "Thread #" << ThreadNumber << " caught exception: " << error_message; \
+        } \
     } catch(std::exception& e) { \
         KRATOS_CRITICAL_SECTION \
-        err_stream << "Thread #" << ThreadNumber << " caught exception: " << e.what(); \
+        const std::string error_message = e.what(); \
+        const std::string invalid_gradient_marker = "KRATOS_INVALID_DEFORMATION_GRADIENT"; \
+        if (error_message.find(invalid_gradient_marker) == std::string::npos || \
+            err_stream.str().find(invalid_gradient_marker) == std::string::npos) { \
+            err_stream << "Thread #" << ThreadNumber << " caught exception: " << error_message; \
+        } \
     } catch(...) { \
         KRATOS_CRITICAL_SECTION \
         err_stream << "Thread #" << ThreadNumber << " caught unknown exception:"; \

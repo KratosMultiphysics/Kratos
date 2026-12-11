@@ -496,6 +496,11 @@ protected:
             //since the database was initialized with x1*Dx
             //we need to apply ONLY THE INCREMENT, that is (x2-xprevious)*Dx
             double r2 = evaluate_trial(x2);
+            if (x2 == x1 && x1 > 0.0) {
+                // Backtracking can collapse both trial points to the same alpha.
+                x2 = 0.5 * x1;
+                r2 = evaluate_trial(x2);
+            }
 
             if(it == 0) {
                 rmax = std::max(rmax,std::abs(r2));
@@ -514,8 +519,13 @@ protected:
             }
 
             //Perform final update
-            const double rf = evaluate_trial(x);
-            if(rmin < mLineSearchTolerance*rmax) {
+            double rf = evaluate_trial(x);
+            if ((x == x1 || x == x2) && x1 > 0.0 && x2 > 0.0 && r1 * r2 > 0.0) {
+                // A failed extrapolation must not repeat an already evaluated trial.
+                x = 0.5 * std::min(x1, x2);
+                rf = evaluate_trial(x);
+            }
+            if(rmin < mLineSearchTolerance*rmax && std::abs(rf) < mLineSearchTolerance*rmax) {
                 KRATOS_INFO("LineSearchStrategy") << "LINE SEARCH it " << it << " coeff = " << x <<  " r1 = " << r1 << " r2 = " << r2 << std::endl;
                 converged = true;
                 TSparseSpace::Assign(aux,x, Dx);
