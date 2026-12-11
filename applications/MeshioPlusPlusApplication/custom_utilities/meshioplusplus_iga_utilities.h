@@ -141,7 +141,7 @@ public:
      * "smooth_iterations", "smooth_method" (laplacian, odt), "grading", "curvature_deviation",
      * "cells_across_gaps", "metric" (mean, varying), "pole_rings", "reparam_condition_number",
      * "order" (1, 2 or 3: curved elements); sizes: "face_sizes"/"edge_sizes" ([[id, size], ...]),
-     * "virtual_edges"; extras: "model_tolerances", "virtual_faces", "lop_corners", "untangle",
+     * "virtual_edges"; extras: "model_tolerances", "virtual_faces" (both on by default), "lop_corners", "untangle",
      * "quads" (none, dominant, all), "quad_pairs" (matching, greedy). "face_ids_variable" and
      * "edge_ids_variable" name registered int Variables that receive every entity's CAD face and
      * edge (meshio++'s "cad:face"/"cad:edge", which no Variable can be named).
