@@ -151,7 +151,7 @@ class PythonSolver:
         KratosMultiphysics.Logger.PrintInfo("::[PythonSolver]::", "Reading model part.")
         input_type = model_part_import_settings["input_type"].GetString()
 
-        if input_type == "mdpa": # NOTE: Add more types in the future
+        if input_type in ["mdpa", "zmdpa"]: # NOTE: Add more types in the future
             KratosMultiphysics.SingleImportModelPart.Import(model_part, model_part_import_settings, input_type)
         elif input_type == "rest":
             KratosMultiphysics.Logger.PrintInfo("::[PythonSolver]::", "Loading model part from restart file.")
