@@ -234,6 +234,10 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
             with open("ProjectParameters.json", "r") as f:
                 project_parameters = Kratos.Parameters(f.read())
             project = helper_utilities.run_orchestrator(project_parameters)
+
+            steady_state_analysis_output = GiDOutputFileReader().read_output_from(
+                "levee_seepage_find_phreatic_surface_and_outflow_region_steady_state.post.res"
+            )
             transient_analysis_output = GiDOutputFileReader().read_output_from(
                 "levee_seepage_find_phreatic_surface_and_outflow_region_transient.post.res"
             )
@@ -245,10 +249,37 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
             node_ids = [node.Id for node in model_part.Nodes]
 
             if test_helper.want_test_plots():
-                subplot_titles = [f"Day {day}" for day in output_times_in_days]
+                subplot_titles = ["Day 0 (steady-state)"] + [f"Day {day} (transient)" for day in output_times_in_days]
                 phreatic_line_data_series_per_day = []
                 flux_data_series_per_day = []
                 effective_saturation_data_series_per_day = []
+
+                # Add results of the initial steady-state analysis
+                time = 0.0
+                pressures, fluxes, saturations = (
+                    GiDOutputFileReader.nodal_values_at_time(variable, time, steady_state_analysis_output, node_ids)
+                    for variable in ("WATER_PRESSURE", "FLUID_FLUX_VECTOR", "EFFECTIVE_SATURATION")
+                )
+                nodal_values = {
+                    node_id: (pressure, *flux, saturation)
+                    for node_id, pressure, flux, saturation in zip(
+                        node_ids, pressures, fluxes, saturations
+                    )
+                }
+                phreatic = [
+                    (x, self._phreatic_elevation(
+                        self._section_profile(model_part, nodal_values, x), x
+                    ))
+                    for x in range(0, 16)
+                ]
+
+                data_series_collection = []
+                data_series_collection.append(self._make_kratos_data_series(phreatic))
+                reference_phreatic = self._read_reference(
+                    "expected_phreatic_line_InitialPhase.csv", ("X", "Y")
+                )
+                data_series_collection.append(self._make_reference_data_series(reference_phreatic))
+                phreatic_line_data_series_per_day.append(data_series_collection)
 
                 # Add results of the transient analysis to the plots for each day
                 for time_in_days in output_times_in_days:
