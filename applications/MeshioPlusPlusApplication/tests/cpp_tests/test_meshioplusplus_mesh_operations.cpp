@@ -153,10 +153,13 @@ KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsGetSupportedOperations, Kr
                                    "refine_patches", "revolve", "select", "tet_to_poly", "tetrahedralize",
                                    "thickness", "convert_coordinates", "convex_hull", "delaunay_2d",
                                    "estimate_normals", "geodesic_distance", "laplacian_eigenmodes", "morph",
-                                   "parameterize", "prepare_metric", "reconstruct_surface", "untangle"}) {
+                                   "parameterize", "prepare_metric", "reconstruct_surface", "untangle",
+                                   "adapt_volume", "check_tetrahedra", "clip", "cut", "flip_normals",
+                                   "offset_surface", "remesh_quads", "remove_islands", "subdivide_surface",
+                                   "thicken"}) {
         KRATOS_EXPECT_TRUE(std::find(operations.begin(), operations.end(), name) != operations.end());
     }
-    KRATOS_EXPECT_EQ(operations.size(), 79);
+    KRATOS_EXPECT_EQ(operations.size(), 89);
     KRATOS_EXPECT_TRUE(std::is_sorted(operations.begin(), operations.end()));
 }
 
@@ -2617,7 +2620,8 @@ KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsBlendSteps, KratosMeshioPl
 KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsGetCapabilities, KratosMeshioPlusPlusFastSuite)
 {
     const Parameters capabilities = MeshioPlusPlusMeshOperations::GetCapabilities();
-    for (const std::string key : {"occt", "netgen", "mmg", "mmg_elas"}) {
+    for (const std::string key : {"occt", "netgen", "mmg", "mmg_elas", "tetrahedralize_backends",
+                                  "quad_remeshers", "boolean", "cutcells"}) {
         KRATOS_EXPECT_TRUE(capabilities.Has(key));
     }
     KRATOS_EXPECT_EQ(capabilities["occt"].GetBool(), meshioplusplus::fit_cad_has_occt());
@@ -3445,6 +3449,265 @@ KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsAdjacency, KratosMeshioPlu
 
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(MeshioPlusPlusMeshOperations::Adjacency(
         r_source, Parameters(R"({"adjacency_kind" : "face"})")), "face");
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsAdaptVolume, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_source = model.CreateModelPart("source");
+    PopulateCubeOfTetrahedra(r_source);
+    auto& r_destination = model.CreateModelPart("destination");
+
+    const Parameters report = MeshioPlusPlusMeshOperations::Execute(r_source,
+        OperationSettings("adapt_volume", R"({"adapt_volume_hmax" : 0.3})"), r_destination);
+    KRATOS_EXPECT_EQ(report["tetrahedra_before"].GetInt(), 6);
+    KRATOS_EXPECT_GT(report["tetrahedra_after"].GetInt(), 6);
+    KRATOS_EXPECT_NEAR(report["volume_after"].GetDouble(), 1.0, 1e-2);
+    KRATOS_EXPECT_GT(r_destination.NumberOfElements(), 6);
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsOctreeMeshPostAdapt, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_source = model.CreateModelPart("source");
+    PopulateClosedCubeSkin(r_source);
+    auto& r_plain = model.CreateModelPart("plain");
+    const Parameters plain = MeshioPlusPlusMeshOperations::Execute(r_source,
+        OperationSettings("octree_mesh", R"({"max_size" : 0.5, "octree_mesh_max_level" : 2})"), r_plain);
+    KRATOS_EXPECT_FALSE(plain["adapted"].GetBool());
+    KRATOS_EXPECT_FALSE(plain.Has("adapt"));
+    for (const std::string key : {"gaps_filled", "collapsed", "caps_removed", "slivers", "untangled", "overlaps"}) {
+        KRATOS_EXPECT_TRUE(plain.Has(key));
+    }
+
+    auto& r_adapted = model.CreateModelPart("adapted");
+    const Parameters adapted = MeshioPlusPlusMeshOperations::Execute(r_source,
+        OperationSettings("octree_mesh", R"({"max_size" : 0.5, "octree_mesh_max_level" : 2,
+            "octree_mesh_post_adapt" : true, "adapt_volume_max_iterations" : 1})"), r_adapted);
+    KRATOS_EXPECT_TRUE(adapted["adapted"].GetBool());
+    KRATOS_EXPECT_GT(adapted["adapt"]["tetrahedra_after"].GetInt(), 0);
+    KRATOS_EXPECT_GT(r_adapted.NumberOfElements(), 0);
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsTetrahedralizeNamedBackend, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_source = model.CreateModelPart("source");
+    PopulateClosedCubeSkin(r_source);
+    auto& r_destination = model.CreateModelPart("destination");
+    const auto settings = OperationSettings("tetrahedralize", R"({"tet_backend" : "tetgen"})");
+
+    const auto backends = MeshioPlusPlusMeshOperations::GetCapabilities()["tetrahedralize_backends"].GetStringArray();
+    if (std::find(backends.begin(), backends.end(), "tetgen") == backends.end()) {
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+            MeshioPlusPlusMeshOperations::Execute(r_source, settings, r_destination), "tetgen");
+        return;
+    }
+    const Parameters report = MeshioPlusPlusMeshOperations::Execute(r_source, settings, r_destination);
+    KRATOS_EXPECT_EQ(report["backend"].GetString(), "tetgen");
+    KRATOS_EXPECT_GT(r_destination.NumberOfElements(), 0);
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsRemeshQuads, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_source = model.CreateModelPart("source");
+    PopulateClosedCubeSkin(r_source);
+    auto& r_destination = model.CreateModelPart("destination");
+    const auto settings = OperationSettings("remesh_quads", R"({"quads_target_faces" : 50})");
+
+    if (MeshioPlusPlusMeshOperations::GetCapabilities()["quad_remeshers"].GetStringArray().empty()) {
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+            MeshioPlusPlusMeshOperations::Execute(r_source, settings, r_destination), "quadriflow");
+        return;
+    }
+    const Parameters report = MeshioPlusPlusMeshOperations::Execute(r_source, settings, r_destination);
+    KRATOS_EXPECT_GT(report["quadrilaterals"].GetInt(), 0);
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsCheckTetrahedra, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_source = model.CreateModelPart("source");
+    PopulateCubeOfTetrahedra(r_source);
+    auto& r_destination = model.CreateModelPart("destination");
+
+    const Parameters valid = MeshioPlusPlusMeshOperations::Execute(
+        r_source, OperationSettings("check_tetrahedra"), r_destination);
+    KRATOS_EXPECT_TRUE(valid["valid"].GetBool());
+    KRATOS_EXPECT_EQ(valid["tetrahedra"].GetInt(), 6);
+
+    auto& r_inverted = model.CreateModelPart("inverted");
+    r_inverted.CreateNewNode(1, 0.0, 0.0, 0.0);
+    r_inverted.CreateNewNode(2, 1.0, 0.0, 0.0);
+    r_inverted.CreateNewNode(3, 0.0, 1.0, 0.0);
+    r_inverted.CreateNewNode(4, 0.0, 0.0, 1.0);
+    r_inverted.CreateNewElement("Element3D4N", 1, {2, 1, 3, 4}, r_inverted.CreateNewProperties(1));
+    const Parameters invalid = MeshioPlusPlusMeshOperations::Execute(
+        r_inverted, OperationSettings("check_tetrahedra"), r_destination);
+    KRATOS_EXPECT_FALSE(invalid["valid"].GetBool());
+    KRATOS_EXPECT_EQ(invalid["inverted"].GetInt(), 1);
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsSubdivideSurface, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_source = model.CreateModelPart("source");
+    PopulateClosedCubeSkin(r_source);
+    auto& r_destination = model.CreateModelPart("destination");
+
+    MeshioPlusPlusMeshOperations::Execute(r_source, OperationSettings("subdivide_surface"), r_destination);
+    // Loop splits every triangle in four
+    KRATOS_EXPECT_EQ(r_destination.NumberOfElements() + r_destination.NumberOfConditions(), 48);
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsOffsetSurfaceAndThicken, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_source = model.CreateModelPart("source");
+    PopulateClosedCubeSkin(r_source);
+    auto& r_offset = model.CreateModelPart("offset");
+
+    MeshioPlusPlusMeshOperations::Execute(r_source,
+        OperationSettings("offset_surface", R"({"offset_distance" : 0.1})"), r_offset);
+    double min_x = 1.0, max_x = 0.0;
+    for (const auto& r_node : r_offset.Nodes()) {
+        min_x = std::min(min_x, r_node.X());
+        max_x = std::max(max_x, r_node.X());
+    }
+    KRATOS_EXPECT_NEAR(max_x - min_x, 1.2, 1e-6);
+
+    // An open surface gets its two layers joined by a quad per rim edge
+    auto& r_square = model.CreateModelPart("square");
+    PopulateTriangulatedSquare(r_square);
+    auto& r_thick = model.CreateModelPart("thick");
+    const Parameters report = MeshioPlusPlusMeshOperations::Execute(r_square,
+        OperationSettings("thicken", R"({"thicken_thickness" : 0.1})"), r_thick);
+    KRATOS_EXPECT_EQ(report["rim_quads"].GetInt(), 4);
+    KRATOS_EXPECT_EQ(r_thick.NumberOfNodes(), 8);
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsRemoveIslands, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_source = model.CreateModelPart("source");
+    PopulateClosedCubeSkin(r_source);
+    // A speck far from the cube, much smaller than 1 % of the whole mesh
+    r_source.CreateNewNode(9, 3.0, 3.0, 3.0);
+    r_source.CreateNewNode(10, 3.001, 3.0, 3.0);
+    r_source.CreateNewNode(11, 3.0, 3.001, 3.0);
+    r_source.CreateNewElement("Element2D3N", 100, {9, 10, 11}, r_source.pGetProperties(1));
+    auto& r_destination = model.CreateModelPart("destination");
+
+    const Parameters report = MeshioPlusPlusMeshOperations::Execute(
+        r_source, OperationSettings("remove_islands"), r_destination);
+    KRATOS_EXPECT_EQ(report["number_of_components"].GetInt(), 2);
+    KRATOS_EXPECT_EQ(report["components_removed"].GetInt(), 1);
+    KRATOS_EXPECT_EQ(r_destination.NumberOfNodes(), 8);
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsFlipNormals, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_source = model.CreateModelPart("source");
+    PopulateClosedCubeSkin(r_source);
+    auto& r_destination = model.CreateModelPart("destination");
+
+    const Parameters report = MeshioPlusPlusMeshOperations::Execute(
+        r_source, OperationSettings("flip_normals"), r_destination);
+    KRATOS_EXPECT_EQ(report["number_of_flipped"].GetInt(), 12);
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsClip, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_source = model.CreateModelPart("source");
+    PopulateClosedCubeSkin(r_source);
+    auto& r_destination = model.CreateModelPart("destination");
+
+    const Parameters report = MeshioPlusPlusMeshOperations::Execute(r_source,
+        OperationSettings("clip", R"({"origin" : [0.0, 0.0, 0.5], "normal" : [0.0, 0.0, 1.0]})"), r_destination);
+    KRATOS_EXPECT_EQ(report["capped_loops"].GetInt(), 1);
+    KRATOS_EXPECT_EQ(report["open_chains"].GetInt(), 0);
+    for (const auto& r_node : r_destination.Nodes()) {
+        KRATOS_EXPECT_LE(r_node.Z(), 0.5 + 1e-8);
+    }
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsCut, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_source = model.CreateModelPart("source");
+    PopulateCubeOfTetrahedra(r_source);
+    auto& r_destination = model.CreateModelPart("destination");
+    const auto settings = OperationSettings("cut",
+        R"({"cut_planes" : [{"origin" : [0.5, 0.0, 0.0], "normal" : [1.0, 0.0, 0.0]}]})");
+
+    if (!MeshioPlusPlusMeshOperations::GetCapabilities()["cutcells"].GetBool()) {
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+            MeshioPlusPlusMeshOperations::Execute(r_source, settings, r_destination), "CUTCELLS");
+        return;
+    }
+    const Parameters report = MeshioPlusPlusMeshOperations::Execute(r_source, settings, r_destination);
+    KRATOS_EXPECT_NEAR(report["measure"].GetDouble(), 0.5, 1e-8);
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsMeshBoolean, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_first = model.CreateModelPart("first");
+    auto& r_second = model.CreateModelPart("second");
+    PopulateClosedCubeSkin(r_first);
+    PopulateClosedCubeSkin(r_second);
+    for (auto& r_node : r_second.Nodes()) {
+        r_node.X() += 0.5;
+    }
+    auto& r_destination = model.CreateModelPart("destination");
+
+    if (!MeshioPlusPlusMeshOperations::GetCapabilities()["boolean"].GetBool()) {
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(MeshioPlusPlusMeshOperations::MeshBoolean(
+            r_first, r_second, Parameters(R"({})"), r_destination), "MANIFOLD");
+        return;
+    }
+    const Parameters report = MeshioPlusPlusMeshOperations::MeshBoolean(
+        r_first, r_second, Parameters(R"({})"), r_destination);
+    KRATOS_EXPECT_GT(report["triangles"].GetInt(), 0);
 }
 
 } // namespace Kratos::Testing
