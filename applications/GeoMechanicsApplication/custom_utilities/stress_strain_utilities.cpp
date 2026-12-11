@@ -105,7 +105,7 @@ double StressStrainUtilities::CalculateLodeAngle(const Geo::PrincipalStresses& r
     if (deviatoric_scale <= 10.0 * std::numeric_limits<double>::epsilon() * stress_scale)
         return 0.0;
 
-    // Normalise so the result does not depend on the stress units
+    // Normalise so the result does not depend on the stress magnitude
     for (auto& r_component : deviatoric_stress) {
         r_component /= deviatoric_scale;
     }
