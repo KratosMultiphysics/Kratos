@@ -61,6 +61,8 @@ public:
 	///@name Type Definitions
 	///@{
 
+	typedef array_1d<double, 3> array_3d;
+
 	/// Pointer definition of StrainEnergyResponseFunctionUtility
 	KRATOS_CLASS_POINTER_DEFINITION(StrainEnergyResponseFunctionUtility);
 
@@ -262,7 +264,7 @@ protected:
 				elem_i.CalculateRightHandSide(RHS, CurrentProcessInfo);
 				for (auto& node_i : elem_i.GetGeometry())
 				{
-					array_1d<double, 3> gradient_contribution = ZeroVector(3);
+					array_3d gradient_contribution = ZeroVector(3);
 					Vector derived_RHS = Vector(0);
 
 					// x-direction
