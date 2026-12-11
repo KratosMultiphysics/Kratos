@@ -970,6 +970,11 @@ public:
         // Build the master-slave constraints relation matrix and constant vector
         BuildMasterSlaveConstraints(rImplicitStrategyData);
 
+        // Set the linear system constraints matrices and vectors in the builder and solver
+        // Note that this method sets the effective linear system constraints matrices, which
+        // may include the Dirichlet constraints depending on the build type (i.e., elimination)
+        GetBuilder().SetLinearSystemConstraints(rImplicitStrategyData);
+
         KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Build linear system constraints time: " << build_linear_system_constraints_time << std::endl;
     }
 
