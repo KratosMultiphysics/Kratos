@@ -11,9 +11,9 @@
 //                   Wijtze Pieter Kikstra
 //
 
-#include <cmath> // for std::abs
+#include <algorithm> // for std::find_if
+#include <cmath>     // for std::abs
 #include <numbers>
-#include <ranges>
 
 #include "custom_constitutive/p_q_theta.hpp"
 
@@ -47,7 +47,7 @@ void PQTheta::CheckValues() const
     KRATOS_ERROR_IF(std::abs(mValues[2]) > std::numbers::pi / 6.0)
         << "Invalid PQTheta: Theta = " << mValues[2] << " is out of the range [-pi/6, pi/6].\n";
     auto first_non_finite =
-        std::ranges::find_if(mValues, [](auto value) { return !std::isfinite(value); });
+        std::find_if(mValues.begin(), mValues.end(), [](auto value) { return !std::isfinite(value); });
     KRATOS_ERROR_IF(first_non_finite != mValues.end())
         << "Invalid PQTheta: at least one value is non-finite: " << *first_non_finite << std::endl;
     KRATOS_ERROR_IF(mValues[1] < 0.0) << "Invalid PQTheta: Q = " << mValues[1] << " is negative." << std::endl;
