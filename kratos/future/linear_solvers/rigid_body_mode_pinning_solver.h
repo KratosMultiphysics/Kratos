@@ -31,14 +31,19 @@ namespace Kratos::Future
  * @class RigidBodyModePinningSolver
  * @ingroup KratosCore
  * @brief Linear solver wrapper that removes the (effective) rigid body modes of the
- *        unconstrained components of the system by pinning a minimal set of DOFs.
- * @details The algorithm is implemented by RigidBodyModePinningKernel (see its
- *          documentation); this class only wires it into the future linear solver
- *          interface: the pinning is applied in InitializeSolutionStep (before the
- *          wrapped solver factorizes) and the rigid body content is filtered out of
- *          the solution in PerformSolutionStep. The model part is taken from the
- *          additional data of the linear system (PrepareAdditionalData).
- * @details The Parameters constructor builds the wrapped solver from the nested
+ *        unconstrained components of the system (including frictionless contact sliding
+ *        and coupled multi-body mechanisms) by pinning a minimal set of DOFs, and returns
+ *        the minimum-norm solution.
+ * @details The algorithm is implemented by RigidBodyModePinningKernel; this class wires
+ *          it into the future linear solver interface:
+ *            - PrepareAdditionalData   -> partitions element-topology bodies, builds Z and
+ *                                         analytically Dirichlet-reduced per-body candidates Q_c
+ *            - InitializeSolutionStep  -> runs local per-body (A * Z_c * Q_c) deflation +
+ *                                         coupled-cluster remainder SVD and pins A in place
+ *            - PerformSolutionStep     -> inner solve + rigid body projection of Dx
+ *          Modes are accepted only if ||A z|| <= residual_tolerance * scale * ||z||, and the
+ *          detection is recomputed at every solution step.
+ *          The Parameters constructor builds the wrapped solver from the nested
  *          "inner_solver_settings" parameter (default {"solver_type":
  *          "skyline_lu_factorization"}), using the same settings spelling as the
  *          current-interface solver (which delegates the nested settings to the
@@ -47,9 +52,8 @@ namespace Kratos::Future
  *          (currently "skyline_lu_factorization" and "eigen_sparse_lu"), and the nested
  *          settings are passed to it as is, so any inner-solver parameter may be set
  *          inside it.
- *          With "echo_level" > 0 the number of connected components and the number of pinned
- *          DOFs is printed; with "echo_level" > 1 the pinned DOFs (dof id and node id) are
- *          listed.
+ *          With "echo_level" > 0 a pinning summary is printed; with "echo_level" > 1
+ *          each pinned DOF (dof id, node id, variable, coordinates) is listed.
  * @note The rows of A are modified in place (as ScalingSolver does): the matrix must be
  *       re-assembled before the next call to InitializeSolutionStep.
  * @tparam TLinearAlgebra The version of the linear algebra to be used
@@ -96,14 +100,14 @@ public:
     /**
      * @brief Constructor without parameters
      * @param pLinearSolver The linear solver to be wrapped
-     * @param RigidBodyTolerance Relative tolerance used to detect the unconstrained rigid body modes
+     * @param ResidualTolerance Relative RESIDUAL tolerance used to detect the unconstrained rigid body modes
      */
     RigidBodyModePinningSolver(
         typename BaseType::Pointer pLinearSolver,
-        const double RigidBodyTolerance = 1.0e-6)
+        const double ResidualTolerance = 1.0e-8)
         : BaseType()
         , mpLinearSolver(pLinearSolver)
-        , mKernel(RigidBodyTolerance)
+        , mKernel(ResidualTolerance)
     {
         this->mEchoLevel = 0;
     }
@@ -119,12 +123,16 @@ public:
     RigidBodyModePinningSolver(Parameters Settings = Parameters(R"({})"))
         : BaseType()
     {
+        KRATOS_TRY
+
         // Validate and assign default parameters
         Settings.ValidateAndAssignDefaults(GetDefaultParameters());
 
         // Assign the validated settings
         this->AssignSettings(Settings);
-        mKernel.SetTolerance(Settings["rigid_body_tolerance"].GetDouble());
+        mKernel.SetResidualTolerance(Settings["residual_tolerance"].GetDouble());
+        mKernel.SetUseElementTopology(Settings["use_element_topology"].GetBool());
+        mKernel.SetMaxSvdCandidates(static_cast<std::size_t>(Settings["max_svd_candidates"].GetInt()));
 
         // Get the base solver settings keys from its defaults
         Parameters base_defaults = BaseType::GetDefaultParameters();
@@ -159,6 +167,8 @@ public:
                          << inner_solver_type
                          << "\" (expected \"skyline_lu_factorization\" or \"eigen_sparse_lu\")." << std::endl;
         }
+
+        KRATOS_CATCH("")
     }
 
     /// Copy constructor.
@@ -218,7 +228,7 @@ public:
     bool PerformSolutionStep(LinearSystemType& rLinearSystem) override
     {
         const bool success = mpLinearSolver->PerformSolutionStep(rLinearSystem);
-        if (success && mKernel.HasRigidBodyModes()) {
+        if (success && mKernel.HasUnconstrainedModes()) {
             mKernel.FilterRigidBodyContent(*rLinearSystem.pGetVector(DenseVectorTag::Dx));
         }
         return success;
@@ -230,20 +240,23 @@ public:
         mpLinearSolver->FinalizeSolutionStep(rLinearSystem);
     }
 
-    /// Delegates the cleanup to the wrapped solver
+    /// Delegates the cleanup to the wrapped solver and discards the cached pinning data
     void Clear() override
     {
         mpLinearSolver->Clear();
+        mKernel.Clear();
     }
 
     Parameters GetDefaultParameters() const override
     {
         Parameters default_parameters(R"({
-            "solver_type" : "rigid_body_mode_pinning",
+            "solver_type"           : "rigid_body_mode_pinning",
             "inner_solver_settings" : {
                 "solver_type" : "skyline_lu_factorization"
             },
-            "rigid_body_tolerance" : 1.0e-6
+            "residual_tolerance"    : 1.0e-6,
+            "use_element_topology"  : true,
+            "max_svd_candidates"    : 256
         })");
         default_parameters.AddMissingParameters(BaseType::GetDefaultParameters());
 
@@ -251,9 +264,9 @@ public:
     }
 
     /**
-     * @brief Builds the rigid body mode matrix Z (n x M) from the node coordinates and DOF types.
-     * @details M = 3 in 2D and M = 6 in 3D (see RigidBodyModePinningKernel for the column layout).
-     *          The model part is retrieved from the additional data of the linear system.
+     * @brief Builds element-topology components, Z (n x M), and Dirichlet-reduced candidates.
+     * @details The model part and the dof set are retrieved from the additional data of the
+     *          linear system, so the modes are aligned with the system actually solved.
      */
     void PrepareAdditionalData(LinearSystemType& rLinearSystem) override
     {
@@ -261,13 +274,37 @@ public:
 
         auto& r_model_part = *rLinearSystem.pGetModelPart();
         auto& r_A = *rLinearSystem.pGetMatrix(SparseMatrixTag::LHS);
+        auto& r_dof_set = *rLinearSystem.pGetDofSet();
 
-        mKernel.BuildRigidBodyModes(r_A, r_model_part);
+        mKernel.BuildRigidBodyModes(r_A, r_dof_set, r_model_part);
     }
 
     ///@}
     ///@name Access
     ///@{
+
+    void SetResidualTolerance(double NewResidualTolerance)
+    {
+        mKernel.SetResidualTolerance(NewResidualTolerance);
+    }
+
+    double GetResidualTolerance() const
+    {
+        return mKernel.GetResidualTolerance();
+    }
+
+    void SetUseElementTopology(bool UseElementTopology)
+    {
+        mKernel.SetUseElementTopology(UseElementTopology);
+    }
+
+    bool GetUseElementTopology() const
+    {
+        return mKernel.GetUseElementTopology();
+    }
+
+    KernelType& GetKernel() { return mKernel; }
+    const KernelType& GetKernel() const { return mKernel; }
 
     /// The rigid body modes need the spatial position of the nodes
     bool RequiresAdditionalData() const override
