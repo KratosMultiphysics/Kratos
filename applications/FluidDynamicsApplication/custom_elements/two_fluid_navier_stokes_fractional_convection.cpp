@@ -724,7 +724,7 @@ rRHS[11]+=-w_gauss*(N[3]*crRHS41 + N[3]*crRHS42 - N[3]*crRHS46 - crRHS40*crRHS54
                 old_velocity[d] += rData.N[i] * rData.VelocityOldStep1(i,d);
                 div_a += rData.DN_DX(i,d) * relative;
                 residual[d] += rData.N[i] * (
-                    (rData.VelocityOldStep1(i,d) - rData.VelocityOldStep2(i,d)) / rData.DeltaTime
+                    (rData.VelocityOldStep1(i,d) - rData.VelocityOldStep2(i,d)) / rData.PreviousDeltaTime
                     - rData.bdf0 * rData.FractionalVelocity(i,d)
                     - rData.bdf1 * rData.VelocityOldStep1(i,d)
                     - rData.bdf2 * rData.VelocityOldStep2(i,d));

@@ -71,10 +71,12 @@ void CreateFluidPatchGapCouplingConditionsProcess::Execute()
     KRATOS_ERROR_IF(use_qsvms && !two_phase && !mSettings["allow_transient"].GetBool())
         << "QSVMS gap coupling requires the transient BDF assembly path." << std::endl;
     auto& r_background = mrModel.GetModelPart(mSettings["background_model_part_name"].GetString());
-    auto& r_inner = mrModel.GetModelPart(mSettings["inner_model_part_name"].GetString());
+    const auto inner_name = mSettings["inner_model_part_name"].GetString();
+    const bool single_patch = one_phase && inner_name.empty();
+    auto& r_inner = single_patch ? r_background : mrModel.GetModelPart(inner_name);
     auto& r_root = r_background.GetRootModelPart();
     KRATOS_ERROR_IF(&r_root!=&r_inner.GetRootModelPart()) << "Patches must share a root ModelPart." << std::endl;
-    KRATOS_ERROR_IF(&r_background==&r_root || &r_inner==&r_root || &r_background==&r_inner)
+    KRATOS_ERROR_IF(&r_background==&r_root || &r_inner==&r_root || (!single_patch && &r_background==&r_inner))
         << "Gap coupling requires two independent patch submodelparts." << std::endl;
     const std::string destination = mSettings["interface_model_part_name"].GetString();
     KRATOS_ERROR_IF(destination.empty()) << "interface_model_part_name is required." << std::endl;
@@ -104,14 +106,16 @@ void CreateFluidPatchGapCouplingConditionsProcess::Execute()
     if (use_qsvms) {
         KRATOS_ERROR_IF_NOT(r_info.Has(OSS_SWITCH) && r_info[OSS_SWITCH] == 0)
             << "QSVMS gap coupling currently requires OSS_SWITCH=0 (ASGS)." << std::endl;
-        KRATOS_ERROR_IF(r_inner.NumberOfNodes()==0) << "Inner patch has no nodes." << std::endl;
+        KRATOS_ERROR_IF(!single_patch && r_inner.NumberOfNodes()==0) << "Inner patch has no nodes." << std::endl;
         if (two_phase && !mSettings["allow_transient"].GetBool()) {
             KRATOS_ERROR_IF_NOT(r_info.Has(DYNAMIC_TAU) && r_info[DYNAMIC_TAU] == 0.0)
                 << "Stationary two-phase QSVMS requires DYNAMIC_TAU=0." << std::endl;
         }
     }
     std::set<ModelPart::IndexType> node_ids;
-    for (auto* p_patch:{&r_background, &r_inner}) {
+    std::vector<ModelPart*> patches{&r_background};
+    if (!single_patch) patches.push_back(&r_inner);
+    for (auto* p_patch : patches) {
         for (const auto& r_node:p_patch->Nodes()) {
             KRATOS_ERROR_IF_NOT(node_ids.insert(r_node.Id()).second) << "Patches must have independent nodes." << std::endl;
             if (mSettings["allow_transient"].GetBool()) {
@@ -120,7 +124,7 @@ void CreateFluidPatchGapCouplingConditionsProcess::Execute()
                     KRATOS_ERROR_IF(norm_2(r_node.FastGetSolutionStepValue(MESH_VELOCITY))>1e-12)
                         << "Gap extension requires a fixed Eulerian background." << std::endl;
                 }
-                if (use_qsvms && p_patch==&r_inner && r_node.SolutionStepsDataHas(MESH_VELOCITY)) {
+                if (use_qsvms && !single_patch && p_patch==&r_inner && r_node.SolutionStepsDataHas(MESH_VELOCITY)) {
                     const auto& r_mesh_velocity = r_node.FastGetSolutionStepValue(MESH_VELOCITY);
                     const auto& r_reference_velocity = r_inner.NodesBegin()->FastGetSolutionStepValue(MESH_VELOCITY);
                     KRATOS_ERROR_IF(std::abs(r_mesh_velocity[2])>1e-12 ||

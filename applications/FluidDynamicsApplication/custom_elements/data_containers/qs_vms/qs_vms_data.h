@@ -35,6 +35,9 @@ public:
 
 using NodalScalarData = typename FluidElementData<TDim,TNumNodes, false>::NodalScalarData;
 using NodalVectorData = typename FluidElementData<TDim,TNumNodes, false>::NodalVectorData;
+using BaseType = FluidElementData<TDim,TNumNodes, TElementIntegratesInTime>;
+using MatrixRowType = typename BaseType::MatrixRowType;
+using ShapeDerivativesType = typename BaseType::ShapeDerivativesType;
 
 static constexpr std::size_t BlockSize = TDim + 1;
 
@@ -49,6 +52,13 @@ NodalVectorData MomentumProjection;
 
 NodalScalarData Pressure;
 NodalScalarData MassProjection;
+
+// QSVMS normally uses the same interpolation for pressure and velocity.
+// Keeping pressure data separately permits mixed gap bases without changing
+// the nodal DOFs or the physical integration rule.
+typename BaseType::ShapeFunctionsType PressureN;
+ShapeDerivativesType PressureDN_DX;
+
 
 double Density;
 double DynamicViscosity;
@@ -87,6 +97,16 @@ void Initialize(const Element& rElement, const ProcessInfo& rProcessInfo) overri
     this->FillFromProcessInfo(UseOSS,OSS_SWITCH,rProcessInfo);
 
     ElementSize = ElementSizeCalculator<TDim,TNumNodes>::MinimumElementSize(r_geometry);
+}
+
+void UpdateGeometryValues(
+    unsigned int IntegrationPointIndex, double NewWeight,
+    const MatrixRowType& rN, const ShapeDerivativesType& rDN_DX) override
+{
+    BaseType::UpdateGeometryValues(IntegrationPointIndex, NewWeight, rN, rDN_DX);
+    PressureN = this->N;
+    PressureDN_DX = this->DN_DX;
+
 }
 
 static int Check(const Element& rElement, const ProcessInfo& rProcessInfo)

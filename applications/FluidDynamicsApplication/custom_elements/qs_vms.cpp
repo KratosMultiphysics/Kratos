@@ -16,6 +16,7 @@
 #include "fluid_dynamics_application_variables.h"
 
 #include "data_containers/qs_vms/qs_vms_data.h"
+#include "data_containers/qs_vms/gap_qs_vms_data.h"
 #include "data_containers/time_integrated_qs_vms/time_integrated_qs_vms_data.h"
 #include "data_containers/qs_vms_dem_coupled/qs_vms_dem_coupled_data.h"
 #include "custom_utilities/fluid_element_utilities.h"
@@ -298,7 +299,7 @@ void QSVMS<TElementData>::AlgebraicMomentumResidual(
     for (unsigned int i = 0; i < NumNodes; i++) {
         const array_1d<double,3>& r_acceleration = rGeom[i].FastGetSolutionStepValue(ACCELERATION);
         for (unsigned int d = 0; d < Dim; d++) {
-            rResidual[d] += density * ( rData.N[i]*(r_body_forces(i,d) - r_acceleration[d]) - convection[i]*r_velocities(i,d)) - rData.DN_DX(i,d)*r_pressures[i];
+            rResidual[d] += density * ( rData.N[i]*(r_body_forces(i,d) - r_acceleration[d]) - convection[i]*r_velocities(i,d)) - rData.PressureDN_DX(i,d)*r_pressures[i];
         }
     }
 }
@@ -347,7 +348,7 @@ void QSVMS<TElementData>::MomentumProjTerm(
 
     for (unsigned int i = 0; i < NumNodes; i++) {
         for (unsigned int d = 0; d < Dim; d++) {
-            rMomentumRHS[d] += density * ( rData.N[i]*(rData.BodyForce(i,d) /*- rAcc[d]*/) - AGradN[i]*rData.Velocity(i,d)) - rData.DN_DX(i,d)*rData.Pressure[i];
+            rMomentumRHS[d] += density * ( rData.N[i]*(rData.BodyForce(i,d) /*- rAcc[d]*/) - AGradN[i]*rData.Velocity(i,d)) - rData.PressureDN_DX(i,d)*rData.Pressure[i];
         }
     }
 }
@@ -455,8 +456,8 @@ void QSVMS<TElementData>::AddVelocitySystem(
                 LHS(row+d,col+d) += K;
 
                 // v * Grad(p) block
-                G = tau_one * AGradN[i] * rData.DN_DX(j,d); // Stabilization: (a * Grad(v)) * tau_one * Grad(p)
-                PDivV = rData.DN_DX(i,d) * rData.N[j]; // Div(v) * p
+                G = tau_one * AGradN[i] * rData.PressureDN_DX(j,d); // Stabilization: (a * Grad(v)) * tau_one * Grad(p)
+                PDivV = rData.DN_DX(i,d) * rData.PressureN[j]; // Div(v) * p
 
                 // Write v * Grad(p) component
                 LHS(row+d,col+Dim) += rData.Weight * (G - PDivV);
@@ -464,7 +465,7 @@ void QSVMS<TElementData>::AddVelocitySystem(
                 LHS(col+Dim,row+d) += rData.Weight * (G + PDivV);
 
                 // q-p stabilization block
-                laplacian += rData.DN_DX(i,d) * rData.DN_DX(j,d); // Stabilization: Grad(q) * tau_one * Grad(p)
+                laplacian += rData.PressureDN_DX(i,d) * rData.PressureDN_DX(j,d); // Stabilization: Grad(q) * tau_one * Grad(p)
 
                 for (unsigned int e = 0; e < Dim; e++) // Stabilization: Div(v) * tau_two * Div(u)
                     LHS(row+d,col+e) += rData.Weight*tau_two*rData.DN_DX(i,d)*rData.DN_DX(j,e);
@@ -482,9 +483,9 @@ void QSVMS<TElementData>::AddVelocitySystem(
             rLocalRHS[row+d] += rData.Weight * rData.N[i] * body_force[d]; // v*BodyForce
             rLocalRHS[row+d] += rData.Weight * tau_one * AGradN[i] * ( body_force[d] - momentum_projection[d]); // ( a * Grad(v) ) * tau_one * (Density * BodyForce)
             rLocalRHS[row+d] -= rData.Weight * tau_two * rData.DN_DX(i,d) * mass_projection;
-            forcing += rData.DN_DX(i, d) * (body_force[d] - momentum_projection[d]);
+            forcing += rData.PressureDN_DX(i, d) * (body_force[d] - momentum_projection[d]);
         }
-        rLocalRHS[row + Dim] += rData.Weight * (tau_one * forcing + rData.N[i] * continuity_source);
+        rLocalRHS[row + Dim] += rData.Weight * (tau_one * forcing + rData.PressureN[i] * continuity_source);
     }
 
     // Write (the linearized part of the) local contribution into residual form (A*dx = b - A*x)
@@ -572,7 +573,7 @@ void QSVMS<TElementData>::AddMassStabilization(
             for (unsigned int d = 0; d < Dim; d++)
             {
                 rMassMatrix(row+d,col+d) += K;
-                rMassMatrix(row+Dim,col+d) += weight*rData.DN_DX(i,d)*rData.N[j];
+                rMassMatrix(row+Dim,col+d) += weight*rData.PressureDN_DX(i,d)*rData.N[j];
             }
         }
     }
@@ -597,7 +598,7 @@ void QSVMS<TElementData>::AddBoundaryTraction(TElementData& rData,
 
     // Contribution to boundary stress from p*n
     for (unsigned int i = 0; i < NumNodes; i++) {
-        const double ni = rData.N[i];
+        const double ni = rData.PressureN[i];
         for (unsigned int d = 0; d < Dim; d++) {
             const std::size_t pressure_column = i*BlockSize + Dim;
             normal_stress_operator(d,pressure_column) = -rUnitNormal[d]*ni;
@@ -606,7 +607,7 @@ void QSVMS<TElementData>::AddBoundaryTraction(TElementData& rData,
 
     // RHS: stress computed using current solution
     array_1d<double,Dim> shear_stress = prod(normal_projection,rData.ShearStress);
-    const double p_gauss = this->GetAtCoordinate(rData.Pressure,rData.N);
+    const double p_gauss = this->GetAtCoordinate(rData.Pressure,rData.PressureN);
 
     // Add -Ni*normal_stress_operator to the LHS, Ni*current_stress to the RHS
     for (unsigned int i = 0; i < NumNodes; i++) {
@@ -839,6 +840,7 @@ template class QSVMS< QSVMSData<3,8> >;
 
 template class QSVMS< TimeIntegratedQSVMSData<2,3> >;
 template class QSVMS< TimeIntegratedQSVMSData<2,4> >;
+template class QSVMS< GapQSVMSData >;
 template class QSVMS< TimeIntegratedQSVMSData<3,4> >;
 
 template class QSVMS< QSVMSDEMCoupledData<2,3> >;

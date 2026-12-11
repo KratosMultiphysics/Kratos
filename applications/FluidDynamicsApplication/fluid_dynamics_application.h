@@ -72,6 +72,7 @@
 #include "custom_conditions/navier_stokes_p2_p1_continuous_wall_condition.h"
 #include "custom_conditions/embedded_ausas_navier_stokes_wall_condition.h"
 #include "custom_conditions/sbm_fluid_dirichlet_condition.h"
+#include "custom_conditions/sbm_free_surface_relative_inflow_stabilization_condition.h"
 #include "custom_conditions/sbm_fluid_gap_interface_condition.h"
 #include "custom_conditions/sbm_fluid_neumann_condition.h"
 #include "custom_conditions/fluid_patch_coupling_condition.h"
@@ -96,6 +97,7 @@
 #include "custom_elements/data_containers/low_mach_navier_stokes/low_mach_navier_stokes_data.h"
 #include "custom_elements/data_containers/qs_vms/qs_vms_data.h"
 #include "custom_elements/data_containers/time_integrated_qs_vms/time_integrated_qs_vms_data.h"
+#include "custom_elements/data_containers/qs_vms/gap_qs_vms_data.h"
 #include "custom_elements/data_containers/qs_vms_dem_coupled/qs_vms_dem_coupled_data.h"
 #include "custom_elements/data_containers/fic/fic_data.h"
 #include "custom_elements/data_containers/time_integrated_fic/time_integrated_fic_data.h"
@@ -317,12 +319,11 @@ private:
     const AlternativeQSVMSDEMCoupled< QSVMSDEMCoupledData<3,27> > mAlternativeQSVMSDEMCoupled3D27N;
     const QSVMS< TimeIntegratedQSVMSData<2,3> > mTimeIntegratedQSVMS2D3N;
     const QSVMS< TimeIntegratedQSVMSData<2,4> > mTimeIntegratedQSVMS2D4N;
+    const QSVMS< GapQSVMSData > mGapQSVMS2D4N;
     const QSVMS< TimeIntegratedQSVMSData<3,4> > mTimeIntegratedQSVMS3D4N;
     const AxisymmetricNavierStokes< AxisymmetricNavierStokesData<2,3> > mAxisymmetricNavierStokes2D3N;
     const AxisymmetricNavierStokes< AxisymmetricNavierStokesData<2,4> > mAxisymmetricNavierStokes2D4N;
     const DVMS< QSVMSData<2,3> > mDVMS2D3N;
-    const DVMS< QSVMSData<2,4> > mDVMS2D4N;
-    const DVMS< TimeIntegratedQSVMSData<2,4> > mTimeIntegratedDVMS2D4N;
     const DVMS< QSVMSData<3,4> > mDVMS3D4N;
     const DVMSDEMCoupled< QSVMSDEMCoupledData<2,3> > mDVMSDEMCoupled2D3N;
     const DVMSDEMCoupled< QSVMSDEMCoupledData<2,6> > mDVMSDEMCoupled2D6N;
@@ -470,6 +471,7 @@ private:
     const SbmFluidDirichletCondition2D4N mSbmFluidDirichletCondition2D4N;
     const SbmFluidGapInterfaceCondition2D mSbmFluidGapInterfaceCondition2D;
     const SbmFluidNeumannCondition2D4N mSbmFluidNeumannCondition2D4N;
+    const SbmFreeSurfaceRelativeInflowStabilizationCondition2D4N mSbmFreeSurfaceRelativeInflowStabilizationCondition2D4N;
     const FluidPatchCouplingCondition2D mFluidPatchCouplingCondition2D6N;
     const FluidPatchCouplingCondition2D mFluidPatchCouplingCondition2D8N;
     const FluidPatchGapCouplingCondition2D mFluidPatchGapCouplingCondition2D8N;

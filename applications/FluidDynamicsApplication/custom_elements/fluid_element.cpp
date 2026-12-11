@@ -28,6 +28,7 @@
 #include "data_containers/two_fluid_fractional_navier_stokes/two_fluid_navier_stokes_fractional_data.h"
 #include "utilities/element_size_calculator.h"
 #include "custom_utilities/vorticity_utilities.h"
+#include "custom_elements/data_containers/qs_vms/gap_qs_vms_data.h"
 
 namespace Kratos
 {
@@ -923,6 +924,8 @@ template class FluidElement< QSVMSData<3,8> >;
 
 template class FluidElement< TimeIntegratedQSVMSData<2,3> >;
 template class FluidElement< TimeIntegratedQSVMSData<2,4> >;
+template<> void FluidElement<GapQSVMSData>::Initialize(const ProcessInfo& rCurrentProcessInfo);
+template class FluidElement< GapQSVMSData >;
 template class FluidElement< TimeIntegratedQSVMSData<3,4> >;
 
 template class FluidElement< AxisymmetricNavierStokesData<2,3> >;

@@ -61,12 +61,11 @@ KratosFluidDynamicsApplication::KratosFluidDynamicsApplication():
     mAlternativeQSVMSDEMCoupled3D27N(0, Element::GeometryType::Pointer(new Hexahedra3D27<Node >(Element::GeometryType::PointsArrayType(27)))),
     mTimeIntegratedQSVMS2D3N(0, Element::GeometryType::Pointer(new Triangle2D3<Node >(Element::GeometryType::PointsArrayType(3)))),
     mTimeIntegratedQSVMS2D4N(0, Element::GeometryType::Pointer(new Quadrilateral2D4<Node >(Element::GeometryType::PointsArrayType(4)))),
+    mGapQSVMS2D4N(0, Element::GeometryType::Pointer(new Quadrilateral2D4<Node >(Element::GeometryType::PointsArrayType(4)))),
     mTimeIntegratedQSVMS3D4N(0, Element::GeometryType::Pointer(new Tetrahedra3D4<Node >(Element::GeometryType::PointsArrayType(4)))),
     mAxisymmetricNavierStokes2D3N(0, Element::GeometryType::Pointer(new Triangle2D3<Node >(Element::GeometryType::PointsArrayType(3)))),
     mAxisymmetricNavierStokes2D4N(0, Element::GeometryType::Pointer(new Quadrilateral2D4<Node >(Element::GeometryType::PointsArrayType(4)))),
     mDVMS2D3N(0, Element::GeometryType::Pointer(new Triangle2D3<Node >(Element::GeometryType::PointsArrayType(3)))),
-    mDVMS2D4N(0, Element::GeometryType::Pointer(new Quadrilateral2D4<Node >(Element::GeometryType::PointsArrayType(4)))),
-    mTimeIntegratedDVMS2D4N(0, Element::GeometryType::Pointer(new Quadrilateral2D4<Node >(Element::GeometryType::PointsArrayType(4)))),
     mDVMS3D4N(0, Element::GeometryType::Pointer(new Tetrahedra3D4<Node >(Element::GeometryType::PointsArrayType(4)))),
     mDVMSDEMCoupled2D3N(0, Element::GeometryType::Pointer(new Triangle2D3<Node >(Element::GeometryType::PointsArrayType(3)))),
     mDVMSDEMCoupled3D4N(0, Element::GeometryType::Pointer(new Tetrahedra3D4<Node >(Element::GeometryType::PointsArrayType(4)))),
@@ -164,6 +163,7 @@ KratosFluidDynamicsApplication::KratosFluidDynamicsApplication():
     mSbmFluidDirichletCondition2D4N(0, Condition::GeometryType::Pointer(new Quadrilateral2D4<Node>(Condition::GeometryType::PointsArrayType(4)))),
     mSbmFluidGapInterfaceCondition2D(0, Condition::GeometryType::Pointer(new Geometry<Node>())),
     mSbmFluidNeumannCondition2D4N(0, Condition::GeometryType::Pointer(new Quadrilateral2D4<Node>(Condition::GeometryType::PointsArrayType(4)))),
+    mSbmFreeSurfaceRelativeInflowStabilizationCondition2D4N(0, Kratos::make_shared<Quadrilateral2D4<Node>>(Condition::GeometryType::PointsArrayType(4))),
     mFluidPatchCouplingCondition2D6N(0, Kratos::make_shared<Geometry<Node>>()),
     mFluidPatchCouplingCondition2D8N(0, Kratos::make_shared<Geometry<Node>>()),
     mFluidPatchGapCouplingCondition2D8N(0, Kratos::make_shared<Geometry<Node>>()),
@@ -222,6 +222,9 @@ void KratosFluidDynamicsApplication::Register() {
     KRATOS_REGISTER_VARIABLE(GAPS);
     KRATOS_REGISTER_VARIABLE(DIVERGENCE);
     KRATOS_REGISTER_VARIABLE(CONTINUITY_SOURCE);
+    KRATOS_REGISTER_VARIABLE(GENERAL_CONTOUR_INTERFACE);
+    KRATOS_REGISTER_VARIABLE(GAP_BASIS_REGULARIZATION_SETTINGS);
+    KRATOS_REGISTER_VARIABLE(GAP_ADVECTIVE_FLUX);
     KRATOS_REGISTER_VARIABLE(FS_PRESSURE_GRADIENT_RELAXATION_FACTOR)
 
     KRATOS_REGISTER_VARIABLE(SUBSCALE_PRESSURE);
@@ -358,12 +361,11 @@ void KratosFluidDynamicsApplication::Register() {
     KRATOS_REGISTER_ELEMENT("AlternativeQSVMSDEMCoupled3D27N",mAlternativeQSVMSDEMCoupled3D27N);
     KRATOS_REGISTER_ELEMENT("TimeIntegratedQSVMS2D3N",mTimeIntegratedQSVMS2D3N);
     KRATOS_REGISTER_ELEMENT("TimeIntegratedQSVMS2D4N",mTimeIntegratedQSVMS2D4N);
+    KRATOS_REGISTER_ELEMENT("GapQSVMS2D4N",mGapQSVMS2D4N);
     KRATOS_REGISTER_ELEMENT("TimeIntegratedQSVMS3D4N",mTimeIntegratedQSVMS3D4N);
     KRATOS_REGISTER_ELEMENT("AxisymmetricNavierStokes2D3N",mAxisymmetricNavierStokes2D3N);
     KRATOS_REGISTER_ELEMENT("AxisymmetricNavierStokes2D4N",mAxisymmetricNavierStokes2D4N);
     KRATOS_REGISTER_ELEMENT("DVMS2D3N",mDVMS2D3N);
-    KRATOS_REGISTER_ELEMENT("DVMS2D4N",mDVMS2D4N);
-    KRATOS_REGISTER_ELEMENT("TimeIntegratedDVMS2D4N",mTimeIntegratedDVMS2D4N);
     KRATOS_REGISTER_ELEMENT("DVMS3D4N",mDVMS3D4N);
     KRATOS_REGISTER_ELEMENT("DVMSDEMCoupled2D3N",mDVMSDEMCoupled2D3N);
     KRATOS_REGISTER_ELEMENT("DVMSDEMCoupled3D4N",mDVMSDEMCoupled3D4N);
@@ -506,6 +508,7 @@ void KratosFluidDynamicsApplication::Register() {
     KRATOS_REGISTER_CONDITION("EmbeddedAusasNavierStokesWallCondition3D3N", mEmbeddedAusasNavierStokesWallCondition3D);
     KRATOS_REGISTER_CONDITION("SbmFluidDirichletCondition2D4N", mSbmFluidDirichletCondition2D4N);
     KRATOS_REGISTER_CONDITION("SbmFluidGapInterfaceCondition2D", mSbmFluidGapInterfaceCondition2D);
+    KRATOS_REGISTER_CONDITION("SbmFreeSurfaceRelativeInflowStabilizationCondition2D4N", mSbmFreeSurfaceRelativeInflowStabilizationCondition2D4N);
     KRATOS_REGISTER_CONDITION("SbmFluidNeumannCondition2D4N", mSbmFluidNeumannCondition2D4N);
     KRATOS_REGISTER_CONDITION("FluidPatchCouplingCondition2D6N", mFluidPatchCouplingCondition2D6N);
     KRATOS_REGISTER_CONDITION("FluidPatchCouplingCondition2D8N", mFluidPatchCouplingCondition2D8N);
