@@ -12,6 +12,10 @@ RADIUS = 25.0
 LENGTH = 50.0
 # Kirchhoff-Love reference for the vertical displacement at the midpoint of the free edge
 REFERENCE_FREE_EDGE_DISPLACEMENT = 0.3006
+# discretization error of the coarse locally refined test meshes w.r.t. that reference (h: 1.35 %, p: 0.91 %, k: 0.61 %)
+REFERENCE_TOLERANCE = 0.015
+# free-edge displacement of the local refinement of each method (regression values)
+FREE_EDGE_DISPLACEMENT = {"h": 0.2965313722, "p": 0.2978757460, "k": 0.2987802610}
 
 # symmetric sample grid in the parameter space; results are stored by grid index (i, j)
 SAMPLE_COORDINATES = [0.0, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 1.0]
@@ -99,8 +103,13 @@ class _ScordelisRoofTHBTests:
 
     def test_thb_local_refinement_free_edge_displacement(self):
         for j in [0, LAST]:
-            self.assertAlmostEqual(-self.thb_local[1][MIDDLE, j][2], REFERENCE_FREE_EDGE_DISPLACEMENT,
-                delta=0.02 * REFERENCE_FREE_EDGE_DISPLACEMENT)
+            displacement = -self.thb_local[1][MIDDLE, j][2]
+            # close to the Kirchhoff-Love reference (up to the discretization error of the coarse mesh) ...
+            self.assertAlmostEqual(displacement, REFERENCE_FREE_EDGE_DISPLACEMENT,
+                delta=REFERENCE_TOLERANCE * REFERENCE_FREE_EDGE_DISPLACEMENT)
+            # ... and exactly the result of this discretization
+            expected = FREE_EDGE_DISPLACEMENT[self.refinement_method]
+            self.assertAlmostEqual(displacement, expected, delta=1e-6 * expected)
 
 
 # h: knot bisection, p: degree elevation, k: degree elevation + knot bisection

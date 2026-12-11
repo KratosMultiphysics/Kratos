@@ -108,6 +108,24 @@ public:
         std::vector<double>& rSpans,
         IndexType DirectionIndex) const override = 0;
 
+    /// Spans in direction DirectionIndex along the line at PositionOtherDirection in the other direction
+    /// (the knot lines of the active cells crossed by that line).
+    virtual void SpansLocalSpace(
+        std::vector<double>& rSpans,
+        IndexType DirectionIndex,
+        double PositionOtherDirection) const = 0;
+
+    /// Shape function values (and derivatives) at rCoordinates together with the active (nonzero)
+    /// control points; their number and identity vary with the position on a locally refined geometry.
+    /// pShapeFunctionDerivatives[nd] is a matrix (number of nonzero control points, nd + 2) with the
+    /// derivatives of order nd + 1; nullptr if DerivativeOrder == 0.
+    virtual void ShapeFunctionsValuesAndCPNodes(
+        const CoordinatesArrayType& rCoordinates,
+        PointsArrayType& rNonzeroControlPoints,
+        Vector& rShapeFunctionsValues,
+        const IndexType DerivativeOrder = 0,
+        DenseVector<Matrix>* pShapeFunctionDerivatives = nullptr) const = 0;
+
     void CreateIntegrationPoints(
         IntegrationPointsArrayType& rIntegrationPoints,
         IntegrationInfo& rIntegrationInfo) const override = 0;

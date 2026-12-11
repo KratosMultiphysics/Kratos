@@ -22,6 +22,7 @@
 #include "geometries/nurbs_shape_function_utilities/nurbs_interval.h"
 
 #include "geometries/nurbs_curve_on_surface_geometry.h"
+#include "geometries/local_refined_surface_geometry.h"
 
 #include "utilities/nurbs_utilities/projection_nurbs_geometry_utilities.h"
 #include "utilities/curve_axis_intersection.h"
@@ -619,6 +620,16 @@ public:
             auto default_method = this->GetDefaultIntegrationMethod();
             auto p_2d_curve = mpCurveOnSurface->pGetCurve();
 
+            // the locally refined surface itself or the background geometry of its LocalRefinedBrepSurface
+            using LocalRefinedSurfaceType = LocalRefinedSurfaceGeometry<3, TContainerPointType>;
+            auto p_local_refined_surface = std::dynamic_pointer_cast<LocalRefinedSurfaceType>(mpLocalRefinedSurface);
+            if (p_local_refined_surface == nullptr) {
+                p_local_refined_surface = std::dynamic_pointer_cast<LocalRefinedSurfaceType>(
+                    mpLocalRefinedSurface->pGetGeometryPart(GeometryType::BACKGROUND_GEOMETRY_INDEX));
+            }
+            KRATOS_ERROR_IF(p_local_refined_surface == nullptr)
+                << "BrepCurveOnLocalRefinedSurface: the background geometry of the surface is not a locally refined surface." << std::endl;
+
             for (IndexType i = 0; i < num_of_integration_points; ++i) {
                 std::vector<CoordinatesArrayType> space_derivatives(2);
                 p_2d_curve->GlobalSpaceDerivatives(space_derivatives, rIntegrationPoints[i], 1);
@@ -632,7 +643,7 @@ public:
                 PointsArrayType nonzero_control_points;
                 Vector N_values;
                 DenseVector<Matrix> shape_function_derivatives;
-                mpLocalRefinedSurface->ShapeFunctionsValuesAndCPNodes(
+                p_local_refined_surface->ShapeFunctionsValuesAndCPNodes(
                     uv_coords, nonzero_control_points, N_values,
                     NumberOfShapeFunctionDerivatives,
                     NumberOfShapeFunctionDerivatives > 0 ? &shape_function_derivatives : nullptr);

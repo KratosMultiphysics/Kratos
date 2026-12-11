@@ -338,7 +338,7 @@ public:
         PointsArrayType& rNonzeroControlPoints,
         Vector& rShapeFunctionsValues,
         const IndexType DerivativeOrder = 0,
-        DenseVector<Matrix>* pShapeFunctionDerivatives = nullptr) const override
+        DenseVector<Matrix>* pShapeFunctionDerivatives = nullptr) const
     {
         mpLocalRefinedSurface->ShapeFunctionsValuesAndCPNodes(
             rCoordinates, rNonzeroControlPoints, rShapeFunctionsValues,
@@ -379,7 +379,7 @@ public:
     void SpansLocalSpace(
         std::vector<double>& rSpans,
         IndexType DirectionIndex,
-        double PositionOtherDirection) const override
+        double PositionOtherDirection) const
     {
         mpLocalRefinedSurface->SpansLocalSpace(rSpans, DirectionIndex, PositionOtherDirection);
     }
