@@ -3,6 +3,7 @@ import KratosMultiphysics as KM
 import KratosMultiphysics.print_info_in_file_process as PrintProcess
 import KratosMultiphysics.kratos_utilities as KratosUtils
 import os
+import tempfile
 
 if KratosUtils.CheckIfApplicationsAvailable("StructuralMechanicsApplication"):
     import KratosMultiphysics.StructuralMechanicsApplication as SMA
@@ -232,6 +233,51 @@ class TestPrintElementalInfoInFile(KratosUnittest.TestCase):
                             raise Exception("The print does not give the expected result...")
         process.ExecuteFinalize()
         os.remove(ref_file_name)
+
+
+class TestPrintConditionInfoInFile(KratosUnittest.TestCase):
+    @KratosUnittest.skipIfApplicationsNotAvailable("StructuralMechanicsApplication")
+    def test_condition_normals(self):
+        model = KM.Model()
+        model_part = model.CreateModelPart("Main")
+        for node_id, (x, y) in enumerate(((0, 0), (1, 0), (0.5, -0.5), (1, 1)), 1):
+            model_part.CreateNewNode(node_id, x, y, 0.0)
+        properties = model_part.CreateNewProperties(1)
+        curved_line = model_part.CreateNewCondition("LineLoadCondition2D3N", 1, [1, 2, 3], properties)
+        straight_line = model_part.CreateNewCondition("LineLoadCondition2D2N", 2, [2, 4], properties)
+        model_part.CreateSubModelPart("Single").AddConditions([1])
+
+        normals = curved_line.CalculateOnIntegrationPoints(KM.NORMAL, model_part.ProcessInfo)
+        all_normals = normals + straight_line.CalculateOnIntegrationPoints(KM.NORMAL, model_part.ProcessInfo)
+        summed_normal = [sum(normal[i] for normal in all_normals) for i in range(3)]
+        settings = KM.Parameters("""{
+            "model_part_name": "Main",
+            "variable_name": "NORMAL",
+            "results_type": "condition",
+            "integration_point_number": 0,
+            "sum_results_from_multiple_entities": false,
+            "output_path": ""
+        }""")
+        with self.assertRaisesRegex(NameError, "more than one condition"):
+            PrintProcess.PrintInfoInFileProcess(model, settings)
+
+        with tempfile.TemporaryDirectory() as output_path:
+            settings["output_path"].SetString(output_path)
+            for part, sum_results, point, expected in (
+                ("Main.Single", False, 1, normals[1]),
+                ("Main", True, 0, summed_normal),
+            ):
+                with self.subTest(model_part=part):
+                    settings["model_part_name"].SetString(part)
+                    settings["sum_results_from_multiple_entities"].SetBool(sum_results)
+                    settings["integration_point_number"].SetInt(point)
+                    process = PrintProcess.PrintInfoInFileProcess(model, settings)
+                    process.PrintOutput()
+                    process.ExecuteFinalize()
+                    with open(os.path.join(output_path, "info_file.dat")) as data_file:
+                        time, *values = map(float, data_file.readlines()[-1].split())
+                    self.assertEqual(time, 0.0)
+                    self.assertVectorAlmostEqual(values, expected, places=4)
 
 
 if __name__ == '__main__':
