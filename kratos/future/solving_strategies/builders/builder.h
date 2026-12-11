@@ -299,6 +299,17 @@ public:
     }
 
     /**
+     * @brief This method sets the linear system constraints matrices and vectors in the builder and solver
+     * Note that this method sets the effective linear system constraints matrices, which
+     * may include the Dirichlet constraints depending on the build type (i.e., elimination)
+     * @param rImplicitStrategyData Auxiliary container with the linear system arrays
+     */
+    virtual void SetLinearSystemConstraints(ImplicitStrategyData<TLinearAlgebra>& rImplicitStrategyData)
+    {
+        KRATOS_ERROR << "Calling base class 'SetLinearSystemConstraints'." << std::endl;
+    }
+
+    /**
      * @brief Applies the constraints to the linear system of equations
      * This method applies the linear system constraints to the linear system of equations
      * Note that linear system constraints includes both the master-slave and the Dirichlet
