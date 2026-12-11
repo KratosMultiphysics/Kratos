@@ -208,7 +208,7 @@ public:
         // Check if there are master-slave constraints
         auto& r_eff_dof_set = *(rImplicitStrategyData.pGetEffectiveDofSet());
         const std::size_t n_constraints = this->GetModelPart().NumberOfMasterSlaveConstraints();
-        if (n_constraints) {
+        if (n_constraints) { //FIXME: In here we should check the number of active constraints
             // Fill the master-slave constraints graph
             SparseGraphType constraints_sparse_graph;
             auto& r_dof_set = *(rImplicitStrategyData.pGetDofSet());
@@ -220,6 +220,10 @@ public:
 
             auto p_aux_T = Kratos::make_shared<MatrixType>(constraints_sparse_graph);
             rImplicitStrategyData.pSetConstraintsT(p_aux_T);
+        } else {
+            // If there are no constraints, set the constraints arrays to nullptr
+            rImplicitStrategyData.pSetConstraintsQ(nullptr);
+            rImplicitStrategyData.pSetConstraintsT(nullptr);
         }
 
         // Set up Dirichlet matrix sparse graph
@@ -248,6 +252,24 @@ public:
         mpDirichletT.swap(p_aux_T);
     }
 
+    void SetLinearSystemConstraints(ImplicitStrategyData<TLinearAlgebra>& rImplicitStrategyData) override
+    {
+        // Set ones in the entries of the Dirichlet constraints relation matrix
+        mpDirichletT->SetValue(1.0);
+
+        // Check if there are master-slave constraints to do the constraints composition
+        const auto& r_model_part = this->GetModelPart();
+        const std::size_t n_constraints = r_model_part.NumberOfMasterSlaveConstraints();
+        if (n_constraints) { //FIXME: In here we should check the number of active constraints
+            // Compute the total relation matrix including master-slave and Dirichlet constraints
+            auto& r_constraints_T = *rImplicitStrategyData.pGetConstraintsT();
+            rImplicitStrategyData.pSetEffectiveT(AmgclCSRSpMMUtilities::SparseMultiply(r_constraints_T, *mpDirichletT));
+        } else {
+            // Assign the Dirichlet relation matrix as the effective ones since there are no other constraints
+            rImplicitStrategyData.pSetEffectiveT(mpDirichletT);
+        }
+    }
+
     void ApplyLinearSystemConstraints(
         ImplicitStrategyData<TLinearAlgebra>& rImplicitStrategyData,
         const bool RightHandSideOnly = false) override
@@ -263,46 +285,20 @@ public:
         // Initialize the effective solution vector
         r_eff_dx.SetValue(0.0);
 
-        // Set ones in the entries of the Dirichlet constraints relation matrix
-        mpDirichletT->SetValue(1.0);
-
         // Get the linear system to apply the constraints to
         auto p_lin_sys = rImplicitStrategyData.pGetLinearSystem();
         auto& r_lhs = *(p_lin_sys->pGetMatrix(SparseMatrixTag::LHS));
         auto& r_rhs = *(p_lin_sys->pGetVector(DenseVectorTag::RHS));
 
-        // Check if there are master-slave constraints to do the constraints composition
-        const auto& r_model_part = this->GetModelPart();
-        const std::size_t n_constraints = r_model_part.NumberOfMasterSlaveConstraints();
-        if (n_constraints) { //FIXME: In here we should check the number of active constraints
-            // Compute the total relation matrix including master-slave and Dirichlet constraints
-            auto& r_constraints_T = *rImplicitStrategyData.pGetConstraintsT();
-            rImplicitStrategyData.pSetEffectiveT(AmgclCSRSpMMUtilities::SparseMultiply(r_constraints_T, *mpDirichletT));
+        // Apply constraints to RHS
+        rImplicitStrategyData.pGetEffectiveT()->TransposeSpMV(r_rhs, r_eff_rhs);
 
-            // Apply constraints to RHS
-            rImplicitStrategyData.pGetEffectiveT()->TransposeSpMV(r_rhs, r_eff_rhs);
-
-            // Apply constraints to LHS
-            if (!RightHandSideOnly) {
-                auto p_LHS_T = AmgclCSRSpMMUtilities::SparseMultiply(r_lhs, *rImplicitStrategyData.pGetEffectiveT());
-                auto p_transT = AmgclCSRConversionUtilities::Transpose(*rImplicitStrategyData.pGetEffectiveT());
-                auto p_eff_lhs = AmgclCSRSpMMUtilities::SparseMultiply(*p_transT, *p_LHS_T);
-                p_eff_lin_sys->pSetMatrix(p_eff_lhs, SparseMatrixTag::LHS);
-            }
-        } else {
-            // Assign the Dirichlet relation matrix as the effective ones since there are no other constraints
-            rImplicitStrategyData.pSetEffectiveT(mpDirichletT);
-
-            // Apply Dirichlet constraints to RHS
-            rImplicitStrategyData.pGetEffectiveT()->TransposeSpMV(r_rhs, r_eff_rhs);
-
-            // Apply Dirichlet constraints to LHS
-            if (!RightHandSideOnly) {
-                auto p_LHS_T = AmgclCSRSpMMUtilities::SparseMultiply(r_lhs, *rImplicitStrategyData.pGetEffectiveT());
-                auto p_transT = AmgclCSRConversionUtilities::Transpose(*rImplicitStrategyData.pGetEffectiveT());
-                auto p_eff_lhs = AmgclCSRSpMMUtilities::SparseMultiply(*p_transT, *p_LHS_T);
-                p_eff_lin_sys->pSetMatrix(p_eff_lhs, SparseMatrixTag::LHS);
-            }
+        // Apply constraints to LHS
+        if (!RightHandSideOnly) {
+            auto p_LHS_T = AmgclCSRSpMMUtilities::SparseMultiply(r_lhs, *rImplicitStrategyData.pGetEffectiveT());
+            auto p_transT = AmgclCSRConversionUtilities::Transpose(*rImplicitStrategyData.pGetEffectiveT());
+            auto p_eff_lhs = AmgclCSRSpMMUtilities::SparseMultiply(*p_transT, *p_LHS_T);
+            p_eff_lin_sys->pSetMatrix(p_eff_lhs, SparseMatrixTag::LHS);
         }
     }
 
