@@ -109,7 +109,7 @@ The application includes tests to check the proper functioning of the applicatio
 
 - **Volume meshing and sweeps**
 
-    * *`tetrahedralize` — a closed surface filled with tetrahedra: Netgen keeps the surface's triangles, the native octree backend (always built) fits it; `"tet_backend"` picks one (meshio++ v17.23.0)*
+    * *`tetrahedralize` — a closed surface filled with tetrahedra: Netgen keeps the surface's triangles, the native octree backend (always built) fits it; `"tet_backend"` picks one (meshio++ v17.23.0), or names an external mesher meshio++ finds installed (`tetgen`, `gmsh`, `ftetwild`; `GetCapabilities()["tetrahedralize_backends"]` lists what is available), and `"tet_post_optimize"` improves the result with the boundary pinned*
 
     * *`octree_mesh` — a graded octree mesh of the volume a skin encloses: tetrahedra (isosurface stuffing or cleaving), hexahedra or the castellated cells, with feature preservation, gap refinement and a rich quality report (`"octree_mesh_*"` settings, meshio++ v17.12.0–v17.23.0); `octree` is the bare adaptive octree (quadtree for a planar skin) refined toward a surface (v17.8.0)*
 
@@ -186,6 +186,16 @@ The application includes tests to check the proper functioning of the applicatio
     * *`MeshioPlusPlusIgaUtilities.MeshCad` — a conforming triangle (or quad-dominant, `"quads"`) mesh of every face of a CAD JSON, STEP or IGES B-rep, trimmed, with curved elements (`"order"` 2 or 3), quality bounds (`"min_angle"`, `"smooth_iterations"`), per-face and per-edge sizes, tolerance-aware meshing and virtual faces (`"model_tolerances"`, `"virtual_faces"`, both on by default), a size field or an anisotropic metric (from a Hessian) taken from a background model part's nodes (`"background_size_variable"`, `"background_hessian_variable"`, `"metric_error"`), and one sub model part `face:<k>` per face (meshio++'s `mesh_cad_surface`, v17.13.0–v17.23.0); `ProjectToCad` puts a refined or smoothed mesh's points back on the faces and edges `MeshCad` recorded in `"face_ids_variable"`/`"edge_ids_variable"`*
 
     * *`MeshioPlusPlusIgaUtilities` — `Describe`, `Sample`, `Refine` and `Evaluate` for the NURBS models of Kratos CAD JSON, STEP and IGES files and of MFEM NURBS meshes (meshio++ v16.43.0). A NURBS model is not a `ModelPart`, so these take the model from a file: `Sample` fills a model part with it sampled into Lagrange cells (`"sample_subdivisions"`, `"trim"`, `"edges"`), `Refine` writes an exactly h- (`"subdivisions"`) and p- (`"elevate"`) refined model back as CAD JSON, or as an MFEM NURBS mesh, and `Evaluate` returns the points, first derivatives, normals and — for a trimmed face — the inside-the-trimming-loops flag at given parametric coordinates*
+
+- **Remeshing and surface editing (meshio++ v21.1.0)**
+
+    * *`adapt_volume` — native tetrahedral remeshing towards a graded size field (`"adapt_volume_hmin"`/`"hmax"`, or the nodal array `"size_array"`) under a Hausdorff bound; no MMG needed. `octree_mesh` runs it as a post stage with `"octree_mesh_post_adapt"`, and its volume fix (`"octree_mesh_volume_fix"`, on by default) repairs degenerate and inverted tetrahedra. `check_tetrahedra` reports inverted, degenerate and overlapping ones*
+
+    * *`remesh_quads` — quad remeshing of a surface by an installed QuadriFlow or Instant Meshes (`GetCapabilities()["quad_remeshers"]`)*
+
+    * *`subdivide_surface` (Loop or Catmull-Clark smooth subdivision), `offset_surface` and `thicken` (a surface moved, or given a thickness, along its normals), `remove_islands` (small connected components), `flip_normals` and `clip` (a triangle surface cut by a plane and capped)*
+
+    * *`cut` — the part of a mesh on one side of level sets (nodal arrays or planes); needs meshio++ built with `-DMESHIOPLUSPLUS_WITH_CUTCELLS=ON`. `MeshioPlusPlusMeshOperations.MeshBoolean` — union, difference or intersection of two closed surfaces; needs `-DMESHIOPLUSPLUS_WITH_MANIFOLD=ON`*
 
 - **Surfaces, point clouds and meshing toolbox (meshio++ v18.1.0)**
 
