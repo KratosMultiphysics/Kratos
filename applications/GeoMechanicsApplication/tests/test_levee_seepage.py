@@ -213,58 +213,62 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                 "levee_seepage_find_phreatic_surface_and_outflow_region_transient.post.res"
             )
 
-        output_times_in_days = range(1, 11)
+            output_times_in_days = range(1, 11)
 
-        model_part = project.GetModel().GetModelPart(
-            "PorousDomain.porous_computational_model_part"
-        )
-        node_ids = [node.Id for node in model_part.Nodes]
-
-        for time_in_days in output_times_in_days:
-            pressures, fluxes, saturations = (
-                GiDOutputFileReader.nodal_values_at_time(variable, time_in_days * 86400.0, output_data, node_ids)
-                for variable in ("WATER_PRESSURE", "FLUID_FLUX_VECTOR", "EFFECTIVE_SATURATION")
+            model_part = project.GetModel().GetModelPart(
+                "PorousDomain.porous_computational_model_part"
             )
-            nodal_values = {
-                node_id: (pressure, *flux, saturation)
-                for node_id, pressure, flux, saturation in zip(
-                    node_ids, pressures, fluxes, saturations
-                )
-            }
-            phreatic = [
-                (x, self._phreatic_elevation(
-                    self._section_profile(model_part, nodal_values, x), x
-                ))
-                for x in range(0, 16)
-            ]
-            flux_profile = [
-                (y, values[1:4])
-                for y, values in self._section_profile(model_part, nodal_values, 20.0)
-            ]
-            saturation_profile = [
-                (y, values[4])
-                for y, values in self._section_profile(model_part, nodal_values, 4.0)
-            ]
+            node_ids = [node.Id for node in model_part.Nodes]
 
-            if test_helper.want_test_plots():
-                reference_phreatic = []
-                self._create_profile_plot(
-                    file_path, f"phreatic_line_at_day_{time_in_days}.svg", phreatic, reference_phreatic, "X [m]", "Y [m]"
+            for time_in_days in output_times_in_days:
+                pressures, fluxes, saturations = (
+                    GiDOutputFileReader.nodal_values_at_time(variable, time_in_days * 86400.0, output_data, node_ids)
+                    for variable in ("WATER_PRESSURE", "FLUID_FLUX_VECTOR", "EFFECTIVE_SATURATION")
                 )
-                self._create_profile_plot(
-                    file_path, f"fluxes_for_x_20_at_day_{time_in_days}.svg",
-                    [
-                        (self._flux_magnitude_per_day(values), y)
-                        for y, values in flux_profile
-                    ],
-                    [], "|Flux| [m/d]", "Y [m]",
-                )
-                self._create_profile_plot(
-                    file_path, f"saturation_for_x_4_at_day_{time_in_days}.svg",
-                    [(values, y) for y, values in saturation_profile],
-                    [],
-                    "Effective saturation [-]", "Y [m]",
-                )
+                nodal_values = {
+                    node_id: (pressure, *flux, saturation)
+                    for node_id, pressure, flux, saturation in zip(
+                        node_ids, pressures, fluxes, saturations
+                    )
+                }
+                phreatic = [
+                    (x, self._phreatic_elevation(
+                        self._section_profile(model_part, nodal_values, x), x
+                    ))
+                    for x in range(0, 16)
+                ]
+                flux_profile = [
+                    (y, values[1:4])
+                    for y, values in self._section_profile(model_part, nodal_values, 20.0)
+                ]
+                saturation_profile = [
+                    (y, values[4])
+                    for y, values in self._section_profile(model_part, nodal_values, 4.0)
+                ]
+
+                if test_helper.want_test_plots():
+                    reference_phreatic = []
+                    self._create_profile_plot(
+                        file_path, f"phreatic_line_at_day_{time_in_days}.svg", phreatic, reference_phreatic, "X [m]", "Y [m]"
+                    )
+                    self._create_profile_plot(
+                        file_path, f"fluxes_for_x_20_at_day_{time_in_days}.svg",
+                        [
+                            (self._flux_magnitude_per_day(values), y)
+                            for y, values in flux_profile
+                        ],
+                        [], "|Flux| [m/d]", "Y [m]",
+                    )
+
+                    reference_saturation = self._read_reference(
+                        f"expected_saturation_at_x_4_Phase_1_day_{time_in_days}.csv", ("Y", "Effective Saturation")
+                    )
+                    self._create_profile_plot(
+                        file_path, f"saturation_for_x_4_at_day_{time_in_days}.svg",
+                        [(values, y) for y, values in saturation_profile],
+                        [(saturation, y) for y, saturation in reference_saturation],
+                        "Effective saturation [-]", "Y [m]",
+                    )
 
 
 
