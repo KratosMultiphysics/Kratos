@@ -66,7 +66,7 @@ TensorAdaptor<int>::Pointer TensorAdaptorUtils::CreateNodalNeighboursCountTensor
     // find the nodal neighbours for the TContainerType
     FindGlobalNodalEntityNeighboursProcess<TContainerType>(rModelPart).Execute();
 
-    auto p_nd_data = Kratos::make_shared<NDData<int>>(DenseVector<unsigned int>(1, rModelPart.NumberOfNodes()));
+    auto p_nd_data = Kratos::make_shared<NDData<int>>(CreateFilled<DenseVector<unsigned int>>(1, rModelPart.NumberOfNodes()));
     auto p_result = Kratos::make_shared<TensorAdaptor<int>>(rModelPart.pNodes(), p_nd_data, false);
     auto data_view = p_nd_data->ViewData();
 

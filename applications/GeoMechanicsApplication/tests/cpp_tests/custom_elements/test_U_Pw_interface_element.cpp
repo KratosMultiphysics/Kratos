@@ -736,9 +736,9 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_LeftHandSideContainsMaterialCo
     constexpr auto number_of_pw_dofs = std::size_t{4};
     const auto     expected_uu_block_matrix =
         CreateExpectedStiffnessMatrixForHorizontal2Plus2NodedElement(normal_stiffness, shear_stiffness);
-    const auto expected_up_block_matrix = Matrix{number_of_u_dofs, number_of_pw_dofs, 0.0};
-    const auto expected_pu_block_matrix = Matrix{number_of_pw_dofs, number_of_u_dofs, 0.0};
-    const auto expected_pp_block_matrix =
+    const Matrix expected_up_block_matrix = ZeroMatrix(number_of_u_dofs, number_of_pw_dofs);
+    const Matrix expected_pu_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_u_dofs);
+    const auto expected_pp_block_matrix   =
         CreateExpectedPermeabilityMatrixForHorizontal2Plus2NodedElement(0.0125);
     AssertLHSMatrixBlocksAreNear(actual_left_hand_side, expected_uu_block_matrix,
                                  expected_up_block_matrix, expected_pu_block_matrix,
@@ -817,11 +817,11 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_LeftHandSideContainsMaterialSt
     KRATOS_EXPECT_MATRIX_RELATIVE_NEAR(
         subrange(actual_left_hand_side, 0, 0 + number_of_u_dofs, 0, 0 + number_of_u_dofs),
         expected_stiffness_matrix, Defaults::relative_tolerance)
-    const auto expected_up_block_matrix = Matrix{number_of_u_dofs, number_of_pw_dofs, 0.0};
+    const Matrix expected_up_block_matrix = ZeroMatrix(number_of_u_dofs, number_of_pw_dofs);
     AssertUPBlockMatrixIsNear(actual_left_hand_side, expected_up_block_matrix, number_of_u_dofs, number_of_pw_dofs);
-    const auto expected_pu_block_matrix = Matrix{number_of_pw_dofs, number_of_u_dofs, 0.0};
+    const Matrix expected_pu_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_u_dofs);
     AssertPUBlockMatrixIsNear(actual_left_hand_side, expected_pu_block_matrix, number_of_u_dofs, number_of_pw_dofs);
-    const auto expected_pp_block_matrix = Matrix{number_of_pw_dofs, number_of_pw_dofs, 0.0};
+    const Matrix expected_pp_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_pw_dofs);
     AssertPPBlockMatrixIsNear(actual_left_hand_side, expected_pp_block_matrix, number_of_u_dofs, number_of_pw_dofs);
 }
 
@@ -863,8 +863,8 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_RightHandSideEqualsMinusIntern
     element.Calculate(EXTERNAL_FORCES_VECTOR, actual_external_forces_vector, ProcessInfo{});
 
     // Assert
-    auto expected_u_block_vector = Vector{number_of_u_dofs, 0.0};
-    auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    Vector expected_u_block_vector = ZeroVector(number_of_u_dofs);
+    Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_external_forces_vector, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 
@@ -909,7 +909,7 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_RightHandSideEqualsMinusIntern
         {-1.6339746, 4.83012702, -1.6339746, 4.83012702, 1.6339746, -4.83012702, 1.6339746, -4.83012702});
     KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(subrange(actual_right_hand_side, 0, 0 + number_of_u_dofs),
                                        expected_stiffness_force, Defaults::relative_tolerance)
-    const auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertPBlockVectorIsNear(actual_right_hand_side, expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
 
@@ -988,16 +988,16 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_ReturnsExpectedLeftAndRightHan
     constexpr auto number_of_pw_dofs = std::size_t{4};
     const auto     expected_uu_block_matrix =
         CreateExpectedStiffnessMatrixForHorizontal2Plus2NodedElement(normal_stiffness, shear_stiffness);
-    const auto expected_up_block_matrix = Matrix{number_of_u_dofs, number_of_pw_dofs, 0.0};
-    const auto expected_pu_block_matrix = Matrix{number_of_pw_dofs, number_of_u_dofs, 0.0};
-    const auto expected_pp_block_matrix = Matrix{number_of_pw_dofs, number_of_pw_dofs, 0.0};
+    const Matrix expected_up_block_matrix = ZeroMatrix(number_of_u_dofs, number_of_pw_dofs);
+    const Matrix expected_pu_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_u_dofs);
+    const Matrix expected_pp_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_pw_dofs);
     AssertLHSMatrixBlocksAreNear(actual_left_hand_side, expected_uu_block_matrix,
                                  expected_up_block_matrix, expected_pu_block_matrix,
                                  expected_pp_block_matrix, number_of_u_dofs, number_of_pw_dofs);
 
     const auto expected_u_block_vector =
         UblasUtilities::CreateVector({1.0, 5.0, 1.0, 5.0, -1.0, -5.0, -1.0, -5.0});
-    const auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
@@ -1101,9 +1101,9 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_3Plus3NodedElement_ReturnsExpe
              {0.0, 0.0, 0.0, -cn, 0.0, 0.0, 0.0, 0.0, 0.0, cn, 0.0, 0.0},
              {0.0, 0.0, 0.0, 0.0, -4.0 * cs, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0 * cs, 0.0},
              {0.0, 0.0, 0.0, 0.0, 0.0, -4.0 * cn, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0 * cn}});
-    const auto expected_up_block_matrix = Matrix{number_of_u_dofs, number_of_pw_dofs, 0.0};
-    const auto expected_pu_block_matrix = Matrix{number_of_pw_dofs, number_of_u_dofs, 0.0};
-    const auto expected_pp_block_matrix = Matrix{number_of_pw_dofs, number_of_pw_dofs, 0.0};
+    const Matrix expected_up_block_matrix = ZeroMatrix(number_of_u_dofs, number_of_pw_dofs);
+    const Matrix expected_pu_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_u_dofs);
+    const Matrix expected_pp_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_pw_dofs);
     AssertLHSMatrixBlocksAreNear(actual_left_hand_side, expected_uu_block_matrix,
                                  expected_up_block_matrix, expected_pu_block_matrix,
                                  expected_pp_block_matrix, number_of_u_dofs, number_of_pw_dofs);
@@ -1111,7 +1111,7 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_3Plus3NodedElement_ReturnsExpe
     const auto expected_u_block_vector = UblasUtilities::CreateVector(
         {1.0 / 3.0, 5.0 / 3.0, 1.0 / 3.0, 5.0 / 3.0, 4.0 / 3.0, 20.0 / 3.0, -1.0 / 3.0, -5.0 / 3.0,
          -1.0 / 3.0, -5.0 / 3.0, -4.0 / 3.0, -20.0 / 3.0});
-    const auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
@@ -1245,10 +1245,10 @@ KRATOS_TEST_CASE_IN_SUITE(UPwTriangleInterfaceElement_LeftHandSideContainsMateri
     // Assert
     constexpr auto number_of_u_dofs  = std::size_t{6 * 3};
     constexpr auto number_of_pw_dofs = std::size_t{6};
-    const auto expected_uu_block_matrix = ExpectedStiffnessMatrixOfLinearTriangularInterfaceElement();
-    const auto expected_up_block_matrix = Matrix{number_of_u_dofs, number_of_pw_dofs, 0.0};
-    const auto expected_pu_block_matrix = Matrix{number_of_pw_dofs, number_of_u_dofs, 0.0};
-    const auto expected_pp_block_matrix = Matrix{number_of_pw_dofs, number_of_pw_dofs, 0.0};
+    const Matrix expected_uu_block_matrix = ExpectedStiffnessMatrixOfLinearTriangularInterfaceElement();
+    const Matrix expected_up_block_matrix = ZeroMatrix(number_of_u_dofs, number_of_pw_dofs);
+    const Matrix expected_pu_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_u_dofs);
+    const Matrix expected_pp_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_pw_dofs);
     AssertLHSMatrixBlocksAreNear(actual_left_hand_side, expected_uu_block_matrix,
                                  expected_up_block_matrix, expected_pu_block_matrix,
                                  expected_pp_block_matrix, number_of_u_dofs, number_of_pw_dofs);
@@ -1277,10 +1277,10 @@ KRATOS_TEST_CASE_IN_SUITE(UPwTriangleInterfaceElement_LeftHandSideContainsMateri
     // Since the rotation is about the z-axis (the normal of the triangle) and the two shear
     // stiffness values are equal, the stiffness matrix is equal to the stiffness matrix of a
     // non-rotated surface interface element.
-    const auto expected_uu_block_matrix = ExpectedStiffnessMatrixOfLinearTriangularInterfaceElement();
-    const auto expected_up_block_matrix = Matrix{number_of_u_dofs, number_of_pw_dofs, 0.0};
-    const auto expected_pu_block_matrix = Matrix{number_of_pw_dofs, number_of_u_dofs, 0.0};
-    const auto expected_pp_block_matrix = Matrix{number_of_pw_dofs, number_of_pw_dofs, 0.0};
+    const Matrix expected_uu_block_matrix = ExpectedStiffnessMatrixOfLinearTriangularInterfaceElement();
+    const Matrix expected_up_block_matrix = ZeroMatrix(number_of_u_dofs, number_of_pw_dofs);
+    const Matrix expected_pu_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_u_dofs);
+    const Matrix expected_pp_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_pw_dofs);
     AssertLHSMatrixBlocksAreNear(actual_left_hand_side, expected_uu_block_matrix,
                                  expected_up_block_matrix, expected_pu_block_matrix,
                                  expected_pp_block_matrix, number_of_u_dofs, number_of_pw_dofs);
@@ -1340,9 +1340,9 @@ KRATOS_TEST_CASE_IN_SUITE(UPwTriangleInterfaceElement_LeftHandSideContainsMateri
          {0, 0, 0, 0, 0, 0, 0, -1.6666666666666661, 0, 0, 0, 0, 0, 0, 0, 0, 1.6666666666666661, 0},
          {0, 0, 0, 0, 0, 0, -0.72168783648703216, 0, -2.9166666666666661, 0, 0, 0, 0, 0, 0,
           0.72168783648703216, 0, 2.9166666666666661}});
-    const auto expected_up_block_matrix = Matrix{number_of_u_dofs, number_of_pw_dofs, 0.0};
-    const auto expected_pu_block_matrix = Matrix{number_of_pw_dofs, number_of_u_dofs, 0.0};
-    const auto expected_pp_block_matrix = Matrix{number_of_pw_dofs, number_of_pw_dofs, 0.0};
+    const Matrix expected_up_block_matrix = ZeroMatrix(number_of_u_dofs, number_of_pw_dofs);
+    const Matrix expected_pu_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_u_dofs);
+    const Matrix expected_pp_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_pw_dofs);
     AssertLHSMatrixBlocksAreNear(actual_left_hand_side, expected_uu_block_matrix,
                                  expected_up_block_matrix, expected_pu_block_matrix,
                                  expected_pp_block_matrix, number_of_u_dofs, number_of_pw_dofs);
@@ -1368,10 +1368,10 @@ KRATOS_TEST_CASE_IN_SUITE(UPwTriangleInterfaceElement_RightHandSideEqualsMinusIn
     element.CalculateRightHandSide(actual_right_hand_side, ProcessInfo{});
 
     // Assert
-    constexpr auto number_of_u_dofs    = std::size_t{6 * 3};
-    constexpr auto number_of_pw_dofs   = std::size_t{6};
-    const auto expected_u_block_vector = ExpectedStiffnessForceOfLinearTriangularInterfaceElement();
-    const auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    constexpr auto number_of_u_dofs      = std::size_t{6 * 3};
+    constexpr auto number_of_pw_dofs     = std::size_t{6};
+    const auto expected_u_block_vector   = ExpectedStiffnessForceOfLinearTriangularInterfaceElement();
+    const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
@@ -1402,10 +1402,10 @@ KRATOS_TEST_CASE_IN_SUITE(UPwTriangleInterfaceElement_RightHandSideEqualsMinusIn
     constexpr auto number_of_pw_dofs = std::size_t{6};
     ASSERT_EQ(actual_right_hand_side.size(), number_of_u_dofs + number_of_pw_dofs);
 
-    const auto expected_u_block_vector = UblasUtilities::CreateVector(
+    const auto expected_u_block_vector   = UblasUtilities::CreateVector(
         {5.0 / 3.0, 10.0 / 3.0, 10, 5.0 / 3.0, 10.0 / 3.0, 10, 5.0 / 3.0, 10.0 / 3.0, 10.0, -5.0 / 3.0,
          -10.0 / 3.0, -10.0, -5.0 / 3.0, -10.0 / 3.0, -10, -5.0 / 3.0, -10.0 / 3.0, -10.0});
-    const auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
@@ -1483,16 +1483,16 @@ KRATOS_TEST_CASE_IN_SUITE(UPwTriangleInterfaceElement_ReturnsExpectedLeftAndRigh
     // Assert
     constexpr auto number_of_u_dofs  = std::size_t{6 * 3};
     constexpr auto number_of_pw_dofs = std::size_t{6};
-    const auto expected_uu_block_matrix = ExpectedStiffnessMatrixOfLinearTriangularInterfaceElement();
-    const auto expected_up_block_matrix = Matrix{number_of_u_dofs, number_of_pw_dofs, 0.0};
-    const auto expected_pu_block_matrix = Matrix{number_of_pw_dofs, number_of_u_dofs, 0.0};
-    const auto expected_pp_block_matrix = Matrix{number_of_pw_dofs, number_of_pw_dofs, 0.0};
+    const Matrix expected_uu_block_matrix = ExpectedStiffnessMatrixOfLinearTriangularInterfaceElement();
+    const Matrix expected_up_block_matrix = ZeroMatrix(number_of_u_dofs, number_of_pw_dofs);
+    const Matrix expected_pu_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_u_dofs);
+    const Matrix expected_pp_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_pw_dofs);
     AssertLHSMatrixBlocksAreNear(actual_left_hand_side, expected_uu_block_matrix,
                                  expected_up_block_matrix, expected_pu_block_matrix,
                                  expected_pp_block_matrix, number_of_u_dofs, number_of_pw_dofs);
 
-    const auto expected_u_block_vector = ExpectedStiffnessForceOfLinearTriangularInterfaceElement();
-    const auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    const auto expected_u_block_vector   = ExpectedStiffnessForceOfLinearTriangularInterfaceElement();
+    const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
@@ -1723,9 +1723,9 @@ KRATOS_TEST_CASE_IN_SUITE(UPwTriangleInterfaceElement_6Plus6NodedElement_Returns
          {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -3.0046948356807506, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3.0046948356807506}});
     // clang-format on
 
-    const auto expected_up_block_matrix = Matrix{number_of_u_dofs, number_of_pw_dofs, 0.0};
-    const auto expected_pu_block_matrix = Matrix{number_of_pw_dofs, number_of_u_dofs, 0.0};
-    const auto expected_pp_block_matrix = Matrix{number_of_pw_dofs, number_of_pw_dofs, 0.0};
+    const Matrix expected_up_block_matrix = ZeroMatrix(number_of_u_dofs, number_of_pw_dofs);
+    const Matrix expected_pu_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_u_dofs);
+    const Matrix expected_pp_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_pw_dofs);
     AssertLHSMatrixBlocksAreNear(actual_left_hand_side, expected_uu_block_matrix,
                                  expected_up_block_matrix, expected_pu_block_matrix,
                                  expected_pp_block_matrix, number_of_u_dofs, number_of_pw_dofs);
@@ -1738,7 +1738,7 @@ KRATOS_TEST_CASE_IN_SUITE(UPwTriangleInterfaceElement_6Plus6NodedElement_Returns
     constexpr auto tolerance = 1e-5;
     KRATOS_EXPECT_VECTOR_NEAR(subrange(actual_right_hand_side, 0, 0 + number_of_u_dofs),
                               expected_stiffness_force, tolerance)
-    const auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertPBlockVectorIsNear(actual_right_hand_side, expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
 
@@ -2125,9 +2125,9 @@ KRATOS_TEST_CASE_IN_SUITE(ThreePlusThreeDiffOrderLineInterface_ReturnsExpectedLe
              {0.0, 0.0, 0.0, -cn, 0.0, 0.0, 0.0, 0.0, 0.0, cn, 0.0, 0.0},
              {0.0, 0.0, 0.0, 0.0, -4.0 * cs, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0 * cs, 0.0},
              {0.0, 0.0, 0.0, 0.0, 0.0, -4.0 * cn, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0 * cn}});
-    const auto expected_up_block_matrix = Matrix{number_of_u_dofs, number_of_pw_dofs, 0.0};
-    const auto expected_pu_block_matrix = Matrix{number_of_pw_dofs, number_of_u_dofs, 0.0};
-    const auto expected_pp_block_matrix = Matrix{number_of_pw_dofs, number_of_pw_dofs, 0.0};
+    const Matrix expected_up_block_matrix = ZeroMatrix(number_of_u_dofs, number_of_pw_dofs);
+    const Matrix expected_pu_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_u_dofs);
+    const Matrix expected_pp_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_pw_dofs);
     AssertLHSMatrixBlocksAreNear(actual_left_hand_side, expected_uu_block_matrix,
                                  expected_up_block_matrix, expected_pu_block_matrix,
                                  expected_pp_block_matrix, number_of_u_dofs, number_of_pw_dofs);
@@ -2135,7 +2135,7 @@ KRATOS_TEST_CASE_IN_SUITE(ThreePlusThreeDiffOrderLineInterface_ReturnsExpectedLe
     const auto expected_u_block_vector = UblasUtilities::CreateVector(
         {1.0 / 3.0, 5.0 / 3.0, 1.0 / 3.0, 5.0 / 3.0, 4.0 / 3.0, 20.0 / 3.0, -1.0 / 3.0, -5.0 / 3.0,
          -1.0 / 3.0, -5.0 / 3.0, -4.0 / 3.0, -20.0 / 3.0});
-    const auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
@@ -2229,9 +2229,9 @@ KRATOS_TEST_CASE_IN_SUITE(UPwDiffOrderTriangleInterfaceElement_6Plus6NodedElemen
          {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -3.0046948356807506, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3.0046948356807506}});
     // clang-format on
 
-    const auto expected_up_block_matrix = Matrix{number_of_u_dofs, number_of_pw_dofs, 0.0};
-    const auto expected_pu_block_matrix = Matrix{number_of_pw_dofs, number_of_u_dofs, 0.0};
-    const auto expected_pp_block_matrix = Matrix{number_of_pw_dofs, number_of_pw_dofs, 0.0};
+    const Matrix expected_up_block_matrix = ZeroMatrix(number_of_u_dofs, number_of_pw_dofs);
+    const Matrix expected_pu_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_u_dofs);
+    const Matrix expected_pp_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_pw_dofs);
     AssertLHSMatrixBlocksAreNear(actual_left_hand_side, expected_uu_block_matrix,
                                  expected_up_block_matrix, expected_pu_block_matrix,
                                  expected_pp_block_matrix, number_of_u_dofs, number_of_pw_dofs);
@@ -2244,7 +2244,7 @@ KRATOS_TEST_CASE_IN_SUITE(UPwDiffOrderTriangleInterfaceElement_6Plus6NodedElemen
     constexpr auto tolerance = 1e-5;
     KRATOS_EXPECT_VECTOR_NEAR(subrange(actual_right_hand_side, 0, 0 + number_of_u_dofs),
                               expected_u_block_vector, tolerance)
-    const auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertPBlockVectorIsNear(actual_right_hand_side, expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
 
@@ -2333,9 +2333,9 @@ KRATOS_TEST_CASE_IN_SUITE(UPwDiffOrderQuadrilateraleInterfaceElement_8Plus8Noded
             {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-4.2105263157894743,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4.2105263157894743}});
     // clang-format on
 
-    const auto expected_up_block_matrix = Matrix{number_of_u_dofs, number_of_pw_dofs, 0.0};
-    const auto expected_pu_block_matrix = Matrix{number_of_pw_dofs, number_of_u_dofs, 0.0};
-    const auto expected_pp_block_matrix = Matrix{number_of_pw_dofs, number_of_pw_dofs, 0.0};
+    const Matrix expected_up_block_matrix = ZeroMatrix(number_of_u_dofs, number_of_pw_dofs);
+    const Matrix expected_pu_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_u_dofs);
+    const Matrix expected_pp_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_pw_dofs);
     AssertLHSMatrixBlocksAreNear(actual_left_hand_side, expected_uu_block_matrix,
                                  expected_up_block_matrix, expected_pu_block_matrix,
                                  expected_pp_block_matrix, number_of_u_dofs, number_of_pw_dofs);
@@ -2350,7 +2350,7 @@ KRATOS_TEST_CASE_IN_SUITE(UPwDiffOrderQuadrilateraleInterfaceElement_8Plus8Noded
     constexpr auto tolerance = 1e-5;
     KRATOS_EXPECT_VECTOR_NEAR(subrange(actual_right_hand_side, 0, 0 + number_of_u_dofs),
                               expected_u_block_vector, tolerance)
-    const auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertPBlockVectorIsNear(actual_right_hand_side, expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
 
@@ -2391,8 +2391,8 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_HorizontalOpenInterfacePermeab
     constexpr auto number_of_u_dofs  = std::size_t{4 * 2};
     constexpr auto number_of_pw_dofs = std::size_t{4};
     // The permeability flow and fluid body flow should cancel each other
-    const auto expected_u_block_vector = Vector{number_of_u_dofs, 0.0};
-    const auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    const Vector expected_u_block_vector = ZeroVector(number_of_u_dofs);
+    const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
@@ -2445,9 +2445,9 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_VerticalInterfaceFluidBodyFlow
     // Assert
     constexpr auto number_of_u_dofs        = std::size_t{4 * 2};
     constexpr auto number_of_pw_dofs       = std::size_t{4};
-    const auto     expected_u_block_vector = Vector{number_of_u_dofs, 0.0};
+    const Vector   expected_u_block_vector = ZeroVector(number_of_u_dofs);
     // The fluid body flow of a vertical interface subjected to vertical gravity should be zero
-    const auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    const Vector expected_p_block_vector   = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
@@ -2505,7 +2505,7 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_Inclined2DOpenInterfaceFluidBo
     // Assert
     constexpr auto number_of_u_dofs        = std::size_t{6 * 2};
     constexpr auto number_of_pw_dofs       = std::size_t{4};
-    const auto     expected_u_block_vector = Vector{number_of_u_dofs, 0.0};
+    const Vector   expected_u_block_vector = ZeroVector(number_of_u_dofs);
     const auto     expected_p_block_vector = UblasUtilities::CreateVector(
         {0.5 * sqrt3 * -125.0, 0.5 * sqrt3 * -125.0, 0.5 * sqrt3 * 125.0, 0.5 * sqrt3 * 125.0});
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
@@ -2587,9 +2587,9 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_Horizontal3D8plus8DiffOrderInt
     // Assert
     constexpr auto number_of_u_dofs        = std::size_t{16 * 3};
     constexpr auto number_of_pw_dofs       = std::size_t{8};
-    const auto     expected_u_block_vector = Vector{number_of_u_dofs, 0.0};
+    const Vector   expected_u_block_vector = ZeroVector(number_of_u_dofs);
     // The fluid body flow of a horizontal interface subjected to vertical gravity should be zero
-    const auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    const Vector   expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
@@ -2668,9 +2668,9 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_Vertical3D8plus8DiffOrderInter
     // Assert
     constexpr auto number_of_u_dofs        = std::size_t{16 * 3};
     constexpr auto number_of_pw_dofs       = std::size_t{8};
-    const auto     expected_u_block_vector = Vector{number_of_u_dofs, 0.0};
+    const Vector   expected_u_block_vector = ZeroVector(number_of_u_dofs);
     // The fluid body flow of a vertical interface subjected to vertical gravity should be zero
-    const auto expected_p_block_vector = Vector{number_of_pw_dofs, 0.0};
+    const Vector   expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
@@ -2749,7 +2749,7 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_Inclined3DInterfaceFluidBodyFl
     // Assert
     constexpr auto number_of_u_dofs        = std::size_t{16 * 3};
     constexpr auto number_of_pw_dofs       = std::size_t{8};
-    const auto     expected_u_block_vector = Vector{number_of_u_dofs, 0.0};
+    const Vector   expected_u_block_vector = ZeroVector(number_of_u_dofs);
     constexpr auto flow                    = (1.0 - 0.5 * sqrt3) * 62.5;
     const auto     expected_p_block_vector =
         UblasUtilities::CreateVector({flow, flow, flow, flow, -flow, -flow, -flow, -flow});

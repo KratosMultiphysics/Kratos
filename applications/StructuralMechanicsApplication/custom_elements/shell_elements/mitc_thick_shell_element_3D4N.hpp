@@ -439,11 +439,11 @@ public:
 
         // Instantiate all strain-displacement matrices.
 
-        Matrix B(8, 24, 0.0);
-        Vector Bdrilling(24, 0.0);
+        Matrix B = ZeroMatrix(8, 24);
+        Vector Bdrilling = ZeroVector(24);
 
         // Instantiate all section tangent matrices.
-        Matrix D(8, 8, 0.0);
+        Matrix D = ZeroMatrix(8, 8);
 
         // Instantiate strain and stress-resultant vectors
         Vector generalizedStrains(8);
