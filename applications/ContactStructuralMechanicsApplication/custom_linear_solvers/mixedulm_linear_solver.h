@@ -995,7 +995,7 @@ protected:
             {group(BlockType::LM_INACTIVE),   group(BlockType::LM_INACTIVE)},      // KLMILMI
             {group(BlockType::LM_ACTIVE),     group(BlockType::LM_ACTIVE)}};       // KLMALMA
 
-        const auto extracted_blocks = CsrBlockExtractionUtility::ExtractBlocksByGroup(
+        auto extracted_blocks = CsrBlockExtractionUtility::ExtractBlocksByGroup(
             rA, block_group_of.data(), block_group_of.data(),
             local_position_of.data(), local_position_of.data(),
             group_sizes, group_sizes, block_requests);
@@ -1312,9 +1312,6 @@ private:
     ///@}
     ///@name Private Operations
     ///@{
-
-        }
-    }
 
     /**
      * @brief It allocates all the blocks and operators
@@ -1671,14 +1668,15 @@ private:
 
     /**
      * @brief This method wraps the raw CSR storage produced by the CsrBlockExtractionUtility into a sparse matrix
-     * @detail It is the non-owning counterpart of CreateMatrix: the arrays live in the vectors of the block and
-     *         are not freed here. Matrices of zero rows or columns are left as they were allocated.
+     * @detail It is the non-owning counterpart of CreateMatrix: the block is taken by value (the caller keeps
+     *         nothing to free) and its arrays are sorted in place here. Matrices of zero rows or columns are
+     *         left as they were allocated.
      * @param AuxK The matrix solution
-     * @param Block The extracted block (its row/column arrays are sorted in place)
+     * @param Block The extracted block
      */
     void CreateMatrixFromBlock(
         SparseMatrixType& AuxK,
-        CsrBlockExtractionUtility::BlockData& Block
+        CsrBlockExtractionUtility::BlockData Block
         )
     {
         if (Block.NumRows == 0 || Block.NumColumns == 0)
