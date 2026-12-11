@@ -85,6 +85,15 @@ void SbmSolidCondition::InitializeMemberVariables()
     if (penalty == -1.0 || penalty == -2.0) {
         mPenalty = penalty == -2.0 ? 10.0 * GetProperties()[YOUNG_MODULUS] : 0.0;
         mNitschePenalty = -1.0;
+
+
+        // Modify the penalty factor: p^2 * penalty / h (NITSCHE APPROACH)
+        if (mDim == 2) {
+            mPenalty = mBasisFunctionsOrder * mBasisFunctionsOrder * mPenalty / h / 4;
+        }
+        else if (mDim == 3) {
+            mPenalty = mBasisFunctionsOrder * mBasisFunctionsOrder * mPenalty / h / 9;
+        }
     }
     else
     {
