@@ -76,21 +76,39 @@ TEST_F(KratosGeoMechanicsFastSuiteWithoutKernel, PQTheta_RaisesAnErrorWhenAttemp
 TEST_F(KratosGeoMechanicsFastSuiteWithoutKernel, PQTheta_RaisesAnErrorWhenAttemptingToConstructFromInappropriateValues)
 {
     // Arrange
-    const auto nan_value     = UblasUtilities::CreateVector({NAN, 2.0, 0.3});
-    const auto pos_inf_value = UblasUtilities::CreateVector({INFINITY, 2.0, 0.3});
-    const auto neg_inf_value = UblasUtilities::CreateVector({-INFINITY, 2.0, 0.3});
-    const auto neg_q_value   = UblasUtilities::CreateVector({2.0, -2.0, 0.3});
+    const auto nan_p_value         = UblasUtilities::CreateVector({NAN, 2.0, 0.3});
+    const auto nan_q_value         = UblasUtilities::CreateVector({1.0, NAN, 0.3});
+    const auto nan_theta_value     = UblasUtilities::CreateVector({1.0, 2.0, NAN});
+    const auto pos_inf_p_value     = UblasUtilities::CreateVector({INFINITY, 2.0, 0.3});
+    const auto pos_inf_q_value     = UblasUtilities::CreateVector({1.0, INFINITY, 0.3});
+    const auto pos_inf_theta_value = UblasUtilities::CreateVector({1.0, 2.0, INFINITY});
+    const auto neg_inf_p_value     = UblasUtilities::CreateVector({-INFINITY, 2.0, 0.3});
+    const auto neg_inf_q_value     = UblasUtilities::CreateVector({1.0, -INFINITY, 0.3});
+    const auto neg_inf_theta_value = UblasUtilities::CreateVector({1.0, 2.0, -INFINITY});
+    const auto neg_q_value         = UblasUtilities::CreateVector({2.0, -2.0, 0.3});
     const auto out_of_pos_range_theta =
         UblasUtilities::CreateVector({-2.0, 3.0, (1.0 + 1.0e-10) * std::numbers::pi / 6.0});
     const auto out_of_neg_range_theta =
         UblasUtilities::CreateVector({-2.0, 3.0, -(1.0 + 1.0e-10) * std::numbers::pi / 6.0});
 
     // Act & Assert
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{nan_value},
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{nan_p_value},
                                       "Invalid PQTheta: at least one value is non-finite: nan");
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{pos_inf_value},
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{nan_q_value},
+                                      "Invalid PQTheta: at least one value is non-finite: nan");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{nan_theta_value},
+                                      "Invalid PQTheta: at least one value is non-finite: nan");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{pos_inf_p_value},
                                       "Invalid PQTheta: at least one value is non-finite: inf");
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{neg_inf_value},
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{pos_inf_q_value},
+                                      "Invalid PQTheta: at least one value is non-finite: inf");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{pos_inf_theta_value},
+                                      "Invalid PQTheta: at least one value is non-finite: inf");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{neg_inf_p_value},
+                                      "Invalid PQTheta: at least one value is non-finite: -inf");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{neg_inf_q_value},
+                                      "Invalid PQTheta: at least one value is non-finite: -inf");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{neg_inf_theta_value},
                                       "Invalid PQTheta: at least one value is non-finite: -inf");
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(Geo::PQTheta{neg_q_value},
                                       "Invalid PQTheta: Q = -2 is negative.");
