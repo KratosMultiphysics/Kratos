@@ -116,6 +116,22 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
             ylabel=ylabel,
             )
 
+    def _make_kratos_data_series(self, data_points):
+        return plot_utils.DataSeries(
+            data_points,
+            label="Kratos",
+            line_style="-",
+            marker="",
+        )
+
+    def _make_reference_data_series(self, data_points):
+        return plot_utils.DataSeries(
+            data_points,
+            label="Commercial FE package",
+            line_style="",
+            marker="x",
+        )
+
     def _flux_magnitude_per_day(self, values):
         return per_second_to_per_day(math.hypot(*values))
 
@@ -283,22 +299,12 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                     )
 
                     data_series_collection = []
-                    data_series_collection.append(
-                        plot_utils.DataSeries(
-                            [(values, y) for y, values in saturation_profile],
-                            label="Kratos",
-                            line_style="-",
-                            marker="",
-                        )
-                    )
-                    data_series_collection.append(
-                        plot_utils.DataSeries(
-                            [(saturation, y) for y, saturation in reference_saturation],
-                            label="Commercial FE package",
-                            line_style="",
-                            marker="x",
-                        )
-                    )
+                    data_series_collection.append(self._make_kratos_data_series(
+                        [(values, y) for y, values in saturation_profile]
+                    ))
+                    data_series_collection.append(self._make_reference_data_series(
+                        [(saturation, y) for y, saturation in reference_saturation]
+                    ))
                     effective_saturation_data_series_per_day.append(data_series_collection)
 
             if test_helper.want_test_plots():
