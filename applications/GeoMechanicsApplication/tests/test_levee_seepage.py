@@ -246,6 +246,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
             node_ids = [node.Id for node in model_part.Nodes]
 
             subplot_titles = [f"Day {day}" for day in output_times_in_days]
+            flux_data_series_per_day = []
             effective_saturation_data_series_per_day = []
 
             for time_in_days in output_times_in_days:
@@ -282,32 +283,42 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                         file_path, f"phreatic_line_at_day_{time_in_days}.svg", phreatic, reference_phreatic, "X [m]", "Y [m]"
                     )
 
-                    reference_flux = self._read_reference(
-                        f"expected_flux_at_x_20_Phase_1_day_{time_in_days}.csv", ("Y", "Flux")
-                    )
-                    self._create_profile_plot(
-                        file_path, f"fluxes_for_x_20_at_day_{time_in_days}.svg",
+                    data_series_collection = []
+                    data_series_collection.append(self._make_kratos_data_series(
                         [
                             (self._flux_magnitude_per_day(values), y)
                             for y, values in flux_profile
-                        ],
-                        [(flux, y) for y, flux in reference_flux], "|Flux| [m/d]", "Y [m]",
+                        ]
+                    ))
+                    reference_flux = self._read_reference(
+                        f"expected_flux_at_x_20_Phase_1_day_{time_in_days}.csv", ("Y", "Flux")
                     )
-
-                    reference_saturation = self._read_reference(
-                        f"expected_saturation_at_x_4_Phase_1_day_{time_in_days}.csv", ("Y", "Effective Saturation")
-                    )
+                    data_series_collection.append(self._make_reference_data_series(
+                        [(flux, y) for y, flux in reference_flux]
+                    ))
+                    flux_data_series_per_day.append(data_series_collection)
 
                     data_series_collection = []
                     data_series_collection.append(self._make_kratos_data_series(
                         [(values, y) for y, values in saturation_profile]
                     ))
+                    reference_saturation = self._read_reference(
+                        f"expected_saturation_at_x_4_Phase_1_day_{time_in_days}.csv", ("Y", "Effective Saturation")
+                    )
                     data_series_collection.append(self._make_reference_data_series(
                         [(saturation, y) for y, saturation in reference_saturation]
                     ))
                     effective_saturation_data_series_per_day.append(data_series_collection)
 
             if test_helper.want_test_plots():
+                self._create_profile_sub_plots(
+                    Path(file_path) / "fluxes_for_x_20.svg",
+                    flux_data_series_per_day,
+                    subplot_titles,
+                    xlabel="|Flux| [m/d]",
+                    ylabel="Y [m]",
+                    )
+
                 self._create_profile_sub_plots(
                     Path(file_path) / "saturation_for_x_4.svg",
                     effective_saturation_data_series_per_day,
