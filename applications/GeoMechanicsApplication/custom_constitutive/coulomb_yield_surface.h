@@ -69,8 +69,8 @@ public:
 private:
     void InitializeKappaDependentFunctions();
     void CheckMaterialProperties() const;
-    void CheckHardeningCoefficients(const Variable<Vector>& rCoefficientsVariable,
-                                    const CheckProperties&  rChecker) const;
+    void CheckHardeningTypeAndCoefficients(const Variable<Vector>& rCoefficientsVariable,
+                                           const CheckProperties&  rChecker) const;
 
     friend class Serializer;
     void save(Serializer& rSerializer) const;

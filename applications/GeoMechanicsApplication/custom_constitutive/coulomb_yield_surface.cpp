@@ -277,14 +277,14 @@ void CoulombYieldSurface::CheckMaterialProperties() const
     check_properties.Check(GEO_DILATANCY_ANGLE, mMaterialProperties[GEO_FRICTION_ANGLE]);
 
     if (GetCoulombHardeningTypeFrom(mMaterialProperties) != "none") {
-        CheckHardeningCoefficients(GEO_COHESION_FUNCTION_COEFFICIENTS, check_properties);
-        CheckHardeningCoefficients(GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS, check_properties);
-        CheckHardeningCoefficients(GEO_DILATANCY_ANGLE_FUNCTION_COEFFICIENTS, check_properties);
+        CheckHardeningTypeAndCoefficients(GEO_COHESION_FUNCTION_COEFFICIENTS, check_properties);
+        CheckHardeningTypeAndCoefficients(GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS, check_properties);
+        CheckHardeningTypeAndCoefficients(GEO_DILATANCY_ANGLE_FUNCTION_COEFFICIENTS, check_properties);
     }
 }
 
-void CoulombYieldSurface::CheckHardeningCoefficients(const Variable<Vector>& rCoefficientsVariable,
-                                                     const CheckProperties&  rChecker) const
+void CoulombYieldSurface::CheckHardeningTypeAndCoefficients(const Variable<Vector>& rCoefficientsVariable,
+                                                            const CheckProperties& rChecker) const
 {
     rChecker.CheckAvailability(rCoefficientsVariable);
 
