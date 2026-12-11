@@ -173,7 +173,7 @@ void AddStrategiesToPython(py::module& m)
     using ImplicitStrategyType = Future::ImplicitStrategy<Future::SerialLinearAlgebraTraits>;
     py::class_<ImplicitStrategyType, typename ImplicitStrategyType::Pointer, Strategy>(m, "ImplicitStrategy")
         // .def(py::init<ModelPart&, Parameters>()) //TODO: Expose this one once we fix the registry stuff
-        .def(py::init<ModelPart &, typename ImplicitSchemeType::Pointer, typename LinearSolverType::Pointer, typename ConvergenceCriteriaType::Pointer, bool, bool, bool, bool>())
+        .def(py::init<ModelPart &, typename ImplicitSchemeType::Pointer, typename LinearSolverType::Pointer, typename ConvergenceCriteriaType::Pointer, bool, bool>())
         .def("Initialize", &ImplicitStrategyType::Initialize)
         .def("InitializeSolutionStep", &ImplicitStrategyType::InitializeSolutionStep)
         .def("Predict", &ImplicitStrategyType::Predict)
@@ -193,13 +193,19 @@ void AddStrategiesToPython(py::module& m)
     using LinearStrategyType = Future::LinearStrategy<Future::SerialLinearAlgebraTraits>;
     py::class_<LinearStrategyType, typename LinearStrategyType::Pointer, ImplicitStrategyType>(m, "LinearStrategy")
         // .def(py::init<ModelPart&, Parameters>()) //TODO: Expose this one once we fix the registry stuff
-        .def(py::init<ModelPart &, typename ImplicitSchemeType::Pointer, typename LinearSolverType::Pointer, bool, bool, bool, bool>())
+        .def(py::init<ModelPart &, typename ImplicitSchemeType::Pointer, typename LinearSolverType::Pointer, bool, bool>())
     ;
 
     using NewtonRaphsonStrategyType = Future::NewtonRaphsonStrategy<Future::SerialLinearAlgebraTraits>;
     py::class_<NewtonRaphsonStrategyType, typename NewtonRaphsonStrategyType::Pointer, ImplicitStrategyType>(m, "NewtonRaphsonStrategy")
         // .def(py::init<ModelPart&, Parameters>()) //TODO: Expose this one once we fix the registry stuff
-        .def(py::init<ModelPart &, typename ImplicitSchemeType::Pointer, typename LinearSolverType::Pointer, typename ConvergenceCriteriaType::Pointer, bool, bool, bool>())
+        .def(py::init<ModelPart &, typename ImplicitSchemeType::Pointer, typename LinearSolverType::Pointer, typename ConvergenceCriteriaType::Pointer, unsigned int, bool, bool>())
+        .def("SetMaxIteration", &NewtonRaphsonStrategyType::SetMaxIteration)
+        .def("GetMaxIteration", &NewtonRaphsonStrategyType::GetMaxIteration)
+        .def("SetUpdateStiffnessAtEachIteration", &NewtonRaphsonStrategyType::SetUpdateStiffnessAtEachIteration)
+        .def("GetUpdateStiffnessAtEachIteration", &NewtonRaphsonStrategyType::GetUpdateStiffnessAtEachIteration)
+        .def("SetUseOldStiffnessInFirstIteration", &NewtonRaphsonStrategyType::SetUseOldStiffnessInFirstIteration)
+        .def("GetUseOldStiffnessInFirstIteration", &NewtonRaphsonStrategyType::GetUseOldStiffnessInFirstIteration)
     ;
 }
 

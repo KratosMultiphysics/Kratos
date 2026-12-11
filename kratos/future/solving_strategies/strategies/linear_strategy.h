@@ -132,19 +132,15 @@ public:
      * @param pScheme The integration scheme
      * @param pNewLinearSolver The linear solver employed
      * @param CalculateReactionFlag The flag for the reaction calculation
-     * @param ReformDofSetAtEachStep The flag that allows to compute the modification of the DOF
-     * @param CalculateNormDxFlag The flag sets if the norm of Dx is computed
-     * @param MoveMeshFlag The flag that allows to move the mesh
+     * @param ReformDofsAtEachStep The flag that allows to compute the modification of the DOF
      */
     explicit LinearStrategy(
         ModelPart& rModelPart,
         SchemePointerType pScheme,
         LinearSolverPointerType pLinearSolver,
         bool ComputeReactions = false,
-        bool ReformDofSetAtEachStep = false,
-        bool CalculateNormDxFlag = false,
-        bool MoveMeshFlag = false)
-        : BaseType(rModelPart, pScheme, pLinearSolver, nullptr, ComputeReactions, ReformDofSetAtEachStep, CalculateNormDxFlag, MoveMeshFlag)
+        bool ReformDofsAtEachStep = false)
+        : BaseType(rModelPart, pScheme, pLinearSolver, nullptr, ComputeReactions, ReformDofsAtEachStep)
     {
         KRATOS_TRY
 

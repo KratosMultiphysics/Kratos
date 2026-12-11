@@ -130,9 +130,7 @@ public:
      * @param pLinearSolver The linear solver employed
      * @param pConvergenceCriteria The convergence criteria employed
      * @param CalculateReactionFlag The flag for the reaction calculation
-     * @param ReformDofSetAtEachStep The flag that allows to compute the modification of the DOF
-     * @param CalculateNormDxFlag The flag sets if the norm of Dx is computed
-     * @param MoveMeshFlag The flag that allows to move the mesh
+     * @param ReformDofsAtEachStep The flag that allows to compute the modification of the DOF
      */
     explicit ImplicitStrategy(
         ModelPart& rModelPart,
@@ -140,16 +138,12 @@ public:
         LinearSolverPointerType pLinearSolver,
         ConvergenceCriteriaPointerType pConvergenceCriteria = nullptr,
         bool ComputeReactions = false,
-        bool ReformDofSetAtEachStep = false,
-        bool ReformEffectiveDofSetAtEachStep = false,
-        bool CalculateNormDxFlag = false,
-        bool MoveMeshFlag = false)
+        bool ReformDofsAtEachStep = false)
         : Strategy(rModelPart, Parameters())
         , mpScheme(pScheme)
         , mpLinearSolver(pLinearSolver)
         , mpConvergenceCriteria(pConvergenceCriteria)
-        , mReformDofsAtEachStep(ReformDofSetAtEachStep)
-        , mReformEffectiveDofsAtEachStep(ReformEffectiveDofSetAtEachStep)
+        , mReformDofsAtEachStep(ReformDofsAtEachStep)
         , mComputeReactions(ComputeReactions)
     {
         KRATOS_TRY
@@ -298,10 +292,8 @@ public:
         Parameters default_parameters = Parameters(R"({
             "name" : "implicit_strategy",
             "echo_level" : 0,
-            "move_mesh" : false,
             "compute_reactions" : false,
             "reform_dofs_at_each_step" : false,
-            "reform_effective_dofs_at_each_step" : false,
             "linear_solver_settings" : {},
             "scheme_settings" : {},
             "convergence_criteria_settings" : {}
@@ -357,15 +349,6 @@ public:
     void SetReformDofsAtEachStep(const bool ReformDofsAtEachStep)
     {
         mReformDofsAtEachStep = ReformDofsAtEachStep;
-    }
-
-    /**
-     * @brief This method sets the flag mReformEffectiveDofsAtEachStep
-     * @param ReformEffectiveDofsAtEachStep The flag that indicates if the effective DOF set is reformed at each step
-     */
-    void SetReformEffectiveDofsAtEachStep(const bool ReformEffectiveDofsAtEachStep)
-    {
-        mReformEffectiveDofsAtEachStep = ReformEffectiveDofsAtEachStep;
     }
 
     /**
@@ -509,15 +492,6 @@ public:
     }
 
     /**
-     * @brief This method returns the flag mReformEffectiveDofsAtEachStep
-     * @return The flag that indicates if the effective DOF set is reformed at each step
-     */
-    bool GetReformEffectiveDofsAtEachStep() const
-    {
-        return mReformEffectiveDofsAtEachStep;
-    }
-
-    /**
      * @brief This method returns the flag mStiffnessMatrixIsBuilt
      * @return The flag that indicates if the stiffness matrix is built
      */
@@ -594,7 +568,6 @@ protected:
         mEchoLevel = ThisParameters["echo_level"].GetInt();
         mComputeReactions = ThisParameters["compute_reactions"].GetBool();
         mReformDofsAtEachStep = ThisParameters["reform_dofs_at_each_step"].GetBool();
-        mReformEffectiveDofsAtEachStep = ThisParameters["reform_effective_dofs_at_each_step"].GetBool();
 
         // Saving the scheme
         if (ThisParameters["scheme_settings"].Has("name")) {
@@ -671,8 +644,6 @@ private:
     int mEchoLevel;
 
     bool mReformDofsAtEachStep = false;
-
-    bool mReformEffectiveDofsAtEachStep = false;
 
     bool mStiffnessMatrixIsBuilt = false;
 

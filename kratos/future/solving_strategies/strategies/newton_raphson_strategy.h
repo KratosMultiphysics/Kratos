@@ -86,6 +86,12 @@ public:
     /// Sparse matrix tag type definition
     using SparseMatrixTag = typename LinearSystemTags::SparseMatrixTag;
 
+    /// Matrix type definition
+    using MatrixType = typename TLinearAlgebra::MatrixType;
+
+    /// Vector type definition
+    using VectorType = typename TLinearAlgebra::VectorType;
+
     ///@}
     ///@name Life Cycle
     ///@{
@@ -138,19 +144,17 @@ public:
      * @param pNewConvergenceCriteria The convergence criteria employed
      * @param MaxIterations The maximum number of iterations
      * @param CalculateReactionFlag The flag for the reaction calculation
-     * @param ReformDofSetAtEachStep The flag that allows to compute the modification of the DOF
-     * @param MoveMeshFlag The flag that allows to move the mesh
+     * @param ReformDofsAtEachStep The flag that allows to compute the modification of the DOF
      */
     explicit NewtonRaphsonStrategy(
         ModelPart& rModelPart,
         SchemePointerType pScheme,
         LinearSolverPointerType pLinearSolver,
         ConvergenceCriteriaPointerType pConvergenceCriteria,
-        int MaxIterations = 30,
+        unsigned int MaxIterations = 30,
         bool CalculateReactions = false,
-        bool ReformDofSetAtEachStep = false,
-        bool MoveMeshFlag = false)
-        : BaseType(rModelPart, pScheme, pLinearSolver, pConvergenceCriteria, CalculateReactions, ReformDofSetAtEachStep, false, MoveMeshFlag)
+        bool ReformDofsAtEachStep = false)
+        : BaseType(rModelPart, pScheme, pLinearSolver, pConvergenceCriteria, CalculateReactions, ReformDofsAtEachStep)
         , mMaxIteration(MaxIterations)
     {
         KRATOS_TRY
@@ -238,8 +242,6 @@ public:
         auto& r_dx = *(p_linear_system->pGetVector(DenseVectorTag::Dx));
         auto& r_lhs = *(p_linear_system->pGetMatrix(SparseMatrixTag::LHS));
         auto& r_rhs = *(p_linear_system->pGetVector(DenseVectorTag::RHS));
-        auto p_constraints_T = r_strategy_data_container.pGetConstraintsT();
-        auto p_constraints_q = r_strategy_data_container.pGetConstraintsQ();
 
         // Build the linear system constraints
         // Note that the constraints are built once as they are not expected to change during the solution step
@@ -248,47 +250,50 @@ public:
         // Newton-Raphson cycle
         bool is_converged = false;
         unsigned int iteration_number = 0;
-        while (!is_converged && iteration_number++ <= mMaxIteration) {
+        while (!is_converged && iteration_number < mMaxIteration) {
 
             // Initialize current iteration
+            ++iteration_number;
             this->GetModelPart().GetProcessInfo()[NL_ITERATION_NUMBER] = iteration_number;
             p_scheme->InitializeNonLinIteration(r_strategy_data_container);
             p_conv_crit->InitializeNonLinearIteration(r_strategy_data_container);
 
             // Build the system
-            if (!(this->GetStiffnessMatrixIsBuilt())) {
+            if (iteration_number == 1 && mUseOldStiffnessInFirstIteration) {
+                // Initialize values
+                r_dx.SetValue(0.0);
+
+                // Linearize the system on the previous step's converged configuration and apply the constraints
+                this->BuildLinearizedOnPreviousIteration();
+                p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container);
+
+            } else if (!(this->GetStiffnessMatrixIsBuilt())) {
                 // Initialize values
                 r_lhs.SetValue(0.0);
                 r_rhs.SetValue(0.0);
                 r_dx.SetValue(0.0);
 
-                // Build the local system and apply the Dirichlet conditions
-                if (iteration_number == 1 && mUseOldStiffnessInFirstIteration) {
-                    KRATOS_ERROR << "The option 'use_old_stiffness_in_first_iteration' is not yet implemented in the new strategy." << std::endl;
-                } else {
-                    p_scheme->Build(r_lhs, r_rhs);
-                    p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container);
-                    this->SetStiffnessMatrixIsBuilt(true);
-                }
+                // Build the local system and apply the constraints
+                p_scheme->Build(r_lhs, r_rhs);
+                p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container);
+
+                // Mark the stiffness matrix as built so that it is not rebuilt at the next iteration
+                this->SetStiffnessMatrixIsBuilt(true);
+
             } else {
-                //FIXME: Do the RHS-only one!!!!
+                // Initialize values
+                r_rhs.SetValue(0.0);
+                r_dx.SetValue(0.0);
 
-                // // Initialize values
-                // p_rhs->SetValue(0.0);
-                // p_dx->SetValue(0.0);
+                // Build the residual and apply the constraints
+                // Note that the LHS is kept from the previous iteration (constant stiffness)
+                p_scheme->Build(r_rhs);
+                p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container, true); // The true flag skips the LHS application
 
-                // // Build the RHS and apply the Dirichlet conditions
-                // p_scheme->Build(*p_rhs);
-                // p_scheme->ApplyMasterSlaveConstraints(p_rhs, p_eff_rhs, p_dx, p_eff_dx, r_T, r_b);
-                // p_scheme->ApplyDirichletConditions(r_eff_dof_set, r_eff_dof_map, *p_eff_rhs);
             }
 
-            // Get the effective arrays to solve the system
+            // Get the effective linear system to solve the system
             auto p_eff_lin_sys = r_strategy_data_container.pGetEffectiveLinearSystem();
-            auto p_eff_dx = p_eff_lin_sys->pGetVector(DenseVectorTag::Dx);
-            auto p_eff_lhs = p_eff_lin_sys->pGetMatrix(SparseMatrixTag::LHS);
-            auto p_eff_rhs = p_eff_lin_sys->pGetVector(DenseVectorTag::RHS);
-            auto p_eff_lhs_lin_op = Kratos::make_shared<SparseMatrixLinearOperator<TLinearAlgebra>>(p_eff_lhs);
 
             // Solve the system
             const auto& rp_linear_solver = this->pGetLinearSolver();
@@ -301,11 +306,11 @@ public:
             rp_linear_solver->PerformSolutionStep(*p_eff_lin_sys);
             rp_linear_solver->FinalizeSolutionStep(*p_eff_lin_sys); //TODO: Check if this is needed at each iteration (only if the effective linear system changes the size, e.g., changing the Dirichlet BCs in elimination or the constraints set)
 
-            // Debugging info
-            this->EchoInfo();
-
             // Update results (note that this also updates the mesh if needed)
             p_scheme->Update(r_strategy_data_container);
+
+            // Debugging info
+            this->EchoInfo();
 
             // Finalize current (unique) non linear iteration
             p_scheme->FinalizeNonLinIteration(r_strategy_data_container);
@@ -319,10 +324,11 @@ public:
             }
             is_converged = p_conv_crit->IsConverged(r_strategy_data_container);
 
-            // Set the rebuilt stifness matrix flag
-            if (iteration_number == 1 && mUseOldStiffnessInFirstIteration) {
-                this->SetStiffnessMatrixIsBuilt(false);
-            } else if (mUpdateStiffnessAtEachIteration) {
+            // Set the stiffness matrix built flag
+            // Note that when the stiffness matrix is not updated at each iteration, the matrix
+            // built at the first iteration (i.e., on the previous step's converged state when the
+            // old-stiffness option is enabled) is kept for the rest of the solution step
+            if (mUpdateStiffnessAtEachIteration) {
                 this->SetStiffnessMatrixIsBuilt(false);
             } else {
                 this->SetStiffnessMatrixIsBuilt(true);
@@ -330,11 +336,11 @@ public:
         }
 
         // Plots a warning if the maximum number of iterations is exceeded
-        if (iteration_number >= mMaxIteration) {
-            KRATOS_WARNING_IF("ResidualBasedNewtonRaphsonStrategy", this->GetEchoLevel() > 0)
-                << "Maximum iterations (" << mMaxIteration << ") exceeded" << std::endl;
+        if (!is_converged) {
+            KRATOS_WARNING_IF("NewtonRaphsonStrategy", this->GetEchoLevel() > 0)
+                << "Maximum iterations (" << mMaxIteration << ") reached without convergence" << std::endl;
         } else {
-            KRATOS_INFO_IF("ResidualBasedNewtonRaphsonStrategy", this->GetEchoLevel() > 0)
+            KRATOS_INFO_IF("NewtonRaphsonStrategy", this->GetEchoLevel() > 0)
                 << "Convergence achieved after " << iteration_number << " / " << mMaxIteration << " iterations" << std::endl;
         }
 
@@ -362,7 +368,13 @@ public:
     {
         KRATOS_TRY
 
+        // Base implicit stategy check
         int check = BaseType::Check();
+
+        // If required, check that the buffer size is large enough to linearize on the previous step's converged configuration
+        const auto& r_model_part = this->GetModelPart();
+        KRATOS_ERROR_IF(r_model_part.GetBufferSize() < 2 && mUseOldStiffnessInFirstIteration)
+            << "To use the 'use_old_stiffness_in_first_iteration' option a minimum buffer size of 2 is required. Current buffer size is: " << r_model_part.GetBufferSize() << std::endl;
 
         return check;
 
@@ -375,7 +387,8 @@ public:
         Parameters default_parameters = Parameters(R"({
             "name" : "newton_raphson_strategy",
             "max_iteration" : 10,
-            "use_old_stiffness_in_first_iteration" : false,
+            "update_stiffness_at_each_iteration" : true,
+            "use_old_stiffness_in_first_iteration" : false
         })");
 
         // Add base class default parameters
@@ -390,12 +403,67 @@ public:
      */
     static std::string Name()
     {
-        return "linear_strategy";
+        return "newton_raphson_strategy";
     }
 
     ///@}
     ///@name Access
     ///@{
+
+    /**
+     * @brief This method sets the MaxIteration number
+     * @param MaxIteration The max iteration number to be used in the solution step
+     */
+    void SetMaxIteration(const unsigned int MaxIteration)
+    {
+        mMaxIteration = MaxIteration;
+    }
+
+    /**
+     * @brief This method returns the MaxIteration number
+     * @return The max iteration number to be used in the solution step
+     */
+    unsigned int GetMaxIteration() const
+    {
+        return mMaxIteration;
+    }
+
+    /**
+     * @brief This method sets the flag mUpdateStiffnessAtEachIteration
+     * @param UpdateStiffnessAtEachIteration The flag that tells if the stiffness matrix is rebuilt at each iteration
+     */
+    void SetUpdateStiffnessAtEachIteration(const bool UpdateStiffnessAtEachIteration)
+    {
+        mUpdateStiffnessAtEachIteration = UpdateStiffnessAtEachIteration;
+    }
+
+    /**
+     * @brief This method returns the flag mUpdateStiffnessAtEachIteration
+     * @return The flag that tells if the stiffness matrix is rebuilt at each iteration
+     */
+    bool GetUpdateStiffnessAtEachIteration() const
+    {
+        return mUpdateStiffnessAtEachIteration;
+    }
+
+    /**
+     * @brief This method sets the flag mUseOldStiffnessInFirstIteration
+     * @param UseOldStiffnessInFirstIteration The flag that tells if the first iteration of the solution step
+     *        is linearized on the previous step's converged configuration
+     */
+    void SetUseOldStiffnessInFirstIteration(const bool UseOldStiffnessInFirstIteration)
+    {
+        mUseOldStiffnessInFirstIteration = UseOldStiffnessInFirstIteration;
+    }
+
+    /**
+     * @brief This method returns the flag mUseOldStiffnessInFirstIteration
+     * @return The flag that tells if the first iteration of the solution step is linearized on the previous step's converged configuration
+     */
+    bool GetUseOldStiffnessInFirstIteration() const
+    {
+        return mUseOldStiffnessInFirstIteration;
+    }
 
     ///@}
     ///@name Inquiry
@@ -473,7 +541,7 @@ private:
     ///@name Member Variables
     ///@{
 
-    unsigned int mMaxIteration; // Maximum number of iterations
+    unsigned int mMaxIteration = 10; // Maximum number of iterations
 
     bool mUpdateStiffnessAtEachIteration = true; // Indicates if the stiffness matrix is updated at each iteration
 
@@ -486,6 +554,90 @@ private:
     ///@}
     ///@name Private Operations
     ///@{
+
+    /**
+     * @brief Builds the linear system linearized on the previous step's converged configuration
+     * @details This method implements the "use old stiffness in first iteration" capability:
+     * - The database is rolled back to the previous step's converged state and the local system is built in there
+     * - The database is restored to the current (predicted) state
+     * - The RHS is corrected with the LHS times the increment applied between the old and the current states
+     * Note that all DOFs are directly assigned (i.e., free, fixed and slave standard DOFs together with the
+     * effective-only DOFs, regardless of their fixity) so the previous state is exactly recovered in both the
+     * standard and the effective DOF sets. The prediction is assumed to be constraint-consistent.
+     * Note that the LHS and the RHS are left ready to be solved (i.e., with the constraints applied)
+     */
+    void BuildLinearizedOnPreviousIteration()
+    {
+        auto p_scheme = this->pGetScheme();
+        auto& r_dof_set = this->GetDofSet();
+        auto& r_eff_dof_set = this->GetEffectiveDofSet();
+        auto& r_strategy_data_container = this->GetImplicitStrategyData();
+
+        // Check that the buffer size is large enough to access the previous step's values
+        const auto& r_model_part = this->GetModelPart();
+        KRATOS_ERROR_IF(r_model_part.GetBufferSize() < 2)
+            << "To use the 'use_old_stiffness_in_first_iteration' option a minimum buffer size of 2 is required. Current buffer size is: " << r_model_part.GetBufferSize() << std::endl;
+
+        // Get the standard and effective solution increment vectors
+        auto& r_dx = *(r_strategy_data_container.pGetLinearSystem()->pGetVector(DenseVectorTag::Dx));
+        auto& r_eff_dx = *(r_strategy_data_container.pGetEffectiveLinearSystem()->pGetVector(DenseVectorTag::Dx));
+
+        // Compute the increment applied between the previous step's converged state and the current (predicted) state
+        // Note that all standard DOFs (free, fixed and slave) are considered as the correction below is done in the standard system
+        VectorType dx_prediction(r_dx.size());
+        block_for_each(r_dof_set, [&](Dof<double>& rDof){
+            dx_prediction[rDof.EquationId()] = rDof.GetSolutionStepValue() - rDof.GetSolutionStepValue(1);
+        });
+
+        // Compute the same increment for all effective DOFs
+        // Note that this includes the constraint-only DOFs (i.e., those not present in the standard DOF set) and
+        // the fixed effective DOFs, which cannot be stored in the effective solution increment vector
+        VectorType eff_dx_prediction(r_eff_dof_set.size());
+        block_for_each(r_eff_dof_set, [&](Dof<double>& rEffDof){
+            eff_dx_prediction[rEffDof.EffectiveEquationId()] = rEffDof.GetSolutionStepValue() - rEffDof.GetSolutionStepValue(1);
+        });
+
+        // Rollback the database to the previous step's converged state
+        // Note that all DOFs are directly assigned as the scheme's Update skips the fixed ones, so the effective
+        // DOFs (including the constraint-only and the fixed ones) are explicitly recovered from their history
+        // The zeroed increments make the scheme's Update only refresh its internal data (e.g., derivatives or mesh)
+        r_dx.SetValue(0.0);
+        r_eff_dx.SetValue(0.0);
+        block_for_each(r_eff_dof_set, [](Dof<double>& rEffDof){
+            rEffDof.GetSolutionStepValue() = rEffDof.GetSolutionStepValue(1);
+        });
+        block_for_each(r_dof_set, [](Dof<double>& rDof){
+            rDof.GetSolutionStepValue() = rDof.GetSolutionStepValue(1);
+        });
+        p_scheme->Update(r_strategy_data_container);
+
+        // Get the local system LHS and RHS references
+        // Note that the previous step linearization is stored in the main linear system
+        auto p_linear_system = r_strategy_data_container.pGetLinearSystem();
+        auto& r_lhs = *(p_linear_system->pGetMatrix(SparseMatrixTag::LHS));
+        auto& r_rhs = *(p_linear_system->pGetVector(DenseVectorTag::RHS));
+
+        // Build the local system at the previous step's converged state
+        r_lhs.SetValue(0.0);
+        r_rhs.SetValue(0.0);
+        p_scheme->Build(r_lhs, r_rhs);
+
+        // Restore the database to the current (predicted) state
+        // Note that the effective DOFs are restored first, and then the standard ones overwrite the shared ones
+        // with the same value, so the effective-only DOFs are also brought back to their current value
+        r_dx.SetValue(0.0);
+        r_eff_dx.SetValue(0.0);
+        block_for_each(r_eff_dof_set, [&eff_dx_prediction](Dof<double>& rEffDof){
+            rEffDof.GetSolutionStepValue() = rEffDof.GetSolutionStepValue(1) + eff_dx_prediction[rEffDof.EffectiveEquationId()];
+        });
+        block_for_each(r_dof_set, [&dx_prediction](Dof<double>& rDof){
+            rDof.GetSolutionStepValue() = rDof.GetSolutionStepValue(1) + dx_prediction[rDof.EquationId()];
+        });
+        p_scheme->Update(r_strategy_data_container);
+
+        // Correct the RHS with the LHS times the applied increment (i.e., rb -= A*dx_prediction)
+        r_lhs.SpMV(-1.0, dx_prediction, 1.0, r_rhs);
+    }
 
     ///@}
     ///@name Private  Access
