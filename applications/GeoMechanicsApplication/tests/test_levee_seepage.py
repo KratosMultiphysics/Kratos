@@ -246,6 +246,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
             node_ids = [node.Id for node in model_part.Nodes]
 
             subplot_titles = [f"Day {day}" for day in output_times_in_days]
+            phreatic_line_data_series_per_day = []
             flux_data_series_per_day = []
             effective_saturation_data_series_per_day = []
 
@@ -276,12 +277,13 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                 ]
 
                 if test_helper.want_test_plots():
+                    data_series_collection = []
+                    data_series_collection.append(self._make_kratos_data_series(phreatic))
                     reference_phreatic = self._read_reference(
                         f"expected_phreatic_line_Phase_1_day_{time_in_days}.csv", ("X", "Y")
                     )
-                    self._create_profile_plot(
-                        file_path, f"phreatic_line_at_day_{time_in_days}.svg", phreatic, reference_phreatic, "X [m]", "Y [m]"
-                    )
+                    data_series_collection.append(self._make_reference_data_series(reference_phreatic))
+                    phreatic_line_data_series_per_day.append(data_series_collection)
 
                     data_series_collection = []
                     data_series_collection.append(self._make_kratos_data_series(
@@ -311,6 +313,14 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                     effective_saturation_data_series_per_day.append(data_series_collection)
 
             if test_helper.want_test_plots():
+                self._create_profile_sub_plots(
+                    Path(file_path) / "phreatic_lines.svg",
+                    phreatic_line_data_series_per_day,
+                    subplot_titles,
+                    xlabel="X [m]",
+                    ylabel="Y [m]",
+                    )
+
                 self._create_profile_sub_plots(
                     Path(file_path) / "fluxes_for_x_20.svg",
                     flux_data_series_per_day,
