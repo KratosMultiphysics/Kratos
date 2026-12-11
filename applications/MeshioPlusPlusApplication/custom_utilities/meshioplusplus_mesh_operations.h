@@ -142,8 +142,9 @@ public:
      * @details Answered at run time since meshio++ v18.0.0 (its provider registry): "occt"
      * (STEP/IGES reading and fit_cad's OpenCASCADE backend), "netgen" (tetrahedralize's Netgen
      * backend), "mmg" (adapt, discretize_levelset, mesh_domain), "mmg_elas" (move), "boolean"
-     * (@ref MeshBoolean) and "cutcells" (cut), plus the name lists "tetrahedralize_backends" and
-     * "quad_remeshers" (remesh_quads).
+     * (@ref MeshBoolean), "cutcells" (cut) and "crs" (convert_coordinates' "crs" system), plus the
+     * name lists "tetrahedralize_backends", "quad_remeshers" (remesh_quads) and
+     * "graph_partitioners" (partition's "partition_method").
      * @return The flags and the name lists.
      */
     static Parameters GetCapabilities();

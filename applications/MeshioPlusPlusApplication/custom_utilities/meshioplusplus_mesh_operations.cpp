@@ -28,6 +28,8 @@
 #include "meshioplusplus/mesh.hpp"
 #include "meshioplusplus/registry.hpp"
 #include "meshioplusplus/skin.hpp"
+#include "meshioplusplus/providers.hpp"
+#include "meshioplusplus/detail/crs.hpp"
 #include "meshioplusplus/detail/provenance.hpp"
 #include "meshioplusplus/operations/adjacency.hpp"
 #include "meshioplusplus/operations/agglomerate.hpp"
@@ -1007,6 +1009,8 @@ Parameters MeshioPlusPlusMeshOperations::GetCapabilities()
     capabilities.AddStringArray("quad_remeshers", mio::remesh_quads_backends());
     capabilities.AddBool("boolean", mio::has_boolean_provider());
     capabilities.AddBool("cutcells", mio::cut_has_cutcells());
+    capabilities.AddStringArray("graph_partitioners", mio::graph_partitioner_names());
+    capabilities.AddBool("crs", mio::crs_provider() != nullptr);
     return capabilities;
 }
 
@@ -1065,6 +1069,7 @@ Parameters MeshioPlusPlusMeshOperations::GetDefaultParameters()
         "seed"                                         : 0,
         "ghost_layers"                                 : 0,
         "weights_variable"                             : "",
+        "partition_method"                             : "auto",
         "split_by"                                     : "type",
         "tag_name"                                     : "",
         "box_min"                                      : [0.0, 0.0, 0.0],
@@ -1490,6 +1495,8 @@ Parameters MeshioPlusPlusMeshOperations::GetDefaultParameters()
         "coordinates_arrays"                           : [],
         "coordinates_inverse"                          : false,
         "coordinates_record"                           : true,
+        "coordinates_source_crs"                       : "",
+        "coordinates_target_crs"                       : "",
 
         "hull_dimension"                               : 0,
 
@@ -2490,6 +2497,8 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         options.mGhostLayers = Settings["ghost_layers"].GetInt();
         options.mWeightsKey = Settings["weights_variable"].GetString();
         options.mRecordIds = Settings["record_parent_ids"].GetBool();
+        // "auto", "sfc" or a graph partitioner of GetCapabilities()["graph_partitioners"]
+        options.mMethodName = Settings["partition_method"].GetString();
         mio::PartitionResult result = mio::partition(mesh, options);
         report = StorePieces(result.mPieces, rDestination, "partition");
 
@@ -3320,6 +3329,7 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         // cylindrical or spherical components about an axis, or back to Cartesian with
         // "coordinates_inverse"; the coordinates themselves are recorded as "coords:cylindrical" /
         // "coords:spherical" point data, which "output" lands on a registered 3-component variable.
+        // The "crs" system instead reprojects the node coordinates (needs meshio++ with PROJ).
         mio::CoordinateOptions options;
         options.mSystem = mio::coordinate_system_from_name(Settings["coordinates_system"].GetString());
         options.mAxis = ReadVector3(Settings, "coordinates_axis");
@@ -3328,6 +3338,13 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         options.mArrays = Settings["coordinates_arrays"].GetStringArray();
         options.mInverse = Settings["coordinates_inverse"].GetBool();
         options.mRecordCoordinates = Settings["coordinates_record"].GetBool();
+        if (options.mSystem == mio::CoordinateSystem::Crs) {
+            // A model part carries no coordinate reference system, so both ends are settings
+            // (adding field data makes the staged copy authoritative, so stage the nodes first)
+            (void) mesh.NumPoints();
+            mio::detail::set_mesh_crs(mesh, Settings["coordinates_source_crs"].GetString());
+            options.mTargetCrs = Settings["coordinates_target_crs"].GetString();
+        }
         mio::CoordinateResult result = mio::convert_coordinates(mesh, options);
         report.AddInt("number_of_arrays", static_cast<int>(result.mNumArrays));
         report.AddInt("number_singular", static_cast<int>(result.mNumSingular));
