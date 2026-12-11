@@ -80,7 +80,6 @@ The following table lists the material properties of the strut that have been ad
 | Young's modulus $`E`$      | `YOUNG_MODULUS`        | $`2.0 \cdot 10^6`$ | $`\mathrm{kN} / \mathrm{m}^2`$ |
 | Density $`\rho`$           | `DENSITY`              | 0.0                | $`\mathrm{kg} / \mathrm{m}^3`$ |
 | Cross-sectional area $`A`$ | `CROSS_SECTIONAL_AREA` | $`0.2`$            | $`[m^2]`$                      |
-| Truss pre-stress PK2       | `TRUSS_PRESTRESS_PK2`  | 0.0                | $`\mathrm{kN} / \mathrm{m}^3`$ |
 
 
 ## Staged analysis

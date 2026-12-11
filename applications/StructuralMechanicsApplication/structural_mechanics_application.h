@@ -93,6 +93,8 @@
 #include "custom_elements/beam_elements/timoshenko_beam_element_2D2N.h"
 #include "custom_elements/beam_elements/timoshenko_beam_element_3D2N.h"
 #include "custom_elements/beam_elements/timoshenko_beam_element_2D3N.h"
+#include "custom_elements/beam_elements/non_linear_timoshenko_beam_element_2D2N.h"
+#include "custom_elements/beam_elements/non_linear_timoshenko_beam_element_3D2N.h"
 #include "custom_elements/beam_elements/timoshenko_curved_beam_element_2D3N.h"
 #include "custom_elements/beam_elements/timoshenko_curved_beam_element_3D3N.h"
 
@@ -127,6 +129,7 @@
 #include "custom_constitutive/linear_plane_strain.h"
 #include "custom_constitutive/linear_plane_stress.h"
 #include "custom_constitutive/user_provided_linear_elastic_law.h"
+#include "custom_constitutive/thermal_truss_constitutive_law.h"
 
 // Constitutive laws for the Timoshenko beams and Reissner-Mindlin shells
 #include "custom_constitutive/timoshenko_beam_elastic_constitutive_law.h"
@@ -296,7 +299,9 @@ private:
     const CrBeamElement2D2N mCrBeamElement2D2N;
     const CrBeamElementLinear2D2N mCrLinearBeamElement2D2N;
     const LinearTimoshenkoBeamElement2D2N mLinearTimoshenkoBeamElement2D2N;
+    const NonLinearTimoshenkoBeamElement2D2N mNonLinearTimoshenkoBeamElement2D2N;
     const LinearTimoshenkoBeamElement3D2N mLinearTimoshenkoBeamElement3D2N;
+    const NonLinearTimoshenkoBeamElement3D2N mNonLinearTimoshenkoBeamElement3D2N;
     const LinearTimoshenkoBeamElement2D3N mLinearTimoshenkoBeamElement2D3N;
     const LinearTimoshenkoCurvedBeamElement2D3N mLinearTimoshenkoCurvedBeamElement2D3N;
     const LinearTimoshenkoCurvedBeamElement3D3N mLinearTimoshenkoCurvedBeamElement3D3N;
@@ -561,6 +566,7 @@ private:
     const TimoshenkoBeamElasticConstitutiveLaw3D mTimoshenkoBeamElasticConstitutiveLaw3D;
     const TimoshenkoBeamPlaneStrainElasticConstitutiveLaw mTimoshenkoBeamPlaneStrainElasticConstitutiveLaw;
     const ReissnerMindlinShellElasticConstitutiveLaw mReissnerMindlinShellElasticConstitutiveLaw;
+    const ThermalTrussConstitutiveLaw mThermalTrussConstitutiveLaw;
 
     ///@}
     ///@name Private Operators

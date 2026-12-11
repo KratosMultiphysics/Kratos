@@ -6,7 +6,7 @@
 //  License:         BSD License
 //                   license: StructuralMechanicsApplication/license.txt
 //
-//  Main authors:  Alejandro Cornejo
+//  Main authors:    Alejandro Cornejo
 //
 //
 
@@ -100,6 +100,54 @@ void CSDSG3ThickShellElement3D3N<IS_COROTATIONAL>::CalculateOnIntegrationPoints(
         GetValueOnConstitutiveLaw(rVariable, rOutput);
     } else {
         CalculateOnConstitutiveLaw(rVariable, rOutput, rCurrentProcessInfo);
+    }
+
+    KRATOS_CATCH("CSDSG3ThickShellElement3D3N::CalculateOnIntegrationPoints")
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+template <bool IS_COROTATIONAL>
+void CSDSG3ThickShellElement3D3N<IS_COROTATIONAL>::CalculateOnIntegrationPoints(
+    const Variable<Matrix>& rVariable,
+    std::vector<Matrix>& rOutput,
+    const ProcessInfo& rCurrentProcessInfo)
+{
+    KRATOS_TRY
+
+    const auto& r_integration_points = CustomTriangleAreaCoordinatesQuadrature(GetGeometry().Area());
+    const SizeType number_of_integration_points = r_integration_points.size();
+
+    
+    // Provide a default empty implementation: resize and set zeros
+    rOutput.assign(number_of_integration_points, ZeroMatrix(3, 3)); // plane stress components
+
+    if (mConstitutiveLawVector[0]->Has(rVariable)) {
+        GetValueOnConstitutiveLaw(rVariable, rOutput);
+    } else {
+        CalculateOnConstitutiveLaw(rVariable, rOutput, rCurrentProcessInfo);
+    }
+
+    if (rVariable == SHELL_FORCE || rVariable == SHELL_MOMENT || rVariable == SHELL_SHEAR ||
+        rVariable == SHELL_STRESS_TOP_SURFACE || rVariable == SHELL_STRESS_BOTTOM_SURFACE ||
+        rVariable == SHELL_STRESS_MIDDLE_SURFACE) {
+        // In these cases we need to rotate the gen. stress tensor to the global coordinate system
+
+        if constexpr (is_corotational) {
+            MatrixType rotation_matrix(3, 3);
+            const auto LCS = mpCoordinateTransformation->CreateLocalCoordinateSystem();
+            LCS.ComputeTotalRotationMatrix(rotation_matrix);
+            for (IndexType i = 0; i < number_of_integration_points; ++i) {
+                RotateTensorToGlobal<MatrixType>(rOutput[i], rotation_matrix);
+            }
+        } else {
+            bounded_3_matrix rotation_matrix;
+            CalculateRotationMatrixGlobalToLocal(rotation_matrix, true);
+            for (IndexType i = 0; i < number_of_integration_points; ++i) {
+                RotateTensorToGlobal<bounded_3_matrix>(rOutput[i], rotation_matrix);
+            }
+        }
     }
 
     KRATOS_CATCH("CSDSG3ThickShellElement3D3N::CalculateOnIntegrationPoints")
@@ -1100,7 +1148,7 @@ void CSDSG3ThickShellElement3D3N<IS_COROTATIONAL>::AddBodyForces(
     const auto& r_geometry = GetGeometry();
     const auto& r_props = GetProperties();
 
-    array_3 body_forces = ZeroVector(3);
+    array_3 body_forces;
     constexpr double one_third = 1.0 / 3.0;
 
     double density = 0.0;
@@ -1113,11 +1161,14 @@ void CSDSG3ThickShellElement3D3N<IS_COROTATIONAL>::AddBodyForces(
     }
 
     // We interpolate the volume acceleration at the center of the element
+    array_3 gravity;
+    gravity.clear();
     for (IndexType i = 0; i < r_geometry.PointsNumber(); ++i) {
-        noalias(body_forces) += r_geometry[i].FastGetSolutionStepValue(VOLUME_ACCELERATION);
+        noalias(gravity) += r_geometry[i].FastGetSolutionStepValue(VOLUME_ACCELERATION);
     }
-    body_forces *= density * one_third * Area; // total weight of the element
-    body_forces * one_third; // we distribute it equally to the 3 nodes
+    gravity *= one_third;
+
+    noalias(body_forces) = gravity * density * Area * r_props[THICKNESS] * one_third; // total weight of the element divided by 3 nodes
 
     for (IndexType inode = 0; inode < r_geometry.size(); ++inode) {
         IndexType index = inode * 6;
@@ -1421,17 +1472,17 @@ void CSDSG3ThickShellElement3D3N<IS_COROTATIONAL>::GetValuesVector(Vector& rValu
     }
 
     for (IndexType i = 0; i < r_geometry.size(); ++i) {
-        const array_3& disp = r_geometry[i].FastGetSolutionStepValue(DISPLACEMENT, Step);
-        const array_3& rot  = r_geometry[i].FastGetSolutionStepValue(ROTATION, Step);
+        const array_3& r_disp = r_geometry[i].FastGetSolutionStepValue(DISPLACEMENT, Step);
+        const array_3& r_rot  = r_geometry[i].FastGetSolutionStepValue(ROTATION, Step);
 
         const IndexType index = i * GetDoFsPerNode();
-        rValues[index]     = disp[0];
-        rValues[index + 1] = disp[1];
-        rValues[index + 2] = disp[2];
+        rValues[index]     = r_disp[0];
+        rValues[index + 1] = r_disp[1];
+        rValues[index + 2] = r_disp[2];
 
-        rValues[index + 3] = rot[0];
-        rValues[index + 4] = rot[1];
-        rValues[index + 5] = rot[2];
+        rValues[index + 3] = r_rot[0];
+        rValues[index + 4] = r_rot[1];
+        rValues[index + 5] = r_rot[2];
     }
 }
 
