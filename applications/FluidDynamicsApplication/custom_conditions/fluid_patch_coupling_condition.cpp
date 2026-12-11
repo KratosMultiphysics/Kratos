@@ -16,6 +16,8 @@
 
 // Project includes
 #include "custom_conditions/fluid_patch_coupling_condition.h"
+#include "custom_utilities/gap_q1_basis_regularization.h"
+#include "fluid_dynamics_application_variables.h"
 #include "includes/checks.h"
 #include "includes/element.h"
 #include "integration/line_gauss_legendre_integration_points.h"
@@ -94,13 +96,29 @@ void FluidPatchCouplingCondition2D::CalculateCouplingMatrix(
             r_geometry.PointLocalCoordinates(local_coordinates, global_point);
             Vector shape_values;
             r_geometry.ShapeFunctionsValues(shape_values, local_coordinates);
+            Vector pressure_values = shape_values;
             // Q1 gradients vary in physical space on a general quadrilateral.
             Matrix local_gradients, inverse_jacobian;
             r_geometry.ShapeFunctionsLocalGradients(local_gradients, local_coordinates);
             KRATOS_ERROR_IF(r_geometry.DeterminantOfJacobian(local_coordinates) <= 0.0)
                 << "Parent elements must have positive Jacobians at interface Gauss points." << std::endl;
             r_geometry.InverseOfJacobian(inverse_jacobian, local_coordinates);
-            const Matrix gradients = prod(local_gradients, inverse_jacobian);
+            Matrix gradients = prod(local_gradients, inverse_jacobian);
+            if (Has(GAP_BASIS_REGULARIZATION_SETTINGS)) {
+                const auto& r_settings = GetValue(GAP_BASIS_REGULARIZATION_SETTINGS);
+                KRATOS_ERROR_IF(r_settings.size() != 4 || parent_nodes != 4)
+                    << "Interface gap regularization requires four settings and Q1 parents." << std::endl;
+                const auto mapped = GapQ1BasisRegularization::Evaluate(
+                    {{r_geometry[0].X(), r_geometry[0].Y()}}, {{r_geometry[2].X(), r_geometry[2].Y()}},
+                    {{global_point.X(), global_point.Y()}}, true, r_settings[0], r_settings[1]);
+                for (IndexType i = 0; i < 4; ++i) {
+                    if (r_settings[2] == 1.0) {
+                        shape_values[i] = mapped.values[i];
+                        for (IndexType d = 0; d < 2; ++d) gradients(i, d) = mapped.gradients[i][d];
+                    }
+                    if (r_settings[3] == 1.0) pressure_values[i] = mapped.values[i];
+                }
+            }
             const auto& r_c = constitutive_matrices[side];
             const double sign = side == 0 ? 1.0 : -1.0;
             for (IndexType i = 0; i < parent_nodes; ++i) {
@@ -117,7 +135,7 @@ void FluidPatchCouplingCondition2D::CalculateCouplingMatrix(
                     const array_1d<double, 3> stress = prod(r_c, strain);
                     traction(0, offset + component) = 0.5 * (stress[0] * normal[0] + stress[2] * normal[1]);
                     traction(1, offset + component) = 0.5 * (stress[2] * normal[0] + stress[1] * normal[1]);
-                    traction(component, offset + 2) = -0.5 * shape_values[i] * normal[component];
+                    traction(component, offset + 2) = -0.5 * pressure_values[i] * normal[component];
                 }
             }
         }
@@ -275,7 +293,7 @@ int FluidPatchCouplingCondition2D::Check(const ProcessInfo& rProcessInfo) const
     const double length = std::hypot(dx, dy);
     KRATOS_ERROR_IF(length <= 0.0) << "Zero-length coupling segment." << std::endl;
     const array_1d<double, 2> normal{dy / length, -dx / length};
-    KRATOS_ERROR_IF(UsesSecondParentExtension() && normal[1] <= 0.0)
+    KRATOS_ERROR_IF(UsesSecondParentExtension() && !GetValue(GENERAL_CONTOUR_INTERFACE) && normal[1] <= 0.0)
         << "The two-phase interface normal must point from the lower to the upper phase." << std::endl;
     const Point midpoint = interface_point(r_coordinates, 0.0);
     std::set<IndexType> node_ids;

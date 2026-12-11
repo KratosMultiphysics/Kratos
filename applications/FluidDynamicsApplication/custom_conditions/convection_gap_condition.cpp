@@ -1,7 +1,18 @@
-// BSD License, Kratos default license: kratos/license.txt
-#include <cmath>
-#include <array>
+//    |  /           |
+//    ' /   __| _` | __|  _ \   __|
+//    . \  |   (   | |   (   |\__ `
+//   _|\_\_|  \__,_|\__|\___/ ____/
+//                   Multi-Physics
+//
+//  License:         BSD License
+//                   Kratos default license: kratos/license.txt
+//
+//  Main authors:    Nicolò Antonelli
+//
+
+
 #include "custom_conditions/convection_gap_condition.h"
+#include "custom_utilities/gap_q1_basis_regularization.h"
 #include "fluid_dynamics_application_variables.h"
 #include "includes/element.h"
 #include "includes/global_pointer_variables.h"
@@ -73,7 +84,7 @@ int ConvectionGapCondition2D::Check(const ProcessInfo&) const
     return 0;
     KRATOS_CATCH("")
 }
-void ConvectionGapCondition2D::CalculateLocalSystem(MatrixType& rLHS, VectorType& rRHS, const ProcessInfo&)
+void ConvectionGapCondition2D::CalculateLocalSystem(MatrixType& rLHS, VectorType& rRHS, const ProcessInfo& rInfo)
 {
     const auto& r_parents = GetValue(NEIGHBOUR_ELEMENTS);
     KRATOS_ERROR_IF(r_parents.size() != 1 && r_parents.size() != 2) << "Convection gap needs one or two parents." << std::endl;
@@ -103,6 +114,17 @@ void ConvectionGapCondition2D::CalculateLocalSystem(MatrixType& rLHS, VectorType
             parent.PointLocalCoordinates(local, point);
             Vector n;
             parent.ShapeFunctionsValues(n, local);
+            if (Has(GAP_BASIS_REGULARIZATION_SETTINGS)) {
+                const auto& r_settings = GetValue(GAP_BASIS_REGULARIZATION_SETTINGS);
+                KRATOS_ERROR_IF(r_settings.size() != 4 || parent.size() != 4)
+                    << "Convection gap regularization requires four settings and Q1 parents." << std::endl;
+                if (r_settings[2] == 1.0) {
+                    const auto mapped = GapQ1BasisRegularization::Evaluate(
+                        {{parent[0].X(), parent[0].Y()}}, {{parent[2].X(), parent[2].Y()}},
+                        {{point.X(), point.Y()}}, true, r_settings[0], r_settings[1]);
+                    for (std::size_t i = 0; i < 4; ++i) n[i] = mapped.values[i];
+                }
+            }
             for (std::size_t i = 0; i < parent.size(); ++i) {
                 std::size_t k = 0;
                 while (k < size && GetGeometry()[k].Id() != parent[i].Id()) ++k;
@@ -115,6 +137,27 @@ void ConvectionGapCondition2D::CalculateLocalSystem(MatrixType& rLHS, VectorType
         array_1d<double,3> adv = velocity[0];
         if (r_parents.size() == 2) adv = 0.5*(velocity[0]+velocity[1]);
         const double flux = adv[0]*nx + adv[1]*ny;
+        // A marked one-parent obstacle condition weakly imposes a stationary
+        // no-slip trace. The transient and advective terms have velocity units.
+        if (Has(PENALTY_COEFFICIENT) && GetValue(PENALTY_COEFFICIENT) > 0.0) {
+            KRATOS_ERROR_IF(r_parents.size() != 1) << "Wall penalty requires one parent." << std::endl;
+            const auto& g = r_parents[0].GetGeometry();
+            double h = std::numeric_limits<double>::max();
+            for (std::size_t i = 0; i < g.size(); ++i)
+                h = std::min(h, std::hypot(g[i].X()-g[(i+1)%g.size()].X(), g[i].Y()-g[(i+1)%g.size()].Y()));
+            double relative_flux = flux;
+            for (std::size_t i = 0; i < size; ++i) {
+                const auto& mesh_velocity = GetGeometry()[i].FastGetSolutionStepValue(MESH_VELOCITY);
+                relative_flux -= shape[0][i]*(mesh_velocity[0]*nx + mesh_velocity[1]*ny);
+            }
+            const double factor = weight * GetValue(PENALTY_COEFFICIENT) *
+                (rInfo[BDF_COEFFICIENTS][0]*h + std::abs(relative_flux));
+            for (std::size_t i = 0; i < size; ++i)
+                for (std::size_t j = 0; j < size; ++j)
+                    for (unsigned int d = 0; d < 2; ++d)
+                        rLHS(2*i+d, 2*j+d) += factor*shape[0][i]*shape[0][j];
+            continue;
+        }
         if (r_parents.size() == 1 && flux >= 0.0) continue;
         const std::size_t incoming = r_parents.size() == 1 || flux < 0.0 ? 0 : 1;
         const std::size_t outgoing = 1 - incoming;

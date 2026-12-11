@@ -18,6 +18,8 @@
 // Project includes
 #include "custom_conditions/sbm_fluid_dirichlet_condition.h"
 #include "custom_utilities/sbm_boundary_integration_utility.h"
+#include "custom_utilities/gap_q1_basis_regularization.h"
+#include "fluid_dynamics_application_variables.h"
 #include "includes/checks.h"
 #include "includes/variables.h"
 
@@ -186,11 +188,35 @@ void SbmFluidDirichletCondition2D4N::CalculateAll(
             continue;
         }
 
-        const Vector& N = integration_data.ShapeFunctions;
-        const Vector& trace_N = integration_data.TraceShapeFunctions;
-        const Matrix& DN_DX = integration_data.ShapeFunctionGradients;
+        Vector N = integration_data.ShapeFunctions;
+        Vector pressure_N = N;
+        Vector trace_N = integration_data.TraceShapeFunctions;
+        Matrix DN_DX = integration_data.ShapeFunctionGradients;
+        if (Has(GAP_BASIS_REGULARIZATION_SETTINGS) &&
+            integration_data.Mode == SbmBoundaryIntegrationUtility::IntegrationMode::ReconstructedBoundary) {
+            const auto& settings = GetValue(GAP_BASIS_REGULARIZATION_SETTINGS);
+            KRATOS_ERROR_IF(settings.size() != 4) << "Invalid gap basis settings." << std::endl;
+            const auto mapped = GapQ1BasisRegularization::Evaluate(
+                {{r_parent_geometry[0].X(), r_parent_geometry[0].Y()}},
+                {{r_parent_geometry[2].X(), r_parent_geometry[2].Y()}},
+                {{integration_data.EvaluationPoint.X(), integration_data.EvaluationPoint.Y()}},
+                true, settings[0], settings[1]);
+            for (IndexType i = 0; i < number_of_nodes; ++i) {
+                if (settings[2] == 1.0) {
+                    N[i] = trace_N[i] = mapped.values[i];
+                    for (IndexType d = 0; d < 2; ++d) DN_DX(i,d) = mapped.gradients[i][d];
+                }
+                if (settings[3] == 1.0) pressure_N[i] = mapped.values[i];
+            }
+        }
         const auto& normal = integration_data.Normal;
         const double integration_weight = integration_data.Weight;
+        // SLIP enforces only the normal trace and leaves tangential traction
+        // natural. The default remains the full vector Dirichlet condition.
+        const bool normal_only = Is(SLIP);
+        const auto projection = [&](IndexType I, IndexType J) {
+            return normal_only ? normal[I]*normal[J] : (I == J ? 1.0 : 0.0);
+        };
 
         Matrix B = ZeroMatrix(3, number_of_nodes * 2);
         CalculateB(B, DN_DX);
@@ -222,7 +248,7 @@ void SbmFluidDirichletCondition2D4N::CalculateAll(
         double pressure = 0.0;
         array_1d<double, 2> trace_velocity = ZeroVector(2);
         for (IndexType j = 0; j < number_of_nodes; ++j) {
-            pressure += r_parent_geometry[j].GetSolutionStepValue(PRESSURE) * N[j];
+            pressure += r_parent_geometry[j].GetSolutionStepValue(PRESSURE) * pressure_N[j];
             const auto& r_velocity = r_parent_geometry[j].GetSolutionStepValue(VELOCITY);
             trace_velocity[0] += r_velocity[0] * trace_N[j];
             trace_velocity[1] += r_velocity[1] * trace_N[j];
@@ -238,43 +264,49 @@ void SbmFluidDirichletCondition2D4N::CalculateAll(
                 const Vector test_traction = prod(test_stress, normal);
 
                 for (IndexType j = 0; j < number_of_nodes; ++j) {
-                    local_lhs(3 * i + i_dim, 3 * j + i_dim) +=
-                        trace_N[i] * trace_N[j] * penalty_weight;
                     for (IndexType j_dim = 0; j_dim < 2; ++j_dim) {
                         BuildStressFromVoigtColumn(trial_stress, constitutive_B, 2 * j + j_dim);
                         const Vector trial_traction = prod(trial_stress, normal);
-                        local_lhs(3 * i + i_dim, 3 * j + j_dim) -=
-                            N[i] * trial_traction[i_dim] * integration_weight;
                         local_lhs(3 * i + i_dim, 3 * j + j_dim) +=
-                            trace_N[j] * test_traction[j_dim] * integration_weight;
+                            trace_N[i] * trace_N[j] * projection(i_dim, j_dim) * penalty_weight;
+                        for (IndexType k = 0; k < 2; ++k) {
+                            local_lhs(3 * i + i_dim, 3 * j + j_dim) -=
+                                N[i] * projection(i_dim, k) * trial_traction[k] * integration_weight;
+                            local_lhs(3 * i + i_dim, 3 * j + j_dim) +=
+                                trace_N[j] * test_traction[k] * projection(k, j_dim) * integration_weight;
+                        }
                     }
                     local_lhs(3 * i + i_dim, 3 * j + 2) +=
-                        N[j] * N[i] * normal[i_dim] * integration_weight;
+                        pressure_N[j] * N[i] * normal[i_dim] * integration_weight;
                     local_lhs(3 * j + 2, 3 * i + i_dim) -=
-                        N[j] * trace_N[i] * normal[i_dim] * integration_weight;
+                        pressure_N[j] * trace_N[i] * normal[i_dim] * integration_weight;
                 }
 
-                local_rhs[3 * i + i_dim] -=
-                    trace_N[i] * trace_velocity[i_dim] * penalty_weight;
-                local_rhs[3 * i + i_dim] +=
-                    N[i] * current_traction[i_dim] * integration_weight;
+                for (IndexType k = 0; k < 2; ++k) {
+                    local_rhs[3 * i + i_dim] -=
+                        trace_N[i] * projection(i_dim, k) * trace_velocity[k] * penalty_weight;
+                    local_rhs[3 * i + i_dim] +=
+                        N[i] * projection(i_dim, k) * current_traction[k] * integration_weight;
+                    local_rhs[3 * i + i_dim] +=
+                        trace_N[i] * projection(i_dim, k) * prescribed_velocity[k] * penalty_weight;
+                }
                 local_rhs[3 * i + i_dim] -=
                     pressure * N[i] * normal[i_dim] * integration_weight;
-                local_rhs[3 * i + i_dim] +=
-                    trace_N[i] * prescribed_velocity[i_dim] * penalty_weight;
 
                 BuildStressFromVoigtColumn(trial_stress, constitutive_B, 2 * i + i_dim);
                 const Vector trial_traction = prod(trial_stress, normal);
                 for (IndexType j_dim = 0; j_dim < 2; ++j_dim) {
-                    local_rhs[3 * i + i_dim] -=
-                        trace_velocity[j_dim] * trial_traction[j_dim] * integration_weight;
-                    local_rhs[3 * i + i_dim] +=
-                        prescribed_velocity[j_dim] * trial_traction[j_dim] * integration_weight;
+                    for (IndexType k = 0; k < 2; ++k) {
+                        local_rhs[3 * i + i_dim] -=
+                            trace_velocity[j_dim] * projection(j_dim, k) * trial_traction[k] * integration_weight;
+                        local_rhs[3 * i + i_dim] +=
+                            prescribed_velocity[j_dim] * projection(j_dim, k) * trial_traction[k] * integration_weight;
+                    }
                 }
                 local_rhs[3 * i + 2] +=
-                    trace_velocity[i_dim] * N[i] * normal[i_dim] * integration_weight;
+                    trace_velocity[i_dim] * pressure_N[i] * normal[i_dim] * integration_weight;
                 local_rhs[3 * i + 2] -=
-                    prescribed_velocity[i_dim] * N[i] * normal[i_dim] * integration_weight;
+                    prescribed_velocity[i_dim] * pressure_N[i] * normal[i_dim] * integration_weight;
             }
         }
     }

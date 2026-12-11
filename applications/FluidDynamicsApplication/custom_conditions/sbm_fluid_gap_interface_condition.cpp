@@ -19,6 +19,8 @@
 
 // Project includes
 #include "custom_conditions/sbm_fluid_gap_interface_condition.h"
+#include "custom_utilities/gap_q1_basis_regularization.h"
+#include "fluid_dynamics_application_variables.h"
 #include "includes/checks.h"
 #include "includes/variables.h"
 #include "integration/line_gauss_legendre_integration_points.h"
@@ -86,6 +88,18 @@ void SbmFluidGapInterfaceCondition2D::Initialize(
             Matrix DN_DX;
             CalculateParentShapeFunctions(
                 r_parent_geometry, global_point, N, DN_DX);
+            if (Has(GAP_BASIS_REGULARIZATION_SETTINGS)) {
+                const auto& r_settings = GetValue(GAP_BASIS_REGULARIZATION_SETTINGS);
+                KRATOS_ERROR_IF(r_settings.size() != 4 || r_parent_geometry.size() != 4)
+                    << "Gap basis regularization requires four settings and Q1 parents." << std::endl;
+                if (r_settings[2] == 1.0) {
+                    const auto mapped = GapQ1BasisRegularization::Evaluate(
+                        {{r_parent_geometry[0].X(), r_parent_geometry[0].Y()}},
+                        {{r_parent_geometry[2].X(), r_parent_geometry[2].Y()}},
+                        {{global_point.X(), global_point.Y()}}, true, r_settings[0], r_settings[1]);
+                    for (std::size_t i = 0; i < 4; ++i) N[i] = mapped.values[i];
+                }
+            }
             const IndexType constitutive_index = 2 * g + side;
             const auto& r_material = UsesPatchCouplingParameters()
                 ? r_neighbours[side].GetProperties() : GetProperties();
@@ -215,6 +229,8 @@ void SbmFluidGapInterfaceCondition2D::CalculateAll(
         << std::endl;
     const array_1d<double, 2> normal{
         tangent_y / connector_length, -tangent_x / connector_length};
+    const bool use_advective_flux = Has(GAP_ADVECTIVE_FLUX) && GetValue(GAP_ADVECTIVE_FLUX);
+    const double density = use_advective_flux ? r_neighbours[0].GetProperties()[DENSITY] : 0.0;
     const double penalty_factor = GetProperties().Has(PENALTY_COEFFICIENT)
         ? GetProperties()[PENALTY_COEFFICIENT]
         : 0.0;
@@ -248,6 +264,7 @@ void SbmFluidGapInterfaceCondition2D::CalculateAll(
     {
         const Geometry<Node>* pGeometry = nullptr;
         Vector N;
+        Vector PressureN;
         Matrix DN_DX;
         Matrix ConstitutiveB;
         Matrix StressTensor;
@@ -272,6 +289,24 @@ void SbmFluidGapInterfaceCondition2D::CalculateAll(
                 global_point,
                 r_side.N,
                 r_side.DN_DX);
+            r_side.PressureN = r_side.N;
+            if (Has(GAP_BASIS_REGULARIZATION_SETTINGS)) {
+                const auto& r_settings = GetValue(GAP_BASIS_REGULARIZATION_SETTINGS);
+                KRATOS_ERROR_IF(r_settings.size() != 4 || number_of_parent_nodes != 4)
+                    << "Gap basis regularization requires four settings and Q1 parents." << std::endl;
+                const auto& r_parent = *r_side.pGeometry;
+                const GapQ1BasisRegularization::PointType lower{{r_parent[0].X(), r_parent[0].Y()}};
+                const GapQ1BasisRegularization::PointType upper{{r_parent[2].X(), r_parent[2].Y()}};
+                const auto mapped = GapQ1BasisRegularization::Evaluate(lower, upper,
+                    {{global_point.X(), global_point.Y()}}, true, r_settings[0], r_settings[1]);
+                for (std::size_t i = 0; i < 4; ++i) {
+                    if (r_settings[2] == 1.0) {
+                        r_side.N[i] = mapped.values[i];
+                        for (std::size_t d = 0; d < 2; ++d) r_side.DN_DX(i, d) = mapped.gradients[i][d];
+                    }
+                    if (r_settings[3] == 1.0) r_side.PressureN[i] = mapped.values[i];
+                }
+            }
 
             Matrix B = ZeroMatrix(3, number_of_parent_nodes * 2);
             CalculateB(B, r_side.DN_DX);
@@ -286,7 +321,7 @@ void SbmFluidGapInterfaceCondition2D::CalculateAll(
                 nodal_velocity[2 * i + 1] = r_velocity[1];
                 r_side.Velocity[0] += r_side.N[i] * r_velocity[0];
                 r_side.Velocity[1] += r_side.N[i] * r_velocity[1];
-                r_side.Pressure += r_side.N[i] *
+                r_side.Pressure += r_side.PressureN[i] *
                     r_node.GetSolutionStepValue(PRESSURE);
             }
 
@@ -323,6 +358,54 @@ void SbmFluidGapInterfaceCondition2D::CalculateAll(
 
         const array_1d<double, 2> jump_velocity =
             sides[0].Velocity - sides[1].Velocity;
+        if (use_advective_flux) {
+            std::array<double, 2> normal_speed{};
+            for (IndexType side = 0; side < 2; ++side) {
+                const auto& r_side = sides[side];
+                normal_speed[side] = inner_prod(r_side.Velocity, normal);
+                for (IndexType i = 0; i < r_side.N.size(); ++i) {
+                    const auto& r_mesh_velocity = (*r_side.pGeometry)[i].FastGetSolutionStepValue(MESH_VELOCITY);
+                    normal_speed[side] -= r_side.N[i] *
+                        (r_mesh_velocity[0] * normal[0] + r_mesh_velocity[1] * normal[1]);
+                }
+            }
+            const double mean_speed = 0.5 * (normal_speed[0] + normal_speed[1]);
+            const double quarter_jump_speed = 0.25 * (normal_speed[0] - normal_speed[1]);
+            const double weight = density * integration_weight;
+
+            // Cancel the internal kinetic-energy flux from the strong volume
+            // form and add upwind dissipation. Freeze the advector for Picard.
+            for (IndexType test_side = 0; test_side < 2; ++test_side) {
+                const auto& r_test = sides[test_side];
+                const double test_sign = test_side == 0 ? 1.0 : -1.0;
+                const double jump_factor = 0.5 * (std::abs(mean_speed) * test_sign - mean_speed);
+                for (IndexType i = 0; i < r_test.N.size(); ++i) {
+                    const IndexType row = 3 * r_test.UnionIndices[i];
+                    const double test_weight = weight * r_test.N[i];
+                    if (CalculateResidualVectorFlag) {
+                        for (IndexType d = 0; d < 2; ++d) {
+                            local_rhs[row + d] -= test_weight *
+                                (jump_factor * jump_velocity[d] - quarter_jump_speed * r_test.Velocity[d]);
+                        }
+                    }
+                    if (CalculateStiffnessMatrixFlag) {
+                        for (IndexType trial_side = 0; trial_side < 2; ++trial_side) {
+                            const auto& r_trial = sides[trial_side];
+                            const double trial_sign = trial_side == 0 ? 1.0 : -1.0;
+                            const double factor = jump_factor * trial_sign -
+                                (test_side == trial_side ? quarter_jump_speed : 0.0);
+                            for (IndexType j = 0; j < r_trial.N.size(); ++j) {
+                                const IndexType column = 3 * r_trial.UnionIndices[j];
+                                const double entry = test_weight * factor * r_trial.N[j];
+                                for (IndexType d = 0; d < 2; ++d) {
+                                    local_lhs(row + d, column + d) += entry;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         array_1d<double, 2> average_traction = ZeroVector(2);
         for (IndexType side = 0; side < 2; ++side) {
             average_traction += 0.5 * prod(
@@ -389,7 +472,7 @@ void SbmFluidGapInterfaceCondition2D::CalculateAll(
                                 velocity_row,
                                 3 * union_j + 2) +=
                                 0.5 * test_jump_sign * r_test.N[i] *
-                                r_trial.N[j] * normal[i_dim] *
+                                r_trial.PressureN[j] * normal[i_dim] *
                                 integration_weight;
                         }
                     }
@@ -399,7 +482,7 @@ void SbmFluidGapInterfaceCondition2D::CalculateAll(
                 // conservative sign, independently of velocity symmetry.
                 const IndexType pressure_row = 3 * union_i + 2;
                 local_rhs[pressure_row] +=
-                    0.5 * r_test.N[i] *
+                    0.5 * r_test.PressureN[i] *
                     inner_prod(normal, jump_velocity) * integration_weight;
                 for (IndexType trial_side = 0; trial_side < 2;
                      ++trial_side) {
@@ -412,7 +495,7 @@ void SbmFluidGapInterfaceCondition2D::CalculateAll(
                             local_lhs(
                                 pressure_row,
                                 3 * union_j + j_dim) -=
-                                0.5 * r_test.N[i] * trial_jump_sign *
+                                0.5 * r_test.PressureN[i] * trial_jump_sign *
                                 r_trial.N[j] * normal[j_dim] *
                                 integration_weight;
                         }
@@ -541,10 +624,22 @@ int SbmFluidGapInterfaceCondition2D::Check(
                 << "Gap connector parents require Newtonian material and positive viscosity." << std::endl;
         }
     }
+    const bool use_advective_flux = Has(GAP_ADVECTIVE_FLUX) && GetValue(GAP_ADVECTIVE_FLUX);
+    if (use_advective_flux) {
+        const auto& r_first = r_neighbours[0].GetProperties();
+        const auto& r_second = r_neighbours[1].GetProperties();
+        KRATOS_ERROR_IF_NOT(r_first.Has(DENSITY) && r_second.Has(DENSITY) &&
+            std::isfinite(r_first[DENSITY]) && r_first[DENSITY] > 0.0 &&
+            r_first[DENSITY] == r_second[DENSITY])
+            << "Advective gap flux requires the same positive density on both parents." << std::endl;
+    }
     for (const auto& r_node : GetGeometry()) {
         KRATOS_CHECK_VARIABLE_IN_NODAL_DATA(VELOCITY, r_node);
         KRATOS_CHECK_VARIABLE_IN_NODAL_DATA(ACCELERATION, r_node);
         KRATOS_CHECK_VARIABLE_IN_NODAL_DATA(PRESSURE, r_node);
+        if (use_advective_flux) {
+            KRATOS_CHECK_VARIABLE_IN_NODAL_DATA(MESH_VELOCITY, r_node);
+        }
         KRATOS_CHECK_DOF_IN_NODE(VELOCITY_X, r_node);
         KRATOS_CHECK_DOF_IN_NODE(VELOCITY_Y, r_node);
         KRATOS_CHECK_DOF_IN_NODE(PRESSURE, r_node);
