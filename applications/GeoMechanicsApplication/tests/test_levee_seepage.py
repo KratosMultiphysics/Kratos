@@ -251,13 +251,17 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                     self._create_profile_plot(
                         file_path, f"phreatic_line_at_day_{time_in_days}.svg", phreatic, reference_phreatic, "X [m]", "Y [m]"
                     )
+
+                    reference_flux = self._read_reference(
+                        f"expected_flux_at_x_20_Phase_1_day_{time_in_days}.csv", ("Y", "Flux")
+                    )
                     self._create_profile_plot(
                         file_path, f"fluxes_for_x_20_at_day_{time_in_days}.svg",
                         [
                             (self._flux_magnitude_per_day(values), y)
                             for y, values in flux_profile
                         ],
-                        [], "|Flux| [m/d]", "Y [m]",
+                        [(flux, y) for y, flux in reference_flux], "|Flux| [m/d]", "Y [m]",
                     )
 
                     reference_saturation = self._read_reference(
