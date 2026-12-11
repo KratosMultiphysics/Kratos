@@ -22,6 +22,7 @@
 #include "vtk_output.h"
 #include "containers/model.h"
 #include "includes/kratos_filesystem.h"
+#include "includes/kratos_version.h"
 #include "processes/fast_transfer_between_model_parts_process.h"
 #include "utilities/parallel_utilities.h"
 #include "utilities/reduction_utilities.h"
@@ -297,9 +298,11 @@ void VtkOutput::CreateMapFromKratosIdToVTKId(const ModelPart& rModelPart)
 
 void VtkOutput::WriteHeaderToFile(const ModelPart& rModelPart, std::ofstream& rFileStream) const
 {
+    // The legacy VTK title is limited to 256 characters including the newline.
+    const std::string title = "Kratos version: " + GetVersionString();
     rFileStream << "# vtk DataFile Version 4.0"
                 << "\n"
-                << "vtk output"
+                << title.substr(0, 255)
                 << "\n";
     if(mFileFormat == VtkOutput::FileFormat::VTK_ASCII) {
         rFileStream << "ASCII" << "\n";

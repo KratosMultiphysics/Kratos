@@ -138,8 +138,7 @@ def Check(output_path, reference_files_path, file_name, file_format, entity_type
     }""")
     params["reference_file_name"].SetString(str(GetFilePath(reference_file)))
     params["output_file_name"].SetString(str(output_file))
-    if file_format == "ascii":
-        params.AddEmptyValue("comparison_type").SetString("vtk")
+    params.AddString("comparison_type", "vtk" if file_format == "ascii" else "vtk_binary")
     CompareTwoFilesCheckProcess(params).Execute()
 
 def SetupMPMVtkOutputProcess(parameters, model):

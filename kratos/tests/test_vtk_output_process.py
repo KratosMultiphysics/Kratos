@@ -11,6 +11,21 @@ def GetFilePath(fileName):
     return os.path.join(os.path.dirname(os.path.realpath(__file__)), fileName)
 
 class TestVtkOutputProcess(KratosUnittest.TestCase):
+    def test_vtk_version(self):
+        model = KratosMultiphysics.Model()
+        model_part = model.CreateModelPart("Main")
+        model_part.CreateNewNode(1, 0.0, 0.0, 0.0)
+        settings = KratosMultiphysics.Parameters('{"output_path":"test_vtk_output","file_format":"ascii"}')
+        for file_format in ("ascii", "binary"):
+            with self.subTest(file_format=file_format):
+                settings["file_format"].SetString(file_format)
+                KratosMultiphysics.VtkOutput(model_part, settings).PrintOutput("version")
+                with open(os.path.join("test_vtk_output", "version.vtk"), "rb") as output:
+                    self.assertEqual(output.readline().rstrip(), b"# vtk DataFile Version 4.0")
+                    title = f"Kratos version: {KratosMultiphysics.Kernel.Version()}".encode()
+                    self.assertEqual(output.readline().rstrip(), title[:255])
+                    self.assertEqual(output.readline().rstrip(), file_format.upper().encode())
+
     def test_ascii_vtk_output_2D(self):
         ExecuteBasicVTKoutputProcessCheck("ascii", "2D")
 
@@ -399,8 +414,7 @@ def Check(output_file,reference_file, file_format):
     }""")
     params["reference_file_name"].SetString(GetFilePath(reference_file))
     params["output_file_name"].SetString(output_file)
-    if file_format == "ascii":
-        params.AddEmptyValue("comparison_type").SetString("vtk")
+    params.AddString("comparison_type", "vtk" if file_format == "ascii" else "vtk_binary")
 
     CompareTwoFilesCheckProcess(params).Execute()
 

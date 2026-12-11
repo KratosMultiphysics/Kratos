@@ -29,6 +29,7 @@
 // Project includes
 #include "includes/define.h"
 #include "includes/io.h"
+#include "includes/kratos_version.h"
 #include "includes/gid_gauss_point_container.h"
 #include "includes/gid_mesh_container.h"
 #include "utilities/timer.h"
@@ -576,8 +577,7 @@ public:
             } else {
                 file_name << mResultFileName << std::setprecision(12) << "_" << name << ".post.res";
             }
-            mResultFile = GiD_fOpenPostResultFile((char*)(file_name.str()).c_str(), mMode);
-            mResultFileOpen = true;
+            OpenResultFile(file_name.str());
         }
         //initializing gauss points containers
         if ( mWriteConditions != WriteConditionsOnly )
@@ -1053,50 +1053,20 @@ public:
      */
     void InitializeMesh( const double name )
     {
-        if ( mUseMultiFile == MultipleFiles )
-        {
-            if ( mMode == GiD_PostAscii && ! mMeshFileOpen )
-            {
-                std::stringstream file_name;
-                file_name << std::setprecision(12) << mMeshFileName << "_" << name << ".post.msh";
-                mMeshFile = GiD_fOpenPostMeshFile( (char *)(file_name.str()).c_str(), mMode);
-                mMeshFileOpen = true;
-            }
-            if ( (mMode == GiD_PostBinary || mMode == GiD_PostHDF5) && ! mResultFileOpen )
-            {
-                std::stringstream file_name;
-                file_name << std::setprecision(12) << mResultFileName << "_" << name << ".post.bin";
-                if ( ! mResultFileOpen )
-                {
-                    mResultFile = GiD_fOpenPostResultFile((char*)(file_name.str()).c_str(), mMode);
-                    mResultFileOpen = true;
-                }
-                mMeshFile = mResultFile;
-            }
+        std::stringstream suffix;
+        if (mUseMultiFile == MultipleFiles) {
+            suffix << "_" << std::setprecision(12) << name;
         }
-        if ( mUseMultiFile == SingleFile )
-        {
-            if ( (mMode == GiD_PostBinary || mMode == GiD_PostHDF5) && ! mResultFileOpen )
-            {
-                std::stringstream file_name;
-                file_name << mResultFileName << ".post.bin";
-                mResultFile = GiD_fOpenPostResultFile((char*)(file_name.str()).c_str(), mMode);
-                if ( mResultFile == 0) //error handler can not be zero
-                {
-                    std::stringstream buffer;
-                    buffer << "error opening results file:" << "/" <<  file_name.str()   << "/";
-                    KRATOS_THROW_ERROR(std::runtime_error, buffer.str(), "");
-                }
-                mResultFileOpen = true;
-                mMeshFile = mResultFile;
-            }
-            if ( mMode == GiD_PostAscii && ! mMeshFileOpen )
-            {
-                std::stringstream file_name;
-                file_name << mMeshFileName << ".post.msh";
-                mMeshFile = GiD_fOpenPostMeshFile( (char *)(file_name.str()).c_str(), mMode);
-                mMeshFileOpen = true;
-            }
+
+        if (mMode == GiD_PostAscii && !mMeshFileOpen) {
+            const std::string file_name = mMeshFileName + suffix.str() + ".post.msh";
+            mMeshFile = GiD_fOpenPostMeshFile(file_name.c_str(), mMode);
+            KRATOS_ERROR_IF(mMeshFile == 0) << "Error opening mesh file: " << file_name << std::endl;
+            mMeshFileOpen = true;
+            GiD_fWriteMeshUserAttribute(mMeshFile, "Kratos version", GetVersionString().c_str());
+        } else if ((mMode == GiD_PostBinary || mMode == GiD_PostHDF5) && !mResultFileOpen) {
+            OpenResultFile(mResultFileName + suffix.str() + ".post.bin");
+            mMeshFile = mResultFile;
         }
     }
 
@@ -1528,6 +1498,18 @@ protected:
     bool mResultFileOpen;
 
 private:
+    void OpenResultFile(const std::string& rFileName)
+    {
+        mResultFile = GiD_fOpenPostResultFile(rFileName.c_str(), mMode);
+        KRATOS_ERROR_IF(mResultFile == 0) << "Error opening results file: " << rFileName << std::endl;
+        mResultFileOpen = true;
+
+        // HDF5 attributes require an active mesh or result block in gidpost.
+        if (mMode != GiD_PostHDF5) {
+            GiD_fWriteResultUserAttribute(mResultFile, "Kratos version", GetVersionString().c_str());
+        }
+    }
+
     /**
      * assignment operator
      */

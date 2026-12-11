@@ -9,7 +9,7 @@ try:
 except ImportError:
     have_fluid_dynamics = False
 
-import filecmp
+from test_gid_io import check_gid_output
 import os
 
 class WorkFolderScope(object):
@@ -110,11 +110,9 @@ class TestGiDIOGaussPoints(UnitTest.TestCase):
     def finalizeOutputFile(self):
         self.gid_io.FinalizeResults()
 
-    def outputMatchesReferenceSolution(self):
-        msh_file_matches = filecmp.cmp(self.reference_file_name+'.post.msh.ref',self.output_file_name+'.post.msh')
-        res_file_matches = filecmp.cmp(self.reference_file_name+'.post.res.ref',self.output_file_name+'.post.res')
-        return msh_file_matches and res_file_matches
-
+    def check_output(self):
+        for suffix in (".post.msh", ".post.res"):
+            check_gid_output(self, self.output_file_name + suffix, self.reference_file_name + suffix + ".ref")
 
     def test_write_active_only(self):
 
@@ -129,7 +127,7 @@ class TestGiDIOGaussPoints(UnitTest.TestCase):
             self.writeResults(0.0)
             self.finalizeOutputFile()
 
-            self.assertTrue(self.outputMatchesReferenceSolution())
+            self.check_output()
 
     def test_write_dynamic_deactivation(self):
 
@@ -146,7 +144,7 @@ class TestGiDIOGaussPoints(UnitTest.TestCase):
             self.writeResults(1.0)
             self.finalizeOutputFile()
 
-            self.assertTrue(self.outputMatchesReferenceSolution())
+            self.check_output()
 
 
 if __name__ == '__main__':

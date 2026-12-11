@@ -105,6 +105,8 @@ class CompareTwoFilesCheckProcess(KratosMultiphysics.Process, KratosUnittest.Tes
             self.__CompareDatFileVariablesTimeHistory()
         elif self.comparison_type == "vtk":
             self.__CompareVtkFile()
+        elif self.comparison_type == "vtk_binary":
+            self.__CompareBinaryVtkFile()
         elif self.comparison_type == "case":
             self.__CompareCaseFile()
         elif self.comparison_type == "geo":
@@ -146,6 +148,12 @@ class CompareTwoFilesCheckProcess(KratosMultiphysics.Process, KratosUnittest.Tes
         # removing trailing newline AND whitespaces than can mess with the comparison
         lines_ref = [line.rstrip() for line in lines_ref]
         lines_out = [line.rstrip() for line in lines_out]
+
+        # GiD files written by earlier builds may have a different version or none.
+        if self.comparison_type == "post_res_file":
+            for lines in (lines_ref, lines_out):
+                if len(lines) > 1 and lines[1].startswith("# Kratos version: "):
+                    del lines[1]
 
         num_lines_ref = len(lines_ref)
         num_lines_out = len(lines_out)
@@ -394,6 +402,19 @@ class CompareTwoFilesCheckProcess(KratosMultiphysics.Process, KratosUnittest.Tes
 
         error /= nvertices
         self.assertTrue(error < self.tol, msg = self.info_msg)
+
+    def __CompareBinaryVtkFile(self):
+        """Compare the complete binary VTK file except the descriptive title."""
+        with open(self.reference_file_name, "rb") as ref_file, open(self.output_file_name, "rb") as out_file:
+            self.assertTrue(ref_file.readline() == out_file.readline(), msg=self.info_msg)
+            # The title can contain a different Kratos version.
+            ref_file.readline()
+            out_file.readline()
+            while True:
+                block = ref_file.read(65536)
+                self.assertTrue(block == out_file.read(65536), msg=self.info_msg)
+                if not block:
+                    return
 
     def __CompareVtkFile(self):
         """This function compares vtk files in ASCII format

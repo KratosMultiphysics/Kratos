@@ -106,6 +106,7 @@ class TestGiDHDF5PostProcess(KratosUnittest.TestCase):
         with h5py.File(self.output_file, "r") as f:
             self._AssertMesh(f)
             self.assertEqual(self._Attr(f, "GiD Post Results File"), "1.1")
+            self.assertEqual(self._Attr(f, "Kratos version"), KratosMultiphysics.Kernel.Version())
             results = f["Results"]
 
             pressure_group_1 = results["1"]
