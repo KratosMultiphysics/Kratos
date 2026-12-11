@@ -272,7 +272,12 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                     ))
                     for x in range(0, 16)
                 ]
+                flux_profile = [
+                    (y, values[1:4])
+                    for y, values in self._section_profile(model_part, nodal_values, 20.0)
+                ]
 
+                # Add the phreatic lines of the initial steady-state analysis
                 data_series_collection = []
                 data_series_collection.append(self._make_kratos_data_series(phreatic))
                 reference_phreatic = self._read_reference(
@@ -280,6 +285,22 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                 )
                 data_series_collection.append(self._make_reference_data_series(reference_phreatic))
                 phreatic_line_data_series_per_day.append(data_series_collection)
+
+                # Add the fluxes of the initial steady-state analysis
+                data_series_collection = []
+                data_series_collection.append(self._make_kratos_data_series(
+                    [
+                        (self._flux_magnitude_per_day(values), y)
+                        for y, values in flux_profile
+                    ]
+                ))
+                reference_flux = self._read_reference(
+                    "expected_flux_at_x_20_InitialPhase.csv", ("Y", "Flux")
+                )
+                data_series_collection.append(self._make_reference_data_series(
+                    [(flux, y) for y, flux in reference_flux]
+                ))
+                flux_data_series_per_day.append(data_series_collection)
 
                 # Add results of the transient analysis to the plots for each day
                 for time_in_days in output_times_in_days:
