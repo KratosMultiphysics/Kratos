@@ -234,7 +234,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
             with open("ProjectParameters.json", "r") as f:
                 project_parameters = Kratos.Parameters(f.read())
             project = helper_utilities.run_orchestrator(project_parameters)
-            output_data = GiDOutputFileReader().read_output_from(
+            transient_analysis_output = GiDOutputFileReader().read_output_from(
                 "levee_seepage_find_phreatic_surface_and_outflow_region_transient.post.res"
             )
 
@@ -252,7 +252,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
 
             for time_in_days in output_times_in_days:
                 pressures, fluxes, saturations = (
-                    GiDOutputFileReader.nodal_values_at_time(variable, time_in_days * 86400.0, output_data, node_ids)
+                    GiDOutputFileReader.nodal_values_at_time(variable, time_in_days * 86400.0, transient_analysis_output, node_ids)
                     for variable in ("WATER_PRESSURE", "FLUID_FLUX_VECTOR", "EFFECTIVE_SATURATION")
                 )
                 nodal_values = {
