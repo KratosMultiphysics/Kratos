@@ -107,6 +107,15 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
             yaxis_inverted=False,
         )
 
+    def _create_profile_sub_plots(self, plot_file_path, data_series_per_subplot, subplot_titles, xlabel, ylabel):
+        plot_utils.make_sub_plots(
+            data_series_per_subplot,
+            plot_file_path,
+            titles=subplot_titles,
+            xlabel=xlabel,
+            ylabel=ylabel,
+            )
+
     def _flux_magnitude_per_day(self, values):
         return per_second_to_per_day(math.hypot(*values))
 
@@ -220,6 +229,9 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
             )
             node_ids = [node.Id for node in model_part.Nodes]
 
+            subplot_titles = [f"Day {day}" for day in output_times_in_days]
+            effective_saturation_data_series_per_day = []
+
             for time_in_days in output_times_in_days:
                 pressures, fluxes, saturations = (
                     GiDOutputFileReader.nodal_values_at_time(variable, time_in_days * 86400.0, output_data, node_ids)
@@ -269,13 +281,34 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                     reference_saturation = self._read_reference(
                         f"expected_saturation_at_x_4_Phase_1_day_{time_in_days}.csv", ("Y", "Effective Saturation")
                     )
-                    self._create_profile_plot(
-                        file_path, f"saturation_for_x_4_at_day_{time_in_days}.svg",
-                        [(values, y) for y, values in saturation_profile],
-                        [(saturation, y) for y, saturation in reference_saturation],
-                        "Effective saturation [-]", "Y [m]",
-                    )
 
+                    data_series_collection = []
+                    data_series_collection.append(
+                        plot_utils.DataSeries(
+                            [(values, y) for y, values in saturation_profile],
+                            label="Kratos",
+                            line_style="-",
+                            marker="",
+                        )
+                    )
+                    data_series_collection.append(
+                        plot_utils.DataSeries(
+                            [(saturation, y) for y, saturation in reference_saturation],
+                            label="Commercial FE package",
+                            line_style="",
+                            marker="x",
+                        )
+                    )
+                    effective_saturation_data_series_per_day.append(data_series_collection)
+
+            if test_helper.want_test_plots():
+                self._create_profile_sub_plots(
+                    Path(file_path) / "saturation_for_x_4.svg",
+                    effective_saturation_data_series_per_day,
+                    subplot_titles,
+                    xlabel="Effective saturation [-]",
+                    ylabel="Y [m]",
+                )
 
 
 if __name__ == '__main__':
