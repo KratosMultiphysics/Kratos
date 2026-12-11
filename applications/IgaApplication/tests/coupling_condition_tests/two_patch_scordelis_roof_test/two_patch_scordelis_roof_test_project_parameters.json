@@ -13,7 +13,7 @@
     "buffer_size": 2,
     "analysis_type": "linear",
     "model_import_settings": { "input_type": "use_input_model_part" },
-    "material_import_settings": { "materials_filename": "coupling_condition_tests/two_patch_scordelis_roof_test/two_patch_scordelis_roof_test_materials.json" },
+    "material_import_settings": { "materials_filename": "two_patch_scordelis_roof_test_materials.json" },
     "time_stepping": { "time_step": 1 },
     "rotation_dofs": true,
     "reform_dofs_at_each_step": false,
@@ -46,14 +46,14 @@
       "Parameters": {
         "echo_level": 0,
         "cad_model_part_name": "IgaModelPart",
-        "geometry_file_name": "coupling_condition_tests/two_patch_scordelis_roof_test/two_patch_scordelis_roof_test_geometry.cad.json"
+        "geometry_file_name": "two_patch_scordelis_roof_test_geometry.cad.json"
       }
     },
     {
       "modeler_name": "RefinementModeler",
       "Parameters": {
         "echo_level": 0,
-        "refinements_file_name": "coupling_condition_tests/two_patch_scordelis_roof_test/two_patch_scordelis_roof_test_refinements.iga.json"
+        "refinements_file_name": "two_patch_scordelis_roof_test_refinements.iga.json"
       }
     },
     {
@@ -62,7 +62,7 @@
         "echo_level": 0,
         "cad_model_part_name": "IgaModelPart",
         "analysis_model_part_name": "IgaModelPart",
-        "physics_file_name": "coupling_condition_tests/two_patch_scordelis_roof_test/two_patch_scordelis_roof_test_physics.iga.json"
+        "physics_file_name": "two_patch_scordelis_roof_test_physics.iga.json"
       }
     }
   ],
@@ -117,8 +117,8 @@
           "Parameters": {
               "check_variables": ["DISPLACEMENT_Y", "DISPLACEMENT_Z"],
 
-              "input_file_name": "coupling_condition_tests/two_patch_scordelis_roof_test/two_patch_scordelis_roof_test_result.json",
-              "model_part_name": "IgaModelPart.StructuralAnalysis_1",
+              "input_file_name": "two_patch_scordelis_roof_test_result.json",
+              "model_part_name": "IgaModelPart",
               "time_frequency": 0.0
           }
       }]

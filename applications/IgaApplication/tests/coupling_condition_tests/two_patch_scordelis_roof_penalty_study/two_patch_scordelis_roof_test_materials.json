@@ -1,0 +1,54 @@
+
+{
+  "properties": [
+    {
+      "model_part_name": "IgaModelPart.StructuralAnalysis_Master",
+      "properties_id": 1,
+      "Material": {
+        "name": "Master material",
+        "constitutive_law": {
+          "name": "LinearElastic3DLaw"
+        },
+        "Variables": {
+          "THICKNESS": 0.25,
+          "YOUNG_MODULUS": 432000000,
+          "POISSON_RATIO": 0.0
+        },
+        "Tables": {}
+      }
+    },
+    {
+      "model_part_name": "IgaModelPart.StructuralAnalysis_Slave",
+      "properties_id": 2,
+      "Material": {
+        "name": "Slave material",
+        "constitutive_law": {
+          "name": "LinearElastic3DLaw"
+        },
+        "Variables": {
+          "THICKNESS": 0.25,
+          "YOUNG_MODULUS": 432000000,
+          "POISSON_RATIO": 0.0
+        },
+        "Tables": {}
+      }
+    },
+    {
+      "model_part_name": "IgaModelPart.Coupling_4",
+      "properties_id": 4,
+      "Material": {
+          "Variables": {
+              "PENALTY_SCALING_FACTOR": 1.0
+          }
+      },
+      "sub_properties": [
+        {
+          "use_existing_property": "2"
+        },
+        {
+          "use_existing_property": "1"
+        }
+      ]
+    }
+  ]
+}
