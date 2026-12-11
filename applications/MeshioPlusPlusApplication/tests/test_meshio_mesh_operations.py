@@ -1010,6 +1010,54 @@ class TestMeshioPlusPlusMeshOperations(KratosUnittest.TestCase):
         # "extrude_direction" is the whole sweep, split into the layers
         self.assertAlmostEqual(max(node.Z for node in destination.Nodes), 0.5)
 
+    def test_adapt_volume_refines_the_cube(self):
+        settings = KratosMultiphysics.Parameters('{"adapt_volume_hmax" : 0.3}')
+        destination, report = self._Execute("adapt_volume", settings)
+        self.assertGreater(destination.NumberOfElements(), 6)
+        self.assertAlmostEqual(report["volume_after"].GetDouble(), 1.0, delta=0.01)
+
+    def test_subdivide_surface_a_cube_skin(self):
+        skin = self.model.CreateModelPart("SubdivideSkin")
+        _CreateClosedCubeSkin(skin)
+        destination, _ = self._Execute("subdivide_surface", source=skin)
+        self.assertEqual(destination.NumberOfElements() + destination.NumberOfConditions(), 48)
+
+    def test_clip_a_cube_skin(self):
+        skin = self.model.CreateModelPart("ClipSkin")
+        _CreateClosedCubeSkin(skin)
+        settings = KratosMultiphysics.Parameters('{"origin" : [0.0, 0.0, 0.5], "normal" : [0.0, 0.0, 1.0]}')
+        destination, report = self._Execute("clip", settings, skin)
+        self.assertEqual(report["capped_loops"].GetInt(), 1)
+        self.assertLessEqual(max(node.Z for node in destination.Nodes), 0.5 + 1e-8)
+
+    def test_remove_islands_drops_a_speck(self):
+        skin = self.model.CreateModelPart("IslandSkin")
+        _CreateClosedCubeSkin(skin)
+        skin.CreateNewNode(9, 3.0, 3.0, 3.0)
+        skin.CreateNewNode(10, 3.001, 3.0, 3.0)
+        skin.CreateNewNode(11, 3.0, 3.001, 3.0)
+        skin.CreateNewElement("Element2D3N", 100, [9, 10, 11], skin.GetProperties()[1])
+        destination, report = self._Execute("remove_islands", source=skin)
+        self.assertEqual(report["components_removed"].GetInt(), 1)
+        self.assertEqual(destination.NumberOfNodes(), 8)
+
+    def test_mesh_boolean_of_two_cubes(self):
+        first = self.model.CreateModelPart("BooleanFirst")
+        second = self.model.CreateModelPart("BooleanSecond")
+        _CreateClosedCubeSkin(first)
+        _CreateClosedCubeSkin(second)
+        for node in second.Nodes:
+            node.X += 0.5
+        destination = self.model.CreateModelPart("BooleanResult")
+        operations = KratosMeshioPlusPlus.MeshioPlusPlusMeshOperations
+        settings = KratosMultiphysics.Parameters("{}")
+        if not operations.GetCapabilities()["boolean"].GetBool():
+            with self.assertRaisesRegex(RuntimeError, "MANIFOLD"):
+                operations.MeshBoolean(first, second, settings, destination)
+            return
+        report = operations.MeshBoolean(first, second, settings, destination)
+        self.assertGreater(report["triangles"].GetInt(), 0)
+
     def test_select_writes_a_sub_model_part(self):
         settings = KratosMultiphysics.Parameters("""{
             "select_name" : "top", "select_mode" : "any", "select_sphere" : true,
