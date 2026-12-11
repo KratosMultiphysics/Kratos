@@ -8,6 +8,32 @@ def GetFilePath(fileName):
 
 class TestRedistance(KratosUnittest.TestCase):
 
+    def test_variational_redistance_preserves_prescribed_distance(self):
+        model = KratosMultiphysics.Model()
+        part = model.CreateModelPart("Main", 2)
+        part.AddNodalSolutionStepVariable(KratosMultiphysics.DISTANCE)
+        for node_id, x, y in ((1, 0.0, 0.0), (2, 1.0, 0.0),
+                              (3, 1.0, 1.0), (4, 0.0, 1.0)):
+            node = part.CreateNewNode(node_id, x, y, 0.0)
+            node.AddDof(KratosMultiphysics.DISTANCE)
+            node.SetSolutionStepValue(KratosMultiphysics.DISTANCE, y - 0.4)
+        props = part.CreateNewProperties(1)
+        part.CreateNewElement("Element2D3N", 1, [1, 2, 3], props)
+        part.CreateNewElement("Element2D3N", 2, [1, 3, 4], props)
+        part.GetNode(1).Fix(KratosMultiphysics.DISTANCE)
+        settings = KratosMultiphysics.Parameters('''{
+            "model_part_name": "Main", "max_iterations": 2,
+            "calculate_exact_distances_to_plane": true,
+            "preserve_fixed_distances": true
+        }''')
+        solver = linear_solver_factory.ConstructSolver(
+            KratosMultiphysics.Parameters('{"solver_type":"skyline_lu_factorization"}'))
+        KratosMultiphysics.VariationalDistanceCalculationProcess2D(model, solver, settings).Execute()
+        self.assertTrue(part.GetNode(1).IsFixed(KratosMultiphysics.DISTANCE))
+        self.assertAlmostEqual(part.GetNode(1).GetSolutionStepValue(KratosMultiphysics.DISTANCE), -0.4)
+        for node_id in (2, 3, 4):
+            self.assertFalse(part.GetNode(node_id).IsFixed(KratosMultiphysics.DISTANCE))
+
     def _ExpectedDistance(self,x,y,z):
         d = x
         if( d > 0.2):

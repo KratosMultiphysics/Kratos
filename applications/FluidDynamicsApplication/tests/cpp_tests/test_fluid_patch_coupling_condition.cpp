@@ -83,6 +83,32 @@ Condition::Pointer create_condition(ModelPart& rModelPart, const double Coeffici
 }
 } // unnamed namespace
 
+KRATOS_TEST_CASE_IN_SUITE(FluidTwoPhaseGeneralContourVerticalCoupling, FluidDynamicsApplicationFastSuite)
+{
+    Model model;
+    auto& r_part = model.CreateModelPart("Fluid");
+    auto p_reference = create_condition(r_part, 40.0, true);
+    auto p_condition = r_part.CreateNewCondition("FluidTwoPhaseGapCouplingCondition2D8N", 2,
+        std::vector<ModelPart::IndexType>{1, 2, 3, 7, 4, 5, 8, 6}, r_part.pGetProperties(2));
+    p_condition->SetValue(NEIGHBOUR_ELEMENTS, p_reference->GetValue(NEIGHBOUR_ELEMENTS));
+    p_condition->SetValue(COUPLING_INTERFACE_COORDINATES, p_reference->GetValue(COUPLING_INTERFACE_COORDINATES));
+    p_condition->SetValue(GENERAL_CONTOUR_INTERFACE, true);
+    KRATOS_EXPECT_EQ(p_condition->Check(r_part.GetProcessInfo()), 0);
+    Matrix lhs;
+    Vector rhs;
+    p_condition->CalculateLocalSystem(lhs, rhs, r_part.GetProcessInfo());
+    KRATOS_EXPECT_EQ(lhs.size1(), 24);
+    // The gap formulation uses q div(u), so flip pressure-test rows before
+    // checking the symmetry of the Nitsche bilinear form.
+    Matrix weighted = lhs;
+    for (std::size_t i = 2; i < weighted.size1(); i += 3) {
+        for (std::size_t j = 0; j < weighted.size2(); ++j) {
+            weighted(i, j) *= -1.0;
+        }
+    }
+    KRATOS_EXPECT_NEAR(norm_frobenius(Matrix(weighted-trans(weighted))), 0.0, 1e-12);
+}
+
 KRATOS_TEST_CASE_IN_SUITE(FluidPatchCouplingQuadrilateral, FluidDynamicsApplicationFastSuite)
 {
     for (const double coefficient : {40.0, 0.0}) {

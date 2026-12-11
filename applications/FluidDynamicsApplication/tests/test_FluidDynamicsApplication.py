@@ -66,6 +66,22 @@ from test_time_integrated_qsvms_q1 import TimeIntegratedQSVMSQ1Test
 from test_moving_gap_navier_stokes_solver import MovingGapNavierStokesSolverTest
 from test_moving_gap_navier_stokes import MovingGapNavierStokesTest
 from test_patch_history_transfer import BoundedHistoryTransferTest
+from test_two_fluid_interface_time_coupling import TestPhaseSampling, TestTwoFluidInterfaceTimeCoupling
+from test_two_fluid_interface_velocity import TestTwoFluidInterfaceVelocity
+from test_volume_feedback import TestVolumeFeedback
+from test_water_harmonic_extension import TestWaterHarmonicExtension
+from test_one_phase_moving_gap import TestOnePhaseMovingGap
+from test_one_phase_surface_tension import TestOnePhaseSurfaceTension
+from test_convection_predictor import TestConvectionPredictor
+from test_accepted_p1_harmonic_history import TestAcceptedP1HarmonicHistory
+from test_convection_predictor_sloshing import TestConvectionPredictorSloshing
+from test_general_contour_components import TestGeneralContourComponents
+from test_general_level_set_overlay import TestGeneralLevelSetOverlay
+from test_general_contour_lifecycle import TestGeneralContourLifecycle
+from test_general_contour_history import TestGeneralContourHistory
+from test_fixed_solid_roundoff_overlay import TestFixedSolidRoundoffOverlay
+from test_conditional_redistancing import TestConditionalRedistancing
+from test_piecewise_linear_interface_search import TestPiecewiseLinearInterfaceSearch
 
 def AssembleTestSuites():
     ''' Populates the test suites to run.
@@ -83,6 +99,20 @@ def AssembleTestSuites():
 
     # Create a test suite with the selected tests (Small tests):
     smallSuite = suites['small']
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestConditionalRedistancing]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestGeneralContourComponents]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestGeneralLevelSetOverlay]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestGeneralContourLifecycle]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestGeneralContourHistory]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestPiecewiseLinearInterfaceSearch]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestWaterHarmonicExtension]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestOnePhaseMovingGap]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestOnePhaseSurfaceTension]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestConvectionPredictor]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestAcceptedP1HarmonicHistory]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestTwoFluidInterfaceVelocity, TestVolumeFeedback]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases(
+        [TestPhaseSampling, TestTwoFluidInterfaceTimeCoupling]))
     smallSuite.addTest(CouetteFlowTest('testCouetteFlow2DSymbolicStokes'))
     smallSuite.addTest(CouetteFlowTest('testCouetteFlow2DWeaklyCompressibleNavierStokes'))
     smallSuite.addTest(EmbeddedCouetteFlowTest('testEmbeddedCouetteFlowEmbeddedWeaklyCompressibleNavierStokes2D'))
@@ -111,7 +141,9 @@ def AssembleTestSuites():
 
     # Create a test suite with the selected tests plus all small tests
     nightSuite = suites['nightly']
+    nightSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestFixedSolidRoundoffOverlay]))
     nightSuite.addTests(smallSuite)
+    nightSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestConvectionPredictorSloshing]))
     nightSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([FluidPatchGapCouplingTest]))
     nightSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([MovingFluidPatchGapTest, BoundedHistoryTransferTest]))
     nightSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TimeIntegratedQSVMSQ1Test]))

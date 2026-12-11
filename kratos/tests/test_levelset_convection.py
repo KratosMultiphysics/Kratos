@@ -26,6 +26,50 @@ def ConvectionVelocity(x, y, z):
 
 class TestLevelSetConvection(KratosUnittest.TestCase):
 
+    def test_convection_process_info_serialization_with_optional_gradient(self):
+        for bfecc, existing_gradient in ((False, False), (False, True), (True, False)):
+            with self.subTest(bfecc=bfecc, existing_gradient=existing_gradient):
+                model = KratosMultiphysics.Model()
+                part = model.CreateModelPart("Main")
+                for variable in (KratosMultiphysics.DISTANCE, KratosMultiphysics.VELOCITY,
+                                 KratosMultiphysics.MESH_VELOCITY, KratosMultiphysics.DISTANCE_GRADIENT,
+                                 KratosMultiphysics.NODAL_AREA):
+                    part.AddNodalSolutionStepVariable(variable)
+                KratosMultiphysics.ModelPartIO(GetFilePath(
+                    "auxiliar_files_for_python_unittest/mdpa_files/levelset_convection_process_mesh")).ReadModelPart(part)
+                part.SetBufferSize(2)
+                part.ProcessInfo[KratosMultiphysics.DOMAIN_SIZE] = 2
+                for node in part.Nodes:
+                    node.SetSolutionStepValue(KratosMultiphysics.DISTANCE, node.Y - 0.5)
+                    node.SetSolutionStepValue(KratosMultiphysics.VELOCITY, ConvectionVelocity(node.X, node.Y, node.Z))
+                if existing_gradient:
+                    settings = KratosMultiphysics.ConvectionDiffusionSettings()
+                    settings.SetUnknownVariable(KratosMultiphysics.DISTANCE)
+                    settings.SetConvectionVariable(KratosMultiphysics.VELOCITY)
+                    settings.SetGradientVariable(KratosMultiphysics.DISTANCE_GRADIENT)
+                    part.ProcessInfo[KratosMultiphysics.CONVECTION_DIFFUSION_SETTINGS] = settings
+                part.CloneTimeStep(0.1)
+                if bfecc:
+                    KratosMultiphysics.FindGlobalNodalNeighboursProcess(part).Execute()
+                solver = KratosMultiphysics.SkylineLUFactorizationSolver()
+                parameters = KratosMultiphysics.Parameters('{"eulerian_error_compensation": false}')
+                parameters["eulerian_error_compensation"].SetBool(bfecc)
+                KratosMultiphysics.LevelSetConvectionProcess2D(part, solver, parameters).Execute()
+
+                holder_model = KratosMultiphysics.Model()
+                holder = holder_model.CreateModelPart("Info")
+                holder.ProcessInfo = part.ProcessInfo
+                serializer = KratosMultiphysics.StreamSerializer()
+                serializer.Save("Info", holder)
+                restored_model = KratosMultiphysics.Model()
+                restored = restored_model.CreateModelPart("Info")
+                serializer.Load("Info", restored)
+                restored_settings = restored.ProcessInfo[KratosMultiphysics.CONVECTION_DIFFUSION_SETTINGS]
+                self.assertEqual(restored_settings.IsDefinedGradientVariable(), bfecc or existing_gradient)
+                self.assertEqual(restored_settings.GetUnknownVariable(), KratosMultiphysics.DISTANCE)
+                self.assertAlmostEqual(restored.ProcessInfo[KratosMultiphysics.TIME], 0.1)
+                self.assertAlmostEqual(restored.ProcessInfo[KratosMultiphysics.DELTA_TIME], 0.1)
+
     def tearDown(self):
         # Remove the .time file
         try:
