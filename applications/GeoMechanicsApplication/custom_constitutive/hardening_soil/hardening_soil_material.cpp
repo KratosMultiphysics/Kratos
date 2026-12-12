@@ -73,6 +73,13 @@ HardeningSoilMaterial::HardeningSoilMaterial(const Properties& rMaterialProperti
     KRATOS_ERROR_IF_NOT(mSinPhiCritical < 1.0)
         << "Singular GEO_DILATANCY_ANGLE in property with Id " << rMaterialProperties.Id();
 
+    mPropertyId = rMaterialProperties.Id();
+    mAlpha      = (3.0 + mSinPhi) / (3.0 - mSinPhi);
+    if (rMaterialProperties.Has(GEO_PRECONSOLIDATION_STRESS)) {
+        mPreconsolidationStress = rMaterialProperties[GEO_PRECONSOLIDATION_STRESS];
+    }
+    CalibrateCap(rMaterialProperties[K0_NC], rMaterialProperties[GEO_HS_EOED_REF]);
+
     KRATOS_CATCH("")
 }
 
@@ -104,6 +111,12 @@ double HardeningSoilMaterial::IntegratedCompliance(double LowerPressure, double 
 {
     const double lower     = LowerPressure + mShift;
     const double exponent  = 1.0 - mExponent;
+    if (lower == 0.0) {
+        KRATOS_ERROR_IF(exponent == 0.0)
+            << "The logarithmic cap needs a positive initial shifted pressure in property with Id "
+            << mPropertyId;
+        return (UpperPressure + mShift) / (exponent * PressureFactor(UpperPressure));
+    }
     const double log_ratio = std::log1p((UpperPressure - LowerPressure) / lower);
     return lower / PressureFactor(LowerPressure) *
            (exponent == 0.0 ? log_ratio : std::expm1(exponent * log_ratio) / exponent);
@@ -183,5 +196,98 @@ HardeningSoilMaterial::ShearResponse HardeningSoilMaterial::CalculateShear(doubl
         }
     }
     return response;
+}
+
+void HardeningSoilMaterial::CalibrateCap(double K0, double EoedRef)
+{
+    // Along s_h+a = k(s_v+a), the friction mobilization is constant and all
+    // compliances scale with (s_v+a)^(-m). See README.md for the derivation.
+    const double horizontal = K0 * mReferencePressure;
+    KRATOS_ERROR_IF(horizontal <= mPressureFloor) << "GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS masks the "
+                                                     "K0_NC calibration point in property with Id "
+                                                  << mPropertyId;
+    KRATOS_ERROR_IF(mReferencePressure - horizontal >= FailureDeviator(horizontal))
+        << "K0_NC reaches Mohr-Coulomb failure in property with Id " << mPropertyId;
+
+    const double reference  = mReferencePressure + mShift;
+    const double k          = (horizontal + mShift) / reference;
+    const double mean       = (1.0 + 2.0 * k) / 3.0;
+    const double eur        = Eur(horizontal);
+    const auto   shear      = CalculateShear(mReferencePressure, horizontal);
+    const double shear_rate = (1.0 - mExponent) * shear.mHardening / reference;
+    const double axial      = 1.0 / EoedRef - (1.0 - 2.0 * mPoissonRatio * k) / eur -
+                              0.5 * (1.0 - shear.mDilatancy) * shear_rate;
+    const double volume     = 1.0 / EoedRef - (1.0 - 2.0 * mPoissonRatio) * (1.0 + 2.0 * k) / eur +
+                              shear.mDilatancy * shear_rate;
+    KRATOS_ERROR_IF_NOT(volume > 0.0 && axial > volume / 3.0 && k < 1.0)
+        << "Infeasible K0_NC and GEO_HS_EOED_REF in property with Id " << mPropertyId
+        << ". Cap compliances V = " << volume << ", A - V/3 = " << axial - volume / 3.0
+        << " must both be positive.";
+
+    mCapAspectRatio          = std::sqrt((1.0 - k) / (mean * (axial / volume - 1.0 / 3.0)));
+    const double intercept   = std::hypot(mean, (1.0 - k) / mCapAspectRatio);
+    mReferenceCapModulus     = std::pow(intercept, 1.0 - mExponent) / volume;
+    const bool valid_shape   = mCapAspectRatio > 0.0 && std::isfinite(mCapAspectRatio);
+    const bool valid_modulus = mReferenceCapModulus > 0.0 && std::isfinite(mReferenceCapModulus);
+    KRATOS_ERROR_IF_NOT(valid_shape && valid_modulus)
+        << "Invalid K0_NC and GEO_HS_EOED_REF calibration in property with Id " << mPropertyId;
+}
+
+double HardeningSoilMaterial::CapAspectRatio() const { return mCapAspectRatio; }
+
+double HardeningSoilMaterial::ReferenceCapModulus() const { return mReferenceCapModulus; }
+
+HardeningSoilMaterial::CapResponse HardeningSoilMaterial::CalculateCap(const PrincipalVector& rStress) const
+{
+    auto         cap     = CapResponse{};
+    const double mean    = sum(rStress) / 3.0;
+    const double shifted = mean + mShift;
+    cap.mDeviator        = rStress[0] - rStress[1] + mAlpha * (rStress[1] - rStress[2]);
+    const double scaled  = cap.mDeviator / mCapAspectRatio;
+    const double radius  = std::hypot(shifted, scaled);
+    if (radius == 0.0) return cap;
+
+    // Rationalize radius - a to retain the increment at very low confinement.
+    cap.mPressure = mean + scaled * (scaled / (radius + shifted));
+
+    // Select the symmetric normal on an edge. In a return to an edge, the
+    // admissible split between its two faces also depends on the trial stress.
+    auto gradient = Geo::PrincipalStresses{1.0, mAlpha - 1.0, -mAlpha}.Values();
+    if (rStress[0] == rStress[2]) {
+        gradient.clear();
+    } else if (rStress[1] == rStress[2]) {
+        gradient[1] = gradient[2] = -0.5;
+    } else if (rStress[0] == rStress[1]) {
+        gradient[0] = gradient[1] = 0.5 * mAlpha;
+    }
+
+    const double inverse_square = 1.0 / (mCapAspectRatio * mCapAspectRatio);
+    const double slope          = inverse_square * cap.mDeviator / shifted;
+    noalias(cap.mNormal) += slope * gradient;
+    noalias(cap.mPressureGradient) = (shifted / radius) * cap.mNormal;
+    const PrincipalVector slope_gradient = (inverse_square * gradient - ScalarVector(3, slope / 3.0)) / shifted;
+    noalias(cap.mNormalDerivative) = outer_prod(gradient, slope_gradient);
+    return cap;
+}
+
+double HardeningSoilMaterial::CapVolume(double InitialPressure, double FinalPressure) const
+{
+    if (FinalPressure <= InitialPressure) return 0.0;
+    return IntegratedCompliance(InitialPressure, FinalPressure) / mReferenceCapModulus;
+}
+
+double HardeningSoilMaterial::InitialCap(const PrincipalVector& rStress) const
+{
+    const double     required  = CalculateCap(rStress).mPressure;
+    constexpr double roundoff  = 100.0 * std::numeric_limits<double>::epsilon();
+    const double     tolerance = roundoff * std::max(mReferencePressure, required);
+    const double     deficit   = required - mPreconsolidationStress;
+    KRATOS_ERROR_IF(mPreconsolidationStress > 0.0 && deficit > tolerance)
+        << "GEO_PRECONSOLIDATION_STRESS in property with Id " << mPropertyId << " is "
+        << mPreconsolidationStress << " but must be at least " << required;
+    const double initial = std::max(required, mPreconsolidationStress);
+    KRATOS_ERROR_IF(mExponent == 1.0 && initial + mShift <= 0.0)
+        << "The logarithmic cap needs a positive initial shifted pressure in property with Id " << mPropertyId;
+    return initial;
 }
 } // namespace Kratos

@@ -243,4 +243,127 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ExtremeAndAdjacentFaces, KratosG
     }
 }
 
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_CapCalibration, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Independent constrained-compression solutions, kPa. Tolerances reflect rounding.
+    auto       properties = MakeHostunProperties();
+    const auto hostun     = HardeningSoilMaterial{properties};
+    KRATOS_EXPECT_NEAR(hostun.CapAspectRatio(), 1.233070201465511, 1.e-12);
+    KRATOS_EXPECT_NEAR(hostun.ReferenceCapModulus(), 30019.67280572308, 1.e-8);
+    properties.SetValue(GEO_COHESION, 10.);
+    const auto cohesive = HardeningSoilMaterial{properties};
+    KRATOS_EXPECT_NEAR(cohesive.CapAspectRatio(), 0.946831112422654, 1.e-12);
+    KRATOS_EXPECT_NEAR(cohesive.ReferenceCapModulus(), 30231.641265152455, 1.e-8);
+    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 1.);
+    const auto logarithmic = HardeningSoilMaterial{properties};
+    KRATOS_EXPECT_NEAR(logarithmic.CapAspectRatio(), 0.7562440512235786, 1.e-12);
+    KRATOS_EXPECT_NEAR(logarithmic.ReferenceCapModulus(), 43464.87888802405, 1.e-8);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_InfeasibleCap, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto properties = MakeHostunProperties();
+    // Positive cap volume alone does not ensure an admissible axial flow direction.
+    for (const double modulus : {30000., 60000.}) {
+        properties.SetValue(GEO_HS_EOED_REF, modulus);
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(HardeningSoilMaterial{properties}, "A - V/3");
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(HardeningSoilMaterial{properties}, "Id 42");
+    }
+    properties.SetValue(GEO_HS_EOED_REF, 16000.);
+    properties.SetValue(K0_NC, 0.2);
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(HardeningSoilMaterial{properties}, "K0_NC");
+    properties.SetValue(K0_NC, 0.5);
+    properties.SetValue(GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS, -60.);
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(HardeningSoilMaterial{properties},
+                                      "GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS");
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_CapAtCorners, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    const auto material = HardeningSoilMaterial{MakeHostunProperties()};
+    const auto hydrostatic = material.CalculateCap(Geo::PrincipalStresses{100., 100., 100.}.Values());
+    KRATOS_EXPECT_EQ(hydrostatic.mPressure, 100.);
+    KRATOS_EXPECT_VECTOR_NEAR(hydrostatic.mNormal, Vector(3, 1. / 3.), 1.e-14);
+    const auto compression = material.CalculateCap(Geo::PrincipalStresses{250., 100., 100.}.Values());
+    KRATOS_EXPECT_NEAR(compression.mDeviator, 150., 1.e-12);
+    KRATOS_EXPECT_NEAR(compression.mPressure, 193.12724442778455, 1.e-10);
+    KRATOS_EXPECT_EQ(compression.mNormal[1], compression.mNormal[2]);
+    const auto extension = material.CalculateCap(Geo::PrincipalStresses{250., 250., 100.}.Values());
+    KRATOS_EXPECT_NEAR(extension.mDeviator, 218.7304913525408, 1.e-10);
+    KRATOS_EXPECT_NEAR(extension.mPressure, 267.3314602771034, 1.e-10);
+    KRATOS_EXPECT_EQ(extension.mNormal[0], extension.mNormal[1]);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_CapGradients, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_COHESION, 10.);
+    const auto material = HardeningSoilMaterial{properties};
+    const auto stress   = Geo::PrincipalStresses{250., 140., 100.}.Values();
+    const auto cap      = material.CalculateCap(stress);
+    KRATOS_EXPECT_NEAR(sum(cap.mNormal), 1., 1.e-14);
+    const double h = 1.e-4; // kPa, about one millionth of the stress scale
+    for (std::size_t i = 0; i < 3; ++i) {
+        auto perturbed = stress;
+        perturbed[i] += h;
+        const auto plus = material.CalculateCap(perturbed);
+        perturbed[i] -= 2. * h;
+        const auto minus = material.CalculateCap(perturbed);
+        KRATOS_EXPECT_NEAR(cap.mPressureGradient[i], (plus.mPressure - minus.mPressure) / (2. * h), 1.e-8);
+        for (std::size_t j = 0; j < 3; ++j) {
+            KRATOS_EXPECT_NEAR(cap.mNormalDerivative(j, i),
+                               (plus.mNormal[j] - minus.mNormal[j]) / (2. * h), 1.e-10);
+        }
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_CapVolume, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto         properties = MakeHostunProperties();
+    const auto   material   = HardeningSoilMaterial{properties};
+    const double modulus    = material.ReferenceCapModulus();
+    // Integral from a virgin zero-pressure cap, including the integrable singularity.
+    KRATOS_EXPECT_NEAR(material.CapVolume(0., 100.), 100. / (0.35 * modulus), 1.e-14);
+    KRATOS_EXPECT_EQ(material.CapVolume(100., 50.), 0.);
+    const double total = material.CapVolume(0., 200.);
+    KRATOS_EXPECT_NEAR(material.CapVolume(0., 100.) + material.CapVolume(100., 200.), total, 1.e-14);
+    const double h          = 1.e-4;
+    const double difference = material.CapVolume(25., 100. + h) - material.CapVolume(25., 100. - h);
+    KRATOS_EXPECT_NEAR(difference / (2. * h), 1. / modulus, 1.e-13);
+    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 1.);
+    const auto   logarithmic = HardeningSoilMaterial{properties};
+    const double expected    = 100. * std::log(2.) / logarithmic.ReferenceCapModulus();
+    KRATOS_EXPECT_NEAR(logarithmic.CapVolume(50., 100.), expected, 1.e-14);
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(static_cast<void>(logarithmic.CapVolume(0., 100.)),
+                                      "positive");
+    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 1. - 1.e-10);
+    const auto near_limit = HardeningSoilMaterial{properties};
+    KRATOS_EXPECT_NEAR(near_limit.CapVolume(50., 100.), expected, 1.e-12);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_InitialCap, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    const auto stress     = Geo::PrincipalStresses{250., 140., 100.}.Values();
+    auto       properties = MakeHostunProperties();
+    const auto virgin     = HardeningSoilMaterial{properties};
+    KRATOS_EXPECT_NEAR(virgin.InitialCap(stress), 212.86882869897156, 1.e-10);
+    properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 300.);
+    KRATOS_EXPECT_EQ(HardeningSoilMaterial{properties}.InitialCap(stress), 300.);
+    properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 200.);
+    const auto invalid = HardeningSoilMaterial{properties};
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(static_cast<void>(invalid.InitialCap(stress)),
+                                      "GEO_PRECONSOLIDATION_STRESS");
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_LogarithmicInitialCap, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 1.);
+    const auto origin = Geo::PrincipalStresses{}.Values();
+    const auto virgin = HardeningSoilMaterial{properties};
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(static_cast<void>(virgin.InitialCap(origin)), "positive");
+    properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 25.);
+    KRATOS_EXPECT_EQ(HardeningSoilMaterial{properties}.InitialCap(origin), 25.);
+}
+
 } // namespace Kratos::Testing

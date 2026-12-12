@@ -33,6 +33,14 @@ public:
         [[nodiscard]] PrincipalVector FlowDirection() const;
     };
 
+    struct CapResponse {
+        double                      mDeviator         = 0.0;
+        double                      mPressure         = 0.0;
+        PrincipalVector             mNormal           = ScalarVector(3, 1.0 / 3.0);
+        PrincipalVector             mPressureGradient = ZeroVector(3);
+        BoundedMatrix<double, 3, 3> mNormalDerivative = ZeroMatrix(3, 3);
+    };
+
     explicit HardeningSoilMaterial(const Properties& rMaterialProperties);
 
     [[nodiscard]] static PrincipalVector PrincipalStresses(const Vector& rKratosStress);
@@ -44,10 +52,22 @@ public:
     [[nodiscard]] double FailureDeviator(double MinorStress) const;
     [[nodiscard]] ShearResponse CalculateShear(double MajorStress, double MinorStress, bool AtCutOff = false) const;
 
+    [[nodiscard]] double      CapAspectRatio() const;
+    [[nodiscard]] double      ReferenceCapModulus() const;
+    [[nodiscard]] CapResponse CalculateCap(const PrincipalVector& rStress) const;
+    [[nodiscard]] double      CapVolume(double InitialPressure, double FinalPressure) const;
+    [[nodiscard]] double      InitialCap(const PrincipalVector& rStress) const;
+
 private:
+    void                 CalibrateCap(double K0, double EoedRef);
     [[nodiscard]] double PressureFactor(double Pressure) const;
     [[nodiscard]] double IntegratedCompliance(double LowerPressure, double UpperPressure) const;
 
+    std::size_t mPropertyId             = 0;
+    double      mAlpha                  = 0.0;
+    double      mCapAspectRatio         = 0.0;
+    double      mReferenceCapModulus    = 0.0;
+    double      mPreconsolidationStress = 0.0;
     double mE50Ref            = 0.0;
     double mEurRef            = 0.0;
     double mPoissonRatio      = 0.0;
