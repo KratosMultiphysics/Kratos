@@ -1,6 +1,6 @@
 
 import KratosMultiphysics as Kratos
-from KratosMultiphysics.GeoMechanicsApplication import geomechanics_solver
+from KratosMultiphysics.GeoMechanicsApplication import geomechanics_solver, geomechanics_U_Pw_solver
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 
@@ -16,6 +16,19 @@ class KratosGeoMechanicsSolverTests(KratosUnittest.TestCase):
         Creates the geomechanics solver in a function, which is required for assertRaises
         """
         geomechanics_solver.CreateSolver(model, parameters)
+
+    def test_prebuild_dynamics_rejects_quasi_static_solutions(self):
+        for solution_type, rayleigh_m in (("quasi_static", 0.0), ("quasi-static", 0.1)):
+            with self.subTest(solution_type=solution_type, rayleigh_m=rayleigh_m):
+                parameters = geomechanics_U_Pw_solver.UPwSolver.GetDefaultParameters()
+                parameters["prebuild_dynamics"].SetBool(True)
+                parameters["solution_type"].SetString(solution_type)
+                parameters["rayleigh_m"].SetDouble(rayleigh_m)
+                solver = geomechanics_U_Pw_solver.CreateSolver(Kratos.Model(), parameters)
+                solver.linear_solver = solver._ConstructLinearSolver()
+
+                with self.assertRaisesRegex(RuntimeError, "prebuild_dynamics requires a dynamic solution"):
+                    solver._CreateBuilderAndSolver()
 
     def test_validate_settings(self):
         """
