@@ -35,6 +35,8 @@ NewmarkQuasistaticPwScheme = KratosGeo.NewmarkQuasistaticPwScheme
 NewmarkQuasistaticUPwScheme = KratosGeo.NewmarkQuasistaticUPwScheme
 
 # Strategies
+GeoMechanicsLinearStrategy = KratosGeo.GeoMechanicsLinearStrategy
+GeoMechanicsLineSearchStrategy = KratosGeo.GeoMechanicsLineSearchStrategy
 GeoMechanicsNewtonRaphsonStrategy = KratosGeo.GeoMechanicsNewtonRaphsonStrategy
 GeoMechanicsNewtonRaphsonErosionProcessStrategy = (
     KratosGeo.GeoMechanicsNewtonRaphsonErosionProcessStrategy
