@@ -15,6 +15,7 @@
 // External includes
 
 #include "custom_constitutive/small_strain_umat_law.h"
+#include "custom_constitutive/umat_function.hpp"
 #include "custom_utilities/check_utilities.hpp"
 #include "custom_utilities/constitutive_law_utilities.h"
 
@@ -358,14 +359,12 @@ bool SmallStrainUMATLaw<TVoigtSize>::loadUMATLinux(const Properties& rMaterialPr
         KRATOS_ERROR << "cannot load the specified UMAT " << rMaterialProperties[UDSM_NAME] << std::endl;
         return false;
     }
-    if (rMaterialProperties[IS_FORTRAN_UDSM]) {
-        mpUserMod = (f_UMATMod)dlsym(lib_handle, "umat_");
-    } else {
-        mpUserMod = (f_UMATMod)dlsym(lib_handle, "umat");
-    }
 
+    const auto lookup = [lib_handle](const char* name) { return dlsym(lib_handle, name); };
+    mpUserMod = reinterpret_cast<f_UMATMod>(
+        Geo::find_umat_function(lookup, rMaterialProperties[IS_FORTRAN_UDSM]));
     if (!mpUserMod) {
-        KRATOS_ERROR << "cannot load function User_Mod in the specified UMAT "
+        KRATOS_ERROR << "cannot load function umat in the specified UMAT "
                      << rMaterialProperties[UDSM_NAME] << std::endl;
         return false;
     }
@@ -402,7 +401,10 @@ bool SmallStrainUMATLaw<TVoigtSize>::loadUMATWindows(const Properties& rMaterial
         KRATOS_ERROR << "cannot load the specified UMAT " << rMaterialProperties[UDSM_NAME] << std::endl;
     }
 
-    mpUserMod = (f_UMATMod)GetProcAddress(hGetProcIDDLL, "umat");
+    const auto lookup = [hGetProcIDDLL](const char* name) {
+        return GetProcAddress(hGetProcIDDLL, name);
+    };
+    mpUserMod = reinterpret_cast<f_UMATMod>(Geo::find_umat_function(lookup, false));
     if (!mpUserMod) {
         KRATOS_INFO("Error in loadUMATWindows")
             << "cannot load function umat in the specified UMAT: " << rMaterialProperties[UDSM_NAME]
