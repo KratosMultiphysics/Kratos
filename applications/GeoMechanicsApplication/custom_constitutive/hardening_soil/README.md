@@ -207,6 +207,17 @@ At the cohesionless apex the strain must lie in the convex cone of
 permutations of the peak flow. For contractive flow prefer the regular
 branch, which can coexist with a zero-stress solution.
 
+The mobilized ratio is undefined at zero stress when $c=0$. For a
+discontinuous activation, first try a departure with $d=0$. Accept it
+only if $s_3>0$ and the returned ratio is below $0.75\sin\phi$.
+Otherwise use the mobilized return, retaining the peak rule for slip
+at the origin. This selection recovers the limit along a sub-threshold
+proportional ray. For example, $s=t(0.01175,0.006,0.005)$ kPa with
+$0<t\le1$ gives $u=27/67$ throughout. With $\phi=34^\circ$ this is
+below activation. Starting with mobilized contractive flow instead can
+select another root or miss a compressive solution. The selection at
+the origin is an additional convention for this nonunique case.
+
 Newton uses backtracking and at most 32 iterations per candidate.
 A tensile predictor can collapse the initial principal differences to zero.
 If the ordinary face, edge and apex checks fail and $p_{c,0}>0$, retry

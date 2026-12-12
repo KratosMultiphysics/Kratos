@@ -243,6 +243,59 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ApexAndRetry, KratosGeoMechanicsFastSuit
     KRATOS_EXPECT_NEAR(confined.mPlasticShearStrain, 9.39321432785e-5, 1.e-10);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ApexBelowSwitch, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Along s = t (0.01175,0.006,0.005) kPa, 0 < t <= 1, confinement
+    // stays below the stiffness floor and u = 27/67 < 0.75 sin(phi).
+    // The imposed strain is S_el s + B (1,0,-1)/2 in compression.
+    const auto increment = UblasUtilities::CreateVector(
+        {-1.6038763258031068e-4, -1.7583066699446124e-5, 8.740131797883616e-5, 0.});
+    const auto expected = UblasUtilities::CreateVector({-0.01175, -0.006, -0.005, 0.});
+    for (const double angle : {-10., 20., -30.}) {
+        auto properties = MakeHostunProperties();
+        properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 100.);
+        properties.SetValue(GEO_DILATANCY_ANGLE, angle);
+        const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+        const auto initial    = integrator.Initialize(ZeroVector(4));
+        auto       tangent    = Matrix{};
+        const auto end        = integrator.Integrate(initial, increment, &tangent);
+        // Resolve 1.e-9 of the stiffness floor. Homogeneity gives D de = ds.
+        KRATOS_EXPECT_VECTOR_NEAR(end.mStressVector, expected, 1.e-11);
+        KRATOS_EXPECT_NEAR(end.mPlasticShearStrain, 1.9404448253442468e-4, 1.e-13);
+        KRATOS_EXPECT_EQ(end.mPreconsolidationStress, 100.);
+        const Vector directional = prod(tangent, increment);
+        KRATOS_EXPECT_VECTOR_NEAR(directional, expected, 1.e-11);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ApexAboveSwitch, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // For s = t (0.0145,0.006,0.005) kPa, u = 19/39 is above the switch.
+    // The Rowe value d = 0.25155835826 gives expansion from the start.
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 100.);
+    properties.SetValue(GEO_DILATANCY_ANGLE, 20.);
+    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto initial    = integrator.Initialize(ZeroVector(4));
+    const auto increment  = UblasUtilities::CreateVector(
+        {-2.732064618561758e-4, -1.3933750969372403e-5, 3.144163483649196e-4, 0.});
+    const auto expected = UblasUtilities::CreateVector({-0.0145, -0.006, -0.005, 0.});
+    const auto end      = integrator.Integrate(initial, increment);
+    KRATOS_EXPECT_VECTOR_NEAR(end.mStressVector, expected, 1.e-11);
+    KRATOS_EXPECT_NEAR(end.mPlasticShearStrain, 5.11982447815931e-4, 1.e-13);
+    KRATOS_EXPECT_EQ(end.mPreconsolidationStress, 100.);
+
+    // Pure shear also admits a provisional zero-stress return with d = 0.
+    // Positive peak dilation rules out staying there. The scalar equation
+    // of ApexAndRetry gives x = 1.780109538619 and positive confinement.
+    const auto shear    = UblasUtilities::CreateVector({0., 0., 0., -1.e-4});
+    const auto confined = integrator.Integrate(initial, shear);
+    const auto stress   = UblasUtilities::CreateVector(
+        {-1.99597870166e-3, -1.99597870166e-3, -1.05604278462e-3, -9.39935917043e-4});
+    KRATOS_EXPECT_VECTOR_NEAR(confined.mStressVector, stress, 1.e-11);
+    KRATOS_EXPECT_NEAR(confined.mPlasticShearStrain, 8.674173805601084e-5, 1.e-13);
+}
+
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_RotatedCycle, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // Rotate the proportional principal path (250,140,100) to (375,210,150) kPa

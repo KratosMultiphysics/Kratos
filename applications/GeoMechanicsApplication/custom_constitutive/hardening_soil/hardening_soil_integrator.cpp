@@ -159,8 +159,9 @@ private:
         return std::max((roundoff_tolerance / relative_tolerance) * mScale, norm_inf(rStress));
     }
 
-    [[nodiscard]] bool            AtApex() const;
-    [[nodiscard]] bool            IsAdmissible(const Correction& rPoint) const;
+    [[nodiscard]] std::optional<Correction> SolveOnBranch();
+    [[nodiscard]] bool                      AtApex() const;
+    [[nodiscard]] bool                      IsAdmissible(const Correction& rPoint) const;
     [[nodiscard]] PrincipalVector RecoverShear(const PrincipalVector& rZ, Correction& rPoint) const;
     [[nodiscard]] Correction      Evaluate(const PrincipalVector& rUnknown, Edge ActiveEdge) const;
     [[nodiscard]] std::optional<Correction> SolveOnEdge(const PrincipalVector& rTrialStress,
@@ -455,6 +456,22 @@ std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rT
 }
 
 std::optional<Correction> PrincipalReturn::Solve()
+{
+    // At the cohesionless origin the mobilized stress ratio is 0/0.
+    // Prefer a compressive departure below the dilatancy switch when
+    // both branches are possible. Keep the peak rule for apex slip.
+    if (mBranch == Dilatancy::Mobilized && mrMaterial.CohesionShift() == 0.0 &&
+        norm_inf(mrState.mStressVector) == 0.0) {
+        mBranch = Dilatancy::Suppressed;
+        if (auto point = SolveOnBranch(); point && point->mStress[2] > 0.0) {
+            if (mrMaterial.DilatancyBranch(point->mStress) == mBranch) return point;
+        }
+        mBranch = Dilatancy::Mobilized;
+    }
+    return SolveOnBranch();
+}
+
+std::optional<Correction> PrincipalReturn::SolveOnBranch()
 {
     const Vector trial_stress = mrState.mStressVector - mSlipScale * mElasticIncrement;
     auto         trial        = mrMaterial.PrincipalStresses(trial_stress);
