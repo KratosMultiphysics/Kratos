@@ -32,6 +32,85 @@
 namespace Kratos::Testing
 {
 
+namespace
+{
+
+class StoredMatrixOutputLaw final : public ConstitutiveLaw
+{
+public:
+    ConstitutiveLaw::Pointer Clone() const override
+    {
+        return Kratos::make_shared<StoredMatrixOutputLaw>(*this);
+    }
+
+    void InitializeMaterial(const Properties&, const GeometryType&, const Vector& rShapeFunctionsValues) override
+    {
+        mStoredMatrix(0, 1) = rShapeFunctionsValues[1];
+        mStoredMatrix(1, 0) = -rShapeFunctionsValues[2];
+    }
+
+    bool Has(const Variable<Matrix>& rVariable) override
+    {
+        return rVariable == DEFORMATION_GRADIENT;
+    }
+
+    Matrix& GetValue(const Variable<Matrix>& rVariable, Matrix& rValue) override
+    {
+        if (Has(rVariable)) {
+            rValue = mStoredMatrix;
+        }
+        return rValue;
+    }
+
+private:
+    Matrix mStoredMatrix = IdentityMatrix(2);
+};
+
+} // namespace
+
+    KRATOS_TEST_CASE_IN_SUITE(TotalLagrangianMixedVolumetricStrainElementStoredMatrixOutput, KratosStructuralMechanicsFastSuite)
+    {
+        Model model;
+        auto& r_model_part = model.CreateModelPart("ModelPart");
+        r_model_part.CreateNewNode(1, 0.0, 0.0, 0.0);
+        r_model_part.CreateNewNode(2, 1.0, 0.0, 0.0);
+        r_model_part.CreateNewNode(3, 0.0, 1.0, 0.0);
+
+        const auto p_properties = r_model_part.CreateNewProperties(1);
+        p_properties->SetValue(CONSTITUTIVE_LAW, Kratos::make_shared<StoredMatrixOutputLaw>());
+        const std::vector<ModelPart::IndexType> element_nodes{1, 2, 3};
+        const auto p_element = r_model_part.CreateNewElement(
+            "TotalLagrangianMixedVolumetricStrainElement2D3N", 1, element_nodes, p_properties);
+        const auto& r_process_info = r_model_part.GetProcessInfo();
+
+        const Matrix sentinel = ScalarMatrix(1, 1, -1.0);
+        std::vector<Matrix> output{sentinel};
+        const auto expect_preserved_output = [&output, &sentinel]() {
+            ASSERT_EQ(output.size(), 1);
+            ASSERT_EQ(output.front().size1(), sentinel.size1());
+            ASSERT_EQ(output.front().size2(), sentinel.size2());
+            KRATOS_EXPECT_MATRIX_NEAR(output.front(), sentinel, 0.0);
+        };
+        p_element->CalculateOnIntegrationPoints(DEFORMATION_GRADIENT, output, r_process_info);
+        expect_preserved_output();
+
+        p_element->Initialize(r_process_info);
+        p_element->CalculateOnIntegrationPoints(CONSTITUTIVE_MATRIX, output, r_process_info);
+        expect_preserved_output();
+
+        p_element->CalculateOnIntegrationPoints(DEFORMATION_GRADIENT, output, r_process_info);
+        const auto& r_shape_functions = p_element->GetGeometry().ShapeFunctionsValues(p_element->GetIntegrationMethod());
+        ASSERT_EQ(output.size(), r_shape_functions.size1());
+        for (IndexType i = 0; i < output.size(); ++i) {
+            Matrix expected = IdentityMatrix(2);
+            expected(0, 1) = r_shape_functions(i, 1);
+            expected(1, 0) = -r_shape_functions(i, 2);
+            ASSERT_EQ(output[i].size1(), expected.size1());
+            ASSERT_EQ(output[i].size2(), expected.size2());
+            KRATOS_EXPECT_MATRIX_NEAR(output[i], expected, 1.0e-12);
+        }
+    }
+
     /**
     * Checks the Total Lagrangian mixed Jacobian determinant 2D3N element RHS and LHS
     */
