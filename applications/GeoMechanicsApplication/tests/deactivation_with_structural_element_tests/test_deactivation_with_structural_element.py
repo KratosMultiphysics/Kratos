@@ -17,7 +17,9 @@ class KratosGeoMechanicsDeactivationWithStructuralTest(KratosUnittest.TestCase):
 
     def test_deactivation_with_structural_element(self):
         test_name = "deactivation_with_structural_element"
-        project_path = test_helper.get_file_path(test_name)
+        project_path = test_helper.get_file_path(
+            os.path.join("deactivation_with_structural_element_tests", test_name)
+        )
 
         stage_files = [os.path.join(project_path, filename) for filename in ["ProjectParameters_stage1.json", "ProjectParameters_stage2.json"]]
 

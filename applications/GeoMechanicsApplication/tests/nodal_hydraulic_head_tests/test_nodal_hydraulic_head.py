@@ -10,7 +10,9 @@ class KratosGeoMechanicsHydraulicHeads(KratosUnittest.TestCase):
     def setUp(self):
         super().setUp()
 
-        self.test_path = test_helper.get_file_path("test_nodal_hydraulic_head")
+        self.test_path = test_helper.get_file_path(
+            os.path.join("nodal_hydraulic_head_tests", "test_nodal_hydraulic_head")
+        )
 
     @staticmethod
     def calculate_head(head_bottom, head_top, y):

@@ -30,7 +30,9 @@ class KratosGeoMechanicsPrestressTests(KratosUnittest.TestCase):
         expected_axial_forces = {1.0: 0.5, 2.0: 0.5, 3.0: 1.0}
         for name in ("two_truss_prestress", "two_beam_prestress"):
             with self.subTest(name=name):
-                project_path = test_helper.get_file_path(os.path.join("prestress", name))
+                project_path = test_helper.get_file_path(
+                    os.path.join("prestress_tests", "prestress", name)
+                )
 
                 with open(
                     os.path.join(project_path, "ProjectParameters.json"), "r"
