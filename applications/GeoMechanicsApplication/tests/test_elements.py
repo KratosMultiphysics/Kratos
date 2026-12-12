@@ -33,7 +33,7 @@ class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
 
     def test_triangle_3n_static_scheme(self):
         test_name = 'test_triangle_3n_static'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name))
+        file_path = test_helper.get_file_path('triangle_3n_static')
         simulation = test_helper.run_kratos(file_path)
 
         output_data = self.fetchOutputFromFile(os.path.join(file_path, f"{test_name}.post.res"))

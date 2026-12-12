@@ -2,7 +2,7 @@
 
 **Author:** [Mohamed Nabi](https://github.com/mnabideltares)
 
-**Source files:** [Transient thermal heat flux](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/GeoMechanicsApplication/tests/test_thermal_element/test_transient_thermal_heat_flux)
+**Source files:** [Transient thermal heat flux](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/GeoMechanicsApplication/tests/thermal_element/transient_thermal_heat_flux)
 
 ## Case Specification
 In this thermal heat flux test case, a 1 x 1 m soil box is considered, with a 100 J.s<sup>-1</sup>.m<sup>-2</sup> heat flux applied as a condition to the bottom side and the top temperature set to 0 degrees. The simulation spans 1 day, focusing on transient behavior, to comprehensively evaluate the temperature profile transition within the box. This test is conducted for various configurations, including 2D3N, 2D4N, 2D6N, 2D8N, 2D9N, 2D10N, 2D15N, 3D4N, and 3D10N. The temperature distribution within the box is then evaluated with its own result.

@@ -11,9 +11,9 @@ class KratosGeoMechanicsSteadyStateGroundWaterFlowTests(KratosUnittest.TestCase)
 
     def setUp(self):
         # Code here will be placed BEFORE every test in this TestCase.
-        self.test_confined_aquifer = [('test_flow_under_dam/test_pressure_in_confined_aquifer_higher', 5.499),
-                                      ('test_flow_under_dam/test_pressure_in_confined_aquifer_lower', 0.423),
-                                      ('test_flow_under_dam/test_pressure_in_confined_aquifer_reversed', 2.54028)]
+        self.test_confined_aquifer = [('flow_under_dam/test_pressure_in_confined_aquifer_higher', 5.499),
+                                      ('flow_under_dam/test_pressure_in_confined_aquifer_lower', 0.423),
+                                      ('flow_under_dam/test_pressure_in_confined_aquifer_reversed', 2.54028)]
 
 
     def tearDown(self):

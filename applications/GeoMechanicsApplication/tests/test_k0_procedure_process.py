@@ -45,7 +45,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         Test to check if CAUCHY_STRESS_XX is correctly derived from CAUCHY_STRESS_YY using K0_NC
         """
 
-        test_name = os.path.join("test_k0_procedure_process", "test_k0_procedure_k0_nc")
+        test_name = os.path.join("k0_procedure_process", "k0_procedure_k0_nc")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -69,7 +69,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         even when materials are stacked in layers
         """
 
-        test_name = os.path.join("test_k0_procedure_process", "test_k0_procedure_k0_nc_layers")
+        test_name = os.path.join("k0_procedure_process", "k0_procedure_k0_nc_layers")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -102,7 +102,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         even when materials are stacked in skewed layers
         """
 
-        test_name = os.path.join("test_k0_procedure_process", "test_k0_procedure_k0_nc_skew_layers")
+        test_name = os.path.join("k0_procedure_process", "k0_procedure_k0_nc_skew_layers")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -147,7 +147,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         even when materials are stacked in skewed layers
         """
 
-        test_name = os.path.join("test_k0_procedure_process", "test_k0_procedure_k0_nc_skew_layers_dam")
+        test_name = os.path.join("k0_procedure_process", "k0_procedure_k0_nc_skew_layers_dam")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -207,7 +207,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         OCR
         """
 
-        test_name = os.path.join("test_k0_procedure_process", "test_k0_procedure_k0_nc_ocr")
+        test_name = os.path.join("k0_procedure_process", "k0_procedure_k0_nc_ocr")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -234,7 +234,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         an OCR supplied from a set_parameter_field_proces
         """
 
-        test_name = os.path.join("test_k0_procedure_process", "test_k0_procedure_k0_nc_ocr_field")
+        test_name = os.path.join("k0_procedure_process", "k0_procedure_k0_nc_ocr_field")
         file_path = test_helper.get_file_path(test_name)
 
         simulation = test_helper.run_kratos(file_path)
@@ -259,7 +259,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         POP
         """
 
-        test_name = os.path.join("test_k0_procedure_process", "test_k0_procedure_k0_nc_pop")
+        test_name = os.path.join("k0_procedure_process", "k0_procedure_k0_nc_pop")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -286,7 +286,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         POP over multiple layers
         """
 
-        test_name = os.path.join("test_k0_procedure_process", "test_k0_procedure_phi_pop_layers")
+        test_name = os.path.join("k0_procedure_process", "k0_procedure_phi_pop_layers")
         file_path = test_helper.get_file_path(test_name)
 
         simulation = test_helper.run_kratos(file_path)
@@ -344,7 +344,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         POP over multiple layers
         """
 
-        test_name = os.path.join("test_k0_procedure_process", "test_k0_procedure_k0_nc_pop_layers")
+        test_name = os.path.join("k0_procedure_process", "k0_procedure_k0_nc_pop_layers")
         file_path = test_helper.get_file_path(test_name)
 
         simulation = test_helper.run_kratos(file_path)
@@ -358,7 +358,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         with PHI from UMAT material parameters
         """
 
-        test_name = os.path.join("test_k0_procedure_process", "test_k0_procedure_k0_umat")
+        test_name = os.path.join("k0_procedure_process", "k0_procedure_k0_umat")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -384,7 +384,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         Element 1562 is the right lower corner, far from the dam.
         """
 
-        test_name = os.path.join("test_k0_procedure_process", "test_k0_procedure_simple_dike")
+        test_name = os.path.join("k0_procedure_process", "k0_procedure_simple_dike")
         project_path = test_helper.get_file_path(os.path.join('.', test_name))
 
         # run simulation
@@ -426,7 +426,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         There shouldn't be any significant variations in stress when querying integration points
         that are located at the same depth.
         """
-        test_path = test_helper.get_file_path(os.path.join("test_k0_procedure_process", "test_k0_procedure_with_horizontal_layers"))
+        test_path = test_helper.get_file_path(os.path.join("k0_procedure_process", "k0_procedure_with_horizontal_layers"))
         simulation = test_helper.run_kratos(test_path)
 
         cauchy_stress_tensors = test_helper.get_on_integration_points(simulation, Kratos.CAUCHY_STRESS_TENSOR)
@@ -455,7 +455,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         comparative software. To this end, we test the horizontal, vertical and shear stresses at a selection
         of integration points (defined as pairs of element IDs and integration point indices).
         """
-        test_path = test_helper.get_file_path(os.path.join("test_k0_procedure_process", "test_k0_procedure_with_tilted_layers"))
+        test_path = test_helper.get_file_path(os.path.join("k0_procedure_process", "k0_procedure_with_tilted_layers"))
         simulation = test_helper.run_kratos(test_path)
 
         cauchy_stress_tensors = test_helper.get_on_integration_points(simulation, Kratos.CAUCHY_STRESS_TENSOR)
@@ -491,7 +491,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         of integration points (defined as pairs of element IDs and integration point indices).
         The settings are taken from lysmer_column3d_hexa_in_Z test.
         """
-        test_path = test_helper.get_file_path(os.path.join("test_k0_procedure_process", "test_k0_procedure_k0_nc_3D"))
+        test_path = test_helper.get_file_path(os.path.join("k0_procedure_process", "k0_procedure_k0_nc_3D"))
         simulation = test_helper.run_kratos(test_path)
 
         cauchy_stress_tensors = test_helper.get_on_integration_points(simulation, Kratos.CAUCHY_STRESS_TENSOR)

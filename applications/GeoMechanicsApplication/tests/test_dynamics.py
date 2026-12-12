@@ -29,7 +29,7 @@ class KratosGeoMechanicsDynamicsTests(KratosUnittest.TestCase):
         time step size is increased for faster calculation
         :return:
         """
-        test_name = 'test_1d_wave_prop_drained_soil'
+        test_name = '1d_wave_prop_drained_soil'
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
 
         test_helper.run_kratos(file_path)
@@ -57,7 +57,7 @@ class KratosGeoMechanicsDynamicsTests(KratosUnittest.TestCase):
         time step size is increased for faster calculation
         :return:
         """
-        test_name = 'test_1d_wave_prop_drained_soil_constant_mass_damping'
+        test_name = '1d_wave_prop_drained_soil_constant_mass_damping'
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
 
         simulation = test_helper.run_kratos(file_path)
@@ -78,7 +78,7 @@ class KratosGeoMechanicsDynamicsTests(KratosUnittest.TestCase):
         Tests a load on a 2d block without damping and a constant mass and stiffness matrix.
 
         """
-        test_name = 'test_load_on_block_2d_no_damping'
+        test_name = 'load_on_block_2d_no_damping'
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
 
         # run test

@@ -19,7 +19,7 @@ class KratosGeoMechanicsExtrapolationTests(KratosUnittest.TestCase):
         pass
 
     def test_3_noded_triangle(self):
-        directory  = 'test_integration_node_extrapolation'
+        directory  = 'integration_node_extrapolation'
         test_name  = '3_noded_triangle'
         file_path  = test_helper.get_file_path(os.path.join(directory, test_name))
         test_helper.run_kratos(file_path)
@@ -33,7 +33,7 @@ class KratosGeoMechanicsExtrapolationTests(KratosUnittest.TestCase):
             self.assertAlmostEqual(head, expected_head, places=4)
 
     def test_4_noded_quadrilateral(self):
-        directory  = 'test_integration_node_extrapolation'
+        directory  = 'integration_node_extrapolation'
         test_name = '4_noded_quadrilateral'
         file_path = test_helper.get_file_path(os.path.join(directory, test_name))
         test_helper.run_kratos(file_path)
@@ -47,7 +47,7 @@ class KratosGeoMechanicsExtrapolationTests(KratosUnittest.TestCase):
             self.assertAlmostEqual(head, expected_head, places=4)
 
     def test_6_noded_triangle(self):
-        directory  = 'test_integration_node_extrapolation'
+        directory  = 'integration_node_extrapolation'
         test_name = '6_noded_triangle'
         file_path = test_helper.get_file_path(os.path.join(directory, test_name))
         test_helper.run_kratos(file_path)
@@ -61,7 +61,7 @@ class KratosGeoMechanicsExtrapolationTests(KratosUnittest.TestCase):
             self.assertAlmostEqual(head, expected_head, places=4)
 
     def test_8_noded_quadrilateral(self):
-        directory  = 'test_integration_node_extrapolation'
+        directory  = 'integration_node_extrapolation'
         test_name = '8_noded_quadrilateral'
         file_path = test_helper.get_file_path(os.path.join(directory, test_name))
         test_helper.run_kratos(file_path)
@@ -95,7 +95,7 @@ class KratosGeoMechanicsExtrapolationTests(KratosUnittest.TestCase):
                 self.assertAlmostEqual(fluid_flux_component, expected, places=4)
 
     def test_mixed_elements(self):
-        directory  = 'test_integration_node_extrapolation'
+        directory  = 'integration_node_extrapolation'
         test_name = 'mixed_elements'
         file_path = test_helper.get_file_path(os.path.join(directory, test_name))
         

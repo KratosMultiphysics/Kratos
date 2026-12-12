@@ -2,7 +2,7 @@
 
 **Author:** [Mohamed Nabi](https://github.com/mnabideltares)
 
-**Source files:** [MohrCoulombWithTensionCutOff](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/GeoMechanicsApplication/tests/test_mohr_coulomb_with_tension_cutoff)
+**Source files:** [MohrCoulombWithTensionCutOff](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/GeoMechanicsApplication/tests/mohr_coulomb_with_tension_cutoff)
 
 ## Case Specification
 ### Continuum element

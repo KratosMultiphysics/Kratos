@@ -13,7 +13,7 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
     """
     def test_triaxial_drained(self):
         """Regression test for the triaxial experiment on a mohr coulomb model with a constant pore water pressure."""
-        file_path = test_helper.get_file_path(os.path.join('test_element_lab', 'test_triaxial', 'drained'))
+        file_path = test_helper.get_file_path(os.path.join('element_lab', 'triaxial', 'drained'))
         expected_disp = test_helper.get_values_from_csv_as_vectors(
             Path(file_path) / "expected_disp.csv",
             ["node_id"],
@@ -33,7 +33,7 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
         """
         Regression test for the undrained triaxial experiment.
         """
-        file_path = test_helper.get_file_path(os.path.join('test_element_lab', 'test_triaxial', 'undrained'))
+        file_path = test_helper.get_file_path(os.path.join('element_lab', 'triaxial', 'undrained'))
         expected_disp = test_helper.get_values_from_csv_as_vectors(
             Path(file_path) / "expected_disp.csv",
             ["node_id"],
@@ -62,17 +62,17 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
 
     def test_biaxial_drained_linear_elastic(self):
         """Regression test for the biaxial experiment on a model with linear elastic material and a constant pore water pressure."""
-        file_path = test_helper.get_file_path(os.path.join('test_element_lab', 'test_biaxial', 'drained', 'linear_elastic'))
+        file_path = test_helper.get_file_path(os.path.join('element_lab', 'biaxial', 'drained', 'linear_elastic'))
         self._run_biaxial_regression_test(file_path, 'biaxial_test_output.post.res', 4)
 
     def test_biaxial_drained_mohr_coulomb(self):
         """Regression test for the biaxial experiment on a model with Mohr Coulomb material and a constant pore water pressure."""
-        file_path = test_helper.get_file_path(os.path.join('test_element_lab', 'test_biaxial', 'drained', 'mohr_coulomb'))
+        file_path = test_helper.get_file_path(os.path.join('element_lab', 'biaxial', 'drained', 'mohr_coulomb'))
         self._run_biaxial_regression_test(file_path, 'biaxial_test_output.post.res', 4)
 
     def _run_biaxial_regression_test(self, file_path, output_file_name, precision_places):
         common_file_path = test_helper.get_file_path(
-            os.path.join('test_element_lab', 'test_biaxial', 'common'))
+            os.path.join('element_lab', 'biaxial', 'common'))
         run_multiple_stages.run_stages(
             file_path, 1,
             filename_pattern="ProjectParameters.json",
@@ -111,8 +111,8 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
     def _run_oedometer_regression_test(self, stage_name, output_file_name, expected_stress,
                                        expected_y_displacements, displacement_times, top_nodes, precision_places_stress, precision_places_displacement=4):
         """Run the oedometer regression test and validate stress tensors and y-displacements in time."""
-        test_name = 'test_oedometer'
-        file_path = test_helper.get_file_path(os.path.join('test_element_lab', test_name, stage_name))
+        test_name = 'oedometer'
+        file_path = test_helper.get_file_path(os.path.join('element_lab', test_name, stage_name))
         test_helper.run_kratos(file_path)
 
         reader = GiDOutputFileReader()
@@ -139,9 +139,9 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
     
     def _run_dss_regression_test(self, stage_name, model_name, output_file_name, expected_stress, places_stress, expected_strain, places_strain, time=1.0):
         """Run the direct simple shear regression test and validate stress and strain tensors at given times."""
-        test_name = 'test_dss'
-        common_file_path = test_helper.get_file_path(os.path.join('test_element_lab', test_name, "common"))
-        material_file_path = test_helper.get_file_path(os.path.join('test_element_lab', test_name, stage_name, model_name))
+        test_name = 'dss'
+        common_file_path = test_helper.get_file_path(os.path.join('element_lab', test_name, "common"))
+        material_file_path = test_helper.get_file_path(os.path.join('element_lab', test_name, stage_name, model_name))
         run_multiple_stages.run_stages(material_file_path, 1, filename_pattern="ProjectParameters.json", input_path=common_file_path)
 
         reader = GiDOutputFileReader()
@@ -162,7 +162,7 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
         nr_of_phases = 5
         expected_water_pressures = [[0.0] * 9 for _ in range(nr_of_phases)]
 
-        linear_elastic_file_path = test_helper.get_file_path(os.path.join('test_element_lab', 'test_crs', stage_name, 'linear_elastic'))
+        linear_elastic_file_path = test_helper.get_file_path(os.path.join('element_lab', 'crs', stage_name, 'linear_elastic'))
         expected_stresses = test_helper.get_values_from_csv_grouped(
             Path(linear_elastic_file_path) / "expected_stress.csv",
             ["phase"], ["element_id", "ip_index"],
@@ -175,7 +175,7 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
         self._run_crs_test_for_model(stage_name, "linear_elastic")
         self._check_crs_results(stage_name, "linear_elastic", nr_of_phases, expected_stresses, expected_strains, expected_water_pressures, delta_stress=1.0)
 
-        mohr_coulomb_file_path = test_helper.get_file_path(os.path.join('test_element_lab', 'test_crs', stage_name, 'mohr_coulomb'))
+        mohr_coulomb_file_path = test_helper.get_file_path(os.path.join('element_lab', 'crs', stage_name, 'mohr_coulomb'))
         expected_stresses = test_helper.get_values_from_csv_grouped(
             Path(mohr_coulomb_file_path) / "expected_stress.csv",
             ["phase"], ["element_id", "ip_index"],
@@ -189,14 +189,14 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
         self._check_crs_results(stage_name, "mohr_coulomb", nr_of_phases, expected_stresses, expected_strains, expected_water_pressures, delta_stress=1.0)
 
     def _run_crs_test_for_model(self, stage_name, model_name):
-        test_name =  "test_crs"
-        common_file_path = test_helper.get_file_path(os.path.join('test_element_lab', test_name, "common"))
-        material_file_path = test_helper.get_file_path(os.path.join('test_element_lab', test_name, stage_name, model_name))
+        test_name =  "crs"
+        common_file_path = test_helper.get_file_path(os.path.join('element_lab', test_name, "common"))
+        material_file_path = test_helper.get_file_path(os.path.join('element_lab', test_name, stage_name, model_name))
         run_multiple_stages.run_stages(material_file_path, 1, filename_pattern="ProjectParameters.json", input_path=common_file_path)
     
     def _check_crs_results(self, stage_name, model_name, nr_of_phases, expected_stresses, expected_strains, expected_water_pressures, times = [3600.0, 7200.0, 10800.0, 14400.0, 18000.0], places_stress=None, places_strain=4, places_water_pressure=2, delta_stress = None):
         reader = GiDOutputFileReader()
-        file_path = test_helper.get_file_path(Path('test_element_lab') / "test_crs" / stage_name / model_name)
+        file_path = test_helper.get_file_path(Path('element_lab') / "crs" / stage_name / model_name)
         result = reader.read_output_from(Path(file_path) / "test_crs_output.post.res")
         node_ids = list(range(1, 10))
         for i in range(nr_of_phases):
@@ -214,7 +214,7 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
         2) apply deviatoric stress of -200 kPa
         """
         test_name = 'triaxial_comp_6n'
-        project_path = test_helper.get_file_path(os.path.join('test_element_lab', test_name))
+        project_path = test_helper.get_file_path(os.path.join('element_lab', test_name))
         n_stages = 2
         run_multiple_stages.run_stages(project_path, n_stages)
         reader = GiDOutputFileReader()
@@ -238,7 +238,7 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
         Regression test for unloading and reloading with the pressure-dependent Schanz Vermeer stiffness law
         on the axisymmetric 2D6N triaxial setup.
         """
-        project_path = test_helper.get_file_path(os.path.join('test_element_lab', 'triaxial_comp_6n_schanz_vermeer'))
+        project_path = test_helper.get_file_path(os.path.join('element_lab', 'triaxial_comp_6n_schanz_vermeer'))
 
         run_multiple_stages.run_stages(project_path, 2)
 
@@ -273,7 +273,7 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
         Oedometer test on a linear elastic model with 2D6N elements
         """
         test_name = 'oedometer_ULFEM'
-        file_path = test_helper.get_file_path(os.path.join('test_element_lab', test_name))
+        file_path = test_helper.get_file_path(os.path.join('element_lab', test_name))
         simulation = test_helper.run_kratos(file_path)
         effective_stresses = test_helper.get_cauchy_stress_tensor(simulation)
         self._assert_oedometer_effective_stresses(effective_stresses, -1e+06, 2)
@@ -292,7 +292,7 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
         Oedometer test on a linear elastic model with 2D6N with different order elements
         """
         test_name = 'oedometer_ULFEM_diff_order'
-        project_path = test_helper.get_file_path(os.path.join('test_element_lab', test_name))
+        project_path = test_helper.get_file_path(os.path.join('element_lab', test_name))
         simulation = test_helper.run_kratos(project_path)
         effective_stresses = test_helper.get_cauchy_stress_tensor(simulation)
         self._assert_oedometer_effective_stresses(effective_stresses, -1e+03, 3)

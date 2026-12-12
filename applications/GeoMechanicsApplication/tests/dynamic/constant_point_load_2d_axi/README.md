@@ -2,7 +2,7 @@
 
 **Author:** [Mohamed Nabi](https://github.com/mnabideltares)
 
-**Source files:** [Dynamic solution](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/GeoMechanicsApplication/tests/test_dynamic/test_constant_point_load_2d_axi)
+**Source files:** [Dynamic solution](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/GeoMechanicsApplication/tests/dynamic/constant_point_load_2d_axi)
 
 ## Case Specification
 In this test case, a two-dimentional axisymmetric soil block with dimensions of 10 m x 10 m is considered. The pressure is fixed at 0 Pa throughout the entire simulation to eliminate the effect of water pressure.  This is done to allow comparison of our results with published semi-analytical solutions. The bottom side of the domain is fixed, while the sides are allowed to move only in the vertical direction. A sudden force of -1000 N is then applied in the vertical direction at the top surface of the block. The simulation spans 1 second. This test is conducted on a mesh with triangular elements of type 2D3N. The deformation at the surface is then compared with semi-analytical results.

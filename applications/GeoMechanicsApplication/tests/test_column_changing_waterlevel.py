@@ -190,7 +190,7 @@ class KratosGeoMechanicsChangingWaterLevelTests(KratosUnittest.TestCase):
             - None
         """
 
-        test_name = os.path.join("test_column_changing_waterlevel", "test_side_pressure_boundaries")
+        test_name = os.path.join("column_changing_waterlevel", "side_pressure_boundaries")
         file_path = test_helper.get_file_path(test_name)
         # run simulation
         simulation = test_helper.run_kratos(file_path)

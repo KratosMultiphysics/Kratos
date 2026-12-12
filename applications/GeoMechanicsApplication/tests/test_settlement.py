@@ -11,7 +11,7 @@ import test_helper
 
 class KratosGeoMechanicsSettlementTests(KratosUnittest.TestCase):
     def test_Abc_1_1_0_True_Deformations(self):
-        test_name = 'test_Abc_1_1_0_True_Deformations'
+        test_name = 'Abc_1_1_0_True_Deformations'
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
         run_multiple_stages.run_stages(file_path, 2)
         node = 1
