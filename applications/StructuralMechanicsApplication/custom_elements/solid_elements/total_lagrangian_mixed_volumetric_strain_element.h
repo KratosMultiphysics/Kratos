@@ -189,9 +189,11 @@ public:
     // Copy constructor
     TotalLagrangianMixedVolumetricStrainElement(TotalLagrangianMixedVolumetricStrainElement const& rOther)
         : BaseType(rOther)
+        , mMinShearModulusVector(rOther.mMinShearModulusVector)
         , mThisIntegrationMethod(rOther.mThisIntegrationMethod)
-        , mConstitutiveLawVector(rOther.mConstitutiveLawVector)
-    {};
+        , mConstitutiveLawVector(CloneConstitutiveLaws(rOther.mConstitutiveLawVector))
+    {
+    }
 
     // Destructor
     ~TotalLagrangianMixedVolumetricStrainElement() override
@@ -200,6 +202,24 @@ public:
     ///@}
     ///@name Operators
     ///@{
+
+    TotalLagrangianMixedVolumetricStrainElement& operator=(const TotalLagrangianMixedVolumetricStrainElement& rOther)
+    {
+        KRATOS_TRY
+
+        if (this != &rOther) {
+            Vector min_shear_moduli(rOther.mMinShearModulusVector);
+            auto constitutive_laws = CloneConstitutiveLaws(rOther.mConstitutiveLawVector);
+
+            BaseType::operator=(rOther);
+            mThisIntegrationMethod = rOther.mThisIntegrationMethod;
+            mMinShearModulusVector.swap(min_shear_moduli);
+            mConstitutiveLawVector.swap(constitutive_laws);
+        }
+        return *this;
+
+        KRATOS_CATCH("While assigning a TotalLagrangianMixedVolumetricStrainElement.");
+    }
 
     ///@}
     ///@name Operations
@@ -437,7 +457,7 @@ private:
 
     Vector mMinShearModulusVector; /// Gauss pt. minimum historical shear modulus
 
-    IntegrationMethod mThisIntegrationMethod; /// Currently selected integration methods
+    IntegrationMethod mThisIntegrationMethod = GeometryData::IntegrationMethod::GI_GAUSS_2; /// Currently selected integration method
 
     std::vector<ConstitutiveLaw::Pointer> mConstitutiveLawVector; /// The vector containing the constitutive laws
 
@@ -459,12 +479,18 @@ private:
     }
 
     /**
-     * @brief Sets the used constitutive laws
-     * @param ThisConstitutiveLawVector Constitutive laws used
+     * @brief Clones the constitutive laws in integration point order.
+     * @param rConstitutiveLawVector Constitutive laws to clone
      */
-    void SetConstitutiveLawVector(const std::vector<ConstitutiveLaw::Pointer>& ThisConstitutiveLawVector)
+    static std::vector<ConstitutiveLaw::Pointer> CloneConstitutiveLaws(
+        const std::vector<ConstitutiveLaw::Pointer>& rConstitutiveLawVector)
     {
-        mConstitutiveLawVector = ThisConstitutiveLawVector;
+        std::vector<ConstitutiveLaw::Pointer> constitutive_laws;
+        constitutive_laws.reserve(rConstitutiveLawVector.size());
+        for (const auto& p_law : rConstitutiveLawVector) {
+            constitutive_laws.push_back(p_law ? p_law->Clone() : nullptr);
+        }
+        return constitutive_laws;
     }
 
     /**
