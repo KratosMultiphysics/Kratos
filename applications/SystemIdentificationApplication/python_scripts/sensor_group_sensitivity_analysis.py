@@ -1,3 +1,4 @@
+import numpy
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.SystemIdentificationApplication as KratosSI
 
@@ -103,6 +104,22 @@ class SensorGroupSensitivityAnalysis(OptimizationAnalysis):
                 self.GetAlgorithm().CalculateGradient(sensor)
                 tensor_adaptor = Kratos.TensorAdaptors.VariableTensorAdaptor(container[0], self.control_variable)
                 self.GetAlgorithm().GetGradient(self.control_variable, tensor_adaptor)
+                grad_norm = float(numpy.linalg.norm(tensor_adaptor.data))
+                if not numpy.isfinite(grad_norm):
+                    non_finite_count = int(numpy.size(tensor_adaptor.data) - numpy.count_nonzero(numpy.isfinite(tensor_adaptor.data)))
+                    raise RuntimeError(
+                        f"Non-finite gradient values ({non_finite_count}/{numpy.size(tensor_adaptor.data)}) detected for "
+                        f"\"{self.control_variable.Name()}\" [ sensor = \"{sensor.GetName()}\", "
+                        f"analysis = \"{execution_policy.GetName()}\", step = {self.optimization_problem.GetStep()} ]."
+                    )
+                Kratos.Logger.PrintInfo(
+                    self.__class__.__name__,
+                    f"Gradient bounds for \"{self.control_variable.Name()}\" [ sensor = \"{sensor.GetName()}\", "
+                    f"analysis = \"{execution_policy.GetName()}\" ]: "
+                    f"min = {float(numpy.min(tensor_adaptor.data)):.6e}, "
+                    f"max = {float(numpy.max(tensor_adaptor.data)):.6e}, "
+                    f"norm = {grad_norm:.6e}."
+                )
 
                 sensor_group_data.GetUnBufferedData().SetValue(f"{self.control_variable.Name()}", tensor_adaptor.Clone(), overwrite=True)
 
