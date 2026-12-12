@@ -2,9 +2,12 @@ import sys
 import os
 import json
 import math
+import shutil
+import tempfile
 from parameterized import parameterized
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication.run_geo_flow import run_flow_analysis
 
 sys.path.append(os.path.join('..', 'python_scripts'))
 import test_helper
@@ -71,6 +74,34 @@ class TestSellmeijersRule(KratosUnittest.TestCase):
         if search_type == 'linear':
             critical_head_found, length = self.linear_search(file_path, heads)
         return critical_head_found, length
+
+    def test_critical_head_cpp_route(self):
+        source = test_helper.get_file_path('test_compare_sellmeijer/HeightAquiferD10L30line')
+        progress = []
+        messages = []
+        with tempfile.TemporaryDirectory() as working_dir:
+            # Other Sellmeijer cases change the material parameters in place.
+            for filename in ('HeightAquiferD10L30.mdpa', 'ProjectParameters.json', 'MaterialParameters.json'):
+                shutil.copyfile(os.path.join(source, filename), os.path.join(working_dir, filename))
+            self.change_material_parameters(working_dir, kappa=1.157e-12, d70=1.0e-4)
+
+            status = run_flow_analysis(
+                working_dir, 'ProjectParameters.json', 'PorousDomain.Left_head',
+                critical_head_range=(3.0, 4.0, 0.1),
+                report_progress=progress.append,
+                report_textual_progress=messages.append,
+            )
+
+            self.assertEqual(status, 0)
+            self.assertEqual(len(messages), 9)
+            self.assertEqual(messages[0], 'Calculating head level 3m (1/12)')
+            self.assertEqual(messages[-1], 'Calculating head level 3.8m (9/12)')
+            self.assertVectorAlmostEqual(progress, [step / 12 for step in range(10)])
+
+            with open(os.path.join(working_dir, 'criticalHead.json')) as result_file:
+                pipe_data = json.load(result_file)['PipeData']
+            self.assertEqual(pipe_data['Success'], 'True')
+            self.assertAlmostEqual(float(pipe_data['CriticalHead']), 3.7)
 
     @parameterized.expand(
         [('7.10', 3.00E-04, 1.157E-12, 10.29, 11.3, 7.5, 'test_compare_sellmeijer/HeightAquiferD10L30line')])

@@ -7,26 +7,40 @@ def _clean_up_api_object(api_object):
     del api_object
 
 
+def _ignore(value):
+    pass
+
+
 def run_flow_analysis(
-    working_dir, project_parameters_filename, critical_head_boundary_model_part_name
+    working_dir,
+    project_parameters_filename,
+    critical_head_boundary_model_part_name,
+    *,
+    critical_head_range=(0.0, 0.0, 0.0),
+    report_progress=_ignore,
+    report_textual_progress=_ignore,
 ) -> int:
+    """Run DGeoFlow with an optional (minimum, maximum, step) head search.
+
+    A zero step disables the search. The callbacks receive progress fractions
+    and head-level messages, respectively.
+    """
     import KratosMultiphysics.GeoMechanicsApplication as GeoMechanicsApplication
+
+    minimum, maximum, step = critical_head_range
+    if step != 0.0 and minimum + step <= minimum:
+        raise ValueError("The critical head step must advance the head level.")
+    critical_head_info = GeoMechanicsApplication.KratosExecuteCriticalHeadInfo(
+        minimum, maximum, step
+    )
+
+    do_not_cancel = lambda: False
+    callbacks = GeoMechanicsApplication.KratosExecuteCallBackFunctions(
+        _ignore, report_progress, report_textual_progress, do_not_cancel
+    )
 
     flow_api = GeoMechanicsApplication.CustomWorkflowFactory.CreateKratosGeoFlow()
     atexit.register(_clean_up_api_object, flow_api)
-
-    critical_head_info = GeoMechanicsApplication.KratosExecuteCriticalHeadInfo(
-        0.0, 0.0, 0.0
-    )
-
-    no_logging = lambda msg: None
-    no_progress_reporting = lambda fraction_done: None
-    no_progress_message = lambda msg: None
-    do_not_cancel = lambda: False
-    callbacks = GeoMechanicsApplication.KratosExecuteCallBackFunctions(
-        no_logging, no_progress_reporting, no_progress_message, do_not_cancel
-    )
-
     return flow_api.ExecuteFlowAnalysis(
         working_dir,
         project_parameters_filename,
