@@ -907,6 +907,8 @@ hardening mechanisms have activated. At 0.18% axial compression from
 100 kPa the constrained solution gives 131.573042 kPa for all three
 formulations. Run `KratosGeoMechanicsCoreTest --gtest_filter='*HardeningSoilLaw*'`
 for cloning, restart, output flags, rollback and registration.
+See the [laboratory comparisons](../tests/test_element_lab/hardening_soil/laboratory/README.md)
+for the element tests and the Hostun and Karlsruhe results.
 
 ## References
 <a id="1">[1]</a> Schanz, T., Vermeer, P.A., and Bonnier, P.G., 1999. The hardening soil model: formulation and verification. Beyond 2000 in computational geotechnics.

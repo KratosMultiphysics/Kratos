@@ -4,6 +4,7 @@ import KratosMultiphysics.KratosUnittest as KratosUnittest
 from KratosMultiphysics.GeoMechanicsApplication.gid_output_file_reader import GiDOutputFileReader
 import KratosMultiphysics.GeoMechanicsApplication.run_multiple_stages as run_multiple_stages
 import test_helper
+from hardening_soil_lab import run_oedometer, run_triaxial
 import KratosGeoUnittest
 from pathlib import Path
 
@@ -11,6 +12,76 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
     """
     This class contains some element tests, such as triaxial and oedometer tests.
     """
+    def test_hardening_soil_oedometer(self):
+        # On elastic unloading the least stress changes direction at this level.
+        k0 = 0.4408070965292531
+        cross = 200.0 * (k0 - 0.25) / 0.75
+        levels = [50, 99.9, 100, 100.1, 200, 150, 100, 75, cross, 50,
+                  cross, 75, 100, 150, 200]
+        for dimension in (2, 3):
+            with self.subTest(dimension=dimension):
+                path = run_oedometer("Hostun", levels, initial=25.0, dimension=dimension)
+                self._check_specimen(path)
+                # Integrated virgin compliance and the exact elastic return
+                # with the minimum principal stress resolved on both branches.
+                for step, strain in ((1, 0.301806949), (3, 0.686478202), (5, 1.176765037),
+                                     (10, 0.887630230), (15, 1.176765037)):
+                    self.assertAlmostEqual(path[step]["axial_pct"], strain, delta=1.e-6)
+                tangent = 20.0 / (path[4]["axial_pct"] - path[2]["axial_pct"])
+                self.assertAlmostEqual(tangent, 16000.0, delta=0.01)
+                self.assertAlmostEqual(path[3]["radial_kpa"] / 100.0, k0, delta=1.e-8)
+                for row in path[6:]:
+                    self.assertAlmostEqual(row["pc_kpa"], path[5]["pc_kpa"], delta=1.e-6)
+
+    def test_hardening_soil_triaxial_drained(self):
+        controls = [(300.0, step * 0.001) for step in range(1, 164)]
+        controls.extend((300.0, step * 0.001) for step in range(162, 157, -1))
+        for dimension in (2, 3):
+            with self.subTest(dimension=dimension):
+                path = run_triaxial("Hostun", 300.0, controls, dimension=dimension)
+                self._check_specimen(path)
+                # Independent compliance integration at 2% and analytical
+                # strength followed by constant-confinement elastic unloading.
+                self.assertAlmostEqual(path[20]["vertical_kpa"] - 300.0, 505.63387, delta=5.0)
+                self.assertAlmostEqual(path[20]["volume_pct"], 0.654674, delta=0.02)
+                peak = path[-6]
+                self.assertAlmostEqual(peak["vertical_kpa"] - 300.0, 761.139611, delta=1.e-5)
+                eur = (peak["vertical_kpa"] - path[-1]["vertical_kpa"]) / 0.005
+                self.assertAlmostEqual(eur, 60000.0 * 3.0**0.65, delta=1.e-4)
+                recovery = peak["volume_pct"] - path[-1]["volume_pct"]
+                self.assertAlmostEqual(recovery, 0.3, delta=1.e-7)
+
+    def test_hardening_soil_triaxial_undrained(self):
+        # Finite storage from n=0.47 and fluid/grain bulk moduli of 2.2/36 GPa.
+        # Compare both meshes with an independent differential compliance solve.
+        for cell, q, ratio in ((300.0, 304.482125, 0.485307), (600.0, 586.559422, 0.461806)):
+            controls = [(cell, step * 0.0004) for step in range(1, 51)]
+            axisymmetric = run_triaxial("Hostun", cell, controls, sealed=True)
+            solid = run_triaxial("Hostun", cell, controls, dimension=3, sealed=True)
+            for path in (axisymmetric, solid):
+                self._check_specimen(path)
+                last = path[-1]
+                self.assertAlmostEqual(last["vertical_kpa"] - last["radial_kpa"], q, delta=0.01 * q)
+                self.assertAlmostEqual(last["excess_kpa"] / cell, ratio, delta=0.01)
+                self.assertLess(max(abs(row["water_error"]) for row in path), 1.e-10)
+            self.assertEqual(len(axisymmetric), len(solid))
+            for left, right in zip(axisymmetric, solid):
+                for key in ("radial_kpa", "vertical_kpa", "excess_kpa", "pc_kpa"):
+                    self.assertAlmostEqual(left[key], right[key], delta=1.e-6)
+                for key in ("axial_pct", "volume_pct", "gamma"):
+                    self.assertAlmostEqual(left[key], right[key], delta=1.e-8)
+
+    def _check_specimen(self, path):
+        # Recover the prescribed stress, reaction and Biot stress split to
+        # 1e-8 of the reference pressure across all integration points.
+        for key in ("cell_error_kpa", "load_error_kpa", "vertical_error_kpa",
+                    "stress_spread_kpa", "pressure_spread_kpa", "pressure_error_kpa"):
+            self.assertLess(max(abs(row[key]) for row in path), 1.e-6, key)
+        self.assertLess(max(row["strain_spread"] for row in path), 1.e-10)
+        for previous, current in zip(path, path[1:]):
+            self.assertGreaterEqual(current["pc_kpa"] + 1.e-8, previous["pc_kpa"])
+            self.assertGreaterEqual(current["gamma"] + 1.e-12, previous["gamma"])
+
     def test_triaxial_drained(self):
         """Regression test for the triaxial experiment on a mohr coulomb model with a constant pore water pressure."""
         file_path = test_helper.get_file_path(os.path.join('test_element_lab', 'test_triaxial', 'drained'))

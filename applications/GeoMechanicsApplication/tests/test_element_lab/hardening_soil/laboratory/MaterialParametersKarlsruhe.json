@@ -1,0 +1,29 @@
+{
+    "properties": [{
+        "model_part_name": "PorousDomain.Soil",
+        "properties_id": 1,
+        "Material": {
+            "constitutive_law": {"name": "GeoHardeningSoilLawPlaneStrain"},
+            "Variables": {
+                "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                "DENSITY_SOLID": 2.65,
+                "DENSITY_WATER": 1.0,
+                "POROSITY": 0.47,
+                "BULK_MODULUS_SOLID": 36000000.0,
+                "BIOT_COEFFICIENT": 1.0,
+                "GEO_HS_E50_REF": 20972.496,
+                "GEO_HS_EOED_REF": 21656.676,
+                "GEO_HS_EUR_REF": 107278.656,
+                "GEO_HS_FAILURE_RATIO": 0.952,
+                "GEO_COHESION": 0.0,
+                "GEO_FRICTION_ANGLE": 37.423,
+                "GEO_DILATANCY_ANGLE": 7.594,
+                "GEO_STRESS_DEPENDENCY_EXPONENT": 0.677,
+                "POISSON_UNLOADING_RELOADING": 0.094,
+                "K0_NC": 0.408,
+                "GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS": -0.01,
+                "GEO_PRESSURE_REFERENCE": 100.0
+            }
+        }
+    }]
+}

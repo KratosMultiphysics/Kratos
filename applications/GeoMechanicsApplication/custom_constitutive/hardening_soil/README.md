@@ -344,3 +344,7 @@ On the strength plateau this gives constant pressure. The late decrease
 in Fig. 8 is unresolved. Positive peak dilation can instead produce excessive
 undrained strength. The modification of [Truty & Obrzud (2015)](https://doi.org/10.1515/sgem-2015-0022)
 and small-strain extensions are outside this formulation.
+
+See the [laboratory comparisons](../../tests/test_element_lab/hardening_soil/laboratory/README.md)
+for finite water storage, element convergence, measured paths and
+comparisons with published calculations.

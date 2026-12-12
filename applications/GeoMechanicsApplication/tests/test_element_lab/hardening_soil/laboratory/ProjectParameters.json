@@ -1,0 +1,58 @@
+{
+    "problem_data": {
+        "problem_name": "element_lab",
+        "parallel_type": "OpenMP",
+        "echo_level": 0,
+        "start_time": 0.0,
+        "end_time": 1.0
+    },
+    "solver_settings": {
+        "model_part_name": "PorousDomain",
+        "domain_size": 2,
+        "solver_type": "U_Pw",
+        "solution_type": "Quasi-Static",
+        "scheme_type": "Backward_Euler",
+        "strategy_type": "newton_raphson",
+        "convergence_criterion": "and_criterion",
+        "displacement_relative_tolerance": 1.0e-10,
+        "displacement_absolute_tolerance": 1.0e-13,
+        "residual_relative_tolerance": 1.0e-9,
+        "residual_absolute_tolerance": 1.0e-11,
+        "compute_reactions": true,
+        "max_iterations": 50,
+        "number_cycles": 10,
+        "time_stepping": {
+            "time_step": 1.0,
+            "max_delta_time_factor": 1.0,
+            "minimum_allowable_value": 1.0e-4
+        },
+        "model_import_settings": {
+            "input_type": "mdpa",
+            "input_filename": "axisymmetric"
+        },
+        "material_import_settings": {
+            "materials_filename": "MaterialParameters.json"
+        },
+        "problem_domain_sub_model_part_list": ["Soil"],
+        "body_domain_sub_model_part_list": ["Soil"],
+        "linear_solver_settings": {
+            "solver_type": "LinearSolversApplication.sparse_lu",
+            "scaling": true
+        }
+    },
+    "processes": {
+        "loads_process_list": [{
+            "python_module": "apply_normal_load_table_process",
+            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+            "process_name": "ApplyNormalLoadTableProcess",
+            "Parameters": {
+                "model_part_name": "PorousDomain.Soil",
+                "variable_name": "NORMAL_CONTACT_STRESS",
+                "active": [true, false],
+                "value": [0.0, 0.0],
+                "fluid_pressure_type": "Uniform",
+                "table": [1, 0]
+            }
+        }]
+    }
+}

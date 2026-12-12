@@ -25,7 +25,9 @@ def point_values(model):
             Kratos.CAUCHY_STRESS_VECTOR, part.ProcessInfo)
         history = element.CalculateOnIntegrationPoints(
             Geo.STATE_VARIABLES, part.ProcessInfo)
-        values.extend(zip(stresses, history, strict=True))
+        if len(stresses) != len(history):
+            raise ValueError("Missing integration point history")
+        values.extend(zip(stresses, history))
     return values
 
 
