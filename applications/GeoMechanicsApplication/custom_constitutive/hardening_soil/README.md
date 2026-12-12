@@ -208,8 +208,13 @@ permutations of the peak flow. For contractive flow prefer the regular
 branch, which can coexist with a zero-stress solution.
 
 Newton uses backtracking and at most 32 iterations per candidate.
-A full step that activates a surface can increase the residual. In that
-case try one further correction with the new Jacobian and accept the pair
+When the required cap pressure equals the previous one to roundoff,
+use the loading slope for an outward trial correction ($N^T R<0$) and
+the unloading slope otherwise. Exclude the singular virgin origin from
+this choice. This rule only selects a Newton direction. The integrated
+cap volume is unchanged and the converged derivative uses the actual
+compaction. A trial step switching a surface on or off can increase the
+residual. In that case try one further correction and accept the pair
 only if it reduces the original residual. Intermediate estimates may
 explore $b\ge -a$. Accepted stresses must satisfy $b\ge0$.
 In elastic unloading solve for confinement and recover the other stresses

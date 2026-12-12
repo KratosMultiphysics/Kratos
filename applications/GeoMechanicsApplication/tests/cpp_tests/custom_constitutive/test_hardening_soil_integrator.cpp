@@ -409,6 +409,51 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_SplitsPeakEdgeDuringCapLoading, KratosGe
     KRATOS_EXPECT_NEAR(tangent(4, 4), 752.46557380, 1.e-4);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_CapReactivationFromPeakInPaAndKPa, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // The initial state lies on both the cap and the peak at 0.1 kPa
+    // confinement. Invert the two flow rules for a final confinement of
+    // 0.4 kPa with 99% of the failure deviator, shared by both minor faces.
+    const auto increment = UblasUtilities::CreateVector(
+        {-.00447539423043466, .00142465614822401, .00142465614822401, 0., 0., 0.});
+    for (const double scale : {1., 1000.}) {
+        const auto integrator = HardeningSoilIntegrator{MakeHostunProperties(scale), ThreeDimensional{}};
+        const Vector stress =
+            scale * UblasUtilities::CreateVector({-.3537132037454108, -.1, -.1, 0., 0., 0.});
+        auto tangent = Matrix{};
+        const auto result = integrator.Integrate(integrator.Initialize(stress), increment, &tangent);
+        const Vector expected =
+            scale * UblasUtilities::CreateVector({-1.404704286831827, -.4, -.4, 0., 0., 0.});
+        KRATOS_EXPECT_VECTOR_NEAR(result.mStressVector, expected, 1.e-9 * scale);
+        KRATOS_EXPECT_NEAR(result.mPlasticShearStrain, .01713776356659441, 1.e-10);
+        KRATOS_EXPECT_NEAR(result.mPreconsolidationStress, 1.09725904626278 * scale, 1.e-9 * scale);
+        KRATOS_EXPECT_NEAR(tangent(0, 2), 945.43100960337 * scale, 1.e-5 * scale);
+        KRATOS_EXPECT_NEAR(tangent(2, 0), 276.54584012722 * scale, 1.e-5 * scale);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ReleasesShearDuringCapLoading, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Start on the upper edge at full strength and 12 kPa confinement.
+    // Invert the cap-only flow at 12.012 kPa with q = 0.9997 q_f.
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_COHESION, 10.);
+    const auto integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+    const auto initial    = integrator.Initialize(
+        UblasUtilities::CreateVector({-80.06011375637594, -80.06011375637594, -12., 0., 0., 0.}));
+    const auto increment = UblasUtilities::CreateVector(
+        {-1.6984901102298193e-6, -1.6984901102298193e-6, 1.2344073844007725e-6, 0., 0., 0.});
+    auto       tangent = Matrix{};
+    const auto result  = integrator.Integrate(initial, increment, &tangent);
+    const auto expected =
+        UblasUtilities::CreateVector({-80.08213217302314, -80.08213217302314, -12.012, 0., 0., 0.});
+    KRATOS_EXPECT_VECTOR_NEAR(result.mStressVector, expected, 1.e-8);
+    KRATOS_EXPECT_EQ(result.mPlasticShearStrain, initial.mPlasticShearStrain);
+    KRATOS_EXPECT_NEAR(result.mPreconsolidationStress, 112.47546155449, 1.e-8);
+    KRATOS_EXPECT_NEAR(tangent(0, 2), 11385.379296275, 1.e-4);
+    KRATOS_EXPECT_NEAR(tangent(2, 0), 11381.5751791095, 1.e-4);
+}
+
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_LowConfinement, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // Amrane (2025), Table 1. Inverse integration from s=(0.14,0.09,0.04)

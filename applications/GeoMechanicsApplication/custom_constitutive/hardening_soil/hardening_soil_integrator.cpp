@@ -34,6 +34,8 @@ using PrincipalMatrix = BoundedMatrix<double, 3, 3>;
 using Dilatancy       = HardeningSoilMaterial::Dilatancy;
 using Edge            = Geo::PrincipalStresses::AveragingType;
 
+// Allow for roundoff in the spectral projections and the reconstructed cap.
+constexpr double roundoff_tolerance = 64.0 * std::numeric_limits<double>::epsilon();
 // Keep three orders of magnitude between the local solve and the admissibility check.
 constexpr double       relative_tolerance      = 1.e-11;
 constexpr double       admissibility_tolerance = 1.e-8;
@@ -85,6 +87,7 @@ struct Correction {
     double                               mEndDerivative = 0.0;
     double                               mSlip          = 0.0;
     double                               mCompaction    = 0.0;
+    bool                                 mUseCapSlope   = false;
     bool                                 mApex          = false;
     Edge                                 mEdge          = Edge::NO_AVERAGING;
 
@@ -143,8 +146,7 @@ private:
     // stress scale. Bound the tolerance below by roundoff in the input data.
     [[nodiscard]] double LocalScale(const PrincipalVector& rStress) const
     {
-        constexpr double roundoff = 64.0 * std::numeric_limits<double>::epsilon() / relative_tolerance;
-        return std::max(roundoff * mScale, norm_inf(rStress));
+        return std::max((roundoff_tolerance / relative_tolerance) * mScale, norm_inf(rStress));
     }
 
     [[nodiscard]] bool AtApex() const;
@@ -269,7 +271,17 @@ Correction PrincipalReturn::Evaluate(const PrincipalVector& rUnknown, Edge Activ
         const auto change = Geo::PrincipalStresses{-0.5, 0.0, -0.5}.Values();
         noalias(derivative) += point.mSlip * outer_prod(change, point.mShear.mDilatancyGradient);
     }
-    if (point.mCompaction > 0.0) {
+    // At a cap tie, roundoff in the enclosing pressure must not select
+    // the Newton direction. Use the loading slope for an outward residual
+    // correction. Keep the integrated volume and converged tangent exact.
+    const double cap      = mrState.mPreconsolidationStress;
+    const double roundoff = roundoff_tolerance * (cap + mrMaterial.CohesionShift());
+    point.mUseCapSlope    = point.mCompaction > 0.0;
+    if (roundoff > 0.0 && std::abs(point.mCap.mPressure - cap) <= roundoff &&
+        norm_inf(point.mResidual) > relative_tolerance * LocalScale(point.mStress)) {
+        point.mUseCapSlope = inner_prod(point.mResidual, point.mCap.mNormal) < 0.0;
+    }
+    if (point.mUseCapSlope) {
         const auto& r_cap = point.mCap;
         noalias(derivative) += point.mCompaction * r_cap.mNormalDerivative;
         noalias(derivative) += mrMaterial.CapCompliance(r_cap.mPressure) *
@@ -397,9 +409,9 @@ std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rT
             // Crossing a yield surface can increase the residual until the new
             // active set enters the Jacobian. Test both corrections together
             // before shortening the step back to the switch.
-            const bool activated = (point.mSlip == 0.0 && next.mSlip > 0.0) ||
-                                   (point.mCompaction == 0.0 && next.mCompaction > 0.0);
-            if (factor == 1.0 && activated && norm_inf(next.mResidual) >= residual) {
+            const bool switching = (point.mSlip == 0.0) != (next.mSlip == 0.0) ||
+                                   point.mUseCapSlope != next.mUseCapSlope;
+            if (switching && norm_inf(next.mResidual) >= residual) {
                 const auto extra = NewtonCorrection(next);
                 if (!extra) continue;
                 candidate -= prod(projection, *extra);
@@ -602,7 +614,7 @@ HardeningSoilMaterialState HardeningSoilIntegrator::Initialize(const Vector& rSt
     const auto   principal = HardeningSoilMaterial::PrincipalStresses(rStressVector);
     const double scale     = std::max(mMaterial.ReferencePressure(), norm_inf(principal));
     const double tolerance = admissibility_tolerance * scale;
-    const double roundoff  = 64.0 * std::numeric_limits<double>::epsilon() * norm_inf(principal);
+    const double roundoff  = roundoff_tolerance * norm_inf(principal);
     const double failure   = principal[0] - principal[2] - mMaterial.FailureDeviator(principal[2]);
     KRATOS_ERROR_IF(principal[2] < -roundoff || failure > tolerance)
         << "Inadmissible initial effective stress " << rStressVector << " in property with Id "
