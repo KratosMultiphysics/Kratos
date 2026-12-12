@@ -23,11 +23,13 @@ class _SharedMaterialSamplesState:
 
     def __init__(
         self,
+        base_name: str,
         model: Kratos.Model,
         parameters: Kratos.Parameters,
         optimization_problem: OptimizationProblem,
         policy_weights: 'dict[str, float]',
     ) -> None:
+        self.base_name = base_name
         self.model = model
         self.parameters = parameters
         self.optimization_problem = optimization_problem
@@ -189,40 +191,43 @@ class _SharedMaterialSamplesState:
             )
 
     def _OutputAnalysisData(self, policy: ExecutionPolicy) -> None:
-        unbuffered_data = ComponentDataView(policy, self.optimization_problem).GetUnBufferedData()
-        for model_part in self.model_parts:
-            for variable in self.nodal_solution_step_data_variables:
-                nodal_field = Kratos.TensorAdaptors.HistoricalVariableTensorAdaptor(model_part.Nodes, variable)
-                nodal_field.CollectData()
-                unbuffered_data.SetValue(variable.Name(), nodal_field, overwrite=True)
-            for variable in self.nodal_data_value_variables:
-                nodal_field = Kratos.TensorAdaptors.VariableTensorAdaptor(model_part.Nodes, variable)
-                nodal_field.CollectData()
-                unbuffered_data.SetValue(variable.Name(), nodal_field, overwrite=True)
-            for variable in self.element_data_value_variables:
-                elem_field = Kratos.TensorAdaptors.VariableTensorAdaptor(model_part.Elements, variable)
-                elem_field.CollectData()
-                unbuffered_data.SetValue(variable.Name(), elem_field, overwrite=True)
-            for variable in self.element_properties_value_variables:
-                elem_field = KratosOA.TensorAdaptors.PropertiesVariableTensorAdaptor(model_part.Elements, variable)
-                elem_field.CollectData()
-                unbuffered_data.SetValue(variable.Name(), elem_field, overwrite=True)
-            for variable in self.element_integration_point_value_variables:
-                elem_field = Kratos.TensorAdaptors.GaussPointVariableTensorAdaptor(model_part.Elements, variable, model_part.ProcessInfo)
-                elem_field.CollectData()
-                unbuffered_data.SetValue(variable.Name(), elem_field, overwrite=True)
-            for variable in self.condition_data_value_variables:
-                cond_field = Kratos.TensorAdaptors.VariableTensorAdaptor(model_part.Conditions, variable)
-                cond_field.CollectData()
-                unbuffered_data.SetValue(variable.Name(), cond_field, overwrite=True)
-            for variable in self.condition_properties_value_variables:
-                cond_field = KratosOA.TensorAdaptors.PropertiesVariableTensorAdaptor(model_part.Conditions, variable)
-                cond_field.CollectData()
-                unbuffered_data.SetValue(variable.Name(), cond_field, overwrite=True)
-            for variable in self.condition_integration_point_value_variables:
-                cond_field = Kratos.TensorAdaptors.GaussPointVariableTensorAdaptor(model_part.Conditions, variable, model_part.ProcessInfo)
-                cond_field.CollectData()
-                unbuffered_data.SetValue(variable.Name(), cond_field, overwrite=True)
+        def write_tensor_adaptors(unbuffered_data):
+            for model_part in self.model_parts:
+                for variable in self.nodal_solution_step_data_variables:
+                    nodal_field = Kratos.TensorAdaptors.HistoricalVariableTensorAdaptor(model_part.Nodes, variable)
+                    nodal_field.CollectData()
+                    unbuffered_data.SetValue(variable.Name(), nodal_field, overwrite=True)
+                for variable in self.nodal_data_value_variables:
+                    nodal_field = Kratos.TensorAdaptors.VariableTensorAdaptor(model_part.Nodes, variable)
+                    nodal_field.CollectData()
+                    unbuffered_data.SetValue(variable.Name(), nodal_field, overwrite=True)
+                for variable in self.element_data_value_variables:
+                    elem_field = Kratos.TensorAdaptors.VariableTensorAdaptor(model_part.Elements, variable)
+                    elem_field.CollectData()
+                    unbuffered_data.SetValue(variable.Name(), elem_field, overwrite=True)
+                for variable in self.element_properties_value_variables:
+                    elem_field = KratosOA.TensorAdaptors.PropertiesVariableTensorAdaptor(model_part.Elements, variable)
+                    elem_field.CollectData()
+                    unbuffered_data.SetValue(variable.Name(), elem_field, overwrite=True)
+                for variable in self.element_integration_point_value_variables:
+                    elem_field = Kratos.TensorAdaptors.GaussPointVariableTensorAdaptor(model_part.Elements, variable, model_part.ProcessInfo)
+                    elem_field.CollectData()
+                    unbuffered_data.SetValue(variable.Name(), elem_field, overwrite=True)
+                for variable in self.condition_data_value_variables:
+                    cond_field = Kratos.TensorAdaptors.VariableTensorAdaptor(model_part.Conditions, variable)
+                    cond_field.CollectData()
+                    unbuffered_data.SetValue(variable.Name(), cond_field, overwrite=True)
+                for variable in self.condition_properties_value_variables:
+                    cond_field = KratosOA.TensorAdaptors.PropertiesVariableTensorAdaptor(model_part.Conditions, variable)
+                    cond_field.CollectData()
+                    unbuffered_data.SetValue(variable.Name(), cond_field, overwrite=True)
+                for variable in self.condition_integration_point_value_variables:
+                    cond_field = Kratos.TensorAdaptors.GaussPointVariableTensorAdaptor(model_part.Conditions, variable, model_part.ProcessInfo)
+                    cond_field.CollectData()
+                    unbuffered_data.SetValue(variable.Name(), cond_field, overwrite=True)
+
+        unbuffered_data = ComponentDataView(self.base_name, self.optimization_problem).GetUnBufferedData()
+        write_tensor_adaptors(unbuffered_data)
 
     def _RunAnalysis(self, policy: ExecutionPolicy, sample_index: int) -> None:
         self._ApplySampleProperties(sample_index)
@@ -463,6 +468,7 @@ def Factory(
     policy_weights = {name: float(w) for name, w in zip(policy_names, scenario_weights)}
 
     shared_state = _SharedMaterialSamplesState(
+        base_name=base_name,
         model=model,
         parameters=settings,
         optimization_problem=optimization_problem,
