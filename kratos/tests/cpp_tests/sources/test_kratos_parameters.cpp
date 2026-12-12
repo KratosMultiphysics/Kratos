@@ -567,6 +567,24 @@ KRATOS_TEST_CASE_IN_SUITE(KratosParametersAddEmptyArray, KratosCoreFastSuite)
     KRATOS_EXPECT_EQ(kp["new_array"].size(), 0);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(KratosParametersPop, KratosCoreFastSuite)
+{
+    Parameters array(R"([1, {"value": 2}, 3])");
+    auto removed = array.Pop(1);
+
+    KRATOS_EXPECT_EQ(removed["value"].GetInt(), 2);
+    removed["value"].SetInt(4);
+    KRATOS_EXPECT_EQ(array.WriteJsonString(), "[1,3]");
+}
+
+KRATOS_TEST_CASE_IN_SUITE(KratosParametersPopInvalidIndex, KratosCoreFastSuite)
+{
+    Parameters array("[1]");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(array.Pop(1), "Index exceeds array size");
+    KRATOS_EXPECT_EQ(array.Pop(0).GetInt(), 1);
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(array.Pop(0), "Index exceeds array size");
+}
+
 KRATOS_TEST_CASE_IN_SUITE(KratosParametersRemoveValue, KratosCoreFastSuite)
 {
     Parameters kp = Parameters(GetJSONString());

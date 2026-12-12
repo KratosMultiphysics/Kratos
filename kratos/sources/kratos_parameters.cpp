@@ -1259,6 +1259,19 @@ void Parameters::Append(const Parameters& rValue)
 /***********************************************************************************/
 /***********************************************************************************/
 
+Parameters Parameters::Pop(const IndexType Index)
+{
+    KRATOS_ERROR_IF_NOT(IsArray()) << "Pop requires an array parameter." << std::endl;
+    KRATOS_ERROR_IF(Index >= mpValue->size()) << "Index exceeds array size. Index value is : " << Index << std::endl;
+
+    const auto p_value = Kratos::make_shared<nlohmann::json>(std::move((*mpValue)[Index]));
+    mpValue->erase(Index);
+    return Parameters(p_value.get(), p_value);
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
 void Parameters::CopyValuesFromExistingParameters(
     const Parameters OriginParameters,
     const std::vector<std::string>& rListParametersToCopy
