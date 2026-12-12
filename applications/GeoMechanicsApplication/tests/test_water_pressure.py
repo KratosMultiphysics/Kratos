@@ -328,14 +328,17 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         for idx, node_nr in enumerate(middle_right_n_nbrs):
             self.assertAlmostEqual(p_middle_right_analytic[idx], water_pressure[node_nr], delta=1e-6)
 
-    @KratosUnittest.skip("check if test is correct")
     def test_normal_load_triangle_3n_fic(self):
         test_name = 'test_normal_load_triangle_3n_fic'
         file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
-        n_dim = 2
-        self.assert_linear_elastic_saturated_block(simulation, n_dim)
+        # A linear triangle can reproduce constant strain. Match the saturated unit
+        # weight to the water pressure gradient so only the surcharge produces strain.
+        self.assert_linear_elastic_saturated_block(simulation, 2, unit_weight=1e4, surcharge=1e4)
+        for coordinates, displacement in zip(test_helper.get_nodal_coordinates(simulation),
+                                             test_helper.get_displacement(simulation)):
+            self.assertAlmostEqual(displacement[1], -1e4 * coordinates[1] / 3e7)
 
     def test_normal_load_triangle_6n(self):
         test_name = 'test_normal_load_triangle_6n'
@@ -361,7 +364,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         n_dim = 3
         self.assert_linear_elastic_saturated_block(simulation, n_dim)
 
-    def assert_linear_elastic_saturated_block(self, simulation, n_dim):
+    def assert_linear_elastic_saturated_block(self, simulation, n_dim, unit_weight=0.0, surcharge=0.0):
         """
         Assert results of a linear elastic fully saturated block. The sides of the block can move freely in vertical
         direction and are fixed in horizontal direction. The bottom of the block is fixed. On top of the block, a
@@ -369,7 +372,8 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         total stresses, effective stresses, displacements, green langrange strains and water pressure.
 
         :param simulation: Kratos simulation
-        :param top_node_nbrs: node numbers of the nodes at the top of the geometry
+        :param unit_weight: saturated weight per unit volume (N/m³)
+        :param surcharge: additional compressive load at the top (Pa)
         :param n_dim: number of dimensions
         :return:
         """
@@ -426,8 +430,10 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
 
         expected_total_stress_xx = [gauss_coordinate_y * 1e4 - 2e4 for gauss_coordinate_y in gauss_coordinates_y]
         if n_dim >= 2:
-            expected_eff_stress_yy = [(1 - gauss_coordinate_y) * 1e4 for gauss_coordinate_y in gauss_coordinates_y]
-            expected_strain_yy = [(1-gauss_coordinate_y) * 0.00033333 for gauss_coordinate_y in gauss_coordinates_y]
+            expected_total_stress_yy = [-1e4 - surcharge - unit_weight * (1 - y) for y in gauss_coordinates_y]
+            expected_eff_stress_yy = [total - pressure for total, pressure in
+                                      zip(expected_total_stress_yy, expected_total_stress_xx)]
+            expected_strain_yy = [stress / 3e7 for stress in expected_eff_stress_yy]
         if n_dim >= 3:
             expected_total_stress_zz = expected_total_stress_xx
 
@@ -435,7 +441,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         for idx, total_stress_xx in enumerate(total_stresses_xx):
             self.assertAlmostEqual(expected_total_stress_xx[idx], total_stress_xx, 4)
             if n_dim >= 2:
-                self.assertAlmostEqual(-1e4, total_stresses_yy[idx], 1)
+                self.assertAlmostEqual(expected_total_stress_yy[idx], total_stresses_yy[idx], 1)
             if n_dim >= 3:
                 self.assertAlmostEqual(expected_total_stress_zz[idx], total_stresses_zz[idx], 4)
 

@@ -32,7 +32,7 @@ Begin Nodes
 End Nodes
 
 
-Begin Elements SmallStrainUPwDiffOrderElement2D10N
+Begin Elements UPwSmallStrainElement2D10N
   1  1  1  4 13  2  3 16 17 15 14 22
   2  1  4  7 13  5  6 18 19 17 16 23
   3  1  7 10 13  8  9 20 21 19 18 24
