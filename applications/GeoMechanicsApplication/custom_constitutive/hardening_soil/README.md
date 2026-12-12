@@ -207,9 +207,42 @@ At the cohesionless apex the strain must lie in the convex cone of
 permutations of the peak flow. For contractive flow prefer the regular
 branch, which can coexist with a zero-stress solution.
 
-The mobilized ratio is undefined at zero stress when $c=0$. For a
-discontinuous activation, first try a departure with $d=0$. Accept it
-only if $s_3>0$ and the returned ratio is below $0.75\sin\phi$.
+For $u_*=0.75\sin\phi$ with a **positive** jump $d_+=d_R(u_*)>0$,
+the two limiting flows may point towards each other. Neither $d=0$
+nor $d=d_+$ can then sustain the loading. Complete the graph at $u_*$
+by allowing part of the slip to dilate. This is a numerical convention
+for Eq. 148. If $\lambda_+$ of the total slip $\lambda$ occurs on
+the mobilized side, its dilative volume is $v_s=d_+\lambda_+$.
+Summing the two strain increments gives
+
+```math
+\Delta\varepsilon^s =
+\frac{\lambda}{2}(1,0,-1)^T-\frac{v_s}{2}(1,0,1)^T,\qquad
+0<v_s<d_+\lambda,\qquad
+s_1=b+\frac{2u_*}{1-u_*}(b+a).
+```
+
+This is the limit of alternating flow on the two sides. Retain
+$\lambda=B-\gamma_0>0$ and replace $z_1$ by $s_1+\kappa v_s$.
+Differentiate the stress constraint and both terms in the strain.
+Project on a tied edge and add the cap strain as before. Test this
+interior solution first when starting on the switch, including at
+the cohesionless origin, or in the last localized interval. For
+an endpoint use the applicable one-sided flow. Treat volumes
+within $64\epsilon_\mathrm{mach}\max_i |s_i|/\kappa$ of an endpoint
+as unresolved in $z_1-s_1$. At zero slip use the shear-inactive
+rate, allowing $64\epsilon_\mathrm{mach}$ relative roundoff on
+the incoming shear history. At the switch try one further Newton
+correction after convergence and keep it if it reduces the residual.
+Use the
+local stress tolerance to identify the switch, also bounding the
+ratio error by $10^{-8}$ when the denominator is positive.
+A negative jump can have two distinct admissible departures. Keep
+the incoming branch there, with the following rule at the origin.
+
+The mobilized ratio is undefined at zero stress when $c=0$. If there
+is no interior solution on the switch, first try a departure with $d=0$.
+Accept a shearing departure only if $s_3>0$ and $u\le u_*$ to tolerance.
 Otherwise use the mobilized return, retaining the peak rule for slip
 at the origin. This selection recovers the limit along a sub-threshold
 proportional ray. For example, $s=t(0.01175,0.006,0.005)$ kPa with
@@ -248,7 +281,8 @@ The strength and shear
 inequality tolerance is $10^{-8}$ relative to stress and shear scales.
 The cap equality or inequality holds by construction. Failed returns and
 discontinuous dilatancy activations trigger bisection up to depth 12.
-The final crossing interval uses the incoming flow. A void cutoff crossing
+The final crossing interval uses the incoming flow unless the stress
+ratio stays on the positive jump. A void cutoff crossing
 splits the increment at the exact logarithmic volume change, including on
 reversal. A failed trial leaves the input state unchanged.
 
@@ -314,6 +348,16 @@ rotated inverse solution and centered perturbations of all six columns.
 They require relative norm error below $10^{-4}$. The tests also cover
 one-sided sliding, cutoff reversal with and without continued shear,
 and rollback after exhaustion.
+
+For the sustained switch test set $\psi=20^\circ$, $p_{c,0}=500$ kPa
+and impose $u=u_*$ on the Hostun card. Let $x=2u_* /(1-u_*)$ and
+$s_2=(s_1+s_3)/2$. For $b$ increasing from 100 to 105 kPa with
+$d=d_+/2$, $\Delta\gamma=0.000197764845$. Since
+$\Delta(\varepsilon_1-\varepsilon_3)=(1+\nu)x\Delta b/E_*+\Delta\gamma$,
+changing both extreme strains equally by $|h|<d_+\Delta\gamma/4$
+leaves the stresses fixed. The tangent must annihilate $(1,0,1)^T$.
+Additional tests cover entry from below, loading from zero stress
+and an upper edge with cohesion and cap hardening.
 
 The rotated elastic unloading and low-confinement peak/cap tests
 prescribe the end state for one implicit increment. For the former,

@@ -207,7 +207,7 @@ SoilMaterial::PrincipalVector HardeningSoilMaterial::ShearResponse::FlowDirectio
 
 SoilMaterial::Dilatancy HardeningSoilMaterial::DilatancyBranch(const PrincipalVector& rStress) const
 {
-    const double threshold = mobilization_threshold * mSinPhi;
+    const double threshold = DilatancyThreshold();
     const bool   has_jump  = mSinPsi < 0.0 || (mSinPsi > 0.0 && mSinPhiCritical < threshold);
     if (!has_jump) return Dilatancy::Automatic;
     const double q     = rStress[0] - rStress[2];
@@ -257,7 +257,7 @@ HardeningSoilMaterial::ShearResponse HardeningSoilMaterial::CalculateShear(doubl
     const double mobilized = q / sum;
     // PLAXIS 2D 2024.1, Eq. 148. The cutoff suppresses the shear volume increment.
     if (Branch == Dilatancy::Mobilized ||
-        (Branch == Dilatancy::Automatic && mobilized >= mobilization_threshold * mSinPhi)) {
+        (Branch == Dilatancy::Automatic && mobilized >= DilatancyThreshold())) {
         if (mSinPsi <= 0.0) {
             response.mDilatancy = mSinPsi;
         } else if (mobilized > mSinPhiCritical) {

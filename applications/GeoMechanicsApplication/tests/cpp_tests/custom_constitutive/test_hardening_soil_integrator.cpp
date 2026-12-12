@@ -268,6 +268,25 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ApexBelowSwitch, KratosGeoMechanicsFastS
     }
 }
 
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ApexNearSwitch, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // The distance to the activation threshold is smaller than the
+    // residual tolerance in stress. Roundoff in the sub-threshold
+    // candidate must not force a jump to a contractive departure.
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 100.);
+    properties.SetValue(GEO_DILATANCY_ANGLE, -30.);
+    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto initial    = integrator.Initialize(ZeroVector(4));
+    const auto increment  = UblasUtilities::CreateVector(
+        {-1.0639322709566453e-4, -2.0570281834938262e-5, 6.5252663425788e-5, 0.});
+    const auto stress = UblasUtilities::CreateVector({-0.00733404237, -0.00516702118, -0.003, 0.});
+    const auto end    = integrator.Integrate(initial, increment);
+    // As in ApexBelowSwitch, bound the stress error by 1.e-9 of the floor.
+    KRATOS_EXPECT_VECTOR_NEAR(end.mStressVector, stress, 1.e-11);
+    KRATOS_EXPECT_NEAR(end.mPlasticShearStrain, 0.00013713762364811913, 1.e-13);
+}
+
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ApexAboveSwitch, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // For s = t (0.0145,0.006,0.005) kPa, u = 19/39 is above the switch.

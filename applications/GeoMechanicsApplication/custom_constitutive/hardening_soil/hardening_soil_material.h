@@ -63,6 +63,8 @@ public:
 
     [[nodiscard]] double PressureExponent() const { return mExponent; }
 
+    [[nodiscard]] double DilatancyThreshold() const { return mobilization_threshold * mSinPhi; }
+
     [[nodiscard]] Dilatancy DilatancyBranch(const PrincipalVector& rStress) const;
 
     [[nodiscard]] double Alpha() const { return mAlpha; }
