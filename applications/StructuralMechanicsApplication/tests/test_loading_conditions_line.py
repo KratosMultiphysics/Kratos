@@ -287,6 +287,26 @@ class TestLoadingConditionsLine(KratosUnittest.TestCase):
     def test_LineLoadCondition3D2NRotDof(self):
         self._LineLoadCondition3D2NRotDof()
 
+    def test_line_load_condition_3d2n_dof_list(self):
+        model = KratosMultiphysics.Model()
+        mp = model.CreateModelPart("solid_part")
+        mp.AddNodalSolutionStepVariable(KratosMultiphysics.DISPLACEMENT)
+        mp.AddNodalSolutionStepVariable(KratosMultiphysics.ROTATION)
+        mp.CreateNewNode(1, 0.0, 0.0, 0.0)
+        mp.CreateNewNode(2, 1.0, 0.0, 0.0)
+        cond = mp.CreateNewCondition("LineLoadCondition3D2N", 1, [1, 2], mp.CreateNewProperties(1))
+
+        variables = []
+        for components in (
+            (KratosMultiphysics.DISPLACEMENT_X, KratosMultiphysics.DISPLACEMENT_Y, KratosMultiphysics.DISPLACEMENT_Z),
+            (KratosMultiphysics.ROTATION_X, KratosMultiphysics.ROTATION_Y, KratosMultiphysics.ROTATION_Z),
+        ):
+            for component in components:
+                KratosMultiphysics.VariableUtils().AddDof(component, mp)
+            variables.extend(components)
+            expected_dofs = [node.GetDof(var) for node in mp.Nodes for var in variables]
+            self.assertEqual(cond.GetDofList(mp.ProcessInfo), expected_dofs)
+
     def test_SDLineLoadCondition2D2N(self):
         self._LineLoadCondition2D2N("SmallDisplacement")
 
