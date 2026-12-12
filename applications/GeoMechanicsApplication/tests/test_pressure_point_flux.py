@@ -1,6 +1,7 @@
 import os
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 class KratosGeoMechanicsTransientPressurePointFluxTests(KratosUnittest.TestCase):
@@ -20,7 +21,7 @@ class KratosGeoMechanicsTransientPressurePointFluxTests(KratosUnittest.TestCase)
     def check_water_pressure(self, test_name, etalon_value):
         file_path = test_helper.get_file_path(os.path.join('test_pressure_point_flux', test_name))
         simulation = test_helper.run_kratos(file_path)
-        pressure = test_helper.get_water_pressure(simulation)
+        pressure = result_utilities.get_water_pressure(simulation)
         self.assertAlmostEqual(etalon_value, pressure[2])
 
     def test_pressure_point_flux_line_element2D2N(self):

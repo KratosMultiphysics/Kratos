@@ -6,6 +6,7 @@ import KratosMultiphysics.KratosUnittest as KratosUnittest
 import KratosMultiphysics.GeoMechanicsApplication.geomechanics_analysis as analysis
 from KratosMultiphysics.GeoMechanicsApplication.gid_output_file_reader import GiDOutputFileReader
 import KratosMultiphysics.GeoMechanicsApplication.run_multiple_stages as run_multiple_stages
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 class KratosGeoMechanicsResetTotalsTests(KratosUnittest.TestCase):
@@ -53,8 +54,8 @@ class KratosGeoMechanicsResetTotalsTests(KratosUnittest.TestCase):
         for stage_parameters in parameters_stages:
             stage = analysis.GeoMechanicsAnalysis(model, stage_parameters)
             stage.Run()
-            displacement_stages.append(test_helper.get_displacement(stage))
-            nodal_coordinates_stages.append(test_helper. get_nodal_coordinates(stage))
+            displacement_stages.append(result_utilities.get_displacement(stage))
+            nodal_coordinates_stages.append(result_utilities.get_nodal_coordinates(stage))
 
         os.chdir(cwd)
 
@@ -141,7 +142,7 @@ class KratosGeoMechanicsResetTotalsTests(KratosUnittest.TestCase):
         test_name  = 'shell_with_reset_totals'
         file_path  = test_helper.get_file_path(os.path.join('.', test_name))
         simulation = test_helper.run_kratos(file_path)
-        displacement = test_helper.get_displacement(simulation)
+        displacement = result_utilities.get_displacement(simulation)
         self.assertEqual(displacement[2][2], -20.0)
 
 if __name__ == '__main__':

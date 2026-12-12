@@ -5,6 +5,7 @@ import KratosMultiphysics.GeoMechanicsApplication
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 
 # Import the tests of test_classes to create the suits
+from test_result_utilities import TestResultUtilities
 from test_excavation import KratosGeoMechanicsExcavationTests
 from test_interface import KratosGeoMechanicsInterfaceTests
 from test_reset_totals import KratosGeoMechanicsResetTotalsTests
@@ -96,6 +97,7 @@ def AssembleTestSuites():
 
     # Create an array with the selected tests (Small tests):
     small_test_cases = [
+                        TestResultUtilities,
                         KratosGeoMechanicsExcavationTests,
                         KratosGeoMechanicsResetTotalsTests,
                         KratosGeoMechanicsSoilStructureInteractionTests,

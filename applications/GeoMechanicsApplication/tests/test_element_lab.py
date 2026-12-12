@@ -3,6 +3,7 @@ import os
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 from KratosMultiphysics.GeoMechanicsApplication.gid_output_file_reader import GiDOutputFileReader
 import KratosMultiphysics.GeoMechanicsApplication.run_multiple_stages as run_multiple_stages
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 import KratosGeoUnittest
 from pathlib import Path
@@ -14,15 +15,15 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
     def test_triaxial_drained(self):
         """Regression test for the triaxial experiment on a mohr coulomb model with a constant pore water pressure."""
         file_path = test_helper.get_file_path(os.path.join('test_element_lab', 'test_triaxial', 'drained'))
-        expected_disp = test_helper.get_values_from_csv_as_vectors(
+        expected_disp = result_utilities.get_values_from_csv_as_vectors(
             Path(file_path) / "expected_disp.csv",
             ["node_id"],
             ["disp_x", "disp_y", "disp_z"])
-        expected_stress = test_helper.get_values_from_csv_as_vectors(
+        expected_stress = result_utilities.get_values_from_csv_as_vectors(
             Path(file_path) / "expected_stress.csv",
             ["element_id", "ip_index"],
             ["stress_xx", "stress_yy", "stress_zz", "stress_xy", "stress_yz", "stress_xz"])
-        expected_strain = test_helper.get_values_from_csv_as_vectors(
+        expected_strain = result_utilities.get_values_from_csv_as_vectors(
             Path(file_path) / "expected_strain.csv",
             ["element_id", "ip_index"],
             ["strain_xx", "strain_yy", "strain_zz", "strain_xy", "strain_yz", "strain_xz"])
@@ -34,15 +35,15 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
         Regression test for the undrained triaxial experiment.
         """
         file_path = test_helper.get_file_path(os.path.join('test_element_lab', 'test_triaxial', 'undrained'))
-        expected_disp = test_helper.get_values_from_csv_as_vectors(
+        expected_disp = result_utilities.get_values_from_csv_as_vectors(
             Path(file_path) / "expected_disp.csv",
             ["node_id"],
             ["disp_x", "disp_y", "disp_z"])
-        expected_stress = test_helper.get_values_from_csv_as_vectors(
+        expected_stress = result_utilities.get_values_from_csv_as_vectors(
             Path(file_path) / "expected_stress.csv",
             ["element_id", "ip_index"],
             ["stress_xx", "stress_yy", "stress_zz", "stress_xy", "stress_yz", "stress_xz"])
-        expected_strain = test_helper.get_values_from_csv_as_vectors(
+        expected_strain = result_utilities.get_values_from_csv_as_vectors(
             Path(file_path) / "expected_strain.csv",
             ["element_id", "ip_index"],
             ["strain_xx", "strain_yy", "strain_zz", "strain_xy", "strain_yz", "strain_xz"])
@@ -81,15 +82,15 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
         result = reader.read_output_from(os.path.join(file_path, output_file_name))
         time = 1.0
 
-        expected_displacement = test_helper.get_values_from_csv_as_vectors(
+        expected_displacement = result_utilities.get_values_from_csv_as_vectors(
             Path(file_path) / "expected_disp.csv",
             ["node_id"],
             ["disp_x", "disp_y", "disp_z"])
-        expected_stress = test_helper.get_values_from_csv_as_vectors(
+        expected_stress = result_utilities.get_values_from_csv_as_vectors(
             Path(file_path) / "expected_stress.csv",
             ["element_id", "ip_index"],
             ["stress_xx", "stress_yy", "stress_zz", "stress_xy", "stress_yz", "stress_xz"])
-        expected_strain = test_helper.get_values_from_csv_as_vectors(
+        expected_strain = result_utilities.get_values_from_csv_as_vectors(
             Path(file_path) / "expected_strain.csv",
             ["element_id", "ip_index"],
             ["strain_xx", "strain_yy", "strain_zz", "strain_xy", "strain_yz", "strain_xz"])
@@ -163,11 +164,11 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
         expected_water_pressures = [[0.0] * 9 for _ in range(nr_of_phases)]
 
         linear_elastic_file_path = test_helper.get_file_path(os.path.join('test_element_lab', 'test_crs', stage_name, 'linear_elastic'))
-        expected_stresses = test_helper.get_values_from_csv_grouped(
+        expected_stresses = result_utilities.get_values_from_csv_grouped(
             Path(linear_elastic_file_path) / "expected_stress.csv",
             ["phase"], ["element_id", "ip_index"],
             ["stress_xx", "stress_yy", "stress_zz", "stress_yz", "stress_xz", "stress_xy"])
-        expected_strains = test_helper.get_values_from_csv_grouped(
+        expected_strains = result_utilities.get_values_from_csv_grouped(
             Path(linear_elastic_file_path) / "expected_strain.csv",
             ["phase"], ["element_id", "ip_index"],
             ["strain_xx", "strain_yy", "strain_zz", "strain_yz", "strain_xz", "strain_xy"])
@@ -176,11 +177,11 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
         self._check_crs_results(stage_name, "linear_elastic", nr_of_phases, expected_stresses, expected_strains, expected_water_pressures, delta_stress=1.0)
 
         mohr_coulomb_file_path = test_helper.get_file_path(os.path.join('test_element_lab', 'test_crs', stage_name, 'mohr_coulomb'))
-        expected_stresses = test_helper.get_values_from_csv_grouped(
+        expected_stresses = result_utilities.get_values_from_csv_grouped(
             Path(mohr_coulomb_file_path) / "expected_stress.csv",
             ["phase"], ["element_id", "ip_index"],
             ["stress_xx", "stress_yy", "stress_zz", "stress_xy", "stress_yz", "stress_xz"])
-        expected_strains = test_helper.get_values_from_csv_grouped(
+        expected_strains = result_utilities.get_values_from_csv_grouped(
             Path(mohr_coulomb_file_path) / "expected_strain.csv",
             ["phase"], ["element_id", "ip_index"],
             ["strain_xx", "strain_yy", "strain_zz", "strain_xy", "strain_yz", "strain_xz"])
@@ -275,7 +276,7 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
         test_name = 'oedometer_ULFEM'
         file_path = test_helper.get_file_path(os.path.join('test_element_lab', test_name))
         simulation = test_helper.run_kratos(file_path)
-        effective_stresses = test_helper.get_cauchy_stress_tensor(simulation)
+        effective_stresses = result_utilities.get_cauchy_stress_tensor(simulation)
         self._assert_oedometer_effective_stresses(effective_stresses, -1e+06, 2)
 
         top_node_nbrs = [1, 2]
@@ -294,7 +295,7 @@ class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
         test_name = 'oedometer_ULFEM_diff_order'
         project_path = test_helper.get_file_path(os.path.join('test_element_lab', test_name))
         simulation = test_helper.run_kratos(project_path)
-        effective_stresses = test_helper.get_cauchy_stress_tensor(simulation)
+        effective_stresses = result_utilities.get_cauchy_stress_tensor(simulation)
         self._assert_oedometer_effective_stresses(effective_stresses, -1e+03, 3)
 
         output_file = os.path.join(project_path, test_name + '.post.res')

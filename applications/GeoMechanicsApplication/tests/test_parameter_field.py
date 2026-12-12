@@ -6,6 +6,7 @@ import KratosMultiphysics as Kratos
 import KratosMultiphysics.GeoMechanicsApplication as KratosGeo
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 from KratosMultiphysics.GeoMechanicsApplication.set_parameter_field_process import SetParameterFieldProcess
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 
 import test_helper
 
@@ -40,7 +41,7 @@ class KratosGeoMechanicsParameterFieldTests(KratosUnittest.TestCase):
         center_coords = [element.GetGeometry().Center() for element in elements]
 
         # Get test results
-        results = test_helper.get_on_integration_points(simulation, KratosGeo.UMAT_PARAMETERS)
+        results = result_utilities.get_on_integration_points(simulation, KratosGeo.UMAT_PARAMETERS)
         default_umat_parameters = [1e3, 0.3, 0.0, 30.0, 0.0, 0.0, 1.0, 0.0]
         # assert
         for center_coord, res in zip(center_coords, results):
@@ -70,7 +71,7 @@ class KratosGeoMechanicsParameterFieldTests(KratosUnittest.TestCase):
         center_coords = [element.GetGeometry().Center() for element in elements]
 
         # Get test results
-        results = test_helper.get_on_integration_points(simulation, KratosGeo.UMAT_PARAMETERS)
+        results = result_utilities.get_on_integration_points(simulation, KratosGeo.UMAT_PARAMETERS)
 
         # assert
         for center_coord, res in zip(center_coords, results):
@@ -94,7 +95,7 @@ class KratosGeoMechanicsParameterFieldTests(KratosUnittest.TestCase):
         center_coords = [element.GetGeometry().Center() for element in elements]
 
         # Get test results
-        results = test_helper.get_on_integration_points(simulation, KratosGeo.UMAT_PARAMETERS)
+        results = result_utilities.get_on_integration_points(simulation, KratosGeo.UMAT_PARAMETERS)
 
         # assert
         for center_coord, res in zip(center_coords, results):
@@ -118,7 +119,7 @@ class KratosGeoMechanicsParameterFieldTests(KratosUnittest.TestCase):
         center_coords = [element.GetGeometry().Center() for element in elements]
 
         # Get test results
-        results = test_helper.get_on_integration_points(simulation, Kratos.YOUNG_MODULUS)
+        results = result_utilities.get_on_integration_points(simulation, Kratos.YOUNG_MODULUS)
 
         # assert
         for center_coord, res in zip(center_coords, results):
@@ -155,7 +156,7 @@ class KratosGeoMechanicsParameterFieldTests(KratosUnittest.TestCase):
         center_coords = [element.GetGeometry().Center() for element in elements]
 
         # Get test results
-        results = test_helper.get_on_integration_points(simulation, Kratos.YOUNG_MODULUS)
+        results = result_utilities.get_on_integration_points(simulation, Kratos.YOUNG_MODULUS)
 
         # assert
         for center_coord, res in zip(center_coords, results):
@@ -182,7 +183,7 @@ class KratosGeoMechanicsParameterFieldTests(KratosUnittest.TestCase):
         center_coords = [element.GetGeometry().Center() for element in elements]
 
         # Get test results
-        results = test_helper.get_on_integration_points(simulation, Kratos.YOUNG_MODULUS)
+        results = result_utilities.get_on_integration_points(simulation, Kratos.YOUNG_MODULUS)
 
         # assert
         for center_coord, res in zip(center_coords, results):

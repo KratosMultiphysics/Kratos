@@ -1,6 +1,7 @@
 import os
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 class KratosGeoMechanicsStrainMeasureTests(KratosUnittest.TestCase):
@@ -29,7 +30,7 @@ E : Young's Modulus (N/m2)
         simulation = test_helper.run_kratos(file_path)
 
         # retrieve displacement top of column
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
 
         # compare top displacement H0 q / E = 10 * -10000 / 20000 = -5 for node 3 direction 2 ( off by 1 )
         top_vertical_displacement = displacements[2][1]
@@ -47,7 +48,7 @@ E : Young's Modulus (N/m2)
         simulation = test_helper.run_kratos(file_path)
 
         # retrieve displacement top of column
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
 
         # compare top displacement H0 (1 - exp(q / E)) = 10 *(1 - exp(-0.5)) = -3.935 for node 3 direction 2 ( off by 1 )
         top_vertical_displacement = displacements[2][1]
@@ -65,7 +66,7 @@ E : Young's Modulus (N/m2)
         simulation = test_helper.run_kratos(file_path)
 
         # retrieve displacement top of column
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
 
         # compare top displacement H0 (-1 + exp(q / E)) = 10 *(-1 + exp(-0.5)) = -3.935 for node 3 direction 2 ( off by 1 )
         top_vertical_displacement = displacements[2][1]
@@ -83,7 +84,7 @@ E : Young's Modulus (N/m2)
         simulation = test_helper.run_kratos(file_path)
 
         # retrieve displacement top of column
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
 
         # compare top displacement H0 q / E = 10 * -10000 / 20000 = -5 for node 3 direction 2 ( off by 1 )
         top_vertical_displacement = displacements[2][1]
@@ -101,7 +102,7 @@ E : Young's Modulus (N/m2)
         simulation = test_helper.run_kratos(file_path)
 
         # retrieve displacement top of column
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
 
         # compare top displacement H0 (1 - exp(q / E)) = 10 *(1 - exp(-0.5)) = -3.935 for node 3 direction 2 ( off by 1 )
         top_vertical_displacement = displacements[2][1]
@@ -119,7 +120,7 @@ E : Young's Modulus (N/m2)
         simulation = test_helper.run_kratos(file_path)
 
         # retrieve displacement top of column
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
 
         # compare top displacement H0 (-1 + exp(q / E)) = 10 *(-1 + exp(-0.5)) = -3.935 for node 3 direction 2 ( off by 1 )
         top_vertical_displacement = displacements[2][1]

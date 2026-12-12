@@ -5,6 +5,7 @@ import os
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 import test_helper
 import KratosMultiphysics.GeoMechanicsApplication.run_multiple_stages as run_multiple_stages
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 
 class KratosGeoMechanicsBenchmarkSet2(KratosUnittest.TestCase):
     """
@@ -29,7 +30,7 @@ class KratosGeoMechanicsBenchmarkSet2(KratosUnittest.TestCase):
         max_y_total_stress_plaxis = -1377.6
         min_y_total_stress_plaxis = -424253.415
 
-        cauchy_stresses_kratos = test_helper.get_cauchy_stress_tensor(stages[-1])
+        cauchy_stresses_kratos = result_utilities.get_cauchy_stress_tensor(stages[-1])
 
         x_cauchy_stress_kratos = [[gauss_point[0,0] for gauss_point in element] for element in cauchy_stresses_kratos]
         y_cauchy_stress_kratos = [[gauss_point[1,1] for gauss_point in element] for element in cauchy_stresses_kratos]
@@ -66,7 +67,7 @@ class KratosGeoMechanicsBenchmarkSet2(KratosUnittest.TestCase):
         max_y_total_stress_plaxis = -1377.6
         min_y_total_stress_plaxis = -424253.415
 
-        cauchy_stresses_kratos = test_helper.get_cauchy_stress_tensor(stages[-1])
+        cauchy_stresses_kratos = result_utilities.get_cauchy_stress_tensor(stages[-1])
 
         x_cauchy_stress_kratos = [[gauss_point[0,0] for gauss_point in element] for element in cauchy_stresses_kratos]
         y_cauchy_stress_kratos = [[gauss_point[1,1] for gauss_point in element] for element in cauchy_stresses_kratos]

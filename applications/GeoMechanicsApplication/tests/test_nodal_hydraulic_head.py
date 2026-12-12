@@ -1,5 +1,6 @@
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 from KratosMultiphysics.GeoMechanicsApplication.gid_output_file_reader import GiDOutputFileReader
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 import os
@@ -48,7 +49,7 @@ class KratosGeoMechanicsHydraulicHeads(KratosUnittest.TestCase):
         post_msh_file_path = os.path.join(
             self.test_path, f"test_nodal_hydraulic_head_{test_no}.post.msh"
         )
-        nodal_coordinates = test_helper.read_coordinates_from_post_msh_file(
+        nodal_coordinates = result_utilities.read_coordinates_from_post_msh_file(
             post_msh_file_path
         )
         # Make sure that we check all nodes

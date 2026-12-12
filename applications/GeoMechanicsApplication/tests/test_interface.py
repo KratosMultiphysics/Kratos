@@ -4,6 +4,7 @@ import os
 import KratosMultiphysics as Kratos
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 class KratosGeoMechanicsInterfaceTests(KratosUnittest.TestCase):
@@ -33,7 +34,7 @@ class KratosGeoMechanicsInterfaceTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('Interface', 'interface_side_cohesive'))
 
         simulation = test_helper.run_kratos(file_path)
-        local_stress_vector = test_helper.get_local_stress_vector(simulation)
+        local_stress_vector = result_utilities.get_local_stress_vector(simulation)
         local_stress_vector_interface = [element for element in local_stress_vector if len(element) == 4]
 
         x_stress = 10000
@@ -58,7 +59,7 @@ class KratosGeoMechanicsInterfaceTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('Interface', 'base_beam'))
 
         simulation = test_helper.run_kratos(file_path)
-        base_displacement = test_helper.get_displacement(simulation)
+        base_displacement = result_utilities.get_displacement(simulation)
 
         base_x_displacement = [displacement[0] for displacement in base_displacement]
         base_y_displacement = [displacement[1] for displacement in base_displacement]
@@ -70,7 +71,7 @@ class KratosGeoMechanicsInterfaceTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('Interface', 'interface_on_beam'))
 
         simulation = test_helper.run_kratos(file_path)
-        interface_displacement = test_helper.get_displacement(simulation)
+        interface_displacement = result_utilities.get_displacement(simulation)
 
         interface_x_displacement = [displacement[0] for displacement in interface_displacement]
         interface_y_displacement = [displacement[1] for displacement in interface_displacement]
@@ -102,9 +103,9 @@ class KratosGeoMechanicsInterfaceTests(KratosUnittest.TestCase):
         soil_elements = [element for element in model_part.Elements if element.GetGeometry().PointsNumber() == 3]
 
         # Get average x-displacement beam- and soil- elements
-        x_displacement_beam_elements = [test_helper.compute_mean_list([node.GetSolutionStepValue(Kratos.DISPLACEMENT)[0]
+        x_displacement_beam_elements = [result_utilities.compute_mean_list([node.GetSolutionStepValue(Kratos.DISPLACEMENT)[0]
                                          for node in beam_element.GetNodes()]) for beam_element in beam_elements]
-        x_displacement_soil_elements = [test_helper.compute_mean_list([node.GetSolutionStepValue(Kratos.DISPLACEMENT)[0]
+        x_displacement_soil_elements = [result_utilities.compute_mean_list([node.GetSolutionStepValue(Kratos.DISPLACEMENT)[0]
                                          for node in soil_element.GetNodes()]) for soil_element in soil_elements]
 
         # Get max x-displacement beam- and soil- elements

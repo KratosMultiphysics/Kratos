@@ -5,6 +5,7 @@ from KratosMultiphysics.GeoMechanicsApplication.gid_output_file_reader import (
     GiDOutputFileReader,
 )
 from KratosMultiphysics.GeoMechanicsApplication.unit_conversions import unit_to_k_unit
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 import os
@@ -996,7 +997,7 @@ class KratosGeoMechanicsBuildingPit(KratosUnittest.TestCase):
                 / "comparison_data"
                 / f"{stage['base_name']}_{object_name}_comparison.csv"
             )
-            comparison_variable = test_helper.get_data_points_from_file(
+            comparison_variable = result_utilities.get_data_points_from_file(
                 path_to_comparison_file, data_point_extractor
             )
             data_series_collection.append(
@@ -1017,7 +1018,7 @@ class KratosGeoMechanicsBuildingPit(KratosUnittest.TestCase):
             return json.load(output_file)
 
     def get_y_coords(self, project_path, stage_base_name, node_ids):
-        coordinates = test_helper.read_coordinates_from_post_msh_file(
+        coordinates = result_utilities.read_coordinates_from_post_msh_file(
             Path(project_path) / f"{stage_base_name}.post.msh", node_ids=node_ids
         )
         return [coord[1] for coord in coordinates]

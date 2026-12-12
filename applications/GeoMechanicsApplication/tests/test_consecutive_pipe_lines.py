@@ -3,6 +3,7 @@ import json
 import math
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 
@@ -35,7 +36,7 @@ class TestConsecutivePipeLines(KratosUnittest.TestCase):
     def model_kratos_run(self, file_path, head):
         self.change_head_level_polder_side(file_path, head)
         simulation = test_helper.run_kratos(file_path)
-        pipe_active = test_helper.get_pipe_active_in_elements(simulation)
+        pipe_active = result_utilities.get_pipe_active_in_elements(simulation)
         return all(pipe_active)
 
     def linear_search(self, file_path, search_array):

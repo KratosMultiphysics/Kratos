@@ -44,6 +44,30 @@ conditions)
 See [residual convergence with master-slave constraints](custom_utilities/README.md#residual-convergence-with-master-slave-constraints)
 for the strategy-dependent handling of master and slave residuals.
 
+### Reading analysis results in Python
+
+The installed GeoMechanics package includes `result_utilities`. For example, to read
+water pressure at node 5 from a GiD ASCII results file at time 1.0:
+
+```python
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
+
+pressures = result_utilities.get_nodal_variable_from_ascii("analysis.post.res", "WATER_PRESSURE")
+print(pressures[1.0][5])
+```
+
+For a completed `GeoMechanicsAnalysis` named `simulation`, use
+`result_utilities.get_water_pressure(simulation)` for current nodal values or
+`result_utilities.get_cauchy_stress_tensor(simulation)` for integration point values
+grouped by element. These functions use the first output process's model part and
+follow its node or element order.
+
+For CSV files, `get_values_from_csv_as_vectors("stress.csv", ["element_id", "ip_index"], ["xx", "yy"])`
+returns a dictionary keyed by `(element_id, ip_index)` with values in `[xx, yy]` order.
+A single key column yields integer keys. For parsed JSON output,
+`get_nodal_values_from_json_output(data, "AXIAL_FORCE", [7, 3], index=0)` returns
+the first recorded values in the requested node order.
+
 ### How to compile Geo-Mechanics Application
 
 Make sure that the following lines are properly set in the configuration file:

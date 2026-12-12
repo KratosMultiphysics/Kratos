@@ -2,6 +2,7 @@ import sys
 import os
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 class KratosGeoMechanicsSoilWeightTests(KratosUnittest.TestCase):
@@ -69,7 +70,7 @@ class KratosGeoMechanicsSoilWeightTests(KratosUnittest.TestCase):
         :param expected_value: expected total stress at the bottom of the model.
         :return:
         """
-        total_stresses = test_helper.get_total_stress_tensor(simulation)
+        total_stresses = result_utilities.get_total_stress_tensor(simulation)
         total_stresses_yy = [integration_point[1,1] for element in total_stresses for integration_point in element]
 
         min_total_stresses_yy = min(total_stresses_yy)

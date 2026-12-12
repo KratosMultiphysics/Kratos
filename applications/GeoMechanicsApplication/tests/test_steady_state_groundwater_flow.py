@@ -2,6 +2,7 @@ import sys
 import os
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 class KratosGeoMechanicsSteadyStateGroundWaterFlowTests(KratosUnittest.TestCase):
@@ -115,7 +116,7 @@ class KratosGeoMechanicsSteadyStateGroundWaterFlowTests(KratosUnittest.TestCase)
         self.assertTrue(error_outflow_discharge < 0.03)
         analytical_solution_water_pressure = -127.53
         # get water pressure
-        water_pressure = test_helper.get_water_pressure(simulation)
+        water_pressure = result_utilities.get_water_pressure(simulation)
         pore_pressure_middle = water_pressure[343]
         error_water_pressure = abs(pore_pressure_middle - analytical_solution_water_pressure) / \
                                   (abs(analytical_solution_water_pressure) + 1e-60)
@@ -141,7 +142,7 @@ class KratosGeoMechanicsSteadyStateGroundWaterFlowTests(KratosUnittest.TestCase)
         :return: total outflow discharge
         """
 
-        hydraulic_discharge = test_helper.get_hydraulic_discharge(simulation)
+        hydraulic_discharge = result_utilities.get_hydraulic_discharge(simulation)
 
         from functools import reduce
         return reduce(lambda a,b: a+b if b>0 else a, hydraulic_discharge, 0)
@@ -154,7 +155,7 @@ class KratosGeoMechanicsSteadyStateGroundWaterFlowTests(KratosUnittest.TestCase)
         :return: total outflow discharge
         """
 
-        hydraulic_discharge = test_helper.get_hydraulic_discharge(simulation)
+        hydraulic_discharge = result_utilities.get_hydraulic_discharge(simulation)
 
         from functools import reduce
         return reduce(lambda a,b: a+b, hydraulic_discharge, 0)

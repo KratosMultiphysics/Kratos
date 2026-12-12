@@ -2,6 +2,7 @@ import os
 import json
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 
@@ -92,8 +93,8 @@ class KratosGeoMechanicsAbsorbingBoundaryColumnTests(KratosUnittest.TestCase):
         simulation = test_helper.run_kratos(file_path)
 
         # get results from calculation
-        coords = test_helper.get_nodal_coordinates(simulation)
-        res = test_helper.get_nodal_variable_from_ascii(output_file_path, "DISPLACEMENT")
+        coords = result_utilities.get_nodal_coordinates(simulation)
+        res = result_utilities.get_nodal_variable_from_ascii(output_file_path, "DISPLACEMENT")
 
         # calculate and check velocity and time of arrival at all nodes
         for node_nbr in node_nbrs:
@@ -107,7 +108,7 @@ class KratosGeoMechanicsAbsorbingBoundaryColumnTests(KratosUnittest.TestCase):
 
             # find index of expected time of wave arrival in time list
             res_keys = list(res.keys())
-            ini_time_idx = test_helper.find_closest_index_greater_than_value(res_keys, expected_ini_time)
+            ini_time_idx = result_utilities.find_closest_index_greater_than_value(res_keys, expected_ini_time)
 
             # calculate velocity after wave arrival
             t1 = res_keys[ini_time_idx]

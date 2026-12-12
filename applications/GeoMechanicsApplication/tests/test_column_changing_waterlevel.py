@@ -1,6 +1,7 @@
 import os
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 from KratosMultiphysics.GeoMechanicsApplication.gid_output_file_reader import GiDOutputFileReader
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 
@@ -111,7 +112,7 @@ class KratosGeoMechanicsChangingWaterLevelTests(KratosUnittest.TestCase):
         """
 
         y_coordinates = []
-        for all_gauss_points_in_element in test_helper.get_gauss_coordinates(simulation):
+        for all_gauss_points_in_element in result_utilities.get_gauss_coordinates(simulation):
             for position in all_gauss_points_in_element:
                 y_coordinates.append(position[1])
         return y_coordinates

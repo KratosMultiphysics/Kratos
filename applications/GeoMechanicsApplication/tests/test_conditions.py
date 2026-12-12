@@ -1,6 +1,7 @@
 import os
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 class KratosGeoMechanicsConditionTests(KratosUnittest.TestCase):
@@ -22,13 +23,13 @@ class KratosGeoMechanicsConditionTests(KratosUnittest.TestCase):
     def check_water_pressure(self, test_name, etalon_value):
         file_path = test_helper.get_file_path(os.path.join('test_conditions', test_name))
         simulation = test_helper.run_kratos(file_path)
-        pressure = test_helper.get_water_pressure(simulation)
+        pressure = result_utilities.get_water_pressure(simulation)
         self.assertAlmostEqual(etalon_value, pressure[2])
 
     def check_displacement(self, test_name, etalon_value, node_index=2):
         file_path = test_helper.get_file_path(os.path.join('test_conditions', test_name))
         simulation = test_helper.run_kratos(file_path)
-        displacement = test_helper.get_displacement(simulation)
+        displacement = result_utilities.get_displacement(simulation)
         self.assertAlmostEqual(etalon_value, displacement[node_index][1])
 
     def test_PwNormalFluxCondition2D2N(self):

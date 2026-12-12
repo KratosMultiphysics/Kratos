@@ -2,6 +2,7 @@ import os
 import KratosMultiphysics                as Kratos
 import KratosMultiphysics.GeoMechanicsApplication as KratosGeo
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 class KratosGeoMechanicsMohrCoulombWithTensionTests(KratosUnittest.TestCase):
@@ -12,12 +13,12 @@ class KratosGeoMechanicsMohrCoulombWithTensionTests(KratosUnittest.TestCase):
     def simulate_mohr_coulomb(self, test_name, dimension):
         file_path = test_helper.get_file_path(os.path.join('test_mohr_coulomb_with_tension_cutoff', test_name))
         simulation = test_helper.run_kratos(file_path)
-        cauchy_stresses = test_helper.get_on_integration_points(simulation, Kratos.CAUCHY_STRESS_TENSOR)
+        cauchy_stresses = result_utilities.get_on_integration_points(simulation, Kratos.CAUCHY_STRESS_TENSOR)
         sig_integrationpoint1_element1 = cauchy_stresses[0][0]
         sig_xx = sig_integrationpoint1_element1[0,0]
         index = dimension - 1
         sig_yy_or_zz = sig_integrationpoint1_element1[index,index]
-        plastic_status_ips = test_helper.get_on_integration_points(simulation, KratosGeo.GEO_PLASTICITY_STATUS)
+        plastic_status_ips = result_utilities.get_on_integration_points(simulation, KratosGeo.GEO_PLASTICITY_STATUS)
         return sig_xx, sig_yy_or_zz, plastic_status_ips[0][0]
 
     def test_dirichlet_corner_return_zone_2d(self):
@@ -90,7 +91,7 @@ class KratosGeoMechanicsMohrCoulombWithTensionTests(KratosUnittest.TestCase):
         test_name = "interface_coulomb_2plus2"
         file_path = test_helper.get_file_path(os.path.join('test_mohr_coulomb_with_tension_cutoff', test_name))
         simulation = test_helper.run_kratos(file_path)
-        reaction = test_helper.get_nodal_variable(simulation, Kratos.REACTION)
+        reaction = result_utilities.get_nodal_variable(simulation, Kratos.REACTION)
         self.assertAlmostEqual(176.1686911267587877808, reaction[0][0])
         
 if __name__ == '__main__':
