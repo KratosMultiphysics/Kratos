@@ -884,7 +884,10 @@ The law returns the **committed** `CAUCHY_STRESS_VECTOR` (read-only) and
 outputs of `CalculateMaterialResponseCauchy`. Only
 `FinalizeMaterialResponseCauchy` commits the accepted strain. A binary
 restart retains the strain datum. Material constants are reconstructed from
-the restored properties, so use the same material card.
+the restored properties, so use the same material card. When calling the
+law directly, call `InitializeMaterial` after changing a property, including
+before retrying a failed initialization with a corrected card. Clearing
+`STATE_VARIABLES` resets the history but retains the material constants.
 
 ### 4.3 Element and solver considerations
 

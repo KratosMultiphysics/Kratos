@@ -616,9 +616,9 @@ void PrincipalReturn::UpdateConstitutiveSensitivity(const Correction& rPoint,
     }
 }
 
-bool IsFinite(const Vector& rVector)
+bool IsFinite(const auto& rValues)
 {
-    return std::all_of(rVector.begin(), rVector.end(),
+    return std::all_of(rValues.begin(), rValues.end(),
                        [](double Value) { return std::isfinite(Value); });
 }
 
@@ -662,8 +662,12 @@ HardeningSoilMaterialState HardeningSoilIntegrator::Initialize(const Vector& rEf
         << mMaterial.PropertyId();
     const auto shear = mMaterial.CalculateShear(principal[0], principal[2]);
     if (!pHistory) {
-        const double initial_cap = mMaterial.InitialCap(principal);
-        return {rEffectiveStress, shear.mHardening, initial_cap, mInitialVoidRatio};
+        const auto initial = MaterialState{rEffectiveStress, shear.mHardening,
+                                           mMaterial.InitialCap(principal), mInitialVoidRatio};
+        KRATOS_ERROR_IF_NOT(IsValidState(initial))
+            << "Invalid state from initial stress " << rEffectiveStress
+            << " in Hardening Soil property with Id " << mMaterial.PropertyId();
+        return initial;
     }
 
     // A restored cap may already have grown beyond the initial material input.
@@ -737,11 +741,16 @@ HardeningSoilMaterialState HardeningSoilIntegrator::Integrate(const MaterialStat
         << "Invalid Hardening Soil increment in property with Id " << mMaterial.PropertyId();
     KRATOS_ERROR_IF_NOT(IsValidState(rInitialState))
         << "Invalid Hardening Soil state in property with Id " << mMaterial.PropertyId();
+    const auto set_tangent = [this, pTangent, size](const Matrix& rSensitivity) {
+        KRATOS_ERROR_IF_NOT(IsFinite(rSensitivity.data()))
+            << "Invalid Hardening Soil tangent in property with Id " << mMaterial.PropertyId();
+        *pTangent = subrange(rSensitivity, 0, size, 0, size);
+    };
     auto result = rInitialState;
     if (norm_inf(rStrainIncrement) == 0.0) {
         if (pTangent) {
             const auto principal = mMaterial.PrincipalStresses(rInitialState.mStressVector);
-            *pTangent            = mMaterial.Eur(principal[2]) * mUnitStiffness;
+            set_tangent(mMaterial.Eur(principal[2]) * mUnitStiffness);
         }
         return result;
     }
@@ -785,13 +794,7 @@ HardeningSoilMaterialState HardeningSoilIntegrator::Integrate(const MaterialStat
 
     KRATOS_ERROR_IF_NOT(IsValidState(result))
         << "Invalid Hardening Soil result in property with Id " << mMaterial.PropertyId();
-    if (pTangent) {
-        const auto  finite = [](double Value) { return std::isfinite(Value); };
-        const auto& r_data = sensitivity.data();
-        KRATOS_ERROR_IF_NOT(std::all_of(r_data.begin(), r_data.end(), finite))
-            << "Invalid Hardening Soil tangent in property with Id " << mMaterial.PropertyId();
-        *pTangent = subrange(sensitivity, 0, size, 0, size);
-    }
+    if (pTangent) set_tangent(sensitivity);
     return result;
     KRATOS_CATCH("")
 }

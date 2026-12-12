@@ -131,6 +131,45 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_InitialData, KratosGeoMechanicsFastSu
     KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, CAUCHY_STRESS_VECTOR), point.mStress, 0.);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_InitOverflow, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // The stress components are finite but their sum for the cap overflows.
+    // Check both ordinary and small reference pressures.
+    for (const double scale : {1.0, 1.e-6}) {
+        auto law              = HardeningSoilLaw{std::make_unique<PlaneStrain>()};
+        auto point            = MaterialPoint{};
+        point.mProperties     = MakeHostunProperties(scale);
+        const double pressure = std::numeric_limits<double>::max() / 2.0;
+        point.mStress[0] = point.mStress[1] = point.mStress[2] = -pressure;
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(point.Initialize(law), "initial stress");
+        KRATOS_EXPECT_TRUE(GetVector(law, STATE_VARIABLES).empty());
+
+        point.mStress[0] = point.mStress[1] = point.mStress[2] = -100.0 * scale;
+        law.InitializeMaterialResponseCauchy(point.mParameters);
+        KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, CAUCHY_STRESS_VECTOR), point.mStress, 0.0);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_TangentRange, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // With m = 1, Eur = 600 p and Dxx,xx = 10 Eur / 9. The first case
+    // overflows only the stiffness matrix, the second already overflows Eur.
+    const double limit = std::numeric_limits<double>::max() / 600.0;
+    for (const double pressure : {0.95 * limit, 2.0 * limit}) {
+        auto law   = HardeningSoilLaw{std::make_unique<PlaneStrain>()};
+        auto point = MaterialPoint{};
+        point.mProperties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 1.0);
+        point.mStress[0] = point.mStress[1] = point.mStress[2] = -pressure;
+        point.Initialize(law);
+        const auto history = GetVector(law, STATE_VARIABLES);
+
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(point.Calculate(law, true, true),
+                                          "Invalid Hardening Soil tangent");
+        KRATOS_EXPECT_MATRIX_NEAR(point.mTangent, ZeroMatrix(4, 4), 0.0);
+        KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, STATE_VARIABLES), history, 0.0);
+    }
+}
+
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_OutputBuffers, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto law   = HardeningSoilLaw{std::make_unique<PlaneStrain>()};
@@ -227,6 +266,23 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_Rollback, KratosGeoMechanicsFastSuite
                               GetVector(*p_control, CAUCHY_STRESS_VECTOR), 1.e-8);
     const auto expected_history = GetVector(*p_control, STATE_VARIABLES);
     KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, STATE_VARIABLES), expected_history, 1.e-11);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_TrialOverflow, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto law   = HardeningSoilLaw{std::make_unique<PlaneStrain>()};
+    auto point = MaterialPoint{};
+    point.Initialize(law);
+    const auto initial = point.mStress;
+    const auto history = GetVector(law, STATE_VARIABLES);
+
+    // The strain is finite but its product with the shear modulus overflows.
+    point.mStrain[3] = 1.e305;
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(point.Calculate(law, true, false), "Nonfinite stress");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(point.Commit(law), "Nonfinite stress");
+    KRATOS_EXPECT_VECTOR_NEAR(point.mStress, initial, 0.0);
+    KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, CAUCHY_STRESS_VECTOR), initial, 0.0);
+    KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, STATE_VARIABLES), history, 0.0);
 }
 
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_StageTransfer, KratosGeoMechanicsFastSuiteWithoutKernel)

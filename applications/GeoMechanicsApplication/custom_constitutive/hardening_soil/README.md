@@ -255,12 +255,14 @@ Use a ratio of one on elastic branches.
 The resulting tangent generally lacks major symmetry.
 
 The common principal-stress utility tests off-diagonal components against
-an absolute tolerance of $10^{-16}$. To resolve small stresses in units
-such as MPa and GPa, divide the tensor before diagonalization by
-$b_s=2^{\min(0,\lfloor\log_2 p_\mathrm{ref}\rfloor)}$, using the numerical
-value of the reference pressure in the chosen unit. Multiply the principal
-values by $b_s$ afterwards. This keeps the input reference scale at least
-one and avoids rounding from a non-binary scale factor.
+an absolute tolerance of $10^{-16}$. To resolve directions even at low
+confinement, let $x$ be the maximum absolute component of the current
+stress tensor. For $x>0$, divide by $b_s=2^{\lfloor\log_2 x\rfloor}$
+before diagonalization and multiply the principal values by $b_s$
+afterwards. This binary scale places the largest magnitude in $[1,2)$
+without rounding its significand. Use $b_s=1$ for zero stress.
+Reject nonfinite trial stresses, principal stresses, derived histories and
+requested tangents before writing any output or committing a new state.
 
 At equal eigenvalues use a symmetric minor-stress derivative. Preserve
 elastic splitting and suppress relative rotation on a persistent plastic
@@ -278,6 +280,8 @@ conversion can therefore change a tangent more than the stress, particularly
 for gaps close to the tie tolerance. The `HardeningSoil_ScaledTangent` test
 uses a $10^{-10}$ kPa gap at 1 kPa confinement in Pa, kPa, MPa and GPa.
 It checks a nonzero normal response to engineering shear analytically.
+`HardeningSoil_SmallConfinement` repeats this check in plane strain at
+$10^{-4}$ kPa confinement with the same relative gap.
 
 ### Material-point verification
 

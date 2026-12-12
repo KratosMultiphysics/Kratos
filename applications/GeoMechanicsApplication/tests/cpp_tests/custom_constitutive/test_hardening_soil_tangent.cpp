@@ -228,4 +228,28 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ScaledTangent, KratosGeoMechanicsFastSui
     }
 }
 
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_SmallConfinement, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Repeat the unloading of HardeningSoil_ScaledTangent in the xy plane.
+    // The relative principal gap is unchanged, but s3 is now 1.e-6 of p_ref.
+    constexpr double pressure = 1.e-4;
+    constexpr double h        = 5.e-11 * pressure;
+    const double     eur      = 60000. * std::pow(pressure / 100., 0.65);
+    const double     axial    = 0.24 * pressure;
+    const double     lateral  = -0.2 * axial - 0.8 * h;
+    const auto scaled = UblasUtilities::CreateVector({lateral, lateral, axial + 0.4 * h, -2.4 * h});
+    const Vector increment = scaled / eur;
+    for (const double scale : {1000., 1., 1.e-3, 1.e-6}) {
+        auto properties = MakeHostunProperties(scale);
+        properties.SetValue(GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS, -0.01 * pressure * scale);
+        const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+        const auto start      = UblasUtilities::CreateVector({-1., -1., -2.78, 0.});
+        const auto initial    = integrator.Initialize((pressure * scale) * start);
+        auto       tangent    = Matrix{};
+        const auto state      = integrator.Integrate(initial, increment, &tangent);
+        KRATOS_EXPECT_NEAR(state.mStressVector[2] / (pressure * scale), -2.54, 1.e-10);
+        KRATOS_EXPECT_NEAR(tangent(2, 3) / (scale * eur), 0.0325, 1.e-7);
+    }
+}
+
 } // namespace Kratos::Testing

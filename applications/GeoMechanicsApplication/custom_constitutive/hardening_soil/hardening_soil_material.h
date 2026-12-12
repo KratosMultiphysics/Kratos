@@ -105,7 +105,6 @@ private:
     double                  mEurRef                 = 0.0;
     double                  mPoissonRatio           = 0.0;
     double                  mReferencePressure      = 0.0;
-    double                  mSpectralScale          = 1.0;
     double                  mPressureFloor          = 0.0;
     double                  mExponent               = 0.0;
     double                  mShift                  = 0.0;
