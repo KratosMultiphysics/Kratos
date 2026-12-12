@@ -166,6 +166,32 @@ class TestLinearSolvers(KratosUnittest.TestCase):
             }
             """)
 
+    def test_scaling_solver_reuses_system(self):
+        from KratosMultiphysics import python_linear_solver_factory
+
+        settings = KratosMultiphysics.Parameters('''{
+            "solver_type": "bicgstab",
+            "preconditioner_type": "none",
+            "scaling": true
+        }''')
+        solver = python_linear_solver_factory.ConstructSolver(settings)
+        matrix = KratosMultiphysics.SparseMatrix(2, 2)
+        matrix[0, 0] = 4.0
+        matrix[1, 1] = 9.0
+        matrix.Compress()
+        rhs = KratosMultiphysics.Vector([4.0, 18.0])
+        solution = KratosMultiphysics.Vector([0.0, 0.0])
+
+        self.assertTrue(solver.Solve(matrix, solution, rhs))
+        self.assertVectorAlmostEqual(solution, [1.0, 2.0])
+        self.assertEqual((matrix[0, 0], matrix[1, 1]), (4.0, 9.0))
+        self.assertEqual(list(rhs), [4.0, 18.0])
+
+        # The previous solution is an exact initial guess for the reused system.
+        self.assertTrue(solver.Solve(matrix, solution, rhs))
+        self.assertVectorAlmostEqual(solution, [1.0, 2.0])
+        self.assertEqual(solver.GetIterationsNumber(), 0)
+
     def test_bicgstab_exactly_preconditioned(self):
         """A tridiagonal system, on which ILU0 drops no fill-in and is therefore an exact
         factorization. The preconditioned Krylov iteration then reaches the solution within
