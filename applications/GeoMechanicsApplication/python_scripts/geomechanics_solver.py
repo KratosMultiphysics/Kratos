@@ -127,6 +127,7 @@ class GeoMechanicalSolver(PythonSolver):
                 "coarsening_type": "aggregation"
             },
             "problem_domain_sub_model_part_list": [""],
+            "soil_domain_sub_model_part_list": [],
             "processes_sub_model_part_list": [""],
             "body_domain_sub_model_part_list": [""]
         }""")
@@ -215,6 +216,8 @@ class GeoMechanicalSolver(PythonSolver):
 
         sub_model_part_names = [f"sub_{name.GetString()}" for name in self.settings["body_domain_sub_model_part_list"].values()]
         self.body_domain_sub_sub_model_part_list = KratosMultiphysics.Parameters(json.dumps(sub_model_part_names))
+
+        self._prepare_aggregate_soil_model_part()
 
         if not self.main_model_part.ProcessInfo[KratosMultiphysics.IS_RESTARTED]:
             ## Executes the check and prepare model process (Create computing_model_part and set constitutive law)
@@ -405,6 +408,32 @@ class GeoMechanicalSolver(PythonSolver):
 
     def _GetLinearSolver(self):
         return self.linear_solver
+
+    def _prepare_aggregate_soil_model_part(self):
+        names = self.settings["soil_domain_sub_model_part_list"].GetStringArray()
+        if not names:
+            return
+
+        if any(name.split(".", 1)[0] == "aggregate_soil" for name in names):
+            raise ValueError("The output part 'aggregate_soil' cannot be a source of soil domains.")
+
+        parts = [self.main_model_part.GetSubModelPart(name) for name in names]
+        node_ids = {node.Id for part in parts for node in part.Nodes}
+        # Legacy UPw interfaces have the same geometry dimension as soil elements.
+        registered_name = KratosMultiphysics.CompareElementsAndConditionsUtility.GetRegisteredName
+        element_ids = {
+            element.Id for part in parts for element in part.Elements
+            if "Interface" not in registered_name(element)
+        }
+
+        if self.main_model_part.HasSubModelPart("aggregate_soil"):
+            aggregate = self.main_model_part.GetSubModelPart("aggregate_soil")
+            aggregate.Elements.clear()
+            aggregate.Nodes.clear()
+        else:
+            aggregate = self.main_model_part.CreateSubModelPart("aggregate_soil")
+        aggregate.AddNodes(list(node_ids))
+        aggregate.AddElements(list(element_ids))
 
     def _ExecuteCheckAndPrepare(self):
         # Auxiliary parameters object for the CheckAndPepareModelProcess
