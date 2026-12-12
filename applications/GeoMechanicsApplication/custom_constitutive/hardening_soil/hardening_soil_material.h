@@ -23,8 +23,10 @@ class KRATOS_API(GEO_MECHANICS_APPLICATION) HardeningSoilMaterial
 public:
     using PrincipalVector = Geo::PrincipalStresses::InternalVectorType;
 
+    enum class Dilatancy { Automatic, Suppressed, Mobilized };
+
     /// Gradients use (major, intermediate, minor) order on the bounded branch.
-    struct ShearResponse {
+    struct KRATOS_API(GEO_MECHANICS_APPLICATION) ShearResponse {
         double          mHardening         = 0.0;
         double          mDilatancy         = 0.0;
         PrincipalVector mHardeningGradient = ZeroVector(3);
@@ -34,6 +36,7 @@ public:
     };
 
     struct CapResponse {
+        double                      mSlope            = 0.0;
         double                      mDeviator         = 0.0;
         double                      mPressure         = 0.0;
         PrincipalVector             mNormal           = ScalarVector(3, 1.0 / 3.0);
@@ -43,18 +46,39 @@ public:
 
     explicit HardeningSoilMaterial(const Properties& rMaterialProperties);
 
+    [[nodiscard]] std::size_t PropertyId() const { return mPropertyId; }
+
+    [[nodiscard]] double ReferencePressure() const { return mReferencePressure; }
+
+    [[nodiscard]] double PoissonRatio() const { return mPoissonRatio; }
+
+    [[nodiscard]] double PeakDilatancy() const { return mSinPsi; }
+
+    [[nodiscard]] double CohesionShift() const { return mShift; }
+
+    [[nodiscard]] double PressureExponent() const { return mExponent; }
+
+    [[nodiscard]] Dilatancy DilatancyBranch(const PrincipalVector& rStress) const;
+
+    [[nodiscard]] double Alpha() const { return mAlpha; }
+
     [[nodiscard]] static PrincipalVector PrincipalStresses(const Vector& rKratosStress);
-    [[nodiscard]] double E50(double Confinement) const;
-    [[nodiscard]] double Eur(double Confinement) const;
+    [[nodiscard]] double                 E50(double Confinement) const;
+    [[nodiscard]] double                 Eur(double Confinement) const;
     [[nodiscard]] double MeanEur(double InitialConfinement, double FinalConfinement) const;
+    [[nodiscard]] double MeanEurDerivative(double InitialConfinement, double FinalConfinement) const;
     [[nodiscard]] Matrix ElasticMatrix(double Confinement, const ConstitutiveLawDimension& rDimension) const;
 
-    [[nodiscard]] double FailureDeviator(double MinorStress) const;
-    [[nodiscard]] ShearResponse CalculateShear(double MajorStress, double MinorStress, bool AtCutOff = false) const;
+    [[nodiscard]] double        FailureSlope() const;
+    [[nodiscard]] double        FailureDeviator(double MinorStress) const;
+    [[nodiscard]] ShearResponse CalculateShear(double    MajorStress,
+                                               double    MinorStress,
+                                               Dilatancy Branch = Dilatancy::Automatic) const;
 
     [[nodiscard]] double      CapAspectRatio() const;
     [[nodiscard]] double      ReferenceCapModulus() const;
     [[nodiscard]] CapResponse CalculateCap(const PrincipalVector& rStress) const;
+    [[nodiscard]] double      CapCompliance(double Pressure) const;
     [[nodiscard]] double      CapVolume(double InitialPressure, double FinalPressure) const;
     [[nodiscard]] double      InitialCap(const PrincipalVector& rStress) const;
 
@@ -63,22 +87,23 @@ private:
     [[nodiscard]] double PressureFactor(double Pressure) const;
     [[nodiscard]] double IntegratedCompliance(double LowerPressure, double UpperPressure) const;
 
-    std::size_t mPropertyId             = 0;
-    double      mAlpha                  = 0.0;
-    double      mCapAspectRatio         = 0.0;
-    double      mReferenceCapModulus    = 0.0;
-    double      mPreconsolidationStress = 0.0;
-    double mE50Ref            = 0.0;
-    double mEurRef            = 0.0;
-    double mPoissonRatio      = 0.0;
-    double mReferencePressure = 0.0;
-    double mPressureFloor     = 0.0;
-    double mExponent          = 0.0;
-    double mShift             = 0.0;
-    double mFailureRatio      = 0.0;
-    double mSinPhi            = 0.0;
-    double mSinPsi            = 0.0;
-    double mSinPhiCritical    = 0.0;
+    std::size_t             mPropertyId             = 0;
+    double                  mAlpha                  = 0.0;
+    double                  mCapAspectRatio         = 0.0;
+    double                  mReferenceCapModulus    = 0.0;
+    double                  mPreconsolidationStress = 0.0;
+    double                  mE50Ref                 = 0.0;
+    double                  mEurRef                 = 0.0;
+    double                  mPoissonRatio           = 0.0;
+    double                  mReferencePressure      = 0.0;
+    double                  mPressureFloor          = 0.0;
+    double                  mExponent               = 0.0;
+    double                  mShift                  = 0.0;
+    double                  mFailureRatio           = 0.0;
+    double                  mSinPhi                 = 0.0;
+    double                  mSinPsi                 = 0.0;
+    static constexpr double mobilization_threshold  = 0.75; // PLAXIS Eq. 148
+    double                  mSinPhiCritical         = 0.0;
 };
 
 } // namespace Kratos

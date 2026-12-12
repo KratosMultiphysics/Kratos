@@ -12,7 +12,7 @@
 #include "custom_constitutive/plane_strain.h"
 #include "custom_constitutive/three_dimensional.h"
 #include "custom_utilities/ublas_utilities.h"
-#include "geo_mechanics_application_variables.h"
+#include "hardening_soil_test_utilities.h"
 #include "testing/testing.h"
 #include "tests/cpp_tests/geo_mechanics_fast_suite_without_kernel.h"
 #include "utilities/math_utils.h"
@@ -22,27 +22,6 @@
 
 namespace Kratos::Testing
 {
-namespace
-{
-Properties MakeHostunProperties(double Scale = 1.0)
-{
-    auto result = Properties{42};
-    result.SetValue(GEO_HS_E50_REF, 20000.0 * Scale);
-    result.SetValue(GEO_HS_EOED_REF, 16000.0 * Scale);
-    result.SetValue(GEO_HS_EUR_REF, 60000.0 * Scale);
-    result.SetValue(GEO_PRESSURE_REFERENCE, 100.0 * Scale);
-    result.SetValue(GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS, -0.01 * Scale);
-    result.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.65);
-    result.SetValue(POISSON_UNLOADING_RELOADING, 0.2);
-    result.SetValue(K0_NC, 1.0 - std::sin(MathUtils<>::DegreesToRadians(34.0)));
-    result.SetValue(GEO_COHESION, 0.0);
-    result.SetValue(GEO_FRICTION_ANGLE, 34.0);
-    result.SetValue(GEO_DILATANCY_ANGLE, 0.0);
-    result.SetValue(GEO_HS_FAILURE_RATIO, 0.9);
-    return result;
-}
-} // namespace
-
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_RejectsInvalidInput, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     const auto check_invalid = [](const Variable<double>& rVariable, double Value) {
@@ -192,7 +171,8 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_MobilizedDilatancy, KratosGeoMec
     KRATOS_EXPECT_NEAR(direction[0] - direction[2], 1., 1.e-14);
     KRATOS_EXPECT_EQ(direction[1], 0.);
     KRATOS_EXPECT_TRUE(340. * direction[0] + 100. * direction[2] > 0.);
-    KRATOS_EXPECT_EQ(material.CalculateShear(340., 100., true).mDilatancy, 0.);
+    KRATOS_EXPECT_EQ(
+        material.CalculateShear(340., 100., HardeningSoilMaterial::Dilatancy::Suppressed).mDilatancy, 0.);
     properties.SetValue(GEO_DILATANCY_ANGLE, -4.);
     const auto contractive = HardeningSoilMaterial{properties};
     KRATOS_EXPECT_EQ(contractive.CalculateShear(200., 100.).mDilatancy, 0.);

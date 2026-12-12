@@ -110,6 +110,10 @@ $p_{c,0}=\sqrt{(p+a)^2+(Q/M)^2}-a$ unless a larger intercept is prescribed.
 Initialize $\gamma_0$ to the largest current $B$ among the principal pairs.
 For $m=1$ the initial $p_c+a$ must be strictly positive. A virgin
 cohesionless cap cannot leave zero under this logarithmic law.
+As $m$ approaches 1 from below, a virgin pressure proportional to
+$(\Delta\varepsilon_v^c)^{1/(1-m)}$ can fall below the representable
+range of double precision. Such paths require a physically justified
+positive initial stress or cap. The stiffness floor does not shift the cap.
 
 For a virgin constrained path prescribe $s_h+a=k(s_v+a)$ where
 $k=(K_0^\mathrm{NC}p_\mathrm{ref}+a)/T$.
@@ -142,6 +146,103 @@ $b\ge0$ (neutral shear for $m=1$). All compliance terms scale identically
 along the ray, proving the lateral increments vanish and Eq. 37 holds.
 This closed-form calibration avoids fitting a discretization-dependent pair
 of constants. Independent constrained replays can test both residuals.
+
+## Stress integration
+
+Use compression-positive variables within the point update. Let $D$ be the
+isotropic elastic stiffness at unit Young's modulus and $b=s_3$. Use the
+integral compliance over the confinement change, including any crossing of
+the stiffness floor,
+
+```math
+E_*^{-1}=\frac{1}{b-b_0}\int_{b_0}^{b}\frac{dt}{E_\mathrm{ur}(t)},
+\qquad T=S_0+E_* D\Delta\varepsilon.
+```
+
+This gives $E_*=E_\mathrm{ur}(b)$ at constant confinement. Recompute the
+ordered eigenvalues $t$ and eigenvectors $U$ of $T$ within Newton's method.
+Plastic flow is coaxial with the returned stress. For a trial unknown $z$,
+use $b=z_3$, $s_1=\min(z_1,b+q_f)$ and $s_2=z_2$ in the open sector.
+At peak the first unknown instead controls extra slip. Eliminate the
+hardening multipliers by consistency, writing $[x]_+=\max(x,0)$,
+
+```math
+\Delta\gamma=[B(s_1,b)-\gamma_0]_+,\quad
+\lambda=\Delta\gamma+[z_1-b-q_f]_+/E_\mathrm{ur}(b_0),\quad
+p_c=\max(p_{c,0},\sqrt{(p+a)^2+(Q/M)^2}-a).
+```
+
+Thus both mechanisms can load together, including on the strength envelope.
+The cap volume increment $v$ follows the integrated law above. With unit
+shear and cap flow directions $n$ and $N$ (normalized by slip and volume),
+solve the three principal equations
+
+```math
+R=P\{s-t+E_*D(\lambda n+vN)\}=0,\qquad z=Pz .
+```
+
+Here $P$ is the identity or averages the upper or lower pair on a tied
+edge. On the upper edge both stresses are strength-limited together.
+A tied pair must accommodate the omitted trial stress difference. For the
+lower pair, the maximum difference in plastic strain is
+$-\lambda n_3+(2\alpha-1)vQ/[M^2(p+a)]$. For the upper pair it is
+$\lambda n_1+(2-\alpha)vQ/[M^2(p+a)]$. Compare with
+$(1+\nu)|t_i-t_j|/E_*$ and reject negative face shares. Check ordering,
+compression, strength and shear admissibility of all three pairs.
+At the cohesionless apex the strain must lie in the convex cone of
+permutations of the peak flow. For contractive flow prefer the regular
+branch, which can coexist with a zero-stress solution.
+
+Newton uses backtracking and at most 32 iterations per candidate. The
+target stress residual is $10^{-11}$ times the largest of the reference,
+previous and current principal stress magnitudes. The strength and shear
+inequality tolerance is $10^{-8}$ relative to stress and shear scales.
+The cap equality or inequality holds by construction. Failed returns and
+discontinuous dilatancy activations trigger bisection up to depth 12.
+The final crossing interval uses the incoming flow. A void cutoff crossing
+splits the increment at the exact logarithmic volume change, including on
+reversal. A failed trial leaves the input state unchanged.
+
+### Algorithmic derivative
+
+For each engineering strain column differentiate the accepted equations,
+including changes to the previous stress, $\gamma_0$ and $p_{c,0}$ from
+earlier substeps. With $A$ the derivative of the unprojected residual
+with respect to $z$, solve with $PAP+I-P$. Differentiate the modulus using
+$\partial_b E_*=E_*(1-E_*/E_\mathrm{ur}(b))/(b-b_0)$ or its limit.
+In the principal frame the off-diagonal derivative is
+$(s_i-s_j)(U^T dT U)_{ij}/(t_i-t_j)$. This includes rotation of the
+elastic trial even when stress and strain increments are noncoaxial.
+The resulting tangent generally lacks major symmetry.
+
+At equal eigenvalues use a symmetric minor-stress derivative. Preserve
+elastic splitting and suppress relative rotation on a persistent plastic
+edge. At hydrostatic cap loading the isotropic selection matches bulk and
+simple shear directions. At switching surfaces the derivative is one-sided.
+Adaptive bisection differentiates the accepted partition. Perturbations
+that change that partition can cross a discontinuity. For a void cutoff the
+fraction itself is differentiated.
+
+### Material-point verification
+
+Run the GeoMechanics C++ tests with `--gtest_filter='*HardeningSoil*'`.
+`test_hardening_soil_paths.cpp` solves radial equilibrium in drained loading
+and prescribes zero volume in sealed loading. At 2% Hostun compression the
+step refinement gives the following values. Stresses are in kPa.
+
+| Steps to 2% | Drained $q$ | Drained $\varepsilon_v$ (%) | Sealed $q$ at 300 | $\Delta u/300$ | Sealed $q$ at 600 | $\Delta u/600$ |
+|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 505.424 | 0.65440 | 303.558 | 0.487178 | 584.006 | 0.464821 |
+| 200 | 505.529 | 0.65454 | 303.563 | 0.487187 | 584.019 | 0.464832 |
+| Independent path | 505.634 | 0.65467 | 303.569 | 0.487196 | 584.031 | 0.464843 |
+
+Constrained tests start at two pressures on the calibration ray and
+recover $K_0^\mathrm{NC}$ and $E_\mathrm{oed}^\mathrm{ref}$ in one and
+16 steps for $c=0,10$ kPa and $m=0.65,1$. Smooth tangent tests use a
+rotated inverse solution and centered perturbations of all six columns.
+They require relative norm error below $10^{-4}$. The tests also cover
+one-sided sliding, cutoff reversal and rollback after exhaustion.
+
 
 ## Independent triaxial calculation
 

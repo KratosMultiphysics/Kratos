@@ -109,8 +109,8 @@ double HardeningSoilMaterial::Eur(double Confinement) const
 // Integral of 1/L(p). log1p and expm1 also handle close pressures and exponents near one.
 double HardeningSoilMaterial::IntegratedCompliance(double LowerPressure, double UpperPressure) const
 {
-    const double lower     = LowerPressure + mShift;
-    const double exponent  = 1.0 - mExponent;
+    const double lower    = LowerPressure + mShift;
+    const double exponent = 1.0 - mExponent;
     if (lower == 0.0) {
         KRATOS_ERROR_IF(exponent == 0.0)
             << "The logarithmic cap needs a positive initial shifted pressure in property with Id "
@@ -132,6 +132,27 @@ double HardeningSoilMaterial::MeanEur(double InitialConfinement, double FinalCon
     return mEurRef * (upper - lower) / integral;
 }
 
+// Derivative with respect to the end point. Interchange the arguments for
+// the starting derivative since the integral mean is symmetric.
+double HardeningSoilMaterial::MeanEurDerivative(double InitialConfinement, double FinalConfinement) const
+{
+    if (std::max(InitialConfinement, FinalConfinement) <= mPressureFloor) return 0.0;
+    const double difference = FinalConfinement - InitialConfinement;
+    const double modulus    = MeanEur(InitialConfinement, FinalConfinement);
+    const double scale      = std::max(FinalConfinement, mPressureFloor) + mShift;
+    if (std::abs(difference) > std::sqrt(std::numeric_limits<double>::epsilon()) * scale) {
+        return modulus * (1.0 - modulus / Eur(FinalConfinement)) / difference;
+    }
+
+    // Limit of the divided difference, weighted by the part above the floor.
+    double fraction = 1.0;
+    if (std::min(InitialConfinement, FinalConfinement) < mPressureFloor) {
+        const double crossing = (mPressureFloor - InitialConfinement) / difference;
+        fraction              = difference > 0.0 ? 1.0 - crossing * crossing : crossing * crossing;
+    }
+    return 0.5 * mExponent * modulus * fraction / scale;
+}
+
 Matrix HardeningSoilMaterial::ElasticMatrix(double Confinement, const ConstitutiveLawDimension& rDimension) const
 {
     return GeoMechanicsConstitutiveLawUtilities::MakeContinuumElasticConstitutiveTensor(
@@ -146,15 +167,26 @@ HardeningSoilMaterial::PrincipalVector HardeningSoilMaterial::ShearResponse::Flo
     return result;
 }
 
+HardeningSoilMaterial::Dilatancy HardeningSoilMaterial::DilatancyBranch(const PrincipalVector& rStress) const
+{
+    const double threshold = mobilization_threshold * mSinPhi;
+    const bool   has_jump  = mSinPsi < 0.0 || (mSinPsi > 0.0 && mSinPhiCritical < threshold);
+    if (!has_jump) return Dilatancy::Automatic;
+    const double q = rStress[0] - rStress[2];
+    return q < threshold * (rStress[0] + rStress[2] + 2.0 * mShift) ? Dilatancy::Suppressed : Dilatancy::Mobilized;
+}
+
+double HardeningSoilMaterial::FailureSlope() const { return 2.0 * mSinPhi / (1.0 - mSinPhi); }
+
 double HardeningSoilMaterial::FailureDeviator(double MinorStress) const
 {
     // The stiffness floor must not increase the Mohr-Coulomb strength.
-    return 2.0 * mSinPhi / (1.0 - mSinPhi) * (MinorStress + mShift);
+    return FailureSlope() * (MinorStress + mShift);
 }
 
-HardeningSoilMaterial::ShearResponse HardeningSoilMaterial::CalculateShear(double MajorStress,
-                                                                           double MinorStress,
-                                                                           bool   AtCutOff) const
+HardeningSoilMaterial::ShearResponse HardeningSoilMaterial::CalculateShear(double    MajorStress,
+                                                                           double    MinorStress,
+                                                                           Dilatancy Branch) const
 {
     auto         response = ShearResponse{};
     const double strength = FailureDeviator(MinorStress);
@@ -174,7 +206,7 @@ HardeningSoilMaterial::ShearResponse HardeningSoilMaterial::CalculateShear(doubl
     if (q == strength) {
         // Only the minor stress can change the peak value. Extra slip is perfectly plastic.
         response.mHardeningGradient[2] = degree * response.mHardening / shifted;
-        response.mDilatancy            = AtCutOff ? 0.0 : mSinPsi;
+        response.mDilatancy            = Branch == Dilatancy::Suppressed ? 0.0 : mSinPsi;
         return response;
     }
     const double derivative        = hyperbolic / denominator - elastic;
@@ -184,7 +216,8 @@ HardeningSoilMaterial::ShearResponse HardeningSoilMaterial::CalculateShear(doubl
     const double sum       = q + 2.0 * shifted;
     const double mobilized = q / sum;
     // PLAXIS 2D 2024.1, Eq. 148. The cutoff suppresses the shear volume increment.
-    if (!AtCutOff && mobilized >= 0.75 * mSinPhi) {
+    if (Branch == Dilatancy::Mobilized ||
+        (Branch == Dilatancy::Automatic && mobilized >= mobilization_threshold * mSinPhi)) {
         if (mSinPsi <= 0.0) {
             response.mDilatancy = mSinPsi;
         } else if (mobilized > mSinPhiCritical) {
@@ -262,12 +295,18 @@ HardeningSoilMaterial::CapResponse HardeningSoilMaterial::CalculateCap(const Pri
     }
 
     const double inverse_square = 1.0 / (mCapAspectRatio * mCapAspectRatio);
-    const double slope          = inverse_square * cap.mDeviator / shifted;
-    noalias(cap.mNormal) += slope * gradient;
+    cap.mSlope                  = inverse_square * cap.mDeviator / shifted;
+    noalias(cap.mNormal) += cap.mSlope * gradient;
     noalias(cap.mPressureGradient) = (shifted / radius) * cap.mNormal;
-    const PrincipalVector slope_gradient = (inverse_square * gradient - ScalarVector(3, slope / 3.0)) / shifted;
+    const PrincipalVector slope_gradient =
+        (inverse_square * gradient - ScalarVector(3, cap.mSlope / 3.0)) / shifted;
     noalias(cap.mNormalDerivative) = outer_prod(gradient, slope_gradient);
     return cap;
+}
+
+double HardeningSoilMaterial::CapCompliance(double Pressure) const
+{
+    return 1.0 / (mReferenceCapModulus * PressureFactor(Pressure));
 }
 
 double HardeningSoilMaterial::CapVolume(double InitialPressure, double FinalPressure) const
