@@ -163,9 +163,11 @@ class TestSensorLocalizationResponse(UnitTest.TestCase):
             "sensor_group_name"         : "sensors",
             "sensor_mask_name"          : "mask_exp",
             "boltzmann_beta"            : 5,
-            "dissimilarity_settings": {
-                "dissimilarity_type": "constant",
-                "dissimilarity_value": 1e-4
+            "required_number_of_sensors": 2.0,
+            "epsilon"                   : 0.02,
+            "alpha_settings": {
+                "type": "constant",
+                "value": 100.0
             }
         }""")
         response = SensorLocalizationResponse("test1", self.model, params, self.optimization_problem)
@@ -213,9 +215,9 @@ class TestSensorLocalizationResponse(UnitTest.TestCase):
             "sensor_group_name"         : "sensors",
             "sensor_mask_name"          : "mask_exp",
             "boltzmann_beta"            : 2,
-            "dissimilarity_settings": {
-                "dissimilarity_type": "constant",
-                "dissimilarity_value": 2.0
+            "alpha_settings": {
+                "type": "constant",
+                "value": 2.0
             }
         }""")
         response = SensorLocalizationResponse("test2", self.model, params, self.optimization_problem)
@@ -223,16 +225,37 @@ class TestSensorLocalizationResponse(UnitTest.TestCase):
         for node in self.sensor_model_part.Nodes:
             node.SetValue(KratosSI.SENSOR_STATUS, (node.Id % 3) / 2)
         self.__UpdateStatusDependents()
-        self.assertAlmostEqual(response.CalculateValue(), 0.686315873871613)
+        masks = np.array([
+            [1, 1, 0, 0],
+            [1, 1, 0, 0],
+            [0, 0, 0, 1],
+            [1, 1, 1, 0],
+            [1, 0, 0, 1],
+            [0, 1, 0, 1]
+        ], dtype=np.float64)
+        statuses = np.array([((i + 1) % 3) / 2.0 for i in range(4)], dtype=np.float64)
+        scaled = masks * statuses[None, :]
+        l1_dists = np.sum(np.abs(scaled[:, None, :] - scaled[None, :, :]), axis=2)
+        eps = 0.02
+        alpha = 2.0
+        x = l1_dists / 1.0
+        x_tilde = 1.0 - eps * np.logaddexp(0.0, (1.0 - x) / eps)
+        weights = (np.exp(-alpha * x_tilde) - np.exp(-alpha)) / (1.0 - np.exp(-alpha))
+        cluster_sizes = np.sum(weights / 6.0, axis=1)
+        boltzmann_ta = Kratos.TensorAdaptors.VariableTensorAdaptor(self.domain_model_part.Elements, Kratos.PRESSURE)
+        boltzmann_ta.data[:] = cluster_sizes
+        boltzmann_op = KratosOA.BoltzmannOperator(2.0)
+        boltzmann_op.Update(boltzmann_ta)
+        self.assertAlmostEqual(response.CalculateValue(), boltzmann_op.CalculateValue(), 12)
 
     def test_CalculateGradient1(self):
         params = Kratos.Parameters("""{
             "sensor_group_name"         : "sensors",
             "sensor_mask_name"          : "mask_exp",
             "boltzmann_beta"            : 5,
-            "dissimilarity_settings"    : {
-                "dissimilarity_type": "constant",
-                "dissimilarity_value": 0.1
+            "alpha_settings"            : {
+                "type": "constant",
+                "value": 5.0
             }
         }""")
         response = SensorLocalizationResponse("test4", self.model, params, self.optimization_problem)
@@ -260,9 +283,9 @@ class TestSensorLocalizationResponse(UnitTest.TestCase):
             "sensor_group_name"         : "sensors",
             "sensor_mask_name"          : "mask_exp",
             "boltzmann_beta"            : 5,
-            "dissimilarity_settings"    : {
-                "dissimilarity_type": "constant",
-                "dissimilarity_value": 1e+5
+            "alpha_settings"            : {
+                "type": "constant",
+                "value": -5.0
             }
         }""")
         response = SensorLocalizationResponse("test5", self.model, params, self.optimization_problem)
@@ -292,18 +315,30 @@ class TestSensorLocalizationResponse(UnitTest.TestCase):
         self.sensor_mask_status.Update()
         self.sensor_mask_status_kd_tree.Update()
 
-        utils_kd = KratosSI.Responses.SensorLocalizationResponseUtils(self.sensor_mask_status_kd_tree, 5.0, 1e-3)
+        utils_kd = KratosSI.Responses.SensorLocalizationResponseUtils(self.sensor_mask_status_kd_tree, 5.0, 1.0, 0.02)
         kd_tree_brute = KratosSI.SensorMaskStatusKDTree(self.sensor_mask_status, 100, 0, False)
         kd_tree_brute.Update()
-        utils_brute = KratosSI.Responses.SensorLocalizationResponseUtils(kd_tree_brute, 5.0, 1e-3)
+        utils_brute = KratosSI.Responses.SensorLocalizationResponseUtils(kd_tree_brute, 5.0, 1.0, 0.02)
 
-        for dissim in [0.5, 100.0]:
-            v_kd = utils_kd.CalculateValue(dissim)
-            v_br = utils_brute.CalculateValue(dissim)
+        for alpha in [-5.0, 0.0, 5.0, 20.0]:
+            v_kd = utils_kd.CalculateValue(alpha)
+            v_br = utils_brute.CalculateValue(alpha)
             self.assertAlmostEqual(v_kd, v_br, 10)
-            g_kd = utils_kd.CalculateGradient(dissim).data
-            g_br = utils_brute.CalculateGradient(dissim).data
+            g_kd = utils_kd.CalculateGradient(alpha).data.copy()
+            g_br = utils_brute.CalculateGradient(alpha).data.copy()
             self.assertTrue(np.allclose(g_kd, g_br, atol=1e-10))
+
+            delta = 1e-7
+            for i, node in enumerate(self.sensor_model_part.Nodes):
+                orig = node.GetValue(KratosSI.SENSOR_STATUS)
+                node.SetValue(KratosSI.SENSOR_STATUS, orig + delta)
+                self.sensor_mask_status.Update()
+                self.sensor_mask_status_kd_tree.Update()
+                fd = (utils_kd.CalculateValue(alpha) - v_kd) / delta
+                node.SetValue(KratosSI.SENSOR_STATUS, orig)
+                self.assertAlmostEqual(fd, g_kd[i], 4)
+            self.sensor_mask_status.Update()
+            self.sensor_mask_status_kd_tree.Update()
 
         # Non-binary continuous masks: verify general path with both KD-tree and brute-force vs FD.
         cont_masks = []
@@ -324,24 +359,49 @@ class TestSensorLocalizationResponse(UnitTest.TestCase):
         cont_kd.Update()
         cont_br.Update()
 
-        u_cont_kd = KratosSI.Responses.SensorLocalizationResponseUtils(cont_kd, 5.0, 1e-3)
-        u_cont_br = KratosSI.Responses.SensorLocalizationResponseUtils(cont_br, 5.0, 1e-3)
-        val_kd = u_cont_kd.CalculateValue(2.0)
-        val_br = u_cont_br.CalculateValue(2.0)
-        self.assertAlmostEqual(val_kd, val_br, 10)
-        grad_kd = u_cont_kd.CalculateGradient(2.0).data.copy()
-        grad_br = u_cont_br.CalculateGradient(2.0).data.copy()
-        self.assertTrue(np.allclose(grad_kd, grad_br, atol=1e-10))
+        u_cont_kd = KratosSI.Responses.SensorLocalizationResponseUtils(cont_kd, 5.0, 1.0, 0.02)
+        u_cont_br = KratosSI.Responses.SensorLocalizationResponseUtils(cont_br, 5.0, 1.0, 0.02)
+        for alpha in [-5.0, 0.0, 5.0]:
+            val_kd = u_cont_kd.CalculateValue(alpha)
+            val_br = u_cont_br.CalculateValue(alpha)
+            self.assertAlmostEqual(val_kd, val_br, 10)
+            grad_kd = u_cont_kd.CalculateGradient(alpha).data.copy()
+            grad_br = u_cont_br.CalculateGradient(alpha).data.copy()
+            self.assertTrue(np.allclose(grad_kd, grad_br, atol=1e-10))
 
-        delta = 1e-7
-        for i, node in enumerate(self.sensor_model_part.Nodes):
-            orig = node.GetValue(KratosSI.SENSOR_STATUS)
-            node.SetValue(KratosSI.SENSOR_STATUS, orig + delta)
+            delta = 1e-7
+            for i, node in enumerate(self.sensor_model_part.Nodes):
+                orig = node.GetValue(KratosSI.SENSOR_STATUS)
+                node.SetValue(KratosSI.SENSOR_STATUS, orig + delta)
+                cont_status.Update()
+                cont_kd.Update()
+                fd = (u_cont_kd.CalculateValue(alpha) - val_kd) / delta
+                node.SetValue(KratosSI.SENSOR_STATUS, orig)
+                self.assertAlmostEqual(fd, grad_kd[i], 5)
             cont_status.Update()
             cont_kd.Update()
-            fd = (u_cont_kd.CalculateValue(2.0) - val_kd) / delta
-            node.SetValue(KratosSI.SENSOR_STATUS, orig)
-            self.assertAlmostEqual(fd, grad_kd[i], 5)
+
+    def test_LinearRampAlphaMethod(self):
+        from KratosMultiphysics.SystemIdentificationApplication.responses.sensor_localization_response import LinearRampAlphaMethod
+
+        opt_problem = OptimizationProblem()
+        ramp = LinearRampAlphaMethod(
+            self.model,
+            Kratos.Parameters("""{
+                "type"         : "linear_ramp",
+                "initial_value": -5.0,
+                "final_value"  : 15.0,
+                "ramp_period"  : 10
+            }"""),
+            opt_problem
+        )
+        self.assertAlmostEqual(ramp.ComputeAlpha(), -5.0, 12)
+        for _ in range(5):
+            opt_problem.AdvanceStep()
+        self.assertAlmostEqual(ramp.ComputeAlpha(), 5.0, 12)
+        for _ in range(10):
+            opt_problem.AdvanceStep()
+        self.assertAlmostEqual(ramp.ComputeAlpha(), 15.0, 12)
 
     def __UpdateStatusDependents(self) -> None:
         for mask_status_controller in GetMaskStatusControllers(self.sensor_group_data, "mask_exp"):

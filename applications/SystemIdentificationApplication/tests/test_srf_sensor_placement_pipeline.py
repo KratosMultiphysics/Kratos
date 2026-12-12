@@ -595,9 +595,10 @@ class TestThreeStepSRFSensorPlacementPipeline(UnitTest.TestCase):
                             "module": "KratosMultiphysics.SystemIdentificationApplication.responses",
                             "settings": {
                                 "boltzmann_beta": 4.0,
-                                "dissimilarity_settings": {
-                                    "dissimilarity_type": "constant",
-                                    "dissimilarity_value": 0.5
+                                "required_number_of_sensors": 2.0,
+                                "alpha_settings": {
+                                    "type": "constant",
+                                    "value": 5.0
                                 }
                             }
                         }

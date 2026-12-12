@@ -42,15 +42,16 @@ public:
     SensorLocalizationResponseUtils(
         SensorMaskStatusKDTree::Pointer pSensorMaskKDTree,
         const double BoltzmannBeta,
-        const double Epsilon);
+        const double RequiredNumberOfSensors,
+        const double Epsilon = 0.02);
 
     ///@}
     ///@name Public operations
     ///@{
 
-    double CalculateValue(const double AllowedDissimilarity);
+    double CalculateValue(const double Alpha);
 
-    TensorAdaptor<double>::Pointer CalculateGradient(const double AllowedDissimilarity) const;
+    TensorAdaptor<double>::Pointer CalculateGradient(const double Alpha) const;
 
     TensorAdaptor<double>::Pointer GetClusterSizes() const;
 
@@ -63,6 +64,8 @@ private:
     SensorMaskStatusKDTree::Pointer mpSensorMaskStatusKDTree;
 
     BoltzmannOperator mBoltzmannOperator;
+
+    const double mRequiredNumberOfSensors;
 
     const double mEpsilon;
 
@@ -90,9 +93,9 @@ private:
     ///@name Private operations
     ///@{
 
-    double CalculateValueBinary(const double AllowedDissimilarity, const double SearchRadius);
+    double CalculateValueBinary(const double Alpha, const double SearchRadius);
 
-    double CalculateValueGeneral(const double AllowedDissimilarity, const double SearchRadius);
+    double CalculateValueGeneral(const double Alpha, const double SearchRadius);
 
     ///@}
 };

@@ -50,9 +50,13 @@ void AddCustomResponsesToPython(pybind11::module& m)
         ;
 
     py::class_<SensorLocalizationResponseUtils, SensorLocalizationResponseUtils::Pointer>(responses_module, "SensorLocalizationResponseUtils")
-        .def(py::init<SensorMaskStatusKDTree::Pointer, const double, const double>(), py::arg("sensor_mask_kd_tree"), py::arg("boltzmann_beta"), py::arg("epsilon"))
-        .def("CalculateValue", &SensorLocalizationResponseUtils::CalculateValue, py::arg("allowed_dissimilarity"))
-        .def("CalculateGradient", &SensorLocalizationResponseUtils::CalculateGradient, py::arg("allowed_dissimilarity"))
+        .def(py::init<SensorMaskStatusKDTree::Pointer, const double, const double, const double>(),
+            py::arg("sensor_mask_kd_tree"),
+            py::arg("boltzmann_beta"),
+            py::arg("required_number_of_sensors"),
+            py::arg("epsilon") = 0.02)
+        .def("CalculateValue", &SensorLocalizationResponseUtils::CalculateValue, py::arg("alpha"))
+        .def("CalculateGradient", &SensorLocalizationResponseUtils::CalculateGradient, py::arg("alpha"))
         .def("GetClusterSizes", &SensorLocalizationResponseUtils::GetClusterSizes)
         ;
 

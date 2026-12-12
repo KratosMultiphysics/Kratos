@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstring>
 #include <unordered_map>
+#include <utility>
 
 // External includes
 
@@ -35,15 +36,76 @@
 
 namespace Kratos {
 
+namespace {
+
+inline std::pair<double, double> EvaluateClampedWeightAndNegDerivative(
+    const double Distance,
+    const double InvRequiredSensors,
+    const double Alpha,
+    const double Epsilon)
+{
+    // Normalize distance by required_number_of_sensors: x = p_kj / K.
+    const double x = Distance * InvRequiredSensors;
+    const double u = (1.0 - x) / Epsilon;
+
+    // Softplus upper clamp: t = 1 - x_tilde = eps * ln(1 + exp(u)), dx_tilde/dx = sigma(u).
+    // Split on sign(u) to avoid exp overflow.
+    double t = 0.0;
+    double dx_tilde_dx = 0.0;
+    if (u >= 0.0) {
+        const double eu = std::exp(-u);
+        t = Epsilon * (u + std::log1p(eu));
+        dx_tilde_dx = 1.0 / (1.0 + eu);
+    } else {
+        const double eu = std::exp(u);
+        t = Epsilon * std::log1p(eu);
+        dx_tilde_dx = eu / (1.0 + eu);
+    }
+    const double x_tilde = 1.0 - t;
+
+    // Evaluate w(x_tilde; alpha) and -dw/dx_tilde with overflow/cancellation-safe branches.
+    double w = 0.0;
+    double neg_dw_dx_tilde = 0.0;
+    if (std::abs(Alpha) <= 1e-10) {
+        // Limit as alpha -> 0: w = 1 - x_tilde = t.
+        w = t;
+        neg_dw_dx_tilde = 1.0;
+    } else if (Alpha > 0.0) {
+        // Factor out exp(-alpha * x_tilde) so expm1(-alpha * t) has non-positive argument.
+        const double denom = -std::expm1(-Alpha);
+        const double exp_ax = std::exp(-Alpha * x_tilde);
+        w = exp_ax * (-std::expm1(-Alpha * t)) / denom;
+        neg_dw_dx_tilde = Alpha * exp_ax / denom;
+    } else {
+        // For alpha < 0 (beta = -alpha > 0), divide num/den by exp(beta) to keep args <= 0.
+        const double beta = -Alpha;
+        const double denom = -std::expm1(-beta);
+        w = (-std::expm1(-beta * t)) / denom;
+        neg_dw_dx_tilde = beta * std::exp(-beta * t) / denom;
+    }
+
+    // Chain rule: -dw/dp = (-dw/dx_tilde) * (dx_tilde/dx) * (1 / K).
+    return {w, neg_dw_dx_tilde * dx_tilde_dx * InvRequiredSensors};
+}
+
+} // namespace
+
 SensorLocalizationResponseUtils::SensorLocalizationResponseUtils(
     SensorMaskStatusKDTree::Pointer pSensorMaskKDTree,
     const double BoltzmannBeta,
+    const double RequiredNumberOfSensors,
     const double Epsilon)
     : mpSensorMaskStatusKDTree(pSensorMaskKDTree),
       mBoltzmannOperator(BoltzmannBeta),
+      mRequiredNumberOfSensors(RequiredNumberOfSensors),
       mEpsilon(Epsilon)
 {
     KRATOS_TRY
+
+    KRATOS_ERROR_IF(mRequiredNumberOfSensors <= 0.0)
+        << "RequiredNumberOfSensors must be positive [ required_number_of_sensors = " << mRequiredNumberOfSensors << " ].\n";
+    KRATOS_ERROR_IF(mEpsilon <= 0.0)
+        << "Epsilon must be positive [ epsilon = " << mEpsilon << " ].\n";
 
     std::visit([&](const auto& pContainer) {
         const auto& r_container = *pContainer;
@@ -145,15 +207,16 @@ SensorLocalizationResponseUtils::SensorLocalizationResponseUtils(
     KRATOS_CATCH("");
 }
 
-double SensorLocalizationResponseUtils::CalculateValue(const double AllowedDissimilarity)
+double SensorLocalizationResponseUtils::CalculateValue(const double Alpha)
 {
     KRATOS_TRY
 
-    const double search_radius = -AllowedDissimilarity * std::log(mEpsilon);
+    const double search_radius = mRequiredNumberOfSensors * (1.0 + 40.0 * mEpsilon);
 
     KRATOS_INFO("SensorLocalizationResponseUtils")
-        << "The search radius is " << search_radius << " for allowed dissimilarity of "
-        << AllowedDissimilarity << std::endl;
+        << "The search radius is " << search_radius << " for alpha = " << Alpha
+        << ", required_number_of_sensors = " << mRequiredNumberOfSensors
+        << ", epsilon = " << mEpsilon << std::endl;
 
     if (mIsBinaryMask) {
         const Vector sensor_status = mpSensorMaskStatusKDTree->GetSensorMaskStatus()->GetSensorStatus();
@@ -165,20 +228,20 @@ double SensorLocalizationResponseUtils::CalculateValue(const double AllowedDissi
             }
         }
         if (all_non_negative) {
-            return CalculateValueBinary(AllowedDissimilarity, search_radius);
+            return CalculateValueBinary(Alpha, search_radius);
         }
     }
 
-    return CalculateValueGeneral(AllowedDissimilarity, search_radius);
+    return CalculateValueGeneral(Alpha, search_radius);
 
     KRATOS_CATCH("");
 }
 
 double SensorLocalizationResponseUtils::CalculateValueBinary(
-    const double AllowedDissimilarity,
+    const double Alpha,
     const double SearchRadius)
 {
-    const double inverse_allowed_dissimilarity = 1.0 / AllowedDissimilarity;
+    const double inv_required_sensors = 1.0 / mRequiredNumberOfSensors;
     const IndexType number_of_elements = mDomainSizeRatio.size();
     const IndexType n_unique = mUniqueIndices.size();
     const IndexType number_of_sensors = static_cast<IndexType>(mUniqueMasksEigen.cols());
@@ -208,9 +271,9 @@ double SensorLocalizationResponseUtils::CalculateValueBinary(
                 d = 0.0;
             }
             if (d <= SearchRadius) {
-                const double k = std::exp(-d * inverse_allowed_dissimilarity);
-                p_row[v] = k;
-                cluster_size += p_u_weights[v] * k;
+                const auto [w_val, neg_dw_dp] = EvaluateClampedWeightAndNegDerivative(d, inv_required_sensors, Alpha, mEpsilon);
+                p_row[v] = neg_dw_dp;
+                cluster_size += p_u_weights[v] * w_val;
             } else {
                 p_row[v] = 0.0;
             }
@@ -245,7 +308,7 @@ double SensorLocalizationResponseUtils::CalculateValueBinary(
 
     Eigen::VectorXd u_row(n_unique);
     IndexPartition<IndexType>(n_unique).for_each([&](const auto u) {
-        const double scale = grouped_grad[u] * inverse_allowed_dissimilarity;
+        const double scale = grouped_grad[u];
         double* p_row = p_work + u * n_unique;
         double row_sum = 0.0;
         #pragma omp simd reduction(+:row_sum)
@@ -269,12 +332,12 @@ double SensorLocalizationResponseUtils::CalculateValueBinary(
 }
 
 double SensorLocalizationResponseUtils::CalculateValueGeneral(
-    const double AllowedDissimilarity,
+    const double Alpha,
     const double SearchRadius)
 {
     using tls_type = std::vector<SensorMaskStatusKDTree::ResultType>;
 
-    const double inverse_allowed_dissimilarity = 1.0 / AllowedDissimilarity;
+    const double inv_required_sensors = 1.0 / mRequiredNumberOfSensors;
     const IndexType number_of_elements = mDomainSizeRatio.size();
     const IndexType n_unique = mUniqueIndices.size();
 
@@ -298,9 +361,11 @@ double SensorLocalizationResponseUtils::CalculateValueGeneral(
         for (const auto& r_neighbour_data : rResult) {
             const auto r_neighbour_index = r_neighbour_data.first;
             const auto r_neighbour_distance = r_neighbour_data.second;
-            const double weighted_coeff = mDomainSizeRatio[r_neighbour_index] * std::exp(-r_neighbour_distance * inverse_allowed_dissimilarity);
-            cluster_size += weighted_coeff;
-            r_nbrs.emplace_back(r_neighbour_index, weighted_coeff);
+            const auto [w_val, neg_dw_dp] = EvaluateClampedWeightAndNegDerivative(
+                r_neighbour_distance, inv_required_sensors, Alpha, mEpsilon);
+            const double domain_size_ratio = mDomainSizeRatio[r_neighbour_index];
+            cluster_size += domain_size_ratio * w_val;
+            r_nbrs.emplace_back(r_neighbour_index, domain_size_ratio * neg_dw_dp);
         }
         unique_cluster_sizes[u] = cluster_size;
     });
@@ -336,7 +401,7 @@ double SensorLocalizationResponseUtils::CalculateValueGeneral(
     IndexPartition<IndexType>(n_unique).for_each([&](const auto u) {
         const int tid = OpenMPUtils::ThisThread();
         double* p_tls_sens = thread_sens[tid].data();
-        const double g_u = grouped_grad[u] * inverse_allowed_dissimilarity;
+        const double g_u = grouped_grad[u];
         const double* p_i_mask = p_masks + mUniqueIndices[u] * number_of_sensors;
         for (const auto& [j_elem, weighted_coeff] : neighbors[u]) {
             const double factor = g_u * weighted_coeff;
@@ -358,7 +423,7 @@ double SensorLocalizationResponseUtils::CalculateValueGeneral(
     return value;
 }
 
-TensorAdaptor<double>::Pointer SensorLocalizationResponseUtils::CalculateGradient(const double AllowedDissimilarity) const
+TensorAdaptor<double>::Pointer SensorLocalizationResponseUtils::CalculateGradient(const double Alpha) const
 {
     KRATOS_TRY
 

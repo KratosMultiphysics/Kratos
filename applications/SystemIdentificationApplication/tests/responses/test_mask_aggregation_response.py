@@ -116,13 +116,13 @@ class TestMaskAggregationResponse(UnitTest.TestCase):
             "sensor_group_name": "sensors",
             "sensor_mask_name": "mask_exp_1",
             "boltzmann_beta": 4.0,
-            "dissimilarity_settings": {"dissimilarity_type": "constant", "dissimilarity_value": 0.2}
+            "alpha_settings": {"type": "constant", "value": 2.0}
         }"""), self.optimization_problem)
         s2 = SensorLocalizationResponse("loc_2", self.model, Kratos.Parameters("""{
             "sensor_group_name": "sensors",
             "sensor_mask_name": "mask_exp_2",
             "boltzmann_beta": 4.0,
-            "dissimilarity_settings": {"dissimilarity_type": "constant", "dissimilarity_value": 0.2}
+            "alpha_settings": {"type": "constant", "value": 2.0}
         }"""), self.optimization_problem)
         s1.Initialize()
         s2.Initialize()
@@ -137,7 +137,7 @@ class TestMaskAggregationResponse(UnitTest.TestCase):
                 "module": "KratosMultiphysics.SystemIdentificationApplication.responses",
                 "settings": {
                     "boltzmann_beta": 4.0,
-                    "dissimilarity_settings": {"dissimilarity_type": "constant", "dissimilarity_value": 0.2}
+                    "alpha_settings": {"type": "constant", "value": 2.0}
                 }
             }
         }"""), self.optimization_problem)
@@ -159,13 +159,13 @@ class TestMaskAggregationResponse(UnitTest.TestCase):
             "sensor_group_name": "sensors",
             "sensor_mask_name": "mask_exp_1",
             "boltzmann_beta": 4.0,
-            "dissimilarity_settings": {"dissimilarity_type": "constant", "dissimilarity_value": 0.2}
+            "alpha_settings": {"type": "constant", "value": 2.0}
         }"""), self.optimization_problem)
         s2 = SensorLocalizationResponse("loc_b2", self.model, Kratos.Parameters("""{
             "sensor_group_name": "sensors",
             "sensor_mask_name": "mask_exp_2",
             "boltzmann_beta": 4.0,
-            "dissimilarity_settings": {"dissimilarity_type": "constant", "dissimilarity_value": 0.2}
+            "alpha_settings": {"type": "constant", "value": 2.0}
         }"""), self.optimization_problem)
         s1.Initialize()
         s2.Initialize()
@@ -180,7 +180,7 @@ class TestMaskAggregationResponse(UnitTest.TestCase):
                 "module": "KratosMultiphysics.SystemIdentificationApplication.responses",
                 "settings": {
                     "boltzmann_beta": 4.0,
-                    "dissimilarity_settings": {"dissimilarity_type": "constant", "dissimilarity_value": 0.2}
+                    "alpha_settings": {"type": "constant", "value": 2.0}
                 }
             }
         }"""), self.optimization_problem)
