@@ -184,7 +184,7 @@ void MPMUpdatedLagrangian::InitializeGeneralVariables (GeneralVariables& rVariab
 
     rVariables.DN_DX.resize( number_of_nodes, dimension, false );
 
-    // CurrentDisp is the unknown variable. It represents the nodal delta displacement. When it is predicted is equal to zero.
+    // CurrentDisp is the unknown variable. It represents the nodal delta displacement.
     rVariables.CurrentDisp = CalculateCurrentDisp(rVariables.CurrentDisp, rCurrentProcessInfo);
 }
 //************************************************************************************
@@ -780,7 +780,11 @@ void MPMUpdatedLagrangian::CalculateDeformationGradient(const Matrix& rDN_DX, Ma
         const unsigned int dimension = GetGeometry().WorkingSpaceDimension();
         Matrix I = IdentityMatrix(dimension);
         Matrix gradient_displacement = ZeroMatrix(dimension, dimension);
-        gradient_displacement = prod(trans(rDisplacement), rDN_DX);
+        // Shape function gradients sum to zero. Subtract the rigid translation before
+        // taking the gradient so a uniform velocity prediction produces exactly zero strain.
+        for (IndexType i = 1; i < rDisplacement.size1(); ++i) {
+            noalias(gradient_displacement) += outer_prod(row(rDisplacement, i) - row(rDisplacement, 0), row(rDN_DX, i));
+        }
         noalias(rF) = (I + gradient_displacement);
     }
     KRATOS_CATCH("")

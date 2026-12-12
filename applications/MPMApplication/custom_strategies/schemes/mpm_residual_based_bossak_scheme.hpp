@@ -16,6 +16,7 @@
 #define      KRATOS_MPM_RESIDUAL_BASED_BOSSAK_SCHEME
 
 /* System includes */
+#include <array>
 
 /* External includes */
 
@@ -203,7 +204,7 @@ public:
 
     /**
      * @brief Performing the prediction of the solution
-     * @details It predicts the solution for the current step x = xold + vold * Dt
+     * @details Predicts the grid displacement increment to preserve mapped velocities on free dynamic DOFs.
      * @param rModelPart The model of the problem to solve
      * @param rDofSet set of all primary variables
      * @param rA LHS matrix
@@ -328,6 +329,11 @@ public:
         });
         // End of TEMP: These are moved here to comply to pr #13432
 
+        const std::array<const Variable<double>*, 3> disp_components = {&DISPLACEMENT_X, &DISPLACEMENT_Y, &DISPLACEMENT_Z};
+        // Set v_pred = v_n in UpdateVelocity. Since (1 + c4) / c1 = dt, the increment
+        // is dt * v_n + (c5 / c1) * a_n, with c5 = 0 for average acceleration Newmark.
+        const double acceleration_factor = mBossak.c5 / mBossak.c1;
+
 		block_for_each(rModelPart.Nodes(), [&](Node& rNode)
 		{
             const array_1d<double, 3 > & r_previous_displacement = rNode.FastGetSolutionStepValue(DISPLACEMENT, 1);
@@ -336,23 +342,33 @@ public:
 
             array_1d<double, 3 > & r_current_displacement  = rNode.FastGetSolutionStepValue(DISPLACEMENT);
 
-            // Displacement prediction for implicit MPM
-            if (!(rNode.pGetDof(DISPLACEMENT_X)->IsFixed()))
-                r_current_displacement[0] = 0.0;
-            else
-                r_current_displacement[0]  = r_previous_displacement[0];
+            const bool is_slip = mIsDynamic && mRotationTool.IsConformingSlip(rNode);
+            const bool is_sticking = is_slip && mFrictionIsActive
+                && rNode.FastGetSolutionStepValue(FRICTION_STATE, 1) != mRotationTool.GetSlidingState();
+            array_1d<double, 3> free_normal = ZeroVector(3);
 
-            if (!(rNode.pGetDof(DISPLACEMENT_Y)->IsFixed()))
-                r_current_displacement[1] = 0.0;
-            else
-                r_current_displacement[1]  = r_previous_displacement[1];
+            // The grid increment was cleared before mapping. Keep sticking nodes at rest.
+            const std::size_t num_components = rNode.HasDofFor(DISPLACEMENT_Z) ? 3 : 2;
+            for (std::size_t i = 0; i < num_components; ++i) {
+                if (rNode.IsFixed(*disp_components[i])) {
+                    r_current_displacement[i] = r_previous_displacement[i];
+                } else if (mIsDynamic && !is_sticking) {
+                    r_current_displacement[i] = delta_time * r_previous_velocity[i]
+                        + acceleration_factor * r_previous_acceleration[i];
+                    if (is_slip) {
+                        free_normal[i] = rNode.FastGetSolutionStepValue(NORMAL)[i];
+                    }
+                }
+            }
 
-            if (rNode.HasDofFor(DISPLACEMENT_Z))
-            {
-                if (!(rNode.pGetDof(DISPLACEMENT_Z)->IsFixed()))
-                    r_current_displacement[2] = 0.0;
-                else
-                    r_current_displacement[2]  = r_previous_displacement[2];
+            if (is_slip && !is_sticking) {
+                // Enforce zero normal motion by correcting only the free components.
+                const double norm_squared = inner_prod(free_normal, free_normal);
+                if (norm_squared > 0.0) {
+                    const auto& r_normal = rNode.FastGetSolutionStepValue(NORMAL);
+                    const double correction = inner_prod(r_normal, r_current_displacement) / norm_squared;
+                    noalias(r_current_displacement) -= correction * free_normal;
+                }
             }
 
             // Pressure prediction for implicit MPM
