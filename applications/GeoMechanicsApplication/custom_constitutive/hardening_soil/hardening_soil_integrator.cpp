@@ -292,6 +292,18 @@ bool PrincipalReturn::IsAdmissible(const Correction& rPoint) const
     return std::isfinite(rPoint.mCap.mPressure) && std::isfinite(history);
 }
 
+std::optional<PrincipalVector> NewtonCorrection(const Correction& rPoint)
+{
+    const double det = MathUtils<>::Det3(rPoint.mJacobian);
+    if (!std::isfinite(norm_inf(rPoint.mResidual)) || !std::isfinite(det) ||
+        std::abs(det) <= std::numeric_limits<double>::epsilon())
+        return std::nullopt;
+    PrincipalMatrix inverse     = ZeroMatrix(3, 3);
+    double          determinant = 0.0;
+    MathUtils<>::InvertMatrix3(rPoint.mJacobian, inverse, determinant);
+    return PrincipalVector{prod(inverse, rPoint.mResidual) / rPoint.mJacobianScale};
+}
+
 std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rTrial, Edge ActiveEdge)
 {
     const auto   projection = Projector(ActiveEdge);
@@ -315,9 +327,13 @@ std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rT
     if (ActiveEdge == Edge::LOWEST_PRINCIPAL_STRESSES) unknown[1] = minor;
     if (ActiveEdge == Edge::HIGHEST_PRINCIPAL_STRESSES) unknown[1] = major;
 
-    const bool isotropic = mInitialMinorGradient[0] > 0.0 &&
-                           rTrial[0] - rTrial[2] <= relative_tolerance * norm_inf(rTrial);
-    if (isotropic) unknown = ScalarVector(3, sum(unknown) / 3.);
+    const bool isotropic         = mInitialMinorGradient[0] > 0.0 &&
+                                   rTrial[0] - rTrial[2] <= relative_tolerance * norm_inf(rTrial);
+    const auto prepare_candidate = [isotropic](PrincipalVector& rCandidate) {
+        if (isotropic) rCandidate = ScalarVector(3, sum(rCandidate) / 3.);
+        return rCandidate[2] >= 0.0 && rCandidate[0] >= rCandidate[2] && rCandidate[1] >= 0.0;
+    };
+    if (!prepare_candidate(unknown)) return std::nullopt;
     auto point = Evaluate(unknown, ActiveEdge);
     for (unsigned int iteration = 0; iteration < max_iterations; ++iteration) {
         const double residual = norm_inf(point.mResidual);
@@ -333,22 +349,27 @@ std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rT
             if (!IsAdmissible(point)) return std::nullopt;
             return point;
         }
-        const double det = MathUtils<>::Det3(point.mJacobian);
-        if (!std::isfinite(residual) || !std::isfinite(det) ||
-            std::abs(det) <= std::numeric_limits<double>::epsilon())
-            return std::nullopt;
-        PrincipalMatrix inverse     = ZeroMatrix(3, 3);
-        double          determinant = 0.0;
-        MathUtils<>::InvertMatrix3(point.mJacobian, inverse, determinant);
-        const PrincipalVector correction = prod(inverse, point.mResidual) / point.mJacobianScale;
+        const auto correction = NewtonCorrection(point);
+        if (!correction) return std::nullopt;
 
         // Backtrack before subdividing, keeping the pressure power in its domain.
         bool improved = false;
         for (double factor = 1.0; factor >= 1.0 / 4096.0; factor *= 0.5) {
-            PrincipalVector candidate = prod(projection, unknown - factor * correction);
-            if (isotropic) candidate = ScalarVector(3, sum(candidate) / 3.);
-            if (candidate[2] < 0.0 || candidate[0] < candidate[2] || candidate[1] < 0.0) continue;
+            PrincipalVector candidate = prod(projection, unknown - factor * correction.value());
+            if (!prepare_candidate(candidate)) continue;
             auto next = Evaluate(candidate, ActiveEdge);
+            // Crossing a yield surface can increase the residual until the new
+            // active set enters the Jacobian. Test both corrections together
+            // before shortening the step back to the switch.
+            const bool activated = (point.mSlip == 0.0 && next.mSlip > 0.0) ||
+                                   (point.mCompaction == 0.0 && next.mCompaction > 0.0);
+            if (factor == 1.0 && activated && norm_inf(next.mResidual) >= residual) {
+                const auto extra = NewtonCorrection(next);
+                if (!extra) continue;
+                candidate -= prod(projection, *extra);
+                if (!prepare_candidate(candidate)) continue;
+                next = Evaluate(candidate, ActiveEdge);
+            }
             if (norm_inf(next.mResidual) < residual) {
                 unknown  = candidate;
                 point    = std::move(next);

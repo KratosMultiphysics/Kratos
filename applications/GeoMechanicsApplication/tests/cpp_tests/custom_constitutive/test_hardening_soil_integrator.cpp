@@ -27,6 +27,21 @@ Vector IsotropicStress(double Pressure)
 {
     return UblasUtilities::CreateVector({-Pressure, -Pressure, -Pressure, 0.});
 }
+
+Properties MakeTexasProperties()
+{
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_HS_E50_REF, 18000.);
+    properties.SetValue(GEO_HS_EOED_REF, 22000.);
+    properties.SetValue(GEO_HS_EUR_REF, 90000.);
+    properties.SetValue(GEO_FRICTION_ANGLE, 36.);
+    properties.SetValue(GEO_DILATANCY_ANGLE, 6.);
+    properties.SetValue(GEO_COHESION, 0.01);
+    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.5);
+    properties.SetValue(K0_NC, 0.41);
+    properties.SetValue(GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS, -0.05);
+    return properties;
+}
 } // namespace
 
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_IsotropicCompression, KratosGeoMechanicsFastSuiteWithoutKernel)
@@ -269,22 +284,36 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_InvalidHistory, KratosGeoMechanicsFastSu
     check();
 }
 
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ShearActivationDuringCapReturn, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Compression of the intermediate axis with limited lateral expansion.
+    // The elastic trial unloads shear, but a cap-only return violates shear yield.
+    const auto integrator = HardeningSoilIntegrator{MakeTexasProperties(), ThreeDimensional{}};
+    const auto initial =
+        integrator.Initialize(UblasUtilities::CreateVector({-100., -45., -40., 0., 0., 0.}));
+    const auto increment = UblasUtilities::CreateVector({0., -1.e-8, 1.36e-9, 0., 0., 0.});
+    auto       tangent   = Matrix{};
+    const auto result    = integrator.Integrate(initial, increment, &tangent);
+
+    // Solve the four surface combinations independently. Only simultaneous
+    // activation has nonnegative multipliers and satisfies both inequalities.
+    const auto expected =
+        UblasUtilities::CreateVector({-99.99992921329133, -45.000443636338, -39.99996491881006, 0., 0., 0.});
+    KRATOS_EXPECT_VECTOR_NEAR(result.mStressVector, expected, 1.e-8);
+    KRATOS_EXPECT_NEAR(result.mPlasticShearStrain, 0.008896369790806, 1.e-12);
+    KRATOS_EXPECT_NEAR(result.mPreconsolidationStress, 63.42770788690764, 1.e-8);
+    // Differentiate that active pair. A spurious elastic return gives a
+    // symmetric tangent at vanishing increment size.
+    KRATOS_EXPECT_NEAR(tangent(0, 2), 28508.67831084, 1.e-3);
+    KRATOS_EXPECT_NEAR(tangent(2, 0), 13274.54583907, 1.e-3);
+}
+
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_LowConfinement, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // Amrane (2025), Table 1. Inverse integration from s=(0.14,0.09,0.04)
     // to (0.18,0.105,0.055) kPa, rotated by 0.027 rad. The elastic trial
     // is tensile. The return crosses the stiffness floor and activates both surfaces.
-    auto properties = MakeHostunProperties();
-    properties.SetValue(GEO_HS_E50_REF, 18000.);
-    properties.SetValue(GEO_HS_EOED_REF, 22000.);
-    properties.SetValue(GEO_HS_EUR_REF, 90000.);
-    properties.SetValue(GEO_FRICTION_ANGLE, 36.);
-    properties.SetValue(GEO_DILATANCY_ANGLE, 6.);
-    properties.SetValue(GEO_COHESION, 0.01);
-    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.5);
-    properties.SetValue(K0_NC, 0.41);
-    properties.SetValue(GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS, -0.05);
-    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto integrator = HardeningSoilIntegrator{MakeTexasProperties(), PlaneStrain{}};
     const auto initial = integrator.Initialize(UblasUtilities::CreateVector({-.14, -.09, -.04, 0.}));
     const auto increment = UblasUtilities::CreateVector(
         {-6.38644731221e-5, -1.03564956587e-5, 3.24778726774e-5, -4.31040903174e-6});

@@ -193,8 +193,15 @@ At the cohesionless apex the strain must lie in the convex cone of
 permutations of the peak flow. For contractive flow prefer the regular
 branch, which can coexist with a zero-stress solution.
 
-Newton uses backtracking and at most 32 iterations per candidate. The
-target stress residual is $10^{-11}$ times the largest of the reference,
+Newton uses backtracking and at most 32 iterations per candidate.
+A full step that activates a surface can increase the residual. In that
+case try one further correction with the new Jacobian and accept the pair
+only if it reduces the original residual. If all three candidates fail
+after a strength overshoot, project the trial onto each peak face at fixed
+modulus. Where this projection raises confinement, retry just inside the
+strength limit. This permits re-entry to shear hardening during reloading.
+
+The target stress residual is $10^{-11}$ times the largest of the reference,
 previous and current principal stress magnitudes. The strength and shear
 inequality tolerance is $10^{-8}$ relative to stress and shear scales.
 The cap equality or inequality holds by construction. Failed returns and
