@@ -32,6 +32,10 @@ class ConvectionDiffusionAnalysis(AnalysisStage):
         ## Solver construction
         return solver_wrapper.CreateSolverByParameters(self.model, self.project_parameters["solver_settings"],self.project_parameters["problem_data"]["parallel_type"].GetString())
 
+    def _GetOrderOfProcessesInitialization(self):
+        # Remeshing creates new nodes with free DOFs. Apply constraints on the updated mesh.
+        return ["meshing_adaptation_process", "mesh_adaptivity_processes"]
+
     def _GetSimulationName(self):
         return "::[Convection-Diffusion Simulation]:: "
 

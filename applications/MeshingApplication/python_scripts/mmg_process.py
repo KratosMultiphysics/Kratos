@@ -233,7 +233,7 @@ class MmgProcess(KratosMultiphysics.Process):
         # Setting initial_step_done here
         self.initial_step_done = False
 
-        # Initialize flag
+        self._step_initialized = False
         self.remesh_executed = False
 
     def ExecuteInitialize(self):
@@ -414,26 +414,30 @@ class MmgProcess(KratosMultiphysics.Process):
         self -- It signifies an instance of a class.
         """
 
-        # If not previous remesh
-        if not self.remesh_executed:
-            if not self.initial_remeshing:
-                # We need to check if the model part has been modified recently
-                if self.main_model_part.Is(KratosMultiphysics.MODIFIED):
-                    self.main_model_part.Set(KratosMultiphysics.MODIFIED, False)
-                    self.step = 0  # Reset (just to be sure)
-                    self.time = 0.0  # Reset (just to be sure)
-                else:
-                    current_time = self.main_model_part.ProcessInfo[KratosMultiphysics.TIME]
-                    if self.interval.IsInInterval(current_time):
-                        # We remesh if needed
-                        if self.__execute_remesh():
-                            if self.strategy in ["hessian", "levelset", "optimization"]:
-                                if self.settings["blocking_threshold_size"].GetBool():
-                                    MeshingApplication.BlockThresholdSizeElements(self.main_model_part, self.settings["threshold_sizes"])
-                                self._ExecuteRefinement()
-                                self.initial_step_done = True
-                                self.step = 0  # Reset
-                                self.time = 0.0  # Reset
+        # A solver may initialize the same solution step again after a mesh change.
+        if self._step_initialized or self.initial_remeshing:
+            return
+        self._step_initialized = True
+
+        if self.main_model_part.Is(KratosMultiphysics.MODIFIED):
+            self.main_model_part.Set(KratosMultiphysics.MODIFIED, False)
+            # Our own remesh already reset the counters. Count this step towards the next one.
+            if not self.remesh_executed:
+                self.step = 0
+                self.time = 0.0
+                return
+
+        self.remesh_executed = False
+        current_time = self.main_model_part.ProcessInfo[KratosMultiphysics.TIME]
+        if self.interval.IsInInterval(current_time) and self.__execute_remesh():
+            if self.strategy in ["hessian", "levelset", "optimization"]:
+                if self.settings["blocking_threshold_size"].GetBool():
+                    MeshingApplication.BlockThresholdSizeElements(self.main_model_part, self.settings["threshold_sizes"])
+                self._ExecuteRefinement()
+                self.remesh_executed = True
+                self.initial_step_done = True
+                self.step = 0
+                self.time = 0.0
 
     def ExecuteFinalize(self):
         """ This method is executed in order to finalize the simulation and save the refined mesh in a new .mdpa file
@@ -470,8 +474,7 @@ class MmgProcess(KratosMultiphysics.Process):
                         self.step = 0  # Reset
                         self.time = 0.0  # Reset
 
-        # Reset flag
-        self.remesh_executed = False
+        self._step_initialized = False
 
     def ExecuteBeforeOutputStep(self):
         """ This method is executed right before the output process computation
@@ -621,9 +624,6 @@ class MmgProcess(KratosMultiphysics.Process):
 
         # We need to set that the model part has been modified (later on we will act in consequence)
         self.main_model_part.Set(KratosMultiphysics.MODIFIED, True)
-
-        # Deactivate to avoid remesh again
-        self.remesh_executed = True
 
         KratosMultiphysics.Logger.PrintInfo("MMG Remeshing Process", "Remesh finished")
 
