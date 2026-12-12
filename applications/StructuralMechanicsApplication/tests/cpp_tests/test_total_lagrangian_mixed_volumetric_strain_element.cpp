@@ -85,6 +85,49 @@ namespace Kratos::Testing
         KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(Vector(row(LHS,0)), expected_LHS_row_0, tolerance)
     }
 
+    KRATOS_TEST_CASE_IN_SUITE(TotalLagrangianMixedVolumetricStrainElementSerializationBeforeInitialize, KratosStructuralMechanicsFastSuite)
+    {
+        Model model;
+        auto& r_model_part = model.CreateModelPart("ModelPart");
+        r_model_part.AddNodalSolutionStepVariable(DISPLACEMENT);
+        r_model_part.AddNodalSolutionStepVariable(VOLUMETRIC_STRAIN);
+        r_model_part.CreateNewNode(1, 0.0, 0.0, 0.0);
+        r_model_part.CreateNewNode(2, 1.0, 0.0, 0.0);
+        r_model_part.CreateNewNode(3, 0.0, 1.0, 0.0);
+
+        const auto p_properties = r_model_part.CreateNewProperties(1);
+        p_properties->SetValue(YOUNG_MODULUS, 2.0e6);
+        p_properties->SetValue(POISSON_RATIO, 0.3);
+        const auto& r_law = KratosComponents<ConstitutiveLaw>::Get("LinearElasticPlaneStrain2DLaw");
+        p_properties->SetValue(CONSTITUTIVE_LAW, r_law.Clone());
+        const std::vector<ModelPart::IndexType> element_nodes{1, 2, 3};
+        r_model_part.CreateNewElement(
+            "TotalLagrangianMixedVolumetricStrainElement2D3N", 1, element_nodes, p_properties);
+
+        StreamSerializer serializer;
+        serializer.save("Model", model);
+        Model loaded_model;
+        serializer.load("Model", loaded_model);
+        auto& r_loaded_part = loaded_model.GetModelPart("ModelPart");
+        auto& r_loaded_element = r_loaded_part.GetElement(1);
+        auto& r_process_info = r_loaded_part.GetProcessInfo();
+
+        const std::string missing_history = "Missing minimum shear modulus history";
+        r_process_info[IS_RESTARTED] = true;
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(r_loaded_element.Initialize(r_process_info), missing_history);
+        r_process_info[IS_RESTARTED] = false;
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(r_loaded_element.InitializeSolutionStep(r_process_info), missing_history);
+
+        r_loaded_element.Initialize(r_process_info);
+        r_loaded_element.InitializeSolutionStep(r_process_info);
+        Matrix lhs;
+        Vector rhs;
+        r_loaded_element.CalculateLocalSystem(lhs, rhs, r_process_info);
+        KRATOS_EXPECT_EQ(lhs.size1(), 9);
+        const Vector expected_rhs = ZeroVector(9);
+        KRATOS_EXPECT_VECTOR_NEAR(rhs, expected_rhs, 1.0e-12);
+    }
+
     KRATOS_TEST_CASE_IN_SUITE(TotalLagrangianMixedVolumetricStrainElementRestartPreservesShearHistory, KratosStructuralMechanicsFastSuite)
     {
         Model model;
