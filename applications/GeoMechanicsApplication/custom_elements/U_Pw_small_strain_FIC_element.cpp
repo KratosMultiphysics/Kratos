@@ -1383,13 +1383,13 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::PrintInfo(std::ostream& rOStream
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::save(Serializer& rSerializer) const
 {
-    KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, Element)
+    KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, BaseType)
 }
 
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::load(Serializer& rSerializer)
 {
-    KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, Element)
+    KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, BaseType)
 }
 
 template class UPwSmallStrainFICElement<2, 3>;

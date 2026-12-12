@@ -520,7 +520,7 @@ void PwElement<TDim, TNumNodes>::load(Serializer& rSerializer)
     std::transform(contributions.begin(), contributions.end(), std::back_inserter(mContributions),
                    [](size_t c) { return static_cast<CalculationContribution>(c); });
     rSerializer.load("RetentionlawVector", mRetentionLawVector);
-    rSerializer.save("IntegrationCoefficientsCalculator", mIntegrationCoefficientsCalculator);
+    rSerializer.load("IntegrationCoefficientsCalculator", mIntegrationCoefficientsCalculator);
 }
 
 template class PwElement<2, 2>;
