@@ -69,7 +69,8 @@ public:
 
     /**
      * Calculates the stress-displacement derivative of the given rStressVariable.
-     * For the linear case this happens by calculating the stress using a unit-displacement for each dof.
+     * Uses the linear strain-displacement and constitutive matrices at each integration point.
+     * At zero von Mises stress, the zero subgradient is returned.
      */
     void CalculateStressDisplacementDerivative(const Variable<Vector>& rStressVariable,
                                                Matrix& rOutput, const ProcessInfo& rCurrentProcessInfo) override;
