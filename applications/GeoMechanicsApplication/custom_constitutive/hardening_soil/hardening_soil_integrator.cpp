@@ -87,6 +87,7 @@ struct Correction {
     PrincipalVector             mPlasticStress    = ZeroVector(3);
     PrincipalMatrix             mStressDerivative = IdentityMatrix(3);
     double                      mJacobianScale    = 1.0;
+    double                      mSlipColumnScale  = 1.0;
     PrincipalMatrix             mJacobian         = IdentityMatrix(3);
     Matrix                      mDirections;
     SoilMaterial::ShearResponse mShear;
@@ -97,6 +98,7 @@ struct Correction {
     double                      mCompaction     = 0.0;
     double                      mSwitchDilation = 0.0;
     bool                        mUseCapSlope    = false;
+    bool                        mAtPeak         = false;
     bool                        mApex           = false;
     Edge                        mEdge           = Edge::NO_AVERAGING;
 
@@ -152,13 +154,14 @@ public:
             std::tie(mPrincipalStrain, mInitialDirections) = mrMaterial.DecomposeStress(-strain);
         }
         mInitialModulus = mrMaterial.Eur(mInitialConfinement);
-        // At the virgin origin both surfaces can load together. Balance the
-        // shear and elastic terms with the geometric mean of their moduli.
-        mSlipScale = mInitialModulus;
-        if (mAtOrigin && mrState.mPreconsolidationStress == 0.0) {
-            mSlipScale *= std::sqrt(mrMaterial.E50(0.0) / mInitialModulus);
-        }
         mScale          = std::max(mrMaterial.ReferencePressure(), norm_inf(principal));
+        mSlipScale      = mInitialModulus;
+        if (mAtOrigin && mrState.mPreconsolidationStress == 0.0) {
+            // Balance shear and elasticity with their geometric mean.
+            // No initial stress enters the residual at the virgin origin.
+            mSlipScale *= std::sqrt(mrMaterial.E50(0.0) / mInitialModulus);
+            mScale = std::min(mScale, mInitialModulus * norm_inf(mPrincipalStrain));
+        }
         mStartsAtSwitch = !mAtCutOff && mBranch != Dilatancy::Automatic && AtSwitch(principal);
     }
 
@@ -211,6 +214,8 @@ private:
     enum class Estimate { Cap, Reference, LowPressure };
 
     [[nodiscard]] Solution        SolveOnBranch();
+    [[nodiscard]] Solution        TryPeakEdge(Edge ActiveEdge);
+    void                          PreferPeakEdge(Correction& rPoint) const;
     [[nodiscard]] double          VirginCapPressure(double Volume) const;
     [[nodiscard]] PrincipalVector TrialGuess(const PrincipalVector& rTrial) const;
     [[nodiscard]] PrincipalVector OriginGuess(const PrincipalVector& rTrial, Estimate Start) const;
@@ -303,6 +308,7 @@ PrincipalVector PrincipalReturn::RecoverShear(const PrincipalVector& rZ, Correct
     if (rZ[0] - limit >= mSlipScale * hardening) {
         if (strength == 0.0 && mBranch != Dilatancy::Suppressed)
             rPoint.mShear.mDilatancy = mrMaterial.PeakDilatancy();
+        rPoint.mAtPeak                 = true;
         rPoint.mStress[0]              = limit;
         rPoint.mStressDerivative(0, 0) = 0.0;
         rPoint.mStressDerivative(0, 2) = 1.0 + mrMaterial.FailureSlope();
@@ -337,8 +343,11 @@ Correction PrincipalReturn::Evaluate(const PrincipalVector& rUnknown, Edge Activ
     point.mModulus           = mrMaterial.MeanEur(mInitialConfinement, confinement);
     point.mEndDerivative     = mrMaterial.MeanEurDerivative(mInitialConfinement, confinement);
     if (mAtOrigin) {
-        point.mDirections     = mInitialDirections;
-        noalias(point.mTrial) = point.mModulus * prod(mNormalStiffness, mPrincipalStrain);
+        point.mDirections = mInitialDirections;
+        // Only the trial gaps enter the strain formulation. Omit the
+        // common volumetric term before testing the edge partition.
+        const double twice_shear = point.mModulus / (1.0 + mrMaterial.PoissonRatio());
+        noalias(point.mTrial)    = twice_shear * mPrincipalStrain;
     } else {
         std::tie(point.mTrial, point.mDirections) =
             mrMaterial.DecomposeStress(mrState.mStressVector - point.mModulus * mElasticIncrement);
@@ -401,6 +410,18 @@ Correction PrincipalReturn::Evaluate(const PrincipalVector& rUnknown, Edge Activ
         const PrincipalVector gradient = (UnitVector(3, 0) - major) / mSlipScale;
         noalias(flow_derivative) += outer_prod(change, gradient);
     }
+    if (mAtOrigin && point.mCompaction > 0.0 && point.mAtPeak && ActiveEdge == Edge::NO_AVERAGING) {
+        // At peak Q/p and the flow directions are constant. Use the
+        // scaled trace as the second coordinate. Varying b at fixed
+        // trace leaves the cap unchanged, even on a very soft cap.
+        const double pc               = point.mCap.mPressure;
+        const double h                = mrMaterial.CapCompliance(pc) * (pc / sum(point.mStress));
+        const double scale            = 1.0 / (1.0 + point.mModulus * h);
+        point.mStressDerivative(1, 1) = scale;
+        point.mStressDerivative(1, 2) = -1.0 - point.mStressDerivative(0, 2);
+        column(flow_derivative, 1)    = (h * scale) * point.mCap.mNormal;
+        column(flow_derivative, 2)    = slip_gradient[2] * flow;
+    }
     PrincipalMatrix jacobian = ZeroMatrix(3, 3);
     if (mAtOrigin) {
         jacobian = prod(NormalCompliance(mrMaterial.PoissonRatio()), point.mStressDerivative) +
@@ -415,7 +436,14 @@ Correction PrincipalReturn::Evaluate(const PrincipalVector& rUnknown, Edge Activ
     }
     // The virgin cap compliance can be many orders of magnitude above
     // elasticity. Scale before adding the identity on the orthogonal subspace.
-    point.mJacobianScale            = std::max<double>(1.0, norm_inf(jacobian));
+    point.mJacobianScale = std::max<double>(1.0, norm_inf(jacobian));
+    if (mAtOrigin && point.mCompaction > 0.0 && (point.mAtPeak || mHoldMobilization)) {
+        // At fixed stress ratio only the flow varies with the first
+        // unknown. Preserve its column under projection on a soft cap.
+        auto slip              = column(jacobian, 0);
+        point.mSlipColumnScale = point.mJacobianScale / norm_inf(slip);
+        slip *= point.mSlipColumnScale;
+    }
     const PrincipalMatrix projected = prod(jacobian, projection) / point.mJacobianScale;
     noalias(point.mJacobian)        = prod(projection, projected) + IdentityMatrix(3) - projection;
     return point;
@@ -426,8 +454,11 @@ bool PrincipalReturn::IsAdmissible(const Correction& rPoint) const
     const auto&  r_stress  = rPoint.mStress;
     const double scale     = std::max(mScale, norm_inf(r_stress));
     const double tolerance = relative_tolerance * LocalScale(r_stress);
-    if (!(r_stress[0] + tolerance >= r_stress[1])) return false;
-    if (!(r_stress[1] + tolerance >= r_stress[2] && r_stress[2] >= 0.0)) return false;
+    // Near the apex input roundoff can exceed the returned stresses.
+    // Enforce the principal ordering at their own scale.
+    const double ordering = std::min(tolerance, admissibility_tolerance * norm_inf(r_stress));
+    if (!(r_stress[0] + ordering >= r_stress[1])) return false;
+    if (!(r_stress[1] + ordering >= r_stress[2] && r_stress[2] >= 0.0)) return false;
 
     // At a corner the trial stress difference must be carried by a nonnegative
     // partition of shear slip and cap flow between the two adjoining faces.
@@ -470,7 +501,14 @@ std::optional<PrincipalVector> NewtonCorrection(const Correction& rPoint)
     PrincipalMatrix inverse     = ZeroMatrix(3, 3);
     double          determinant = 0.0;
     MathUtils<>::InvertMatrix3(rPoint.mJacobian, inverse, determinant);
-    return PrincipalVector{prod(inverse, rPoint.mResidual) / rPoint.mJacobianScale};
+    PrincipalVector step = prod(inverse, rPoint.mResidual) / rPoint.mJacobianScale;
+    step[0] *= rPoint.mSlipColumnScale;
+    if (rPoint.mEdge == Edge::HIGHEST_PRINCIPAL_STRESSES) step[1] *= rPoint.mSlipColumnScale;
+    // Convert the scaled trace coordinate back to a step in s2.
+    if (rPoint.mEdge == Edge::NO_AVERAGING) {
+        step[1] = inner_prod(row(rPoint.mStressDerivative, 1), step);
+    }
+    return step;
 }
 
 // Invert the hardening integral at the virgin cohesionless origin (m < 1).
@@ -480,6 +518,57 @@ double PrincipalReturn::VirginCapPressure(double Volume) const
     const double reference = mrMaterial.ReferencePressure();
     const double scaled    = power * Volume * mrMaterial.ReferenceCapModulus() / reference;
     return reference * std::pow(scaled, 1.0 / power);
+}
+
+// At a peak edge the volumetric strain and the untied component
+// determine compaction and slip independently of the face partition.
+Solution PrincipalReturn::TryPeakEdge(Edge ActiveEdge)
+{
+    const bool        lower  = ActiveEdge == Edge::LOWEST_PRINCIPAL_STRESSES;
+    const std::size_t i      = lower ? 0 : 2;
+    const double      major  = 1.0 + mrMaterial.FailureSlope();
+    const auto        ray    = Geo::PrincipalStresses{major, lower ? 1.0 : major, 1.0}.Values();
+    const auto        cap    = mrMaterial.CalculateCap(ray);
+    const double      d      = mrMaterial.PeakDilatancy();
+    const double      n      = lower ? 0.5 * (1.0 - d) : -0.5 * (1.0 + d);
+    const double      trace  = sum(mPrincipalStrain);
+    const double      normal = cap.mNormal[i];
+    const double      slip   = (mPrincipalStrain[i] - normal * trace) / (n + d * normal);
+    const double      volume = trace + d * slip;
+    if (!(volume > 0.0 && slip > 0.0)) return std::nullopt;
+    const double b = VirginCapPressure(volume) / cap.mPressure;
+    if (!(b > 0.0 && b <= mrMaterial.PressureFloor())) return std::nullopt;
+    PrincipalVector guess = b * ray;
+    guess[0] += mSlipScale * slip;
+    return SolveOnEdge(guess, ActiveEdge, false);
+}
+
+// At peak the trace fixes the cap. Prefer a feasible edge when the
+// elastic strain difference at constant trace is below roundoff.
+// Keep the slip and check both the residual and the face partition.
+void PrincipalReturn::PreferPeakEdge(Correction& rPoint) const
+{
+    using enum Geo::PrincipalStresses::AveragingType;
+    const double trace = sum(rPoint.mStress);
+    const double x     = mrMaterial.FailureSlope();
+    const double lower = trace / (3.0 + x);
+    const double upper = trace / (3.0 + 2.0 * x);
+    // At either endpoint the largest change is in the middle stress.
+    if ((2.0 + x) * (lower - upper) > roundoff_tolerance * norm_inf(rPoint.mTrial)) return;
+    for (const auto edge : {LOWEST_PRINCIPAL_STRESSES, HIGHEST_PRINCIPAL_STRESSES}) {
+        if (rPoint.mEdge == edge) return;
+        const double b         = edge == LOWEST_PRINCIPAL_STRESSES ? lower : upper;
+        const double z         = (1.0 + x) * b + mSlipScale * rPoint.mSlip;
+        const double middle    = edge == LOWEST_PRINCIPAL_STRESSES ? b : z;
+        const auto   guess     = Geo::PrincipalStresses{z, middle, b}.Values();
+        auto         candidate = Evaluate(guess, edge);
+        if (!candidate.mAtPeak || candidate.mCompaction <= 0.0) continue;
+        if (norm_inf(candidate.mResidual) <= relative_tolerance * LocalScale(candidate.mStress) &&
+            IsAdmissible(candidate)) {
+            rPoint = std::move(candidate);
+            return;
+        }
+    }
 }
 
 PrincipalVector PrincipalReturn::TrialGuess(const PrincipalVector& rTrial) const
@@ -591,7 +680,7 @@ Solution PrincipalReturn::SolveOnEdge(PrincipalVector Unknown, Edge ActiveEdge, 
             mClosestEdge       = ActiveEdge;
             mClosestSlip       = point.mSlip;
             mClosestCompaction = point.mCompaction;
-            mClosestPeak       = !mHoldMobilization && point.mStressDerivative(0, 0) == 0.0;
+            mClosestPeak       = point.mAtPeak;
         }
         if (scaled <= relative_tolerance) {
             if (mStartsAtSwitch || mHoldMobilization) refine(point);
@@ -609,6 +698,7 @@ Solution PrincipalReturn::SolveOnEdge(PrincipalVector Unknown, Edge ActiveEdge, 
                 if (!(point.mSwitchDilation > margin && point.mSwitchDilation < limit - margin))
                     return std::nullopt;
             }
+            if (mAtOrigin && point.mAtPeak && point.mCompaction > 0.0) PreferPeakEdge(point);
             return point;
         }
         const auto correction = NewtonCorrection(point);
@@ -751,7 +841,11 @@ Solution PrincipalReturn::SolveOnBranch()
                 const double    b = std::min(mrMaterial.PressureFloor(), pressure / cap.mPressure);
                 PrincipalVector estimate = b * ray;
                 estimate[0] += mSlipScale * spread * (mHoldMobilization ? d : 1.0);
-                return solve(estimate);
+                if (auto point = solve(estimate)) return point;
+            }
+            if (!mHoldMobilization && d > 0.0) {
+                if (auto point = TryPeakEdge(LOWEST_PRINCIPAL_STRESSES)) return point;
+                return TryPeakEdge(HIGHEST_PRINCIPAL_STRESSES);
             }
         }
     } else if (mrState.mPreconsolidationStress > 0.0) {
@@ -813,6 +907,8 @@ PrincipalMatrix StressMap(const HardeningSoilMaterial& rMaterial,
     if (elastic) return inverse;
     PrincipalMatrix projected = prod(inverse, Projector(rPoint.mEdge));
     if (UseCompliance) projected = prod(projected, NormalCompliance(rMaterial.PoissonRatio()));
+    // The slip column scaling cancels here. The affected unknowns
+    // (including the tied second one) have zero stress derivative.
     return prod(rPoint.mStressDerivative, projected) / rPoint.mJacobianScale;
 }
 

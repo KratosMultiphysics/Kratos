@@ -273,6 +273,8 @@ $1/2$. Backtrack on the strain residual. Multiply the residual and its
 derivative by $E_*$ after differentiation for the linear solve and check
 convergence in stress units. Since $C$ and $P$ commute, transform the
 right-hand side of the stress sensitivity equation by $C$ as well.
+Only trial differences enter these equations. Compute them from
+$t_i=E_* e_i/(1+\nu)$, omitting the common volumetric stress.
 For hydrostatic stress evaluate $Cs=(1-2\nu)s$ directly. In an elastic
 hydrostatic return check convergence on the pressure residual
 $E_*\|F\|_\infty/(1-2\nu)$. When the peak flow
@@ -311,13 +313,47 @@ consistency, branch and edge checks.
    numerator and denominator invert the cap law to estimate confinement
    up to the stiffness floor. Use the strain spread as the initial slip
    and $d=d_+/2$ for the sustained case.
+5. At peak with $d>0$ also use the untied component $i$ on each edge.
+   Ignoring elasticity only for this estimate, the trace and $e_i$ give
+   $\lambda\simeq(e_i-N_i\sum e_j)/(n_i+dN_i)$ and
+   $v\simeq\sum e_j+d\lambda$. For positive slip and volume, invert
+   the cap law and try this estimate below the stiffness floor.
+
+On a soft cap at peak or sustained activation, $z_1$ controls only
+the plastic strain. When starting at zero stress with cap loading,
+scale this column to the infinity norm of the Jacobian before the edge
+projection. Undo the scaling in the Newton step, including $z_2$ on
+an upper tie. These coordinates have zero direct stress derivative,
+so that the returned stress map is unchanged.
+
+On a single peak face $s_1=(1+x_f)b$ and
+$Q/p=6\sin\phi/(3-\sin\phi)$. The flow directions are constant
+and $p_c$ is proportional to $T=\sum s_i$ when the cap is loading.
+In place of the Newton variation in $s_2$, use a scaled trace variation.
+Let $k=(dv/dp_c)p_c/T$. Then
+
+```math
+ds=(1+x_f,-2-x_f,1)^T\,db+(0,1,0)^T\,dT,\qquad
+dT=\frac{d\hat z_2}{1+E_* k},\qquad dv=k\,dT .
+```
+
+This avoids cancellation of large cap terms for changes at fixed trace.
+Below the stiffness floor, only the elastic strain distinguishes different
+$b$ at fixed $T$ and slip. The largest change between the two edges is
+in $s_2$. The end values of $b$ are $b_l=T/(3+x_f)$ and $b_u=T/(3+2x_f)$.
+When $(2+x_f)(b_l-b_u)\le64\epsilon_\mathrm{mach}\max_i|t_i|$, test the lower
+then upper edge at the same trace and slip. Use the first that satisfies
+the residual, peak, cap and face partition checks. Otherwise keep the
+original return. This is a numerical selection at the limit of strain
+resolution. Corner tangents are one-sided.
 
 Finite increments can have several compressive solutions, including
 different amounts of dilation on the same activation ray. The search
 order defines a selection, with no uniqueness guarantee. Check the
 increment size when the selected return changes. At very small pressures
-a finite peak slip can coexist with a nearly singular cap derivative.
-This can defeat the local solve even above floating-point underflow.
+a finite peak slip can coexist with an unbounded cap compliance as
+$b\to0$. The inverse cap pressure and its derivative must remain
+representable in the selected pressure units.
 
 ### Local convergence
 
@@ -350,8 +386,12 @@ the trial gaps even below the convergence tolerance.
 
 The target stress residual is $10^{-11}\max_i |s_i|$ with a roundoff
 floor of 64 machine epsilons times the larger of the reference pressure
-and previous maximum principal stress magnitude. Use the same stress scale
-when testing individual principal gaps and elastic edge admissibility.
+and previous maximum principal stress magnitude. At the virgin
+cohesionless origin there is no initial stress subtraction. Limit the
+reference pressure in this roundoff estimate to
+$E_\mathrm{ur}(0)\max_i|e_i|$ there. Use the same stress scale
+when testing the corner partition. Also limit any principal ordering
+violation to $10^{-8}\max_i|s_i|$, including close to the apex.
 The strength and shear
 inequality tolerance is $10^{-8}$ relative to stress and shear scales.
 The cap equality or inequality holds by construction. Failed returns and
@@ -409,7 +449,11 @@ Run the GeoMechanics C++ tests with `--gtest_filter='*HardeningSoil*'`.
 `test_hardening_soil_origin.cpp` prescribes compressive targets using
 integrated compliance and both plastic strains. It checks the inverse
 return, a rotated pure shear step, isotropic reloading and all six tangent
-columns under nearly incompressible double yielding.
+columns under nearly incompressible double yielding. At peak, test the
+constant-trace direction on a single face and prescribed slip on both
+edges. For negligible elastic strains, scaling the applied strain by
+$r$ scales the stress by $r^{1/(1-m)}$ on a virgin peak edge. Thus
+$(1-m)D_\mathrm{alg}\Delta\varepsilon=\sigma$ in this limit.
 `test_hardening_soil_paths.cpp` solves radial equilibrium in drained loading
 and prescribes zero volume in sealed loading. At 2% Hostun compression the
 step refinement gives the following values. Stresses are in kPa.

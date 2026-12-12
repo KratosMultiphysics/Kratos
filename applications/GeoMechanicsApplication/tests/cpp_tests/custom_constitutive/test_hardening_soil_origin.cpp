@@ -326,4 +326,145 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_StiffReload, KratosGeoMechanicsFastSuite
     KRATOS_EXPECT_NEAR(end.mPlasticShearStrain, 0.012409385031166014, 1.e-11);
     KRATOS_EXPECT_EQ(end.mPreconsolidationStress, initial.mPreconsolidationStress);
 }
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_TinyPeakEdges, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Prescribe b = 1.e-22 kPa on each peak edge with equal face shares.
+    // The cap volume v is proportional to b^(1-m). At zero trace the
+    // peak slip is v/sin(psi) up to elastic strains below 1.e-21.
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.9);
+    properties.SetValue(GEO_DILATANCY_ANGLE, 10.);
+    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto initial    = integrator.Initialize(ZeroVector(4));
+    const auto check_edge = [&](const Vector& rIncrement, double Middle, double Cap) {
+        auto             tangent = Matrix{};
+        const auto       end     = integrator.Integrate(initial, rIncrement, &tangent);
+        constexpr double b       = 1.e-22;
+        const Vector     stress  = -end.mStressVector / b;
+        const auto expected = UblasUtilities::CreateVector({3.5371320374541084, Middle, 1., 0.});
+        // Normalize by b. A zero stress response would pass an absolute
+        // check at the scale of the reference pressure.
+        KRATOS_EXPECT_VECTOR_NEAR(stress, expected, 1.e-8);
+        KRATOS_EXPECT_NEAR(end.mPreconsolidationStress / b, Cap, 1.e-8);
+        KRATOS_EXPECT_NEAR(end.mPlasticShearStrain / b, 5.218594026549347, 1.e-8);
+        // Differentiating along the ray gives (1-m) D de = s.
+        const Vector rate = (-0.1 / b) * prod(tangent, rIncrement);
+        KRATOS_EXPECT_VECTOR_NEAR(rate, expected, 1.e-8);
+    };
+    const double major   = 0.0004411692168790636;
+    const double lateral = 0.0002842805171965053;
+    const auto   lower   = UblasUtilities::CreateVector({-major, 0.5 * major, 0.5 * major, 0.});
+    const auto   upper   = UblasUtilities::CreateVector({-lateral, -lateral, 2. * lateral, 0.});
+    check_edge(lower, 1., 3.212436424831043);
+    check_edge(upper, 3.5371320374541084, 4.684385317613958);
+    // On each edge increase the plastic slip without hardening.
+    // Five and ten times the trace-free slip now give net dilation.
+    const auto lower_dilating = UblasUtilities::CreateVector(
+        {-0.0014435221364550287, 0.0009323938195078015, 0.0009323938195078015, 0.});
+    const auto upper_dilating = UblasUtilities::CreateVector(
+        {-0.0014552753780559683, -0.0014552753780559683, 0.003894834293220796, 0.});
+    check_edge(lower_dilating, 1., 3.212436424831043);
+    check_edge(upper_dilating, 3.5371320374541084, 4.684385317613958);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_PeakShearRate, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // The lower-edge solution in simple shear has b = 1.06344e-18 kPa.
+    // Elastic strain is negligible. The slip column of the linear system
+    // must remain resolved in the presence of a large cap compliance.
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.85);
+    properties.SetValue(GEO_DILATANCY_ANGLE, 10.);
+    properties.SetValue(POISSON_UNLOADING_RELOADING, 0.4999);
+    const auto       integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto       initial    = integrator.Initialize(ZeroVector(4));
+    const auto       increment = UblasUtilities::CreateVector({0., 0., 0., -0.0003162277660168379});
+    auto             tangent   = Matrix{};
+    const auto       end       = integrator.Integrate(initial, increment, &tangent);
+    const Vector     rate      = 0.15 * prod(tangent, increment);
+    constexpr double b         = 1.0634401245594277e-18;
+    KRATOS_EXPECT_NEAR(end.mStressVector[2] / b, -1., 1.e-8);
+    // This is a directional check using the smooth rate criterion.
+    KRATOS_EXPECT_VECTOR_NEAR(rate, end.mStressVector, 1.e-4 * norm_inf(end.mStressVector));
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_PeakFaceLimit, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // At b = 1.e-22 kPa elastic principal gaps are below the resolution
+    // of the imposed strains. At peak Q/p is independent of s2/b, so
+    // check the mean and cap pressures shared by the limiting returns.
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.9);
+    properties.SetValue(GEO_DILATANCY_ANGLE, 10.);
+    properties.SetValue(POISSON_UNLOADING_RELOADING, 0.4999);
+    const auto integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+    const auto initial    = integrator.Initialize(ZeroVector(6));
+    const auto check_face = [&](const Vector& rIncrement, double Trace, double Cap) {
+        const auto       end   = integrator.Integrate(initial, rIncrement);
+        constexpr double b     = 1.e-22;
+        const double     trace = -sum(subrange(end.mStressVector, 0, 3));
+        KRATOS_EXPECT_NEAR(trace / b, Trace, 1.e-8);
+        KRATOS_EXPECT_NEAR(end.mPreconsolidationStress / b, Cap, 1.e-8);
+    };
+    // All slip on one face at the lower edge, then an interior peak
+    // at s2 = (s1 + b)/2 with ten times the trace-free slip.
+    const auto edge = UblasUtilities::CreateVector(
+        {-0.0008878798478433398, -0.00015157043439264608, 0.0010394502822359858, 0., 0., 0.});
+    const auto face = UblasUtilities::CreateVector(
+        {-0.007040841785560196, -0.0001547295544665971, 0.009773739900934008, 0., 0., 0.});
+    check_face(edge, 5.537132037454109, 2.3495056326715438);
+    check_face(face, 6.805698056181164, 2.8877812212351353);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_PeakFaceRate, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // At b=1.e-11 kPa and s2=(s1+b)/2 the elastic strain can still
+    // resolve the middle stress. Change b at constant p and shear slip.
+    // The peak ratio fixes Q/p, hence also the entire cap strain.
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.9);
+    properties.SetValue(GEO_DILATANCY_ANGLE, 10.);
+    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto initial    = integrator.Initialize(ZeroVector(4));
+    const auto increment  = UblasUtilities::CreateVector(
+        {-0.0056697509411805305, -0.0013667065107282731, 0.0070364574519088015, 0.});
+    auto       tangent = Matrix{};
+    const auto end     = integrator.Integrate(initial, increment, &tangent);
+    KRATOS_EXPECT_TRUE(end.mStressVector[0] < end.mStressVector[1] &&
+                       end.mStressVector[1] < end.mStressVector[2]);
+    constexpr double major = 3.5371320374541084;
+    const auto       mode  = UblasUtilities::CreateVector({major, -1. - major, 1., 0.});
+    const double     eur   = 60000. * std::pow(0.01 / 100., 0.9);
+    const Vector     rate  = (1.2 / eur) * prod(tangent, mode);
+    // The isochoric increment on this mode is purely elastic.
+    KRATOS_EXPECT_VECTOR_NEAR(rate, mode, 1.e-9 * norm_inf(mode));
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_PeakResolution, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // At a fixed peak trace T the elastic strain for the entire range
+    // from one corner to the other lies below roundoff here. Choose the
+    // admissible lower corner b = T/(L + 2) in either pressure unit.
+    const auto increment = UblasUtilities::CreateVector(
+        {-0.00029796867997578235, -0.00010856135693355885, 0.00040653003690934114, 0., 0., 0.});
+    constexpr double major    = 3.5371320374541084;
+    constexpr double trace    = 1.e-22 * 1.5 * (major + 1.);
+    const auto       expected = UblasUtilities::CreateVector({major, 1., 1., 0., 0., 0.});
+    for (const double scale : {1., 1000.}) {
+        auto properties = MakeHostunProperties(scale);
+        properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.9);
+        properties.SetValue(GEO_DILATANCY_ANGLE, 20.);
+        const auto   integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+        const auto   initial    = integrator.Initialize(ZeroVector(6));
+        auto         tangent    = Matrix{};
+        const auto   end        = integrator.Integrate(initial, increment, &tangent);
+        const double b          = scale * trace / (major + 2.);
+        const Vector stress     = -end.mStressVector / b;
+        KRATOS_EXPECT_VECTOR_NEAR(stress, expected, 1.e-8);
+        // The selected edge has the cap rate along the imposed ray.
+        const Vector rate = (-0.1 / b) * prod(tangent, increment);
+        KRATOS_EXPECT_VECTOR_NEAR(rate, expected, 1.e-8);
+    }
+}
 } // namespace Kratos::Testing
