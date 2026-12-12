@@ -67,7 +67,6 @@ class TestCalculateDistanceToSkin(KratosUnittest.TestCase):
         self.assertAlmostEqual(model_part.GetNode(6013).GetSolutionStepValue(KratosMultiphysics.DISTANCE), 0.0023331634638708203)
         self.assertAlmostEqual(model_part.GetNode(6114).GetSolutionStepValue(KratosMultiphysics.DISTANCE), 0.0036621637956599693)
 
-    @KratosUnittest.skip("Due to its computational cost, this test is left for debugging.")
     def test_naca_0012_calculate_distance_to_skin_3d(self):
         # Set the problem domain using the structured mesh generator process
         current_model = KratosMultiphysics.Model()
@@ -99,6 +98,15 @@ class TestCalculateDistanceToSkin(KratosUnittest.TestCase):
 
         # Call the CalculateDistanceToSkinProcess()
         KratosMultiphysics.CalculateDistanceToSkinProcess3D(model_part, skin_model_part).Execute()
+
+        # On the centreline, the two exterior nodes are 1/52 beyond the tips of the unit chord.
+        for node_id in (9833, 9851):
+            self.assertAlmostEqual(
+                model_part.GetNode(node_id).GetSolutionStepValue(KratosMultiphysics.DISTANCE), 1.0 / 52.0)
+
+        # Signed distances to the nearest skin triangles at mid-chord, at z = 0 and z = 1/26.
+        self.assertAlmostEqual(model_part.GetNode(9842).GetSolutionStepValue(KratosMultiphysics.DISTANCE), -0.052834026518)
+        self.assertAlmostEqual(model_part.GetNode(10571).GetSolutionStepValue(KratosMultiphysics.DISTANCE), -0.052832932284)
 
         # Print results (left it here for debugging)
         # from gid_output_process import GiDOutputProcess
