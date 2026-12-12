@@ -52,6 +52,8 @@ public:
 
     [[nodiscard]] double PoissonRatio() const { return mPoissonRatio; }
 
+    [[nodiscard]] double FailureRatio() const { return mFailureRatio; }
+
     [[nodiscard]] double PeakDilatancy() const { return mSinPsi; }
 
     [[nodiscard]] double CohesionShift() const { return mShift; }

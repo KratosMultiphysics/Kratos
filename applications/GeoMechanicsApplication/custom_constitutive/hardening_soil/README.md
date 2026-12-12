@@ -161,18 +161,32 @@ E_*^{-1}=\frac{1}{b-b_0}\int_{b_0}^{b}\frac{dt}{E_\mathrm{ur}(t)},
 
 This gives $E_*=E_\mathrm{ur}(b)$ at constant confinement. Recompute the
 ordered eigenvalues $t$ and eigenvectors $U$ of $T$ within Newton's method.
-Plastic flow is coaxial with the returned stress. For a trial unknown $z$,
-use $b=z_3$, $s_1=\min(z_1,b+q_f)$ and $s_2=z_2$ in the open sector.
-At peak the first unknown instead controls extra slip. Eliminate the
-hardening multipliers by consistency, writing $[x]_+=\max(x,0)$,
+Plastic flow is coaxial with the returned stress. Eliminate the hardening
+multipliers by consistency. With $[x]_+=\max(x,0)$,
 
 ```math
-\Delta\gamma=[B(s_1,b)-\gamma_0]_+,\quad
-\lambda=\Delta\gamma+[z_1-b-q_f]_+/E_\mathrm{ur}(b_0),\quad
+\Delta\gamma=[B(s_1,b)-\gamma_0]_+,\qquad
 p_c=\max(p_{c,0},\sqrt{(p+a)^2+(Q/M)^2}-a).
 ```
 
-Thus both mechanisms can load together, including on the strength envelope.
+Let $\lambda$ denote total shear slip. It equals $\Delta\gamma$ below
+strength and may grow further at $q_f$. Use $b=z_3$, $s_2=z_2$ in the
+open sector and $z_1=s_1+\kappa\lambda$, with $\kappa=E_\mathrm{ur}(b_0)$.
+This coordinate increases through elastic unloading, shear hardening and
+perfect plasticity without introducing another unknown. At fixed $b$,
+first try $s_1=z_1$ and zero slip. For
+$z_1\ge b+q_f+\kappa[B(b+q_f,b)-\gamma_0]_+$ set $s_1=b+q_f$.
+On the intervening branch invert the hyperbola using the root in $[0,q_f]$,
+
+```math
+Y=z_1-b+\kappa\gamma_0,\quad r=R_fY/q_f,\quad
+A=1-2\kappa/E_\mathrm{ur}(b),\quad d=A+(2-R_f)\kappa/E_{50}(b)+r,
+\qquad q=\frac{2Y}{d+\sqrt{d^2-4Ar}}.
+```
+
+This is the rationalized solution of $Y=q+\kappa B(b+q,b)$.
+For $q_f=0$ the intervening branch is empty. On all branches
+$\lambda=(z_1-s_1)/\kappa$. Both mechanisms can load together.
 The cap volume increment $v$ follows the integrated law above. With unit
 shear and cap flow directions $n$ and $N$ (normalized by slip and volume),
 solve the three principal equations
@@ -196,13 +210,16 @@ branch, which can coexist with a zero-stress solution.
 Newton uses backtracking and at most 32 iterations per candidate.
 A full step that activates a surface can increase the residual. In that
 case try one further correction with the new Jacobian and accept the pair
-only if it reduces the original residual. If all three candidates fail
-after a strength overshoot, project the trial onto each peak face at fixed
-modulus. Where this projection raises confinement, retry just inside the
-strength limit. This permits re-entry to shear hardening during reloading.
+only if it reduces the original residual. Intermediate estimates may
+explore $b\ge -a$. Accepted stresses must satisfy $b\ge0$.
+In elastic unloading solve for confinement and recover the other stresses
+from $s_i=b+(t_i-t_3)$. This preserves even very small principal gaps.
 
-The target stress residual is $10^{-11}$ times the largest of the reference,
-previous and current principal stress magnitudes. The strength and shear
+The target stress residual is $10^{-11}\max_i |s_i|$ with a roundoff
+floor of 64 machine epsilons times the larger of the reference pressure
+and previous maximum principal stress magnitude. Use the same stress scale
+when testing individual principal gaps and elastic edge admissibility.
+The strength and shear
 inequality tolerance is $10^{-8}$ relative to stress and shear scales.
 The cap equality or inequality holds by construction. Failed returns and
 discontinuous dilatancy activations trigger bisection up to depth 12.
@@ -220,6 +237,7 @@ $\partial_b E_*=E_*(1-E_*/E_\mathrm{ur}(b))/(b-b_0)$ or its limit.
 In the principal frame the off-diagonal derivative is
 $(s_i-s_j)(U^T dT U)_{ij}/(t_i-t_j)$. This includes rotation of the
 elastic trial even when stress and strain increments are noncoaxial.
+Use a ratio of one on elastic branches.
 The resulting tangent generally lacks major symmetry.
 
 At equal eigenvalues use a symmetric minor-stress derivative. Preserve
