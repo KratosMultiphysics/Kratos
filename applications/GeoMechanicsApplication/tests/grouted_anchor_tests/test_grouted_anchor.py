@@ -9,7 +9,7 @@ import KratosMultiphysics as Kratos
 
 class KratosGeoMechanicsGroutedAnchorTests(KratosUnittest.TestCase):
     def test_run(self):
-        file_path = test_helper.get_file_path("grouted_anchor")
+        file_path = test_helper.get_file_path(os.path.join("grouted_anchor_tests", "grouted_anchor"))
 
         with KratosUnittest.WorkFolderScope(
             rel_path_work_folder=file_path, file_path=__file__
