@@ -30,7 +30,7 @@ void SingleImportModelPart::Import(
     )
 {
     // Check type file
-    if (InputType == "mdpa") {
+    if (InputType == "mdpa" || InputType == "zmdpa") {
         auto default_settings = Parameters(R"({
             "input_filename"                             : "",
             "skip_timer"                                 : true,
@@ -42,7 +42,10 @@ void SingleImportModelPart::Import(
         // Cannot validate as this might contain other settings too
         ModelPartImportParameters.AddMissingParameters(default_settings);
 
-        const auto& input_filename = ModelPartImportParameters["input_filename"].GetPath();
+        std::filesystem::path input_filename = ModelPartImportParameters["input_filename"].GetPath();
+        if (InputType == "zmdpa") {
+            input_filename += ".zmdpa"; // ModelPartIO identifies the compressed format by the extension
+        }
 
         // Setting some mdpa-import-related flags
         auto import_flags = ModelPartIO::READ;
@@ -55,7 +58,7 @@ void SingleImportModelPart::Import(
             import_flags = ModelPartIO::IGNORE_VARIABLES_ERROR|import_flags;
         }
 
-        KRATOS_INFO("SingleImportModelPart") << "Reading model part from file: " << std::filesystem::current_path() / input_filename << ".mdpa" << std::endl;
+        KRATOS_INFO("SingleImportModelPart") << "Reading model part from file: " << std::filesystem::current_path() / input_filename << (InputType == "mdpa" ? ".mdpa" : "") << std::endl;
 
         if (ModelPartImportParameters["reorder_consecutive"].GetBool()) {
             ReorderConsecutiveModelPartIO(input_filename, import_flags).ReadModelPart(rModelPart);

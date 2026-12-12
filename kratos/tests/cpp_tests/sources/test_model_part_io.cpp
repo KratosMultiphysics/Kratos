@@ -283,6 +283,44 @@ KRATOS_TEST_CASE_IN_SUITE(ModelPartIOWriteModelPart, KratosCoreFastSuite) {
 }
 
 
+KRATOS_TEST_CASE_IN_SUITE(ModelPartIOCompressedWriteModelPart, KratosCoreFastSuite) {
+    Model current_model;
+
+    ModelPart& r_model_part = current_model.CreateModelPart("Main");
+    auto p_properties = r_model_part.CreateNewProperties(1);
+    // Enough nodes to need several compression chunks
+    constexpr std::size_t number_of_nodes = 20000;
+    for (std::size_t i = 1; i <= number_of_nodes; ++i) {
+        r_model_part.CreateNewNode(i, static_cast<double>(i), 0.0, 0.0);
+    }
+    r_model_part.CreateNewElement("Element2D3N", 1, {1,2,3}, p_properties);
+    r_model_part.CreateSubModelPart("SubModelPart").AddNodes(std::vector<ModelPart::IndexType>{1,2});
+
+    const std::filesystem::path file_name = "compressed_model_part_output.zmdpa";
+
+    // The file is written when the IO is destroyed
+    ModelPartIO(file_name, IO::WRITE | IO::SKIP_TIMER).WriteModelPart(r_model_part);
+
+    ModelPart& r_model_part_output = current_model.CreateModelPart("Output");
+    ModelPartIO(file_name).ReadModelPart(r_model_part_output);
+
+    KRATOS_EXPECT_EQ(r_model_part_output.NumberOfNodes(), number_of_nodes);
+    KRATOS_EXPECT_EQ(r_model_part_output.NumberOfElements(), 1);
+    KRATOS_EXPECT_EQ(r_model_part_output.GetSubModelPart("SubModelPart").NumberOfNodes(), 2);
+    KRATOS_EXPECT_DOUBLE_EQ(r_model_part_output.GetNode(number_of_nodes).X(), static_cast<double>(number_of_nodes));
+
+    std::filesystem::remove(file_name);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(ModelPartIOCompressedCorruptFile, KratosCoreFastSuite) {
+    const std::filesystem::path file_name = "corrupt_model_part.zmdpa";
+    std::ofstream(file_name) << "Begin Nodes\nEnd Nodes\n"; // Not compressed
+
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(ModelPartIO{file_name}, "Zlib decompression failed");
+
+    std::filesystem::remove(file_name);
+}
+
 KRATOS_TEST_CASE_IN_SUITE(ModelPartIOVariableNotInSolutionStepData, KratosCoreFastSuite) {
     Kratos::shared_ptr<std::iostream> p_input(new std::stringstream(
         R"input(

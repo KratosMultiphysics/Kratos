@@ -101,7 +101,11 @@ public:
     ///@name Life Cycle
     ///@{
 
-    /// Constructor with filename.
+    /**
+     * @brief Constructor with filename.
+     * @details A filename ending in ".zmdpa" is treated as a zlib compressed mdpa file.
+     * It is written when the IO is destroyed. Otherwise ".mdpa" is appended to the filename.
+     */
     ModelPartIO(
         std::filesystem::path const& Filename,
         const Flags Options = IO::READ | IO::IGNORE_VARIABLES_ERROR.AsFalse() | IO::SKIP_TIMER);

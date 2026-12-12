@@ -31,7 +31,7 @@ class DistributedImportModelPartUtility:
         # in single process runs, do not call metis (no partitioning is necessary)
         is_single_process_run = (self.comm.Size() == 1)
 
-        if input_type == "mdpa":
+        if input_type in ["mdpa", "zmdpa"]:
             default_settings = KratosMultiphysics.Parameters("""{
                 "input_filename"                             : "",
                 "skip_timer"                                 : true,
@@ -45,6 +45,8 @@ class DistributedImportModelPartUtility:
             model_part_import_settings.AddMissingParameters(default_settings)
 
             input_filename = model_part_import_settings["input_filename"].GetString()
+            # ModelPartIO identifies the compressed format by the extension
+            source_filename = input_filename + ".zmdpa" if input_type == "zmdpa" else input_filename
 
             perform_partitioning = model_part_import_settings["perform_partitioning"].GetBool()
             partition_in_memory = model_part_import_settings["partition_in_memory"].GetBool()
@@ -61,7 +63,7 @@ class DistributedImportModelPartUtility:
             if not is_single_process_run and perform_partitioning:
                 import KratosMultiphysics.MetisApplication as KratosMetis
 
-                # Partition of the original .mdpa file
+                # Partition of the original file
                 number_of_partitions = self.comm.Size() # Number of partitions equals the number of processors
                 domain_size = 0 # this is not used by Metis, it will be refactored in the future
                 verbosity = self.settings["echo_level"].GetInt()
@@ -69,25 +71,25 @@ class DistributedImportModelPartUtility:
                 # Make sure that the condition goes to the same partition as the element is a face of
                 sync_conditions = True
 
-                # Original .mdpa file reading
-                model_part_io = KratosMultiphysics.ReorderConsecutiveModelPartIO(input_filename, import_flags)
+                # Original file reading
+                model_part_io = KratosMultiphysics.ReorderConsecutiveModelPartIO(source_filename, import_flags)
 
                 KratosMultiphysics.Logger.PrintInfo("::[DistributedImportModelPartUtility]::", 'Starting with Metis partitioning of "{}".'.format(input_filename))
 
                 start_time = time()
 
                 if not partition_in_memory:
-                    ## Serial partition of the original .mdpa file
+                    ## Serial partition of the original file
                     if self.comm.Rank() == 0:
                         if model_part_import_settings["sub_model_part_list"].size() > 0:
-                            no_reorder_model_part_io = KratosMultiphysics.ModelPartIO(input_filename, import_flags)
+                            no_reorder_model_part_io = KratosMultiphysics.ModelPartIO(source_filename, import_flags)
                             partitioner = KratosMetis.MetisDivideSubModelPartsHeterogeneousInputProcess(no_reorder_model_part_io, model_part_import_settings, number_of_partitions , domain_size, verbosity, sync_conditions)
                         else:
                             partitioner = KratosMetis.MetisDivideHeterogeneousInputProcess(model_part_io, number_of_partitions , domain_size, verbosity, sync_conditions)
                         partitioner.Execute()
                 else:
                     # Create a second io that does not reorder the parts while reading from memory
-                    serial_model_part_io = KratosMultiphysics.ModelPartIO(input_filename, import_flags)
+                    serial_model_part_io = KratosMultiphysics.ModelPartIO(source_filename, import_flags)
 
                     partitioner = KratosMetis.MetisDivideHeterogeneousInputInMemoryProcess(model_part_io, serial_model_part_io, self.comm , domain_size, verbosity, sync_conditions)
                     partitioner.Execute()
@@ -103,18 +105,20 @@ class DistributedImportModelPartUtility:
             ## Reset as input file name the obtained Metis partition one
             if is_single_process_run:
                 mpi_input_filename = input_filename
+                read_filename = source_filename
             else:
                 base_path = Path(input_filename)
                 raw_file_name = base_path.stem
                 folder_name = base_path.parent / Path(str(raw_file_name) + "_partitioned")
 
                 mpi_input_filename = str(folder_name / Path(str(raw_file_name) + "_"+str(self.comm.Rank())))
+                read_filename = mpi_input_filename # the partitions are always plain .mdpa
 
             model_part_import_settings["input_filename"].SetString(mpi_input_filename)
 
             ## Read the new generated *.mdpa files
             if not partition_in_memory or is_single_process_run:
-                KratosMultiphysics.ModelPartIO(mpi_input_filename, import_flags).ReadModelPart(self.main_model_part)
+                KratosMultiphysics.ModelPartIO(read_filename, import_flags).ReadModelPart(self.main_model_part)
 
         elif input_type == "rest":
             from KratosMultiphysics.mpi.distributed_restart_utility import DistributedRestartUtility as RestartUtility
