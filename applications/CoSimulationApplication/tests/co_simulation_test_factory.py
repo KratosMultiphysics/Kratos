@@ -1,6 +1,7 @@
 import KratosMultiphysics as KM
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 import KratosMultiphysics.kratos_utilities as kratos_utils
+from KratosMultiphysics.CoSimulationApplication.co_simulation_analysis import CoSimulationAnalysis
 
 data_comm = KM.Testing.GetDefaultDataCommunicator()
 
@@ -161,7 +162,12 @@ class TestCoSimulationCases(co_simulation_test_case.CoSimulationTestCase):
         self.name = "penalty_beam"
         with KratosUnittest.WorkFolderScope(".", __file__):
             self._createTest("mpm_fem_beam", "cosim_mpm_fem_beam")
-            self._runTest()
+            analysis = CoSimulationAnalysis(self.cosim_parameters)
+            analysis.Run()
+
+            # The FEM interface carries the weight of the 4 x 1 x 1 MPM half.
+            loads = analysis._GetSolver("structure").GetInterfaceData("load").GetData().reshape(-1, 2)
+            self.assertAlmostEqual(loads[:, 1].sum(), -4.0 * 1000.0 * 9.81, places=4)
 
     def test_WallFSI(self):
         if not have_fsi_dependencies:
