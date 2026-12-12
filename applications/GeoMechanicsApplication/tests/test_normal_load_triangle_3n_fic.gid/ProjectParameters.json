@@ -137,6 +137,17 @@
         }
     }],
     "loads_process_list": [{
+        "python_module": "apply_vector_constraint_table_process",
+        "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+        "process_name":  "ApplyVectorConstraintTableProcess",
+        "Parameters":    {
+            "model_part_name": "PorousDomain.Soil_drained-auto-1",
+            "variable_name":   "VOLUME_ACCELERATION",
+            "active":          [false,true,false],
+            "value":           [0.0,-10.0,0.0],
+            "table":           [0,0,0]
+        }
+    },{
         "python_module": "apply_normal_load_table_process",
         "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
         "process_name":  "ApplyNormalLoadTableProcess",
@@ -148,7 +159,7 @@
             "table":                [0,0],
             "fluid_pressure_type":          "Hydrostatic",
             "gravity_direction":    1,
-            "reference_coordinate": 2,
+            "reference_coordinate": 3,
             "specific_weight":      10000.0
         }
     }]
