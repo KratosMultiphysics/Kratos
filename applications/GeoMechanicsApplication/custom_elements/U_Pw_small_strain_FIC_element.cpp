@@ -857,6 +857,8 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAndAddLHSStabilization(
 {
     KRATOS_TRY
 
+    if (!rVariables.HasTransientFlow) return;
+
     this->CalculateAndAddStrainGradientMatrix(rLeftHandSideMatrix, rVariables, rFICVariables);
 
     this->CalculateAndAddDtStressGradientMatrix(rLeftHandSideMatrix, rVariables, rFICVariables);
@@ -1224,6 +1226,8 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::CalculateAndAddRHSStabilization(
     VectorType& rRightHandSideVector, ElementVariables& rVariables, FICElementVariables& rFICVariables)
 {
     KRATOS_TRY
+
+    if (!rVariables.HasTransientFlow) return;
 
     this->CalculateAndAddStrainGradientFlow(rRightHandSideVector, rVariables, rFICVariables);
 

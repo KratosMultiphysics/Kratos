@@ -1175,6 +1175,7 @@ void UPwSmallStrainInterfaceElement<TDim, TNumNodes>::InitializeElementVariables
 
     // Properties variables
     rVariables.IsConstantWaterPressure = GeoMechanicsConstitutiveLawUtilities::IsConstantWaterPressure(rProperties);
+    rVariables.HasTransientFlow        = GeoMechanicsConstitutiveLawUtilities::HasTransientFlow(rProperties);
     rVariables.DynamicViscosityInverse = 1.0 / rProperties[DYNAMIC_VISCOSITY];
 
     // ProcessInfo variables
@@ -1606,7 +1607,9 @@ void UPwSmallStrainInterfaceElement<TDim, TNumNodes>::CalculateAndAddLHS(MatrixT
     if (!rVariables.IsConstantWaterPressure) {
         this->CalculateAndAddCouplingMatrix(rLeftHandSideMatrix, rVariables);
 
-        this->CalculateAndAddCompressibilityMatrix(rLeftHandSideMatrix, rVariables);
+        if (rVariables.HasTransientFlow) {
+            this->CalculateAndAddCompressibilityMatrix(rLeftHandSideMatrix, rVariables);
+        }
 
         this->CalculateAndAddPermeabilityMatrix(rLeftHandSideMatrix, rVariables);
     }
@@ -1647,7 +1650,7 @@ void UPwSmallStrainInterfaceElement<TDim, TNumNodes>::CalculateAndAddCouplingMat
 
     GeoElementUtilities::AssembleUPBlockMatrix(rLeftHandSideMatrix, coupling_matrix);
 
-    if (!rVariables.IsConstantWaterPressure) {
+    if (rVariables.HasTransientFlow) {
         const double SaturationCoefficient = rVariables.DegreeOfSaturation / rVariables.BishopCoefficient;
         const BoundedMatrix<double, TNumNodes, TNumNodes * TDim> transposed_coupling_matrix =
             PORE_PRESSURE_SIGN_FACTOR * SaturationCoefficient * rVariables.VelocityCoefficient *
@@ -1702,9 +1705,11 @@ void UPwSmallStrainInterfaceElement<TDim, TNumNodes>::CalculateAndAddRHS(VectorT
 
     this->CalculateAndAddCouplingTerms(rRightHandSideVector, rVariables);
 
-    if (!rVariables.IsConstantWaterPressure) {
+    if (rVariables.HasTransientFlow) {
         this->CalculateAndAddCompressibilityFlow(rRightHandSideVector, rVariables);
+    }
 
+    if (!rVariables.IsConstantWaterPressure) {
         this->CalculateAndAddPermeabilityFlow(rRightHandSideVector, rVariables);
 
         this->CalculateAndAddFluidBodyFlow(rRightHandSideVector, rVariables);
@@ -1777,7 +1782,7 @@ void UPwSmallStrainInterfaceElement<TDim, TNumNodes>::CalculateAndAddCouplingTer
 
     GeoElementUtilities::AssembleUBlockVector(rRightHandSideVector, u_vector);
 
-    if (!rVariables.IsConstantWaterPressure) {
+    if (rVariables.HasTransientFlow) {
         const double SaturationCoefficient = rVariables.DegreeOfSaturation / rVariables.BishopCoefficient;
         const array_1d<double, TNumNodes> coupling_flow_vector =
             PORE_PRESSURE_SIGN_FACTOR * SaturationCoefficient *

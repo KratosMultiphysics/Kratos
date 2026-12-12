@@ -181,7 +181,8 @@ void UPwInterfaceElement::CalculateLeftHandSide(MatrixType& rLeftHandSideMatrix,
             CalculateAndAssignUPCouplingMatrix(rLeftHandSideMatrix);
             break;
         case PUCoupling:
-            if (!is_constant_pw_field) CalculateAndAssignPUCouplingMatrix(rLeftHandSideMatrix);
+            if (GeoMechanicsConstitutiveLawUtilities::HasTransientFlow(GetProperties()))
+                CalculateAndAssignPUCouplingMatrix(rLeftHandSideMatrix);
             break;
         case Permeability:
             if (!is_constant_pw_field) CalculateAndAssignPermeabilityMatrix(rLeftHandSideMatrix);
@@ -289,7 +290,7 @@ void UPwInterfaceElement::CalculateRightHandSide(Element::VectorType& rRightHand
             CalculateAndAssembleUPCouplingForceVector(rRightHandSideVector);
             break;
         case PUCoupling:
-            if (!is_constant_pw_field)
+            if (GeoMechanicsConstitutiveLawUtilities::HasTransientFlow(GetProperties()))
                 CalculateAndAssemblePUCouplingForceVector(rRightHandSideVector);
             break;
         case Permeability:

@@ -122,6 +122,7 @@ protected:
     struct ElementVariables {
         /// Properties variables
         bool   IsConstantWaterPressure;
+        bool   HasTransientFlow;
         bool   UseHenckyStrain;
         bool   ConsiderGeometricStiffness;
         double DynamicViscosityInverse;
