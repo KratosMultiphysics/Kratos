@@ -7,37 +7,62 @@ summary:
 ---
 
 # Debugging Kratos using Visual Studio
-As Kratos runs using Python scripts the debugging process using Visual Studio may be a bit different of what a normal user may be used to. You have two different known ways to be able to debug your code: Cross Debugging Python or debugging directly the C++ part. This page will focus in the second option. You can find a dedicated page of the wiki for cross debugging [here](How-to-cross-debug-Kratos-under-Windows).
+Visual Studio launches `python.exe` to run your script. The native debugger stops at C++ breakpoints when Python calls into Kratos. To step through Python code as well, see [Cross debugging Python and C++](How-to-cross-debug-Kratos-under-Windows.html).
 
 ## Required software
-* Visual Studio 2022 (see [Windows Install](Windows-Install)) for debugging C++
+* Visual Studio 2022 (see [Windows installation](../../For_Users/How_To_Get_Kratos/Compilation.html#windows-installation)) for debugging C++
 * Boost libraries in debug mode.
 
 ## Preparing the environment 
 
-First make sure the code is configured and compiled in `Debug` or `Fulldebug` modes. We recommend you to have a separate build directories for `Release` and `Debug`.
+Build and install Kratos in `Debug` or `FullDebug` mode, using a separate directory from your `Release` build. Select the same debug configuration in Visual Studio.
 
 ![](https://user-images.githubusercontent.com/1935791/35916965-859b3fe8-0c0c-11e8-867a-46a0f8f62f69.png)
 
 
-Go to Kratos project, on the solution explorer, right click and select __Properties__. From here go to __Debugging__ menu. you should see a window like this:
+In __Solution Explorer__, right-click the __Kratos__ project and select __Properties__ → __Debugging__.
 
 ![](https://user-images.githubusercontent.com/1935791/35917027-d5f36934-0c0c-11e8-8730-943ac6aeb213.png)
 
-In this menu, you will need to change some options
+Set the following properties for the __Local Windows Debugger__.
 
-- __Command__: You should select python.exe you used to compile Kratos. Ex: _C:\python36\python.exe_
-- __Command arguments__: Name of the script of the case you want to run. Ex: _MainKratos.py_
-- __Working directory__: Path to the folder where the script above is located. Ex: _C:\MyExamples\MyProblem.gid_
-- __Environment__: You have to a add
-  - __PATH__: so it also points to the `Libs` directory of Kratos where you have compiled the code. _Ex: C:\Kratos_install\Libs_
-  - __PYTHONPATH__: it has to point to your kratos folder where the KratosMultiphysics directory is located. typically the same as above but without libs. Ex: _C:\Kratos_install\Libs_
+- __Command__ — Full path to the Python interpreter used to configure Kratos, for example `C:\Python312\python.exe`.
+- __Command Arguments__ — `MainKratos.py`.
+- __Working Directory__ — Folder containing the script, for example `C:\MyExamples\DebugKratos`.
+- __Debugger Type__ — __Native Only__.
+
+In __Environment__, enter one variable per line. Replace `C:\Kratos\bin\Debug` with the installation directory that contains both `KratosMultiphysics` and `libs` for your configuration.
+
+```text
+PATH=C:\Kratos\bin\Debug\libs;%PATH%
+PYTHONPATH=C:\Kratos\bin\Debug
+```
+
+The selected interpreter searches `PYTHONPATH` for the `KratosMultiphysics` package. When imported, the package adds the sibling `libs` directory to Python's search path for the `Kratos` extension and uses `PATH` to locate its DLL dependencies on Windows.
 
 ## Debugging
-After that just right click in the __Kratos__ -> __Debug__ -> __Start new debug instance__:
+
+To check the setup, save this example as `MainKratos.py` in an empty working directory.
+
+```python
+import sys
+import KratosMultiphysics as KM
+import Kratos
+
+print(sys.executable)
+print(KM.__file__)
+print(Kratos.__file__)
+
+model = KM.Model()
+model.CreateModelPart("Main")
+```
+
+Set a breakpoint inside `Kratos::Model::CreateModelPart` in `kratos/containers/model.cpp`. Right-click the __Kratos__ project and select __Debug__ → __Start New Instance__.
 
 ![](https://user-images.githubusercontent.com/1935791/35917255-bec136c8-0c0d-11e8-90ce-389c384cad57.png)
 
-Notice that you can put breakpoints and stop executions in all applications and components, not only in _Kratos_. Running from _Kratos_ project just serves as an entry point in Visual Studio.
+For the paths above, the console should show `C:\Python312\python.exe`, `C:\Kratos\bin\Debug\KratosMultiphysics\__init__.py` and a `.pyd` file under `C:\Kratos\bin\Debug\libs`. If either module comes from another installation, check the environment settings for the active configuration.
 
-If you have any problem please feel free to open an issue in our project's page: https://github.com/KratosMultiphysics/Kratos/issues
+At the breakpoint, check that `ModelPartName` is `"Main"` and press __F10__ to step through the C++ code. You can also set breakpoints in the applications and components your script calls.
+
+If you encounter a problem, [open an issue on GitHub](https://github.com/KratosMultiphysics/Kratos/issues).
