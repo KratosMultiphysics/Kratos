@@ -208,6 +208,15 @@ permutations of the peak flow. For contractive flow prefer the regular
 branch, which can coexist with a zero-stress solution.
 
 Newton uses backtracking and at most 32 iterations per candidate.
+A tensile predictor can collapse the initial principal differences to zero.
+If the ordinary face, edge and apex checks fail and $p_{c,0}>0$, retry
+the same equations with $z_2=z_3=p_{c,0}$ and
+$z_1=z_3+(1+\nu)(t_1^0-t_3^0)$ before bisecting. Apply the candidate
+edge constraints to this starting point. Here $t^0$ uses the initial
+stiffness. The added spread is the difference of the major and
+minor trial elastic strains multiplied by $\kappa$. This changes only
+the initial estimate. Check the same residuals and admissibility conditions
+at convergence.
 When the required cap pressure equals the previous one to roundoff,
 use the loading slope for an outward trial correction ($N^T R<0$) and
 the unloading slope otherwise. Exclude the singular virgin origin from
@@ -273,6 +282,27 @@ rotated inverse solution and centered perturbations of all six columns.
 They require relative norm error below $10^{-4}$. The tests also cover
 one-sided sliding, cutoff reversal with and without continued shear,
 and rollback after exhaustion.
+
+The rotated elastic unloading and low-confinement peak/cap tests
+prescribe the end state for one implicit increment. For the former,
+the minor stress falls from 100 to 30 kPa at $m=1$. The mean compliance
+is $\ln(100/30)/42000$ in inverse kPa. The latter uses a synthetic
+$E_\mathrm{ur}^\mathrm{ref}=300000$ kPa and $p_{c,0}=0.2$ kPa, with
+0.0001 slip beyond peak. These checks recover the discrete solution.
+A sequence of smaller increments can give a different result when the
+principal directions or plastic flow change during loading. Subdivision
+responds to solve failures and changes in flow. An accepted increment
+has no automatic bound on discretization error.
+
+For example, parameterize the rotating elastic stress path as
+$S(t)=S_0+t(S_1-S_0)$ with the one-step stress $S_1$. The smaller
+eigenvalue of the $xz$ block is
+$b(t)=[300-223t-\sqrt{(100-85t)^2+64t^2}]/2$ kPa.
+Along a proportional strain ramp the differential compliance gives
+$\int_0^T dt/b(t)=\ln(100/30)/70$. Simpson integration gives
+$T=1.003428896$ and Kratos $\sigma_{xx}=-200+154T=-45.471950$ kPa.
+At 16, 32 and 64 equal increments the absolute errors are 0.003128,
+0.000784 and 0.000196 kPa. The single-increment target is $-46$ kPa.
 
 During plastic loading the work conjugate to shear slip is
 $[q-d(s_1+s_3)]/2\ge0$ since $d\le q/(s_1+s_3+2a)$. The work conjugate

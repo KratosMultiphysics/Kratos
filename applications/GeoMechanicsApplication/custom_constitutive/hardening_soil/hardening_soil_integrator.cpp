@@ -153,7 +153,9 @@ private:
     [[nodiscard]] bool IsAdmissible(const Correction& rPoint) const;
     [[nodiscard]] PrincipalVector RecoverShear(const PrincipalVector& rUnknown, Correction& rPoint) const;
     [[nodiscard]] Correction Evaluate(const PrincipalVector& rUnknown, Edge ActiveEdge) const;
-    [[nodiscard]] std::optional<Correction> SolveOnEdge(const PrincipalVector& rTrial, Edge ActiveEdge);
+    [[nodiscard]] std::optional<Correction> SolveOnEdge(const PrincipalVector& rTrial,
+                                                        Edge                   ActiveEdge,
+                                                        bool                   StartAtCap = false);
 
     const HardeningSoilMaterial&      mrMaterial;
     const HardeningSoilMaterialState& mrState;
@@ -350,7 +352,7 @@ std::optional<PrincipalVector> NewtonCorrection(const Correction& rPoint)
     return PrincipalVector{prod(inverse, rPoint.mResidual) / rPoint.mJacobianScale};
 }
 
-std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rTrial, Edge ActiveEdge)
+std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rTrial, Edge ActiveEdge, bool StartAtCap)
 {
     const auto   projection = Projector(ActiveEdge);
     double       minor      = std::max(0.0, rTrial[2]);
@@ -362,8 +364,15 @@ std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rT
     const double major   = std::max(minor, rTrial[0]);
     const double middle  = std::clamp(rTrial[1], minor, major);
     auto         unknown = Geo::PrincipalStresses{major, middle, minor}.Values();
-    if (ActiveEdge == Edge::LOWEST_PRINCIPAL_STRESSES) unknown[1] = minor;
-    if (ActiveEdge == Edge::HIGHEST_PRINCIPAL_STRESSES) unknown[1] = major;
+    if (StartAtCap) {
+        // Use the old cap pressure for confinement. The trial principal strain
+        // difference times the slip scale estimates the spread in the unknowns.
+        const double pressure = mrState.mPreconsolidationStress;
+        const double spread   = (1.0 + mrMaterial.PoissonRatio()) * (rTrial[0] - rTrial[2]);
+        unknown = Geo::PrincipalStresses{pressure + spread, pressure, pressure}.Values();
+    }
+    if (ActiveEdge == Edge::LOWEST_PRINCIPAL_STRESSES) unknown[1] = unknown[2];
+    if (ActiveEdge == Edge::HIGHEST_PRINCIPAL_STRESSES) unknown[1] = unknown[0];
 
     const bool isotropic         = mInitialMinorGradient[0] > 0.0 &&
                                    rTrial[0] - rTrial[2] <= relative_tolerance * norm_inf(rTrial);
@@ -459,6 +468,13 @@ std::optional<Correction> PrincipalReturn::Solve()
         auto apex  = Correction{};
         apex.mApex = true;
         return apex;
+    }
+    // A tensile predictor can collapse the initial stress differences.
+    // Retry the same equations from a compressive estimate before splitting.
+    if (mrState.mPreconsolidationStress > 0.0) {
+        for (const auto edge : edges) {
+            if (auto point = SolveOnEdge(trial, edge, true)) return point;
+        }
     }
     return std::nullopt;
 }

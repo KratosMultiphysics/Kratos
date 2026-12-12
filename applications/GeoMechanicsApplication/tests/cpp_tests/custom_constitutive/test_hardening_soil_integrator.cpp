@@ -183,6 +183,35 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ElasticRotation, KratosGeoMechanicsFastS
     KRATOS_EXPECT_NEAR(rotated.mPlasticShearStrain, initial.mPlasticShearStrain, 1.e-12);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_RotatedElasticUnloading, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 1.);
+    const auto integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+    const auto initial =
+        integrator.Initialize(UblasUtilities::CreateVector({-200., -100., -100., 0., 0., 0.}));
+
+    // Prescribe principal compressions (47, 35, 30) with major direction (4, 0, 1).
+    // The one-step mean compliance is log(100/30) / (60000 * (100-30)/100).
+    const Vector increment =
+        (std::log(10. / 3.) / 42000.) * UblasUtilities::CreateVector({127.2, 20.4, 25.2, 0., 0., -9.6});
+    const auto result   = integrator.Integrate(initial, increment);
+    const auto expected = UblasUtilities::CreateVector({-46., -35., -31., 0., 0., -4.});
+    KRATOS_EXPECT_VECTOR_NEAR(result.mStressVector, expected, 1.e-8);
+    KRATOS_EXPECT_EQ(result.mPlasticShearStrain, initial.mPlasticShearStrain);
+    KRATOS_EXPECT_EQ(result.mPreconsolidationStress, initial.mPreconsolidationStress);
+
+    // On a proportional strain ramp, integrate the differential compliance with
+    // rotating principal axes (see the HS formulation). At 32 steps the error
+    // in the xx component should be less than 1.e-5 of the reference pressure.
+    auto          state = initial;
+    constexpr int steps = 32;
+    for (int i = 0; i < steps; ++i) {
+        state = integrator.Integrate(state, increment / steps);
+    }
+    KRATOS_EXPECT_NEAR(state.mStressVector[0], -45.471950012, 1.e-3);
+}
+
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ZeroConfinementAndRetry, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto properties = MakeHostunProperties();
@@ -383,6 +412,29 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ShearActivationDuringCapReturn, KratosGe
     // symmetric tangent at vanishing increment size.
     KRATOS_EXPECT_NEAR(tangent(0, 2), 28508.67831084, 1.e-3);
     KRATOS_EXPECT_NEAR(tangent(2, 0), 13274.54583907, 1.e-3);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_PeakAndCapAtLowConfinement, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Synthetic high unloading stiffness. Prescribe s3 = 0.3, s2 = 0.31 kPa
+    // and s1 at peak. Add 0.0001 slip beyond peak to the hardening increment.
+    // The strain is the sum of integrated elastic, shear and cap compliances.
+    auto properties = MakeTexasProperties();
+    properties.SetValue(GEO_HS_EUR_REF, 300000.);
+    properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 0.2);
+    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto initial = integrator.Initialize(UblasUtilities::CreateVector({-0.13, -0.075, -0.075, 0.}));
+    const auto increment =
+        UblasUtilities::CreateVector({-0.0045549612249076, -0.0001415489629863, 0.0052733369952889, 0.});
+    auto       tangent  = Matrix{};
+    const auto result   = integrator.Integrate(initial, increment, &tangent);
+    const auto expected = UblasUtilities::CreateVector({-1.194804209005858, -0.31, -0.3, 0.});
+    KRATOS_EXPECT_VECTOR_NEAR(result.mStressVector, expected, 1.e-9);
+    KRATOS_EXPECT_NEAR(result.mPlasticShearStrain, 0.00965634698185, 1.e-12);
+    KRATOS_EXPECT_NEAR(result.mPreconsolidationStress, 0.6601482301499, 1.e-9);
+    // Off-diagonal rates from the inverse compliance on this branch (kPa).
+    KRATOS_EXPECT_NEAR(tangent(0, 2), 4970.009262, 1.e-4);
+    KRATOS_EXPECT_NEAR(tangent(2, 0), 1591.527274, 1.e-4);
 }
 
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_SplitsPeakEdgeDuringCapLoading, KratosGeoMechanicsFastSuiteWithoutKernel)
