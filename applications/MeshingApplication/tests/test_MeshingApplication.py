@@ -9,6 +9,7 @@ import KratosMultiphysics.KratosUnittest as KratosUnittest
 ## SMALL TESTS
 from test_refine import TestRedistance                                     as TTestRedistance
 from test_remesh_rectangle import TestRemeshMMG2D                          as TTestRemeshMMG2D
+from test_mmg_process import TestMmgProcess
 from test_remesh_sphere import TestRemeshMMG3D                             as TTestRemeshMMG3D
 from structural_mechanics_remeshing_test import StructuralMechanicsRemeshingTest
 from test_local_refine_parallel_to_boundaries import TestLocalRefineParallelToBoundaries as TTestRefineOnBoundaries
@@ -49,6 +50,7 @@ def AssembleTestSuites():
     else:
         KratosMultiphysics.Logger.PrintWarning("Unittests", "TetrahedraReconnectUtility process is not compiled and the corresponding tests will not be executed")
     if hasattr(MeshingApplication,  "MmgProcess2D"):
+        smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCase(TestMmgProcess))
         smallSuite.addTest(TTestRemeshMMG2D('test_remesh_rectangle_hessian'))
         smallSuite.addTest(TTestRemeshMMG3D('test_remesh_sphere'))
         smallSuite.addTest(TTestRemeshMMG3D('test_remesh_sphere_skin'))
@@ -83,6 +85,7 @@ def AssembleTestSuites():
     if hasattr(MeshingApplication, "MmgProcess2D") :
         allSuite.addTests(
             KratosUnittest.TestLoader().loadTestsFromTestCases([
+                TestMmgProcess,
                 TTestRemeshMMG2D,
                 TTestRemeshMMG3D
             ])
