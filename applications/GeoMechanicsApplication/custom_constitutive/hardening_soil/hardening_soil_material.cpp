@@ -172,29 +172,41 @@ double HardeningSoilMaterial::MeanEurDerivative(double InitialPressure, double F
     const double difference = FinalPressure - InitialPressure;
     const double modulus    = MeanEur(InitialPressure, FinalPressure);
     const double scale      = std::max(FinalPressure, mPressureFloor) + mShift;
-    if (std::abs(difference) > std::sqrt(std::numeric_limits<double>::epsilon()) * scale) {
+    if (std::abs(difference) > std::cbrt(std::numeric_limits<double>::epsilon()) * scale) {
         return modulus * (1.0 - modulus / Eur(FinalPressure)) / difference;
     }
 
-    // Limit of the divided difference, weighted by the part above the floor.
-    double fraction = 1.0;
-    if (std::min(InitialPressure, FinalPressure) < mPressureFloor) {
-        const double crossing = (mPressureFloor - InitialPressure) / difference;
-        fraction              = difference > 0.0 ? 1.0 - crossing * crossing : crossing * crossing;
+    // Expand the divided difference through the first power of the relative pressure change.
+    // These are the first two moments of the pressure path clipped at the stiffness floor.
+    double first  = 0.5;
+    double second = 1.0 / 3.0;
+    if (InitialPressure < mPressureFloor) {
+        const double active = (FinalPressure - mPressureFloor) / difference;
+        first               = active * (1.0 - 0.5 * active);
+        second              = active * active * (1.0 - 2.0 * active / 3.0);
+    } else if (FinalPressure < mPressureFloor) {
+        const double active = (mPressureFloor - InitialPressure) / difference;
+        first               = 0.5 * active * active;
+        second              = active * active * active / 3.0;
     }
-    return 0.5 * mExponent * modulus * fraction / scale;
+    const double slope = 0.5 * (mExponent + 1.0) * second - mExponent * first * first;
+    return mExponent * modulus / scale * (first + difference / scale * slope);
 }
 
 Matrix HardeningSoilMaterial::ElasticMatrix(double                          MinorPrincipalStress,
                                             const ConstitutiveLawDimension& rLawDimension) const
 {
-    const auto size              = rLawDimension.GetStrainSize();
-    const auto normal_components = rLawDimension.GetNumberOfNormalComponents();
-    const bool supported_size    = size == VOIGT_SIZE_2D_PLANE_STRAIN || size == VOIGT_SIZE_3D;
-    KRATOS_ERROR_IF_NOT(supported_size && normal_components == STRESS_TENSOR_SIZE_3D)
+    return Eur(MinorPrincipalStress) * UnitStiffness(rLawDimension);
+}
+
+Matrix HardeningSoilMaterial::UnitStiffness(const ConstitutiveLawDimension& rLawDimension) const
+{
+    const auto size           = rLawDimension.GetStrainSize();
+    const auto normals        = rLawDimension.GetNumberOfNormalComponents();
+    const bool supported_size = size == VOIGT_SIZE_2D_PLANE_STRAIN || size == VOIGT_SIZE_3D;
+    KRATOS_ERROR_IF_NOT(supported_size && normals == STRESS_TENSOR_SIZE_3D)
         << "Hardening Soil requires a four- or six-component continuum strain";
-    return LawUtilities::MakeContinuumElasticConstitutiveTensor(
-        Eur(MinorPrincipalStress), mPoissonRatio, size, normal_components);
+    return LawUtilities::MakeContinuumElasticConstitutiveTensor(1.0, mPoissonRatio, size, normals);
 }
 
 SoilMaterial::PrincipalVector HardeningSoilMaterial::ShearResponse::FlowDirection() const

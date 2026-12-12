@@ -161,6 +161,48 @@ E_*^{-1}=\frac{1}{b-b_0}\int_{b_0}^{b}\frac{dt}{E_\mathrm{ur}(t)},
 
 This gives $E_*=E_\mathrm{ur}(b)$ at constant confinement. Recompute the
 ordered eigenvalues $t$ and eigenvectors $U$ of $T$ within Newton's method.
+Form $D$ directly for unit modulus. Evaluate the volumetric contribution
+to $D\Delta\varepsilon$ from the trace before multiplying by the Lamé
+coefficient. Sum the least and greatest normal strains first. This
+reduces cancellation near incompressibility and makes the result
+independent of the axis order.
+
+During unloading an elastic solution and a plastic return can both
+satisfy the finite-step equations. Test the elastic branch first.
+For $b_0>s_\mathrm{min}$, bracket a root on $0\le b\le b_0$ when
+$t_3(b_0)<b_0$ and $t_3(0)\ge0$. The sign of $t_3(b)-b$ is the
+sign of the smallest eigenvalue of
+
+```math
+\frac{S_0-bI}{E_*(b)}+D\Delta\varepsilon .
+```
+
+Here $S_0-bI$ is positive semidefinite and $1/E_*$ is positive
+and nonincreasing. This matrix therefore decreases strictly in the
+positive definite order. The unloading root is unique within this
+interval. Apply Brent's method to $(t_3(b)-b)/b_0$ in $b/b_0$ and
+test the recovered stresses with the same residual, history and
+admissibility checks. Below the floor the unloading modulus is constant
+and no scalar search is needed.
+
+On complete elastic release from $b_0>0$ let $s_0$ be the largest
+absolute initial stress component. A small error in the normal strains
+can produce a large error in mean stress when $\nu$ approaches $1/2$.
+With $\tau=64\epsilon_\mathrm{mach}$, require all three conditions at
+$b=0$ before selecting the origin,
+
+```math
+\|t\|_\infty\le10^{-8}s_0,\qquad t_1-t_3\le\tau s_0,\qquad
+\frac{(1-2\nu)|\sum t_i|}{3 E_*}
+\le\tau\|\Delta\varepsilon\|_\infty .
+```
+
+The strain norm uses engineering components. The deviatoric check
+accounts for cancellation of the old stress, while the volumetric
+check uses the scale of the actual increment. Use the incoming principal
+axes and the initial minor-stress projector for the limiting derivative
+on this ray, also for cohesive materials. Both plastic histories stay fixed.
+
 Plastic flow is coaxial with the returned stress. Eliminate the hardening
 multipliers by consistency. With $[x]_+=\max(x,0)$,
 
@@ -177,8 +219,21 @@ $\kappa=\sqrt{E_{50}(0)E_\mathrm{ur}(0)}$ to balance the scales of the
 primary and unloading terms. This leaves the elastic predictor unchanged.
 This coordinate increases through elastic unloading, shear hardening and
 perfect plasticity without introducing another unknown. At fixed $b$,
-first try $s_1=z_1$ and zero slip. For
-$z_1\ge b+q_f+\kappa[B(b+q_f,b)-\gamma_0]_+$ set $s_1=b+q_f$.
+first try $s_1=z_1$ and zero slip. At fixed ratio $x=q/(b+a)$,
+$B$ varies as $(b+a)^{1-m}$ above the floor and as $b+a$ below it.
+As $B$ increases with $x$ at fixed $b$, unloading at constant or
+decreasing $x$ cannot increase $B$. On this branch use the zero-slip
+tangent including at neutral unloading and at peak. Allow the smaller of
+the local stress tolerance and $10^{-8}(b+a)$ in comparing deviators.
+When the initial ratio is zero require zero trial deviator for this
+test so that small shear increments can still activate virgin shear.
+Check all shear inequalities against the incoming history.
+
+On the plastic side of a neutral ray, use the bracketed elastic trial as
+a starting point for the interior equations. Prefer an elastic solution
+or a shear return with $b<b_0$ and no cap hardening. At a dilatancy
+jump use the branch selection below before accepting positive slip.
+For $z_1\ge b+q_f+\kappa[B(b+q_f,b)-\gamma_0]_+$ set $s_1=b+q_f$.
 On the intervening branch invert the hyperbola using the root in $[0,q_f]$,
 
 ```math
@@ -235,8 +290,10 @@ an endpoint use the applicable one-sided flow. Treat volumes
 within $64\epsilon_\mathrm{mach}\max_i |s_i|/\kappa$ of an endpoint
 as unresolved in $z_1-s_1$. At zero slip use the shear-inactive
 rate, allowing $64\epsilon_\mathrm{mach}$ relative roundoff on
-the incoming shear history. At the switch try one further Newton
-correction after convergence. Keep it only if it reduces the residual
+the incoming shear history. Try one further Newton correction at
+the switch or when the initial estimate already satisfies the
+convergence test with positive slip. This resolves small shear
+increments. Keep the correction only if it reduces the residual
 and passes the convergence and admissibility checks. Use the local
 stress tolerance to identify the switch, also bounding the
 ratio error by $10^{-8}$ when the denominator is positive.
@@ -408,6 +465,21 @@ including changes to the previous stress, $\gamma_0$ and $p_{c,0}$ from
 earlier substeps. With $A$ the derivative of the unprojected residual
 with respect to $z$, solve with $PAP+I-P$. Differentiate the modulus using
 $\partial_b E_*=E_*(1-E_*/E_\mathrm{ur}(b))/(b-b_0)$ or its limit.
+For a short chord write $\ell(p)=\max(p,s_\mathrm{min})+a$,
+$y=(b-b_0)/\ell(b)$ and $w(t)=[\ell(b)-\ell(b_0+t(b-b_0))]/(b-b_0)$.
+With $A_j=\int_0^1 w(t)^j\,dt$, expansion of the compliance integral gives
+
+```math
+\partial_b E_*=\frac{mE_*}{\ell(b)}
+\left[A_1+y\left(\frac{m+1}{2}A_2-m A_1^2\right)+O(y^2)\right].
+```
+
+Above the floor $A_1=1/2$ and $A_2=1/3$. On crossing, integrate the
+clipped linear function on the two parts of the chord. Use the expansion
+for $|y|\le\sqrt[3]{\epsilon_\mathrm{mach}}$ to balance the truncation
+error against roundoff in the divided difference. At constant pressure
+use the limiting slope above the floor and zero at or below it.
+
 In the principal frame the off-diagonal derivative is
 $(s_i-s_j)(U^T dT U)_{ij}/(t_i-t_j)$. This includes rotation of the
 elastic trial even when stress and strain increments are noncoaxial.
@@ -442,6 +514,9 @@ uses a $10^{-10}$ kPa gap at 1 kPa confinement in Pa, kPa, MPa and GPa.
 It checks a nonzero normal response to engineering shear analytically.
 `HardeningSoil_SmallConfinement` repeats this check in plane strain at
 $10^{-4}$ kPa confinement with the same relative gap.
+`HardeningSoil_CyclicPermutation` checks all entries after exactly
+relabeling axes. With a prescribed gap of $10^{-11}$ kPa at $0.1$ kPa
+confinement this avoids rounding the inputs during the transformation.
 
 ### Material-point verification
 
@@ -481,6 +556,46 @@ changing both extreme strains equally by $|h|<d_+\Delta\gamma/4$
 leaves the stresses fixed. The tangent must annihilate $(1,0,1)^T$.
 Additional tests cover entry from below, loading from zero stress
 and an upper edge with cohesion and cap hardening.
+
+For `HardeningSoil_CompressiveTrial` use $m=1$, $\nu=0.49$ and
+$\psi=-3^\circ$. From $(30,20,10)$ to $(10,6.25,5)$ kPa the elastic
+compliance is $\ln(2)/3000$ in inverse kPa. The initial-stiffness
+trial has only positive eigenvalues but reverses the ordering. The
+elastic chord retains the ordering and stays within both surfaces.
+For an elastic increment with distinct end stresses define the minor
+direction $w$, $\bar C=1/E_*$, $H=-(\bar C'/\bar C)(S-S_0)$ and
+$Z=D\,d\varepsilon/\bar C$. The derivative at fixed initial state is
+
+```math
+dS=Z+H\,\frac{w^T Z w}{1-w^T H w}.
+```
+
+In coaxial unloading with unchanged ordering, the minor normal
+component thus uses $E_\mathrm{ur}(b)$ at the end, including below the
+floor. `HardeningSoil_RotatedSwitch` checks the rotated derivative at
+$b=1$ kPa, $\nu=0.4999$ and $m=1$.
+
+The `HardeningSoil_DeepNeutral` test unloads from $(250,175,100)$ kPa
+with $\psi=20^\circ$ and $m=1$ to $b=0.015$ kPa. The two binary64
+increments differ in the last digits. With $x_0=1.5$,
+$J=e_3+\nu\sum e_i/(1-2\nu)$ and
+$N=n_3+\nu\sum n_i/(1-2\nu)$, the two scalar checks are
+
+```math
+J=\frac{(1+\nu)p_\mathrm{ref}}{E_\mathrm{ur}^\mathrm{ref}}\ln(b/b_0)+N\lambda,
+\quad e_1-e_3-x_0 J=\frac{(1+\nu)b}{E_*}(x-x_0)+(1-x_0 N)\lambda.
+```
+
+Here $e$ is the compression-positive increment and $\lambda$ is the
+increase in $B$ on the loading side. Rounding the middle strain to
+preserve the trace gives a ratio change within the neutral comparison
+tolerance. The numerical selection is the elastic rate
+$D_{33}=15004.00027$ kPa. The exact binary64 inputs treated at higher
+precision give a positive left side of $1.36\cdot10^{-18}$ in the
+second equation, below the resolution of this comparison.
+For the other increment the scalar equations at 70 digits give
+$\lambda=4.58\cdot10^{-17}$ and the active rate $D_{33}=18.07517$ kPa.
+The distinct one-sided derivatives describe the same limiting stress.
 
 The rotated elastic unloading and low-confinement peak/cap tests
 prescribe the end state for one implicit increment. For the former,

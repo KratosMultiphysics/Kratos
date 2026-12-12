@@ -817,6 +817,71 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_UnloadingTangent, KratosGeoMechanicsFast
     KRATOS_EXPECT_NEAR(expected, measured, 1.e-4 * expected);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ReleaseRate, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // The one-sided elastic bulk rate on releasing all pressure
+    // is Eur at the floor divided by (1-2*nu) per normal strain.
+    const auto   integrator = HardeningSoilIntegrator{MakeHostunProperties(), PlaneStrain{}};
+    const auto   initial    = integrator.Initialize(IsotropicStress(100.));
+    const Vector release    = IsotropicStress(-0.002783208668325779);
+    auto         tangent    = Matrix{};
+    const auto   end        = integrator.Integrate(initial, release, &tangent);
+    const Vector rate       = prod(tangent, IsotropicStress(-1.));
+    const double expected   = 60000. * std::pow(0.01 / 100., 0.65) / 0.6;
+    KRATOS_EXPECT_NEAR(rate[0], expected, 1.e-9 * expected);
+    // The last 0.01 kPa has constant unloading stiffness.
+    constexpr double h        = 1.e-8;
+    const auto       shorter  = integrator.Integrate(initial, release + IsotropicStress(h));
+    const Vector     measured = (end.mStressVector - shorter.mStressVector) / h;
+    KRATOS_EXPECT_VECTOR_NEAR(measured, rate, 1.e-6 * expected);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ResidualPressure, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // The very small isotropic increment resolves a positive pressure
+    // near the incompressible limit. Invert the compliance integral
+    // below the floor using the prescribed binary64 normal strain.
+    constexpr double nu         = 0.4999999;
+    constexpr double release    = 3.7036106458605467e-10;
+    auto             properties = MakeHostunProperties();
+    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.1);
+    properties.SetValue(POISSON_UNLOADING_RELOADING, nu);
+    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto initial    = integrator.Initialize(IsotropicStress(100.));
+    auto       tangent    = Matrix{};
+    const auto end        = integrator.Integrate(initial, IsotropicStress(-release), &tangent);
+    // Allow for subtraction from 100 kPa and verify the virgin shear rate.
+    constexpr double residual = 2.999999507162939e-7;
+    KRATOS_EXPECT_VECTOR_NEAR(end.mStressVector, IsotropicStress(residual), 1.e-11);
+    const double shear      = (1. - 2. * nu) * (100. - residual) / (2. * (1. + nu) * release);
+    const double compliance = (1.1 / 20000. - 2. / 60000.) / std::pow(1.e-4, 0.1);
+    const double expected   = shear / (1. + 2. * shear * compliance);
+    KRATOS_EXPECT_NEAR(tangent(3, 3), expected, 1.e-9 * expected);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_VirginShear, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // At isotropic unloading the cap is inactive. A small engineering
+    // shear still mobilizes B when the incoming shear history is zero.
+    const auto   properties = MakeHostunProperties();
+    const auto   integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto   initial    = integrator.Initialize(IsotropicStress(100.));
+    const double mean       = 60000. * 0.35 * 0.5 / (1. - std::pow(0.5, 0.35));
+    Vector       increment  = IsotropicStress(-50. * 0.6 / mean);
+    increment[3]            = 1.e-14;
+    const double compliance = (1.1 / 20000. - 2. / 60000.) / std::pow(0.5, 0.65);
+    const double rate       = 0.5 / (1.2 / mean + compliance);
+    auto         tangent    = Matrix{};
+    const auto   state      = integrator.Integrate(initial, increment, &tangent);
+    // The trial shear is about 2e-10 kPa. Check the limiting rate
+    // without dividing rounded principal differences by the strain.
+    KRATOS_EXPECT_TRUE(state.mPlasticShearStrain > 0.);
+    KRATOS_EXPECT_NEAR(tangent(3, 3), rate, 1.e-4 * rate);
+    // Allow 64 machine epsilons in subtracting stresses of 50 kPa.
+    KRATOS_EXPECT_NEAR(state.mStressVector[3], rate * increment[3],
+                       64. * 50. * std::numeric_limits<double>::epsilon());
+}
+
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_NearLogOedometer, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto properties = MakeHostunProperties();

@@ -128,6 +128,30 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ElasticRecovery, KratosGeoMechanicsFastS
     KRATOS_EXPECT_NEAR(200.0 / logarithmic.MeanEur(300., 100.), std::log(3.) / 600., 1.e-14);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_MeanEurDerivative, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // For m=1, integrate the reciprocal stiffness using the logarithm
+    // above the floor and constant compliance below. Differentiate the
+    // resulting mean with respect to its second argument. Reference
+    // values use 75-digit arithmetic. The derivative is dimensionless.
+    for (const double floor : {1., 1000.}) {
+        auto properties = MakeHostunProperties(floor);
+        properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 1.);
+        properties.SetValue(GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS, -floor);
+        const auto   material = HardeningSoilMaterial{properties};
+        const double h        = std::ldexp(floor, -24);
+        // About 3e-11 of the smooth limiting slope of 300.
+        constexpr double tol  = 1.e-8;
+        const auto       rate = [&material](double Start, double End) {
+            return material.MeanEurDerivative(Start, End);
+        };
+        KRATOS_EXPECT_NEAR(rate(floor - h, floor + h), 224.9999918043617, tol);
+        KRATOS_EXPECT_NEAR(rate(floor + h, floor - h), 74.99999925494194, tol);
+        KRATOS_EXPECT_NEAR(rate(floor, floor + h), 299.9999940395358, tol);
+        KRATOS_EXPECT_NEAR(rate(floor + h, floor), 300.0000059604644, tol);
+    }
+}
+
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ZeroConfinement, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto       properties = MakeHostunProperties();

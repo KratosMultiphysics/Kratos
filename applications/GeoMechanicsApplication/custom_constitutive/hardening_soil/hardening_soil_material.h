@@ -81,6 +81,7 @@ public:
     [[nodiscard]] double Eur(double Confinement) const;
     [[nodiscard]] double MeanEur(double InitialPressure, double FinalPressure) const;
     [[nodiscard]] double MeanEurDerivative(double InitialPressure, double FinalPressure) const;
+    [[nodiscard]] Matrix UnitStiffness(const ConstitutiveLawDimension& rLawDimension) const;
     [[nodiscard]] Matrix ElasticMatrix(double                          MinorPrincipalStress,
                                        const ConstitutiveLawDimension& rLawDimension) const;
 
