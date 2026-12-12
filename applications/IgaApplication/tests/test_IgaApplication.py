@@ -125,10 +125,7 @@ def AssembleTestSuites():
         ScordelisRoofShell3pTest,
         # THB local refinement (h, p, trimmed, weak supports and coupling, curves)
         TTestScordelisRoofTHBPRefinementTrimmed,
-        TTestScordelisRoofTHBPRefinementGlobal,
-        TTestPlateWithHoleTHBPRefinement,
         TTestSimplySupportedPlateTHBHRefinement,
-        TTestSimplySupportedPlateTHBPRefinement,
         TTestTHBCurveBeam,
         TTestIgaBezierVtuOutputProcess,
         LinearBeamShell3pTest,
@@ -201,9 +198,12 @@ def AssembleTestSuites():
         TTestScordelisRoofTHBHRefinementTrimmed,
         TTestScordelisRoofTHBKRefinementTrimmed,
         TTestScordelisRoofTHBHRefinementGlobal,
+        TTestScordelisRoofTHBPRefinementGlobal,
         TTestScordelisRoofTHBKRefinementGlobal,
         TTestPlateWithHoleTHBHRefinement,
+        TTestPlateWithHoleTHBPRefinement,
         TTestPlateWithHoleTHBKRefinement,
+        TTestSimplySupportedPlateTHBPRefinement,
         TTestSimplySupportedPlateTHBKRefinement,
     ]))
 

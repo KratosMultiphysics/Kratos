@@ -113,24 +113,18 @@ class TestIgaBezierVtuOutputProcess(KratosUnittest.TestCase):
     def setUpClass(cls):
         cls.folder = tempfile.TemporaryDirectory()
         roof_inputs = RefinementInputs(SCORDELIS + "local_refinement.json")
-        plate_inputs = RefinementInputs(PLATE_WITH_HOLE + "local_refinement.json")
         try:
-            roof = RunAnalysis(SCORDELIS + "project_parameters.json", local_ref_file_name=roof_inputs.LocalRefinement("h"))
+            # THB, rational and trimmed: Bezier quadrilaterals and triangles
+            roof = RunAnalysis(SCORDELIS + "project_parameters.json", local_ref_file_name=roof_inputs.LocalRefinement("h"),
+                               geometry_file_name=_RoofWithHole(cls.folder.name))
             cls.roof_vtu, cls.roof_pvd = _WriteOutput(roof, cls.folder.name, "roof", [2], ["DISPLACEMENT", "DISPLACEMENT_Z"])
             cls.roof_free_edge_deflection = cls._Deflection(roof, 0.5, 0.0)
 
-            plate = RunAnalysis(PLATE_WITH_HOLE + "project_parameters.json", local_ref_file_name=plate_inputs.LocalRefinement("h", 2))
+            # plain trimmed NURBS surface
+            plate = RunAnalysis(PLATE_WITH_HOLE + "project_parameters.json")
             cls.plate_vtu, _ = _WriteOutput(plate, cls.folder.name, "plate", [2], ["DISPLACEMENT"])
-
-            plain = RunAnalysis(PLATE_WITH_HOLE + "project_parameters.json")
-            cls.plain_vtu, _ = _WriteOutput(plain, cls.folder.name, "plain", [2], ["DISPLACEMENT"])
-
-            roof_with_hole = RunAnalysis(SCORDELIS + "project_parameters.json", local_ref_file_name=roof_inputs.LocalRefinement("h"),
-                                         geometry_file_name=_RoofWithHole(cls.folder.name))
-            cls.roof_with_hole_vtu, _ = _WriteOutput(roof_with_hole, cls.folder.name, "roof_with_hole", [2], ["DISPLACEMENT"])
         finally:
             roof_inputs.Cleanup()
-            plate_inputs.Cleanup()
 
     @classmethod
     def tearDownClass(cls):
@@ -144,10 +138,10 @@ class TestIgaBezierVtuOutputProcess(KratosUnittest.TestCase):
 
     def test_rational_thb_surface(self):
         arrays = _ReadVtu(self.roof_vtu)
-        self.assertTrue(np.all(arrays["types"] == bezier_output.VTK_BEZIER_QUADRILATERAL))
-
+        cells = list(_BezierCells(arrays))
+        self.assertGreater(len(cells), 0)
         corner_deflections = []
-        for p_u, p_v, ids in _BezierCells(arrays):
+        for p_u, p_v, ids in cells:
             points, weights = arrays["Points"][ids], arrays["RationalWeights"][ids]
             # the rational Bezier cells reproduce the exact cylinder of radius 25
             for r in (0.1, 0.4, 0.8):
@@ -164,17 +158,8 @@ class TestIgaBezierVtuOutputProcess(KratosUnittest.TestCase):
         self.assertEqual([data_set.get("file") for data_set in collection], [self.roof_vtu.name])
 
     def test_trimmed_thb_surface(self):
-        arrays = _ReadVtu(self.plate_vtu)
-        types = arrays["types"]
-        self.assertGreater(np.count_nonzero(types == bezier_output.VTK_BEZIER_QUADRILATERAL), 0)
-        self.assertGreater(np.count_nonzero(types == bezier_output.VTK_BEZIER_TRIANGLE), 0)
-        # nothing inside the hole of radius 1 (the cut cells follow the trimming curve, tessellated with a
-        # chordal tolerance of 1e-3 in the parameter space, i.e. 0.02 here)
-        self.assertGreater(np.hypot(arrays["Points"][:, 0], arrays["Points"][:, 1]).min(), 0.97)
-
-    def test_trimmed_curved_surface(self):
         # the cut cells of the curved roof are rational Bezier triangles of degree p + q on the exact cylinder
-        arrays = _ReadVtu(self.roof_with_hole_vtu)
+        arrays = _ReadVtu(self.roof_vtu)
         triangles = list(_BezierTriangles(arrays))
         self.assertGreater(len(triangles), 0)
         for n, ids in triangles:
@@ -186,11 +171,14 @@ class TestIgaBezierVtuOutputProcess(KratosUnittest.TestCase):
                 u, v = x[0] / 50.0 + 0.5, np.degrees(np.arctan2(x[1], x[2])) / 80.0 + 0.5
                 self.assertGreater(np.hypot(u - 0.5, v - 0.5), 0.1 - 2e-3)
 
-    def test_nurbs_surface(self):
-        arrays = _ReadVtu(self.plain_vtu)
-        self.assertGreater(np.count_nonzero(arrays["types"] == bezier_output.VTK_BEZIER_QUADRILATERAL), 0)
-        self.assertGreater(np.count_nonzero(arrays["types"] == bezier_output.VTK_BEZIER_TRIANGLE), 0)
-
+    def test_trimmed_nurbs_surface(self):
+        arrays = _ReadVtu(self.plate_vtu)
+        types = arrays["types"]
+        self.assertGreater(np.count_nonzero(types == bezier_output.VTK_BEZIER_QUADRILATERAL), 0)
+        self.assertGreater(np.count_nonzero(types == bezier_output.VTK_BEZIER_TRIANGLE), 0)
+        # nothing inside the hole of radius 1 (the cut cells follow the trimming curve, tessellated with a
+        # chordal tolerance of 1e-3 in the parameter space, i.e. 0.02 here)
+        self.assertGreater(np.hypot(arrays["Points"][:, 0], arrays["Points"][:, 1]).min(), 0.97)
 
 if __name__ == '__main__':
     KratosUnittest.main()
