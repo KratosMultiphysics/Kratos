@@ -31,7 +31,8 @@ class StructuralMechanicsAnalysisRemoteControlled(StructuralMechanicsAnalysis):
 
         ## specifying which fields belong to which identifier when im-/exporting data
         self.data_comm_settings = {}
-        for field_settings in chain(self.project_parameters["co_sim_settings"]["communication_settings"]["export_fields"],self.project_parameters["co_sim_settings"]["communication_settings"]["import_fields"]):
+        fields = self.project_parameters["co_sim_settings"]["communication_settings"]
+        for field_settings in chain(fields["export_fields"].values(), fields["import_fields"].values()):
             identifier = field_settings["identifier"].GetString()
             model_part_name = field_settings["model_part_name"].GetString()
             model_part = self.model[model_part_name]
@@ -51,7 +52,7 @@ class StructuralMechanicsAnalysisRemoteControlled(StructuralMechanicsAnalysis):
             info = CoSimIO.Info()
             info.SetString("connection_name", self.connection_name)
             info.SetString("identifier", identifier)
-            CoSimIO.ImportData(info, model_part, variable, CoSimIO.DataLocation.NodeHistorical)
+            CoSimIO.ImportData(info, model_part, variable, KM.Globals.DataLocation.NodeHistorical)
             return CoSimIO.Info()
 
         def _ExportData(info):
@@ -62,7 +63,7 @@ class StructuralMechanicsAnalysisRemoteControlled(StructuralMechanicsAnalysis):
             info = CoSimIO.Info()
             info.SetString("connection_name", self.connection_name)
             info.SetString("identifier", identifier)
-            CoSimIO.ExportData(info, model_part, variable, CoSimIO.DataLocation.NodeHistorical)
+            CoSimIO.ExportData(info, model_part, variable, KM.Globals.DataLocation.NodeHistorical)
             return CoSimIO.Info()
 
         def _ExportMesh(info):
