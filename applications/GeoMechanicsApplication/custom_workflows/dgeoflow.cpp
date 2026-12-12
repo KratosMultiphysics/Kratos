@@ -16,11 +16,13 @@
 #include "custom_strategies/schemes/backward_euler_quasistatic_Pw_scheme.hpp"
 #include "custom_utilities/file_input_utility.h"
 #include "geo_output_writer.h"
+#include "includes/global_variables.h"
 #include "includes/model_part.h"
 #include "includes/model_part_io.h"
 #include "input_output/logger.h"
 #include "input_output/logger_output.h"
 #include "input_output/logger_table_output.h"
+#include "utilities/parallel_utilities.h"
 
 #include <filesystem>
 #include <iomanip>
@@ -58,6 +60,39 @@ public:
 
 namespace Kratos
 {
+namespace
+{
+int GetNumberOfThreads(const Parameters& rProjectParameters)
+{
+    if (!rProjectParameters.Has("problem_data") ||
+        !rProjectParameters["problem_data"].Has("number_of_threads")) {
+        return 1;
+    }
+
+    const auto threads = rProjectParameters["problem_data"]["number_of_threads"];
+    // Kratos partitions also store the end iterator at index number_of_threads.
+    KRATOS_ERROR_IF_NOT(threads.IsInt() && threads.GetDouble() >= 1 &&
+                        threads.GetDouble() < Globals::MaxAllowedThreads)
+        << "problem_data.number_of_threads must be an integer between 1 and "
+        << Globals::MaxAllowedThreads - 1 << std::endl;
+    return threads.GetInt();
+}
+
+class ScopedThreadCount
+{
+public:
+    explicit ScopedThreadCount(int NumberOfThreads)
+    {
+        ParallelUtilities::SetNumThreads(NumberOfThreads);
+    }
+
+    ~ScopedThreadCount() { ParallelUtilities::SetNumThreads(mPreviousThreadCount); }
+
+private:
+    const int mPreviousThreadCount = ParallelUtilities::GetNumThreads();
+};
+} // namespace
+
 KratosExecute::KratosExecute()
 {
     KRATOS_INFO("KratosExecute") << "Setting Up Kratos" << std::endl;
@@ -66,11 +101,6 @@ KratosExecute::KratosExecute()
         KRATOS_INFO("KratosExecute") << "Importing GeoMechanicsApplication" << std::endl;
         mpGeoApp = Kratos::make_shared<KratosGeoMechanicsApplication>();
         mKernel.ImportApplication(mpGeoApp);
-    }
-
-    ParallelUtilities::SetNumThreads(1);
-    if (this->GetEchoLevel() > 0) {
-        Kratos::OpenMPUtils::PrintOMPInfo();
     }
 
     this->SetEchoLevel(0);
@@ -269,6 +299,11 @@ int KratosExecute::ExecuteFlowAnalysis(std::string_view         WorkingDirectory
         std::string            projectpath = mWorkingDirectory + "/" + rProjectParamsFileName;
         const FileInputUtility input_utility;
         auto                   projectfile = input_utility.ProjectParametersFromFile(projectpath);
+
+        const ScopedThreadCount thread_count{GetNumberOfThreads(projectfile)};
+        if (this->GetEchoLevel() > 0) {
+            OpenMPUtils::PrintOMPInfo();
+        }
 
         auto materialname =
             projectfile["solver_settings"]["material_import_settings"]["materials_filename"].GetString();

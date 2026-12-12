@@ -18,6 +18,7 @@
 #include "custom_utilities/dof_utilities.hpp"
 #include "custom_utilities/element_utilities.hpp"
 #include "custom_utilities/hydraulic_discharge.h"
+#include "custom_utilities/node_utilities.h"
 #include "custom_utilities/transport_equation_utilities.hpp"
 #include "custom_utilities/variables_utilities.hpp"
 #include "geo_mechanics_application_variables.h"
@@ -100,7 +101,7 @@ void PwElement<TDim, TNumNodes>::InitializeSolutionStep(const ProcessInfo& rCurr
     KRATOS_TRY
     if (this->GetGeometry().LocalSpaceDimension() != 1) {
         for (auto& r_node : this->GetGeometry()) {
-            r_node.FastGetSolutionStepValue(HYDRAULIC_DISCHARGE) = 0.0;
+            NodeUtilities::ThreadSafeNodeWrite(r_node, HYDRAULIC_DISCHARGE, 0.0);
         }
     }
     KRATOS_CATCH("")
