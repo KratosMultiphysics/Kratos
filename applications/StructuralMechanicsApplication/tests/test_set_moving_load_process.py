@@ -1,7 +1,11 @@
+from pathlib import Path
+import tempfile
+
 import KratosMultiphysics
 
 import KratosMultiphysics.StructuralMechanicsApplication as SMA
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.analysis_stage import AnalysisStage
 
 class TestSetMovingLoadProcess(KratosUnittest.TestCase):
 
@@ -550,7 +554,7 @@ class TestSetMovingLoadProcess(KratosUnittest.TestCase):
         self.checkRHS(all_rhs[0], [0.0, 0.0, 0.0, 0.0])
         self.checkRHS(all_rhs[1], [0.0, -1.0, 0.0, -1.0])
 
-    def _TestSetMovingLoadMultipleConditionsRestart(self):
+    def _TestSetMovingLoadMultipleConditionsRestart(self, trace_type, retain_stage):
         """
         Tests a moving load on 2 condition elements, where the order of the elements is sorted in the direction of the
         moving load. After the load is moved, the process is restarted and the load is moved again.
@@ -613,23 +617,36 @@ class TestSetMovingLoadProcess(KratosUnittest.TestCase):
         # move load within first element
         process.ExecuteFinalizeSolutionStep()
 
-        # save and load process and check if moving load is still in the same position
-        restart_file_name = "test_load_set_moving_load_process"
-        serializer_type = KratosMultiphysics.SerializerTraceType.SERIALIZER_NO_TRACE
-        save_serializer = KratosMultiphysics.FileSerializer(restart_file_name, serializer_type)
-        save_serializer.Save(f"set_moving_load_process_{mp.Name}", process)
-        del save_serializer
+        # A completed stage can keep its restart writer alive while the next stage reads the file.
+        stages = []
+        with tempfile.TemporaryDirectory() as directory:
+            restart_file = Path(directory) / "moving_load.rest"
+            file_name = str(restart_file.with_suffix(""))
+            tag = f"set_moving_load_process_{mp.Name}"
+            stage = AnalysisStage(current_model, KratosMultiphysics.Parameters("""
+                {"problem_data": {"parallel_type": "OpenMP", "echo_level": 0}}
+            """))
+            stage.process = process
+            stage.serializer = KratosMultiphysics.FileSerializer(file_name, trace_type)
+            stage.serializer.Save(tag, stage.process)
+            if retain_stage:
+                stages.append(stage)
+            del stage
 
-        load_serializer = KratosMultiphysics.FileSerializer(restart_file_name, serializer_type)
+            # Check the entire record before attempting to deserialize a potentially partial file.
+            stream = KratosMultiphysics.StreamSerializer(trace_type)
+            stream.Save(tag, process)
+            self.assertEqual(restart_file.read_bytes(), stream.__getstate__()[0])
 
-        loaded_process = SMA.SetMovingLoadProcess(mp, parameters)
-        load_serializer.Load(f"set_moving_load_process_{mp.Name}", loaded_process)
-        del load_serializer
+            loaded_process = SMA.SetMovingLoadProcess(mp, parameters)
+            KratosMultiphysics.FileSerializer(file_name, trace_type).Load(tag, loaded_process)
+            stages.clear()
 
         mp.ProcessInfo[KratosMultiphysics.IS_RESTARTED] = True
 
         loaded_process.ExecuteInitialize()
         loaded_process.ExecuteInitializeSolutionStep()
+        self.assertAlmostEqual(conditions[0].GetValue(SMA.MOVING_LOAD_LOCAL_DISTANCE), 0.5)
 
         # check if interpolation is done correctly
         strategy.InitializeSolutionStep()
@@ -645,6 +662,7 @@ class TestSetMovingLoadProcess(KratosUnittest.TestCase):
         # move load to element connection element
         loaded_process.ExecuteFinalizeSolutionStep()
         loaded_process.ExecuteInitializeSolutionStep()
+        self.assertAlmostEqual(conditions[0].GetValue(SMA.MOVING_LOAD_LOCAL_DISTANCE), 1.0)
 
         strategy.InitializeSolutionStep()
         all_rhs = []
@@ -2026,7 +2044,10 @@ class TestSetMovingLoadProcess(KratosUnittest.TestCase):
         self._TestSetMovingLoadMultipleConditions()
 
     def test_SetMovingLoadMultipleConditionsRestart(self):
-        self._TestSetMovingLoadMultipleConditionsRestart()
+        for trace_type in (KratosMultiphysics.SERIALIZER_NO_TRACE, KratosMultiphysics.SERIALIZER_TRACE_ERROR):
+            for retain_stage in (False, True):
+                with self.subTest(trace_type=trace_type, retain_stage=retain_stage):
+                    self._TestSetMovingLoadMultipleConditionsRestart(trace_type, retain_stage)
 
     def test_SetMovingLoadMultipleConditionsOffsetPositive(self):
         self._TestSetMovingLoadMultipleConditionsOffSetPositive()
