@@ -777,10 +777,9 @@ private:
         rSerializer.save("GeometryShapeFunctionContainer", mGeometryShapeFunctionContainer);
     }
 
-    virtual void load( Serializer& rSerializer )
+    virtual void load( Serializer& )
     {
-        rSerializer.load("GeometryDimension", const_cast<GeometryDimension*>(mpGeometryDimension));
-        rSerializer.load("GeometryShapeFunctionContainer", mGeometryShapeFunctionContainer);
+        KRATOS_ERROR << "Cannot load GeometryData because GeometryShapeFunctionContainer::load is not implemented.";
     }
 
     // Private default constructor for serialization

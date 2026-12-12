@@ -22,6 +22,7 @@
 #include <cstring>
 #include <sstream>
 #include <typeinfo>
+#include <type_traits>
 #include <fstream>
 #include <functional>
 #include <unordered_map>
@@ -42,11 +43,6 @@
     {                                                                   \
         load_trace_point(rTag);                                         \
             read(rValue);                                               \
-    }                                                                   \
-    void load(std::string const & rTag, type const& rValue)             \
-    {                                                                   \
-        load_trace_point(rTag);                                         \
-            read(const_cast<type&>(rValue));                            \
     }                                                                   \
                                                                         \
     void load_base(std::string const & rTag, type& rValue)              \
@@ -198,6 +194,7 @@ public:
     }
 
     template<class TDataType>
+    requires (!std::is_const_v<TDataType>)
     void load(std::string const & rTag, TDataType& rObject)
     {
         load_trace_point(rTag);
@@ -496,8 +493,16 @@ public:
 
         rObject.resize(size);
 
-        for(SizeType i = 0 ; i < size ; i++)
-            load("E", rObject[i]);
+        for (SizeType i = 0; i < size; ++i) {
+            if constexpr (std::is_same_v<TDataType, bool>) {
+                // std::vector<bool> returns a proxy instead of a bool reference.
+                bool value = false;
+                load("E", value);
+                rObject[i] = value;
+            } else {
+                load("E", rObject[i]);
+            }
+        }
     }
 
     template<class TDataType>
@@ -518,25 +523,25 @@ public:
     template<class TKeyType, class TDataType>
     void load(std::string const & rTag, std::map<TKeyType, TDataType>& rObject)
     {
-        load_associative_container(rTag, rObject);
+        load_associative_container<std::pair<TKeyType, TDataType>>(rTag, rObject);
     }
 
     template<class TKeyType, class TDataType>
     void load(std::string const & rTag, std::unordered_map<TKeyType, TDataType>& rObject)
     {
-        load_associative_container(rTag, rObject);
+        load_associative_container<std::pair<TKeyType, TDataType>>(rTag, rObject);
     }
 
     template<class TDataType>
     void load(std::string const & rTag, std::set<TDataType>& rObject)
     {
-        load_associative_container(rTag, rObject);
+        load_associative_container<TDataType>(rTag, rObject);
     }
 
     template<class TDataType>
     void load(std::string const & rTag, std::unordered_set<TDataType>& rObject)
     {
-        load_associative_container(rTag, rObject);
+        load_associative_container<TDataType>(rTag, rObject);
     }
 
     template<class TDataType, std::size_t TDimension>
@@ -1130,7 +1135,7 @@ private:
 
     const VariableData* GetVariableData(std::string const & VariableName);
 
-    template<class TMapType>
+    template<class TValueType, class TMapType>
     void load_associative_container(std::string const & rTag, TMapType& rObject)
     {
         load_trace_point(rTag);
@@ -1139,7 +1144,8 @@ private:
         load("size", size);
 
         for(SizeType i = 0 ; i < size ; i++){
-            typename TMapType::value_type temp;
+            // Map keys must remain mutable until the entry is inserted.
+            TValueType temp{};
             load("E", temp);
             rObject.insert(temp);
         }
