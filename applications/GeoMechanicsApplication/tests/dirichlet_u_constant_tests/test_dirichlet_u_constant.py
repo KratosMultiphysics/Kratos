@@ -21,7 +21,7 @@ class KratosGeoMechanicsDirichletUConstantTests(KratosUnittest.TestCase):
         stage 1: elongate  0.2 [m] in 1 steps and keep constant the next step
         stage 2: compress -0.1 [m] in 1 steps and keep constant the next step reset_totals=true
         """
-        test_name = "dirichlet_u_constant"
+        test_name = os.path.join("dirichlet_u_constant_tests", "dirichlet_u_constant")
         project_path = test_helper.get_file_path(test_name)
         n_stages = 3
         run_multiple_stages.run_stages(project_path, n_stages)

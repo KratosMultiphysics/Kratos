@@ -19,7 +19,7 @@ class KratosGeoMechanicsDirichletUTests(KratosUnittest.TestCase):
         stage 1) elongate 0.05 [m] in 2 steps
         stage 2) elongate another 0.05 [0.05] in 2 steps
         """
-        test_name    = 'dirichlet_u'
+        test_name    = os.path.join('dirichlet_u_tests', 'dirichlet_u')
         project_path = test_helper.get_file_path(test_name)
         n_stages     = 2
         run_multiple_stages.run_stages(project_path, n_stages)

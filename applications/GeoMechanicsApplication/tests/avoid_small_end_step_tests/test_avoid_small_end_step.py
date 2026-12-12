@@ -14,7 +14,9 @@ class KratosGeoMechanicsAvoidSmallEndStepTests(KratosUnittest.TestCase):
     def setUp(self):
         super().setUp()
 
-        self.test_root = test_helper.get_file_path("test_avoid_small_end_step")
+        self.test_root = test_helper.get_file_path(
+            os.path.join("avoid_small_end_step_tests", "test_avoid_small_end_step")
+        )
         self.test_path = os.path.join(self.test_root, self.get_test_dir_name())
 
         shutil.rmtree(self.test_path, ignore_errors=True)

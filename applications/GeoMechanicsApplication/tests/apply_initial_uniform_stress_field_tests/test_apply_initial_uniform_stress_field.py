@@ -13,7 +13,9 @@ class KratosGeoMechanicsApplyInitialUniformStressFieldTests(KratosUnittest.TestC
     """
 
     def test_application_of_uniform_stress_field(self):
-        output = self.run_simulation("apply_initial_uniform_stress_field")
+        output = self.run_simulation(
+            os.path.join("apply_initial_uniform_stress_field_tests", "apply_initial_uniform_stress_field")
+        )
         stress_vectors = (
             GiDOutputFileReader.element_integration_point_values_at_time(
                 "CAUCHY_STRESS_VECTOR", 1.0, output, [1]
