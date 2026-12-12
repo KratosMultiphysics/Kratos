@@ -114,6 +114,20 @@ public:
     ///@{
 
     /**
+     * @brief Collect a geometry-only snapshot of one mesh on GatherRank.
+     * @details All ranks participate. Only the empty root model part on GatherRank is populated.
+     * Owner coordinates become the current and initial positions of independent nodes.
+     * Elements and conditions are recreated as base entities with their original IDs,
+     * registered geometry types and ordered connectivity, sharing empty properties.
+     * No solution data, DOFs, flags or distributed communicator are copied.
+     */
+    static void GatherGeometry(
+        const int GatherRank,
+        const ModelPart& rOriginModelPart,
+        ModelPart& rDestinationModelPart,
+        const ModelPart::IndexType MeshId = 0);
+
+    /**
      * @brief This function gathers the model part on the master rank
      */
     void GatherOnMaster();
