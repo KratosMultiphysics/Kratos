@@ -82,7 +82,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_NoncoaxialTangent, KratosGeoMechanicsFas
     KRATOS_EXPECT_NEAR(state.mPreconsolidationStress, 217.12620527295098, 1.e-7);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_PlasticWorkDuringRotation, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_RotationWork, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     const auto [stress, increment] = NoncoaxialLoading();
     const auto properties          = MakeHostunProperties();
@@ -90,8 +90,14 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_PlasticWorkDuringRotation, KratosGeoMech
     const auto integrator          = HardeningSoilIntegrator{properties, ThreeDimensional{}};
     const auto nu                  = material.PoissonRatio();
     // Independent RK4 integration of the differential compliance in the rotating frame.
-    const auto reference =
-        UblasUtilities::CreateVector({-254.437290136, -143.360800129, -102.001592170, -7.953640320, 0., 0.});
+    const auto       reference      = UblasUtilities::CreateVector({
+        -254.437290136,
+        -143.360800129,
+        -102.001592170,
+        -7.953640320,
+        0.,
+        0.,
+    });
     constexpr double reference_work = 0.0308177752871; // kPa
     for (const unsigned int steps : {8u, 16u, 32u}) {
         auto         state = integrator.Initialize(stress);
@@ -100,9 +106,10 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_PlasticWorkDuringRotation, KratosGeoMech
         for (unsigned int i = 0; i < steps; ++i) {
             auto next = integrator.Integrate(state, step);
             // The minor principal direction remains z throughout this rotation about z.
-            const auto eur = material.MeanEur(-state.mStressVector[2], -next.mStressVector[2]);
-            const auto change = MathUtils<>::StressVectorToTensor(next.mStressVector - state.mStressVector);
-            const auto   trace       = change(0, 0) + change(1, 1) + change(2, 2);
+            const auto   eur = material.MeanEur(-state.mStressVector[2], -next.mStressVector[2]);
+            const Vector stress_increment = next.mStressVector - state.mStressVector;
+            const auto   change           = MathUtils<>::StressVectorToTensor(stress_increment);
+            const auto   trace            = change(0, 0) + change(1, 1) + change(2, 2);
             const Matrix elastic     = ((1. + nu) * change - nu * trace * IdentityMatrix(3)) / eur;
             const Vector plastic     = step - MathUtils<>::StrainTensorToVector(elastic);
             const auto   dissipation = inner_prod(next.mStressVector, plastic);
@@ -185,7 +192,8 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_SubsteppedTangent, KratosGeoMechanicsFas
                 const auto   plus     = integrator.Integrate(initial, increment + change);
                 const auto   minus    = integrator.Integrate(initial, increment - change);
                 const Vector measured = (plus.mStressVector - minus.mStressVector) / (2. * h);
-                KRATOS_EXPECT_NEAR(norm_2(column(tangent, i) - measured), 0., 1.e-4 * norm_2(measured));
+                const double error    = norm_2(column(tangent, i) - measured);
+                KRATOS_EXPECT_NEAR(error, 0., 1.e-4 * norm_2(measured));
             }
         }
     }

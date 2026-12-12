@@ -110,7 +110,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_Features, KratosGeoMechanicsFastSuite
     check(spatial, ThreeDimensional{});
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_ChecksInitialData, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_InitialData, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto law        = HardeningSoilLaw{std::make_unique<PlaneStrain>()};
     auto point      = MaterialPoint{};
@@ -131,7 +131,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_ChecksInitialData, KratosGeoMechanics
     KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, CAUCHY_STRESS_VECTOR), point.mStress, 0.);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_ChecksRequestedBuffers, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_OutputBuffers, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto law   = HardeningSoilLaw{std::make_unique<PlaneStrain>()};
     auto point = MaterialPoint{};
@@ -165,7 +165,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_ChecksRequestedBuffers, KratosGeoMech
     KRATOS_EXPECT_VECTOR_NEAR(point.mStress, GetVector(law, CAUCHY_STRESS_VECTOR), 1.e-12);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_IndependentOutputFlags, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_OutputFlags, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto point       = MaterialPoint{};
     auto law         = HardeningSoilLaw{std::make_unique<PlaneStrain>()};
@@ -225,7 +225,8 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_Rollback, KratosGeoMechanicsFastSuite
     point.Commit(*p_control);
     KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, CAUCHY_STRESS_VECTOR),
                               GetVector(*p_control, CAUCHY_STRESS_VECTOR), 1.e-8);
-    KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, STATE_VARIABLES), GetVector(*p_control, STATE_VARIABLES), 1.e-11);
+    const auto expected_history = GetVector(*p_control, STATE_VARIABLES);
+    KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, STATE_VARIABLES), expected_history, 1.e-11);
 }
 
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_StageTransfer, KratosGeoMechanicsFastSuiteWithoutKernel)
@@ -265,7 +266,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_StageTransfer, KratosGeoMechanicsFast
     KRATOS_EXPECT_TRUE(GetVector(stage, STATE_VARIABLES)[1] > history[1]);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_RejectsInvalidStateVariables, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_InvalidHistory, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto point = MaterialPoint{};
     auto law   = HardeningSoilLaw{std::make_unique<PlaneStrain>()};
@@ -291,7 +292,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_RejectsInvalidStateVariables, KratosG
     KRATOS_EXPECT_TRUE(GetVector(stage, STATE_VARIABLES)[0] > 0.);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_RegistrationCloneAndSerialization, KratosGeoMechanicsFastSuite)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_RegisteredCloneAndRestart, KratosGeoMechanicsFastSuite)
 {
     for (const auto size : {4u, 6u}) {
         const auto name  = size == 4 ? "GeoHardeningSoilLawPlaneStrain" : "GeoHardeningSoilLaw3D";
@@ -323,7 +324,8 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_RegistrationCloneAndSerialization, Kr
             for (auto& p_other : {p_clone, p_loaded}) {
                 KRATOS_EXPECT_VECTOR_NEAR(GetVector(*p_other, STATE_VARIABLES), previous, 5.e-11);
                 point.Calculate(*p_other, true, true);
-                KRATOS_EXPECT_VECTOR_NEAR(point.mStress, GetVector(*p_law, CAUCHY_STRESS_VECTOR), 1.e-6);
+                const auto stress = GetVector(*p_law, CAUCHY_STRESS_VECTOR);
+                KRATOS_EXPECT_VECTOR_NEAR(point.mStress, stress, 1.e-6);
                 point.Commit(*p_other);
                 KRATOS_EXPECT_VECTOR_NEAR(GetVector(*p_other, STATE_VARIABLES),
                                           GetVector(*p_law, STATE_VARIABLES), 5.e-11);
@@ -335,7 +337,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_RegistrationCloneAndSerialization, Kr
     }
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_ClonePreservesBaseState, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_CloneBaseState, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto law = HardeningSoilLaw{std::make_unique<PlaneStrain>()};
     law.Set(ACTIVE, true);
@@ -373,7 +375,8 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_RechecksRestartHistory, KratosGeoMech
     point.Calculate(*p_restored, true, false);
     KRATOS_EXPECT_VECTOR_NEAR(point.mStress, stress, 1.e-8);
     KRATOS_EXPECT_VECTOR_NEAR(GetVector(*p_restored, STATE_VARIABLES), history, 1.e-12);
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN(p_restored->SetValue(CAUCHY_STRESS_VECTOR, stress, point.mProcessInfo),
+    const auto& r_info = point.mProcessInfo;
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(p_restored->SetValue(CAUCHY_STRESS_VECTOR, stress, r_info),
                                       "InitializeMaterialResponseCauchy");
 }
 

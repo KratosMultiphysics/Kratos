@@ -296,7 +296,7 @@ KRATOS_TEST_CASE_IN_SUITE(UPwSmallStrainElement_CalculatesCorrectLHSAfterSaveAnd
     KRATOS_EXPECT_MATRIX_RELATIVE_NEAR(actual_left_hand_side, ExpectedLeftHandSize(), Defaults::relative_tolerance);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(UPwSmallStrainElement_PreservesAxisymmetricMassAfterSaveAndLoad, KratosGeoMechanicsFastSuite)
+KRATOS_TEST_CASE_IN_SUITE(UPwSmallStrainElement_AxisymmetricRestart, KratosGeoMechanicsFastSuite)
 {
     Model model;
     auto& r_model_part = CreateModelPartWithUPwSolutionStepVariables(model);

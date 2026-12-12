@@ -306,7 +306,7 @@ At 16, 32 and 64 equal increments the absolute errors are 0.003128,
 
 During plastic loading the work conjugate to shear slip is
 $[q-d(s_1+s_3)]/2\ge0$ since $d\le q/(s_1+s_3+2a)$. The work conjugate
-to cap volume is $p+Q^2/[M^2(p+a)]\ge0$. In `HardeningSoil_PlasticWorkDuringRotation`
+to cap volume is $p+Q^2/[M^2(p+a)]\ge0$. In `HardeningSoil_RotationWork`
 both mechanisms remain active. Integrate the differential compliance
 by fourth-order Runge–Kutta in the rotating principal frame, applying
 the elastic shear compliance to off-diagonal components. The limiting

@@ -23,7 +23,7 @@
 
 namespace Kratos::Testing
 {
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_RejectsInvalidInput, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_InvalidInput, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     const auto check_invalid = [](const Variable<double>& rVariable, double Value) {
         auto properties = MakeHostunProperties();
@@ -53,7 +53,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_RejectsInvalidInput, KratosGeoMe
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(HardeningSoilMaterial{Properties{47}}, "Id 47");
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ConfinementAndUnits, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ConfinementUnits, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     for (const auto size : {3, 5}) {
         const Vector invalid_stress = ZeroVector(size);
@@ -62,8 +62,9 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ConfinementAndUnits, KratosGeoMe
     }
     // Rotate diag(-300,-100,-100) through 45 degrees in the x-y plane.
     for (const double scale : {1.0, 1000.0}) {
-        const auto material = HardeningSoilMaterial{MakeHostunProperties(scale)};
-        const Vector rotated = scale * UblasUtilities::CreateVector({-200., -200., -100., -100., 0., 0.});
+        const auto   material  = HardeningSoilMaterial{MakeHostunProperties(scale)};
+        const auto   stress    = UblasUtilities::CreateVector({-200., -200., -100., -100., 0., 0.});
+        const Vector rotated   = scale * stress;
         const auto   principal = HardeningSoilMaterial::PrincipalStresses(rotated);
         const Vector expected  = scale * UblasUtilities::CreateVector({300., 100., 100.});
         KRATOS_EXPECT_VECTOR_NEAR(principal, expected, 1.e-10 * scale);
@@ -71,11 +72,12 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ConfinementAndUnits, KratosGeoMe
         // Eqs. 3-5, with reference values rounded to 0.001 kPa.
         KRATOS_EXPECT_NEAR(material.E50(300.0 * scale), 40846.873 * scale, 0.001 * scale);
         KRATOS_EXPECT_NEAR(material.Eur(300.0 * scale), 122540.618 * scale, 0.001 * scale);
-        KRATOS_EXPECT_NEAR(material.Eur(0.0), scale * 60000.0 * std::pow(1.e-4, 0.65), 1.e-10 * scale);
+        const double minimum = scale * 60000.0 * std::pow(1.e-4, 0.65);
+        KRATOS_EXPECT_NEAR(material.Eur(0.0), minimum, 1.e-10 * scale);
     }
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_RejectsInterfaceDimension, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_RejectsInterface, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     const auto material = HardeningSoilMaterial{MakeHostunProperties()};
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
@@ -83,7 +85,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_RejectsInterfaceDimension, Krato
         "Hardening Soil requires a four- or six-component continuum strain");
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ElasticPredictor, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ElasticPredictor, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     const auto material         = HardeningSoilMaterial{MakeHostunProperties()};
     const auto stress           = UblasUtilities::CreateVector({-100., -100., -300., 0.});
@@ -96,19 +98,21 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ElasticPredictor, KratosGeoMecha
     const auto   full_matrix = material.ElasticMatrix(100., ThreeDimensional{});
     const auto   shears      = UblasUtilities::CreateVector({0., 0., 0., 0.0002, 0.0004, -0.0006});
     const Vector response    = prod(full_matrix, shears);
-    KRATOS_EXPECT_VECTOR_NEAR(response, UblasUtilities::CreateVector({0., 0., 0., 5., 10., -15.}), 1.e-10);
+    const auto   expected    = UblasUtilities::CreateVector({0., 0., 0., 5., 10., -15.});
+    KRATOS_EXPECT_VECTOR_NEAR(response, expected, 1.e-10);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_CohesiveStiffness, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_CohesiveStiffness, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto properties = MakeHostunProperties();
     properties.SetValue(GEO_COHESION, 10.0);
     const auto   material = HardeningSoilMaterial{properties};
     const double shift    = 10.0 / std::tan(MathUtils<>::DegreesToRadians(34.0));
-    KRATOS_EXPECT_NEAR(material.Eur(50.), 60000. * std::pow((50. + shift) / (100. + shift), 0.65), 1.e-9);
+    const double expected = 60000. * std::pow((50. + shift) / (100. + shift), 0.65);
+    KRATOS_EXPECT_NEAR(material.Eur(50.), expected, 1.e-9);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ElasticRecovery, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ElasticRecovery, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // The reciprocal modulus integrates exactly on monotone isotropic paths.
     auto         properties = MakeHostunProperties();
@@ -123,7 +127,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ElasticRecovery, KratosGeoMechan
     KRATOS_EXPECT_NEAR(200.0 / logarithmic.MeanEur(300., 100.), std::log(3.) / 600., 1.e-14);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ZeroConfinement, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ZeroConfinement, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto       properties = MakeHostunProperties();
     const auto material   = HardeningSoilMaterial{properties};
@@ -136,7 +140,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ZeroConfinement, KratosGeoMechan
     KRATOS_EXPECT_NEAR(100.0 / material.MeanEur(0., 100.), compliance, 1.e-14);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_BoundedHyperbola, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_BoundedHyperbola, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     const auto material = HardeningSoilMaterial{MakeHostunProperties()};
     KRATOS_EXPECT_EQ(material.FailureDeviator(0.), 0.);
@@ -158,7 +162,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_BoundedHyperbola, KratosGeoMecha
     }
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_MobilizedDilatancy, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_DilatancyLaw, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto properties = MakeHostunProperties();
     properties.SetValue(GEO_COHESION, 10.);
@@ -169,9 +173,9 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_MobilizedDilatancy, KratosGeoMec
     const auto beyond = material.CalculateShear(500., 100.);
     KRATOS_EXPECT_EQ(beyond.mHardeningGradient[0], 0.);
     KRATOS_EXPECT_EQ(beyond.mDilatancyGradient[2], 0.);
-    KRATOS_EXPECT_NEAR(
-        beyond.mHardeningGradient[2],
-        0.35 * beyond.mHardening / (100. + 10. / std::tan(MathUtils<>::DegreesToRadians(34.))), 1.e-14);
+    const double shift = 10. / std::tan(MathUtils<>::DegreesToRadians(34.));
+    const double slope = 0.35 * beyond.mHardening / (100. + shift);
+    KRATOS_EXPECT_NEAR(beyond.mHardeningGradient[2], slope, 1.e-14);
     const auto shear = material.CalculateShear(340., 100.);
     // Rowe with the positive shift 10 cot(34 degrees). Compression is positive.
     KRATOS_EXPECT_NEAR(shear.mDilatancy, 0.107457160512924, 1.e-14);
@@ -180,8 +184,8 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_MobilizedDilatancy, KratosGeoMec
     KRATOS_EXPECT_NEAR(direction[0] - direction[2], 1., 1.e-14);
     KRATOS_EXPECT_EQ(direction[1], 0.);
     KRATOS_EXPECT_TRUE(340. * direction[0] + 100. * direction[2] > 0.);
-    KRATOS_EXPECT_EQ(
-        material.CalculateShear(340., 100., HardeningSoilMaterial::Dilatancy::Suppressed).mDilatancy, 0.);
+    const auto mode = HardeningSoilMaterial::Dilatancy::Suppressed;
+    KRATOS_EXPECT_EQ(material.CalculateShear(340., 100., mode).mDilatancy, 0.);
     properties.SetValue(GEO_DILATANCY_ANGLE, -4.);
     const auto contractive = HardeningSoilMaterial{properties};
     KRATOS_EXPECT_EQ(contractive.CalculateShear(200., 100.).mDilatancy, 0.);
@@ -189,12 +193,12 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_MobilizedDilatancy, KratosGeoMec
     KRATOS_EXPECT_NEAR(flow[0] + flow[2], std::sin(MathUtils<>::DegreesToRadians(4.)), 1.e-14);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ShearGradients, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ShearGradients, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto properties = MakeHostunProperties();
     properties.SetValue(GEO_COHESION, 10.);
     properties.SetValue(GEO_DILATANCY_ANGLE, 10.);
-    const auto check_gradient = [](const HardeningSoilMaterial& rMaterial, double Major, double Minor) {
+    const auto check = [](const HardeningSoilMaterial& rMaterial, double Major, double Minor) {
         const auto response = rMaterial.CalculateShear(Major, Minor);
         // Differentiate with respect to stresses scaled by confinement. This keeps the
         // perturbation relative, including below the floor, and errors dimensionless.
@@ -211,13 +215,13 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ShearGradients, KratosGeoMechani
         }
     };
     const auto cohesive = HardeningSoilMaterial{properties};
-    check_gradient(cohesive, 340., 100.);
-    check_gradient(cohesive, 450., 100.);
+    check(cohesive, 340., 100.);
+    check(cohesive, 450., 100.);
     properties.SetValue(GEO_COHESION, 0.);
-    check_gradient(HardeningSoilMaterial{properties}, 0.014, 0.005);
+    check(HardeningSoilMaterial{properties}, 0.014, 0.005);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ExtremeAndAdjacentFaces, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ShearFaceOrdering, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     const auto material = HardeningSoilMaterial{MakeHostunProperties()};
     const auto extreme  = material.CalculateShear(250., 100.);
@@ -232,7 +236,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ExtremeAndAdjacentFaces, KratosG
     }
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_CapCalibration, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_CapCalibration, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // Independent constrained-compression solutions, kPa. Tolerances reflect rounding.
     auto       properties = MakeHostunProperties();
@@ -249,7 +253,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_CapCalibration, KratosGeoMechani
     KRATOS_EXPECT_NEAR(logarithmic.ReferenceCapModulus(), 43464.87888802405, 1.e-8);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_InfeasibleCap, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_InfeasibleCap, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto properties = MakeHostunProperties();
     // Positive cap volume alone does not ensure an admissible axial flow direction.
@@ -267,23 +271,24 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_InfeasibleCap, KratosGeoMechanic
                                       "GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS");
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_CapAtCorners, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_CapAtCorners, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
-    const auto material = HardeningSoilMaterial{MakeHostunProperties()};
-    const auto hydrostatic = material.CalculateCap(Geo::PrincipalStresses{100., 100., 100.}.Values());
+    using Geo::PrincipalStresses;
+    const auto material    = HardeningSoilMaterial{MakeHostunProperties()};
+    const auto hydrostatic = material.CalculateCap(PrincipalStresses{100., 100., 100.}.Values());
     KRATOS_EXPECT_EQ(hydrostatic.mPressure, 100.);
     KRATOS_EXPECT_VECTOR_NEAR(hydrostatic.mNormal, Vector(3, 1. / 3.), 1.e-14);
-    const auto compression = material.CalculateCap(Geo::PrincipalStresses{250., 100., 100.}.Values());
+    const auto compression = material.CalculateCap(PrincipalStresses{250., 100., 100.}.Values());
     KRATOS_EXPECT_NEAR(compression.mDeviator, 150., 1.e-12);
     KRATOS_EXPECT_NEAR(compression.mPressure, 193.12724442778455, 1.e-10);
     KRATOS_EXPECT_EQ(compression.mNormal[1], compression.mNormal[2]);
-    const auto extension = material.CalculateCap(Geo::PrincipalStresses{250., 250., 100.}.Values());
+    const auto extension = material.CalculateCap(PrincipalStresses{250., 250., 100.}.Values());
     KRATOS_EXPECT_NEAR(extension.mDeviator, 218.7304913525408, 1.e-10);
     KRATOS_EXPECT_NEAR(extension.mPressure, 267.3314602771034, 1.e-10);
     KRATOS_EXPECT_EQ(extension.mNormal[0], extension.mNormal[1]);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_CapGradients, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_CapGradients, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto properties = MakeHostunProperties();
     properties.SetValue(GEO_COHESION, 10.);
@@ -297,8 +302,9 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_CapGradients, KratosGeoMechanics
         perturbed[i] += h;
         const auto plus = material.CalculateCap(perturbed);
         perturbed[i] -= 2. * h;
-        const auto minus = material.CalculateCap(perturbed);
-        KRATOS_EXPECT_NEAR(cap.mPressureGradient[i], (plus.mPressure - minus.mPressure) / (2. * h), 1.e-8);
+        const auto   minus = material.CalculateCap(perturbed);
+        const double rate  = (plus.mPressure - minus.mPressure) / (2. * h);
+        KRATOS_EXPECT_NEAR(cap.mPressureGradient[i], rate, 1.e-8);
         for (std::size_t j = 0; j < 3; ++j) {
             KRATOS_EXPECT_NEAR(cap.mNormalDerivative(j, i),
                                (plus.mNormal[j] - minus.mNormal[j]) / (2. * h), 1.e-10);
@@ -306,7 +312,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_CapGradients, KratosGeoMechanics
     }
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_CapVolume, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_CapVolume, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto         properties = MakeHostunProperties();
     const auto   material   = HardeningSoilMaterial{properties};
@@ -315,7 +321,8 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_CapVolume, KratosGeoMechanicsFas
     KRATOS_EXPECT_NEAR(material.CapVolume(0., 100.), 100. / (0.35 * modulus), 1.e-14);
     KRATOS_EXPECT_EQ(material.CapVolume(100., 50.), 0.);
     const double total = material.CapVolume(0., 200.);
-    KRATOS_EXPECT_NEAR(material.CapVolume(0., 100.) + material.CapVolume(100., 200.), total, 1.e-14);
+    const double split = material.CapVolume(0., 100.) + material.CapVolume(100., 200.);
+    KRATOS_EXPECT_NEAR(split, total, 1.e-14);
     const double h          = 1.e-4;
     const double difference = material.CapVolume(25., 100. + h) - material.CapVolume(25., 100. - h);
     KRATOS_EXPECT_NEAR(difference / (2. * h), 1. / modulus, 1.e-13);
@@ -330,7 +337,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_CapVolume, KratosGeoMechanicsFas
     KRATOS_EXPECT_NEAR(near_limit.CapVolume(50., 100.), expected, 1.e-12);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_InitialCap, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_InitialCap, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     const auto stress     = Geo::PrincipalStresses{250., 140., 100.}.Values();
     auto       properties = MakeHostunProperties();
@@ -344,7 +351,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_InitialCap, KratosGeoMechanicsFa
                                       "GEO_PRECONSOLIDATION_STRESS");
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_LogarithmicInitialCap, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_LogCapAtOrigin, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto properties = MakeHostunProperties();
     properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 1.);

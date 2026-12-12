@@ -52,7 +52,9 @@ public:
     using ConstitutiveLaw::SetValue;
     bool    Has(const Variable<Vector>& rVariable) override;
     Vector& GetValue(const Variable<Vector>& rVariable, Vector& rValue) override;
-    void SetValue(const Variable<Vector>& rVariable, const Vector& rValue, const ProcessInfo& rCurrentProcessInfo) override;
+    void    SetValue(const Variable<Vector>& rVectorVariable,
+                     const Vector&           rNewValue,
+                     const ProcessInfo&      rCurrentProcessInfo) override;
 
 private:
     std::unique_ptr<ConstitutiveLawDimension> mpConstitutiveDimension;
@@ -62,8 +64,8 @@ private:
     bool                                      mHasHistory = false;
 
     void InitializeIntegrator(const Properties& rMaterialProperties);
-    [[nodiscard]] const HardeningSoilIntegrator& GetIntegrator(const Properties& rMaterialProperties);
-    [[nodiscard]] HardeningSoilMaterialState CalculateTrial(Parameters& rParameters, Matrix* pTangent);
+    [[nodiscard]] const HardeningSoilIntegrator& GetIntegrator(const Properties& rProperties);
+    [[nodiscard]] HardeningSoilMaterialState TrialState(Parameters& rParameters, Matrix* pTangent);
 
     friend Serializer;
     HardeningSoilLaw() = default;

@@ -80,7 +80,9 @@ int HardeningSoilLaw::Check(const Properties&   rMaterialProperties,
     KRATOS_CATCH("")
 }
 
-void HardeningSoilLaw::InitializeMaterial(const Properties& rMaterialProperties, const GeometryType&, const Vector&)
+void HardeningSoilLaw::InitializeMaterial(const Properties& rMaterialProperties,
+                                          const GeometryType& /*rElementGeometry*/,
+                                          const Vector& /*rShapeFunctionsValues*/)
 {
     InitializeIntegrator(rMaterialProperties);
 }
@@ -96,10 +98,10 @@ void HardeningSoilLaw::InitializeIntegrator(const Properties& rMaterialPropertie
     KRATOS_CATCH("")
 }
 
-const HardeningSoilIntegrator& HardeningSoilLaw::GetIntegrator(const Properties& rMaterialProperties)
+const HardeningSoilIntegrator& HardeningSoilLaw::GetIntegrator(const Properties& rProperties)
 {
     // Rebuild material constants from the element properties after deserialization.
-    if (!mIntegrator) InitializeIntegrator(rMaterialProperties);
+    if (!mIntegrator) InitializeIntegrator(rProperties);
     return *mIntegrator;
 }
 
@@ -114,18 +116,20 @@ void HardeningSoilLaw::InitializeMaterialResponseCauchy(Parameters& rParameters)
     if (!mStrainVectorFinalized.empty()) return;
     KRATOS_ERROR_IF_NOT(rParameters.IsSetStrainVector()) << "Missing Hardening Soil strain vector";
     KRATOS_ERROR_IF_NOT(rParameters.IsSetStressVector()) << "Missing Hardening Soil stress vector";
-    const auto& r_strain = rParameters.GetStrainVector();
-    const auto  finite   = [](double Value) { return std::isfinite(Value); };
-    KRATOS_ERROR_IF_NOT(r_strain.size() == GetStrainSize() && std::all_of(r_strain.begin(), r_strain.end(), finite))
+    const auto& r_strain   = rParameters.GetStrainVector();
+    const auto  finite     = [](double Value) { return std::isfinite(Value); };
+    const bool  valid_size = r_strain.size() == GetStrainSize();
+    KRATOS_ERROR_IF_NOT(valid_size && std::all_of(r_strain.begin(), r_strain.end(), finite))
         << "Invalid Hardening Soil initial strain in property with Id "
         << rParameters.GetMaterialProperties().Id();
-    mState = r_integrator.Initialize(rParameters.GetStressVector(), mHasHistory ? &mState : nullptr);
+    const auto* p_history  = mHasHistory ? &mState : nullptr;
+    mState                 = r_integrator.Initialize(rParameters.GetStressVector(), p_history);
     mStrainVectorFinalized = r_strain;
     mHasHistory            = true;
     KRATOS_CATCH("")
 }
 
-HardeningSoilMaterialState HardeningSoilLaw::CalculateTrial(Parameters& rParameters, Matrix* pTangent)
+HardeningSoilMaterialState HardeningSoilLaw::TrialState(Parameters& rParameters, Matrix* pTangent)
 {
     KRATOS_ERROR_IF(mStrainVectorFinalized.empty())
         << "Initialize the Hardening Soil material response first";
@@ -134,8 +138,9 @@ HardeningSoilMaterialState HardeningSoilLaw::CalculateTrial(Parameters& rParamet
     KRATOS_ERROR_IF_NOT(rParameters.IsSetStrainVector()) << "Missing Hardening Soil strain vector";
     const auto& r_strain = rParameters.GetStrainVector();
     KRATOS_ERROR_IF(r_strain.size() != GetStrainSize())
-        << "Expected " << GetStrainSize() << " Hardening Soil strain components, got " << r_strain.size();
-    return GetIntegrator(rParameters.GetMaterialProperties()).Integrate(mState, r_strain - mStrainVectorFinalized, pTangent);
+        << "Expected " << GetStrainSize() << " strain components, got " << r_strain.size();
+    const auto& r_integrator = GetIntegrator(rParameters.GetMaterialProperties());
+    return r_integrator.Integrate(mState, r_strain - mStrainVectorFinalized, pTangent);
 }
 
 void HardeningSoilLaw::CalculateMaterialResponseCauchy(Parameters& rParameters)
@@ -149,8 +154,8 @@ void HardeningSoilLaw::CalculateMaterialResponseCauchy(Parameters& rParameters)
         << "Missing Hardening Soil stress vector";
     KRATOS_ERROR_IF(compute_tangent && !rParameters.IsSetConstitutiveMatrix())
         << "Missing Hardening Soil constitutive matrix";
-    const auto trial =
-        CalculateTrial(rParameters, compute_tangent ? &rParameters.GetConstitutiveMatrix() : nullptr);
+    auto*      p_tangent = compute_tangent ? &rParameters.GetConstitutiveMatrix() : nullptr;
+    const auto trial     = TrialState(rParameters, p_tangent);
     if (compute_stress) rParameters.GetStressVector() = trial.mStressVector;
     KRATOS_CATCH("")
 }
@@ -160,7 +165,7 @@ void HardeningSoilLaw::FinalizeMaterialResponseCauchy(Parameters& rParameters)
     KRATOS_TRY
     // The accepted strain need not be the last Newton trial. Commit only after
     // a successful integration from the previous accepted state.
-    mState                 = CalculateTrial(rParameters, nullptr);
+    mState                 = TrialState(rParameters, nullptr);
     mStrainVectorFinalized = rParameters.GetStrainVector();
     KRATOS_CATCH("")
 }
@@ -173,10 +178,12 @@ bool HardeningSoilLaw::Has(const Variable<Vector>& rVariable)
 Vector& HardeningSoilLaw::GetValue(const Variable<Vector>& rVariable, Vector& rValue)
 {
     if (rVariable == STATE_VARIABLES) {
-        rValue = mHasHistory
-                     ? UblasUtilities::CreateVector({mState.mPlasticShearStrain,
-                                                     mState.mPreconsolidationStress, mState.mVoidRatio})
-                     : Vector{};
+        rValue = mHasHistory ? UblasUtilities::CreateVector({
+                                   mState.mPlasticShearStrain,
+                                   mState.mPreconsolidationStress,
+                                   mState.mVoidRatio,
+                               })
+                             : Vector{};
     } else if (rVariable == CAUCHY_STRESS_VECTOR) {
         rValue = mState.mStressVector;
     } else {
@@ -185,29 +192,37 @@ Vector& HardeningSoilLaw::GetValue(const Variable<Vector>& rVariable, Vector& rV
     return rValue;
 }
 
-void HardeningSoilLaw::SetValue(const Variable<Vector>& rVariable, const Vector& rValue, const ProcessInfo& rCurrentProcessInfo)
+void HardeningSoilLaw::SetValue(const Variable<Vector>& rVectorVariable,
+                                const Vector&           rNewValue,
+                                const ProcessInfo&      rCurrentProcessInfo)
 {
     KRATOS_TRY
-    KRATOS_ERROR_IF(rVariable == CAUCHY_STRESS_VECTOR)
+    KRATOS_ERROR_IF(rVectorVariable == CAUCHY_STRESS_VECTOR)
         << "CAUCHY_STRESS_VECTOR is read-only. Supply the initial effective stress "
            "in InitializeMaterialResponseCauchy.";
-    if (rVariable != STATE_VARIABLES) {
-        ConstitutiveLaw::SetValue(rVariable, rValue, rCurrentProcessInfo);
+    if (rVectorVariable != STATE_VARIABLES) {
+        ConstitutiveLaw::SetValue(rVectorVariable, rNewValue, rCurrentProcessInfo);
         return;
     }
-    if (rValue.empty()) {
+    if (rNewValue.empty()) {
         mState                 = HardeningSoilMaterialState{};
         mHasHistory            = false;
         mStrainVectorFinalized = Vector{};
         return;
     }
     const auto admissible = [](double Value) { return std::isfinite(Value) && Value >= 0.0; };
-    KRATOS_ERROR_IF_NOT(rValue.size() == 3 && std::all_of(rValue.begin(), rValue.end(), admissible))
-        << "Expected three finite, nonnegative Hardening Soil STATE_VARIABLES, got " << rValue;
+    const bool valid_size = rNewValue.size() == 3;
+    KRATOS_ERROR_IF_NOT(valid_size && std::all_of(rNewValue.begin(), rNewValue.end(), admissible))
+        << "Expected three finite, nonnegative Hardening Soil STATE_VARIABLES, got " << rNewValue;
 
     // UPwBaseElement supplies history before it supplies the effective stress.
     // Check the joint state once both are available.
-    auto history = HardeningSoilMaterialState{mState.mStressVector, rValue[0], rValue[1], rValue[2]};
+    auto history = HardeningSoilMaterialState{
+        mState.mStressVector,
+        rNewValue[0],
+        rNewValue[1],
+        rNewValue[2],
+    };
     if (!mStrainVectorFinalized.empty()) {
         KRATOS_ERROR_IF_NOT(mIntegrator)
             << "Initialize the Hardening Soil material before replacing STATE_VARIABLES";

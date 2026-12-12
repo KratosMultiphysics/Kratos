@@ -67,9 +67,10 @@ public:
     [[nodiscard]] static PrincipalVector PrincipalStresses(const Vector& rKratosStress);
     [[nodiscard]] double                 E50(double Confinement) const;
     [[nodiscard]] double                 Eur(double Confinement) const;
-    [[nodiscard]] double MeanEur(double InitialConfinement, double FinalConfinement) const;
-    [[nodiscard]] double MeanEurDerivative(double InitialConfinement, double FinalConfinement) const;
-    [[nodiscard]] Matrix ElasticMatrix(double Confinement, const ConstitutiveLawDimension& rDimension) const;
+    [[nodiscard]] double MeanEur(double InitialPressure, double FinalPressure) const;
+    [[nodiscard]] double MeanEurDerivative(double InitialPressure, double FinalPressure) const;
+    [[nodiscard]] Matrix ElasticMatrix(double                          MinorPrincipalStress,
+                                       const ConstitutiveLawDimension& rLawDimension) const;
 
     [[nodiscard]] double        FailureSlope() const;
     [[nodiscard]] double        FailureDeviator(double MinorStress) const;

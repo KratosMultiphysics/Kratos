@@ -29,9 +29,11 @@ namespace Kratos
 {
 namespace
 {
-using PrincipalVector = HardeningSoilMaterial::PrincipalVector;
+using SoilMaterial    = HardeningSoilMaterial;
+using StressUtilities = StressStrainUtilities;
+using PrincipalVector = SoilMaterial::PrincipalVector;
 using PrincipalMatrix = BoundedMatrix<double, 3, 3>;
-using Dilatancy       = HardeningSoilMaterial::Dilatancy;
+using Dilatancy       = SoilMaterial::Dilatancy;
 using Edge            = Geo::PrincipalStresses::AveragingType;
 
 // Allow for roundoff in the spectral projections and the reconstructed cap.
@@ -73,23 +75,28 @@ PrincipalVector MinorGradient(const PrincipalVector& rStress)
 }
 
 struct Correction {
-    PrincipalVector                      mTrial            = ZeroVector(3);
-    PrincipalVector                      mStress           = ZeroVector(3);
-    PrincipalVector                      mResidual         = ZeroVector(3);
-    PrincipalVector                      mPlasticStress    = ZeroVector(3);
-    PrincipalMatrix                      mStressDerivative = IdentityMatrix(3);
-    double                               mJacobianScale    = 1.0;
-    PrincipalMatrix                      mJacobian         = IdentityMatrix(3);
-    Matrix                               mDirections;
-    HardeningSoilMaterial::ShearResponse mShear;
-    HardeningSoilMaterial::CapResponse   mCap;
-    double                               mModulus       = 0.0;
-    double                               mEndDerivative = 0.0;
-    double                               mSlip          = 0.0;
-    double                               mCompaction    = 0.0;
-    bool                                 mUseCapSlope   = false;
-    bool                                 mApex          = false;
-    Edge                                 mEdge          = Edge::NO_AVERAGING;
+    PrincipalVector             mTrial            = ZeroVector(3);
+    PrincipalVector             mStress           = ZeroVector(3);
+    PrincipalVector             mResidual         = ZeroVector(3);
+    PrincipalVector             mPlasticStress    = ZeroVector(3);
+    PrincipalMatrix             mStressDerivative = IdentityMatrix(3);
+    double                      mJacobianScale    = 1.0;
+    PrincipalMatrix             mJacobian         = IdentityMatrix(3);
+    Matrix                      mDirections;
+    SoilMaterial::ShearResponse mShear;
+    SoilMaterial::CapResponse   mCap;
+    double                      mModulus       = 0.0;
+    double                      mEndDerivative = 0.0;
+    double                      mSlip          = 0.0;
+    double                      mCompaction    = 0.0;
+    bool                        mUseCapSlope   = false;
+    bool                        mApex          = false;
+    Edge                        mEdge          = Edge::NO_AVERAGING;
+
+    [[nodiscard]] bool HasHydrostaticPressure(double Shift) const
+    {
+        return mStress[0] == mStress[2] && mStress[0] + Shift > 0.0;
+    }
 
     [[nodiscard]] bool IsElastic() const { return mSlip == 0.0 && mCompaction == 0.0; }
 };
@@ -111,21 +118,25 @@ public:
           mNormalStiffness(subrange(rUnitStiffness, 0, 3, 0, 3))
     {
         auto [principal, directions] =
-            StressStrainUtilities::CalculatePrincipalStressesAndRotationMatrix(-rState.mStressVector);
-        mInitialConfinement = std::max(0.0, principal.Values()[2]);
-        mBranch = mAtCutOff ? Dilatancy::Suppressed : mrMaterial.DilatancyBranch(principal.Values());
-        mInitialMinorGradient = MinorGradient(principal.Values());
+            StressUtilities::CalculatePrincipalStressesAndRotationMatrix(-rState.mStressVector);
+        const auto& r_stress = principal.Values();
+        mInitialConfinement  = std::max(0.0, r_stress[2]);
+        mBranch = mAtCutOff ? Dilatancy::Suppressed : mrMaterial.DilatancyBranch(r_stress);
+        mInitialMinorGradient = MinorGradient(r_stress);
         mInitialDirections    = std::move(directions);
         mSlipScale            = mrMaterial.Eur(mInitialConfinement);
-        mScale = std::max(mrMaterial.ReferencePressure(), norm_inf(principal.Values()));
+        mScale                = std::max(mrMaterial.ReferencePressure(), norm_inf(r_stress));
     }
 
     [[nodiscard]] std::optional<Correction> Solve();
-    void Differentiate(const Correction& rPoint, const Matrix& rElasticDerivative, Matrix& rSensitivity) const;
+    void UpdateConstitutiveSensitivity(const Correction& rPoint,
+                                       const Matrix&     rElasticStressDerivative,
+                                       Matrix&           rSensitivity) const;
 
     [[nodiscard]] bool CrossesDilatancyJump(const Correction& rPoint) const
     {
-        return !mAtCutOff && rPoint.mSlip > 0.0 && mBranch != mrMaterial.DilatancyBranch(rPoint.mStress);
+        if (mAtCutOff || rPoint.mSlip <= 0.0) return false;
+        return mBranch != mrMaterial.DilatancyBranch(rPoint.mStress);
     }
 
     [[nodiscard]] std::string FailureInfo() const
@@ -149,13 +160,13 @@ private:
         return std::max((roundoff_tolerance / relative_tolerance) * mScale, norm_inf(rStress));
     }
 
-    [[nodiscard]] bool AtApex() const;
-    [[nodiscard]] bool IsAdmissible(const Correction& rPoint) const;
-    [[nodiscard]] PrincipalVector RecoverShear(const PrincipalVector& rUnknown, Correction& rPoint) const;
-    [[nodiscard]] Correction Evaluate(const PrincipalVector& rUnknown, Edge ActiveEdge) const;
-    [[nodiscard]] std::optional<Correction> SolveOnEdge(const PrincipalVector& rTrial,
+    [[nodiscard]] bool            AtApex() const;
+    [[nodiscard]] bool            IsAdmissible(const Correction& rPoint) const;
+    [[nodiscard]] PrincipalVector RecoverShear(const PrincipalVector& rZ, Correction& rPoint) const;
+    [[nodiscard]] Correction      Evaluate(const PrincipalVector& rUnknown, Edge ActiveEdge) const;
+    [[nodiscard]] std::optional<Correction> SolveOnEdge(const PrincipalVector& rTrialStress,
                                                         Edge                   ActiveEdge,
-                                                        bool                   StartAtCap = false);
+                                                        bool UseInitialCapPressure = false);
 
     const HardeningSoilMaterial&      mrMaterial;
     const HardeningSoilMaterialState& mrState;
@@ -178,13 +189,13 @@ private:
 bool PrincipalReturn::AtApex() const
 {
     if (mrMaterial.FailureDeviator(0.0) != 0.0) return false;
-    const double modulus = mrMaterial.MeanEur(mInitialConfinement, 0.0);
-    const auto   trial =
-        HardeningSoilMaterial::PrincipalStresses(mrState.mStressVector - modulus * mElasticIncrement);
-    const double nu        = mrMaterial.PoissonRatio();
-    const double volume    = (1.0 - 2.0 * nu) * sum(trial) / modulus;
-    const double tolerance = relative_tolerance * mScale / modulus;
-    const double dilation  = mBranch == Dilatancy::Suppressed ? 0.0 : mrMaterial.PeakDilatancy();
+    const double modulus      = mrMaterial.MeanEur(mInitialConfinement, 0.0);
+    const Vector trial_stress = mrState.mStressVector - modulus * mElasticIncrement;
+    const auto   trial        = SoilMaterial::PrincipalStresses(trial_stress);
+    const double nu           = mrMaterial.PoissonRatio();
+    const double volume       = (1.0 - 2.0 * nu) * sum(trial) / modulus;
+    const double tolerance    = relative_tolerance * mScale / modulus;
+    const double dilation     = mBranch == Dilatancy::Suppressed ? 0.0 : mrMaterial.PeakDilatancy();
     // For contractive peak flow the formal apex cone also contains ordinary
     // compression. Follow the regular branch unless unloading reaches the origin.
     if (dilation < 0.0) return norm_inf(trial) <= relative_tolerance * mScale;
@@ -192,8 +203,9 @@ bool PrincipalReturn::AtApex() const
 
     // At given total slip, the trace and two extreme strain components bound
     // the convex hull of all permutations of the peak flow direction.
-    const double slip = -volume / dilation;
-    const PrincipalVector strain = ((1.0 + nu) * trial - ScalarVector(3, nu * sum(trial))) / modulus;
+    const double          slip    = -volume / dilation;
+    const double          lateral = nu * sum(trial);
+    const PrincipalVector strain  = ((1.0 + nu) * trial - ScalarVector(3, lateral)) / modulus;
     return slip >= 0.0 && strain[0] <= 0.5 * (1.0 - dilation) * slip + tolerance &&
            strain[2] >= -0.5 * (1.0 + dilation) * slip - tolerance;
 }
@@ -201,18 +213,18 @@ bool PrincipalReturn::AtApex() const
 // Use z1 = s1 + Eur(b0) * slip. The map is continuous and strictly
 // increasing onto the strength envelope. At failure only slip can grow.
 // Return the gradient of slip with respect to the three Newton unknowns.
-PrincipalVector PrincipalReturn::RecoverShear(const PrincipalVector& rUnknown, Correction& rPoint) const
+PrincipalVector PrincipalReturn::RecoverShear(const PrincipalVector& rZ, Correction& rPoint) const
 {
-    const double confinement = rUnknown[2];
+    const double confinement = rZ[2];
     const double strength    = mrMaterial.FailureDeviator(confinement);
     const double limit       = confinement + strength;
     const double history     = mrState.mPlasticShearStrain;
-    rPoint.mStress           = rUnknown;
-    rPoint.mShear            = mrMaterial.CalculateShear(rUnknown[0], confinement, mBranch);
-    if (rUnknown[0] <= limit && rPoint.mShear.mHardening <= history) return ZeroVector(3);
+    rPoint.mStress           = rZ;
+    rPoint.mShear            = mrMaterial.CalculateShear(rZ[0], confinement, mBranch);
+    if (rZ[0] <= limit && rPoint.mShear.mHardening <= history) return ZeroVector(3);
 
     const double hardening = std::max(0.0, rPoint.mShear.mHardening - history);
-    if (rUnknown[0] - limit >= mSlipScale * hardening) {
+    if (rZ[0] - limit >= mSlipScale * hardening) {
         if (strength == 0.0 && mBranch != Dilatancy::Suppressed)
             rPoint.mShear.mDilatancy = mrMaterial.PeakDilatancy();
         rPoint.mStress[0]              = limit;
@@ -222,7 +234,7 @@ PrincipalVector PrincipalReturn::RecoverShear(const PrincipalVector& rUnknown, C
         // Invert z1-b = q + Eur(b0) * (B(q,b)-history) using the root
         // in [0, q_f], rationalized to avoid cancellation.
         const double ratio = mrMaterial.FailureRatio();
-        const double y     = rUnknown[0] - confinement + mSlipScale * history;
+        const double y     = rZ[0] - confinement + mSlipScale * history;
         const double r     = ratio * (y / strength);
         const double a     = 1.0 - 2.0 * mSlipScale / mrMaterial.Eur(confinement);
         const double d     = a + (2.0 - ratio) * mSlipScale / mrMaterial.E50(confinement) + r;
@@ -238,7 +250,7 @@ PrincipalVector PrincipalReturn::RecoverShear(const PrincipalVector& rUnknown, C
         rPoint.mStress[1]                = rPoint.mStress[0];
         row(rPoint.mStressDerivative, 1) = row(rPoint.mStressDerivative, 0);
     }
-    rPoint.mSlip             = std::max(0.0, rUnknown[0] - rPoint.mStress[0]) / mSlipScale;
+    rPoint.mSlip             = std::max(0.0, rZ[0] - rPoint.mStress[0]) / mSlipScale;
     PrincipalVector gradient = ZeroVector(3);
     gradient[0]              = (1.0 - rPoint.mStressDerivative(0, 0)) / mSlipScale;
     gradient[2]              = -rPoint.mStressDerivative(0, 2) / mSlipScale;
@@ -253,19 +265,20 @@ Correction PrincipalReturn::Evaluate(const PrincipalVector& rUnknown, Edge Activ
     point.mModulus           = mrMaterial.MeanEur(mInitialConfinement, confinement);
     point.mEndDerivative     = mrMaterial.MeanEurDerivative(mInitialConfinement, confinement);
     const Vector trial       = point.mModulus * mElasticIncrement - mrState.mStressVector;
-    auto [principal, directions] = StressStrainUtilities::CalculatePrincipalStressesAndRotationMatrix(trial);
-    point.mTrial      = principal.Values();
-    point.mDirections = std::move(directions);
+    auto [principal, axes]   = StressUtilities::CalculatePrincipalStressesAndRotationMatrix(trial);
+    point.mTrial             = principal.Values();
+    point.mDirections        = std::move(axes);
 
     const auto slip_gradient = RecoverShear(rUnknown, point);
     point.mCap               = mrMaterial.CalculateCap(point.mStress);
     point.mCompaction = mrMaterial.CapVolume(mrState.mPreconsolidationStress, point.mCap.mPressure);
-    const auto            flow    = point.mShear.FlowDirection();
-    const PrincipalVector plastic = point.mSlip * flow + point.mCompaction * point.mCap.mNormal;
-    noalias(point.mPlasticStress) = prod(mNormalStiffness, plastic);
-    const auto projection         = Projector(ActiveEdge);
-    const PrincipalVector residual = point.mStress - point.mTrial + point.mModulus * point.mPlasticStress;
-    noalias(point.mResidual) = prod(projection, residual);
+    const auto            flow       = point.mShear.FlowDirection();
+    const PrincipalVector plastic    = point.mSlip * flow + point.mCompaction * point.mCap.mNormal;
+    noalias(point.mPlasticStress)    = prod(mNormalStiffness, plastic);
+    const auto            projection = Projector(ActiveEdge);
+    const PrincipalVector gap        = point.mStress - point.mTrial;
+    const PrincipalVector residual   = gap + point.mModulus * point.mPlasticStress;
+    noalias(point.mResidual)         = prod(projection, residual);
 
     // Differentiate the flow with respect to the corrected principal stresses.
     PrincipalMatrix derivative = ZeroMatrix(3, 3);
@@ -308,8 +321,8 @@ bool PrincipalReturn::IsAdmissible(const Correction& rPoint) const
     const auto&  r_stress  = rPoint.mStress;
     const double scale     = std::max(mScale, norm_inf(r_stress));
     const double tolerance = relative_tolerance * LocalScale(r_stress);
-    if (!(r_stress[0] + tolerance >= r_stress[1] && r_stress[1] + tolerance >= r_stress[2] && r_stress[2] >= 0.0))
-        return false;
+    if (!(r_stress[0] + tolerance >= r_stress[1])) return false;
+    if (!(r_stress[1] + tolerance >= r_stress[2] && r_stress[2] >= 0.0)) return false;
 
     // At a corner the trial stress difference must be carried by a nonnegative
     // partition of shear slip and cap flow between the two adjoining faces.
@@ -331,7 +344,8 @@ bool PrincipalReturn::IsAdmissible(const Correction& rPoint) const
     const double shear_scale = std::max(history, reference / mrMaterial.E50(reference));
     for (std::size_t i = 0; i < 2; ++i) {
         for (std::size_t j = i + 1; j < 3; ++j) {
-            const double failure = r_stress[i] - r_stress[j] - mrMaterial.FailureDeviator(r_stress[j]);
+            const double q       = r_stress[i] - r_stress[j];
+            const double failure = q - mrMaterial.FailureDeviator(r_stress[j]);
             if (!(failure <= admissibility_tolerance * scale)) return false;
             const auto face = mrMaterial.CalculateShear(r_stress[i], r_stress[j]);
             if (!(face.mHardening - history <= admissibility_tolerance * shear_scale)) return false;
@@ -352,30 +366,34 @@ std::optional<PrincipalVector> NewtonCorrection(const Correction& rPoint)
     return PrincipalVector{prod(inverse, rPoint.mResidual) / rPoint.mJacobianScale};
 }
 
-std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rTrial, Edge ActiveEdge, bool StartAtCap)
+std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rTrialStress,
+                                                       Edge                   ActiveEdge,
+                                                       bool                   UseInitialCapPressure)
 {
     const auto   projection = Projector(ActiveEdge);
-    double       minor      = std::max(0.0, rTrial[2]);
+    double       minor      = std::max(0.0, rTrialStress[2]);
     const double slope      = 1.0 + mrMaterial.FailureSlope();
     const double intercept  = mrMaterial.FailureDeviator(0.0);
-    if (rTrial[0] > intercept + slope * minor) {
-        minor = mInitialConfinement > 0.0 ? mInitialConfinement : 0.5 * (rTrial[0] - intercept) / slope;
+    if (rTrialStress[0] > intercept + slope * minor) {
+        const double projection_minor = 0.5 * (rTrialStress[0] - intercept) / slope;
+        minor = mInitialConfinement > 0.0 ? mInitialConfinement : projection_minor;
     }
-    const double major   = std::max(minor, rTrial[0]);
-    const double middle  = std::clamp(rTrial[1], minor, major);
-    auto         unknown = Geo::PrincipalStresses{major, middle, minor}.Values();
-    if (StartAtCap) {
+    const double major     = std::max(minor, rTrialStress[0]);
+    const double middle    = std::clamp(rTrialStress[1], minor, major);
+    auto         unknown   = Geo::PrincipalStresses{major, middle, minor}.Values();
+    const double trial_gap = rTrialStress[0] - rTrialStress[2];
+    if (UseInitialCapPressure) {
         // Use the old cap pressure for confinement. The trial principal strain
         // difference times the slip scale estimates the spread in the unknowns.
         const double pressure = mrState.mPreconsolidationStress;
-        const double spread   = (1.0 + mrMaterial.PoissonRatio()) * (rTrial[0] - rTrial[2]);
+        const double spread   = (1.0 + mrMaterial.PoissonRatio()) * trial_gap;
         unknown = Geo::PrincipalStresses{pressure + spread, pressure, pressure}.Values();
     }
     if (ActiveEdge == Edge::LOWEST_PRINCIPAL_STRESSES) unknown[1] = unknown[2];
     if (ActiveEdge == Edge::HIGHEST_PRINCIPAL_STRESSES) unknown[1] = unknown[0];
 
-    const bool isotropic         = mInitialMinorGradient[0] > 0.0 &&
-                                   rTrial[0] - rTrial[2] <= relative_tolerance * norm_inf(rTrial);
+    const bool isotropic =
+        mInitialMinorGradient[0] > 0.0 && trial_gap <= relative_tolerance * norm_inf(rTrialStress);
     const auto prepare_candidate = [isotropic, this](PrincipalVector& rCandidate) {
         if (isotropic) rCandidate = ScalarVector(3, sum(rCandidate) / 3.);
         // Intermediate estimates may use the full shifted pressure domain.
@@ -441,15 +459,17 @@ std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rT
 
 std::optional<Correction> PrincipalReturn::Solve()
 {
-    auto trial = HardeningSoilMaterial::PrincipalStresses(mrState.mStressVector - mSlipScale * mElasticIncrement);
-    if (mrState.mPreconsolidationStress == 0.0 && mrMaterial.CohesionShift() == 0.0 && sum(trial) > 0.0) {
+    const Vector trial_stress = mrState.mStressVector - mSlipScale * mElasticIncrement;
+    auto         trial        = SoilMaterial::PrincipalStresses(trial_stress);
+    const bool   virgin       = mrState.mPreconsolidationStress == 0.0;
+    if (virgin && mrMaterial.CohesionShift() == 0.0 && sum(trial) > 0.0) {
         // At the virgin origin d(volume)/dp diverges. Invert the cap integral
         // to estimate a pressure scale and retain the elastic trial direction.
-        const double power    = 1.0 - mrMaterial.PressureExponent();
-        const double pressure = mrMaterial.ReferencePressure();
-        const double volume   = (1.0 - 2.0 * mrMaterial.PoissonRatio()) * sum(trial) / mSlipScale;
-        const double bound =
-            pressure * std::pow(power * volume * mrMaterial.ReferenceCapModulus() / pressure, 1.0 / power);
+        const double power     = 1.0 - mrMaterial.PressureExponent();
+        const double pressure  = mrMaterial.ReferencePressure();
+        const double volume    = (1.0 - 2.0 * mrMaterial.PoissonRatio()) * sum(trial) / mSlipScale;
+        const double scaled    = power * volume * mrMaterial.ReferenceCapModulus() / pressure;
+        const double bound     = pressure * std::pow(scaled, 1.0 / power);
         const double enclosing = mrMaterial.CalculateCap(trial).mPressure;
         if (bound < enclosing) trial *= bound / enclosing;
     }
@@ -483,7 +503,7 @@ std::optional<Correction> PrincipalReturn::Solve()
 // Select an isotropic tangent matching compression and the simple shear direction
 // (1,0,-1). In the deviatoric plane the cap and virgin shear each add a rank-one
 // term to compliance. If the lower two stresses would exchange order, use their edge.
-double HydrostaticShearRatio(const HardeningSoilMaterial& rMaterial, const Correction& rPoint, bool VirginShear)
+double HydrostaticShearRatio(const SoilMaterial& rMaterial, const Correction& rPoint, bool Virgin)
 {
     const double g          = rPoint.mModulus / (2.0 * (1.0 + rMaterial.PoissonRatio()));
     const double alpha      = rMaterial.Alpha();
@@ -492,9 +512,10 @@ double HydrostaticShearRatio(const HardeningSoilMaterial& rMaterial, const Corre
     const double beta       = 2.0 * g * rPoint.mCompaction / (shape * shape * pressure);
     const double squared    = 1.0 + (alpha - 1.0) * (alpha - 1.0) + alpha * alpha;
     const double correction = (1.0 + alpha) * beta / (1.0 + squared * beta);
-    const double ratio = correction * (2.0 * alpha - 1.0) > 1.0 ? 0.75 / (1.0 + 1.5 * beta)
-                                                                : 1.0 - 0.5 * (1.0 + alpha) * correction;
-    const double compliance = VirginShear ? rPoint.mShear.mHardeningGradient[0] : 0.0;
+    const bool   lower_edge = correction * (2.0 * alpha - 1.0) > 1.0;
+    const double interior   = 1.0 - 0.5 * (1.0 + alpha) * correction;
+    const double ratio      = lower_edge ? 0.75 / (1.0 + 1.5 * beta) : interior;
+    const double compliance = Virgin ? rPoint.mShear.mHardeningGradient[0] : 0.0;
     return ratio / (1.0 + 2.0 * g * compliance * ratio);
 }
 
@@ -505,13 +526,14 @@ PrincipalMatrix StressMap(const HardeningSoilMaterial& rMaterial,
 {
     const auto minor   = MinorGradient(rPoint.mStress);
     const bool elastic = rPoint.IsElastic();
-    if (rPoint.mStress[0] == rPoint.mStress[2] && rPoint.mStress[0] + rMaterial.CohesionShift() > 0.0) {
+    if (rPoint.HasHydrostaticPressure(rMaterial.CohesionShift())) {
         const double bulk = rPoint.mModulus / (3.0 * (1.0 - 2.0 * rMaterial.PoissonRatio()));
         const double compliance =
             rPoint.mCompaction > 0.0 ? rMaterial.CapCompliance(rPoint.mCap.mPressure) : 0.0;
-        const double change = sum(rPoint.mPlasticStress - rLoading) / 3.0;
-        const double ratio  = 1.0 / (1.0 + bulk * compliance + rPoint.mEndDerivative * change);
-        return RepeatedShearRatio * IdentityMatrix(3) + ScalarMatrix(3, 3, (ratio - RepeatedShearRatio) / 3.0);
+        const double change   = sum(rPoint.mPlasticStress - rLoading) / 3.0;
+        const double ratio    = 1.0 / (1.0 + bulk * compliance + rPoint.mEndDerivative * change);
+        const double coupling = (ratio - RepeatedShearRatio) / 3.0;
+        return RepeatedShearRatio * IdentityMatrix(3) + ScalarMatrix(3, 3, coupling);
     }
 
     // An elastic tie constrains only the eigenvalue used in the modulus. The
@@ -529,7 +551,9 @@ PrincipalMatrix StressMap(const HardeningSoilMaterial& rMaterial,
 
 // Columns of rSensitivity contain stress, shear history and cap pressure
 // derivatives with respect to the complete applied engineering strain increment.
-void PrincipalReturn::Differentiate(const Correction& rPoint, const Matrix& rElasticDerivative, Matrix& rSensitivity) const
+void PrincipalReturn::UpdateConstitutiveSensitivity(const Correction& rPoint,
+                                                    const Matrix&     rElasticStressDerivative,
+                                                    Matrix&           rSensitivity) const
 {
     const std::size_t size = mElasticIncrement.size();
     if (rPoint.mApex) {
@@ -537,25 +561,27 @@ void PrincipalReturn::Differentiate(const Correction& rPoint, const Matrix& rEla
         return;
     }
 
-    const double start_derivative = mrMaterial.MeanEurDerivative(rPoint.mStress[2], mInitialConfinement);
-    const bool   hardening      = rPoint.mShear.mHardening > mrState.mPlasticShearStrain;
-    const bool   compacting     = rPoint.mCompaction > 0.0;
-    const Matrix loading        = ToPrincipalFrame(mElasticIncrement, rPoint.mDirections);
+    const double start_slope = mrMaterial.MeanEurDerivative(rPoint.mStress[2], mInitialConfinement);
+    const bool   hardening   = rPoint.mShear.mHardening > mrState.mPlasticShearStrain;
+    const bool   compacting  = rPoint.mCompaction > 0.0;
+    const Matrix loading     = ToPrincipalFrame(mElasticIncrement, rPoint.mDirections);
     double       repeated_ratio = rPoint.IsElastic() ? 1.0 : 0.0;
-    if (rPoint.mStress[0] == rPoint.mStress[2] && rPoint.mStress[0] + mrMaterial.CohesionShift() > 0.0) {
-        repeated_ratio = HydrostaticShearRatio(mrMaterial, rPoint, mrState.mPlasticShearStrain == 0.0);
+    if (rPoint.HasHydrostaticPressure(mrMaterial.CohesionShift())) {
+        const bool virgin = mrState.mPlasticShearStrain == 0.0;
+        repeated_ratio    = HydrostaticShearRatio(mrMaterial, rPoint, virgin);
     }
     const double gap_tolerance = relative_tolerance * LocalScale(rPoint.mTrial);
     const auto   stress_map    = StressMap(mrMaterial, rPoint, Diagonal(loading), repeated_ratio);
     const auto   minor         = MinorGradient(rPoint.mStress);
 
     for (std::size_t j = 0; j < size; ++j) {
-        auto         sensitivity_column = column(rSensitivity, j);
-        const Vector previous           = subrange(sensitivity_column, 0, size);
-        const double old_minor =
-            inner_prod(mInitialMinorGradient, Diagonal(ToPrincipalFrame(previous, mInitialDirections)));
-        const double change = start_derivative * old_minor;
-        const Vector trial = previous + rPoint.mModulus * column(rElasticDerivative, j) + change * mElasticIncrement;
+        auto            sensitivity_column = column(rSensitivity, j);
+        const Vector    previous           = subrange(sensitivity_column, 0, size);
+        const auto      initial   = Diagonal(ToPrincipalFrame(previous, mInitialDirections));
+        const double    old_minor = inner_prod(mInitialMinorGradient, initial);
+        const double    change    = start_slope * old_minor;
+        const auto      elastic   = column(rElasticStressDerivative, j);
+        const Vector    trial   = previous + rPoint.mModulus * elastic + change * mElasticIncrement;
         Matrix          rotated = ToPrincipalFrame(trial, rPoint.mDirections);
         PrincipalVector history = ZeroVector(3);
         if (hardening) noalias(history) += rSensitivity(size, j) * rPoint.mShear.FlowDirection();
@@ -587,7 +613,8 @@ void PrincipalReturn::Differentiate(const Correction& rPoint, const Matrix& rEla
                 rotated(b, a) = rotated(a, b);
             }
         }
-        const auto tensor = GeoMechanicsMathUtilities::RotateSecondOrderTensor(rotated, rPoint.mDirections);
+        const auto& r_axes = rPoint.mDirections;
+        const auto  tensor = GeoMechanicsMathUtilities::RotateSecondOrderTensor(rotated, r_axes);
         subrange(sensitivity_column, 0, size) = MathUtils<>::StressTensorToVector(tensor, size);
     }
 }
@@ -600,19 +627,19 @@ bool IsFinite(const Vector& rVector)
 
 } // namespace
 
-HardeningSoilIntegrator::HardeningSoilIntegrator(const Properties& rMaterialProperties,
-                                                 const ConstitutiveLawDimension& rDimension)
-    : mMaterial(rMaterialProperties),
-      mUnitStiffness(mMaterial.ElasticMatrix(mMaterial.ReferencePressure(), rDimension) /
+HardeningSoilIntegrator::HardeningSoilIntegrator(const Properties& rConstitutiveProperties,
+                                                 const ConstitutiveLawDimension& rStressDimension)
+    : mMaterial(rConstitutiveProperties),
+      mUnitStiffness(mMaterial.ElasticMatrix(mMaterial.ReferencePressure(), rStressDimension) /
                      mMaterial.Eur(mMaterial.ReferencePressure()))
 {
-    if (rMaterialProperties.Has(GEO_HS_INITIAL_VOID_RATIO)) {
-        mInitialVoidRatio  = rMaterialProperties[GEO_HS_INITIAL_VOID_RATIO];
-        mCriticalVoidRatio = rMaterialProperties[GEO_HS_CRITICAL_VOID_RATIO];
+    if (rConstitutiveProperties.Has(GEO_HS_INITIAL_VOID_RATIO)) {
+        mInitialVoidRatio  = rConstitutiveProperties[GEO_HS_INITIAL_VOID_RATIO];
+        mCriticalVoidRatio = rConstitutiveProperties[GEO_HS_CRITICAL_VOID_RATIO];
     }
 }
 
-bool HardeningSoilIntegrator::IsValidState(const HardeningSoilMaterialState& rState) const
+bool HardeningSoilIntegrator::IsValidState(const MaterialState& rState) const
 {
     return IsFinite(rState.mStressVector) && std::isfinite(rState.mPlasticShearStrain) &&
            rState.mPlasticShearStrain >= 0.0 && std::isfinite(rState.mPreconsolidationStress) &&
@@ -620,58 +647,63 @@ bool HardeningSoilIntegrator::IsValidState(const HardeningSoilMaterialState& rSt
            (mCriticalVoidRatio > 0.0 ? rState.mVoidRatio > 0.0 : rState.mVoidRatio == 0.0);
 }
 
-HardeningSoilMaterialState HardeningSoilIntegrator::Initialize(const Vector& rStressVector,
-                                                               const HardeningSoilMaterialState* pHistory) const
+HardeningSoilMaterialState HardeningSoilIntegrator::Initialize(const Vector& rEffectiveStress,
+                                                               const MaterialState* pHistory) const
 {
     KRATOS_TRY
-    KRATOS_ERROR_IF_NOT(rStressVector.size() == mUnitStiffness.size1() && IsFinite(rStressVector))
-        << "Invalid initial stress vector in Hardening Soil property with Id " << mMaterial.PropertyId();
+    const bool valid_size = rEffectiveStress.size() == mUnitStiffness.size1();
+    KRATOS_ERROR_IF_NOT(valid_size && IsFinite(rEffectiveStress))
+        << "Invalid initial stress in Hardening Soil property with Id " << mMaterial.PropertyId();
 
-    const auto   principal = HardeningSoilMaterial::PrincipalStresses(rStressVector);
+    const auto   principal = SoilMaterial::PrincipalStresses(rEffectiveStress);
     const double scale     = std::max(mMaterial.ReferencePressure(), norm_inf(principal));
     const double tolerance = admissibility_tolerance * scale;
     const double roundoff  = roundoff_tolerance * norm_inf(principal);
     const double failure   = principal[0] - principal[2] - mMaterial.FailureDeviator(principal[2]);
     KRATOS_ERROR_IF(principal[2] < -roundoff || failure > tolerance)
-        << "Inadmissible initial effective stress " << rStressVector << " in property with Id "
+        << "Inadmissible initial effective stress " << rEffectiveStress << " in property with Id "
         << mMaterial.PropertyId();
     const auto shear = mMaterial.CalculateShear(principal[0], principal[2]);
-    if (!pHistory)
-        return {rStressVector, shear.mHardening, mMaterial.InitialCap(principal), mInitialVoidRatio};
+    if (!pHistory) {
+        const double initial_cap = mMaterial.InitialCap(principal);
+        return {rEffectiveStress, shear.mHardening, initial_cap, mInitialVoidRatio};
+    }
 
     // A restored cap may already have grown beyond the initial material input.
+    const double shifted     = pHistory->mPreconsolidationStress + mMaterial.CohesionShift();
     const double cap         = mMaterial.CalculateCap(principal).mPressure;
     const double reference   = mMaterial.ReferencePressure();
     const double shear_scale = std::max(reference / mMaterial.E50(reference), shear.mHardening);
     KRATOS_ERROR_IF_NOT(
         pHistory->mPlasticShearStrain + admissibility_tolerance * shear_scale >= shear.mHardening &&
         pHistory->mPreconsolidationStress + tolerance >= cap && IsValidState(*pHistory) &&
-        (mMaterial.PressureExponent() < 1.0 || pHistory->mPreconsolidationStress + mMaterial.CohesionShift() > 0.0))
-        << "Incompatible STATE_VARIABLES at effective stress " << rStressVector
+        (mMaterial.PressureExponent() < 1.0 || shifted > 0.0))
+        << "Incompatible STATE_VARIABLES at effective stress " << rEffectiveStress
         << " in Hardening Soil property with Id " << mMaterial.PropertyId()
         << ". Required shear history >= " << shear.mHardening << ", cap >= " << cap;
-    return {rStressVector, pHistory->mPlasticShearStrain, pHistory->mPreconsolidationStress,
+    return {rEffectiveStress, pHistory->mPlasticShearStrain, pHistory->mPreconsolidationStress,
             pHistory->mVoidRatio};
     KRATOS_CATCH("")
 }
 
-void HardeningSoilIntegrator::Advance(HardeningSoilMaterialState& rState,
-                                      const Vector&               rIncrement,
-                                      bool                        AtCutOff,
-                                      const Matrix&               rIncrementDerivative,
-                                      Matrix*                     pSensitivity,
-                                      unsigned int                Depth) const
+void HardeningSoilIntegrator::Advance(MaterialState& rState,
+                                      const Vector&  rIncrement,
+                                      bool           AtCutOff,
+                                      const Matrix&  rIncrementDerivative,
+                                      Matrix*        pSensitivity,
+                                      unsigned int   Depth) const
 {
     auto       system = PrincipalReturn{mMaterial, mUnitStiffness, rState, rIncrement, AtCutOff};
     const auto point  = system.Solve();
     // Resolve the jump in the mobilized flow by bisection. Use the incoming
     // branch on the last crossing interval rather than applying it retroactively.
     if (!point || (Depth < max_subdivisions && system.CrossesDilatancyJump(*point))) {
+        const double history = rState.mPlasticShearStrain;
         KRATOS_ERROR_IF(Depth == max_subdivisions)
-            << "Hardening Soil return failed after " << Depth << " subdivision levels in property with Id "
+            << "Hardening Soil failed after " << Depth << " subdivision levels in property with Id "
             << mMaterial.PropertyId() << ". No admissible compressive shear/peak/cap return. "
             << system.FailureInfo() << ", stress = " << rState.mStressVector
-            << ", strain increment = " << -rIncrement << ", shear history = " << rState.mPlasticShearStrain
+            << ", strain increment = " << -rIncrement << ", shear history = " << history
             << ", cap = " << rState.mPreconsolidationStress;
         const Vector half       = 0.5 * rIncrement;
         const Matrix derivative = 0.5 * rIncrementDerivative;
@@ -681,22 +713,25 @@ void HardeningSoilIntegrator::Advance(HardeningSoilMaterialState& rState,
     }
 
     if (pSensitivity) {
-        system.Differentiate(*point, prod(mUnitStiffness, rIncrementDerivative), *pSensitivity);
+        const Matrix elastic_derivative = prod(mUnitStiffness, rIncrementDerivative);
+        system.UpdateConstitutiveSensitivity(*point, elastic_derivative, *pSensitivity);
     }
     if (point->mApex) {
         rState.mStressVector.clear();
         return;
     }
 
-    rState.mStressVector = -StressStrainUtilities::RotatePrincipalStresses(
-        point->mStress, point->mDirections, rIncrement.size());
+    const auto& r_axes   = point->mDirections;
+    const auto  size     = rIncrement.size();
+    rState.mStressVector = -StressUtilities::RotatePrincipalStresses(point->mStress, r_axes, size);
     rState.mPlasticShearStrain = std::max(rState.mPlasticShearStrain, point->mShear.mHardening);
-    rState.mPreconsolidationStress = std::max(rState.mPreconsolidationStress, point->mCap.mPressure);
+    auto& r_pressure           = rState.mPreconsolidationStress;
+    r_pressure                 = std::max(r_pressure, point->mCap.mPressure);
 }
 
-HardeningSoilMaterialState HardeningSoilIntegrator::Integrate(const HardeningSoilMaterialState& rInitialState,
-                                                              const Vector& rStrainIncrement,
-                                                              Matrix*       pTangent) const
+HardeningSoilMaterialState HardeningSoilIntegrator::Integrate(const MaterialState& rInitialState,
+                                                              const Vector&        rStrainIncrement,
+                                                              Matrix*              pTangent) const
 {
     KRATOS_TRY
     const auto size = mUnitStiffness.size1();
@@ -708,8 +743,8 @@ HardeningSoilMaterialState HardeningSoilIntegrator::Integrate(const HardeningSoi
     auto result = rInitialState;
     if (norm_inf(rStrainIncrement) == 0.0) {
         if (pTangent) {
-            const auto principal = HardeningSoilMaterial::PrincipalStresses(rInitialState.mStressVector);
-            *pTangent = mMaterial.Eur(principal[2]) * mUnitStiffness;
+            const auto principal = SoilMaterial::PrincipalStresses(rInitialState.mStressVector);
+            *pTangent            = mMaterial.Eur(principal[2]) * mUnitStiffness;
         }
         return result;
     }
@@ -724,16 +759,18 @@ HardeningSoilMaterialState HardeningSoilIntegrator::Integrate(const HardeningSoi
     const double volume     = increment[0] + increment[1] + increment[2];
     bool         at_cut_off = false;
     double       fraction   = 1.0;
-    if (mCriticalVoidRatio > 0.0) {
+    const double critical   = mCriticalVoidRatio;
+    if (critical > 0.0) {
         const double initial = rInitialState.mVoidRatio;
         result.mVoidRatio    = (1.0 + initial) * std::exp(-volume) - 1.0;
         KRATOS_ERROR_IF_NOT(result.mVoidRatio > 0.0 && std::isfinite(result.mVoidRatio))
             << "Invalid void ratio in Hardening Soil property with Id " << mMaterial.PropertyId();
-        at_cut_off = initial > mCriticalVoidRatio || (initial == mCriticalVoidRatio && volume <= 0.0);
-        const double crossing = std::log1p((initial - mCriticalVoidRatio) / (1.0 + mCriticalVoidRatio));
+        at_cut_off            = initial > critical || (initial == critical && volume <= 0.0);
+        const double crossing = std::log1p((initial - critical) / (1.0 + critical));
         if (volume != 0.0 && crossing / volume > 0.0 && crossing / volume < 1.0)
             fraction = crossing / volume;
     }
+    auto* p_sensitivity = pTangent ? &sensitivity : nullptr;
     if (fraction < 1.0) {
         Matrix first;
         if (pTangent) {
@@ -743,18 +780,18 @@ HardeningSoilMaterialState HardeningSoilIntegrator::Integrate(const HardeningSoi
             }
             noalias(derivative) -= first;
         }
-        Advance(result, fraction * increment, at_cut_off, first, pTangent ? &sensitivity : nullptr, 0);
-        Advance(result, (1.0 - fraction) * increment, !at_cut_off, derivative,
-                pTangent ? &sensitivity : nullptr, 0);
+        Advance(result, fraction * increment, at_cut_off, first, p_sensitivity, 0);
+        Advance(result, (1.0 - fraction) * increment, !at_cut_off, derivative, p_sensitivity, 0);
     } else {
-        Advance(result, increment, at_cut_off, derivative, pTangent ? &sensitivity : nullptr, 0);
+        Advance(result, increment, at_cut_off, derivative, p_sensitivity, 0);
     }
 
     KRATOS_ERROR_IF_NOT(IsValidState(result))
-        << "Invalid Hardening Soil state after return in property with Id " << mMaterial.PropertyId();
+        << "Invalid Hardening Soil result in property with Id " << mMaterial.PropertyId();
     if (pTangent) {
-        const auto finite = [](double Value) { return std::isfinite(Value); };
-        KRATOS_ERROR_IF_NOT(std::all_of(sensitivity.data().begin(), sensitivity.data().end(), finite))
+        const auto  finite = [](double Value) { return std::isfinite(Value); };
+        const auto& r_data = sensitivity.data();
+        KRATOS_ERROR_IF_NOT(std::all_of(r_data.begin(), r_data.end(), finite))
             << "Invalid Hardening Soil tangent in property with Id " << mMaterial.PropertyId();
         *pTangent = subrange(sensitivity, 0, size, 0, size);
     }

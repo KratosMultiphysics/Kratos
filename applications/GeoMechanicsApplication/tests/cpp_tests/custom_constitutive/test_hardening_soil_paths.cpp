@@ -101,7 +101,7 @@ void CheckTriaxialPath(double CellPressure, bool Sealed, const StressPath& rRefe
 
 // reference_paths.py, limited Rowe, exact secant, nominal cells in kPa.
 // The last row extends the first failure point by isochoric perfect sliding.
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_DrainedTriaxialCompression, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_DrainedTriaxial, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     CheckTriaxialPath(300., false,
                       {{{222.36080, 0.00277437, 0.},
@@ -111,7 +111,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_DrainedTriaxialCompression, KratosGeoMec
                         {761.13961, 0.00970192, 0.}}});
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ConstantVolumeTriaxialCompression, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_IsochoricTriaxial, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     CheckTriaxialPath(300., true,
                       {{{208.13022, 0., 0.30772224},
@@ -127,7 +127,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ConstantVolumeTriaxialCompression, Krato
                         {677.09725, 0., 0.55520824}}});
 }
 
-KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_LargeStepsAcrossFailure, KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_LargeStepFailure, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // One percent axial strain per step puts the elastic trial past the asymptote.
     // Equilibrate the cell throughout, including two consecutive sliding steps.

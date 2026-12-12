@@ -24,6 +24,12 @@
 
 namespace Kratos
 {
+namespace
+{
+using SoilMaterial = HardeningSoilMaterial;
+using LawUtilities = GeoMechanicsConstitutiveLawUtilities;
+} // namespace
+
 HardeningSoilMaterial::HardeningSoilMaterial(const Properties& rMaterialProperties)
 {
     KRATOS_TRY
@@ -31,25 +37,27 @@ HardeningSoilMaterial::HardeningSoilMaterial(const Properties& rMaterialProperti
     using enum CheckProperties::Bounds;
     constexpr double infinity = std::numeric_limits<double>::infinity();
     const auto       check    = CheckProperties{rMaterialProperties, "property", AllExclusive};
+    const auto       upper_inclusive = check.SingleUseBounds(ExclusiveLowerAndInclusiveUpper);
     check.Check(GEO_HS_E50_REF, infinity);
     check.Check(GEO_HS_EOED_REF, infinity);
     check.Check(GEO_HS_EUR_REF, 2.0 * rMaterialProperties[GEO_HS_E50_REF], infinity);
     check.Check(GEO_PRESSURE_REFERENCE, infinity);
     check.Check(GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS, -infinity, 0.0);
-    check.SingleUseBounds(ExclusiveLowerAndInclusiveUpper).Check(GEO_STRESS_DEPENDENCY_EXPONENT, 1.0);
+    upper_inclusive.Check(GEO_STRESS_DEPENDENCY_EXPONENT, 1.0);
     check.Check(POISSON_UNLOADING_RELOADING, -1.0, 0.5);
     check.Check(K0_NC, 1.0);
     check.SingleUseBounds(InclusiveLowerAndExclusiveUpper).Check(GEO_COHESION, infinity);
     check.Check(GEO_FRICTION_ANGLE, 90.0);
-    check.SingleUseBounds(ExclusiveLowerAndInclusiveUpper).Check(GEO_DILATANCY_ANGLE, -90.0, rMaterialProperties[GEO_FRICTION_ANGLE]);
+    upper_inclusive.Check(GEO_DILATANCY_ANGLE, -90.0, rMaterialProperties[GEO_FRICTION_ANGLE]);
     check.Check(GEO_HS_FAILURE_RATIO, 1.0);
     if (rMaterialProperties.Has(GEO_PRECONSOLIDATION_STRESS)) {
         check.Check(GEO_PRECONSOLIDATION_STRESS, infinity);
     }
-    if (rMaterialProperties.Has(GEO_HS_INITIAL_VOID_RATIO) || rMaterialProperties.Has(GEO_HS_CRITICAL_VOID_RATIO)) {
+    const bool has_initial_void_ratio = rMaterialProperties.Has(GEO_HS_INITIAL_VOID_RATIO);
+    if (has_initial_void_ratio || rMaterialProperties.Has(GEO_HS_CRITICAL_VOID_RATIO)) {
         check.Check(GEO_HS_CRITICAL_VOID_RATIO, infinity);
-        check.SingleUseBounds(ExclusiveLowerAndInclusiveUpper)
-            .Check(GEO_HS_INITIAL_VOID_RATIO, rMaterialProperties[GEO_HS_CRITICAL_VOID_RATIO]);
+        const double critical = rMaterialProperties[GEO_HS_CRITICAL_VOID_RATIO];
+        upper_inclusive.Check(GEO_HS_INITIAL_VOID_RATIO, critical);
     }
 
     mE50Ref            = rMaterialProperties[GEO_HS_E50_REF];
@@ -58,8 +66,8 @@ HardeningSoilMaterial::HardeningSoilMaterial(const Properties& rMaterialProperti
     mReferencePressure = rMaterialProperties[GEO_PRESSURE_REFERENCE];
     mPressureFloor     = -rMaterialProperties[GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS];
     mExponent          = rMaterialProperties[GEO_STRESS_DEPENDENCY_EXPONENT];
-    const double phi = GeoMechanicsConstitutiveLawUtilities::GetFrictionAngleInRadians(rMaterialProperties);
-    mShift = rMaterialProperties[GEO_COHESION] / std::tan(phi);
+    const double phi   = LawUtilities::GetFrictionAngleInRadians(rMaterialProperties);
+    mShift             = rMaterialProperties[GEO_COHESION] / std::tan(phi);
     KRATOS_ERROR_IF_NOT(std::sin(phi) < 1.0 && std::isfinite(mReferencePressure + mShift))
         << "Singular GEO_FRICTION_ANGLE or cohesion shift in property with Id "
         << rMaterialProperties.Id();
@@ -84,12 +92,14 @@ HardeningSoilMaterial::HardeningSoilMaterial(const Properties& rMaterialProperti
     KRATOS_CATCH("")
 }
 
-HardeningSoilMaterial::PrincipalVector HardeningSoilMaterial::PrincipalStresses(const Vector& rKratosStress)
+SoilMaterial::PrincipalVector HardeningSoilMaterial::PrincipalStresses(const Vector& rKratosStress)
 {
     KRATOS_ERROR_IF(rKratosStress.size() != 4 && rKratosStress.size() != 6)
         << "Hardening Soil expects 4 or 6 stress components, got " << rKratosStress.size();
     // Negate before sorting. The smallest compressive stress sets the stiffness.
-    return StressStrainUtilities::CalculatePrincipalStressesAndRotationMatrix(-rKratosStress).first.Values();
+    const auto [principal, rotation] =
+        StressStrainUtilities::CalculatePrincipalStressesAndRotationMatrix(-rKratosStress);
+    return principal.Values();
 }
 
 double HardeningSoilMaterial::PressureFactor(double Pressure) const
@@ -114,8 +124,7 @@ double HardeningSoilMaterial::IntegratedCompliance(double LowerPressure, double 
     const double exponent = 1.0 - mExponent;
     if (lower == 0.0) {
         KRATOS_ERROR_IF(exponent == 0.0)
-            << "The logarithmic cap needs a positive initial shifted pressure in property with Id "
-            << mPropertyId;
+            << "m=1 needs positive initial shifted pressure in property with Id " << mPropertyId;
         return (UpperPressure + mShift) / (exponent * PressureFactor(UpperPressure));
     }
     const double log_ratio = std::log1p((UpperPressure - LowerPressure) / lower);
@@ -123,49 +132,51 @@ double HardeningSoilMaterial::IntegratedCompliance(double LowerPressure, double 
            (exponent == 0.0 ? log_ratio : std::expm1(exponent * log_ratio) / exponent);
 }
 
-double HardeningSoilMaterial::MeanEur(double InitialConfinement, double FinalConfinement) const
+double HardeningSoilMaterial::MeanEur(double InitialPressure, double FinalPressure) const
 {
-    const auto [lower, upper] = std::minmax(InitialConfinement, FinalConfinement);
+    const auto [lower, upper] = std::minmax(InitialPressure, FinalPressure);
     if (lower == upper || upper <= mPressureFloor) return Eur(lower);
 
-    const double start = std::max(lower, mPressureFloor);
-    const double integral = (start - lower) / PressureFactor(start) + IntegratedCompliance(start, upper);
+    const double start       = std::max(lower, mPressureFloor);
+    const double below_floor = (start - lower) / PressureFactor(start);
+    const double integral    = below_floor + IntegratedCompliance(start, upper);
     return mEurRef * (upper - lower) / integral;
 }
 
 // Derivative with respect to the end point. Interchange the arguments for
 // the starting derivative since the integral mean is symmetric.
-double HardeningSoilMaterial::MeanEurDerivative(double InitialConfinement, double FinalConfinement) const
+double HardeningSoilMaterial::MeanEurDerivative(double InitialPressure, double FinalPressure) const
 {
-    if (std::max(InitialConfinement, FinalConfinement) <= mPressureFloor) return 0.0;
-    const double difference = FinalConfinement - InitialConfinement;
-    const double modulus    = MeanEur(InitialConfinement, FinalConfinement);
-    const double scale      = std::max(FinalConfinement, mPressureFloor) + mShift;
+    if (std::max(InitialPressure, FinalPressure) <= mPressureFloor) return 0.0;
+    const double difference = FinalPressure - InitialPressure;
+    const double modulus    = MeanEur(InitialPressure, FinalPressure);
+    const double scale      = std::max(FinalPressure, mPressureFloor) + mShift;
     if (std::abs(difference) > std::sqrt(std::numeric_limits<double>::epsilon()) * scale) {
-        return modulus * (1.0 - modulus / Eur(FinalConfinement)) / difference;
+        return modulus * (1.0 - modulus / Eur(FinalPressure)) / difference;
     }
 
     // Limit of the divided difference, weighted by the part above the floor.
     double fraction = 1.0;
-    if (std::min(InitialConfinement, FinalConfinement) < mPressureFloor) {
-        const double crossing = (mPressureFloor - InitialConfinement) / difference;
+    if (std::min(InitialPressure, FinalPressure) < mPressureFloor) {
+        const double crossing = (mPressureFloor - InitialPressure) / difference;
         fraction              = difference > 0.0 ? 1.0 - crossing * crossing : crossing * crossing;
     }
     return 0.5 * mExponent * modulus * fraction / scale;
 }
 
-Matrix HardeningSoilMaterial::ElasticMatrix(double Confinement, const ConstitutiveLawDimension& rDimension) const
+Matrix HardeningSoilMaterial::ElasticMatrix(double                          MinorPrincipalStress,
+                                            const ConstitutiveLawDimension& rLawDimension) const
 {
-    const auto size              = rDimension.GetStrainSize();
-    const auto normal_components = rDimension.GetNumberOfNormalComponents();
+    const auto size              = rLawDimension.GetStrainSize();
+    const auto normal_components = rLawDimension.GetNumberOfNormalComponents();
     const bool supported_size    = size == VOIGT_SIZE_2D_PLANE_STRAIN || size == VOIGT_SIZE_3D;
     KRATOS_ERROR_IF_NOT(supported_size && normal_components == STRESS_TENSOR_SIZE_3D)
         << "Hardening Soil requires a four- or six-component continuum strain";
-    return GeoMechanicsConstitutiveLawUtilities::MakeContinuumElasticConstitutiveTensor(
-        Eur(Confinement), mPoissonRatio, size, normal_components);
+    return LawUtilities::MakeContinuumElasticConstitutiveTensor(
+        Eur(MinorPrincipalStress), mPoissonRatio, size, normal_components);
 }
 
-HardeningSoilMaterial::PrincipalVector HardeningSoilMaterial::ShearResponse::FlowDirection() const
+SoilMaterial::PrincipalVector HardeningSoilMaterial::ShearResponse::FlowDirection() const
 {
     PrincipalVector result = ZeroVector(3);
     result[0]              = 0.5 * (1.0 - mDilatancy);
@@ -173,13 +184,14 @@ HardeningSoilMaterial::PrincipalVector HardeningSoilMaterial::ShearResponse::Flo
     return result;
 }
 
-HardeningSoilMaterial::Dilatancy HardeningSoilMaterial::DilatancyBranch(const PrincipalVector& rStress) const
+SoilMaterial::Dilatancy HardeningSoilMaterial::DilatancyBranch(const PrincipalVector& rStress) const
 {
     const double threshold = mobilization_threshold * mSinPhi;
     const bool   has_jump  = mSinPsi < 0.0 || (mSinPsi > 0.0 && mSinPhiCritical < threshold);
     if (!has_jump) return Dilatancy::Automatic;
-    const double q = rStress[0] - rStress[2];
-    return q < threshold * (rStress[0] + rStress[2] + 2.0 * mShift) ? Dilatancy::Suppressed : Dilatancy::Mobilized;
+    const double q     = rStress[0] - rStress[2];
+    const double limit = threshold * (rStress[0] + rStress[2] + 2.0 * mShift);
+    return q < limit ? Dilatancy::Suppressed : Dilatancy::Mobilized;
 }
 
 double HardeningSoilMaterial::FailureSlope() const { return 2.0 * mSinPhi / (1.0 - mSinPhi); }
@@ -215,9 +227,10 @@ HardeningSoilMaterial::ShearResponse HardeningSoilMaterial::CalculateShear(doubl
         response.mDilatancy            = Branch == Dilatancy::Suppressed ? 0.0 : mSinPsi;
         return response;
     }
-    const double derivative        = hyperbolic / denominator - elastic;
-    response.mHardeningGradient[0] = derivative;
-    response.mHardeningGradient[2] = (degree * response.mHardening - q * derivative) / shifted - derivative;
+    const double derivative          = hyperbolic / denominator - elastic;
+    response.mHardeningGradient[0]   = derivative;
+    const double pressure_derivative = (degree * response.mHardening - q * derivative) / shifted;
+    response.mHardeningGradient[2]   = pressure_derivative - derivative;
 
     const double sum       = q + 2.0 * shifted;
     const double mobilized = q / sum;
@@ -227,9 +240,10 @@ HardeningSoilMaterial::ShearResponse HardeningSoilMaterial::CalculateShear(doubl
         if (mSinPsi <= 0.0) {
             response.mDilatancy = mSinPsi;
         } else if (mobilized > mSinPhiCritical) {
-            const double factor = 1.0 - mobilized * mSinPhiCritical;
-            response.mDilatancy = (mobilized - mSinPhiCritical) / factor;
-            const double slope = (1.0 - mSinPhiCritical * mSinPhiCritical) / (factor * factor * sum);
+            const double factor            = 1.0 - mobilized * mSinPhiCritical;
+            response.mDilatancy            = (mobilized - mSinPhiCritical) / factor;
+            const double cos_squared       = 1.0 - mSinPhiCritical * mSinPhiCritical;
+            const double slope             = cos_squared / (factor * factor * sum);
             response.mDilatancyGradient[0] = slope * (1.0 - mobilized);
             response.mDilatancyGradient[2] = -slope * (1.0 + mobilized);
         }
@@ -276,7 +290,7 @@ double HardeningSoilMaterial::CapAspectRatio() const { return mCapAspectRatio; }
 
 double HardeningSoilMaterial::ReferenceCapModulus() const { return mReferenceCapModulus; }
 
-HardeningSoilMaterial::CapResponse HardeningSoilMaterial::CalculateCap(const PrincipalVector& rStress) const
+SoilMaterial::CapResponse HardeningSoilMaterial::CalculateCap(const PrincipalVector& rStress) const
 {
     auto         cap     = CapResponse{};
     const double mean    = sum(rStress) / 3.0;
@@ -332,7 +346,7 @@ double HardeningSoilMaterial::InitialCap(const PrincipalVector& rStress) const
         << mPreconsolidationStress << " but must be at least " << required;
     const double initial = std::max(required, mPreconsolidationStress);
     KRATOS_ERROR_IF(mExponent == 1.0 && initial + mShift <= 0.0)
-        << "The logarithmic cap needs a positive initial shifted pressure in property with Id " << mPropertyId;
+        << "m=1 needs positive initial shifted pressure in property with Id " << mPropertyId;
     return initial;
 }
 } // namespace Kratos

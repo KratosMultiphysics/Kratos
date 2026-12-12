@@ -26,22 +26,25 @@ struct HardeningSoilMaterialState {
 class KRATOS_API(GEO_MECHANICS_APPLICATION) HardeningSoilIntegrator
 {
 public:
-    HardeningSoilIntegrator(const Properties& rMaterialProperties, const ConstitutiveLawDimension& rDimension);
+    using MaterialState = HardeningSoilMaterialState;
 
-    [[nodiscard]] HardeningSoilMaterialState Initialize(const Vector& rStressVector,
-                                                        const HardeningSoilMaterialState* pHistory = nullptr) const;
-    [[nodiscard]] HardeningSoilMaterialState Integrate(const HardeningSoilMaterialState& rInitialState,
-                                                       const Vector& rStrainIncrement,
-                                                       Matrix*       pTangent = nullptr) const;
+    HardeningSoilIntegrator(const Properties&               rConstitutiveProperties,
+                            const ConstitutiveLawDimension& rStressDimension);
+
+    [[nodiscard]] MaterialState Initialize(const Vector&        rEffectiveStress,
+                                           const MaterialState* pHistory = nullptr) const;
+    [[nodiscard]] MaterialState Integrate(const MaterialState& rInitialState,
+                                          const Vector&        rStrainIncrement,
+                                          Matrix*              pTangent = nullptr) const;
 
 private:
-    [[nodiscard]] bool IsValidState(const HardeningSoilMaterialState& rState) const;
-    void               Advance(HardeningSoilMaterialState& rState,
-                               const Vector&               rIncrement,
-                               bool                        AtCutOff,
-                               const Matrix&               rIncrementDerivative,
-                               Matrix*                     pSensitivity,
-                               unsigned int                Depth) const;
+    [[nodiscard]] bool IsValidState(const MaterialState& rState) const;
+    void               Advance(MaterialState& rState,
+                               const Vector&  rIncrement,
+                               bool           AtCutOff,
+                               const Matrix&  rIncrementDerivative,
+                               Matrix*        pSensitivity,
+                               unsigned int   Depth) const;
 
     HardeningSoilMaterial mMaterial;
     Matrix                mUnitStiffness;
