@@ -1801,6 +1801,31 @@ class TestProcesses(KratosUnittest.TestCase):
 
         SolutionLoopPointOutputProcesses(model_part, settings, end_time, delta_time)
 
+    def test_multiple_points_output_process_reuses_settings(self):
+        from KratosMultiphysics.multiple_points_output_process import MultiplePointsOutputProcess
+
+        model = KratosMultiphysics.Model()
+        settings = KratosMultiphysics.Parameters("""{
+            "positions": [[40.0, 0.5, 0.0], [60.0, 0.5, 0.0]],
+            "output_file_settings": {"file_name": "points.dat"}
+        }""")
+        original_positions = settings["positions"].GetMatrix()
+
+        for _ in range(2):
+            process = MultiplePointsOutputProcess(model, settings)
+
+            self.assertTrue(settings.Has("positions"))
+            self.assertFalse(settings.Has("position"))
+            self.assertMatrixAlmostEqual(settings["positions"].GetMatrix(), original_positions)
+            self.assertEqual(settings["output_file_settings"]["file_name"].GetString(), "points.dat")
+            self.assertEqual(settings["entity_type"].GetString(), "element")
+
+            self.assertEqual(len(process.point_output_processes), 2)
+            for i, point_process in enumerate(process.point_output_processes):
+                params = point_process.params
+                self.assertVectorAlmostEqual(params["position"].GetVector(), settings["positions"][i].GetVector())
+                self.assertEqual(params["output_file_settings"]["file_name"].GetString(), f"points_{i + 1}")
+
     def test_line_output_process(self):
         current_model = KratosMultiphysics.Model()
         model_part = current_model.CreateModelPart("Main")
