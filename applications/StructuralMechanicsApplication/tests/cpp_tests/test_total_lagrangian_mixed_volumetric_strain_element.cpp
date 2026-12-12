@@ -83,21 +83,12 @@ private:
             "TotalLagrangianMixedVolumetricStrainElement2D3N", 1, element_nodes, p_properties);
         const auto& r_process_info = r_model_part.GetProcessInfo();
 
-        const Matrix sentinel = ScalarMatrix(1, 1, -1.0);
-        std::vector<Matrix> output{sentinel};
-        const auto expect_preserved_output = [&output, &sentinel]() {
-            ASSERT_EQ(output.size(), 1);
-            ASSERT_EQ(output.front().size1(), sentinel.size1());
-            ASSERT_EQ(output.front().size2(), sentinel.size2());
-            KRATOS_EXPECT_MATRIX_NEAR(output.front(), sentinel, 0.0);
-        };
-        p_element->CalculateOnIntegrationPoints(DEFORMATION_GRADIENT, output, r_process_info);
-        expect_preserved_output();
+        std::vector<Matrix> output;
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+            p_element->CalculateOnIntegrationPoints(DEFORMATION_GRADIENT, output, r_process_info),
+            "element 1 has no initialized constitutive laws");
 
         p_element->Initialize(r_process_info);
-        p_element->CalculateOnIntegrationPoints(CONSTITUTIVE_MATRIX, output, r_process_info);
-        expect_preserved_output();
-
         p_element->CalculateOnIntegrationPoints(DEFORMATION_GRADIENT, output, r_process_info);
         const auto& r_shape_functions = p_element->GetGeometry().ShapeFunctionsValues(p_element->GetIntegrationMethod());
         ASSERT_EQ(output.size(), r_shape_functions.size1());
@@ -109,6 +100,23 @@ private:
             ASSERT_EQ(output[i].size2(), expected.size2());
             KRATOS_EXPECT_MATRIX_NEAR(output[i], expected, 1.0e-12);
         }
+
+        const auto p_elastic_properties = r_model_part.CreateNewProperties(2);
+        const auto& r_elastic_law = KratosComponents<ConstitutiveLaw>::Get("LinearElasticPlaneStrain2DLaw");
+        p_elastic_properties->SetValue(CONSTITUTIVE_LAW, r_elastic_law.Clone());
+        const auto p_elastic_element = r_model_part.CreateNewElement(
+            "TotalLagrangianMixedVolumetricStrainElement2D3N", 2, element_nodes, p_elastic_properties);
+        p_elastic_element->Initialize(r_process_info);
+
+        // Exporters can reuse the output of one element when querying the next.
+        const std::string missing_output = "Stored matrix DEFORMATION_GRADIENT is unavailable at integration point 0 of element 2";
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+            p_elastic_element->CalculateOnIntegrationPoints(DEFORMATION_GRADIENT, output, r_process_info),
+            missing_output);
+        std::vector<Matrix> empty_output;
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+            p_elastic_element->CalculateOnIntegrationPoints(DEFORMATION_GRADIENT, empty_output, r_process_info),
+            missing_output);
     }
 
     /**

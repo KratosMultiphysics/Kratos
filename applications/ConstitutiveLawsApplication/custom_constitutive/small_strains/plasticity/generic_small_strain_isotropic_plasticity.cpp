@@ -398,7 +398,7 @@ bool GenericSmallStrainIsotropicPlasticity<TConstLawIntegratorType>::Has(const V
 template <class TConstLawIntegratorType>
 bool GenericSmallStrainIsotropicPlasticity<TConstLawIntegratorType>::Has(const Variable<Matrix>& rThisVariable)
 {
-    return BaseType::Has(rThisVariable);
+    return rThisVariable == PLASTIC_STRAIN_TENSOR || BaseType::Has(rThisVariable);
 }
 
 /***********************************************************************************/
