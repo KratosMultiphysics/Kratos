@@ -661,7 +661,7 @@ class ResidualBasedNewtonRaphsonStrategy
 
         // Move the mesh if needed
         if (this->MoveMeshFlag() == true)
-            BaseType::MoveMesh();
+            this->MoveMesh();
 
         KRATOS_CATCH("")
     }
@@ -1365,7 +1365,7 @@ class ResidualBasedNewtonRaphsonStrategy
 
         // Move the mesh if needed
         if (MoveMesh == true)
-            BaseType::MoveMesh();
+            this->MoveMesh();
     }
 
     /**

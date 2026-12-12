@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "custom_utilities/seepage_boundary_utilities.h"
+#include "geo_mechanics_strategy.hpp"
 #include "includes/define.h"
 #include "includes/kratos_parameters.h"
 #include "includes/model_part.h"
@@ -33,13 +34,13 @@ namespace Kratos
 // boundary configuration has just changed underneath it.
 template <class TSparseSpace, class TDenseSpace, class TLinearSolver>
 class GeoMechanicsNewtonRaphsonStrategyWithSeepage
-    : public ResidualBasedNewtonRaphsonStrategy<TSparseSpace, TDenseSpace, TLinearSolver>
+    : public GeoMechanicsStrategy<ResidualBasedNewtonRaphsonStrategy<TSparseSpace, TDenseSpace, TLinearSolver>>
 {
 public:
     KRATOS_CLASS_POINTER_DEFINITION(GeoMechanicsNewtonRaphsonStrategyWithSeepage);
 
     using BaseType   = ImplicitSolvingStrategy<TSparseSpace, TDenseSpace, TLinearSolver>;
-    using MotherType = ResidualBasedNewtonRaphsonStrategy<TSparseSpace, TDenseSpace, TLinearSolver>;
+    using MotherType = GeoMechanicsStrategy<ResidualBasedNewtonRaphsonStrategy<TSparseSpace, TDenseSpace, TLinearSolver>>;
     using TConvergenceCriteriaType = ConvergenceCriteria<TSparseSpace, TDenseSpace>;
     using TBuilderAndSolverType    = typename BaseType::TBuilderAndSolverType;
     using TSchemeType              = typename BaseType::TSchemeType;

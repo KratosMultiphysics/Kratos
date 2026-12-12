@@ -544,20 +544,14 @@ class GeoMechanicalSolver(PythonSolver):
             self.strategy_params.AddValue("reform_dofs_at_each_step",   self.settings["reform_dofs_at_each_step"])
             self.strategy_params.AddValue("echo_level",                 self.settings["echo_level"])
 
-            solving_strategy = KratosMultiphysics.LineSearchStrategy(self.computing_model_part,
-                                                                     self.scheme,
-                                                                     self.linear_solver,
-                                                                     self.convergence_criterion,
-                                                                     self.strategy_params)
+            solving_strategy = GeoMechanicsApplication.GeoMechanicsLineSearchStrategy(
+                self.computing_model_part, self.scheme, self.linear_solver,
+                self.convergence_criterion, self.strategy_params)
 
         elif strategy_type.lower() == "linear":
-            solving_strategy = KratosMultiphysics.ResidualBasedLinearStrategy(self.computing_model_part,
-                                                                              self.scheme,
-                                                                              builder_and_solver,
-                                                                              compute_reactions,
-                                                                              reform_step_dofs,
-                                                                              False,
-                                                                              move_mesh_flag)
+            solving_strategy = GeoMechanicsApplication.GeoMechanicsLinearStrategy(
+                self.computing_model_part, self.scheme, builder_and_solver,
+                compute_reactions, reform_step_dofs, False, move_mesh_flag)
 
         else:
             raise RuntimeError(f"Undefined strategy type '{strategy_type}'")

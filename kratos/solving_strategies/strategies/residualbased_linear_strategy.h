@@ -412,7 +412,7 @@ public:
             this->GetScheme()->Update(BaseType::GetModelPart(), r_dof_set, rA, rDx, rb);
         }
 
-        if (BaseType::MoveMeshFlag() == true) BaseType::MoveMesh();
+        if (BaseType::MoveMeshFlag() == true) this->MoveMesh();
 
         KRATOS_CATCH("")
     }
@@ -658,7 +658,7 @@ public:
         p_scheme->Update(BaseType::GetModelPart(), r_dof_set, rA, rDx, rb);
 
         //move the mesh if needed
-        if (BaseType::MoveMeshFlag() == true) BaseType::MoveMesh();
+        if (BaseType::MoveMeshFlag() == true) this->MoveMesh();
 
         p_scheme->FinalizeNonLinIteration(BaseType::GetModelPart(), rA, rDx, rb);
 

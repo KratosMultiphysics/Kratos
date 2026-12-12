@@ -12,6 +12,7 @@ import KratosMultiphysics.GeoMechanicsApplication as KratosGeo
 from KratosMultiphysics.analysis_stage import AnalysisStage
 from KratosMultiphysics.GeoMechanicsApplication import geomechanics_solvers_wrapper
 from KratosMultiphysics.GeoMechanicsApplication import validation_helpers
+from KratosMultiphysics.GeoMechanicsApplication.geomechanics_U_Pw_solver import UPwSolver
 
 def copy_nodal_solution_step_values(model_part, variable, source_index, destination_index):
     if not model_part.HasNodalSolutionStepVariable(variable):
@@ -101,7 +102,8 @@ class GeoMechanicsAnalysis(AnalysisStage):
         # when a seepage analysis attempts another cycle when the solution step did not converge. This still needs to be
         # fixed.
         if self.move_mesh_flag:
-            KratosMultiphysics.VariableUtils().UpdateCurrentPosition(self._GetSolver().GetComputingModelPart().Nodes, KratosMultiphysics.DISPLACEMENT, 1)
+            KratosMultiphysics.VariableUtils().UpdateCurrentPosition(
+                self._GetSolver().GetComputingModelPart().Nodes, KratosGeo.TOTAL_DISPLACEMENT, 1)
         copy_nodal_solution_step_values(self._GetSolver().GetComputingModelPart(), KratosMultiphysics.DISPLACEMENT, 1, 0)
         copy_nodal_solution_step_values(self._GetSolver().GetComputingModelPart(), KratosMultiphysics.ROTATION, 1, 0)
         copy_nodal_solution_step_values(self._GetSolver().GetComputingModelPart(), KratosMultiphysics.WATER_PRESSURE, 1, 0)
@@ -183,7 +185,7 @@ class GeoMechanicsAnalysis(AnalysisStage):
             if not converged:
                 raise RuntimeError('The maximum number of cycles is reached without convergence!')
 
-            if self._GetSolver().settings["solver_type"].GetString() == "U_Pw":
+            if isinstance(self._GetSolver(), UPwSolver):
                 KratosGeo.CalculateIncrementalMotionProcess(
                     self._GetSolver().GetComputingModelPart(),
                     Kratos.Parameters("""{"variable_name": "DISPLACEMENT"}""")).Execute()

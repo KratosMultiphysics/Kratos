@@ -90,8 +90,12 @@ public:
 
     void RestorePositionsAndDOFVectorToStartOfStep() override
     {
-        if (mMoveMeshFlag)
-            VariableUtils().UpdateCurrentPosition(mrModelPart.Nodes(), DISPLACEMENT, 1);
+        if (mMoveMeshFlag) {
+            const auto& r_motion = mrModelPart.HasNodalSolutionStepVariable(TOTAL_DISPLACEMENT)
+                                       ? TOTAL_DISPLACEMENT
+                                       : DISPLACEMENT;
+            VariableUtils().UpdateCurrentPosition(mrModelPart.Nodes(), r_motion, 1);
+        }
 
         const auto index_of_old_value = Node::IndexType{1};
         const auto index_of_new_value = Node::IndexType{0};

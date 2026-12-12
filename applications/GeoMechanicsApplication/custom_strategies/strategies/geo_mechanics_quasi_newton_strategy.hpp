@@ -14,6 +14,7 @@
 
 // Project includes
 #include "factories/linear_solver_factory.h"
+#include "geo_mechanics_strategy.hpp"
 #include "includes/define.h"
 #include "includes/kratos_parameters.h"
 #include "includes/model_part.h"
@@ -27,7 +28,7 @@ namespace Kratos
 
 template <class TSparseSpace, class TDenseSpace, class TLinearSolver>
 class GeoMechanicsQuasiNewtonStrategy
-    : public ResidualBasedNewtonRaphsonStrategy<TSparseSpace, TDenseSpace, TLinearSolver>
+    : public GeoMechanicsStrategy<ResidualBasedNewtonRaphsonStrategy<TSparseSpace, TDenseSpace, TLinearSolver>>
 {
 public:
     KRATOS_CLASS_POINTER_DEFINITION(GeoMechanicsQuasiNewtonStrategy);
@@ -35,7 +36,7 @@ public:
     /// The definition of the linear solver factory type
     using LinearSolverFactoryType = LinearSolverFactory<TSparseSpace, TDenseSpace>;
     using BaseType   = ImplicitSolvingStrategy<TSparseSpace, TDenseSpace, TLinearSolver>;
-    using MotherType = ResidualBasedNewtonRaphsonStrategy<TSparseSpace, TDenseSpace, TLinearSolver>;
+    using MotherType = GeoMechanicsStrategy<ResidualBasedNewtonRaphsonStrategy<TSparseSpace, TDenseSpace, TLinearSolver>>;
     using TConvergenceCriteriaType = ConvergenceCriteria<TSparseSpace, TDenseSpace>;
     using TBuilderAndSolverType    = typename BaseType::TBuilderAndSolverType;
     using TSchemeType              = typename BaseType::TSchemeType;
@@ -71,7 +72,7 @@ public:
                                     bool CalculateReactions                               = false,
                                     bool ReformDofSetAtEachStep                           = false,
                                     bool MoveMeshFlag                                     = false)
-        : ResidualBasedNewtonRaphsonStrategy<TSparseSpace, TDenseSpace, TLinearSolver>(
+        : MotherType(
               rModelPart, pScheme, pNewConvergenceCriteria, pNewBuilderAndSolver, MaxIterations, CalculateReactions, ReformDofSetAtEachStep, MoveMeshFlag)
     {
         // only include validation with c++11 since raw_literals do not exist in c++03

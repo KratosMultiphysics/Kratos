@@ -19,6 +19,7 @@
 #include "convergence_criteria_factory.hpp"
 #include "custom_strategies/strategies/geo_mechanics_newton_raphson_strategy.hpp"
 #include "custom_strategies/strategies/geo_mechanics_quasi_newton_strategy.hpp"
+#include "custom_strategies/strategies/geo_mechanics_strategy.hpp"
 #include "factories/standard_linear_solver_factory.h"
 #include "parameters_utilities.h"
 #include "scheme_factory.hpp"
@@ -129,7 +130,8 @@ public:
                 strategy_parameters.AddValue("max_iteration", rSolverSettings["max_iterations"]);
             }
 
-            auto result = std::make_unique<LineSearchStrategy<TSparseSpace, TDenseSpace, TLinearSolver>>(
+            using LineSearchType = LineSearchStrategy<TSparseSpace, TDenseSpace, TLinearSolver>;
+            auto result = std::make_unique<GeoMechanicsStrategy<LineSearchType>>(
                 rModelPart, scheme, solver, criteria, strategy_parameters);
             return result;
         }

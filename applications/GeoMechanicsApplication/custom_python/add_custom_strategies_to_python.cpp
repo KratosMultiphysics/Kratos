@@ -26,6 +26,9 @@
 #include "custom_strategies/strategies/geo_mechanics_newton_raphson_strategy.hpp"
 #include "custom_strategies/strategies/geo_mechanics_newton_raphson_strategy_with_seepage.hpp"
 #include "custom_strategies/strategies/geo_mechanics_quasi_newton_strategy.hpp"
+#include "custom_strategies/strategies/geo_mechanics_strategy.hpp"
+#include "solving_strategies/strategies/line_search_strategy.h"
+#include "solving_strategies/strategies/residualbased_linear_strategy.h"
 #include "solving_strategies/strategies/solving_strategy.h"
 
 // builders and solvers
@@ -150,6 +153,19 @@ void AddCustomStrategiesToPython(pybind11::module& m)
     py::class_<GeoLoadSteppingSchemeType, typename GeoLoadSteppingSchemeType::Pointer, BaseSchemeType>(
         m, "GeoLoadSteppingScheme")
         .def(py::init<>());
+
+    using LineSearchType = LineSearchStrategy<SparseSpaceType, LocalSpaceType, LinearSolverType>;
+    using GeoLineSearchType = GeoMechanicsStrategy<LineSearchType>;
+    py::class_<GeoLineSearchType, GeoLineSearchType::Pointer, LineSearchType>(
+        m, "GeoMechanicsLineSearchStrategy", "Line search with cumulative mesh motion across stages.")
+        .def(py::init<ModelPart&, BaseSchemeType::Pointer, LinearSolverType::Pointer,
+                      ConvergenceCriteriaType::Pointer, Parameters>());
+
+    using LinearType = ResidualBasedLinearStrategy<SparseSpaceType, LocalSpaceType, LinearSolverType>;
+    using GeoLinearType = GeoMechanicsStrategy<LinearType>;
+    py::class_<GeoLinearType, GeoLinearType::Pointer, LinearType>(
+        m, "GeoMechanicsLinearStrategy", "Linear strategy with cumulative mesh motion across stages.")
+        .def(py::init<ModelPart&, BaseSchemeType::Pointer, BuilderAndSolverType::Pointer, bool, bool, bool, bool>());
 
     py::class_<GeoMechanicsNewtonRaphsonStrategyType, typename GeoMechanicsNewtonRaphsonStrategyType::Pointer, BaseSolvingStrategyType>(
         m, "GeoMechanicsNewtonRaphsonStrategy")

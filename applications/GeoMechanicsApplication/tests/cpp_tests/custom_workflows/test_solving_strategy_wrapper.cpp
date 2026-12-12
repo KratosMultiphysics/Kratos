@@ -246,6 +246,24 @@ KRATOS_TEST_CASE_IN_SUITE(RestorePositionsAndDOFVectorToStartOfStep_UpdatesPosit
     KRATOS_EXPECT_VECTOR_EQ(p_node->Coordinates(), expected_position_after_displacement)
 }
 
+KRATOS_TEST_CASE_IN_SUITE(RestorePositionsAfterStageDisplacementReset, KratosGeoMechanicsFastSuite)
+{
+    Model model;
+    auto& r_model_part = CreateDummyModelPart(model);
+    r_model_part.AddNodalSolutionStepVariable(TOTAL_DISPLACEMENT);
+    auto strategy_wrapper = CreateWrapperWithEmptyProcessInfo(r_model_part);
+    auto p_node           = r_model_part.CreateNewNode(1, 1.0, 2.0, 3.0);
+    p_node->GetSolutionStepValue(TOTAL_DISPLACEMENT, 1) = array_1d<double, 3>{0.5, -1.0, 2.0};
+    p_node->GetSolutionStepValue(DISPLACEMENT, 0)       = array_1d<double, 3>{1.0, 1.0, 1.0};
+
+    strategy_wrapper.RestorePositionsAndDOFVectorToStartOfStep();
+
+    const array_1d<double, 3> expected_position{1.5, 1.0, 5.0};
+    const array_1d<double, 3> expected_displacement = ZeroVector(3);
+    KRATOS_EXPECT_VECTOR_EQ(p_node->Coordinates(), expected_position);
+    KRATOS_EXPECT_VECTOR_EQ(p_node->GetSolutionStepValue(DISPLACEMENT), expected_displacement);
+}
+
 KRATOS_TEST_CASE_IN_SUITE(RestoreNodalDisplacementsAndWaterPressuresOnRequest, KratosGeoMechanicsFastSuite)
 {
     Model model;
