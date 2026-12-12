@@ -13,7 +13,7 @@ import test_helper
 class KratosGeoMechanicsInterfacePreStressTests(KratosUnittest.TestCase):
     def setUp(self):
         super().setUp()
-        self.test_path = test_helper.get_file_path("test_interface_prestress")
+        self.test_path = test_helper.get_file_path("interface_prestress")
 
     def check_vertical_stage_displacements(
         self, output_data, time, expected_vertical_stage_displacement

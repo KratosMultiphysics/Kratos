@@ -12,7 +12,7 @@ class KratosGeoMechanicsRotationWithMovingLoadTests(KratosUnittest.TestCase):
 
     def test_rotation_with_moving_load(self):
         test_name = "test_rotation_with_moving_load"
-        file_path = test_helper.get_file_path(test_name)
+        file_path = test_helper.get_file_path("rotation_with_moving_load")
 
         # run simulation
         test_helper.run_kratos(file_path)
@@ -53,7 +53,7 @@ class KratosGeoMechanicsRotationWithMovingLoadTests(KratosUnittest.TestCase):
         the solver settings. Therefore, another builder and solver is used.
         """
         test_name = "test_rotation_with_moving_load_constant_system_matrices"
-        file_path = test_helper.get_file_path(test_name)
+        file_path = test_helper.get_file_path("rotation_with_moving_load_constant_system_matrices")
 
         # run simulation
         simulation = test_helper.run_kratos(file_path)

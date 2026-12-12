@@ -54,7 +54,7 @@ class TestConsecutivePipeLines(KratosUnittest.TestCase):
         """
         test_file = "reference_geometry"
 
-        test_name = os.path.join('test_consecutive_pipe_lines', test_file)
+        test_name = os.path.join('consecutive_pipe_lines', test_file)
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
         heads = [x * 0.01 for x in range(int(370),
                                       int(380), 1)]
@@ -69,7 +69,7 @@ class TestConsecutivePipeLines(KratosUnittest.TestCase):
         """
         test_file = "split_geometry_permeability_soil1_e10"
 
-        test_name = os.path.join('test_consecutive_pipe_lines', test_file)
+        test_name = os.path.join('consecutive_pipe_lines', test_file)
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
         heads = [x * 0.01 for x in range(int(165),
                                       int(180), 1)]
@@ -84,7 +84,7 @@ class TestConsecutivePipeLines(KratosUnittest.TestCase):
         """
         test_file = "split_geometry_permeability_soil2_e10"
 
-        test_name = os.path.join('test_consecutive_pipe_lines', test_file)
+        test_name = os.path.join('consecutive_pipe_lines', test_file)
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
         heads = [x * 0.01 for x in range(int(180),
                                       int(190), 1)]
@@ -98,7 +98,7 @@ class TestConsecutivePipeLines(KratosUnittest.TestCase):
         """
         test_file = "split_geometry_permeability_soil1_soil2_e10"
 
-        test_name = os.path.join('test_consecutive_pipe_lines', test_file)
+        test_name = os.path.join('consecutive_pipe_lines', test_file)
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
         heads = [x * 0.01 for x in range(int(90),
                                          int(100), 1)]
@@ -113,7 +113,7 @@ class TestConsecutivePipeLines(KratosUnittest.TestCase):
         """
         test_file = "split_geometry_double_lines_pipe2_added"
 
-        test_name = os.path.join('test_consecutive_pipe_lines', test_file)
+        test_name = os.path.join('consecutive_pipe_lines', test_file)
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
         heads = [x * 0.01 for x in range(int(370),
                                       int(380), 1)]
@@ -128,7 +128,7 @@ class TestConsecutivePipeLines(KratosUnittest.TestCase):
         """
         test_file = "split_geometry_pipe2_D70_3e4"
 
-        test_name = os.path.join('test_consecutive_pipe_lines', test_file)
+        test_name = os.path.join('consecutive_pipe_lines', test_file)
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
         heads = [x * 0.01 for x in range(int(240),
                                       int(250), 1)]

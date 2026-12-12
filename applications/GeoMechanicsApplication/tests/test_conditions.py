@@ -20,110 +20,110 @@ class KratosGeoMechanicsConditionTests(KratosUnittest.TestCase):
         pass
 
     def check_water_pressure(self, test_name, etalon_value):
-        file_path = test_helper.get_file_path(os.path.join('test_conditions', test_name))
+        file_path = test_helper.get_file_path(os.path.join('conditions', test_name))
         simulation = test_helper.run_kratos(file_path)
         pressure = test_helper.get_water_pressure(simulation)
         self.assertAlmostEqual(etalon_value, pressure[2])
 
     def check_displacement(self, test_name, etalon_value, node_index=2):
-        file_path = test_helper.get_file_path(os.path.join('test_conditions', test_name))
+        file_path = test_helper.get_file_path(os.path.join('conditions', test_name))
         simulation = test_helper.run_kratos(file_path)
         displacement = test_helper.get_displacement(simulation)
         self.assertAlmostEqual(etalon_value, displacement[node_index][1])
 
     def test_PwNormalFluxCondition2D2N(self):
-        self.check_water_pressure('test_PwNormalFluxCondition2D2N', self.etalon_value1)
+        self.check_water_pressure('PwNormalFluxCondition2D2N', self.etalon_value1)
 
     def test_PwNormalFluxCondition2D3N(self):
-        self.check_water_pressure('test_PwNormalFluxCondition2D3N', self.etalon_value1)
+        self.check_water_pressure('PwNormalFluxCondition2D3N', self.etalon_value1)
 
     def test_PwNormalFluxCondition2D4N(self):
-        self.check_water_pressure('test_PwNormalFluxCondition2D4N', self.etalon_value1)
+        self.check_water_pressure('PwNormalFluxCondition2D4N', self.etalon_value1)
 
     def test_PwNormalFluxCondition2D5N(self):
-        self.check_water_pressure('test_PwNormalFluxCondition2D5N', self.etalon_value1)
+        self.check_water_pressure('PwNormalFluxCondition2D5N', self.etalon_value1)
 
     def test_UPwNormalFluxCondition2D2N(self):
-        self.check_water_pressure('test_UPwNormalFluxCondition2D2N', self.etalon_value3)
+        self.check_water_pressure('UPwNormalFluxCondition2D2N', self.etalon_value3)
 
     def test_UPwNormalFluxCondition2D3N(self):
-        self.check_water_pressure('test_UPwNormalFluxCondition2D3N', self.etalon_value3)
+        self.check_water_pressure('UPwNormalFluxCondition2D3N', self.etalon_value3)
 
     def test_UPwNormalFluxCondition2D4N(self):
-        self.check_water_pressure('test_UPwNormalFluxCondition2D4N', self.etalon_value3)
+        self.check_water_pressure('UPwNormalFluxCondition2D4N', self.etalon_value3)
 
     def test_UPwNormalFluxCondition2D5N(self):
-        self.check_water_pressure('test_UPwNormalFluxCondition2D5N', self.etalon_value3)
+        self.check_water_pressure('UPwNormalFluxCondition2D5N', self.etalon_value3)
 
     def test_UPwFaceLoadCondition2D2N(self):
-        self.check_displacement('test_UPwFaceLoadCondition2D2N', self.etalon_value2)
+        self.check_displacement('UPwFaceLoadCondition2D2N', self.etalon_value2)
 
     def test_UPwFaceLoadCondition2D3N(self):
-        self.check_displacement('test_UPwFaceLoadCondition2D3N', self.etalon_value2)
+        self.check_displacement('UPwFaceLoadCondition2D3N', self.etalon_value2)
 
     def test_UPwFaceLoadCondition2D4N(self):
-        self.check_displacement('test_UPwFaceLoadCondition2D4N', self.etalon_value2)
+        self.check_displacement('UPwFaceLoadCondition2D4N', self.etalon_value2)
 
     def test_UPwFaceLoadCondition2D5N(self):
-        self.check_displacement('test_UPwFaceLoadCondition2D5N', self.etalon_value2)
+        self.check_displacement('UPwFaceLoadCondition2D5N', self.etalon_value2)
 
     def test_LineLoadDiffOrderCondition2D3N(self):
-        self.check_displacement('test_LineLoadDiffOrderCondition2D3N', self.etalon_value2)
+        self.check_displacement('LineLoadDiffOrderCondition2D3N', self.etalon_value2)
 
     def test_LineLoadDiffOrderCondition2D4N(self):
         self.skipTest("U-Pw diff order surface elements with an order greater than 2 don't have support for proper pressure geometry yet.")
-        self.check_displacement('test_LineLoadDiffOrderCondition2D4N', self.etalon_value2)
+        self.check_displacement('LineLoadDiffOrderCondition2D4N', self.etalon_value2)
 
     def test_LineLoadDiffOrderCondition2D5N(self):
         self.skipTest("U-Pw diff order surface elements with an order greater than 2 don't have support for proper pressure geometry yet.")
-        self.check_displacement('test_LineLoadDiffOrderCondition2D5N', self.etalon_value2)
+        self.check_displacement('LineLoadDiffOrderCondition2D5N', self.etalon_value2)
 
     def test_UPwNormalFaceLoadCondition2D2N(self):
-        self.check_displacement('test_UPwNormalFaceLoadCondition2D2N', self.etalon_value2)
+        self.check_displacement('UPwNormalFaceLoadCondition2D2N', self.etalon_value2)
 
     def test_UPwNormalFaceLoadCondition2D3N(self):
-        self.check_displacement('test_UPwNormalFaceLoadCondition2D3N', self.etalon_value2)
+        self.check_displacement('UPwNormalFaceLoadCondition2D3N', self.etalon_value2)
 
     def test_UPwNormalFaceLoadCondition2D4N(self):
-        self.check_displacement('test_UPwNormalFaceLoadCondition2D4N', self.etalon_value2)
+        self.check_displacement('UPwNormalFaceLoadCondition2D4N', self.etalon_value2)
 
     def test_UPwNormalFaceLoadCondition2D5N(self):
-        self.check_displacement('test_UPwNormalFaceLoadCondition2D5N', self.etalon_value2)
+        self.check_displacement('UPwNormalFaceLoadCondition2D5N', self.etalon_value2)
 
     def test_UPwNormalFaceLoadCondition3D3N(self):
-        self.check_displacement('test_UPwNormalFaceLoadCondition3D3N', self.etalon_value2, node_index=11)
+        self.check_displacement('UPwNormalFaceLoadCondition3D3N', self.etalon_value2, node_index=11)
         
     def test_UPwNormalFaceLoadCondition3D4N(self):
-        self.check_displacement('test_UPwNormalFaceLoadCondition3D4N', self.etalon_value2, node_index=11)
+        self.check_displacement('UPwNormalFaceLoadCondition3D4N', self.etalon_value2, node_index=11)
         
     def test_UPwNormalFaceLoadCondition3D6N(self):
-        self.check_displacement('test_UPwNormalFaceLoadCondition3D6N', self.etalon_value2, node_index=51)
+        self.check_displacement('UPwNormalFaceLoadCondition3D6N', self.etalon_value2, node_index=51)
         
     def test_UPwNormalFaceLoadCondition3D8N(self):
-        self.check_displacement('test_UPwNormalFaceLoadCondition3D8N', self.etalon_value2, node_index=32)
+        self.check_displacement('UPwNormalFaceLoadCondition3D8N', self.etalon_value2, node_index=32)
 
     def test_LineNormalLoadDiffOrderCondition2D3N(self):
-        self.check_displacement('test_LineNormalLoadDiffOrderCondition2D3N', self.etalon_value2)
+        self.check_displacement('LineNormalLoadDiffOrderCondition2D3N', self.etalon_value2)
 
     def test_LineNormalLoadDiffOrderCondition2D4N(self):
         self.skipTest("U-Pw diff order surface elements with an order greater than 2 don't have support for proper pressure geometry yet.")
-        self.check_displacement('test_LineNormalLoadDiffOrderCondition2D4N', self.etalon_value2)
+        self.check_displacement('LineNormalLoadDiffOrderCondition2D4N', self.etalon_value2)
 
     def test_LineNormalLoadDiffOrderCondition2D5N(self):
         self.skipTest("U-Pw diff order surface elements with an order greater than 2 don't have support for proper pressure geometry yet.")
-        self.check_displacement('test_LineNormalLoadDiffOrderCondition2D5N', self.etalon_value2)
+        self.check_displacement('LineNormalLoadDiffOrderCondition2D5N', self.etalon_value2)
 
     def test_AxisymmetricUPwNormalFaceLoadCondition2D2N(self):
-        self.check_displacement('test_AxisymmetricUPwNormalFaceLoadCondition2D2N', self.etalon_value2)
+        self.check_displacement('AxisymmetricUPwNormalFaceLoadCondition2D2N', self.etalon_value2)
 
     def test_AxisymmetricUPwNormalFaceLoadCondition2D3N(self):
-        self.check_displacement('test_AxisymmetricUPwNormalFaceLoadCondition2D3N', self.etalon_value2)
+        self.check_displacement('AxisymmetricUPwNormalFaceLoadCondition2D3N', self.etalon_value2)
 
     def test_AxisymmetricUPwNormalFaceLoadCondition2D4N(self):
-        self.check_displacement('test_AxisymmetricUPwNormalFaceLoadCondition2D4N', self.etalon_value2)
+        self.check_displacement('AxisymmetricUPwNormalFaceLoadCondition2D4N', self.etalon_value2)
 
     def test_AxisymmetricUPwNormalFaceLoadCondition2D5N(self):
-        self.check_displacement('test_AxisymmetricUPwNormalFaceLoadCondition2D5N', self.etalon_value2)
+        self.check_displacement('AxisymmetricUPwNormalFaceLoadCondition2D5N', self.etalon_value2)
         
 if __name__ == '__main__':
     KratosUnittest.main()

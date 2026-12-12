@@ -52,7 +52,7 @@ Conceptually the process consists of the following steps:
 The process supports floating-point scalar, vector, and matrix variables.  The supported element shapes include lines, triangles, quadrilaterals, tetrahedra, and hexahedra as well as line and plane interfaces.  Furthermore, the order of the element's shape functions must be either linear or quadratic.  The extrapolation is always done linearly.  For the quadratic elements, this means the corner nodes are extrapolated as usual, but the mid-side nodes are extrapolated using linear combinations of the extrapolation contributions for the corner nodes.
 
 ### Usage
-The process is defined as follows in json (also found in some of the [integration tests](../tests/test_integration_node_extrapolation)):
+The process is defined as follows in json (also found in some of the [integration tests](../tests/integration_node_extrapolation)):
 ```json
 {
   "python_module": "geo_extrapolate_integration_point_values_to_nodes_process",
@@ -116,7 +116,7 @@ When the optional unloading-reloading Poisson's ratio is omitted, a default valu
 After the stress adaptation by the $K_0$ procedure, the stress state may not be in equilibrium with the present external forces anymore. Equilibrium may be reached by performing a step without applying additional load. Reaching equilibrium may then be accomplished by movement.
 
 ### Usage
-The process is defined as follows in "ProjectParameters.json" (also found in some of the [integration tests](../tests/test_k0_procedure_process)). Without the addition of this process, no adaptation of the horizontal stresses takes place.
+The process is defined as follows in "ProjectParameters.json" (also found in some of the [integration tests](../tests/k0_procedure_process)). Without the addition of this process, no adaptation of the horizontal stresses takes place.
 ```json
 {
   "auxiliary_process_list": [

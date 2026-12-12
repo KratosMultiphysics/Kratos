@@ -20,7 +20,7 @@ class KratosGeoMechanicsSettlementWorkflow(KratosUnittest.TestCase):
     def setUp(self):
         super().setUp()
 
-        self.test_root = test_helper.get_file_path("test_settlement_workflow")
+        self.test_root = test_helper.get_file_path("settlement_workflow")
         self.test_path = os.path.join(self.test_root, self.get_test_dir_name())
 
         shutil.rmtree(self.test_path, ignore_errors=True)

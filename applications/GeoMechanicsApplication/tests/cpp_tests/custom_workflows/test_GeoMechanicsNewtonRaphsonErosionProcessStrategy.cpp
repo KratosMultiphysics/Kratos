@@ -31,7 +31,7 @@ TEST_P(ParametrizedDGeoFlowTests, ErosionProcessStrategy)
 {
     // Arrange
     auto working_directory =
-        "./applications/GeoMechanicsApplication/tests/test_compare_sellmeijer/" + GetParam();
+        "./applications/GeoMechanicsApplication/tests/compare_sellmeijer/" + GetParam();
     auto project_file = "ProjectParameters.json";
 
     auto execute = KratosExecute();

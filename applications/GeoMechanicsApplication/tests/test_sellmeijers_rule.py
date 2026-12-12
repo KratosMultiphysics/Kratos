@@ -73,7 +73,7 @@ class TestSellmeijersRule(KratosUnittest.TestCase):
         return critical_head_found, length
 
     @parameterized.expand(
-        [('7.10', 3.00E-04, 1.157E-12, 10.29, 11.3, 7.5, 'test_compare_sellmeijer/HeightAquiferD10L30line')])
+        [('7.10', 3.00E-04, 1.157E-12, 10.29, 11.3, 7.5, 'compare_sellmeijer/HeightAquiferD10L30line')])
     def test_sellmeijers_rule_height_line(self, name, d70, kappa, h_c, h_n, length_n, test_name_line):
         file_path = test_helper.get_file_path(os.path.join('./', test_name_line))
         initial_directory = os.getcwd()
