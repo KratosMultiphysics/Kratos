@@ -120,28 +120,5 @@ class TSolver(GeoSolver):
 
         raise RuntimeError("Apart from Newmark and Backward Euler, no other scheme_type is available for thermal calculations.")
 
-    def _ConstructConvergenceCriterion(self, convergence_criterion):
-        if convergence_criterion.lower() == "temperature_criterion":
-            return self._MakeTemperatureCriterion()
-
-        if convergence_criterion.lower() == "residual_criterion":
-            return self._MakeResidualCriterion()
-
-        if convergence_criterion.lower() == "and_criterion":
-            return KratosMultiphysics.AndCriteria(self._MakeResidualCriterion(), self._MakeTemperatureCriterion())
-
-        if convergence_criterion.lower() == "or_criterion":
-            return KratosMultiphysics.OrCriteria(self._MakeResidualCriterion(), self._MakeTemperatureCriterion())
-
-        err_msg = "The requested convergence criterion \"" + convergence_criterion + "\" is not available!\n"
-        err_msg += "Available options are: \"temperature_criterion\", \"residual_criterion\", \"and_criterion\", \"or_criterion\""
-        raise RuntimeError(err_msg)
-
-    def _MakeTemperatureCriterion(self):
-        relative_tolerance = self.settings["temperature_relative_tolerance"].GetDouble()
-        absolute_tolerance = self.settings["temperature_absolute_tolerance"].GetDouble()
-
-        temperature_criterion = KratosMultiphysics.MixedGenericCriteria([(KratosMultiphysics.TEMPERATURE, relative_tolerance, absolute_tolerance)])
-        temperature_criterion.SetEchoLevel(self.settings["echo_level"].GetInt())
-
-        return temperature_criterion
+    def _ConstructConvergenceCriterion(self):
+        return KratosGeo.ConvergenceCriteriaFactory.CreateForT(self.settings)

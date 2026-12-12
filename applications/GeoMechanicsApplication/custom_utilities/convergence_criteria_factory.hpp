@@ -14,7 +14,7 @@
 
 #include "custom_utilities/geomechanics_residual_criteria.hpp"
 #include "custom_utilities/string_utilities.h"
-#include "includes/variables.h" // for WATER_PRESSURE
+#include "includes/variables.h"
 #include "parameters_utilities.h"
 #include "solving_strategies/convergencecriterias/and_criteria.h"
 #include "solving_strategies/convergencecriterias/displacement_criteria.h"
@@ -43,59 +43,36 @@ public:
     using OrCriterionType               = Or_Criteria<TSparseSpace, TDenseSpace>;
     using MixedGenericCriterionType     = MixedGenericCriteria<TSparseSpace, TDenseSpace>;
 
+    // The C++ settlement workflow uses the coupled U-Pw solver.
     static ConvergenceCriterionSharedPtr Create(const Parameters& rSolverSettings)
     {
-        KRATOS_ERROR_IF_NOT(rSolverSettings.Has("convergence_criterion"s))
-            << "No convergence_criterion is defined, aborting.";
-
-        // The following map resembles the switch in method `_ConstructConvergenceCriterion` (see
-        // `geomechanics_U_Pw_solver.py`)
-        using Creator = std::function<ConvergenceCriterionSharedPtr(const Parameters&)>;
-        static const auto creator_map = std::map<std::string, Creator, std::less<>>{
-            {"displacement_criterion"s, CreateDisplacementCriterion},
-            {"residual_criterion"s, CreateResidualCriterion},
-            {"and_criterion"s,
-             [](const Parameters& rSolverSettings) {
-            return CreateAndCriterion(CreateResidualCriterion(rSolverSettings),
-                                      CreateDisplacementCriterion(rSolverSettings));
-        }},
-            {"or_criterion"s,
-             [](const Parameters& rSolverSettings) {
-            return CreateOrCriterion(CreateResidualCriterion(rSolverSettings),
-                                     CreateDisplacementCriterion(rSolverSettings));
-        }},
-            {"water_pressure_criterion"s, CreateWaterPressureCriterion},
-            {"displacement_and_water_pressure_criterion"s, [](const Parameters& rSolverSettings) {
-            return CreateAndCriterion(CreateDisplacementCriterion(rSolverSettings),
-                                      CreateWaterPressureCriterion(rSolverSettings));
-        }}};
-
-        const auto convergence_criterion_type =
-            GeoStringUtilities::ToLower(rSolverSettings["convergence_criterion"s].GetString());
-
-        if (!creator_map.contains(convergence_criterion_type)) {
-            auto supported_criteria = std::vector<std::string>{};
-            std::ranges::transform(creator_map, std::back_inserter(supported_criteria),
-                                   [](const auto& rKeyValuePair) { return rKeyValuePair.first; });
-            KRATOS_ERROR << "The convergence_criterion (" << convergence_criterion_type << ") is unknown, "
-                         << "supported criteria are: " << GeoStringUtilities::Join(supported_criteria, ", "s)
-                         << std::endl;
-        }
-
-        return creator_map.at(convergence_criterion_type)(rSolverSettings);
+        static const auto creators = [] {
+            auto result = MakeCreatorMap("displacement_criterion"s, CreateDisplacementCriterion);
+            result.emplace("water_pressure_criterion"s, CreateWaterPressureCriterion);
+            result.emplace("displacement_and_water_pressure_criterion"s, [](const Parameters& rSettings) {
+                return CreateAndCriterion(CreateDisplacementCriterion(rSettings),
+                                          CreateWaterPressureCriterion(rSettings));
+            });
+            return result;
+        }();
+        return CreateCriterion(rSolverSettings, creators);
     }
 
-private:
-    static ConvergenceCriterionSharedPtr CreateDisplacementCriterion(const Parameters& rSolverSettings)
+    static ConvergenceCriterionSharedPtr CreateForPw(const Parameters& rSolverSettings)
     {
-        const auto entries_to_copy =
-            std::vector{"displacement_absolute_tolerance"s, "displacement_relative_tolerance"s};
-        const auto convergence_inputs =
-            ParametersUtilities::CopyOptionalParameters(rSolverSettings, entries_to_copy);
-        return std::make_shared<DisplacementCriterionType>(convergence_inputs);
+        static const auto creators = MakeCreatorMap("water_pressure_criterion"s, CreateWaterPressureCriterion);
+        return CreateCriterion(rSolverSettings, creators);
     }
 
-    static ConvergenceCriterionSharedPtr CreateResidualCriterion(const Parameters& rSolverSettings)
+    static ConvergenceCriterionSharedPtr CreateForT(const Parameters& rSolverSettings)
+    {
+        static const auto creators = MakeCreatorMap("temperature_criterion"s, [](const Parameters& rSettings) {
+            return CreateScalarCriterion(TEMPERATURE, rSettings);
+        });
+        return CreateCriterion(rSolverSettings, creators);
+    }
+
+    static std::shared_ptr<ResidualCriterionType> CreateResidualCriterion(const Parameters& rSolverSettings)
     {
         const auto entries_to_copy = std::vector{"residual_absolute_tolerance"s, "residual_relative_tolerance"s};
         const auto convergence_inputs =
@@ -106,12 +83,64 @@ private:
         return std::make_shared<ResidualCriterionType>(convergence_inputs, use_master_residuals);
     }
 
+private:
+    using Creator    = std::function<ConvergenceCriterionSharedPtr(const Parameters&)>;
+    using CreatorMap = std::map<std::string, Creator, std::less<>>;
+
+    static CreatorMap MakeCreatorMap(const std::string& rPrimaryName, const Creator& rCreatePrimary)
+    {
+        return {{rPrimaryName, rCreatePrimary},
+                {"residual_criterion"s, CreateResidualCriterion},
+                {"and_criterion"s, [rCreatePrimary](const Parameters& rSettings) {
+                     return CreateAndCriterion(CreateResidualCriterion(rSettings), rCreatePrimary(rSettings));
+                 }},
+                {"or_criterion"s, [rCreatePrimary](const Parameters& rSettings) {
+                     return CreateOrCriterion(CreateResidualCriterion(rSettings), rCreatePrimary(rSettings));
+                 }}};
+    }
+
+    static ConvergenceCriterionSharedPtr CreateCriterion(const Parameters& rSolverSettings,
+                                                         const CreatorMap& rCreators)
+    {
+        KRATOS_ERROR_IF_NOT(rSolverSettings.Has("convergence_criterion"s))
+            << "No convergence_criterion is defined, aborting.";
+
+        const auto convergence_criterion_type =
+            GeoStringUtilities::ToLower(rSolverSettings["convergence_criterion"s].GetString());
+
+        if (!rCreators.contains(convergence_criterion_type)) {
+            auto supported_criteria = std::vector<std::string>{};
+            std::ranges::transform(rCreators, std::back_inserter(supported_criteria),
+                                   [](const auto& rKeyValuePair) { return rKeyValuePair.first; });
+            KRATOS_ERROR << "The convergence_criterion (" << convergence_criterion_type << ") is unknown, "
+                         << "supported criteria are: " << GeoStringUtilities::Join(supported_criteria, ", "s)
+                         << std::endl;
+        }
+
+        return rCreators.at(convergence_criterion_type)(rSolverSettings);
+    }
+
+    static ConvergenceCriterionSharedPtr CreateDisplacementCriterion(const Parameters& rSolverSettings)
+    {
+        const auto entries_to_copy =
+            std::vector{"displacement_absolute_tolerance"s, "displacement_relative_tolerance"s};
+        const auto convergence_inputs =
+            ParametersUtilities::CopyOptionalParameters(rSolverSettings, entries_to_copy);
+        return std::make_shared<DisplacementCriterionType>(convergence_inputs);
+    }
+
     static ConvergenceCriterionSharedPtr CreateWaterPressureCriterion(const Parameters& rSolverSettings)
     {
-        const auto convergence_variables = std::vector{
-            std::make_tuple<const VariableData*, typename MixedGenericCriterionType::TDataType, typename MixedGenericCriterionType::TDataType>(
-                &WATER_PRESSURE, rSolverSettings["water_pressure_relative_tolerance"s].GetDouble(),
-                rSolverSettings["water_pressure_absolute_tolerance"s].GetDouble())};
+        return CreateScalarCriterion(WATER_PRESSURE, rSolverSettings);
+    }
+
+    static ConvergenceCriterionSharedPtr CreateScalarCriterion(const Variable<double>& rVariable,
+                                                               const Parameters&       rSolverSettings)
+    {
+        const auto prefix = GeoStringUtilities::ToLower(rVariable.Name());
+        const typename MixedGenericCriterionType::ConvergenceVariableListType convergence_variables{
+            {&rVariable, rSolverSettings[prefix + "_relative_tolerance"].GetDouble(),
+             rSolverSettings[prefix + "_absolute_tolerance"].GetDouble()}};
         return std::make_shared<MixedGenericCriterionType>(convergence_variables);
     }
 

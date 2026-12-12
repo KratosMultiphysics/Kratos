@@ -245,7 +245,8 @@ class GeoMechanicalSolver(PythonSolver):
         self.scheme = self._BaseConstructScheme()
 
         # Get the convergence criterion
-        self.convergence_criterion = self._ConstructConvergenceCriterion(self.settings["convergence_criterion"].GetString())
+        self.convergence_criterion = self._ConstructConvergenceCriterion()
+        self.convergence_criterion.SetEchoLevel(self.settings["echo_level"].GetInt())
 
         self.solving_strategy = self._create_solving_strategy(self.builder_and_solver,
                                                               self.settings["strategy_type"].GetString())
@@ -563,20 +564,3 @@ class GeoMechanicalSolver(PythonSolver):
             raise RuntimeError(f"Undefined strategy type '{strategy_type}'")
 
         return solving_strategy
-
-    def _MakeResidualCriterion(self):
-        residual_criterion = GeoMechanicsApplication.CreateGeoMechanicsResidualCriterion(self.settings)
-        residual_criterion.SetEchoLevel(self.settings["echo_level"].GetInt())
-
-        return residual_criterion
-
-    def _MakeWaterPressureCriterion(self):
-        relative_tolerance = self.settings["water_pressure_relative_tolerance"].GetDouble()
-        absolute_tolerance = self.settings["water_pressure_absolute_tolerance"].GetDouble()
-
-        water_pressure_criterion = KratosMultiphysics.MixedGenericCriteria([(KratosMultiphysics.WATER_PRESSURE, relative_tolerance, absolute_tolerance)])
-        water_pressure_criterion.SetEchoLevel(self.settings["echo_level"].GetInt())
-
-        return water_pressure_criterion
-
-

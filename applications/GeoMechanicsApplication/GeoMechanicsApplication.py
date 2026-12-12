@@ -19,6 +19,7 @@ ResidualBasedBlockBuilderAndSolverWithMassAndDamping = (
 FindNeighbourElementsOfConditionsProcess = (
     KratosGeo.FindNeighbourElementsOfConditionsProcess
 )
+ConvergenceCriteriaFactory = KratosGeo.ConvergenceCriteriaFactory
 CreateGeoMechanicsResidualCriterion = KratosGeo.CreateGeoMechanicsResidualCriterion
 GeoMechanicsResidualCriteria = KratosGeo.GeoMechanicsResidualCriteria
 
