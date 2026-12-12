@@ -53,6 +53,7 @@
 // Convergence criterias
 #include "solving_strategies/convergencecriterias/convergence_criteria.h"
 #include "solving_strategies/convergencecriterias/displacement_criteria.h"
+#include "solving_strategies/convergencecriterias/energy_criteria.h"
 #include "solving_strategies/convergencecriterias/residual_criteria.h"
 #include "solving_strategies/convergencecriterias/and_criteria.h"
 #include "solving_strategies/convergencecriterias/or_criteria.h"
@@ -381,6 +382,13 @@ namespace Kratos:: Python
             (m,"DisplacementCriteria")
             .def(py::init<Parameters >() )
             .def(py::init< double, double>())
+            ;
+
+        using EnergyCriteriaType = EnergyCriteria<SparseSpaceType, LocalSpaceType>;
+        py::class_<EnergyCriteriaType, EnergyCriteriaType::Pointer, ConvergenceCriteriaType>(
+            m, "EnergyCriteria", "Compare the work of each Newton correction with the first work of the solution step.")
+            .def(py::init<Parameters>(), py::arg("settings"), "Construct from energy_relative_tolerance and echo_level.")
+            .def(py::init<double>(), py::arg("relative_tolerance"), "Set the relative tolerance on incremental work.")
             ;
 
         py::class_<ResidualCriteria<SparseSpaceType, LocalSpaceType >,
