@@ -224,6 +224,40 @@ class GeoMechanicsAnalysis(AnalysisStage):
     def _CreateSolver(self):
         return geomechanics_solvers_wrapper.CreateSolver(self.model, self.project_parameters)
 
+    def _CreateProcesses(self, parameter_name, initialization_order):
+        # The initial stress process already accesses the elements' materials in its constructor.
+        if parameter_name == "processes" and self.project_parameters.Has(parameter_name):
+            for process_list in self.project_parameters[parameter_name].values():
+                for process in process_list.values():
+                    if process.Has("name") or not process.Has("python_module"):
+                        continue
+                    module = process["python_module"].GetString()
+                    if process.Has("kratos_module"):
+                        module = process["kratos_module"].GetString() + "." + module
+                    if module in ("GeoMechanicsApplication.apply_initial_uniform_stress_field",
+                                  "KratosMultiphysics.GeoMechanicsApplication.apply_initial_uniform_stress_field"):
+                        self._check_initial_stress_domain(process["Parameters"]["model_part_name"].GetString())
+
+        return super()._CreateProcesses(parameter_name, initialization_order)
+
+    def _check_initial_stress_domain(self, model_part_name):
+        solver = self._GetSolver()
+        target = self.model[model_part_name]
+        # The computing model part may also contain elements from previous stages.
+        domain_parts = [
+            solver.main_model_part.GetSubModelPart(name)
+            for name in solver.settings["problem_domain_sub_model_part_list"].GetStringArray()
+        ]
+        if target in domain_parts:
+            return
+
+        for element in target.Elements:
+            if not any(part.HasElement(element.Id) for part in domain_parts):
+                raise RuntimeError(
+                    f"ApplyInitialUniformStressField: model part '{target.FullName()}' contains element {element.Id} "
+                    "outside the problem domain. Check 'problem_domain_sub_model_part_list' in the solver settings."
+                )
+
     def _GetOrderOfProcessesInitialization(self):
         return ["constraints_process_list",
                 "loads_process_list",
