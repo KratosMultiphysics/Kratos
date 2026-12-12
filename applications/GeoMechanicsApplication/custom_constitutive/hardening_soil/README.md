@@ -1,0 +1,215 @@
+# Hardening Soil formulation
+
+This is an effective-stress, small-strain interpretation of
+[Schanz, Vermeer & Bonnier (1999)](https://doi.org/10.1201/9781315138206-27).
+Equation numbers below refer to that paper unless a different source is specified.
+The two mechanisms share stress. Only shear slip hardens the shear surface, and
+only cap plastic volume moves the cap. Peak cohesion and friction remain fixed.
+
+## Signs, stiffness and strength
+
+Kratos uses tension-positive stresses and engineering shear strains. Negating
+the stress tensor **before** sorting gives compression-positive effective
+principal stresses $s_1\ge s_2\ge s_3$ with their matching eigenvectors.
+The principal strains below are positive in compression. The stress shift
+$a=c\cot\phi$ follows Eqs. 3, 4 and 24. Define
+
+```math
+L(t)=\left(\frac{t+a}{p_\mathrm{ref}+a}\right)^m,\quad
+E_{50}=E_{50}^\mathrm{ref} L(\max(s_3,s_\mathrm{min})),\quad
+E_\mathrm{ur}=E_\mathrm{ur}^\mathrm{ref} L(\max(s_3,s_\mathrm{min})).
+```
+
+Use isotropic elasticity with $G=E_\mathrm{ur}/[2(1+\nu_\mathrm{ur})]$ and
+$\Delta\varepsilon_2^e=\Delta\varepsilon_3^e=-\nu_\mathrm{ur}\Delta q/E_\mathrm{ur}$
+at constant confinement (correcting Eq. 6).
+The floor applies only to stiffness. For a shear face $(i,j)$,
+
+```math
+q=s_i-s_j,\quad q_f=\frac{2\sin\phi}{1-\sin\phi}(s_j+a),
+\quad q_a=q_f/R_f,\quad E_i=\frac{2 E_{50}}{2-R_f},
+\quad B=\frac{2q}{E_i(1-q/q_a)}-\frac{2q}{E_\mathrm{ur}}.
+```
+
+Use the minor stress of that pair for its moduli. The admissible domain is
+$B\le\gamma$ and $q\le q_f$. The latter is Eq. 23 and matches Eq. 2 on
+the triaxial compression failure line. Evaluate $B$ only up to $q_f$.
+At the cohesionless apex $q=q_f=0$, take $B=0$ with finite stiffness floor.
+
+For constant confinement without cap flow or dilation,
+$\varepsilon_1=q/E_\mathrm{ur}+B/2=q/[E_i(1-q/q_a)]$.
+The elastic subtraction in Eqs. 7–9 therefore contains **twice** the elastic
+axial strain. Subtracting it once, as suggested in
+[#14366](https://github.com/KratosMultiphysics/Kratos/issues/14366#issuecomment-4475984253),
+would leave $q/(2E_\mathrm{ur})$ extra strain. At $q=q_f/2$ the ideal
+secant is $E_i(1-R_f/2)$. Eq. 1 uses $E_i=2E_{50}$ and thus gives
+$(2-R_f)E_{50}$. Here the exact ideal half-strength secant follows the
+paper's parameter definition and the [PLAXIS 2D 2024.1 manual, Eqs. 137 and
+143](https://bentleysystems.service-now.com/sys_attachment.do?sys_id=0d2f6a7a97668a1081d373b0f053af9b#page=68).
+The full model also includes cap and dilatancy strains.
+
+## Shear flow
+
+Let $u=\sin\phi_m=q/(s_i+s_j+2a)$, $w=\sin\phi_\mathrm{cv}=
+(\sin\phi-\sin\psi)/(1-\sin\phi\sin\psi)$.
+The **plus** shift corrects Eq. 12 for positive compression and gives
+$u=\sin\phi$ at peak even with cohesion. The signed Rowe value is
+$d_R=(u-w)/(1-uw)$. Use the standard HS convention in
+[PLAXIS Eq. 148](https://bentleysystems.service-now.com/sys_attachment.do?sys_id=0d2f6a7a97668a1081d373b0f053af9b#page=71)
+and [Rocscience Eq. 15.9](https://static.rocscience.cloud/assets/verification-and-theory/RS2/15-Hardening-Soil-Model-PLAXIS.pdf#page=4).
+
+```math
+d=\sin\psi_m=\begin{cases}
+0 & u<0.75\sin\phi,\\
+\max(0,d_R)&u\ge0.75\sin\phi,\ \psi>0,\\
+\sin\psi&u\ge0.75\sin\phi,\ \psi\le0.
+\end{cases}
+```
+
+Each nonnegative slip increment multiplies $n_i=(1-d)/2$,
+$n_j=-(1+d)/2$, with the remaining component zero. Its trace is $-d$,
+consistent with Eqs. 14–15 and 39 and opposite to the sign printed in Eq. 10.
+Negative $d$ contracts, positive $d$ expands. At the critical void ratio set
+$d=0$ (Eq. 38). Update $1+e=(1+e_\mathrm{old})\exp(-\Delta\varepsilon_v)$
+using **total** volumetric strain. At peak any additional slip is perfectly plastic.
+
+Before peak the shared $\Delta\gamma$ is the sum of the slip increments.
+In triaxial compression, $2\Delta\varepsilon^s_1-\Delta\varepsilon^s_v$
+equals that sum on faces 12 and 13. In extension,
+$\Delta\varepsilon^s_v-2\Delta\varepsilon^s_3$ gives the same normalization
+on faces 13 and 23. Equal loading in tied directions gives equal shares.
+The superscript $s$ excludes cap strain.
+
+## Cap and constrained calibration
+
+```math
+p=\frac{s_1+s_2+s_3}{3},\quad \alpha=\frac{3+\sin\phi}{3-\sin\phi},
+\quad Q=s_1+(\alpha-1)s_2-\alpha s_3,\quad
+F_c=(Q/M)^2+(p+a)^2-(p_c+a)^2\le0.
+```
+
+The mean corrects the missing divisor on p. 8 and the parentheses in Eq. 27
+follow the ellipse on p. 9. This gives $p=p_c$ in hydrostatic yielding,
+$Q=q$ in compression and $Q=\alpha q$ in extension. The associated normal
+per unit plastic volume is $\mathbf{1}/3+Q\nabla Q/[M^2(p+a)]$.
+Use $dp_c=H_\mathrm{ref} L(p_c)d\varepsilon_v^c$ from the rate law
+(Eqs. 31–33). Both $H_\mathrm{ref}$ and $p_c$ have stress units.
+Eq. 36 would give a dimensioned strain with that definition of $H$.
+Integrating the reciprocal modulus instead, with $T=p_\mathrm{ref}+a$ and
+$z=(p_c+a)/T$, gives
+
+```math
+\Delta\varepsilon_v^c=\frac{T}{H_\mathrm{ref}}\begin{cases}
+(z_1^{1-m}-z_0^{1-m})/(1-m) & m<1,\\
+\log(z_1/z_0) & m=1 .
+\end{cases}
+```
+
+Initialize the smallest enclosing cap at
+$p_{c,0}=\sqrt{(p+a)^2+(Q/M)^2}-a$ unless a larger intercept is prescribed.
+Initialize $\gamma_0$ to the largest current $B$ among the principal pairs.
+For $m=1$ the initial $p_c+a$ must be strictly positive. A virgin
+cohesionless cap cannot leave zero under this logarithmic law.
+
+For a virgin constrained path prescribe $s_h+a=k(s_v+a)$ where
+$k=(K_0^\mathrm{NC}p_\mathrm{ref}+a)/T$.
+The ratio of **physical** stresses equals the specified $K_0^\mathrm{NC}$
+at $s_v=p_\mathrm{ref}$. For cohesive soils this defines the calibration
+path explicitly. Start below reference with $s_h$ above the stiffness floor,
+on both surfaces. Choosing any such start leads to the same local result.
+For $c=0$ this is the proportional path. Write $P=(1+2k)/3$,
+$U=E_\mathrm{ur}^\mathrm{ref}k^m$, $\nu=\nu_\mathrm{ur}$.
+Along the ray $B$ scales as $(s_v+a)^{1-m}$, hence
+$b=dB/ds_v=(1-m)B/T$ at reference. Subtracting elastic and shear
+compliance from the target axial and volume compliance leaves
+
+```math
+A=\frac1{E_\mathrm{oed}^\mathrm{ref}}-\frac{1-2\nu k}{U}-\frac{1-d}2 b,\qquad
+V=\frac1{E_\mathrm{oed}^\mathrm{ref}}-\frac{(1-2\nu)(1+2k)}{U}+db.
+```
+
+The axial component of the normalized cap normal must equal $A/V$.
+Since $p_c+a=h(s_v+a)$, this determines both constants directly.
+
+```math
+M^2=\frac{1-k}{P(A/V-1/3)},\qquad
+h=\sqrt{P^2+[(1-k)/M]^2},\qquad
+H_\mathrm{ref}=h^{1-m}/V.
+```
+
+Require a sub-peak ray, $V>0$ and $A>V/3$. Then cap volume grows and
+$b\ge0$ (neutral shear for $m=1$). All compliance terms scale identically
+along the ray, proving the lateral increments vanish and Eq. 37 holds.
+This closed-form calibration avoids fitting a discretization-dependent pair
+of constants. Independent constrained replays can test both residuals.
+
+## Independent triaxial calculation
+
+Run `python3 reference_paths.py` here. It integrates compliance at prescribed
+$q/s_3$ by midpoint quadrature. For a sealed test it solves zero volume
+change by bisection in radial stress. Cap pressure is the running maximum of
+the enclosing intercept. The reference covers cohesionless compression up to
+first failure. It uses no production return algorithm or pore-pressure degrees
+of freedom.
+
+The Karlsruhe comparison uses the [Felić et al. (2026)](https://doi.org/10.1007/s11440-026-02951-5)
+[fixed card](https://github.com/harifel/MLpFEM/blob/0d17edc9232322758a2a03ef5ceac736d876aa89/data/pred_analysis_realTest_01_analysis_RealTest_Karlsruhe_200kPa.txt)
+at nominal radial pressures of 100, 200 and 300 kPa.
+
+For loose Hostun sand use Table 1, $E_{50}^\mathrm{ref}=20000$,
+$E_\mathrm{oed}^\mathrm{ref}=16000$ (interpreting $E_s/E_{50}=0.8$),
+$E_\mathrm{ur}^\mathrm{ref}=60000$ kPa, $\nu=0.2$, $m=0.65$,
+$\phi=34^\circ$, $\psi=0^\circ$. Assume $c=0$, $R_f=0.9$,
+$K_0^\mathrm{NC}=1-\sin\phi$, $p_\mathrm{ref}=100$ kPa, no void cutoff,
+zero initial shear history and $p_c$ equal to cell pressure.
+Recompute cap constants in each variant to satisfy the same constrained inputs.
+
+| Shear flow | Ideal initial slope | Drained $q$ (kPa) | Drained $\varepsilon_v$ (%) | Sealed $q$ (kPa) | Sealed $\Delta u/300$ | Sealed $\Delta u/600$ |
+|---|---|---:|---:|---:|---:|---:|
+| Signed | Eq. 1 | 491.59 | 1.125 | 110.54 | 0.836 | 0.811 |
+| Signed | Exact secant | 474.08 | 1.133 | 96.60 | 0.855 | 0.830 |
+| Limited | Eq. 1 | 520.58 | 0.683 | 304.72 | 0.500 | 0.480 |
+| Limited | Exact secant | 505.63 | 0.655 | 303.57 | 0.487 | 0.465 |
+
+All samples are at 2% axial compression with a 300 kPa cell except the
+last column. With the selected last row, $M=1.23307020$ and
+$H_\mathrm{ref}=30019.6728$ kPa. At 0.5%, 1% and 2%, doubling 2048 to
+4096 intervals changes $q$ by less than 0.0001 kPa, volume fraction by
+less than $2\times10^{-9}$ and pressure ratio by less than $8\times10^{-8}$.
+
+The signed Eq. 1 variant reaches only 151 kPa peak deviator at 300 kPa.
+The cap stays inactive on its sealed path. Increasing the initial cap by
+50% leaves the 0.836 result unchanged. With limited flow the same change
+reduces 0.487 to 0.393. Consolidation history matters, but cannot explain
+the signed result. In Figs. 7–8 the 300 kPa path reaches more than 300 kPa
+deviator and open circles give approximately $0.45\pm0.03$ near 2%.
+The filled symbols use the left stress-ratio scale, open symbols the right
+pressure scale and lines the authors' computations. In Figs. 5–6 the dots
+instead denote computations. Calibration uses Figs. 5–6 only.
+
+For Fig. 8 put $R=s_1/s_3$ and $r_u=\Delta u/\sigma_c$. Then
+$s_3=\sigma_c(1-r_u)$, $q=(R-1)s_3$ and $p'=s_3+q/3$.
+Compare Fig. 7 at the same **deviator** on the rising branch. Its horizontal
+axis is $p'$ and it has no strain coordinate. Approximate reading errors
+are 0.08 in $R$, 0.03 in $r_u$, 0.2 percentage points in strain and 15 kPa
+in Fig. 7. All rows below refer to 2% axial strain.
+
+| Cell (kPa) | Source | $R$ | $r_u$ | $q$ (kPa) | $p'$ (kPa) | Fig. 7 measured $p'$ at that measured $q$ (kPa) |
+|---:|---|---:|---:|---:|---:|---:|
+| 300 | Limited, exact secant | 2.973 | 0.487 | 303.57 | 255.03 | |
+| 300 | Fig. 8, experiment | 3.04 | 0.45 | 337 | 277 | 276 |
+| 600 | Limited, exact secant | 2.819 | 0.465 | 584.03 | 515.77 | |
+| 600 | Fig. 8, experiment | 2.77 | 0.36 | 680 | 611 | 516 or 489 |
+
+The 600 kPa records disagree beyond reading uncertainty. Specimen identity
+across figures is unknown. Preserve both observations separately.
+
+The flow choice follows the later documented standard model. The figures
+cannot identify the historical code uniquely. See also
+[Wehnert (2006), sections 3.4.3–4](https://www.igs.uni-stuttgart.de/dokumente/Mitteilungen/53_Wehnert.pdf#page=68)
+on excessive initial contraction in other Hostun specimens. With $\psi=0$,
+sealed $\Delta\varepsilon_v=0$ requires $dp\le0$ as cap volume is nonnegative.
+On the strength plateau this gives constant pressure. The late decrease
+in Fig. 8 is unresolved. Positive peak dilation can instead produce excessive
+undrained strength. The modification of [Truty & Obrzud (2015)](https://doi.org/10.1515/sgem-2015-0022)
+and small-strain extensions are outside this formulation.
