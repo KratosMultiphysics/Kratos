@@ -3,6 +3,7 @@ import KratosMultiphysics.KratosUnittest as KratosUnittest
 import KratosMultiphysics.json_utilities as json_utilities
 import KratosMultiphysics.GeoMechanicsApplication.context_managers as context_managers
 from KratosMultiphysics.GeoMechanicsApplication.unit_conversions import unit_to_k_unit
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 import helper_utilities
 
@@ -232,9 +233,9 @@ class KratosGeoMechanicsCrowValidation(KratosUnittest.TestCase):
                 horizontal_total_displacement,
             ) in zip(
                 node_ids,
-                test_helper.get_bending_moments_from_json_output(json_output, node_ids),
-                test_helper.get_shear_forces_from_json_output(json_output, node_ids),
-                test_helper.get_total_displacement_x_from_json_output(
+                result_utilities.get_bending_moments_from_json_output(json_output, node_ids),
+                result_utilities.get_shear_forces_from_json_output(json_output, node_ids),
+                result_utilities.get_total_displacement_x_from_json_output(
                     json_output, node_ids
                 ),
             ):
@@ -308,7 +309,7 @@ class KratosGeoMechanicsCrowValidation(KratosUnittest.TestCase):
             json_data = json_utilities.read_external_json(
                 self.file_path_to_json_output(stage_name, postfix_json_output)
             )
-            variable_kratos_data = test_helper.get_nodal_values_from_json_output(
+            variable_kratos_data = result_utilities.get_nodal_values_from_json_output(
                 json_data, kratos_variable_label, node_ids
             )
 
@@ -330,7 +331,7 @@ class KratosGeoMechanicsCrowValidation(KratosUnittest.TestCase):
                 self.csv_files_dir / f"{stage_name}__{postfix_fem_comparison_csv}.csv"
             )
             if csv_file_path.exists():
-                data_points = test_helper.get_data_points_from_file(
+                data_points = result_utilities.get_data_points_from_file(
                     csv_file_path, data_extractor_fem_comparison
                 )
                 data_series_collection.append(
@@ -346,7 +347,7 @@ class KratosGeoMechanicsCrowValidation(KratosUnittest.TestCase):
                 self.csv_files_dir / f"{stage_name}__DSheetPiling_results.csv"
             )
             if csv_file_path.exists() and data_extractor_dsheetpiling:
-                data_points = test_helper.get_data_points_from_file(
+                data_points = result_utilities.get_data_points_from_file(
                     csv_file_path,
                     data_extractor_dsheetpiling,
                 )
@@ -558,16 +559,16 @@ class KratosGeoMechanicsCrowValidation(KratosUnittest.TestCase):
                     horizontal_total_displacement,
                 ) in zip(
                     node_ids,
-                    test_helper.get_bending_moments_from_json_output(
+                    result_utilities.get_bending_moments_from_json_output(
                         json_output, node_ids
                     ),
-                    test_helper.get_shear_forces_from_json_output(
+                    result_utilities.get_shear_forces_from_json_output(
                         json_output, node_ids
                     ),
-                    test_helper.get_normal_forces_from_json_output(
+                    result_utilities.get_normal_forces_from_json_output(
                         json_output, node_ids
                     ),
-                    test_helper.get_total_displacement_x_from_json_output(
+                    result_utilities.get_total_displacement_x_from_json_output(
                         json_output, node_ids
                     ),
                 ):

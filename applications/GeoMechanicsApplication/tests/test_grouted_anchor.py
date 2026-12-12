@@ -5,6 +5,7 @@ import helper_utilities
 import os
 
 import KratosMultiphysics as Kratos
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 
 
 class KratosGeoMechanicsGroutedAnchorTests(KratosUnittest.TestCase):
@@ -19,7 +20,7 @@ class KratosGeoMechanicsGroutedAnchorTests(KratosUnittest.TestCase):
 
             helper_utilities.run_orchestrator(project_parameters)
             run_stage_1_path = os.path.join(file_path, "Sheetpile_with_anchor.post.res")
-            displacement_result = test_helper.get_nodal_variable_from_ascii(
+            displacement_result = result_utilities.get_nodal_variable_from_ascii(
                 run_stage_1_path, "DISPLACEMENT"
             )
         regression_displacements = {

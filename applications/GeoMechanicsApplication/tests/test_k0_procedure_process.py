@@ -4,6 +4,7 @@ import KratosMultiphysics                as Kratos
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 from KratosMultiphysics.GeoMechanicsApplication.gid_output_file_reader import GiDOutputFileReader
 import KratosMultiphysics.GeoMechanicsApplication.run_multiple_stages as run_multiple_stages
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
@@ -52,7 +53,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         simulation = test_helper.run_kratos(file_path)
 
         # retrieve Cauchy stress tensor
-        cauchy_stresses = test_helper.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
+        cauchy_stresses = result_utilities.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
 
         # compare cauchy_stress_xx = k0_nc * cauchy_stress_yy, cauchy_stress_xy = 0.
         k0_nc = 0.6
@@ -76,7 +77,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         simulation = test_helper.run_kratos(file_path)
 
         # retrieve Cauchy stress tensor
-        cauchy_stresses = test_helper.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
+        cauchy_stresses = result_utilities.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
 
         # compare top layer cauchy_stress_xx = k0_nc * cauchy_stress_yy, cauchy_stress_xy = 0.
         k0_nc = 0.6
@@ -109,7 +110,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         simulation = test_helper.run_kratos(file_path)
 
         # retrieve Cauchy stress tensor
-        cauchy_stresses = test_helper.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
+        cauchy_stresses = result_utilities.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
 
         # compare top layer left cauchy_stress_xx = k0_nc * cauchy_stress_yy, cauchy_stress_xy = 0.
         k0_nc = 0.6
@@ -154,7 +155,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         simulation = test_helper.run_kratos(file_path)
 
         # retrieve Cauchy stress tensor
-        cauchy_stresses = test_helper.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
+        cauchy_stresses = result_utilities.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
 
         # compare top layer right cauchy_stress_xx = k0_nc * cauchy_stress_yy, cauchy_stress_xy = 0.
         k0_nc = 0.6
@@ -214,7 +215,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         simulation = test_helper.run_kratos(file_path)
 
         # retrieve Cauchy stress tensor
-        cauchy_stresses = test_helper.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
+        cauchy_stresses = result_utilities.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
 
         # compare cauchy_stress_xx = k0 * cauchy_stress_yy, cauchy_stress_xy = 0.
         k0_nc      = 0.6
@@ -239,7 +240,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
 
         simulation = test_helper.run_kratos(file_path)
 
-        cauchy_stresses = test_helper.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
+        cauchy_stresses = result_utilities.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
 
         # compare cauchy_stress_xx = k0 * cauchy_stress_yy, cauchy_stress_xy = 0.0
         k0_nc      = 0.6
@@ -266,7 +267,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         simulation = test_helper.run_kratos(file_path)
 
         # retrieve Cauchy stress tensor
-        cauchy_stresses = test_helper.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
+        cauchy_stresses = result_utilities.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
 
         # compare cauchy_stress_xx = k0 * cauchy_stress_yy, cauchy_stress_xy = 0.0
         k0_nc = 0.6
@@ -291,7 +292,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
 
         simulation = test_helper.run_kratos(file_path)
 
-        cauchy_stress_tensors = test_helper.get_on_integration_points(simulation, Kratos.CAUCHY_STRESS_TENSOR)
+        cauchy_stress_tensors = result_utilities.get_on_integration_points(simulation, Kratos.CAUCHY_STRESS_TENSOR)
 
         self.assert_cauchy_stresses_pop(cauchy_stress_tensors)
 
@@ -349,7 +350,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
 
         simulation = test_helper.run_kratos(file_path)
 
-        cauchy_stresses = test_helper.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
+        cauchy_stresses = result_utilities.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
         self.assert_cauchy_stresses_pop(cauchy_stresses)
 
     def test_k0_procedure_k0_umat(self):
@@ -365,7 +366,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         simulation = test_helper.run_kratos(file_path)
 
         # retrieve Cauchy stress tensor
-        cauchy_stresses = test_helper.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
+        cauchy_stresses = result_utilities.get_on_integration_points(simulation,Kratos.CAUCHY_STRESS_TENSOR)
 
         # compare cauchy_stress_xx = k0_nc * cauchy_stress_yy, cauchy_stress_xy = 0. k0_nc = 1 - sin( 30 degrees )
         k0_nc = 0.5
@@ -429,7 +430,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         test_path = test_helper.get_file_path(os.path.join("test_k0_procedure_process", "test_k0_procedure_with_horizontal_layers"))
         simulation = test_helper.run_kratos(test_path)
 
-        cauchy_stress_tensors = test_helper.get_on_integration_points(simulation, Kratos.CAUCHY_STRESS_TENSOR)
+        cauchy_stress_tensors = result_utilities.get_on_integration_points(simulation, Kratos.CAUCHY_STRESS_TENSOR)
 
         # Check the stresses at a few integration points near the bottom of the _bottom_ layer
         integration_points = [(234, 0),  # far left
@@ -458,7 +459,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         test_path = test_helper.get_file_path(os.path.join("test_k0_procedure_process", "test_k0_procedure_with_tilted_layers"))
         simulation = test_helper.run_kratos(test_path)
 
-        cauchy_stress_tensors = test_helper.get_on_integration_points(simulation, Kratos.CAUCHY_STRESS_TENSOR)
+        cauchy_stress_tensors = result_utilities.get_on_integration_points(simulation, Kratos.CAUCHY_STRESS_TENSOR)
 
         # Check the stresses at a few integration points near the bottom of the _bottom_ layer
         integration_point = (253, 0)  # far left
@@ -494,7 +495,7 @@ class KratosGeoMechanicsK0ProcedureProcessTests(KratosUnittest.TestCase):
         test_path = test_helper.get_file_path(os.path.join("test_k0_procedure_process", "test_k0_procedure_k0_nc_3D"))
         simulation = test_helper.run_kratos(test_path)
 
-        cauchy_stress_tensors = test_helper.get_on_integration_points(simulation, Kratos.CAUCHY_STRESS_TENSOR)
+        cauchy_stress_tensors = result_utilities.get_on_integration_points(simulation, Kratos.CAUCHY_STRESS_TENSOR)
 
         k0_nc = 0.5
         # Check the stresses at a few integration points

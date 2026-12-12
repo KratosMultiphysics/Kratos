@@ -3,6 +3,7 @@ import os
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 import KratosMultiphysics.GeoMechanicsApplication.run_multiple_stages as run_multiple_stages
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 class KratosGeoMechanicsTransientGroundWaterFlowTests(KratosUnittest.TestCase):
@@ -14,7 +15,7 @@ class KratosGeoMechanicsTransientGroundWaterFlowTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
         stages = run_multiple_stages.run_stages(file_path, 2)
 
-        water_pressure_stage_2 = test_helper.get_water_pressure(stages[-1])
+        water_pressure_stage_2 = result_utilities.get_water_pressure(stages[-1])
 
         p_height_1_72_m = water_pressure_stage_2[32]
 
@@ -25,7 +26,7 @@ class KratosGeoMechanicsTransientGroundWaterFlowTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
         stages = run_multiple_stages.run_stages(file_path, 2)
 
-        water_pressure_stage_2 = test_helper.get_water_pressure(stages[-1])
+        water_pressure_stage_2 = result_utilities.get_water_pressure(stages[-1])
 
         p_height_1_72_m = water_pressure_stage_2[32]
 
@@ -36,7 +37,7 @@ class KratosGeoMechanicsTransientGroundWaterFlowTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
         stages = run_multiple_stages.run_stages(file_path, 2)
 
-        water_pressure = test_helper.get_water_pressure(stages[-1])
+        water_pressure = result_utilities.get_water_pressure(stages[-1])
 
         p_height_1_72_m = water_pressure[87]
 

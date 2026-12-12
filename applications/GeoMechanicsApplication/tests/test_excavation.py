@@ -6,6 +6,7 @@ import KratosMultiphysics as Kratos
 from KratosMultiphysics.GeoMechanicsApplication import *
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 
 import test_helper
 
@@ -26,7 +27,7 @@ class KratosGeoMechanicsExcavationTests(KratosUnittest.TestCase):
 
         simulation = test_helper.run_kratos(file_path)
 
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
 
         bottom_nodes = [5, 7, 9, 12]
 
@@ -52,7 +53,7 @@ class KratosGeoMechanicsExcavationTests(KratosUnittest.TestCase):
 
         simulation = test_helper.run_kratos(file_path)
 
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
 
         bottom_nodes = [5, 7, 9, 12]
         # check if bottom nodes are not moving
@@ -78,7 +79,7 @@ class KratosGeoMechanicsExcavationTests(KratosUnittest.TestCase):
 
         simulation = test_helper.run_kratos(file_path)
 
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
 
         bottom_nodes = [5, 7, 9, 12]
         # check if bottom nodes are not moving
@@ -102,7 +103,7 @@ class KratosGeoMechanicsExcavationTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('.','excavation_tests',test_name +'.gid'))
         simulation = test_helper.run_kratos(file_path)
 
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
 
         bottom_nodes = [5, 7, 9, 12]
         # check if bottom nodes are not moving

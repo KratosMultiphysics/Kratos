@@ -11,6 +11,7 @@ from KratosMultiphysics.GeoMechanicsApplication.gid_output_file_reader import (
     GiDOutputFileReader,
 )
 from KratosMultiphysics.GeoMechanicsApplication.unit_conversions import Pa_to_kPa
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 
 if test_helper.want_test_plots():
     import KratosMultiphysics.GeoMechanicsApplication.geo_plot_utilities as plot_utils
@@ -49,8 +50,8 @@ class KratosGeoMechanicsPartialSaturation(KratosUnittest.TestCase):
         for stage_parameters in parameters_stages:
             stage = analysis.GeoMechanicsAnalysis(model, stage_parameters)
             stage.Run()
-            stage_water_pressure.append(test_helper.get_water_pressure(stage))
-            coords.append(test_helper.get_nodal_coordinates(stage))
+            stage_water_pressure.append(result_utilities.get_water_pressure(stage))
+            coords.append(result_utilities.get_nodal_coordinates(stage))
 
         os.chdir(initial_directory)
         # get y coords of all the nodes
@@ -116,7 +117,7 @@ class KratosGeoMechanicsPartialSaturation(KratosUnittest.TestCase):
         output_data = reader.read_output_from(
             os.path.join(file_path, "rising_falling_phreatic_level_pw_quad4n.post.res")
         )
-        coords = test_helper.get_nodal_coordinates(simulation)
+        coords = result_utilities.get_nodal_coordinates(simulation)
         times = [1.0, 5.0, 9.0, 13.0, 17.0, 21.0, 25.0, 29.0]
         water_levels = [-4.0, -3.0, -2.0, -1.0, -2.0, -3.0, -4.0, -5.0]
         for time, water_level in zip(times, water_levels):

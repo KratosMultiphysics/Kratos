@@ -1,6 +1,7 @@
 import os
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 
@@ -16,7 +17,7 @@ class KratosGeoMechanicsTransientThermalTests(KratosUnittest.TestCase):
     def simulate_thermal_case(self, test_name):
         file_path = test_helper.get_file_path(os.path.join('test_thermal_element', test_name))
         simulation = test_helper.run_kratos(file_path)
-        return test_helper.get_temperature(simulation)
+        return result_utilities.get_temperature(simulation)
 
     def test_thermal_heat_flux_2D3N(self):
         temperature = self.simulate_thermal_case('test_thermal_heat_flux/test_thermal_heat_flux_2D3N')

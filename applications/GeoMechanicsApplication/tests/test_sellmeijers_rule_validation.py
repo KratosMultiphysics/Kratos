@@ -5,6 +5,7 @@ import math
 from parameterized import parameterized
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 
 sys.path.append(os.path.join('..', 'python_scripts'))
 import test_helper
@@ -73,8 +74,8 @@ class TestSellmeijersRuleValidation(KratosUnittest.TestCase):
     def model_kratos_run(self, file_path, head, model=None):
         self.change_head_level_polder_side(file_path, head)
         simulation = test_helper.run_kratos(file_path, model)
-        pipe_active = test_helper.get_pipe_active_in_elements(simulation)
-        length = test_helper.get_pipe_length(simulation)
+        pipe_active = result_utilities.get_pipe_active_in_elements(simulation)
+        length = result_utilities.get_pipe_length(simulation)
 
         model = simulation.model
         return all(pipe_active), length, model

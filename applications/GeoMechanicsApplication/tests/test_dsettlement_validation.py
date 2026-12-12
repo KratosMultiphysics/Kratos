@@ -1,6 +1,7 @@
 from KratosMultiphysics.GeoMechanicsApplication.gid_output_file_reader import GiDOutputFileReader
 from KratosMultiphysics.GeoMechanicsApplication import unit_conversions
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import os
 import pathlib
 
@@ -84,7 +85,7 @@ def make_settlement_history_plot(
 
     data_series_collection.append(
         plot_utils.DataSeries(
-            test_helper.get_data_points_from_file(
+            result_utilities.get_data_points_from_file(
                 path_to_ref_data_points, extract_time_and_settlement_from_line
             ),
             "D-Settlement",
@@ -112,7 +113,7 @@ def make_settlement_history_plot(
 
 
 def get_ref_y_coordinates(post_msh_file_path, node_ids):
-    coordinates = test_helper.read_coordinates_from_post_msh_file(
+    coordinates = result_utilities.read_coordinates_from_post_msh_file(
         post_msh_file_path, node_ids=node_ids
     )
 
@@ -136,7 +137,7 @@ def make_stress_over_y_plot(
 
     # Extract reference data points from files
     for item in ref_data:
-        data_points = test_helper.get_data_points_from_file(
+        data_points = result_utilities.get_data_points_from_file(
             item["file_path"], extract_stress_and_y_from_line
         )
         data_series_collection.append(

@@ -4,8 +4,7 @@ from typing import Dict, List, Optional, Union
 
 import KratosMultiphysics as Kratos
 from KratosMultiphysics.project import Project
-
-import test_helper
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 
 
 NodalValue = Union[float, List[float]]
@@ -66,7 +65,7 @@ def run_multistage_analysis_with_intermediate_save_and_load(project_parameters) 
 
 
 def _parse_gid_ascii_nodal_variable(filepath: Path, variable_name: str) -> NodalSeries:
-    result = test_helper.get_nodal_variable_from_ascii(str(filepath), variable_name)
+    result = result_utilities.get_nodal_variable_from_ascii(str(filepath), variable_name)
 
     if not result:
         raise RuntimeError(f"Variable '{variable_name}' not found in {filepath}")

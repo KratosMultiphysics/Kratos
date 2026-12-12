@@ -2,6 +2,7 @@ import os
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 from KratosMultiphysics.GeoMechanicsApplication.gid_output_file_reader import GiDOutputFileReader
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 result_extension = '.post.res'
@@ -29,7 +30,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
-        water_pressure = test_helper.get_water_pressure(simulation)
+        water_pressure = result_utilities.get_water_pressure(simulation)
 
         p_bot_left = water_pressure[0]
         p_bot_middle = water_pressure[47]
@@ -105,7 +106,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
-        water_pressure = test_helper.get_water_pressure(simulation)
+        water_pressure = result_utilities.get_water_pressure(simulation)
 
         p_bot_left = water_pressure[0]
         p_bot_middle = water_pressure[47]
@@ -133,7 +134,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
-        water_pressure = test_helper.get_water_pressure(simulation)
+        water_pressure = result_utilities.get_water_pressure(simulation)
 
         p_bot_left = water_pressure[0]
         p_bot_middle = water_pressure[47]
@@ -259,7 +260,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         simulation = test_helper.run_kratos(file_path)
 
         # Get water pressure in all the nodes
-        water_pressure = test_helper.get_water_pressure(simulation)
+        water_pressure = result_utilities.get_water_pressure(simulation)
 
         # get node information of the bottom nodes in the geometry
         bottom_n_nbrs = [0, 2, 4, 9, 16, 24, 34, 47, 61, 78, 96, 115, 136, 162, 185]
@@ -295,7 +296,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
-        water_pressure = test_helper.get_water_pressure(simulation)
+        water_pressure = result_utilities.get_water_pressure(simulation)
 
         # Node numbers of the left and right boundary of the middle block
         middle_left_n_nbrs = [181, 155, 134, 110, 92, 75, 59, 45]
@@ -374,7 +375,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         :return:
         """
         # get total stresses
-        total_stresses = test_helper.get_total_stress_tensor(simulation)
+        total_stresses = result_utilities.get_total_stress_tensor(simulation)
         total_stresses_xx = [integration_point[0,0] for element in total_stresses for integration_point in element]
 
         if n_dim >= 2:
@@ -383,7 +384,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
             total_stresses_zz = [integration_point[2,2] for element in total_stresses for integration_point in element]
 
         # get effective stresses
-        efective_stresses = test_helper.get_cauchy_stress_tensor(simulation)
+        efective_stresses = result_utilities.get_cauchy_stress_tensor(simulation)
         efective_stresses_xx = [integration_point[0,0] for element in efective_stresses for integration_point in element]
         if n_dim >= 2:
             efective_stresses_yy = [integration_point[1,1] for element in efective_stresses
@@ -393,7 +394,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
                                     for integration_point in element]
 
         # get strains
-        green_lagrange_strains = test_helper.get_green_lagrange_strain_tensor(simulation)
+        green_lagrange_strains = result_utilities.get_green_lagrange_strain_tensor(simulation)
         green_lagrange_strains_xx = [integration_point[0,0] for element in green_lagrange_strains for integration_point in
                                      element]
         if n_dim >= 2:
@@ -404,17 +405,17 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
                                          for integration_point in element]
 
         # get displacements
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
         x_displacements = [displacement[0] for displacement in displacements]
         if n_dim >= 3:
             z_displacements = [displacement[2] for displacement in displacements]
 
         # get water pressures
-        water_pressures = test_helper.get_water_pressure(simulation)
+        water_pressures = result_utilities.get_water_pressure(simulation)
 
         # get coordinates
-        nodal_coordinates = test_helper.get_nodal_coordinates(simulation)
-        gauss_coordinates = test_helper.get_gauss_coordinates(simulation)
+        nodal_coordinates = result_utilities.get_nodal_coordinates(simulation)
+        gauss_coordinates = result_utilities.get_gauss_coordinates(simulation)
 
         # get the coordinates of all gauss points in a list
         if n_dim >= 2:

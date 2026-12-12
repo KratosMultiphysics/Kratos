@@ -6,6 +6,7 @@ import KratosMultiphysics.GeoMechanicsApplication as KratosGeo
 import KratosMultiphysics.GeoMechanicsApplication.geomechanics_analysis as analysis
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 
 import test_helper
 
@@ -34,7 +35,7 @@ class KratosGeoMechanicsSoilStructureInteractionTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
 
         # check if displacement in soil at both sides of truss is equal
         self.assertAlmostEqual(displacements[6][0], displacements[8][0])
@@ -51,7 +52,7 @@ class KratosGeoMechanicsSoilStructureInteractionTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
 
         # check if displacement in soil at both sides of truss is equal
         self.assertAlmostEqual(displacements[6][0], displacements[8][0])

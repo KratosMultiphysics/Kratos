@@ -3,6 +3,7 @@ import os
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.GeoMechanicsApplication as KratosGeo
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 class KratosGeoMechanicsInterfaceElementTests(KratosUnittest.TestCase):
@@ -44,7 +45,7 @@ class KratosGeoMechanicsInterfaceElementTests(KratosUnittest.TestCase):
 
 
     def assert_outputs_for_3_plus_3_line_interface_element(self, simulation):
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
 
         # Check the horizontal element
         shear_traction = 667.0
@@ -56,13 +57,13 @@ class KratosGeoMechanicsInterfaceElementTests(KratosUnittest.TestCase):
             self.assertAlmostEqual(displacements[index][0], expected_horizontal_displacement)
             self.assertAlmostEqual(displacements[index][1], expected_vertical_displacement)
 
-        tractions = test_helper.get_on_integration_points(simulation, KratosGeo.GEO_EFFECTIVE_TRACTION_VECTOR)
+        tractions = result_utilities.get_on_integration_points(simulation, KratosGeo.GEO_EFFECTIVE_TRACTION_VECTOR)
         tractions_horizontal_element = tractions[0]
         for index in range(3):
             self.assertAlmostEqual(tractions_horizontal_element[index][0], -normal_traction)
             self.assertAlmostEqual(tractions_horizontal_element[index][1], -shear_traction)
 
-        relative_displacements = test_helper.get_on_integration_points(simulation, KratosGeo.GEO_RELATIVE_DISPLACEMENT_VECTOR)
+        relative_displacements = result_utilities.get_on_integration_points(simulation, KratosGeo.GEO_RELATIVE_DISPLACEMENT_VECTOR)
         relative_displacements_horizontal_element = relative_displacements[0]
         for index in range(3):
             # Notice the first index is the normal displacement (which is vertical for this horizontally oriented
@@ -97,17 +98,17 @@ class KratosGeoMechanicsInterfaceElementTests(KratosUnittest.TestCase):
     def assert_results_of_multi_stage_test(self, stage, displacement_vector):
         expected_displacement_vectors = [[0.0, 0.0, 0.0]] * 3  # the first three nodes have been fixed
         expected_displacement_vectors += [displacement_vector] * 3  # the last three nodes have prescribed non-zero displacements
-        self.assertVectorsAlmostEqual(test_helper.get_displacement(stage), expected_displacement_vectors)
+        self.assertVectorsAlmostEqual(result_utilities.get_displacement(stage), expected_displacement_vectors)
 
         expected_normal_relative_displacement = displacement_vector[1]
         expected_tangential_relative_displacement = displacement_vector[0]
         expected_relative_displacement_vectors = [[expected_normal_relative_displacement, expected_tangential_relative_displacement]] * 3
-        self.assertVectorsAlmostEqual(test_helper.get_on_integration_points(stage, KratosGeo.GEO_RELATIVE_DISPLACEMENT_VECTOR)[0],
+        self.assertVectorsAlmostEqual(result_utilities.get_on_integration_points(stage, KratosGeo.GEO_RELATIVE_DISPLACEMENT_VECTOR)[0],
                                       expected_relative_displacement_vectors)
 
         expected_traction_vectors = [[self.normal_stiffness * expected_normal_relative_displacement,
                                       self.shear_stiffness * expected_tangential_relative_displacement]] * 3
-        self.assertVectorsAlmostEqual(test_helper.get_on_integration_points(stage, KratosGeo.GEO_EFFECTIVE_TRACTION_VECTOR)[0],
+        self.assertVectorsAlmostEqual(result_utilities.get_on_integration_points(stage, KratosGeo.GEO_EFFECTIVE_TRACTION_VECTOR)[0],
                                       expected_traction_vectors)
 
 
@@ -167,12 +168,12 @@ class KratosGeoMechanicsInterfaceElementTests(KratosUnittest.TestCase):
     def assert_results_of_multi_stage_test_with_reset_totals(self, stage, displacement_vector):
         expected_displacement_vectors = [[0.0, 0.0, 0.0]] * 3  # the first three nodes have been fixed
         expected_displacement_vectors += [displacement_vector] * 3  # the last three nodes have prescribed non-zero displacements
-        self.assertVectorsAlmostEqual(test_helper.get_displacement(stage), expected_displacement_vectors)
+        self.assertVectorsAlmostEqual(result_utilities.get_displacement(stage), expected_displacement_vectors)
 
         expected_normal_relative_displacement = displacement_vector[1]
         expected_tangential_relative_displacement = displacement_vector[0]
         expected_relative_displacement_vectors = [[expected_normal_relative_displacement, expected_tangential_relative_displacement]] * 3
-        self.assertVectorsAlmostEqual(test_helper.get_on_integration_points(stage, KratosGeo.GEO_RELATIVE_DISPLACEMENT_VECTOR)[0],
+        self.assertVectorsAlmostEqual(result_utilities.get_on_integration_points(stage, KratosGeo.GEO_RELATIVE_DISPLACEMENT_VECTOR)[0],
                                       expected_relative_displacement_vectors)
 
     def test_multi_stage_3_plus_3_line_interface_element_with_neumann_conditions_and_reset_totals(self):

@@ -9,6 +9,7 @@ import KratosMultiphysics.GeoMechanicsApplication as KratosGeo
 import KratosMultiphysics.GeoMechanicsApplication.geomechanics_analysis as analysis
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 
 import test_helper
 
@@ -41,7 +42,7 @@ class KratosGeoMechanicsBenchmarkSet1(KratosUnittest.TestCase):
 
         simulation = test_helper.run_kratos(file_path)
 
-        strain_tensor = test_helper.get_green_lagrange_strain_tensor(simulation)
+        strain_tensor = result_utilities.get_green_lagrange_strain_tensor(simulation)
 
         # check strain_tensor on all gauss points
         for i in range(len(strain_tensor)):
@@ -62,11 +63,11 @@ class KratosGeoMechanicsBenchmarkSet1(KratosUnittest.TestCase):
         simulation = test_helper.run_kratos(file_path)
 
         # get results
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
         max_x_disp = max([abs(displacement[0]) for displacement in displacements])
         max_y_disp = max([abs(displacement[1]) for displacement in displacements])
 
-        moments = [value * -1.0 for value in flatten(test_helper.get_bending_moments(simulation))]
+        moments = [value * -1.0 for value in flatten(result_utilities.get_bending_moments(simulation))]
         max_moment, min_moment = max(moments), min(moments)
 
         # calculate analytical solution

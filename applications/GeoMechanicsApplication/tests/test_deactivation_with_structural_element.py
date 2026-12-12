@@ -7,6 +7,7 @@ import KratosMultiphysics.GeoMechanicsApplication
 from KratosMultiphysics.GeoMechanicsApplication.geomechanics_analysis import (
     GeoMechanicsAnalysis,
 )
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 
 
 class KratosGeoMechanicsDeactivationWithStructuralTest(KratosUnittest.TestCase):
@@ -44,7 +45,7 @@ class KratosGeoMechanicsDeactivationWithStructuralTest(KratosUnittest.TestCase):
                 parameters = KratosMultiphysics.Parameters(parameter_file.read())
             simulation = GeoMechanicsAnalysis(model, parameters)
             simulation.Run()
-            displacements = test_helper.get_displacement(simulation)
+            displacements = result_utilities.get_displacement(simulation)
             self.assertAlmostEqual(
                 displacements[2][1], expected_y_displacement_node_3, 4
             )

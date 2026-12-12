@@ -5,6 +5,7 @@ sys.path.append(os.path.join('..', '..', '..'))
 sys.path.append(os.path.join('..', 'python_scripts'))
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 class KratosGeoMechanicsCurvedBeamElementTests(KratosUnittest.TestCase):
@@ -25,7 +26,7 @@ class KratosGeoMechanicsCurvedBeamElementTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
-        displacements = test_helper.get_displacement(simulation)
+        displacements = result_utilities.get_displacement(simulation)
         x_displacements = [displacement[0] for displacement in displacements]
 
         node_number = 15

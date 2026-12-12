@@ -3,6 +3,7 @@ from functools import reduce
 import math
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 
@@ -79,19 +80,20 @@ class TestElementaryGroundWaterFlow(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
         simulation = test_helper.run_kratos(file_path)
         p3 = {"value_name": "water pressure at n3 [kPa]", "test_result": -20000,
-              "kratos_results": test_helper.get_water_pressure(simulation)[0], "round": True}
+              "kratos_results": result_utilities.get_water_pressure(simulation)[0], "round": True}
         p4 = {"value_name": "water pressure at n4 [kPa]", "test_result": -20000,
-              "kratos_results": test_helper.get_water_pressure(simulation)[1], "round": True}
-        phi4_value = test_helper.get_hydraylic_head_with_intergration_points(simulation)[2][11]
-        phi3_value = test_helper.get_hydraylic_head_with_intergration_points(simulation)[2][8]
-        phi2_value = test_helper.get_hydraylic_head_with_intergration_points(simulation)[2][0]
-        phi1_value = test_helper.get_hydraylic_head_with_intergration_points(simulation)[2][1]
+              "kratos_results": result_utilities.get_water_pressure(simulation)[1], "round": True}
+        _, _, heads = result_utilities.get_hydraulic_head_with_integration_points(simulation)
+        phi4_value = heads[11]
+        phi3_value = heads[8]
+        phi2_value = heads[0]
+        phi1_value = heads[1]
         phi4 = {"value_name": "head at n4 [m]", "test_result": 0, "kratos_results": phi4_value, "round": True}
         phi3 = {"value_name": "head at n3 [m]", "test_result": 0, "kratos_results": phi3_value, "round": True}
         phi2 = {"value_name": "head at n2 [m]", "test_result": 0, "kratos_results": phi2_value, "round": True}
         phi1 = {"value_name": "head at n1 [m]", "test_result": 0, "kratos_results": phi1_value, "round": True}
         hydraylic_disc = {"value_name": "specific discharge [m/s]", "test_result": 0,
-                          "kratos_results": sum(test_helper.get_hydraulic_discharge(simulation)), "round": True}
+                          "kratos_results": sum(result_utilities.get_hydraulic_discharge(simulation)), "round": True}
         result_list = [p3, p4, phi1, phi2, phi3, phi4, hydraylic_disc]
         self.latex_writer.write_latex_file_and_assert(result_list)
 
@@ -103,12 +105,12 @@ class TestElementaryGroundWaterFlow(KratosUnittest.TestCase):
                                       "benchmark_1_saturated_flow_pressure_bound.tex")
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
         simulation = test_helper.run_kratos(file_path)
-        flow_rate_1 = test_helper.get_hydraulic_discharge(simulation)[0]
-        flow_rate_2 = test_helper.get_hydraulic_discharge(simulation)[1]
-        flow_rate_3 = test_helper.get_hydraulic_discharge(simulation)[3]
-        flow_rate_4 = test_helper.get_hydraulic_discharge(simulation)[4]
-        _, y, head_list = test_helper.get_hydraylic_head_with_intergration_points(simulation)
-        specific_discharge = reduce(lambda a, b: a + b if b > 0 else a, test_helper.get_hydraulic_discharge(simulation),
+        flow_rate_1 = result_utilities.get_hydraulic_discharge(simulation)[0]
+        flow_rate_2 = result_utilities.get_hydraulic_discharge(simulation)[1]
+        flow_rate_3 = result_utilities.get_hydraulic_discharge(simulation)[3]
+        flow_rate_4 = result_utilities.get_hydraulic_discharge(simulation)[4]
+        _, y, head_list = result_utilities.get_hydraulic_head_with_integration_points(simulation)
+        specific_discharge = reduce(lambda a, b: a + b if b > 0 else a, result_utilities.get_hydraulic_discharge(simulation),
                                     0)
 
         analytical_flow_rate = self.flow_calculations.flow_rate(self.flow_calculations.specific_dicharge(1), 1)
@@ -150,15 +152,15 @@ class TestElementaryGroundWaterFlow(KratosUnittest.TestCase):
             test_helper.get_file_path("test_elementary_groundwater_flow/benchmark_3_saturated_flow_head_bound.gid/"
                                       "benchmark_3_saturated_flow_head_bound.tex")
         simulation = test_helper.run_kratos(file_path)
-        flow_rate_1 = test_helper.get_hydraulic_discharge(simulation)[0]
-        flow_rate_2 = test_helper.get_hydraulic_discharge(simulation)[1]
-        flow_rate_3 = test_helper.get_hydraulic_discharge(simulation)[3]
-        flow_rate_4 = test_helper.get_hydraulic_discharge(simulation)[4]
-        pore_pressure_1 = test_helper.get_water_pressure(simulation)[0]
-        pore_pressure_2 = test_helper.get_water_pressure(simulation)[1]
-        pore_pressure_3 = test_helper.get_water_pressure(simulation)[3]
-        pore_pressure_4 = test_helper.get_water_pressure(simulation)[4]
-        specific_discharge = reduce(lambda a, b: a + b if b > 0 else a, test_helper.get_hydraulic_discharge(simulation),
+        flow_rate_1 = result_utilities.get_hydraulic_discharge(simulation)[0]
+        flow_rate_2 = result_utilities.get_hydraulic_discharge(simulation)[1]
+        flow_rate_3 = result_utilities.get_hydraulic_discharge(simulation)[3]
+        flow_rate_4 = result_utilities.get_hydraulic_discharge(simulation)[4]
+        pore_pressure_1 = result_utilities.get_water_pressure(simulation)[0]
+        pore_pressure_2 = result_utilities.get_water_pressure(simulation)[1]
+        pore_pressure_3 = result_utilities.get_water_pressure(simulation)[3]
+        pore_pressure_4 = result_utilities.get_water_pressure(simulation)[4]
+        specific_discharge = reduce(lambda a, b: a + b if b > 0 else a, result_utilities.get_hydraulic_discharge(simulation),
                                     0)
         analytical_flow_rate = self.flow_calculations.flow_rate(self.flow_calculations.specific_dicharge(1), 1)
         flow_rate_1_value = {"value_name": "flow rate Q1 [$m^{3}/s$]", "test_result": analytical_flow_rate,
@@ -196,13 +198,14 @@ class TestElementaryGroundWaterFlow(KratosUnittest.TestCase):
         test_name = 'test_elementary_groundwater_flow/benchmark_4_saturated_flux_bound.gid'
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
         simulation = test_helper.run_kratos(file_path)
-        flow_rate_1 = test_helper.get_hydraulic_discharge(simulation)[0]
-        flow_rate_2 = test_helper.get_hydraulic_discharge(simulation)[1]
-        flow_rate_3 = test_helper.get_hydraulic_discharge(simulation)[3]
-        flow_rate_4 = test_helper.get_hydraulic_discharge(simulation)[4]
+        flow_rate_1 = result_utilities.get_hydraulic_discharge(simulation)[0]
+        flow_rate_2 = result_utilities.get_hydraulic_discharge(simulation)[1]
+        flow_rate_3 = result_utilities.get_hydraulic_discharge(simulation)[3]
+        flow_rate_4 = result_utilities.get_hydraulic_discharge(simulation)[4]
         self.assertTrue(math.isclose(abs(flow_rate_1), abs(self.flow_calculations.flow_rate(self.flow_calculations.specific_dicharge(1), 1))))
         self.assertTrue(math.isclose(abs(flow_rate_2), abs(self.flow_calculations.flow_rate(self.flow_calculations.specific_dicharge(1), 1))))
         self.assertTrue(math.isclose(abs(flow_rate_3), abs(self.flow_calculations.flow_rate(self.flow_calculations.specific_dicharge(1), 1))))
         self.assertTrue(math.isclose(abs(flow_rate_4), abs(self.flow_calculations.flow_rate(self.flow_calculations.specific_dicharge(1), 1))))
-        self.assertTrue(math.isclose(test_helper.get_hydraylic_head_with_intergration_points(simulation)[2][8], -1.5))
-        self.assertTrue(math.isclose(test_helper.get_hydraylic_head_with_intergration_points(simulation)[2][11], -1.5))
+        _, _, heads = result_utilities.get_hydraulic_head_with_integration_points(simulation)
+        self.assertTrue(math.isclose(heads[8], -1.5))
+        self.assertTrue(math.isclose(heads[11], -1.5))

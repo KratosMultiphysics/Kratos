@@ -3,6 +3,7 @@ import os
 import json
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 from KratosMultiphysics.GeoMechanicsApplication.gid_output_file_reader import GiDOutputFileReader
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 import test_helper
 
 class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
@@ -172,14 +173,14 @@ class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
         :param n_dim: number of dimensions
         :return:
         """
-        total_stresses = test_helper.get_total_stress_tensor(simulation)
+        total_stresses = result_utilities.get_total_stress_tensor(simulation)
         total_stresses_xx = [integration_point[0,0] for element in total_stresses for integration_point in element]
         if n_dim >= 2:
             total_stresses_yy = [integration_point[1,1] for element in total_stresses for integration_point in element]
         if n_dim >= 3:
             total_stresses_zz = [integration_point[2,2] for element in total_stresses for integration_point in element]
 
-        effective_stresses = test_helper.get_cauchy_stress_tensor(simulation)
+        effective_stresses = result_utilities.get_cauchy_stress_tensor(simulation)
         effective_stresses_xx = [integration_point[0,0] for element in effective_stresses for integration_point in element]
         if n_dim >= 2:
             effective_stresses_yy = [integration_point[1,1] for element in effective_stresses for integration_point in element]
@@ -194,7 +195,7 @@ class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
         if n_dim >= 3:
             z_displacements = [displacement[2] for displacement in displacements]
 
-        green_lagrange_strains = test_helper.get_green_lagrange_strain_tensor(simulation)
+        green_lagrange_strains = result_utilities.get_green_lagrange_strain_tensor(simulation)
         green_lagrange_strains_xx = [integration_point[0,0] for element in green_lagrange_strains for integration_point in
                                      element]
         if n_dim == 2:

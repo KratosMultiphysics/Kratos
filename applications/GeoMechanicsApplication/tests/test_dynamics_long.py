@@ -5,6 +5,7 @@ import math
 
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 
 import test_helper
 from strip_load_semi_analytical_solution import StripLoad
@@ -92,7 +93,7 @@ class KratosGeoMechanicsDynamicsLongTests(KratosUnittest.TestCase):
                 # get element mean vertical cauchy stress
                 element_stress = element.CalculateOnIntegrationPoints(Kratos.CAUCHY_STRESS_VECTOR,
                                                                       json_model_part.ProcessInfo)
-                vert_stress = test_helper.compute_mean_list([gauss_stress[1] for gauss_stress in element_stress])
+                vert_stress = result_utilities.compute_mean_list([gauss_stress[1] for gauss_stress in element_stress])
 
                 calculated_vert_stresses.append(vert_stress)
 

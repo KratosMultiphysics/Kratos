@@ -6,6 +6,7 @@ import KratosMultiphysics as Kratos
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 from KratosMultiphysics.GeoMechanicsApplication.gid_output_file_reader import GiDOutputFileReader
 import KratosMultiphysics.GeoMechanicsApplication.run_multiple_stages as run_multiple_stages
+from KratosMultiphysics.GeoMechanicsApplication import result_utilities
 
 import test_helper
 import analytical_solutions
@@ -44,7 +45,7 @@ class OneDimensionalConsolidationTestBase(KratosUnittest.TestCase):
 
     def _get_y_coordinates_of_all_nodes(self):
         post_msh_file_path = os.path.join(self.test_path, "1D-Consolidationtest_stage1.post.msh")
-        return [coord[1] + 1.0 for coord in test_helper.read_coordinates_from_post_msh_file(post_msh_file_path)]
+        return [coord[1] + 1.0 for coord in result_utilities.read_coordinates_from_post_msh_file(post_msh_file_path)]
 
 
     def _get_analytical_relative_water_pressures(self, t_v, y_coordinates):
