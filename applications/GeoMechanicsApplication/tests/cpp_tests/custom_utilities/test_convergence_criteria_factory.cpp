@@ -10,6 +10,7 @@
 //  Main authors:    Richard Faasse
 //
 
+#include "containers/model.h"
 #include "custom_utilities/convergence_criteria_factory.hpp"
 #include "spaces/default_spaces.h"
 #include "tests/cpp_tests/geo_mechanics_fast_suite.h"
@@ -144,6 +145,46 @@ KRATOS_TEST_CASE_IN_SUITE(Create_Throws_WhenConvergenceCriterionIsUnknown, Krato
 {
     const auto invalid_parameters = Parameters{R"({"convergence_criterion" : "something_unknown" })"};
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(ConvergenceCriteriaFactoryType::Create(invalid_parameters), "The convergence_criterion (something_unknown) is unknown, supported criteria are: and_criterion, displacement_and_water_pressure_criterion, displacement_criterion, or_criterion, residual_criterion, water_pressure_criterion");
+}
+
+KRATOS_TEST_CASE_IN_SUITE(ConvergenceCriteriaFactory_CombinesResidualWithSolverVariable,
+                          KratosGeoMechanicsFastSuite)
+{
+    Model model;
+    auto& r_model_part = model.CreateModelPart("Main");
+    r_model_part.AddNodalSolutionStepVariable(WATER_PRESSURE);
+    r_model_part.AddNodalSolutionStepVariable(TEMPERATURE);
+    const auto p_node = r_model_part.CreateNewNode(1, 0.0, 0.0, 0.0);
+    p_node->AddDof(WATER_PRESSURE).SetEquationId(0);
+    p_node->AddDof(TEMPERATURE).SetEquationId(1);
+    ModelPart::DofsArrayType dofs;
+    dofs.push_back(p_node->pGetDof(WATER_PRESSURE));
+    dofs.push_back(p_node->pGetDof(TEMPERATURE));
+
+    auto settings = Parameters{R"({
+        "convergence_criterion": "and_criterion",
+        "residual_relative_tolerance": 1.0e-4,
+        "residual_absolute_tolerance": 1.0e-9,
+        "water_pressure_relative_tolerance": 1.0e-4,
+        "water_pressure_absolute_tolerance": 1.0e-9,
+        "temperature_relative_tolerance": 1.0e-4,
+        "temperature_absolute_tolerance": 1.0e-9
+    })"};
+    const auto matrix    = CompressedMatrix{};
+    auto       increment = Vector(2, 0.0);
+    increment[0]         = 1.0; // Only temperature has converged.
+
+    // For AND let the residual converge. For OR keep it unconverged.
+    for (const auto& r_name : {"and_criterion"s, "or_criterion"s}) {
+        settings["convergence_criterion"].SetString(r_name);
+        const auto residual = Vector(2, r_name == "and_criterion" ? 0.0 : 1.0);
+        const auto p_pw     = ConvergenceCriteriaFactoryType::CreateForPw(settings);
+        const auto p_t      = ConvergenceCriteriaFactoryType::CreateForT(settings);
+        p_pw->InitializeSolutionStep(r_model_part, dofs, matrix, increment, residual);
+        p_t->InitializeSolutionStep(r_model_part, dofs, matrix, increment, residual);
+        KRATOS_EXPECT_FALSE(p_pw->PostCriteria(r_model_part, dofs, matrix, increment, residual));
+        KRATOS_EXPECT_TRUE(p_t->PostCriteria(r_model_part, dofs, matrix, increment, residual));
+    }
 }
 
 class CreateResidualCriterionMasterResidualTest : public ::testing::TestWithParam<std::pair<std::string, bool>>

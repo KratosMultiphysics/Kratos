@@ -3,6 +3,8 @@ import KratosMultiphysics as Kratos
 from KratosMultiphysics.GeoMechanicsApplication import geomechanics_solver
 
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+import KratosMultiphysics.GeoMechanicsApplication as KratosGeo
+from KratosMultiphysics.GeoMechanicsApplication import geomechanics_solvers_wrapper
 
 
 class KratosGeoMechanicsSolverTests(KratosUnittest.TestCase):
@@ -43,12 +45,46 @@ class KratosGeoMechanicsSolverTests(KratosUnittest.TestCase):
             self.create_solver(Kratos.Model(), parameters)
         self.assertTrue("Scaling can not be used if prebuild dynamics is true" in str(context.exception))
 
+    def test_solver_specific_convergence_criteria(self):
+        common = {
+            "residual_criterion": KratosGeo.GeoMechanicsResidualCriteria,
+            "and_criterion": Kratos.AndCriteria,
+            "or_criterion": Kratos.OrCriteria,
+        }
+        supported = {
+            "U_Pw": {
+                **common,
+                "displacement_criterion": Kratos.DisplacementCriteria,
+                "water_pressure_criterion": Kratos.MixedGenericCriteria,
+                "displacement_and_water_pressure_criterion": Kratos.AndCriteria,
+            },
+            "Pw": {**common, "water_pressure_criterion": Kratos.MixedGenericCriteria},
+            "T": {**common, "temperature_criterion": Kratos.MixedGenericCriteria},
+        }
+        all_names = set().union(*supported.values())
+        for solver_type, criteria in supported.items():
+            settings = Kratos.Parameters()
+            settings.AddString("solver_type", solver_type)
+            solver = geomechanics_solvers_wrapper.CreateSolverByParameters(Kratos.Model(), settings, "OpenMP")
+            for name, expected_type in criteria.items():
+                with self.subTest(solver=solver_type, criterion=name):
+                    solver.settings["convergence_criterion"].SetString(name.upper())
+                    criterion = solver._ConstructConvergenceCriterion()
+                    self.assertIsInstance(criterion, expected_type)
+                    self.assertEqual(solver.settings["convergence_criterion"].GetString(), name.upper())
+
+            expected_options = "supported criteria are: " + ", ".join(sorted(criteria))
+            for name in sorted(all_names - criteria.keys()):
+                with self.subTest(solver=solver_type, unsupported=name):
+                    solver.settings["convergence_criterion"].SetString(name)
+                    with self.assertRaisesRegex(RuntimeError, expected_options):
+                        solver._ConstructConvergenceCriterion()
+
     def test_creating_residual_subcriterion_preserves_composite_criterion_setting(self):
         parameters = geomechanics_solver.GeoMechanicalSolver.GetDefaultParameters()
         parameters["convergence_criterion"].SetString("and_criterion")
-        solver = geomechanics_solver.CreateSolver(Kratos.Model(), parameters)
+        criterion = KratosGeo.CreateGeoMechanicsResidualCriterion(parameters)
 
-        solver._MakeResidualCriterion()
-
-        self.assertEqual(solver.settings["convergence_criterion"].GetString(), "and_criterion")
+        self.assertIsInstance(criterion, KratosGeo.GeoMechanicsResidualCriteria)
+        self.assertEqual(parameters["convergence_criterion"].GetString(), "and_criterion")
 

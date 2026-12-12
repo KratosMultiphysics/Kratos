@@ -136,19 +136,5 @@ class PwSolver(GeoSolver):
 
         raise RuntimeError("Apart from Newmark and Backward Euler, other scheme_type are not available.")
 
-    def _ConstructConvergenceCriterion(self, convergence_criterion):
-        if convergence_criterion.lower() == "water_pressure_criterion":
-            return self._MakeWaterPressureCriterion()
-
-        if convergence_criterion.lower() == "residual_criterion":
-            return self._MakeResidualCriterion()
-
-        if convergence_criterion.lower() == "and_criterion":
-            return KratosMultiphysics.AndCriteria(self._MakeResidualCriterion(), self._MakeWaterPressureCriterion())
-
-        if convergence_criterion.lower() == "or_criterion":
-            return KratosMultiphysics.OrCriteria(self._MakeResidualCriterion(), self._MakeWaterPressureCriterion())
-
-        err_msg =  "The requested convergence criterion \"" + convergence_criterion + "\" is not available!\n"
-        err_msg += "Available options are: \"water_pressure_criterion\", \"residual_criterion\", \"and_criterion\", \"or_criterion\""
-        raise RuntimeError(err_msg)
+    def _ConstructConvergenceCriterion(self):
+        return KratosGeo.ConvergenceCriteriaFactory.CreateForPw(self.settings)

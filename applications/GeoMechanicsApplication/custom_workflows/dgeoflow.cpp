@@ -14,6 +14,7 @@
 #include "custom_processes/apply_constant_hydrostatic_pressure_process.h"
 #include "custom_processes/geo_apply_constant_scalar_value_process.h"
 #include "custom_strategies/schemes/backward_euler_quasistatic_Pw_scheme.hpp"
+#include "custom_utilities/convergence_criteria_factory.hpp"
 #include "custom_utilities/file_input_utility.h"
 #include "geo_output_writer.h"
 #include "includes/model_part.h"
@@ -88,11 +89,12 @@ void KratosExecute::ResetModelParts()
 
 KratosExecute::ConvergenceCriteriaType::Pointer KratosExecute::setup_criteria_dgeoflow()
 {
-    const double        rel_tol      = 1.0e-4;
-    const double        abs_tol      = 1.0e-9;
-    const VariableData* p_water_pres = &WATER_PRESSURE;
-    KratosExecute::ConvergenceVariableListType convergence_settings{std::make_tuple(p_water_pres, rel_tol, abs_tol)};
-    return std::make_shared<KratosExecute::MixedGenericCriteriaType>(convergence_settings);
+    const auto settings = Parameters{R"({
+        "convergence_criterion": "water_pressure_criterion",
+        "water_pressure_relative_tolerance": 1.0e-4,
+        "water_pressure_absolute_tolerance": 1.0e-9
+    })"};
+    return ConvergenceCriteriaFactory<SparseSpaceType, LocalSpaceType>::CreateForPw(settings);
 }
 
 KratosExecute::LinearSolverType::Pointer KratosExecute::setup_solver_dgeoflow()

@@ -203,40 +203,8 @@ class UPwSolver(GeoSolver):
 
         raise RuntimeError("Apart from Newmark and Backward Euler, other scheme_type are not available.")
 
-    def _ConstructConvergenceCriterion(self, convergence_criterion):
-
-        if convergence_criterion.lower() == "displacement_criterion":
-            return self._MakeDisplacementCriterion()
-
-        if convergence_criterion.lower() == "residual_criterion":
-           return self._MakeResidualCriterion()
-
-        if convergence_criterion.lower() == "and_criterion":
-            return KratosMultiphysics.AndCriteria(self._MakeResidualCriterion(), self._MakeDisplacementCriterion())
-
-        if convergence_criterion.lower() == "or_criterion":
-            return KratosMultiphysics.OrCriteria(self._MakeResidualCriterion(),  self._MakeDisplacementCriterion())
-
-        if convergence_criterion.lower() == "water_pressure_criterion":
-            return self._MakeWaterPressureCriterion()
-
-        if convergence_criterion.lower() == "displacement_and_water_pressure_criterion":
-            d_and_pw_convergence_criterion = KratosMultiphysics.MixedGenericCriteria([(self._MakeDisplacementCriterion()),(self._MakeWaterPressureCriterion())])
-            d_and_pw_convergence_criterion.SetEchoLevel(self.settings["echo_level"].GetInt())
-            return d_and_pw_convergence_criterion
-
-        err_msg =  "The requested convergence criterion \"" + convergence_criterion + "\" is not available!\n"
-        err_msg += "Available options are: \"displacement_criterion\", \"residual_criterion\", \"and_criterion\", \"or_criterion\", \"water_pressure_criterion\", \"displacement_and_water_pressure_criterion\""
-        raise RuntimeError(err_msg)
-
-    def _MakeDisplacementCriterion(self):
-        relative_tolerance = self.settings["displacement_relative_tolerance"].GetDouble()
-        absolute_tolerance = self.settings["displacement_absolute_tolerance"].GetDouble()
-
-        displacement_criterion = KratosMultiphysics.DisplacementCriteria(relative_tolerance, absolute_tolerance)
-        displacement_criterion.SetEchoLevel(self.settings["echo_level"].GetInt())
-
-        return displacement_criterion
+    def _ConstructConvergenceCriterion(self):
+        return KratosGeo.ConvergenceCriteriaFactory.CreateForUPw(self.settings)
 
     def _CreateBuilderAndSolver(self):
         if (self.settings["block_builder"].GetBool() and
