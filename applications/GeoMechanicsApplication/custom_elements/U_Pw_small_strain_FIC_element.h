@@ -47,7 +47,8 @@ public:
     using UPwBaseElement::mStressVector;
     using UPwBaseElement::mThisIntegrationMethod;
 
-    using ElementVariables = typename UPwSmallStrainElement<TDim, TNumNodes>::ElementVariables;
+    using BaseType         = UPwSmallStrainElement<TDim, TNumNodes>;
+    using ElementVariables = typename BaseType::ElementVariables;
 
     explicit UPwSmallStrainFICElement(IndexType NewId = 0)
         : UPwSmallStrainElement<TDim, TNumNodes>(NewId)

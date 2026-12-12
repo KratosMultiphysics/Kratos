@@ -11,11 +11,13 @@
 //
 
 #include "containers/model.h"
+#include "custom_elements/integration_coefficient_modifier_for_line_element.h"
 #include "custom_elements/transient_thermal_element.h"
 #include "custom_utilities/ublas_utilities.h"
 #include "geo_mechanics_application_variables.h"
 #include "geometries/triangle_2d_10.h"
 #include "geometries/triangle_2d_15.h"
+#include "includes/stream_serializer.h"
 #include "tests/cpp_tests/geo_mechanics_fast_suite.h"
 
 using namespace Kratos;
@@ -260,6 +262,24 @@ KRATOS_TEST_CASE_IN_SUITE(ThermalElement_ReturnsExpectedMatrixAndVector_WhenCalc
     // lhs and the temperature vector, which is 0.0, 1.0, 2.0)
     const auto expected_vector = UblasUtilities::CreateVector({5, -4.5, -0.5});
     ExpectDoubleVectorEqual(expected_vector, right_hand_side);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(TransientThermalLineElement_SaveLoadPreservesModifier, KratosGeoMechanicsFastSuite)
+{
+    Model model;
+    auto& r_model_part = model.CreateModelPart("Main");
+    r_model_part.CreateNewNode(1, 0.0, 0.0, 0.0);
+    r_model_part.CreateNewNode(2, 1.0, 0.0, 0.0);
+    const auto p_element = r_model_part.CreateNewElement(
+        "GeoTransientThermalLineElement2D2N", 1, std::vector<ModelPart::IndexType>{1, 2},
+        r_model_part.CreateNewProperties(0));
+    auto serializer = StreamSerializer{};
+    serializer.save("Element", *p_element);
+    auto loaded = TransientThermalElement<2, 2>{};
+    serializer.load("Element", loaded);
+
+    const auto p_modifier = loaded.CloneIntegrationCoefficientModifier();
+    KRATOS_EXPECT_NE(dynamic_cast<IntegrationCoefficientModifierForLineElement*>(p_modifier.get()), nullptr);
 }
 
 KRATOS_TEST_CASE_IN_SUITE(EquationIdVectorTransientThermalElement2D3N, KratosGeoMechanicsFastSuiteWithoutKernel)

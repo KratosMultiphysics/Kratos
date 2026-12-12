@@ -31,6 +31,11 @@ public:
     virtual double operator()(double                           IntegrationCoefficient,
                               const Geo::IntegrationPointType& rIntegrationPoint,
                               const Element&                   rElement) const = 0;
+
+private:
+    friend Serializer;
+    virtual void save(Serializer&) const {}
+    virtual void load(Serializer&) {}
 };
 
 class KRATOS_API(GEO_MECHANICS_APPLICATION) IntegrationCoefficientsCalculator
@@ -66,8 +71,8 @@ private:
     std::unique_ptr<IntegrationCoefficientModifier> mCoefficientModifier;
 
     friend Serializer;
-    void save(const Serializer& rSerializer) const;
-    void load(const Serializer& rSerializer);
+    void save(Serializer& rSerializer) const;
+    void load(Serializer& rSerializer);
 };
 
 } // namespace Kratos
