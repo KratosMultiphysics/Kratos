@@ -531,16 +531,17 @@ public:
 
 
         //arrays for communication
+        const auto& r_data_comm = r_model_part.GetCommunicator().GetDataCommunicator();
         int nprocessors;
         MPI_Comm_size(MPI_COMM_WORLD, &nprocessors);
 
 
         std::vector< std::vector<unsigned int> > local_gids(nprocessors);
         std::vector< std::vector<unsigned int> > local_ndofs(nprocessors);
-        std::vector< std::vector<unsigned int> > local_keys(nprocessors);
+        std::vector<std::vector<VariableData::KeyType>> local_keys(nprocessors);
         std::vector< std::vector<unsigned int> > remote_gids(nprocessors);
         std::vector< std::vector<unsigned int> > remote_ndofs(nprocessors);
-        std::vector< std::vector<unsigned int> > remote_keys(nprocessors);
+        std::vector<std::vector<VariableData::KeyType>> remote_keys(nprocessors);
         std::vector< int > aux_index(nprocessors,-1);
 
         //here we prepare to send the dofs as we computed them (for the nodes that we DO NOT OWN)
@@ -591,22 +592,16 @@ public:
                 //receive the remote ndofs (same size as the gids)
                 MPI_Sendrecv(local_ndofs[destination].data(), local_ndofs[destination].size(), MPI_INT, destination, send_tag, remote_ndofs[destination].data(), remote_gids_size, MPI_INT, destination, receive_tag,MPI_COMM_WORLD, &status);
 
-                //find the number of non local dofs to receive
-                int remote_keys_size;
-                int local_keys_size = local_keys[destination].size();
-                MPI_Sendrecv(&local_keys_size, 1, MPI_INT, destination, send_tag, &remote_keys_size, 1, MPI_INT, destination, receive_tag,MPI_COMM_WORLD, &status);
-                remote_keys[destination].resize(remote_keys_size);
-
-                //receive the keys
-                MPI_Sendrecv(local_keys[destination].data(), local_keys[destination].size(), MPI_INT, destination, send_tag, remote_keys[destination].data(), remote_keys_size, MPI_INT, destination, receive_tag,MPI_COMM_WORLD, &status);
+                remote_keys[destination] = r_data_comm.SendRecv(
+                    local_keys[destination], destination, send_tag, destination, receive_tag);
             }
         }
         //add the remote dofs to the current dof list and do an unique, so that the non-local dofs are added
         for (int i_color=0; i_color<nprocessors; i_color++)
         {
+            std::size_t counter = 0;
             for (unsigned int i=0; i<remote_gids[i_color].size(); i++)
             {
-                int counter = 0;
                 ModelPart::NodesContainerType::iterator it = r_model_part.Nodes().find(remote_gids[i_color][i]);
                 if(it == r_model_part.NodesEnd())
                 {
@@ -615,14 +610,14 @@ public:
                 }
                 for (unsigned int idof=0; idof<remote_ndofs[i_color][i]; idof++) //loop over the dofs we received for node i
                 {
-                    unsigned int key = remote_keys[i_color][counter++];
+                    const auto key = remote_keys[i_color][counter++];
 
                     Node::DofsContainerType::iterator i_dof;
                     for (i_dof = it->GetDofs().begin() ; i_dof !=  it->GetDofs().end() ; i_dof++)
                         if ((*i_dof)->GetVariable().Key() == key)
                             break;
-                    if(i_dof == it->GetDofs().end())
-                        KRATOS_THROW_ERROR(std::logic_error,"dof not found",**i_dof);
+                    KRATOS_ERROR_IF(i_dof == it->GetDofs().end())
+                        << "Missing DOF with key " << key << " on node " << it->Id() << std::endl;
 
                     Doftemp.push_back( i_dof.base()->get() );
 
@@ -698,15 +693,8 @@ public:
                 //receive the remote ndofs (same size as the gids)
                 MPI_Sendrecv(local_ndofs[destination].data(), local_ndofs[destination].size(), MPI_INT, destination, send_tag, remote_ndofs[destination].data(), remote_gids_size, MPI_INT, destination, receive_tag,MPI_COMM_WORLD, &status);
 
-                //find the number of non local dofs to receive
-                int remote_keys_size;
-                int local_keys_size = local_keys[destination].size();
-                MPI_Sendrecv(&local_keys_size, 1, MPI_INT, destination, send_tag, &remote_keys_size, 1, MPI_INT, destination, receive_tag,MPI_COMM_WORLD, &status);
-                remote_keys[destination].resize(remote_keys_size);
-
-                //receive the keys
-
-                MPI_Sendrecv(local_keys[destination].data(), local_keys[destination].size(), MPI_INT, destination, send_tag, remote_keys[destination].data(), remote_keys_size, MPI_INT, destination, receive_tag,MPI_COMM_WORLD, &status);
+                remote_keys[destination] = r_data_comm.SendRecv(
+                    local_keys[destination], destination, send_tag, destination, receive_tag);
             }
         }
 
@@ -714,9 +702,9 @@ public:
 
         for (int i_color=0; i_color<nprocessors; i_color++)
         {
+            std::size_t counter = 0;
             for (unsigned int i=0; i<remote_gids[i_color].size(); i++)
             {
-                int counter = 0;
                 ModelPart::NodesContainerType::iterator it = r_model_part.Nodes().find(remote_gids[i_color][i]);
                 if(it == r_model_part.NodesEnd())
                 {
@@ -725,12 +713,14 @@ public:
                 }
                 for (unsigned int idof=0; idof<remote_ndofs[i_color][i]; idof++)
                 {
-                    unsigned int key = remote_keys[i_color][counter++];
+                    const auto key = remote_keys[i_color][counter++];
 
                     Node::DofsContainerType::iterator i_dof;
                     for (i_dof = it->GetDofs().begin() ; i_dof !=  it->GetDofs().end() ; i_dof++)
                         if ((*i_dof)->GetVariable().Key() == key)
                             break;
+                    KRATOS_ERROR_IF(i_dof == it->GetDofs().end())
+                        << "Missing DOF with key " << key << " on node " << it->Id() << std::endl;
 
                     Doftemp.push_back( i_dof.base()->get() );
 
@@ -743,9 +733,7 @@ public:
 
         BaseType::mDofSet = Doftemp;
 
-        //throws an execption if there are no Degrees of freedom involved in the analysis
-        if (BaseType::mDofSet.size()==0)
-            KRATOS_THROW_ERROR(std::logic_error, "No degrees of freedom!", "");
+        KRATOS_ERROR_IF(r_data_comm.SumAll(BaseType::mDofSet.size()) == 0) << "No degrees of freedom!" << std::endl;
 
         // Fixing the ghost degrees of freedom
 // 			NodesArrayType& rNodes = r_model_part.Nodes(ModelPart::Kratos_Ghost);

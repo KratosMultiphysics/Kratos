@@ -129,7 +129,7 @@ public:
         }
 
         // defining a map as needed
-        Epetra_Map dof_update_map(-1,index_array.size(), &(*(index_array.begin())),0,rDx.Comm() );
+        Epetra_Map dof_update_map(-1, index_array.size(), index_array.data(), 0, rDx.Comm());
 
         // defining the import instance
         std::unique_ptr<Epetra_Import> p_dof_import(new Epetra_Import(dof_update_map,rDx.Map()));
