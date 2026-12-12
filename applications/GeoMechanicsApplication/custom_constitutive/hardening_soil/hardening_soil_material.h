@@ -53,9 +53,13 @@ public:
 
     [[nodiscard]] double ReferencePressure() const { return mReferencePressure; }
 
+    [[nodiscard]] double PressureFloor() const { return mPressureFloor; }
+
     [[nodiscard]] double PoissonRatio() const { return mPoissonRatio; }
 
     [[nodiscard]] double FailureRatio() const { return mFailureRatio; }
+
+    [[nodiscard]] double CriticalFrictionSine() const { return mSinPhiCritical; }
 
     [[nodiscard]] double PeakDilatancy() const { return mSinPsi; }
 

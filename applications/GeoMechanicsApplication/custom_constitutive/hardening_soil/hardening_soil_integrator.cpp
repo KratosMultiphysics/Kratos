@@ -45,6 +45,11 @@ constexpr double       admissibility_tolerance = 1.e-8;
 constexpr unsigned int max_iterations          = 32;
 constexpr unsigned int max_subdivisions        = 12;
 
+PrincipalMatrix NormalCompliance(double Nu)
+{
+    return (1.0 + Nu) * IdentityMatrix(3) - ScalarMatrix(3, 3, Nu);
+}
+
 PrincipalMatrix Projector(Edge ActiveEdge)
 {
     PrincipalMatrix result = IdentityMatrix(3);
@@ -107,10 +112,15 @@ struct Correction {
         // Only the minor stress enters the modulus. Preserve both elastic
         // principal differences even below the tolerance on confinement.
         if (!IsElastic()) return;
-        mStress[0] = mStress[2] + (mTrial[0] - mTrial[2]);
+        // Do not split a hydrostatic state by roundoff in the trial stress.
+        const double gap = mTrial[0] - mTrial[2];
+        if (mStress[0] == mStress[2] && gap <= roundoff_tolerance * norm_inf(mTrial)) return;
+        mStress[0] = mStress[2] + gap;
         mStress[1] = mStress[2] + (mTrial[1] - mTrial[2]);
     }
 };
+
+using Solution = std::optional<Correction>;
 
 /// Eliminate both hardening multipliers by consistency. Solve for the
 /// principal stresses with the major one augmented by the shear slip.
@@ -133,15 +143,29 @@ public:
         mBranch = mAtCutOff ? Dilatancy::Suppressed : mrMaterial.DilatancyBranch(principal);
         mInitialMinorGradient = MinorGradient(principal);
         mInitialDirections    = std::move(directions);
-        mSlipScale            = mrMaterial.Eur(mInitialConfinement);
-        mScale                = std::max(mrMaterial.ReferencePressure(), norm_inf(principal));
+        mAtOrigin             = mrMaterial.CohesionShift() == 0.0 && norm_inf(principal) == 0.0;
+        if (mAtOrigin) {
+            // At zero stress the initial frame is arbitrary. Use the principal
+            // strains so the trial frame stays fixed throughout the solve.
+            const auto tensor = MathUtils<>::StrainVectorToTensor(rIncrement);
+            const auto strain = MathUtils<>::StressTensorToVector(tensor, rIncrement.size());
+            std::tie(mPrincipalStrain, mInitialDirections) = mrMaterial.DecomposeStress(-strain);
+        }
+        mInitialModulus = mrMaterial.Eur(mInitialConfinement);
+        // At the virgin origin both surfaces can load together. Balance the
+        // shear and elastic terms with the geometric mean of their moduli.
+        mSlipScale = mInitialModulus;
+        if (mAtOrigin && mrState.mPreconsolidationStress == 0.0) {
+            mSlipScale *= std::sqrt(mrMaterial.E50(0.0) / mInitialModulus);
+        }
+        mScale          = std::max(mrMaterial.ReferencePressure(), norm_inf(principal));
         mStartsAtSwitch = !mAtCutOff && mBranch != Dilatancy::Automatic && AtSwitch(principal);
     }
 
-    [[nodiscard]] std::optional<Correction> Solve(bool LastSubdivision);
-    void UpdateConstitutiveSensitivity(const Correction& rPoint,
-                                       const Matrix&     rElasticStressDerivative,
-                                       Matrix&           rSensitivity) const;
+    [[nodiscard]] Solution Solve(bool LastSubdivision);
+    void                   UpdateConstitutiveSensitivity(const Correction& rPoint,
+                                                         const Matrix&     rElasticStressDerivative,
+                                                         Matrix&           rSensitivity) const;
 
     [[nodiscard]] bool CrossesDilatancyJump(const Correction& rPoint) const
     {
@@ -178,17 +202,28 @@ private:
                std::min(relative_tolerance * LocalScale(rStress), admissibility_tolerance * sum);
     }
 
-    [[nodiscard]] std::optional<Correction> SolveOnBranch();
-    [[nodiscard]] bool                      AtApex() const;
-    [[nodiscard]] bool                      IsAdmissible(const Correction& rPoint) const;
+    [[nodiscard]] double SwitchSlope() const
+    {
+        const double u = mrMaterial.DilatancyThreshold();
+        return 2.0 * u / (1.0 - u);
+    }
+
+    enum class Estimate { Cap, Reference, LowPressure };
+
+    [[nodiscard]] Solution        SolveOnBranch();
+    [[nodiscard]] double          VirginCapPressure(double Volume) const;
+    [[nodiscard]] PrincipalVector TrialGuess(const PrincipalVector& rTrial) const;
+    [[nodiscard]] PrincipalVector OriginGuess(const PrincipalVector& rTrial, Estimate Start) const;
+    [[nodiscard]] bool            AtApex() const;
+    [[nodiscard]] bool            IsAdmissible(const Correction& rPoint) const;
     [[nodiscard]] PrincipalVector RecoverShear(const PrincipalVector& rZ, Correction& rPoint) const;
     [[nodiscard]] Correction      Evaluate(const PrincipalVector& rUnknown, Edge ActiveEdge) const;
-    [[nodiscard]] std::optional<Correction> SolveOnEdge(const PrincipalVector& rTrialStress,
-                                                        Edge                   ActiveEdge,
-                                                        bool UseInitialCapPressure = false);
+    [[nodiscard]] Solution SolveOnEdge(PrincipalVector Unknown, Edge ActiveEdge, bool Isotropic);
 
     const HardeningSoilMaterial&      mrMaterial;
     const HardeningSoilMaterialState& mrState;
+    PrincipalVector                   mPrincipalStrain = ZeroVector(3);
+    bool                              mAtOrigin        = false;
     bool                              mAtCutOff;
     bool                              mStartsAtSwitch       = false;
     bool                              mHoldMobilization     = false;
@@ -198,6 +233,7 @@ private:
     PrincipalMatrix                   mNormalStiffness;
     Matrix                            mInitialDirections;
     double                            mInitialConfinement = 0.0;
+    double                            mInitialModulus     = 0.0;
     double                            mSlipScale          = 0.0;
     double                            mScale              = 0.0;
     Edge                              mClosestEdge        = Edge::NO_AVERAGING;
@@ -231,7 +267,7 @@ bool PrincipalReturn::AtApex() const
            strain[2] >= -0.5 * (1.0 + dilation) * slip - tolerance;
 }
 
-// Use z1 = s1 + Eur(b0) * slip. The map is continuous and strictly
+// Use z1 = s1 + kappa * slip. The map is continuous and strictly
 // increasing onto the strength envelope. At failure only slip can grow.
 // Return the gradient of slip with respect to the three Newton unknowns.
 PrincipalVector PrincipalReturn::RecoverShear(const PrincipalVector& rZ, Correction& rPoint) const
@@ -244,8 +280,7 @@ PrincipalVector PrincipalReturn::RecoverShear(const PrincipalVector& rZ, Correct
     if (mHoldMobilization) {
         // At a sustained positive jump, the ratio fixes s1. Use z1 = s1 + kappa*v_s,
         // where v_s is the dilative volume carried by the mobilized part of the slip.
-        const double u     = mrMaterial.DilatancyThreshold();
-        const double slope = 2.0 * u / (1.0 - u);
+        const double slope = SwitchSlope();
         rPoint.mStress[0]  = confinement + slope * (confinement + mrMaterial.CohesionShift());
         rPoint.mStressDerivative(0, 0) = 0.0;
         rPoint.mStressDerivative(0, 2) = 1.0 + slope;
@@ -272,7 +307,7 @@ PrincipalVector PrincipalReturn::RecoverShear(const PrincipalVector& rZ, Correct
         rPoint.mStressDerivative(0, 0) = 0.0;
         rPoint.mStressDerivative(0, 2) = 1.0 + mrMaterial.FailureSlope();
     } else {
-        // Invert z1-b = q + Eur(b0) * (B(q,b)-history) using the root
+        // Invert z1-b = q + kappa * (B(q,b)-history) using the root
         // in [0, q_f], rationalized to avoid cancellation.
         const double ratio = mrMaterial.FailureRatio();
         const double y     = rZ[0] - confinement + mSlipScale * history;
@@ -301,8 +336,13 @@ Correction PrincipalReturn::Evaluate(const PrincipalVector& rUnknown, Edge Activ
     const double confinement = rUnknown[2];
     point.mModulus           = mrMaterial.MeanEur(mInitialConfinement, confinement);
     point.mEndDerivative     = mrMaterial.MeanEurDerivative(mInitialConfinement, confinement);
-    std::tie(point.mTrial, point.mDirections) =
-        mrMaterial.DecomposeStress(mrState.mStressVector - point.mModulus * mElasticIncrement);
+    if (mAtOrigin) {
+        point.mDirections     = mInitialDirections;
+        noalias(point.mTrial) = point.mModulus * prod(mNormalStiffness, mPrincipalStrain);
+    } else {
+        std::tie(point.mTrial, point.mDirections) =
+            mrMaterial.DecomposeStress(mrState.mStressVector - point.mModulus * mElasticIncrement);
+    }
 
     const auto slip_gradient = RecoverShear(rUnknown, point);
     if (ActiveEdge == Edge::HIGHEST_PRINCIPAL_STRESSES) {
@@ -315,11 +355,23 @@ Correction PrincipalReturn::Evaluate(const PrincipalVector& rUnknown, Edge Activ
     const auto      change  = Geo::PrincipalStresses{-0.5, 0.0, -0.5}.Values();
     PrincipalVector plastic = point.mSlip * flow + point.mCompaction * point.mCap.mNormal;
     if (mHoldMobilization) noalias(plastic) += point.mSwitchDilation * change;
-    noalias(point.mPlasticStress)    = prod(mNormalStiffness, plastic);
-    const auto            projection = Projector(ActiveEdge);
-    const PrincipalVector gap        = point.mStress - point.mTrial;
-    const PrincipalVector residual   = gap + point.mModulus * point.mPlasticStress;
-    noalias(point.mResidual)         = prod(projection, residual);
+    noalias(point.mPlasticStress) = prod(mNormalStiffness, plastic);
+    const auto      projection    = Projector(ActiveEdge);
+    PrincipalVector residual      = ZeroVector(3);
+    PrincipalVector elastic       = ZeroVector(3);
+    if (mAtOrigin) {
+        // Avoid subtracting two large, nearly equal volumetric stresses.
+        const double nu = mrMaterial.PoissonRatio();
+        if (point.mStress[0] == point.mStress[1] && point.mStress[1] == point.mStress[2]) {
+            elastic = (1.0 - 2.0 * nu) * point.mStress;
+        } else {
+            elastic = prod(NormalCompliance(nu), point.mStress);
+        }
+        residual = elastic + point.mModulus * (plastic - mPrincipalStrain);
+    } else {
+        residual = point.mStress - point.mTrial + point.mModulus * point.mPlasticStress;
+    }
+    noalias(point.mResidual) = prod(projection, residual);
 
     // Differentiate the flow with respect to the corrected principal stresses.
     PrincipalMatrix derivative = ZeroMatrix(3, 3);
@@ -349,10 +401,18 @@ Correction PrincipalReturn::Evaluate(const PrincipalVector& rUnknown, Edge Activ
         const PrincipalVector gradient = (UnitVector(3, 0) - major) / mSlipScale;
         noalias(flow_derivative) += outer_prod(change, gradient);
     }
-    PrincipalMatrix jacobian =
-        point.mStressDerivative + point.mModulus * prod(mNormalStiffness, flow_derivative);
-    const auto loading = Diagonal(ToPrincipalFrame(mElasticIncrement, point.mDirections));
-    column(jacobian, 2) += point.mEndDerivative * (point.mPlasticStress - loading);
+    PrincipalMatrix jacobian = ZeroMatrix(3, 3);
+    if (mAtOrigin) {
+        jacobian = prod(NormalCompliance(mrMaterial.PoissonRatio()), point.mStressDerivative) +
+                   point.mModulus * flow_derivative;
+        // Scale the strain residual and its derivative by E* after differentiation.
+        column(jacobian, 2) -= (point.mEndDerivative / point.mModulus) * elastic;
+    } else {
+        jacobian = point.mStressDerivative;
+        noalias(jacobian) += point.mModulus * prod(mNormalStiffness, flow_derivative);
+        const auto loading = Diagonal(ToPrincipalFrame(mElasticIncrement, point.mDirections));
+        column(jacobian, 2) += point.mEndDerivative * (point.mPlasticStress - loading);
+    }
     // The virgin cap compliance can be many orders of magnitude above
     // elasticity. Scale before adding the identity on the orthogonal subspace.
     point.mJacobianScale            = std::max<double>(1.0, norm_inf(jacobian));
@@ -413,58 +473,119 @@ std::optional<PrincipalVector> NewtonCorrection(const Correction& rPoint)
     return PrincipalVector{prod(inverse, rPoint.mResidual) / rPoint.mJacobianScale};
 }
 
-std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rTrialStress,
-                                                       Edge                   ActiveEdge,
-                                                       bool                   UseInitialCapPressure)
+// Invert the hardening integral at the virgin cohesionless origin (m < 1).
+double PrincipalReturn::VirginCapPressure(double Volume) const
 {
-    const auto   projection = Projector(ActiveEdge);
-    double       minor      = std::max(0.0, rTrialStress[2]);
-    const double slope      = 1.0 + mrMaterial.FailureSlope();
-    const double intercept  = mrMaterial.FailureDeviator(0.0);
-    if (rTrialStress[0] > intercept + slope * minor) {
-        const double projection_minor = 0.5 * (rTrialStress[0] - intercept) / slope;
+    const double power     = 1.0 - mrMaterial.PressureExponent();
+    const double reference = mrMaterial.ReferencePressure();
+    const double scaled    = power * Volume * mrMaterial.ReferenceCapModulus() / reference;
+    return reference * std::pow(scaled, 1.0 / power);
+}
+
+PrincipalVector PrincipalReturn::TrialGuess(const PrincipalVector& rTrial) const
+{
+    double       minor     = std::max(0.0, rTrial[2]);
+    const double slope     = 1.0 + mrMaterial.FailureSlope();
+    const double intercept = mrMaterial.FailureDeviator(0.0);
+    if (rTrial[0] > intercept + slope * minor) {
+        const double projection_minor = 0.5 * (rTrial[0] - intercept) / slope;
         minor = mInitialConfinement > 0.0 ? mInitialConfinement : projection_minor;
     }
-    const double major     = std::max(minor, rTrialStress[0]);
-    const double middle    = std::clamp(rTrialStress[1], minor, major);
-    auto         unknown   = Geo::PrincipalStresses{major, middle, minor}.Values();
-    const double trial_gap = rTrialStress[0] - rTrialStress[2];
-    if (UseInitialCapPressure) {
-        // Use the old cap pressure for confinement. The trial principal strain
-        // difference times the slip scale estimates the spread in the unknowns.
-        const double pressure = mrState.mPreconsolidationStress;
-        const double spread   = (1.0 + mrMaterial.PoissonRatio()) * trial_gap;
-        unknown = Geo::PrincipalStresses{pressure + spread, pressure, pressure}.Values();
-    }
-    if (ActiveEdge == Edge::LOWEST_PRINCIPAL_STRESSES) unknown[1] = unknown[2];
-    if (ActiveEdge == Edge::HIGHEST_PRINCIPAL_STRESSES) unknown[1] = unknown[0];
+    const double major  = std::max(minor, rTrial[0]);
+    const double middle = std::clamp(rTrial[1], minor, major);
+    return Geo::PrincipalStresses{major, middle, minor}.Values();
+}
 
-    const bool isotropic =
-        mInitialMinorGradient[0] > 0.0 && trial_gap <= relative_tolerance * norm_inf(rTrialStress);
-    const auto prepare_candidate = [isotropic, this](PrincipalVector& rCandidate) {
-        if (isotropic) rCandidate = ScalarVector(3, sum(rCandidate) / 3.);
+// Start on a compressive ray with the middle stress bisecting the principal
+// range. The first estimate uses the intersection of the cap and activation ray.
+PrincipalVector PrincipalReturn::OriginGuess(const PrincipalVector& rTrial, Estimate Start) const
+{
+    double x = SwitchSlope();
+    if (Start == Estimate::Reference && !mHoldMobilization) {
+        // Pick the midpoint in hyperbolic shear strain between activation and failure.
+        const double slope  = mrMaterial.FailureSlope();
+        const double factor = 1.0 - mrMaterial.FailureRatio() * x / slope;
+        x = mBranch == Dilatancy::Suppressed
+                ? 0.0
+                : x + (slope - x) * factor / (factor + 1.0 - mrMaterial.FailureRatio());
+    }
+    const double gap           = mPrincipalStrain[0] - mPrincipalStrain[2];
+    const bool   estimate_flow = !mHoldMobilization && mBranch != Dilatancy::Suppressed;
+    if (Start == Estimate::LowPressure && estimate_flow && gap > 0.0) {
+        // Estimate dilation ignoring elasticity, cap flow and edge sharing.
+        const double dilation = std::max(0.0, -sum(mPrincipalStrain) / gap);
+        const bool   virgin   = mrState.mPreconsolidationStress == 0.0;
+        if ((dilation > 0.0 || virgin) && dilation < mrMaterial.PeakDilatancy()) {
+            const double critical = mrMaterial.CriticalFrictionSine();
+            const double ratio    = std::max(mrMaterial.DilatancyThreshold(),
+                                             (dilation + critical) / (1.0 + dilation * critical));
+            x                     = 2.0 * ratio / (1.0 - ratio);
+        }
+    }
+    const auto ray         = Geo::PrincipalStresses{1.0 + x, 1.0 + 0.5 * x, 1.0}.Values();
+    double     confinement = mrMaterial.ReferencePressure();
+    if (Start == Estimate::Cap) {
+        double pressure = mrState.mPreconsolidationStress;
+        if (pressure == 0.0) {
+            pressure = norm_inf(rTrial);
+            if (sum(rTrial) > 0.0) pressure = mrMaterial.CalculateCap(rTrial).mPressure;
+        }
+        confinement = pressure / mrMaterial.CalculateCap(ray).mPressure;
+    } else if (Start == Estimate::LowPressure) {
+        // Below the stiffness floor both the elastic strain difference
+        // and B are linear in the confinement at fixed stress ratio.
+        const double floor = mrMaterial.PressureFloor();
+        const auto   shear = mrMaterial.CalculateShear((1. + x) * floor, floor);
+        const double spread =
+            (1.0 + mrMaterial.PoissonRatio()) * x * floor / mInitialModulus + shear.mHardening;
+        confinement = floor * std::min(1.0, gap / spread);
+    }
+    PrincipalVector result = confinement * ray;
+    const auto      shear  = mrMaterial.CalculateShear(result[0], result[2], Dilatancy::Mobilized);
+    const double    slip   = std::max(0.0, shear.mHardening - mrState.mPlasticShearStrain);
+    result[0] += mSlipScale * slip * (mHoldMobilization ? 0.5 * shear.mDilatancy : 1.0);
+    return result;
+}
+
+Solution PrincipalReturn::SolveOnEdge(PrincipalVector Unknown, Edge ActiveEdge, bool Isotropic)
+{
+    const auto projection = Projector(ActiveEdge);
+    if (ActiveEdge == Edge::LOWEST_PRINCIPAL_STRESSES) Unknown[1] = Unknown[2];
+    if (ActiveEdge == Edge::HIGHEST_PRINCIPAL_STRESSES) Unknown[1] = Unknown[0];
+
+    const auto prepare_candidate = [Isotropic, this](PrincipalVector& rCandidate) {
+        if (Isotropic) rCandidate = ScalarVector(3, sum(rCandidate) / 3.);
         // Intermediate estimates may use the full shifted pressure domain.
         // IsAdmissible still requires compression in the converged state.
         const double lower = -mrMaterial.CohesionShift();
         return rCandidate[2] >= lower && rCandidate[0] >= rCandidate[2] && rCandidate[1] >= lower;
     };
-    if (!prepare_candidate(unknown)) return std::nullopt;
+    if (!prepare_candidate(Unknown)) return std::nullopt;
+    const auto error = [this](const Correction& rPoint) {
+        return norm_inf(rPoint.mResidual) / (mAtOrigin ? rPoint.mModulus : 1.0);
+    };
     // One extra Newton correction can resolve zero slip at a discontinuity.
     // Retain the converged solution when roundoff prevents improvement.
-    const auto refine_switch = [&](Correction& rPoint) {
+    const auto refine = [&](Correction& rPoint) {
         const auto step = NewtonCorrection(rPoint);
         if (!step) return;
-        PrincipalVector refined = prod(projection, unknown - *step);
+        PrincipalVector refined = prod(projection, Unknown - *step);
         if (!prepare_candidate(refined)) return;
         auto next = Evaluate(refined, ActiveEdge);
-        if (norm_inf(next.mResidual) >= norm_inf(rPoint.mResidual)) return;
+        if (error(next) >= error(rPoint)) return;
+        if (norm_inf(next.mResidual) > relative_tolerance * LocalScale(next.mStress)) return;
         next.RecoverElasticGaps();
         if (IsAdmissible(next)) rPoint = std::move(next);
     };
-    auto point = Evaluate(unknown, ActiveEdge);
+    auto point = Evaluate(Unknown, ActiveEdge);
     for (unsigned int iteration = 0; iteration < max_iterations; ++iteration) {
-        const double residual = norm_inf(point.mResidual);
-        const double scaled   = residual / LocalScale(point.mStress);
+        const double residual = error(point);
+        double       scaled   = norm_inf(point.mResidual) / LocalScale(point.mStress);
+        // For purely elastic hydrostatic loading, test the pressure
+        // residual itself even in the nearly incompressible limit.
+        if (mAtOrigin && Isotropic && point.IsElastic()) {
+            scaled /= 1.0 - 2.0 * mrMaterial.PoissonRatio();
+        }
         if (scaled < mResidual) {
             mResidual          = scaled;
             mClosestEdge       = ActiveEdge;
@@ -473,9 +594,7 @@ std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rT
             mClosestPeak       = !mHoldMobilization && point.mStressDerivative(0, 0) == 0.0;
         }
         if (scaled <= relative_tolerance) {
-            if (mStartsAtSwitch || mHoldMobilization) {
-                refine_switch(point);
-            }
+            if (mStartsAtSwitch || mHoldMobilization) refine(point);
             point.RecoverElasticGaps();
             if (!IsAdmissible(point)) return std::nullopt;
             // Resolve a collapsed dilation interval on a one-sided branch.
@@ -498,7 +617,7 @@ std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rT
         // Backtrack before subdividing, keeping the pressure power in its domain.
         bool improved = false;
         for (double factor = 1.0; factor >= 1.0 / 4096.0; factor *= 0.5) {
-            PrincipalVector candidate = prod(projection, unknown - factor * correction.value());
+            PrincipalVector candidate = prod(projection, Unknown - factor * correction.value());
             if (!prepare_candidate(candidate)) continue;
             auto next = Evaluate(candidate, ActiveEdge);
             // Crossing a yield surface can increase the residual until the new
@@ -506,15 +625,15 @@ std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rT
             // before shortening the step back to the switch.
             const bool switching = (point.mSlip == 0.0) != (next.mSlip == 0.0) ||
                                    point.mUseCapSlope != next.mUseCapSlope;
-            if (switching && norm_inf(next.mResidual) >= residual) {
+            if (switching && error(next) >= residual) {
                 const auto extra = NewtonCorrection(next);
                 if (!extra) continue;
                 candidate -= prod(projection, *extra);
                 if (!prepare_candidate(candidate)) continue;
                 next = Evaluate(candidate, ActiveEdge);
             }
-            if (norm_inf(next.mResidual) < residual) {
-                unknown  = candidate;
+            if (error(next) < residual) {
+                Unknown  = candidate;
                 point    = std::move(next);
                 improved = true;
                 break;
@@ -525,11 +644,10 @@ std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rT
     return std::nullopt;
 }
 
-std::optional<Correction> PrincipalReturn::Solve(bool LastSubdivision)
+Solution PrincipalReturn::Solve(bool LastSubdivision)
 {
     const bool positive_jump =
         !mAtCutOff && mBranch != Dilatancy::Automatic && mrMaterial.PeakDilatancy() > 0.0;
-    const bool origin = mrMaterial.CohesionShift() == 0.0 && norm_inf(mrState.mStressVector) == 0.0;
     if (positive_jump && (mStartsAtSwitch || LastSubdivision)) {
         // At a positive jump the two one-sided flows can both point towards
         // the switch. Test the interior before resolving the limiting cases.
@@ -539,7 +657,7 @@ std::optional<Correction> PrincipalReturn::Solve(bool LastSubdivision)
     }
     // At the cohesionless origin the ratio is undefined. Prefer a
     // compressive departure below the switch if both branches are possible.
-    if (mStartsAtSwitch && (positive_jump || origin)) {
+    if (mStartsAtSwitch && (positive_jump || mAtOrigin)) {
         mBranch = Dilatancy::Suppressed;
         if (auto point = SolveOnBranch(); point && !CrossesDilatancyJump(*point)) {
             if (point->mStress[2] + mrMaterial.CohesionShift() > 0.0) return point;
@@ -549,21 +667,17 @@ std::optional<Correction> PrincipalReturn::Solve(bool LastSubdivision)
     return SolveOnBranch();
 }
 
-std::optional<Correction> PrincipalReturn::SolveOnBranch()
+Solution PrincipalReturn::SolveOnBranch()
 {
-    const Vector trial_stress = mrState.mStressVector - mSlipScale * mElasticIncrement;
+    const Vector trial_stress = mrState.mStressVector - mInitialModulus * mElasticIncrement;
     auto         trial        = mrMaterial.PrincipalStresses(trial_stress);
     const bool   virgin       = mrState.mPreconsolidationStress == 0.0;
-    if (virgin && mrMaterial.CohesionShift() == 0.0 && sum(trial) > 0.0) {
-        // At the virgin origin d(volume)/dp diverges. Invert the cap integral
-        // to estimate a pressure scale and retain the elastic trial direction.
-        const double power     = 1.0 - mrMaterial.PressureExponent();
-        const double pressure  = mrMaterial.ReferencePressure();
-        const double volume    = (1.0 - 2.0 * mrMaterial.PoissonRatio()) * sum(trial) / mSlipScale;
-        const double scaled    = power * volume * mrMaterial.ReferenceCapModulus() / pressure;
-        const double bound     = pressure * std::pow(scaled, 1.0 / power);
+    const double volume       = sum(mPrincipalStrain);
+    if (mAtOrigin && virgin && volume > roundoff_tolerance * norm_inf(mPrincipalStrain)) {
+        // Estimate a pressure scale and retain the trial direction.
+        const double bound     = VirginCapPressure(volume);
         const double enclosing = mrMaterial.CalculateCap(trial).mPressure;
-        if (bound < enclosing) trial *= bound / enclosing;
+        if (bound > 0.0 && bound < enclosing) trial *= bound / enclosing;
     }
     using enum Geo::PrincipalStresses::AveragingType;
     std::array   edges{NO_AVERAGING, LOWEST_PRINCIPAL_STRESSES, HIGHEST_PRINCIPAL_STRESSES};
@@ -573,20 +687,79 @@ std::optional<Correction> PrincipalReturn::SolveOnBranch()
     } else if (trial[0] - trial[1] <= tolerance) {
         std::swap(edges[0], edges[2]);
     }
-    for (const auto edge : edges) {
-        if (auto point = SolveOnEdge(trial, edge)) return point;
+    const double gap = trial[0] - trial[2];
+    // Use the unscaled strain to classify an origin increment. A zero
+    // trace to roundoff must not turn pure shear into an isotropic step.
+    const auto&  r_load    = mAtOrigin ? mPrincipalStrain : trial;
+    const double spread    = r_load[0] - r_load[2];
+    const double gap_limit = relative_tolerance * norm_inf(r_load);
+    const bool   isotropic = mInitialMinorGradient[0] > 0.0 && spread <= gap_limit;
+    const auto   solve     = [&](const PrincipalVector& rEstimate) -> Solution {
+        for (const auto edge : edges) {
+            if (auto point = SolveOnEdge(rEstimate, edge, isotropic)) return point;
+        }
+        return std::nullopt;
+    };
+    // From zero stress with zero dilation, only trace-free loading can
+    // stay at the apex. Decide this before a regular solve can introduce
+    // a spurious slip and a frame-dependent tangent at roundoff pressure.
+    const bool no_dilation = mBranch == Dilatancy::Suppressed || mrMaterial.PeakDilatancy() == 0.0;
+    const bool check_trace = mAtOrigin && !mHoldMobilization && no_dilation;
+    const bool apex_only = check_trace && std::abs(volume) <= roundoff_tolerance * norm_inf(r_load);
+    const bool from_origin = mAtOrigin && !isotropic;
+    const auto first       = from_origin ? OriginGuess(trial, Estimate::Cap) : TrialGuess(trial);
+    if (!apex_only) {
+        if (auto point = solve(first)) return point;
     }
-    if (!mHoldMobilization && AtApex()) {
+    if (apex_only || (!check_trace && !mHoldMobilization && AtApex())) {
         auto apex  = Correction{};
         apex.mApex = true;
         return apex;
     }
-    // A tensile predictor can collapse the initial stress differences.
-    // Retry the same equations from a compressive estimate before splitting.
-    if (mrState.mPreconsolidationStress > 0.0) {
-        for (const auto edge : edges) {
-            if (auto point = SolveOnEdge(trial, edge, true)) return point;
+
+    if (from_origin) {
+        // Trial volume can vanish when dilation balances compression.
+        if (auto point = solve(OriginGuess(trial, Estimate::Reference))) return point;
+        const auto low = OriginGuess(trial, Estimate::LowPressure);
+        if (auto point = solve(low)) return point;
+        if (mHoldMobilization) {
+            // Several roots can coexist at fixed mobilization. Start the
+            // interior equations at both ends of the interval for s2.
+            const double x = SwitchSlope();
+            for (auto guess : {low, first}) {
+                for (const auto middle : {guess[2], guess[2] + x * guess[2]}) {
+                    guess[1] = middle;
+                    if (auto point = SolveOnEdge(guess, NO_AVERAGING, false)) return point;
+                }
+            }
         }
+        if (virgin && mBranch != Dilatancy::Suppressed) {
+            // Trace + d times the extreme strain difference eliminates
+            // slip. Ignore elasticity to estimate the cap pressure.
+            const double x   = mHoldMobilization ? SwitchSlope() : mrMaterial.FailureSlope();
+            const auto   ray = Geo::PrincipalStresses{1.0 + x, 1.0 + 0.5 * x, 1.0}.Values();
+            double       d   = mrMaterial.PeakDilatancy();
+            if (mHoldMobilization) {
+                const auto flow = mrMaterial.CalculateShear(ray[0], ray[2], Dilatancy::Mobilized);
+                d               = 0.5 * flow.mDilatancy;
+            }
+            const auto   cap        = mrMaterial.CalculateCap(ray);
+            const double factor     = 1.0 + d * (cap.mNormal[0] - cap.mNormal[2]);
+            const double compressed = volume + d * spread;
+            if (factor > 0.0 && compressed > 0.0) {
+                const double    pressure = VirginCapPressure(compressed / factor);
+                const double    b = std::min(mrMaterial.PressureFloor(), pressure / cap.mPressure);
+                PrincipalVector estimate = b * ray;
+                estimate[0] += mSlipScale * spread * (mHoldMobilization ? d : 1.0);
+                return solve(estimate);
+            }
+        }
+    } else if (mrState.mPreconsolidationStress > 0.0) {
+        // A tensile predictor can collapse both principal differences.
+        // Restart at the previous cap with the trial elastic strain spread.
+        const double pressure   = mrState.mPreconsolidationStress;
+        const double difference = (1.0 + mrMaterial.PoissonRatio()) * gap;
+        return solve(Geo::PrincipalStresses{pressure + difference, pressure, pressure}.Values());
     }
     return std::nullopt;
 }
@@ -614,7 +787,8 @@ double HydrostaticShearRatio(const SoilMaterial& rMaterial, const Correction& rP
 PrincipalMatrix StressMap(const HardeningSoilMaterial& rMaterial,
                           const Correction&            rPoint,
                           const PrincipalVector&       rLoading,
-                          double                       RepeatedShearRatio)
+                          double                       RepeatedShearRatio,
+                          bool                         UseCompliance)
 {
     const auto minor   = MinorGradient(rPoint.mStress);
     const bool elastic = rPoint.IsElastic();
@@ -637,7 +811,8 @@ PrincipalMatrix StressMap(const HardeningSoilMaterial& rMaterial,
     double          determinant = 0.0;
     MathUtils<>::InvertMatrix3(jacobian, inverse, determinant);
     if (elastic) return inverse;
-    const PrincipalMatrix projected = prod(inverse, Projector(rPoint.mEdge));
+    PrincipalMatrix projected = prod(inverse, Projector(rPoint.mEdge));
+    if (UseCompliance) projected = prod(projected, NormalCompliance(rMaterial.PoissonRatio()));
     return prod(rPoint.mStressDerivative, projected) / rPoint.mJacobianScale;
 }
 
@@ -663,7 +838,8 @@ void PrincipalReturn::UpdateConstitutiveSensitivity(const Correction& rPoint,
         repeated_ratio    = HydrostaticShearRatio(mrMaterial, rPoint, virgin);
     }
     const double gap_tolerance = relative_tolerance * LocalScale(rPoint.mTrial);
-    const auto   stress_map    = StressMap(mrMaterial, rPoint, Diagonal(loading), repeated_ratio);
+    const auto   load          = Diagonal(loading);
+    const auto   stress_map    = StressMap(mrMaterial, rPoint, load, repeated_ratio, mAtOrigin);
     const auto   minor         = MinorGradient(rPoint.mStress);
 
     for (std::size_t j = 0; j < size; ++j) {

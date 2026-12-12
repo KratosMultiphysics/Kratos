@@ -171,7 +171,10 @@ p_c=\max(p_{c,0},\sqrt{(p+a)^2+(Q/M)^2}-a).
 
 Let $\lambda$ denote total shear slip. It equals $\Delta\gamma$ below
 strength and may grow further at $q_f$. Use $b=z_3$, $s_2=z_2$ in the
-open sector and $z_1=s_1+\kappa\lambda$, with $\kappa=E_\mathrm{ur}(b_0)$.
+open sector and $z_1=s_1+\kappa\lambda$. Usually $\kappa=E_\mathrm{ur}(b_0)$.
+When $S_0=0$, $c=0$ and $p_{c,0}=0$, use
+$\kappa=\sqrt{E_{50}(0)E_\mathrm{ur}(0)}$ to balance the scales of the
+primary and unloading terms. This leaves the elastic predictor unchanged.
 This coordinate increases through elastic unloading, shear hardening and
 perfect plasticity without introducing another unknown. At fixed $b$,
 first try $s_1=z_1$ and zero slip. For
@@ -233,9 +236,9 @@ within $64\epsilon_\mathrm{mach}\max_i |s_i|/\kappa$ of an endpoint
 as unresolved in $z_1-s_1$. At zero slip use the shear-inactive
 rate, allowing $64\epsilon_\mathrm{mach}$ relative roundoff on
 the incoming shear history. At the switch try one further Newton
-correction after convergence and keep it if it reduces the residual.
-Use the
-local stress tolerance to identify the switch, also bounding the
+correction after convergence. Keep it only if it reduces the residual
+and passes the convergence and admissibility checks. Use the local
+stress tolerance to identify the switch, also bounding the
 ratio error by $10^{-8}$ when the denominator is positive.
 A negative jump can have two distinct admissible departures. Keep
 the incoming branch there, with the following rule at the origin.
@@ -251,27 +254,99 @@ below activation. Starting with mobilized contractive flow instead can
 select another root or miss a compressive solution. The selection at
 the origin is an additional convention for this nonunique case.
 
+### Starting from zero effective stress
+
+At $S_0=0$ and $c=0$ the trial axes are the principal strain axes. Compute
+these once using the tensorial shear strains. A vanishing strain trace to
+roundoff must not erase the deviatoric increment. Classify isotropic loading
+using the unscaled principal strains. With $e$ their increment,
+$C=(1+\nu)I-\nu\mathbf{1}\mathbf{1}^T$ and $h$ the total plastic strain,
+use the equivalent equations
+
+```math
+F=P(Cs/E_*+h-e)=0,\qquad
+E_*\,dF=P\left(C\,ds+E_*\,dh-\frac{dE_*}{E_*}Cs-E_*\,de\right).
+```
+
+This avoids cancellation of large volumetric stresses as $\nu$ approaches
+$1/2$. Backtrack on the strain residual. Multiply the residual and its
+derivative by $E_*$ after differentiation for the linear solve and check
+convergence in stress units. Since $C$ and $P$ commute, transform the
+right-hand side of the stress sensitivity equation by $C$ as well.
+For hydrostatic stress evaluate $Cs=(1-2\nu)s$ directly. In an elastic
+hydrostatic return check convergence on the pressure residual
+$E_*\|F\|_\infty/(1-2\nu)$. When the peak flow
+has zero dilation the apex requires a trace-free increment to within
+$64\epsilon_\mathrm{mach}\max_i |e_i|$. Even a small resolved compression
+can generate substantial pressure when $\nu$ is close to $1/2$.
+Select this apex before testing regular candidates. Its zero stress
+tangent describes continued trace-free loading. At a finite old cap,
+a one-sided compressive perturbation instead gives
+$d\sum s_i/d\sum e_i=E_\mathrm{ur}(0)/(1-2\nu)$ below the stiffness
+floor. A unique two-sided derivative does not exist there.
+
+Use compressive starting stresses $b(1+x,1+x/2,1)$ in the deviatoric case.
+These estimates affect the Newton search. Each candidate must still pass
+consistency, branch and edge checks.
+
+1. Start on $x_*=2u_* /(1-u_*)$ at the old cap or, for virgin loading,
+   at the radius estimated from the trial stress. Limit the latter by the
+   inverse cap integral for positive volume, ignoring shear dilation. When
+   the mean trial stress is nonpositive, use the trial norm for the estimate.
+2. If this fails, try $b=p_\mathrm{ref}$. Keep $x_*$ for sustained
+   mobilization. Use zero spread for suppressed flow and otherwise the
+   midpoint between activation and failure in hyperbolic strain
+   $x/(1-R_f x/x_f)$, with $x_f=q_f/b$.
+3. For $b$ up to the stiffness floor, estimate the spread from
+   $e_1-e_3\simeq(1+\nu)xb/E_\mathrm{ur}(0)+B$. Both terms are linear
+   in $b$. On a dilating branch invert the Rowe relation with dilation
+   estimated from $-\sum e_i/(e_1-e_3)$ where applicable. This estimate
+   neglects elasticity, edge sharing and cap flow. For sustained
+   mobilization also start the interior equations at both ends
+   $s_2=b$ and $s_2=b+x_* b$ using this estimate and the cap estimate.
+4. For virgin loading at peak or sustained activation, adding
+   $d(e_1-e_3)$ to the volume
+   cancels the slip contribution on a single face. Neglecting elasticity
+   gives $v\simeq(\sum e_i+d(e_1-e_3))/(1+d(N_1-N_3))$. For positive
+   numerator and denominator invert the cap law to estimate confinement
+   up to the stiffness floor. Use the strain spread as the initial slip
+   and $d=d_+/2$ for the sustained case.
+
+Finite increments can have several compressive solutions, including
+different amounts of dilation on the same activation ray. The search
+order defines a selection, with no uniqueness guarantee. Check the
+increment size when the selected return changes. At very small pressures
+a finite peak slip can coexist with a nearly singular cap derivative.
+This can defeat the local solve even above floating-point underflow.
+
+### Local convergence
+
 Newton uses backtracking and at most 32 iterations per candidate.
 A tensile predictor can collapse the initial principal differences to zero.
-If the ordinary face, edge and apex checks fail and $p_{c,0}>0$, retry
-the same equations with $z_2=z_3=p_{c,0}$ and
+Outside the deviatoric origin search above, if the ordinary face, edge
+and apex checks fail and $p_{c,0}>0$, retry the same equations with
+$z_2=z_3=p_{c,0}$ and
 $z_1=z_3+(1+\nu)(t_1^0-t_3^0)$ before bisecting. Apply the candidate
 edge constraints to this starting point. Here $t^0$ uses the initial
 stiffness. The added spread is the difference of the major and
 minor trial elastic strains multiplied by $\kappa$. This changes only
 the initial estimate. Check the same residuals and admissibility conditions
 at convergence.
+
 When the required cap pressure equals the previous one to roundoff,
-use the loading slope for an outward trial correction ($N^T R<0$) and
-the unloading slope otherwise. Exclude the singular virgin origin from
-this choice. This rule only selects a Newton direction. The integrated
-cap volume is unchanged and the converged derivative uses the actual
+use the loading slope for an outward trial correction and the unloading
+slope otherwise. Test $N^T R<0$ in stress form and $N^T F<0$ in strain
+form. Exclude the singular virgin origin from this choice. This rule
+only selects a Newton direction. The integrated cap volume is unchanged
+and the converged derivative uses the actual
 compaction. A trial step switching a surface on or off can increase the
 residual. In that case try one further correction and accept the pair
 only if it reduces the original residual. Intermediate estimates may
 explore $b\ge -a$. Accepted stresses must satisfy $b\ge0$.
 In elastic unloading solve for confinement and recover the other stresses
-from $s_i=b+(t_i-t_3)$. This preserves even very small principal gaps.
+from $s_i=b+(t_i-t_3)$. Preserve a hydrostatic solution if the trial
+spread is at most $64\epsilon_\mathrm{mach}\max_i|t_i|$. Otherwise recover
+the trial gaps even below the convergence tolerance.
 
 The target stress residual is $10^{-11}\max_i |s_i|$ with a roundoff
 floor of 64 machine epsilons times the larger of the reference pressure
@@ -331,6 +406,10 @@ $10^{-4}$ kPa confinement with the same relative gap.
 ### Material-point verification
 
 Run the GeoMechanics C++ tests with `--gtest_filter='*HardeningSoil*'`.
+`test_hardening_soil_origin.cpp` prescribes compressive targets using
+integrated compliance and both plastic strains. It checks the inverse
+return, a rotated pure shear step, isotropic reloading and all six tangent
+columns under nearly incompressible double yielding.
 `test_hardening_soil_paths.cpp` solves radial equilibrium in drained loading
 and prescribes zero volume in sealed loading. At 2% Hostun compression the
 step refinement gives the following values. Stresses are in kPa.
