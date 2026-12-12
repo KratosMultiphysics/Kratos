@@ -6,7 +6,9 @@ from KratosMultiphysics import _ImportApplication, python_registry_utilities
 
 KratosGeoMechanicsApplication = KratosGeo.KratosGeoMechanicsApplication
 
-# Re-export specific items from KratosGeoMechanicsApplication
+# Solvers and processes import this package as KratosMultiphysics.GeoMechanicsApplication.
+# Importing the C++ extension as KratosGeo only binds the module name, so re-export
+# the bindings that callers access as GeoMechanicsApplication.<name>.
 ProcessUtilities = KratosGeo.ProcessUtilities
 CustomWorkflowFactory = KratosGeo.CustomWorkflowFactory
 NodeUtilities = KratosGeo.NodeUtilities
@@ -54,6 +56,7 @@ ApplyNormalLoadTableProcess = KratosGeo.ApplyNormalLoadTableProcess
 ApplyScalarConstraintTableProcess = KratosGeo.ApplyScalarConstraintTableProcess
 ApplySeepageBoundaryProcess = KratosGeo.ApplySeepageBoundaryProcess
 ApplyVectorConstraintTableProcess = KratosGeo.ApplyVectorConstraintTableProcess
+ApplyWriteScalarProcess = KratosGeo.ApplyWriteScalarProcess
 CalculateIncrementalMotionProcess = KratosGeo.CalculateIncrementalMotionProcess
 CalculateTotalMotionProcess = KratosGeo.CalculateTotalMotionProcess
 FindNeighboursOfInterfacesProcess = KratosGeo.FindNeighboursOfInterfacesProcess
@@ -119,6 +122,7 @@ _component_vars = [
     "TOTAL_ROTATION_Y",
     "TOTAL_ROTATION_Z",
     "INCREMENTAL_DISPLACEMENT_X",
+    "INCREMENTAL_DISPLACEMENT_Y",
     "INCREMENTAL_DISPLACEMENT_Z",
     "INCREMENTAL_ROTATION_X",
     "INCREMENTAL_ROTATION_Y",
