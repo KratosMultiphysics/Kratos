@@ -525,7 +525,16 @@ HardeningSoilIntegrator::HardeningSoilIntegrator(const Properties& rMaterialProp
     }
 }
 
-HardeningSoilMaterialState HardeningSoilIntegrator::Initialize(const Vector& rStressVector) const
+bool HardeningSoilIntegrator::IsValidState(const HardeningSoilMaterialState& rState) const
+{
+    return IsFinite(rState.mStressVector) && std::isfinite(rState.mPlasticShearStrain) &&
+           rState.mPlasticShearStrain >= 0.0 && std::isfinite(rState.mPreconsolidationStress) &&
+           rState.mPreconsolidationStress >= 0.0 && std::isfinite(rState.mVoidRatio) &&
+           (mCriticalVoidRatio > 0.0 ? rState.mVoidRatio > 0.0 : rState.mVoidRatio == 0.0);
+}
+
+HardeningSoilMaterialState HardeningSoilIntegrator::Initialize(const Vector& rStressVector,
+                                                               const HardeningSoilMaterialState* pHistory) const
 {
     KRATOS_TRY
     KRATOS_ERROR_IF_NOT(rStressVector.size() == mUnitStiffness.size1() && IsFinite(rStressVector))
@@ -540,7 +549,22 @@ HardeningSoilMaterialState HardeningSoilIntegrator::Initialize(const Vector& rSt
         << "Inadmissible initial effective stress " << rStressVector << " in property with Id "
         << mMaterial.PropertyId();
     const auto shear = mMaterial.CalculateShear(principal[0], principal[2]);
-    return {rStressVector, shear.mHardening, mMaterial.InitialCap(principal), mInitialVoidRatio};
+    if (!pHistory)
+        return {rStressVector, shear.mHardening, mMaterial.InitialCap(principal), mInitialVoidRatio};
+
+    // A restored cap may already have grown beyond the initial material input.
+    const double cap         = mMaterial.CalculateCap(principal).mPressure;
+    const double reference   = mMaterial.ReferencePressure();
+    const double shear_scale = std::max(reference / mMaterial.E50(reference), shear.mHardening);
+    KRATOS_ERROR_IF_NOT(
+        pHistory->mPlasticShearStrain + admissibility_tolerance * shear_scale >= shear.mHardening &&
+        pHistory->mPreconsolidationStress + tolerance >= cap && IsValidState(*pHistory) &&
+        (mMaterial.PressureExponent() < 1.0 || pHistory->mPreconsolidationStress + mMaterial.CohesionShift() > 0.0))
+        << "Incompatible STATE_VARIABLES at effective stress " << rStressVector
+        << " in Hardening Soil property with Id " << mMaterial.PropertyId()
+        << ". Required shear history >= " << shear.mHardening << ", cap >= " << cap;
+    return {rStressVector, pHistory->mPlasticShearStrain, pHistory->mPreconsolidationStress,
+            pHistory->mVoidRatio};
     KRATOS_CATCH("")
 }
 
@@ -592,13 +616,7 @@ HardeningSoilMaterialState HardeningSoilIntegrator::Integrate(const HardeningSoi
     KRATOS_ERROR_IF_NOT(rStrainIncrement.size() == size && IsFinite(rStrainIncrement) &&
                         rInitialState.mStressVector.size() == size)
         << "Invalid Hardening Soil increment in property with Id " << mMaterial.PropertyId();
-    const auto valid_state = [this](const HardeningSoilMaterialState& rState) {
-        return IsFinite(rState.mStressVector) && std::isfinite(rState.mPlasticShearStrain) &&
-               rState.mPlasticShearStrain >= 0.0 && std::isfinite(rState.mPreconsolidationStress) &&
-               rState.mPreconsolidationStress >= 0.0 && std::isfinite(rState.mVoidRatio) &&
-               (mCriticalVoidRatio > 0.0 ? rState.mVoidRatio > 0.0 : rState.mVoidRatio == 0.0);
-    };
-    KRATOS_ERROR_IF_NOT(valid_state(rInitialState))
+    KRATOS_ERROR_IF_NOT(IsValidState(rInitialState))
         << "Invalid Hardening Soil state in property with Id " << mMaterial.PropertyId();
     auto result = rInitialState;
     if (norm_inf(rStrainIncrement) == 0.0) {
@@ -645,7 +663,7 @@ HardeningSoilMaterialState HardeningSoilIntegrator::Integrate(const HardeningSoi
         Advance(result, increment, at_cut_off, derivative, pTangent ? &sensitivity : nullptr, 0);
     }
 
-    KRATOS_ERROR_IF_NOT(valid_state(result))
+    KRATOS_ERROR_IF_NOT(IsValidState(result))
         << "Invalid Hardening Soil state after return in property with Id " << mMaterial.PropertyId();
     if (pTangent) {
         const auto finite = [](double Value) { return std::isfinite(Value); };

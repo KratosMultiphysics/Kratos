@@ -28,18 +28,20 @@ class KRATOS_API(GEO_MECHANICS_APPLICATION) HardeningSoilIntegrator
 public:
     HardeningSoilIntegrator(const Properties& rMaterialProperties, const ConstitutiveLawDimension& rDimension);
 
-    [[nodiscard]] HardeningSoilMaterialState Initialize(const Vector& rStressVector) const;
+    [[nodiscard]] HardeningSoilMaterialState Initialize(const Vector& rStressVector,
+                                                        const HardeningSoilMaterialState* pHistory = nullptr) const;
     [[nodiscard]] HardeningSoilMaterialState Integrate(const HardeningSoilMaterialState& rInitialState,
                                                        const Vector& rStrainIncrement,
                                                        Matrix*       pTangent = nullptr) const;
 
 private:
-    void Advance(HardeningSoilMaterialState& rState,
-                 const Vector&               rIncrement,
-                 bool                        AtCutOff,
-                 const Matrix&               rIncrementDerivative,
-                 Matrix*                     pSensitivity,
-                 unsigned int                Depth) const;
+    [[nodiscard]] bool IsValidState(const HardeningSoilMaterialState& rState) const;
+    void               Advance(HardeningSoilMaterialState& rState,
+                               const Vector&               rIncrement,
+                               bool                        AtCutOff,
+                               const Matrix&               rIncrementDerivative,
+                               Matrix*                     pSensitivity,
+                               unsigned int                Depth) const;
 
     HardeningSoilMaterial mMaterial;
     Matrix                mUnitStiffness;

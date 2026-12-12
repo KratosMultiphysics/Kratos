@@ -779,5 +779,134 @@ If the curvature is reduced significantly like it is shown on this picture
 <img src="documentation_data/pwlmc3.svg">
 then the moment is decreased until point B, which is mirrored point A, then the  moment follows the mirrored backbone curve.
 
+## 4. Hardening Soil
+
+The incremental law describes the effective stress of the soil skeleton
+under small strains. Shear hardening follows a hyperbola up to Mohr–Coulomb
+failure. An associated compression cap controls irreversible compaction.
+The [equations and verification](hardening_soil/README.md) detail the
+interpretation of [Schanz, Vermeer and Bonnier (1999)](#1), including
+the limited Rowe rule and the definition of the half-strength secant.
+
+### 4.1 Material input
+
+Use `GeoHardeningSoilLawPlaneStrain` for plane strain and axisymmetric
+elements and `GeoHardeningSoilLaw3D` in three dimensions. The four-component
+vector is $(xx,yy,zz,xy)$ or $(rr,yy,\theta\theta,ry)$ with axial direction
+$y$. The six-component vector is $(xx,yy,zz,xy,yz,xz)$. Kratos uses engineering
+shear strains and negative normal stresses and strains in compression.
+Use one stress unit throughout, for example kPa with metres, tonnes and seconds.
+
+| Property | Meaning | Unit and range |
+|---|---|---|
+| `GEO_HS_E50_REF` | Reference secant modulus of the ideal triaxial hyperbola | Stress, positive |
+| `GEO_HS_EOED_REF` | Tangent constrained modulus at the reference vertical stress | Stress, positive |
+| `GEO_HS_EUR_REF` | Unloading and reloading modulus | Stress, greater than $2E_{50}^\mathrm{ref}$ |
+| `GEO_HS_FAILURE_RATIO` | Failure deviator divided by the asymptotic deviator | $0<R_f<1$ |
+| `GEO_PRESSURE_REFERENCE` | Reference pressure | Stress, positive |
+| `GEO_STRESS_DEPENDENCY_EXPONENT` | Pressure exponent | $0<m\le1$ |
+| `GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS` | Negative of the minimum confinement used for stiffness only | Stress, negative |
+| `POISSON_UNLOADING_RELOADING` | Elastic Poisson ratio | $-1<\nu<0.5$ |
+| `K0_NC` | Normal consolidation stress ratio at reference | $0<K_0^\mathrm{NC}<1$ |
+| `GEO_COHESION` | Effective cohesion | Stress, nonnegative |
+| `GEO_FRICTION_ANGLE` | Peak friction | Degrees, $0<\phi<90$ |
+| `GEO_DILATANCY_ANGLE` | Peak dilatancy | Degrees, $-90<\psi\le\phi$ |
+| `GEO_PRECONSOLIDATION_STRESS` | Optional initial cap intercept | Stress, positive, enclosing the initial state |
+| `GEO_HS_INITIAL_VOID_RATIO`, `GEO_HS_CRITICAL_VOID_RATIO` | Optional pair enabling dilatancy cutoff | $0<e_0\le e_\mathrm{cv}$ |
+
+The constrained calibration must admit positive cap constants. The
+reference horizontal stress must exceed the stiffness floor and the
+reference stress state must be strictly below failure. The reference moduli
+are independent inputs. A general loading path can mobilize both mechanisms.
+
+The following [plane strain material file](../tests/test_element_lab/hardening_soil/MaterialParametersHardeningSoil_2d.json)
+uses the loose Hostun parameters and an illustrative cutoff. For the
+[3D case](../tests/test_element_lab/hardening_soil/MaterialParametersHardeningSoil_3d.json)
+only the law name changes.
+
+```json
+{
+    "properties": [{
+        "model_part_name": "PorousDomain.Soil",
+        "properties_id": 1,
+        "Material": {
+            "constitutive_law": {"name": "GeoHardeningSoilLawPlaneStrain"},
+            "Variables": {
+                "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                "DENSITY_SOLID": 2.65,
+                "DENSITY_WATER": 1.0,
+                "POROSITY": 0.47,
+                "BULK_MODULUS_SOLID": 3.6e7,
+                "GEO_HS_E50_REF": 20000.0,
+                "GEO_HS_EOED_REF": 16000.0,
+                "GEO_HS_EUR_REF": 60000.0,
+                "GEO_PRESSURE_REFERENCE": 100.0,
+                "GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS": -0.01,
+                "GEO_STRESS_DEPENDENCY_EXPONENT": 0.65,
+                "POISSON_UNLOADING_RELOADING": 0.2,
+                "K0_NC": 0.4408070965292531,
+                "GEO_COHESION": 0.0,
+                "GEO_FRICTION_ANGLE": 34.0,
+                "GEO_DILATANCY_ANGLE": 0.0,
+                "GEO_HS_FAILURE_RATIO": 0.9,
+                "GEO_HS_INITIAL_VOID_RATIO": 0.89,
+                "GEO_HS_CRITICAL_VOID_RATIO": 1.0
+            }
+        }
+    }]
+}
+```
+
+### 4.2 Initial conditions, output and restart
+
+Supply the effective Cauchy stress and strain datum to
+`InitializeMaterialResponseCauchy`. The law checks compression and strength
+and initializes both surfaces to enclose that stress. For a separate
+elastic $K_0$ stage, replace the material and reset displacements while
+retaining integration-point stresses. The normal UPw initialization passes
+the following `STATE_VARIABLES` before the first response.
+
+| Index | Committed quantity | Unit |
+|---:|---|---|
+| 0 | Accumulated shear hardening $\gamma$ | Strain |
+| 1 | Cap intercept $p_c$ | Positive compressive stress, zero at the virgin origin |
+| 2 | Void ratio $e$ | Dimensionless, zero when cutoff is disabled |
+
+An empty vector requests virgin initialization. Otherwise supply all
+three values. They must be finite, nonnegative and compatible with the
+effective stress and cutoff settings. A restored cap supersedes the initial
+intercept. Avoid applying an additional preload during transfer.
+UPw elements transfer the history saved at the end of a solution step.
+After directly setting integration-point history, finalize a solution step
+before starting a new stage or the last finalized history will be used.
+The law returns the **committed** `CAUCHY_STRESS_VECTOR` (read-only) and
+`STATE_VARIABLES` through `GetValue`. Trial stress and tangent are separate
+outputs of `CalculateMaterialResponseCauchy`. Only
+`FinalizeMaterialResponseCauchy` commits the accepted strain. A binary
+restart retains the strain datum. Material constants are reconstructed from
+the restored properties, so use the same material card.
+
+### 4.3 Element and solver considerations
+
+Use `CONSTANT_PW_FIELD` and prescribe pore pressure for drained tests.
+For sealed saturated tests use `FULLY_COUPLED` with impermeable boundaries,
+fluid and grain bulk moduli, saturation and permeability. Specify the Biot
+coefficient explicitly. Pore pressure belongs to the UPw equations. At unit
+Biot coefficient and full saturation a compressive pressure rise $\Delta u$
+has Kratos water pressure change $-\Delta u$.
+
+Use a nonsymmetric solver. Simultaneous yielding on tied faces can admit
+stress-neutral transverse deformation. Impose specimen symmetry for a
+homogeneous laboratory test. The local solver rejects an unsupported
+tensile return after bounded subdivision. The law has no strength
+softening, creep, small-strain stiffness overlay or finite-strain update.
+
+From the GeoMechanics tests directory run `python3 -m unittest test_hardening_soil`.
+The tests use an elastic $K_0$ stage, then unload and reload after both
+hardening mechanisms have activated. At 0.18% axial compression from
+100 kPa the constrained solution gives 131.573042 kPa for all three
+formulations. Run `KratosGeoMechanicsCoreTest --gtest_filter='*HardeningSoilLaw*'`
+for cloning, restart, output flags, rollback and registration.
+
 ## References
 <a id="1">[1]</a> Schanz, T., Vermeer, P.A., and Bonnier, P.G., 1999. The hardening soil model: formulation and verification. Beyond 2000 in computational geotechnics.
