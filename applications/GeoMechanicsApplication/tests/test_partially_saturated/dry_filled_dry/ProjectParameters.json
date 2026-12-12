@@ -1,0 +1,90 @@
+{
+    "problem_data": {
+        "problem_name": "dry_filled_dry",
+        "start_time": -1.0e6,
+        "end_time": 1.21e8,
+        "echo_level": 0,
+        "parallel_type": "OpenMP",
+        "number_of_threads": 1
+    },
+    "solver_settings": {
+        "solver_type": "Pw",
+        "model_part_name": "PorousDomain",
+        "domain_size": 2,
+        "model_import_settings": {
+            "input_type": "mdpa",
+            "input_filename": "../test_saturated_below_phreatic_level_pw_triangle3N/column"
+        },
+        "material_import_settings": {
+            "materials_filename": "MaterialParameters.json"
+        },
+        "time_stepping": {
+            "time_step": 200000.0
+        },
+        "compute_reactions": true,
+        "solution_type": "Transient_Groundwater_Flow",
+        "scheme_type": "Backward_Euler",
+        "convergence_criterion": "water_pressure_criterion",
+        "water_pressure_relative_tolerance": 1.0e-10,
+        "water_pressure_absolute_tolerance": 1.0e-10,
+        "max_iterations": 30,
+        "number_cycles": 1,
+        "increase_factor": 1.0,
+        "linear_solver_settings": {
+            "solver_type": "LinearSolversApplication.sparse_lu"
+        },
+        "problem_domain_sub_model_part_list": ["Parts_Solid_Grond"],
+        "body_domain_sub_model_part_list": ["Parts_Solid_Grond"]
+    },
+    "processes": {
+        "constraints_process_list": [
+            {
+                "python_module": "apply_scalar_constraint_table_process",
+                "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                "process_name": "ApplyScalarConstraintTableProcess",
+                "Parameters": {
+                    "model_part_name": "PorousDomain.WATER_PRESSURE_Initial",
+                    "variable_name": "WATER_PRESSURE",
+                    "is_fixed": false,
+                    "fluid_pressure_type": "Hydrostatic",
+                    "gravity_direction": 1,
+                    "reference_coordinate": -5.0,
+                    "specific_weight": 10000.0,
+                    "pressure_tension_cut_off": 60000.0,
+                    "table": 0
+                }
+            },
+            {
+                "python_module": "apply_scalar_constraint_table_process",
+                "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                "process_name": "ApplyScalarConstraintTableProcess",
+                "Parameters": {
+                    "model_part_name": "PorousDomain.WATER_PRESSURE_Bottom",
+                    "variable_name": "WATER_PRESSURE",
+                    "is_fixed": true,
+                    "fluid_pressure_type": "Phreatic_Line",
+                    "gravity_direction": 1,
+                    "out_of_plane_direction": 2,
+                    "first_reference_coordinate": [0.0, -5.0, 0.0],
+                    "second_reference_coordinate": [1.0, -5.0, 0.0],
+                    "specific_weight": 10000.0,
+                    "table": [1, 1]
+                }
+            }
+        ],
+        "loads_process_list": [
+            {
+                "python_module": "apply_vector_constraint_table_process",
+                "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                "process_name": "ApplyVectorConstraintTableProcess",
+                "Parameters": {
+                    "model_part_name": "PorousDomain.gravity",
+                    "variable_name": "VOLUME_ACCELERATION",
+                    "active": [false, true, false],
+                    "value": [0.0, -10.0, 0.0],
+                    "table": [0, 0, 0]
+                }
+            }
+        ]
+    }
+}

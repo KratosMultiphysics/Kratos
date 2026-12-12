@@ -1,0 +1,28 @@
+{
+    "properties": [
+        {
+            "model_part_name": "PorousDomain.Parts_Solid_Grond",
+            "properties_id": 0,
+            "Material": {
+                "Variables": {
+                    "DENSITY_WATER": 1000.0,
+                    "POROSITY": 0.5,
+                    "BULK_MODULUS_SOLID": 1.0e20,
+                    "BULK_MODULUS_FLUID": 1.0e20,
+                    "BIOT_COEFFICIENT": 1.0,
+                    "PERMEABILITY_XX": 1.0e-8,
+                    "PERMEABILITY_YY": 1.0e-8,
+                    "PERMEABILITY_XY": 0.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "VanGenuchtenLaw",
+                    "SATURATED_SATURATION": 1.0,
+                    "RESIDUAL_SATURATION": 0.2,
+                    "VAN_GENUCHTEN_AIR_ENTRY_PRESSURE": 20000.0,
+                    "VAN_GENUCHTEN_GN": 2.0,
+                    "VAN_GENUCHTEN_GL": 0.5,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-6
+                }
+            }
+        }
+    ]
+}

@@ -1,4 +1,5 @@
 import csv
+import math
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,6 +16,61 @@ from KratosMultiphysics.GeoMechanicsApplication.unit_conversions import Pa_to_kP
 if test_helper.want_test_plots():
     import KratosMultiphysics.GeoMechanicsApplication.geo_plot_utilities as plot_utils
     from retention_law_plotter import plot_retention_law_characteristics
+
+
+@dataclass
+class _ColumnState:
+    pressures: dict
+    saturations: list
+    relative_permeabilities: list
+    inflow: float
+
+    @property
+    def water_volume(self):
+        # All triangles have equal area and three equally weighted Gauss points.
+        return 5.0 * 0.5 * sum(self.saturations) / len(self.saturations)
+
+
+class _ColumnCycleAnalysis(analysis.GeoMechanicsAnalysis):
+    def ModifyInitialGeometry(self):
+        # Add the head increments without changing the shared triangle mesh.
+        rise = Kratos.PiecewiseLinearTable()
+        for time, height in [(-1e6, 0), (0, 0), (6e7, 6), (1.2e8, 0), (1.21e8, 0)]:
+            rise.AddRow(time, height)
+        self.model["PorousDomain.WATER_PRESSURE_Bottom"].AddTable(1, rise)
+
+    def ModifyBeforeSolutionLoop(self):
+        self.history = {}
+        self.saturation = Kratos.KratosGlobals.GetVariable("DEGREE_OF_SATURATION")
+        self.permeability = Kratos.KratosGlobals.GetVariable("RELATIVE_PERMEABILITY")
+
+    def OutputSolutionStep(self):
+        part = self.model["PorousDomain"]
+        time = part.ProcessInfo[Kratos.TIME]
+        if time < 0.0:  # Equilibrate under gravity before starting the cycle.
+            return
+
+        def values_at_gauss_points(variable):
+            return [
+                value
+                for element in part.Elements
+                for value in element.CalculateOnIntegrationPoints(
+                    variable, part.ProcessInfo
+                )
+            ]
+
+        self.history[time] = _ColumnState(
+            pressures={
+                node.Id: node.GetSolutionStepValue(Kratos.WATER_PRESSURE)
+                for node in part.Nodes
+            },
+            saturations=values_at_gauss_points(self.saturation),
+            relative_permeabilities=values_at_gauss_points(self.permeability),
+            inflow=sum(
+                node.GetSolutionStepValue(Kratos.REACTION_WATER_PRESSURE)
+                for node in part.GetSubModelPart("WATER_PRESSURE_Bottom").Nodes
+            ),
+        )
 
 
 class KratosGeoMechanicsPartialSaturation(KratosUnittest.TestCase):
@@ -142,6 +198,93 @@ class KratosGeoMechanicsPartialSaturation(KratosUnittest.TestCase):
         water_weight = -10000.0
         result = water_weight * (phreatic_level - y_coord)
         return min([result, 0.0])
+
+    def test_van_genuchten_dry_filled_dry(self):
+        with KratosUnittest.WorkFolderScope(
+            "test_partially_saturated/dry_filled_dry", __file__
+        ):
+            parameters = Kratos.Parameters(Path("ProjectParameters.json").read_text())
+            step = parameters["solver_settings"]["time_stepping"]["time_step"]
+            coarse, coarse_error = self._run_column_cycle(parameters.Clone())
+            step.SetDouble(step.GetDouble() / 2)
+            fine, fine_error = self._run_column_cycle(parameters)
+
+        for time, state in coarse.items():
+            self.assertVectorAlmostEqual(
+                list(state.pressures.values()),
+                list(fine[time].pressures.values()),
+                delta=0.01,
+                msg=f"Pressure at {time} s",
+            )
+            self.assertVectorAlmostEqual(
+                state.saturations,
+                fine[time].saturations,
+                delta=1e-6,
+                msg=f"Saturation at {time} s",
+            )
+        self.assertLess(fine_error, 0.55 * coarse_error)
+
+    def _run_column_cycle(self, parameters):
+        dt = parameters["solver_settings"]["time_stepping"]["time_step"].GetDouble()
+        stage = _ColumnCycleAnalysis(Kratos.Model(), parameters)
+        stage.Run()
+        part = stage.model["PorousDomain"]
+        history = stage.history
+        self.assertEqual(list(history), [i * dt for i in range(int(1.21e8 / dt) + 1)])
+        initial = history[0.0]
+        self.assertLess(max(initial.saturations), 1.0)
+        self.assertAlmostEqual(initial.water_volume, 1.92892051, delta=0.002)
+        self.assertEqual(min(history[6e7].saturations), 1.0)
+
+        net_inflow = 0.0
+        max_error = 0.0
+        for time, state in history.items():
+            with self.subTest(dt=dt, time=time):
+                level = -5.0 + max(0.0, 6.0 - abs(6.0 - time * 1e-7))
+                self._check_column_profile(part, state, level)
+                if time > 0:
+                    net_inflow += state.inflow * dt
+                stored = state.water_volume - initial.water_volume
+                error = abs(net_inflow - stored)
+                self.assertLess(error, 0.0065)
+                max_error = max(max_error, error)
+
+        final = history[1.21e8]
+        self.assertVectorAlmostEqual(
+            list(final.pressures.values()), list(initial.pressures.values()), delta=1e-5
+        )
+        self.assertVectorAlmostEqual(final.saturations, initial.saturations, delta=1e-9)
+        return history, max_error
+
+    def _check_column_profile(self, part, state, level):
+        # Integrate dp/dy = specific weight * Se (Bishop-weighted gravity).
+        for node in part.Nodes:
+            p = state.pressures[node.Id]
+            x = p / 20000.0
+            height = x * math.hypot(1, x) + math.asinh(x) if p > 0 else p / 10000.0
+            distance = node.Y - level
+            self.assertAlmostEqual(
+                height,
+                distance,
+                delta=0.001 if distance <= 0 else 0.025,
+                msg=f"Node {node.Id} at y={node.Y} m",
+            )
+
+        expected_saturation = []
+        expected_permeability = []
+        for element in part.Elements:
+            # Barycentric weights (2/3, 1/6, 1/6) and their cyclic permutations.
+            nodal = [state.pressures[node.Id] for node in element.GetGeometry()]
+            for p in nodal:
+                suction = max(0.0, (sum(nodal) + 3 * p) / 6)
+                x = suction / 20000.0
+                se = 1 / math.hypot(1, x)
+                expected_saturation.append(0.2 + 0.8 * se)
+                expected_permeability.append(math.sqrt(se) * (1 - x * se) ** 2)
+        self.assertVectorAlmostEqual(state.saturations, expected_saturation, delta=1e-10)
+        self.assertVectorAlmostEqual(
+            state.relative_permeabilities, expected_permeability, delta=1e-10
+        )
 
     def test_infiltration_from_top_boundary(self):
         file_path = test_helper.get_file_path(
