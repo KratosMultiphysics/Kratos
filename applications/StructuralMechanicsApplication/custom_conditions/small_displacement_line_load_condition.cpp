@@ -167,12 +167,6 @@ void SmallDisplacementLineLoadCondition<TDim>::CalculateAll(
         }
     }
 
-    // Vector with a loading applied to the elemnt
-    array_1d<double, 3 > line_load = ZeroVector(3);
-    if( this->Has( LINE_LOAD ) ) {
-        noalias(line_load) = this->GetValue( LINE_LOAD );
-    }
-
     // Declaring tangent and Jacobian
     array_1d<double, 3> tangent_xi, tangent_eta;
     Matrix J0(TDim, 1);
@@ -210,14 +204,7 @@ void SmallDisplacementLineLoadCondition<TDim>::CalculateAll(
             }
         }
 
-        array_1d<double,3> gauss_load = line_load;
-        for (IndexType ii = 0; ii < number_of_nodes; ++ii) {
-            if( r_geometry[ii].SolutionStepsDataHas( LINE_LOAD ) ) {
-                noalias(gauss_load) += ( rNcontainer( point_number, ii )) * r_geometry[ii].FastGetSolutionStepValue( LINE_LOAD );
-            } else if( r_geometry[ii].Has( LINE_LOAD ) ) {
-                noalias(gauss_load) += ( rNcontainer( point_number, ii )) * r_geometry[ii].GetValue( LINE_LOAD );
-            }
-        }
+        const auto gauss_load = this->CalculateLineLoad(rNcontainer, point_number);
 
         for (IndexType ii = 0; ii < number_of_nodes; ++ii) {
             const IndexType base = ii * block_size;

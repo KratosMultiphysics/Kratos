@@ -30,6 +30,7 @@
 #include "custom_processes/impose_rigid_movement_process.h"
 #include "custom_processes/impose_z_strain_process.h"
 #include "custom_processes/distribute_load_on_surface_process.h"
+#include "custom_processes/assign_line_load_to_conditions_process.h"
 #include "custom_processes/set_moving_load_process.h"
 #include "custom_processes/set_cartesian_local_axes_process.h"
 #include "custom_processes/set_cylindrical_local_axes_process.h"
@@ -101,6 +102,12 @@ void  AddCustomProcessesToPython(pybind11::module& m)
 
     py::class_<DistributeLoadOnSurfaceProcess, DistributeLoadOnSurfaceProcess::Pointer, Process>(m,"DistributeLoadOnSurfaceProcess")
         .def(py::init<ModelPart&, Parameters>());
+
+    py::class_<AssignLineLoadToConditionsProcess, AssignLineLoadToConditionsProcess::Pointer, Process>(
+        m, "AssignLineLoadToConditionsProcess", "Assign a traction field at line load integration points.")
+        .def(py::init<ModelPart&, Parameters>(), py::arg("model_part"), py::arg("settings"))
+        .def("ExecuteInitializeSolutionStep", &AssignLineLoadToConditionsProcess::ExecuteInitializeSolutionStep,
+             "Sample the line load for the current solution step.");
 
     py::class_<SetMovingLoadProcess, SetMovingLoadProcess::Pointer, Process>(m, "SetMovingLoadProcess")
         .def(py::init<ModelPart&, Parameters>());

@@ -220,6 +220,9 @@ protected:
     ///@name Protected Operations
     ///@{
 
+    /// Sum the uniform, integration point and interpolated nodal loads.
+    array_1d<double, 3> CalculateLineLoad(const Matrix& rN, IndexType PointNumber) const;
+
     /**
      * @brief This functions calculates both the RHS and the LHS
      * @param rLeftHandSideMatrix: The LHS
