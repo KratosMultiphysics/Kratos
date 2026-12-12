@@ -101,6 +101,121 @@ class KratosGeoMechanicsPartialSaturation(KratosUnittest.TestCase):
             "test_saturated_below_phreatic_level_upw_smallstrain_triangle6n"
         )
 
+    def test_saturated_below_phreatic_level_quadrilaterals(self):
+        self._check_quadrilateral_columns(pressure_tension_cut_off=1.0e-3)
+
+    @KratosUnittest.skip(
+        "With zero tension cut-off, quadrilaterals can develop spurious pressure "
+        "above the phreatic level (issue #12932)."
+    )
+    def test_saturated_below_phreatic_level_quadrilaterals_zero_cut_off(self):
+        self._check_quadrilateral_columns(pressure_tension_cut_off=0.0)
+
+    def _check_quadrilateral_columns(self, pressure_tension_cut_off):
+        # Reuse the two-stage solver and boundary settings, replacing only the mesh
+        # and the pressure cut-off. The U-Pw cases constrain all displacements.
+        pw = "test_saturated_below_phreatic_level_pw_triangle3N"
+        upw = "test_saturated_below_phreatic_level_upw_smallstrain_triangle3n"
+        for settings, element_type, node_counts in (
+            (pw, "TransientPwElement", (4, 8, 9)),
+            (upw, "UPwSmallStrainElement", (4, 8, 9)),
+            (upw, "SmallStrainUPwDiffOrderElement", (8, 9)),
+        ):
+            folder = Path("test_partially_saturated") / settings
+            for node_count in node_counts:
+                element_name = f"{element_type}2D{node_count}N"
+                with self.subTest(element=element_name), KratosUnittest.WorkFolderScope(
+                    folder, __file__
+                ):
+                    self._check_quadrilateral_column(
+                        element_name, node_count, pressure_tension_cut_off
+                    )
+
+    def _check_quadrilateral_column(
+        self, element_name, node_count, pressure_tension_cut_off
+    ):
+        model = Kratos.Model()
+        for stage in (1, 2):
+            parameters = Kratos.Parameters(
+                Path(f"ProjectParameters_stage{stage}.json").read_text()
+            )
+            parameters.RemoveValue("output_processes")
+            import_settings = parameters["solver_settings"]["model_import_settings"]
+            import_settings["input_type"].SetString("use_input_model_part")
+            constraints = parameters["processes"]["constraints_process_list"]
+            for constraint in constraints.values():
+                settings = constraint["Parameters"]
+                if settings.Has("pressure_tension_cut_off"):
+                    settings["pressure_tension_cut_off"].SetDouble(
+                        pressure_tension_cut_off
+                    )
+
+            simulation = analysis.GeoMechanicsAnalysis(model, parameters)
+            if stage == 1:
+                self._create_quadrilateral_column(
+                    model["PorousDomain"], element_name, node_count
+                )
+            simulation.Run()
+
+        # The small imposed suction drops in proportion to the hydraulic
+        # resistance (length / relative permeability) of the two layers.
+        phreatic_level = -2.0
+        relative_permeability_above = 1.0e-3
+
+        def resistance_from_bottom(y):
+            length_below = min(y, phreatic_level) + 5.0
+            length_above = max(y - phreatic_level, 0.0)
+            return length_below + length_above / relative_permeability_above
+
+        excess_gradient = pressure_tension_cut_off / resistance_from_bottom(0.0)
+        for node in model["PorousDomain"].Nodes:
+            expected = self.__compute_hydrostatic_water_pressure(node.Y, phreatic_level)
+            expected += excess_gradient * resistance_from_bottom(node.Y)
+            self.assertAlmostEqual(
+                node.GetSolutionStepValue(Kratos.WATER_PRESSURE),
+                expected,
+                delta=1.0e-5,
+                msg=f"Water pressure at node {node.Id}, y = {node.Y} m",
+            )
+
+        # For a unit cross section the top reaction is the negative Darcy flow.
+        permeability = 1.157e-5
+        viscosity = 1.0e-3
+        top_reaction = sum(
+            node.GetSolutionStepValue(Kratos.REACTION_WATER_PRESSURE)
+            for node in model["PorousDomain.WATER_PRESSURE_Top"].Nodes
+        )
+        self.assertAlmostEqual(
+            top_reaction, -permeability / viscosity * excess_gradient, delta=1.0e-10
+        )
+
+    @staticmethod
+    def _create_quadrilateral_column(model_part, element_name, node_count):
+        soil = model_part.CreateSubModelPart("Parts_Solid_Grond")
+        properties = model_part.CreateNewProperties(0)
+        # Kratos orders the corners first, followed by edge midpoints and the centre.
+        corners = [(0, 0), (1, 0), (1, 1), (0, 1)]
+        midpoints = [(0.5, 0), (1, 0.5), (0.5, 1), (0, 0.5)]
+        local_nodes = corners + midpoints + [(0.5, 0.5)]
+        node_ids = {}
+        for row in range(10):
+            connectivity = []
+            for x, y in local_nodes[:node_count]:
+                point = (x, -5.0 + (row + y) * 0.5)
+                if point not in node_ids:
+                    node_id = len(node_ids) + 1
+                    soil.CreateNewNode(node_id, *point, 0.0)
+                    node_ids[point] = node_id
+                connectivity.append(node_ids[point])
+            soil.CreateNewElement(element_name, row + 1, connectivity, properties)
+
+        for name in ("gravity", "WATER_PRESSURE_Initial"):
+            model_part.CreateSubModelPart(name).AddNodes(list(node_ids.values()))
+        for name, elevation in (("Bottom", -5.0), ("Top", 0.0)):
+            model_part.CreateSubModelPart(f"WATER_PRESSURE_{name}").AddNodes(
+                [node.Id for node in soil.Nodes if node.Y == elevation]
+            )
+
     def test_climbing_falling_phreatic_level_upw_smallstrain_quad4n(self):
         # only waterpressures below phreatic level are checked with an analytical solution.
         # values above phreatic level give suction of an unchecked amount.
