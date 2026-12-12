@@ -10,11 +10,15 @@
 //                   Daniel Baumgaertner, https://github.com/dbaumgaertner
 //
 
+#include <cmath>
 
 #include "adjoint_finite_difference_small_displacement_element.h"
 #include "structural_mechanics_application_variables.h"
 #include "custom_response_functions/response_utilities/stress_response_definitions.h"
 #include "includes/checks.h"
+#include "utilities/geometry_utilities.h"
+#include "utilities/math_utils.h"
+#include "custom_utilities/structural_mechanics_element_utilities.h"
 #include "custom_elements/solid_elements/small_displacement.h"
 
 
@@ -38,102 +42,52 @@ void AdjointFiniteDifferencingSmallDisplacementElement<TPrimalElement>::Calculat
     KRATOS_ERROR_IF(rCurrentProcessInfo.Has(NL_ITERATION_NUMBER))
         << "This stress displacement derivative computation is only usable for linear cases!" << std::endl;
 
-    // Some working variables
-    const SizeType num_nodes = this->mpPrimalElement->GetGeometry().PointsNumber();
-    const SizeType dimension = this->mpPrimalElement->GetGeometry().WorkingSpaceDimension();
-    const SizeType num_dofs_per_node = (this->mHasRotationDofs) ?  2 * dimension : dimension;
-    const SizeType num_dofs = num_nodes * num_dofs_per_node;
-
-    KRATOS_ERROR_IF(dimension != 3)
+    auto& r_primal_element = *this->mpPrimalElement;
+    const auto& r_geometry = r_primal_element.GetGeometry();
+    KRATOS_ERROR_IF(r_geometry.WorkingSpaceDimension() != 3)
         << "AdjointFiniteDifferencingSmallDisplacementElement::CalculateStressDisplacementDerivative: Invalid element dimension! Currently only 3D SmallDisplacementElements are supported!" << std::endl;
 
-    // Build vector of variables containing the DOF-variables of the primal problem
-    std::vector<const Variable<double>*> primal_solution_variable_list {&DISPLACEMENT_X, &DISPLACEMENT_Y, &DISPLACEMENT_Z};
+    std::vector<Vector> stresses;
+    std::vector<Matrix> constitutive_matrices;
+    r_primal_element.CalculateOnIntegrationPoints(PK2_STRESS_VECTOR, stresses, rCurrentProcessInfo);
+    r_primal_element.CalculateOnIntegrationPoints(CONSTITUTIVE_MATRIX, constitutive_matrices, rCurrentProcessInfo);
 
-    std::vector<Matrix> stress_tensor;
-    this->mpPrimalElement->CalculateOnIntegrationPoints(PK2_STRESS_TENSOR, stress_tensor, rCurrentProcessInfo);
-
-    const unsigned int number_integration_points = stress_tensor.size();
-
-    // Computation of prefactors
-    std::vector<double> sensitivity_prefactors(number_integration_points);
-
-    for(IndexType k = 0; k < number_integration_points; ++k)
-    {
-        Matrix & PK2_k = stress_tensor[k];
-        double radicant = 0.0;
-        radicant += PK2_k(0,0)*PK2_k(0,0) + PK2_k(1,1)*PK2_k(1,1) + PK2_k(2,2)*PK2_k(2,2);
-        radicant -= PK2_k(0,0)*PK2_k(1,1) + PK2_k(0,0)*PK2_k(2,2) + PK2_k(1,1)*PK2_k(2,2);
-        radicant += 3*PK2_k(0,1)*PK2_k(0,1) + 3*PK2_k(0,2)*PK2_k(0,2) + 3*PK2_k(1,2)*PK2_k(1,2);
-        sensitivity_prefactors[k] = 0.5/std::sqrt(radicant);
-    }
-
-    // Store primal results and initialize deformation
-    Vector initial_state_variables;
-    initial_state_variables.resize(num_dofs, false);
-
-    for (IndexType i = 0; i < num_nodes; ++i)
-    {
-        const IndexType index = i * num_dofs_per_node;
-        for(IndexType j = 0; j < primal_solution_variable_list.size(); ++j)
-        {
-            initial_state_variables[index + j] = this->mpPrimalElement->GetGeometry()[i].FastGetSolutionStepValue(*primal_solution_variable_list[j]);
-            this->mpPrimalElement->GetGeometry()[i].FastGetSolutionStepValue(*primal_solution_variable_list[j]) = 0.0;
-        }
-    }
-
-    // Compute gradient using unit deformation states
-    rOutput.resize(num_dofs, number_integration_points, false);
+    const SizeType num_dofs = 3 * r_geometry.PointsNumber();
+    rOutput.resize(num_dofs, stresses.size(), false);
     rOutput.clear();
 
-    std::vector<Matrix> partial_stress_derivatives;
+    const auto integration_method = r_primal_element.GetIntegrationMethod();
+    const auto& r_local_gradients = r_geometry.ShapeFunctionsLocalGradients(integration_method);
+    Matrix J0(3, 3), inv_J0(3, 3), DN_DX(r_geometry.PointsNumber(), 3), B(6, num_dofs);
+    for (IndexType k = 0; k < stresses.size(); ++k) {
+        // Use normal stress differences to avoid cancellation near hydrostatic stress.
+        const auto& r_stress = stresses[k];
+        const double xx_yy = r_stress[0] - r_stress[1];
+        const double yy_zz = r_stress[1] - r_stress[2];
+        const double zz_xx = r_stress[2] - r_stress[0];
+        const double von_mises = std::hypot(
+            std::hypot(xx_yy, yy_zz, zz_xx) / std::sqrt(2.0),
+            std::sqrt(3.0) * std::hypot(r_stress[3], r_stress[4], r_stress[5]));
 
-    for (IndexType i = 0; i < num_nodes; ++i)
-    {
-        const IndexType index = i * num_dofs_per_node;
-
-        for(IndexType j = 0; j < primal_solution_variable_list.size(); ++j)
-        {
-            this->mpPrimalElement->GetGeometry()[i].FastGetSolutionStepValue(*primal_solution_variable_list[j]) = 1.0;
-            this->mpPrimalElement->CalculateOnIntegrationPoints(PK2_STRESS_TENSOR, partial_stress_derivatives, rCurrentProcessInfo);
-
-            for(IndexType k = 0; k < number_integration_points; ++k)
-            {
-                double sensitivity_entry_k = 0.0;
-                Matrix & PK2_k = stress_tensor[k];
-
-                sensitivity_entry_k += 2*PK2_k(0,0)*partial_stress_derivatives[k](0,0);
-                sensitivity_entry_k += 2*PK2_k(1,1)*partial_stress_derivatives[k](1,1);
-                sensitivity_entry_k += 2*PK2_k(2,2)*partial_stress_derivatives[k](2,2);
-
-                sensitivity_entry_k -= PK2_k(1,1)*partial_stress_derivatives[k](0,0);
-                sensitivity_entry_k -= PK2_k(0,0)*partial_stress_derivatives[k](1,1);
-
-                sensitivity_entry_k -= PK2_k(0,0)*partial_stress_derivatives[k](2,2);
-                sensitivity_entry_k -= PK2_k(2,2)*partial_stress_derivatives[k](0,0);
-
-                sensitivity_entry_k -= PK2_k(1,1)*partial_stress_derivatives[k](2,2);
-                sensitivity_entry_k -= PK2_k(2,2)*partial_stress_derivatives[k](1,1);
-
-                sensitivity_entry_k += 6*PK2_k(0,1)*partial_stress_derivatives[k](0,1);
-                sensitivity_entry_k += 6*PK2_k(0,2)*partial_stress_derivatives[k](0,2);
-                sensitivity_entry_k += 6*PK2_k(1,2)*partial_stress_derivatives[k](1,2);
-
-                sensitivity_entry_k *= sensitivity_prefactors[k];
-
-                rOutput(index+j, k) = sensitivity_entry_k;
-            }
-
-            this->mpPrimalElement->GetGeometry()[i].FastGetSolutionStepValue(*primal_solution_variable_list[j]) = 0.0;
+        // The norm is not differentiable at zero. Select its zero subgradient.
+        if (von_mises == 0.0) {
+            continue;
         }
-    }
 
-    // Recall primal solution
-    for (IndexType i = 0; i < num_nodes; ++i)
-    {
-        const IndexType index = i * num_dofs_per_node;
-        for(IndexType j = 0; j < primal_solution_variable_list.size(); ++j)
-            this->mpPrimalElement->GetGeometry()[i].FastGetSolutionStepValue(*primal_solution_variable_list[j]) = initial_state_variables[index + j];
+        array_1d<double, 6> stress_gradient{
+            0.5 * (xx_yy - zz_xx), 0.5 * (yy_zz - xx_yy), 0.5 * (zz_xx - yy_zz),
+            3.0 * r_stress[3], 3.0 * r_stress[4], 3.0 * r_stress[5]};
+        stress_gradient /= von_mises;
+
+        // For linear small strains, d(sigma)/du = D B in the reference configuration.
+        // Apply the chain rule locally without perturbing displacements on shared nodes.
+        GeometryUtils::DirectJacobianOnInitialConfiguration(r_geometry, J0, k, integration_method);
+        double det_J0 = 0.0;
+        MathUtils<double>::InvertMatrix(J0, inv_J0, det_J0);
+        GeometryUtils::ShapeFunctionsGradients(r_local_gradients[k], inv_J0, DN_DX);
+        StructuralMechanicsElementUtilities::CalculateB(r_primal_element, DN_DX, B);
+        const Vector strain_gradient = prod(trans(constitutive_matrices[k]), stress_gradient);
+        noalias(column(rOutput, k)) = prod(trans(B), strain_gradient);
     }
 
     KRATOS_CATCH("")
