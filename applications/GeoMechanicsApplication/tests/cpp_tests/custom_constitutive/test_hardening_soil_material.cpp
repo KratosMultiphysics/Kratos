@@ -55,17 +55,18 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_InvalidInput, KratosGeoMechanicsFastSuit
 
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ConfinementUnits, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
+    const auto hostun = HardeningSoilMaterial{MakeHostunProperties()};
     for (const auto size : {3, 5}) {
-        const Vector invalid_stress = ZeroVector(size);
-        KRATOS_EXPECT_EXCEPTION_IS_THROWN(
-            static_cast<void>(HardeningSoilMaterial::PrincipalStresses(invalid_stress)), "4 or 6");
+        const Vector invalid = ZeroVector(size);
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(static_cast<void>(hostun.PrincipalStresses(invalid)),
+                                          "Hardening Soil expects 4 or 6 stress components");
     }
     // Rotate diag(-300,-100,-100) through 45 degrees in the x-y plane.
     for (const double scale : {1.0, 1000.0}) {
         const auto   material  = HardeningSoilMaterial{MakeHostunProperties(scale)};
         const auto   stress    = UblasUtilities::CreateVector({-200., -200., -100., -100., 0., 0.});
         const Vector rotated   = scale * stress;
-        const auto   principal = HardeningSoilMaterial::PrincipalStresses(rotated);
+        const auto   principal = material.PrincipalStresses(rotated);
         const Vector expected  = scale * UblasUtilities::CreateVector({300., 100., 100.});
         KRATOS_EXPECT_VECTOR_NEAR(principal, expected, 1.e-10 * scale);
         KRATOS_EXPECT_NEAR(material.E50(principal[2]), 20000.0 * scale, 1.e-8 * scale);
@@ -87,12 +88,12 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_RejectsInterface, KratosGeoMechanicsFast
 
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ElasticPredictor, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
-    const auto material         = HardeningSoilMaterial{MakeHostunProperties()};
-    const auto stress           = UblasUtilities::CreateVector({-100., -100., -300., 0.});
-    const auto strain_increment = UblasUtilities::CreateVector({0., 0., 0.0003, 0.0002});
-    const auto elastic_matrix =
-        material.ElasticMatrix(HardeningSoilMaterial::PrincipalStresses(stress)[2], PlaneStrain{});
-    const Vector trial = stress + prod(elastic_matrix, strain_increment);
+    const auto   material         = HardeningSoilMaterial{MakeHostunProperties()};
+    const auto   stress           = UblasUtilities::CreateVector({-100., -100., -300., 0.});
+    const auto   strain_increment = UblasUtilities::CreateVector({0., 0., 0.0003, 0.0002});
+    const auto   principal        = material.PrincipalStresses(stress);
+    const auto   elastic_matrix   = material.ElasticMatrix(principal[2], PlaneStrain{});
+    const Vector trial            = stress + prod(elastic_matrix, strain_increment);
     // Lamé constants 16666.67 and 25000 kPa, including hoop strain and engineering shear.
     KRATOS_EXPECT_VECTOR_NEAR(trial, UblasUtilities::CreateVector({-95., -95., -280., 5.}), 1.e-10);
     const auto   full_matrix = material.ElasticMatrix(100., ThreeDimensional{});

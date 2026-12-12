@@ -13,6 +13,8 @@
 #include "custom_constitutive/principal_stresses.hpp"
 #include "includes/properties.h"
 
+#include <utility>
+
 namespace Kratos
 {
 class ConstitutiveLawDimension;
@@ -22,6 +24,7 @@ class KRATOS_API(GEO_MECHANICS_APPLICATION) HardeningSoilMaterial
 {
 public:
     using PrincipalVector = Geo::PrincipalStresses::InternalVectorType;
+    using PrincipalSystem = std::pair<PrincipalVector, Matrix>;
 
     enum class Dilatancy { Automatic, Suppressed, Mobilized };
 
@@ -64,9 +67,12 @@ public:
 
     [[nodiscard]] double Alpha() const { return mAlpha; }
 
-    [[nodiscard]] static PrincipalVector PrincipalStresses(const Vector& rKratosStress);
-    [[nodiscard]] double                 E50(double Confinement) const;
-    [[nodiscard]] double                 Eur(double Confinement) const;
+    /// Return compression-positive principal stresses and their directions, major first.
+    [[nodiscard]] PrincipalSystem DecomposeStress(Vector KratosStress) const;
+    [[nodiscard]] PrincipalVector PrincipalStresses(const Vector& rStress) const;
+
+    [[nodiscard]] double E50(double Confinement) const;
+    [[nodiscard]] double Eur(double Confinement) const;
     [[nodiscard]] double MeanEur(double InitialPressure, double FinalPressure) const;
     [[nodiscard]] double MeanEurDerivative(double InitialPressure, double FinalPressure) const;
     [[nodiscard]] Matrix ElasticMatrix(double                          MinorPrincipalStress,
@@ -99,6 +105,7 @@ private:
     double                  mEurRef                 = 0.0;
     double                  mPoissonRatio           = 0.0;
     double                  mReferencePressure      = 0.0;
+    double                  mSpectralScale          = 1.0;
     double                  mPressureFloor          = 0.0;
     double                  mExponent               = 0.0;
     double                  mShift                  = 0.0;

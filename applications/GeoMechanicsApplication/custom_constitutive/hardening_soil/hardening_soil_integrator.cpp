@@ -23,6 +23,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <utility>
 
 namespace Kratos
@@ -117,15 +118,13 @@ public:
           mElasticIncrement(prod(rUnitStiffness, rIncrement)),
           mNormalStiffness(subrange(rUnitStiffness, 0, 3, 0, 3))
     {
-        auto [principal, directions] =
-            StressUtilities::CalculatePrincipalStressesAndRotationMatrix(-rState.mStressVector);
-        const auto& r_stress = principal.Values();
-        mInitialConfinement  = std::max(0.0, r_stress[2]);
-        mBranch = mAtCutOff ? Dilatancy::Suppressed : mrMaterial.DilatancyBranch(r_stress);
-        mInitialMinorGradient = MinorGradient(r_stress);
+        auto [principal, directions] = mrMaterial.DecomposeStress(rState.mStressVector);
+        mInitialConfinement          = std::max(0.0, principal[2]);
+        mBranch = mAtCutOff ? Dilatancy::Suppressed : mrMaterial.DilatancyBranch(principal);
+        mInitialMinorGradient = MinorGradient(principal);
         mInitialDirections    = std::move(directions);
         mSlipScale            = mrMaterial.Eur(mInitialConfinement);
-        mScale                = std::max(mrMaterial.ReferencePressure(), norm_inf(r_stress));
+        mScale                = std::max(mrMaterial.ReferencePressure(), norm_inf(principal));
     }
 
     [[nodiscard]] std::optional<Correction> Solve();
@@ -191,7 +190,7 @@ bool PrincipalReturn::AtApex() const
     if (mrMaterial.FailureDeviator(0.0) != 0.0) return false;
     const double modulus      = mrMaterial.MeanEur(mInitialConfinement, 0.0);
     const Vector trial_stress = mrState.mStressVector - modulus * mElasticIncrement;
-    const auto   trial        = SoilMaterial::PrincipalStresses(trial_stress);
+    const auto   trial        = mrMaterial.PrincipalStresses(trial_stress);
     const double nu           = mrMaterial.PoissonRatio();
     const double volume       = (1.0 - 2.0 * nu) * sum(trial) / modulus;
     const double tolerance    = relative_tolerance * mScale / modulus;
@@ -264,10 +263,8 @@ Correction PrincipalReturn::Evaluate(const PrincipalVector& rUnknown, Edge Activ
     const double confinement = rUnknown[2];
     point.mModulus           = mrMaterial.MeanEur(mInitialConfinement, confinement);
     point.mEndDerivative     = mrMaterial.MeanEurDerivative(mInitialConfinement, confinement);
-    const Vector trial       = point.mModulus * mElasticIncrement - mrState.mStressVector;
-    auto [principal, axes]   = StressUtilities::CalculatePrincipalStressesAndRotationMatrix(trial);
-    point.mTrial             = principal.Values();
-    point.mDirections        = std::move(axes);
+    std::tie(point.mTrial, point.mDirections) =
+        mrMaterial.DecomposeStress(mrState.mStressVector - point.mModulus * mElasticIncrement);
 
     const auto slip_gradient = RecoverShear(rUnknown, point);
     point.mCap               = mrMaterial.CalculateCap(point.mStress);
@@ -460,7 +457,7 @@ std::optional<Correction> PrincipalReturn::SolveOnEdge(const PrincipalVector& rT
 std::optional<Correction> PrincipalReturn::Solve()
 {
     const Vector trial_stress = mrState.mStressVector - mSlipScale * mElasticIncrement;
-    auto         trial        = SoilMaterial::PrincipalStresses(trial_stress);
+    auto         trial        = mrMaterial.PrincipalStresses(trial_stress);
     const bool   virgin       = mrState.mPreconsolidationStress == 0.0;
     if (virgin && mrMaterial.CohesionShift() == 0.0 && sum(trial) > 0.0) {
         // At the virgin origin d(volume)/dp diverges. Invert the cap integral
@@ -655,7 +652,7 @@ HardeningSoilMaterialState HardeningSoilIntegrator::Initialize(const Vector& rEf
     KRATOS_ERROR_IF_NOT(valid_size && IsFinite(rEffectiveStress))
         << "Invalid initial stress in Hardening Soil property with Id " << mMaterial.PropertyId();
 
-    const auto   principal = SoilMaterial::PrincipalStresses(rEffectiveStress);
+    const auto   principal = mMaterial.PrincipalStresses(rEffectiveStress);
     const double scale     = std::max(mMaterial.ReferencePressure(), norm_inf(principal));
     const double tolerance = admissibility_tolerance * scale;
     const double roundoff  = roundoff_tolerance * norm_inf(principal);
@@ -743,7 +740,7 @@ HardeningSoilMaterialState HardeningSoilIntegrator::Integrate(const MaterialStat
     auto result = rInitialState;
     if (norm_inf(rStrainIncrement) == 0.0) {
         if (pTangent) {
-            const auto principal = SoilMaterial::PrincipalStresses(rInitialState.mStressVector);
+            const auto principal = mMaterial.PrincipalStresses(rInitialState.mStressVector);
             *pTangent            = mMaterial.Eur(principal[2]) * mUnitStiffness;
         }
         return result;

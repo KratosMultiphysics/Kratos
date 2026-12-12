@@ -254,6 +254,14 @@ elastic trial even when stress and strain increments are noncoaxial.
 Use a ratio of one on elastic branches.
 The resulting tangent generally lacks major symmetry.
 
+The common principal-stress utility tests off-diagonal components against
+an absolute tolerance of $10^{-16}$. To resolve small stresses in units
+such as MPa and GPa, divide the tensor before diagonalization by
+$b_s=2^{\min(0,\lfloor\log_2 p_\mathrm{ref}\rfloor)}$, using the numerical
+value of the reference pressure in the chosen unit. Multiply the principal
+values by $b_s$ afterwards. This keeps the input reference scale at least
+one and avoids rounding from a non-binary scale factor.
+
 At equal eigenvalues use a symmetric minor-stress derivative. Preserve
 elastic splitting and suppress relative rotation on a persistent plastic
 edge. At hydrostatic cap loading the isotropic selection matches bulk and
@@ -261,6 +269,15 @@ simple shear directions. At switching surfaces the derivative is one-sided.
 Adaptive bisection differentiates the accepted partition. Perturbations
 that change that partition can cross a discontinuity. For a void cutoff the
 fraction itself is differentiated.
+
+Near a repeated principal stress the individual directions are sensitive
+to rounding. For two distinct eigenvalues the change of a unit eigenvector
+satisfies $u_j^T du_i=(u_j^T dT u_i)/(t_i-t_j)$. Even an elastic tangent
+depends on that direction through the pressure derivative. Decimal unit
+conversion can therefore change a tangent more than the stress, particularly
+for gaps close to the tie tolerance. The `HardeningSoil_ScaledTangent` test
+uses a $10^{-10}$ kPa gap at 1 kPa confinement in Pa, kPa, MPa and GPa.
+It checks a nonzero normal response to engineering shear analytically.
 
 ### Material-point verification
 

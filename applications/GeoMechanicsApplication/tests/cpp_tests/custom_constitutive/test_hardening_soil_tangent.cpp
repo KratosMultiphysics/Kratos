@@ -18,6 +18,7 @@
 #include "tests/cpp_tests/geo_mechanics_fast_suite_without_kernel.h"
 #include "utilities/math_utils.h"
 
+#include <cmath>
 #include <utility>
 
 namespace Kratos::Testing
@@ -196,6 +197,34 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_SubsteppedTangent, KratosGeoMechanicsFas
                 KRATOS_EXPECT_NEAR(error, 0., 1.e-4 * norm_2(measured));
             }
         }
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ScaledTangent, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Unload s1 by 0.24 kPa. The yz block has diagonals 1+h and shear h, so the
+    // minor direction (0,1,-1)/sqrt(2) stays at 1 kPa. In compression-positive
+    // coordinates ds3/d(gamma_yz) = -G and d(mean Eur)/ds3 = m*Eur/(2*s3). This gives
+    // D(xx,yz)/Eur = 0.24*m/(4*(1+nu)) = 0.0325 in every pressure unit.
+    constexpr double h       = 5.e-11;
+    const double     eur     = 60000. * std::pow(0.01, 0.65);
+    const auto       start   = UblasUtilities::CreateVector({-2.78, -1., -1., 0., 0., 0.});
+    const auto       end     = UblasUtilities::CreateVector({-2.54, -1. - h, -1. - h, 0., -h, 0.});
+    const double     lateral = -0.24 * 0.2 - 0.8 * h;
+    const Vector     increment =
+        UblasUtilities::CreateVector({0.24 + 0.4 * h, lateral, lateral, 0., -2.4 * h, 0.}) / eur;
+
+    // Pa, kPa, MPa and GPa. The 1.e-10 kPa gap amplifies roundoff in the
+    // minor direction. Check the rate to 1.e-7 of Eur (about 3.e-6 relative).
+    for (const double scale : {1000., 1., 1.e-3, 1.e-6}) {
+        const auto   properties = MakeHostunProperties(scale);
+        const auto   integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+        const auto   initial    = integrator.Initialize(scale * start);
+        auto         tangent    = Matrix{};
+        const auto   state      = integrator.Integrate(initial, increment, &tangent);
+        const Vector actual     = state.mStressVector / scale;
+        KRATOS_EXPECT_VECTOR_NEAR(actual, end, 1.e-12);
+        KRATOS_EXPECT_NEAR(tangent(0, 4) / (scale * eur), 0.0325, 1.e-7);
     }
 }
 

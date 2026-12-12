@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace Kratos
 {
@@ -75,8 +76,11 @@ HardeningSoilMaterial::HardeningSoilMaterial(const Properties& rMaterialProperti
         << "Invalid stiffness at GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS in property with Id "
         << rMaterialProperties.Id();
 
-    mFailureRatio = rMaterialProperties[GEO_HS_FAILURE_RATIO];
-    mSinPhi       = std::sin(phi);
+    // The shared eigensolver tests off-diagonal terms against an absolute tolerance.
+    // Keep the reference pressure at least one in its input, scaling by a power of two.
+    mSpectralScale = std::scalbn(1.0, std::min(0, std::ilogb(mReferencePressure)));
+    mFailureRatio  = rMaterialProperties[GEO_HS_FAILURE_RATIO];
+    mSinPhi        = std::sin(phi);
     mSinPsi = std::sin(MathUtils<>::DegreesToRadians(rMaterialProperties[GEO_DILATANCY_ANGLE]));
     mSinPhiCritical = (mSinPhi - mSinPsi) / (1.0 - mSinPhi * mSinPsi);
     KRATOS_ERROR_IF_NOT(mSinPhiCritical < 1.0)
@@ -92,14 +96,20 @@ HardeningSoilMaterial::HardeningSoilMaterial(const Properties& rMaterialProperti
     KRATOS_CATCH("")
 }
 
-SoilMaterial::PrincipalVector HardeningSoilMaterial::PrincipalStresses(const Vector& rKratosStress)
+SoilMaterial::PrincipalSystem HardeningSoilMaterial::DecomposeStress(Vector KratosStress) const
 {
-    KRATOS_ERROR_IF(rKratosStress.size() != 4 && rKratosStress.size() != 6)
-        << "Hardening Soil expects 4 or 6 stress components, got " << rKratosStress.size();
+    KRATOS_ERROR_IF(KratosStress.size() != 4 && KratosStress.size() != 6)
+        << "Hardening Soil expects 4 or 6 stress components, got " << KratosStress.size();
     // Negate before sorting. The smallest compressive stress sets the stiffness.
-    const auto [principal, rotation] =
-        StressStrainUtilities::CalculatePrincipalStressesAndRotationMatrix(-rKratosStress);
-    return principal.Values();
+    KratosStress /= -mSpectralScale;
+    auto [principal, directions] =
+        StressStrainUtilities::CalculatePrincipalStressesAndRotationMatrix(KratosStress);
+    return {principal.Values() * mSpectralScale, std::move(directions)};
+}
+
+SoilMaterial::PrincipalVector HardeningSoilMaterial::PrincipalStresses(const Vector& rStress) const
+{
+    return DecomposeStress(rStress).first;
 }
 
 double HardeningSoilMaterial::PressureFactor(double Pressure) const
