@@ -388,8 +388,11 @@ void NavierStokesWallCondition<TDim,TNumNodes,TWallModel...>::ComputeGaussPointR
     const unsigned int LocalSize = TDim+1;
     noalias(rhs_gauss) = ZeroVector(TNumNodes*LocalSize);
 
-    // Gauss pt. Neumann BC contribution
-    this->ComputeRHSNeumannContribution(rhs_gauss, data);
+    // Nodes shared with an outlet carry EXTERNAL_PRESSURE, but the pressure
+    // traction must not extend onto adjacent impermeable faces.
+    if (this->IsNot(WALL) && this->IsNot(SLIP)) {
+        this->ComputeRHSNeumannContribution(rhs_gauss, data);
+    }
 
     // Gauss pt. outlet inflow prevention contribution
     if (rProcessInfo.Has(OUTLET_INFLOW_CONTRIBUTION_SWITCH)) {

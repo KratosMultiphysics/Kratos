@@ -204,6 +204,32 @@ KRATOS_TEST_CASE_IN_SUITE(NavierStokesWallCondition2D2NOutletInflow, FluidDynami
     KRATOS_EXPECT_MATRIX_NEAR(LHS, ZeroMatrix(6,6), 1.0e-12)
 }
 
+KRATOS_TEST_CASE_IN_SUITE(NavierStokesWallCondition3D3NSharedOutletPressure, FluidDynamicsApplicationFastSuite)
+{
+    Model model;
+    auto& r_model_part = model.CreateModelPart("TestModelPart", 2);
+    auto p_condition = CreateTestingNavierStokesWallCondition3D3N("NavierStokesWallCondition3D3N", r_model_part);
+    const auto& r_process_info = r_model_part.GetProcessInfo();
+
+    // Only node 1 is shared with the pressure boundary. On an open face of
+    // area 1/2, integrating -24 N_1 N_i in local order {3,1,2} gives these loads.
+    r_model_part.GetNode(1).FastGetSolutionStepValue(EXTERNAL_PRESSURE) = 24.0;
+    Vector rhs;
+    p_condition->CalculateRightHandSide(rhs, r_process_info);
+    const std::vector<double> expected_rhs = {0,0,-1,0, 0,0,-2,0, 0,0,-1,0};
+    KRATOS_EXPECT_VECTOR_NEAR(rhs, expected_rhs, 1.0e-12);
+
+    // The same nodal pressure must not load a neighbouring impermeable face.
+    p_condition->Set(SLIP, true);
+    p_condition->CalculateRightHandSide(rhs, r_process_info);
+    KRATOS_EXPECT_VECTOR_NEAR(rhs, ZeroVector(12), 1.0e-12);
+
+    p_condition->Set(SLIP, false);
+    p_condition->Set(WALL, true);
+    p_condition->CalculateRightHandSide(rhs, r_process_info);
+    KRATOS_EXPECT_VECTOR_NEAR(rhs, ZeroVector(12), 1.0e-12);
+}
+
 KRATOS_TEST_CASE_IN_SUITE(NavierStokesWallCondition3D3NOutletInflowExplicit, FluidDynamicsApplicationFastSuite)
 {
     // Create the test model part
