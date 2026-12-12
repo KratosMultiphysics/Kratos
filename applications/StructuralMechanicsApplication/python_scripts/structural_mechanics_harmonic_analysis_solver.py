@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 
 # Import applications
@@ -94,6 +96,52 @@ class HarmonicAnalysisSolver(MechanicalSolver):
         }''')
         this_defaults.AddMissingParameters(super().GetDefaultParameters())
         return this_defaults
+
+    @classmethod
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchemaString())
+        defaults["description"] = "Settings for the HarmonicAnalysisSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "const": "harmonic_analysis",
+                "description": "Type of the solver (used by the solver factory)."
+            },
+            "scheme_type": {
+                "type": "string",
+                "default": "dynamic",
+                "description": "Type of the solution scheme."
+            },
+            "harmonic_analysis_type": {
+                "enum": ["modal", "direct"],
+                "description": "Type of harmonic analysis to perform."
+            },
+            "modal_harmonic_analysis_settings": {
+                "type": "object",
+                "default": {"use_effective_material_damping": False},
+                "description": "Settings for the modal harmonic analysis.",
+                "properties": {
+                    "use_effective_material_damping": {"type": "boolean", "default": False, "description": "Use the effective material damping in the modal analysis."}
+                }
+            },
+            "direct_harmonic_analysis_settings": {
+                "type": "object",
+                "default": {"assemble_damping_matrix": False, "real_load_sub_model_part_list": [], "imaginary_load_sub_model_part_list": [], "complex_linear_solver_settings": {"solver_type": "pardiso_lu_complex"}},
+                "description": "Settings for the direct harmonic analysis.",
+                "properties": {
+                    "assemble_damping_matrix": {"type": "boolean", "default": False, "description": "Assemble the damping matrix."},
+                    "real_load_sub_model_part_list": {"type": "array", "items": {"type": "string"}, "default": [], "description": "Sub model parts carrying the real part of the load."},
+                    "imaginary_load_sub_model_part_list": {"type": "array", "items": {"type": "string"}, "default": [], "description": "Sub model parts carrying the imaginary part of the load."},
+                    "complex_linear_solver_settings": {
+                        "allOf": [{"$ref": "linear_solvers.json"}],
+                        "default": {"solver_type": "pardiso_lu_complex"},
+                        "description": "Block passed to the complex linear-solver factory."
+                    }
+                }
+            }
+        })
+        return json.dumps(defaults)
 
     #### Private functions ####
 

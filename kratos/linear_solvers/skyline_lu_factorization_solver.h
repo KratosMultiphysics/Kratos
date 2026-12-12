@@ -497,6 +497,31 @@ public:
 
     SkylineLUFactorizationSolver(Parameters settings): BaseType(settings) {}
 
+    /**
+     * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
+     * @details The solver takes no settings beyond the solver type selector.
+     */
+    static std::string GetSchemaString()
+    {
+        return R"schema({
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
+            "title": "SkylineLUFactorizationSolver",
+            "description": "Schema for the settings of the skyline LU factorization direct solver ('skyline_lu_factorization').",
+            "type": "object",
+            "properties": {
+                "solver_type": {
+                    "const": "skyline_lu_factorization"
+                }
+            },
+            "required": ["solver_type"]
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
+    }
+
     ~SkylineLUFactorizationSolver() override {}
 
     /// @copydoc BaseType::InitializeSolutionStep

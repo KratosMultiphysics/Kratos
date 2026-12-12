@@ -3,6 +3,8 @@ import numpy
 import numpy.linalg
 
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 
 # Import Kratos utilities
@@ -303,6 +305,189 @@ class NavierStokesEmbeddedMonolithicSolver(FluidSolver):
 
         default_settings.AddMissingParameters(super(NavierStokesEmbeddedMonolithicSolver, cls).GetDefaultParameters())
         return default_settings
+
+    @classmethod
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchemaString())
+        defaults["description"] = "Settings for the NavierStokesEmbeddedMonolithicSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "enum": ["Embedded"],
+                "description": "Type of the solver (used by the solver factory)."
+            },
+            "model_part_name": {
+                "type": "string",
+                "default": "",
+                "description": "Name of the main model part."
+            },
+            "domain_size": {
+                "type": "integer",
+                "default": -1,
+                "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file."
+            },
+            "model_import_settings": {
+                "type": "object",
+                "default": {"input_type": "mdpa", "input_filename": "unknown_name", "reorder": False},
+                "description": "Settings describing how the model is imported.",
+                "properties": {
+                    "input_type": {"type": "string", "default": "mdpa", "description": "Source of the model to import."},
+                    "input_filename": {"type": "string", "default": "unknown_name", "description": "Base name of the input .mdpa file."},
+                    "reorder": {"type": "boolean", "default": False, "description": "Reorder the global Dofs number."}
+                }
+            },
+            "enforce_element_and_conditions_replacement": {
+                "type": "boolean",
+                "default": True,
+                "description": "Replace all the elements and conditions of the fluid model part with the ones created from the materials file."
+            },
+            "material_import_settings": {
+                "type": "object",
+                "default": {"materials_filename": ""},
+                "description": "Settings describing how materials are imported.",
+                "properties": {
+                    "materials_filename": {"type": "string", "default": "", "description": "Name of the .json file containing the material data."}
+                }
+            },
+            "distance_reading_settings": {
+                "type": "object",
+                "default": {"import_mode": "from_mdpa", "distance_file_name": "no_distance_file"},
+                "description": "Settings describing how the level-set distance field is read.",
+                "properties": {
+                    "import_mode": {"type": "string", "default": "from_mdpa", "description": "Source of the distance field ('from_mdpa' or 'from_file')."},
+                    "distance_file_name": {"type": "string", "default": "no_distance_file", "description": "Name of the file containing the distance values."}
+                }
+            },
+            "distance_modification_settings": {
+                "type": "object",
+                "default": {},
+                "description": "Settings of the distance modification process (validated by that process)."
+            },
+            "maximum_iterations": {
+                "type": "integer",
+                "default": 7,
+                "minimum": 1,
+                "description": "Maximum number of nonlinear iterations per time step."
+            },
+            "echo_level": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "description": "Amount of output printed by the solver."
+            },
+            "time_order": {
+                "type": "integer",
+                "default": 2,
+                "description": "Order of the time integration scheme."
+            },
+            "time_scheme": {
+                "type": "string",
+                "default": "bdf2",
+                "description": "Time integration scheme."
+            },
+            "compute_reactions": {
+                "type": "boolean",
+                "default": False,
+                "description": "Compute the reactions after the solution."
+            },
+            "analysis_type": {
+                "type": "string",
+                "default": "non_linear",
+                "description": "Type of the analysis ('linear' or 'non_linear')."
+            },
+            "reform_dofs_at_each_step": {
+                "type": "boolean",
+                "default": False,
+                "description": "Reform the DOFs at each load step."
+            },
+            "consider_periodic_conditions": {
+                "type": "boolean",
+                "default": False,
+                "description": "Consider periodic conditions."
+            },
+            "assign_neighbour_elements_to_conditions": {
+                "type": "boolean",
+                "default": True,
+                "description": "Enable the assignation of neighbouring elements to conditions."
+            },
+            "relative_velocity_tolerance": {
+                "type": "number",
+                "default": 1e-3,
+                "description": "Relative tolerance of the velocity convergence criterion."
+            },
+            "absolute_velocity_tolerance": {
+                "type": "number",
+                "default": 1e-5,
+                "description": "Absolute tolerance of the velocity convergence criterion."
+            },
+            "relative_pressure_tolerance": {
+                "type": "number",
+                "default": 1e-3,
+                "description": "Relative tolerance of the pressure convergence criterion."
+            },
+            "absolute_pressure_tolerance": {
+                "type": "number",
+                "default": 1e-5,
+                "description": "Absolute tolerance of the pressure convergence criterion."
+            },
+            "linear_solver_settings": {
+                "allOf": [{"$ref": "linear_solvers.json"}],
+                "default": {"solver_type": "amgcl"},
+                "description": "Block passed to the linear-solver factory."
+            },
+            "volume_model_part_name": {
+                "type": "string",
+                "default": "volume_model_part",
+                "description": "Name of the volume model part (used by MPI)."
+            },
+            "skin_parts": {
+                "type": "array",
+                "items": {"type": "string"},
+                "default": [""],
+                "description": "Names of the model parts containing the conditions (used by MPI)."
+            },
+            "no_skin_parts": {
+                "type": "array",
+                "items": {"type": "string"},
+                "default": [""],
+                "description": "Names of the model parts that are not supposed to contain conditions (used by MPI)."
+            },
+            "time_stepping": {
+                "type": "object",
+                "default": {"automatic_time_step": True, "CFL_number": 1, "minimum_delta_time": 1e-2, "maximum_delta_time": 1.0},
+                "description": "Time-stepping settings, validated by the time stepping object created by the analysis."
+            },
+            "move_mesh_flag": {
+                "type": "boolean",
+                "default": False,
+                "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step."
+            },
+            "formulation": {
+                "type": "object",
+                "default": {"element_type": "embedded_element_from_defaults", "dynamic_tau": 1.0},
+                "description": "Formulation settings.",
+                "properties": {
+                    "element_type": {"type": "string", "default": "embedded_element_from_defaults", "description": "Type of element formulation."},
+                    "dynamic_tau": {"type": "number", "default": 1.0, "description": "Artificial compressibility term of the scheme."}
+                }
+            },
+            "fm_ale_settings": {
+                "type": "object",
+                "default": {"fm_ale_step_frequency": 0, "mesh_movement": "implicit", "embedded_velocity_calculation": "from_fluid_mesh_velocity", "rbf_interpolation_search_radius": 0.0, "rbf_interpolation_edge_factor": 2.0, "fm_ale_solver_settings": {}},
+                "description": "Settings of the ALE update based on the fluid mesh (FMM-based ALE).",
+                "properties": {
+                    "fm_ale_step_frequency": {"type": "integer", "default": 0, "description": "Frequency (in time steps) of the ALE update (0 disables it)."},
+                    "mesh_movement": {"type": "string", "default": "implicit", "description": "Type of the mesh movement."},
+                    "embedded_velocity_calculation": {"type": "string", "default": "from_fluid_mesh_velocity", "description": "Strategy used to compute the embedded boundary velocity."},
+                    "rbf_interpolation_search_radius": {"type": "number", "default": 0.0, "description": "Search radius of the RBF interpolation (0 means automatic)."},
+                    "rbf_interpolation_edge_factor": {"type": "number", "default": 2.0, "description": "Edge factor of the RBF interpolation."},
+                    "fm_ale_solver_settings": {"type": "object", "default": {}, "description": "Settings of the inner ALE solver."}
+                }
+            }
+        })
+        defaults["required"] = ["solver_type", "model_part_name"]
+        return json.dumps(defaults)
 
     def ValidateSettings(self):
         """Overriding python_solver ValidateSettings to validate the fm_ale_settings
