@@ -13,6 +13,8 @@
 
 // Application includes
 #include "custom_elements/U_Pw_base_element.h"
+#include "custom_elements/axisymmetric_stress_state.h"
+#include "custom_elements/integration_coefficient_modifier_for_axisymmetric_element.h"
 #include "custom_retention/retention_law_factory.h"
 #include "custom_utilities/check_utilities.hpp"
 #include "custom_utilities/constitutive_law_utilities.h"
@@ -468,6 +470,13 @@ void UPwBaseElement::load(Serializer& rSerializer)
     rSerializer.load("ThisIntegrationMethod", integration_method);
     mThisIntegrationMethod = static_cast<IntegrationMethod>(integration_method);
     rSerializer.load("IntegrationCoefficientsCalculator", mIntegrationCoefficientsCalculator);
+
+    // The calculator stores no data in the archive. Recover the circumference
+    // factor from the stress policy so existing checkpoints remain readable.
+    if (dynamic_cast<const AxisymmetricStressState*>(mpStressStatePolicy.get())) {
+        mIntegrationCoefficientsCalculator = IntegrationCoefficientsCalculator{
+            std::make_unique<IntegrationCoefficientModifierForAxisymmetricElement>()};
+    }
 }
 
 StressStatePolicy& UPwBaseElement::GetStressStatePolicy() const { return *mpStressStatePolicy; }

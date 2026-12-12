@@ -296,6 +296,36 @@ KRATOS_TEST_CASE_IN_SUITE(UPwSmallStrainElement_CalculatesCorrectLHSAfterSaveAnd
     KRATOS_EXPECT_MATRIX_RELATIVE_NEAR(actual_left_hand_side, ExpectedLeftHandSize(), Defaults::relative_tolerance);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(UPwSmallStrainElement_PreservesAxisymmetricMassAfterSaveAndLoad, KratosGeoMechanicsFastSuite)
+{
+    Model model;
+    auto& r_model_part = CreateModelPartWithUPwSolutionStepVariables(model);
+    r_model_part.CreateNewNode(1, 0.0, 0.0, 0.0);
+    r_model_part.CreateNewNode(2, 1.0, 0.0, 0.0);
+    r_model_part.CreateNewNode(3, 1.0, 1.0, 0.0);
+    const auto p_element =
+        r_model_part.CreateNewElement("UPwSmallStrainAxisymmetricElement2D3N", 1, {1, 2, 3},
+                                      CreatePropertiesForUPwSmallStrainElementTest());
+    const auto& r_process_info = r_model_part.GetProcessInfo();
+    p_element->Initialize(r_process_info);
+    auto mass_matrix = Matrix{};
+    p_element->CalculateMassMatrix(mass_matrix, r_process_info);
+
+    auto serializer = StreamSerializer{};
+    serializer.save("Element", p_element);
+    Element::Pointer p_loaded_element;
+    serializer.load("Element", p_loaded_element);
+    auto loaded_mass_matrix = Matrix{};
+    p_loaded_element->CalculateMassMatrix(loaded_mass_matrix, r_process_info);
+
+    // The saturated density is 2485 kg/m^3. Revolving the triangle about
+    // the vertical axis gives a volume of 2 pi / 3 m^3.
+    const auto   vertical = UblasUtilities::CreateVector({0., 1., 0., 1., 0., 1., 0., 0., 0.});
+    const double mass     = inner_prod(vertical, prod(loaded_mass_matrix, vertical));
+    KRATOS_EXPECT_NEAR(mass, 2485. * 2. * Globals::Pi / 3., 1.e-8);
+    KRATOS_EXPECT_MATRIX_NEAR(loaded_mass_matrix, mass_matrix, Defaults::absolute_tolerance);
+}
+
 KRATOS_TEST_CASE_IN_SUITE(UPwSmallStrainElement_CalculatesCorrectRHSAfterSaveAndLoad, KratosGeoMechanicsFastSuite)
 {
     // Arrange
