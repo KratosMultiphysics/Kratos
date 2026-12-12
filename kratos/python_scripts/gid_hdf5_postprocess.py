@@ -124,6 +124,7 @@ class GiDHDF5OutputProcess(KratosMultiphysics.OutputProcess):
 
         dt = np.dtype('S5')
         self.f.attrs.create('GiD Post Results File', data="1.1", dtype=dt)
+        self.f.attrs.create('Kratos version', data=np.bytes_(KratosMultiphysics.Kernel.Version().encode()))
 
     def IsOutputStep(self):
         return self.controller.Evaluate()

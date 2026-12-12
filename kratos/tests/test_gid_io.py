@@ -3,12 +3,24 @@ import KratosMultiphysics.KratosUnittest as KratosUnittest
 
 import KratosMultiphysics.kratos_utilities as kratos_utils
 from KratosMultiphysics.gid_output_process import GiDOutputProcess
-from KratosMultiphysics import compare_two_files_check_process
+from KratosMultiphysics.compare_two_files_check_process import CompareTwoFilesCheckProcess
 
+import gzip
 import os
+import tempfile
 
 def GetFilePath(fileName):
     return os.path.join(os.path.dirname(os.path.realpath(__file__)), fileName)
+
+def check_gid_output(test_case, output_file, reference_file):
+    with open(reference_file) as reference:
+        expected = reference.readlines()
+    # GiD requires the results file signature to remain on the first line.
+    index = 1 if output_file.endswith(".post.res") else 0
+    expected.insert(index, f"# Kratos version: {KratosMultiphysics.Kernel.Version()}\n")
+    with open(output_file) as output:
+        test_case.assertEqual(output.readlines(), expected)
+
 
 class TestGidIO(KratosUnittest.TestCase):
 
@@ -58,28 +70,30 @@ class TestGidIO(KratosUnittest.TestCase):
         model_part.SetBufferSize(2)
         return model_part
 
-    def __Check(self,output_file,reference_file):
-
-        ## Settings string in json format
-        params = KratosMultiphysics.Parameters("""
-            {
-                "reference_file_name"   : "",
-                "output_file_name"      : ""
-            }
-        """)
-
-        params["reference_file_name"].SetString(GetFilePath(reference_file))
-        params["output_file_name"].SetString(output_file)
-
-        cmp_process = compare_two_files_check_process.CompareTwoFilesCheckProcess(params)
-
-        cmp_process.ExecuteInitialize()
-        cmp_process.ExecuteBeforeSolutionLoop()
-        cmp_process.ExecuteInitializeSolutionStep()
-        cmp_process.ExecuteFinalizeSolutionStep()
-        cmp_process.ExecuteBeforeOutputStep()
-        cmp_process.ExecuteAfterOutputStep()
-        cmp_process.ExecuteFinalize()
+    def test_gid_binary_version(self):
+        model = KratosMultiphysics.Model()
+        model_part = self.__InitialRead(model)
+        flags = KratosMultiphysics.MultiFileFlag
+        for flag, suffix in ((flags.SingleFile, ""), (flags.MultipleFiles, "_1")):
+            with self.subTest(flag=flag), tempfile.TemporaryDirectory() as directory:
+                name = os.path.join(directory, "output")
+                gid_io = KratosMultiphysics.GidIO(
+                    name, KratosMultiphysics.GiDPostMode.GiD_PostBinary, flag,
+                    KratosMultiphysics.WriteDeformedMeshFlag.WriteUndeformed,
+                    KratosMultiphysics.WriteConditionsFlag.WriteConditions)
+                gid_io.InitializeMesh(1)
+                gid_io.WriteMesh(model_part.GetMesh())
+                gid_io.FinalizeMesh()
+                gid_io.InitializeResults(1, model_part.GetMesh())
+                gid_io.WriteNodalResults(KratosMultiphysics.DISPLACEMENT, model_part.Nodes, 1, 0)
+                gid_io.FinalizeResults()
+                gid_io.CloseResultFile()
+                with gzip.open(name + suffix + ".post.bin", "rb") as output:
+                    data = output.read()
+                version = f"# Kratos version: {KratosMultiphysics.Kernel.Version()}\0".encode()
+                self.assertEqual(data.count(version), 1)
+                self.assertLess(data.index(b"GiDPostEx"), data.index(version))
+                self.assertLess(data.index(version), data.index(b"MESH "))
 
     def test_gid_io_all(self):
         current_model = KratosMultiphysics.Model()
@@ -88,7 +102,7 @@ class TestGidIO(KratosUnittest.TestCase):
 
         self.__WriteOutput(model_part,"all_active_out")
 
-        self.__Check("all_active_out.post.msh","auxiliar_files_for_python_unittest/reference_files/all_active_ref.ref")
+        check_gid_output(self, "all_active_out.post.msh", GetFilePath("auxiliar_files_for_python_unittest/reference_files/all_active_ref.ref"))
 
     def test_gid_io_deactivation(self):
         current_model = KratosMultiphysics.Model()
@@ -103,7 +117,7 @@ class TestGidIO(KratosUnittest.TestCase):
 
         self.__WriteOutput(model_part,"deactivated_out")
 
-        self.__Check("deactivated_out.post.msh","auxiliar_files_for_python_unittest/reference_files/deactivated_ref.ref")
+        check_gid_output(self, "deactivated_out.post.msh", GetFilePath("auxiliar_files_for_python_unittest/reference_files/deactivated_ref.ref"))
 
     def test_gid_io_results(self):
         current_model = KratosMultiphysics.Model()
@@ -161,7 +175,15 @@ class TestGidIO(KratosUnittest.TestCase):
 
         self.__WriteOutput(model_part,"results_out")
 
-        self.__Check("results_out.post.res","auxiliar_files_for_python_unittest/reference_files/results_out_ref.ref")
+        reference = GetFilePath("auxiliar_files_for_python_unittest/reference_files/results_out_ref.ref")
+        check_gid_output(self, "results_out.post.res", reference)
+
+        # The results comparator also accepts reference files without version metadata.
+        settings = KratosMultiphysics.Parameters("{}")
+        settings.AddString("reference_file_name", reference)
+        settings.AddString("output_file_name", "results_out.post.res")
+        settings.AddString("comparison_type", "post_res_file")
+        CompareTwoFilesCheckProcess(settings).Execute()
 
     def test_DoubleFreeError(self):
         current_model = KratosMultiphysics.Model()
