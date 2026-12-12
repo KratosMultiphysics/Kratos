@@ -141,7 +141,36 @@ public:
 
     ShellT3_LocalCoordinateSystem CreateLocalCoordinateSystem()const override
     {
-        const GeometryType& geom = GetGeometry();
+        return CreateLocalCoordinateSystem(GetGeometry());
+    }
+
+    VectorType CalculateLocalDisplacements(const ShellT3_LocalCoordinateSystem& LCS,
+                                           const VectorType& globalDisplacements) override
+    {
+        return CalculateLocalDisplacements(LCS, GetGeometry(), mQN);
+    }
+
+    // Restoring a mode updates the nodal DOFs without moving the mesh or
+    // finalizing a nonlinear iteration. Evaluate that state without committing it.
+    VectorType CalculateLocalDisplacementsForOutput(ShellT3_LocalCoordinateSystem& rLCS) const
+    {
+        const auto& r_geom = GetGeometry();
+        array_1d<Vector3Type, 3> positions;
+        array_1d<QuaternionType, 3> rotations;
+        for (std::size_t i = 0; i < 3; ++i) {
+            noalias(positions[i]) = r_geom[i].GetInitialPosition() + r_geom[i].FastGetSolutionStepValue(DISPLACEMENT);
+            const Vector3Type increment = r_geom[i].FastGetSolutionStepValue(ROTATION) - mRV[i];
+            rotations[i] = QuaternionType::FromRotationVector(increment) * mQN[i];
+        }
+
+        rLCS = CreateLocalCoordinateSystem(positions);
+        return CalculateLocalDisplacements(rLCS, positions, rotations);
+    }
+
+private:
+    template<class TPoints>
+    ShellT3_LocalCoordinateSystem CreateLocalCoordinateSystem(const TPoints& rPositions) const
+    {
 
 #ifdef COROT_POLAR_DECOMPOSITION
 
@@ -149,7 +178,7 @@ public:
         ShellT3_LocalCoordinateSystem a(CreateReferenceCoordinateSystem());
 
         // current coordinate system using the 1-2 side alignment
-        ShellT3_LocalCoordinateSystem b(geom[0], geom[1], geom[2]);
+        ShellT3_LocalCoordinateSystem b(rPositions[0], rPositions[1], rPositions[2]);
 
         double aX1 = a.X1();
         double aY1 = a.Y1();
@@ -180,18 +209,21 @@ public:
 
         // this final coordinate system is the one in which
         // the deformation gradient is equal to the stretch tensor
-        return ShellT3_LocalCoordinateSystem(geom[0], geom[1], geom[2], alpha);
+        return ShellT3_LocalCoordinateSystem(rPositions[0], rPositions[1], rPositions[2], alpha);
 
 #else
 
-        return ShellT3_LocalCoordinateSystem(geom[0], geom[1], geom[2]);
+        return ShellT3_LocalCoordinateSystem(rPositions[0], rPositions[1], rPositions[2]);
 
 #endif // COROT_POLAR_DECOMPOSITION
 
     }
 
-    VectorType CalculateLocalDisplacements(const ShellT3_LocalCoordinateSystem& LCS,
-                                           const VectorType& globalDisplacements) override
+    template<class TPoints>
+    VectorType CalculateLocalDisplacements(
+        const ShellT3_LocalCoordinateSystem& LCS,
+        const TPoints& rPositions,
+        const array_1d<QuaternionType, 3>& rRotations) const
     {
         const GeometryType& geom = GetGeometry();
 
@@ -212,7 +244,7 @@ public:
 
             // get deformational displacements
 
-            noalias(deformationalDisplacements)  = prod(T , geom[i] - C);
+            noalias(deformationalDisplacements)  = prod(T , rPositions[i] - C);
             noalias(deformationalDisplacements) -= prod(T0, geom[i].GetInitialPosition() - mC0);
 
             localDisplacements[index]     = deformationalDisplacements[0];
@@ -221,7 +253,7 @@ public:
 
             // get deformational rotations
 
-            QuaternionType Qd = Q * mQN[i] * mQ0.conjugate();
+            QuaternionType Qd = Q * rRotations[i] * mQ0.conjugate();
 
             Qd.ToRotationVector(localDisplacements[index + 3],
                                 localDisplacements[index + 4],
@@ -231,6 +263,7 @@ public:
         return localDisplacements;
     }
 
+public:
     void FinalizeCalculations(const ShellT3_LocalCoordinateSystem& LCS,
                               const VectorType& globalDisplacements,
                               const VectorType& localDisplacements,
