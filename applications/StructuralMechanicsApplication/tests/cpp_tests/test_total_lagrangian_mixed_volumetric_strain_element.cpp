@@ -19,6 +19,7 @@
 #include "geometries/hexahedra_3d_8.h"
 #include "geometries/quadrilateral_2d_4.h"
 // #include "includes/gid_io.h"
+#include "includes/stream_serializer.h"
 #include "processes/structured_mesh_generator_process.h"
 #include "spaces/default_spaces.h"
 #include "solving_strategies/convergencecriterias/mixed_generic_criteria.h"
@@ -82,6 +83,72 @@ namespace Kratos::Testing
         const std::vector<double> expected_LHS_row_0({974614.212454,158304.761905,-325989.010989,-431198.534799,-525956.043956,-325989.010989,-543415.677656,367651.282051,-325989.010989});
         KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(RHS, expected_RHS, tolerance)
         KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(Vector(row(LHS,0)), expected_LHS_row_0, tolerance)
+    }
+
+    KRATOS_TEST_CASE_IN_SUITE(TotalLagrangianMixedVolumetricStrainElementRestartPreservesShearHistory, KratosStructuralMechanicsFastSuite)
+    {
+        Model model;
+        auto& r_model_part = model.CreateModelPart("ModelPart", 2);
+        r_model_part.AddNodalSolutionStepVariable(DISPLACEMENT);
+        r_model_part.AddNodalSolutionStepVariable(VOLUMETRIC_STRAIN);
+        r_model_part.CreateNewNode(1, 0.0, 0.0, 0.0);
+        r_model_part.CreateNewNode(2, 1.0, 0.0, 0.0);
+        r_model_part.CreateNewNode(3, 0.0, 1.0, 0.0);
+
+        const auto p_properties = r_model_part.CreateNewProperties(1);
+        p_properties->SetValue(YOUNG_MODULUS, 2.0e6);
+        p_properties->SetValue(POISSON_RATIO, 0.3);
+        const auto& r_law = KratosComponents<ConstitutiveLaw>::Get("LinearElasticPlaneStrain2DLaw");
+        p_properties->SetValue(CONSTITUTIVE_LAW, r_law.Clone());
+        const std::vector<ModelPart::IndexType> element_nodes{1, 2, 3};
+        const auto p_element = r_model_part.CreateNewElement(
+            "TotalLagrangianMixedVolumetricStrainElement2D3N", 1, element_nodes, p_properties);
+
+        const auto& r_process_info = r_model_part.GetProcessInfo();
+        p_element->Initialize(r_process_info);
+        r_model_part.CloneTimeStep(1.0);
+        r_model_part.GetNode(2).FastGetSolutionStepValue(DISPLACEMENT_Y) = 0.1;
+        r_model_part.GetNode(2).FastGetSolutionStepValue(VOLUMETRIC_STRAIN) = 0.02;
+        Matrix uninterrupted_lhs;
+        Vector uninterrupted_rhs;
+        p_element->InitializeSolutionStep(r_process_info);
+        p_element->CalculateLocalSystem(uninterrupted_lhs, uninterrupted_rhs, r_process_info);
+        p_element->FinalizeSolutionStep(r_process_info);
+
+        StreamSerializer serializer;
+        serializer.save("Model", model);
+        Model restarted_model;
+        serializer.load("Model", restarted_model);
+        auto& r_restarted_model_part = restarted_model.GetModelPart("ModelPart");
+        auto& r_restarted_process_info = r_restarted_model_part.GetProcessInfo();
+        r_restarted_process_info[IS_RESTARTED] = true;
+        r_restarted_model_part.GetElement(1).Initialize(r_restarted_process_info);
+
+        const auto advance = [](ModelPart& rModelPart, Matrix& rLhs, Vector& rRhs) {
+            rModelPart.CloneTimeStep(2.0);
+            rModelPart.GetNode(2).FastGetSolutionStepValue(DISPLACEMENT_Y) = 0.15;
+            rModelPart.GetNode(2).FastGetSolutionStepValue(VOLUMETRIC_STRAIN) = 0.03;
+            auto& r_element = rModelPart.GetElement(1);
+            // With a stiffer tangent, stabilization still depends on the earlier minimum.
+            r_element.GetProperties().SetValue(YOUNG_MODULUS, 2.0e7);
+            const auto& r_process_info = rModelPart.GetProcessInfo();
+            r_element.InitializeSolutionStep(r_process_info);
+            r_element.CalculateLocalSystem(rLhs, rRhs, r_process_info);
+            r_element.FinalizeSolutionStep(r_process_info);
+        };
+        Matrix restarted_lhs;
+        Vector restarted_rhs;
+        advance(r_model_part, uninterrupted_lhs, uninterrupted_rhs);
+        advance(r_restarted_model_part, restarted_lhs, restarted_rhs);
+        KRATOS_EXPECT_MATRIX_NEAR(restarted_lhs, uninterrupted_lhs, 1.0e-10);
+        KRATOS_EXPECT_VECTOR_NEAR(restarted_rhs, uninterrupted_rhs, 1.0e-10);
+
+        // Check that reinitializing the history at the higher modulus changes the response.
+        p_element->Initialize(r_process_info);
+        Matrix reset_lhs;
+        Vector reset_rhs;
+        p_element->CalculateLocalSystem(reset_lhs, reset_rhs, r_process_info);
+        KRATOS_EXPECT_GT(norm_2(reset_rhs - uninterrupted_rhs), 1.0e-6);
     }
 
     /**
