@@ -780,7 +780,7 @@ private:
         rSerializer.load("Data", mData);
         rSerializer.load("Tables", mTables);
         rSerializer.load("SubPropertiesList", mSubPropertiesList);
-        std::vector<std::pair<const KeyType, Accessor*>> aux_accessors_container;
+        std::vector<std::pair<KeyType, Accessor*>> aux_accessors_container;
         rSerializer.load("Accessors", aux_accessors_container);
         for (auto& r_item : aux_accessors_container) {
             const auto key = r_item.first;

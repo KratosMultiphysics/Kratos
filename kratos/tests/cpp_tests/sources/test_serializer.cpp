@@ -100,6 +100,15 @@ std::ostream& operator<<(std::ostream& rOStream, const AbstractTestClass&)
 /* Testing the Datatypes that for which the
     "KRATOS_SERIALIZATION_DIRECT_LOAD" macro is used */
 /*********************************************************************/
+template<class T>
+concept SerializerLoadable = requires(Serializer& rSerializer, T& rValue) {
+    rSerializer.load("Value", rValue);
+};
+
+static_assert(!SerializerLoadable<const int>);
+static_assert(!SerializerLoadable<const std::string>);
+static_assert(!SerializerLoadable<const Matrix>);
+
 KRATOS_TEST_CASE_IN_SUITE(SerializerBool, KratosCoreFastSuite)
 {
     bool object_to_be_saved = true;
@@ -343,6 +352,14 @@ KRATOS_TEST_CASE_IN_SUITE(SerializerStdVector, KratosCoreFastSuite)
     FillVectorWithValues(object_to_be_saved);
 
     TestObjectSerializationComponentwise1D(object_to_be_saved, object_to_be_loaded);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(SerializerStdVectorBool, KratosCoreFastSuite)
+{
+    const std::vector<bool> values{true, false, true};
+    std::vector<bool> loaded_values;
+
+    TestObjectSerialization(values, loaded_values);
 }
 
 KRATOS_TEST_CASE_IN_SUITE(SerializerUblasVector, KratosCoreFastSuite)
