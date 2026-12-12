@@ -1,6 +1,7 @@
 import math
 import os
 
+import KratosMultiphysics as Kratos
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 import test_helper
 import KratosMultiphysics.GeoMechanicsApplication.run_multiple_stages as run_multiple_stages
@@ -570,6 +571,53 @@ class KratosGeoMechanicsUPwInterfaceTests(KratosUnittest.TestCase):
                 side_b_node_ids=side_b_node_ids,
                 min_jump=min_jump,
             )
+
+    def test_drained_column_preserves_pressure_and_displacement(self):
+        for case in ("column_horizontal_interface", "column_horizontal_interface_diff_order_elements"):
+            with self.subTest(case=case), KratosUnittest.WorkFolderScope(
+                os.path.join("UPw_interface", case), __file__
+            ):
+                model = Kratos.Model()
+                analysis = test_helper.make_geomechanics_analysis(
+                    model, "../common/ProjectParameters_drained.json"
+                )
+                analysis.Run()
+
+                # Both 1 m layers and the interface have equal normal compliance.
+                # With no gravity or leakage the imposed pressure is uniform.
+                domain = model["PorousDomain"]
+                self.assertEqual(domain.ProcessInfo[Kratos.STEP], 2)
+                for step in (1, 0):
+                    for node_id, uy in enumerate(
+                        (0.0, 0.0, -0.001, -0.001, -0.003, -0.003, -0.002, -0.002), start=1
+                    ):
+                        node = domain.Nodes[node_id]
+                        self.assertAlmostEqual(
+                            node.GetSolutionStepValue(Kratos.WATER_PRESSURE, step), -10000.0, delta=1e-6
+                        )
+                        self.assertAlmostEqual(
+                            node.GetSolutionStepValue(Kratos.DISPLACEMENT_Y, step), uy, delta=1e-11
+                        )
+
+                    # The unit area carries both effective stress and pore pressure.
+                    reaction = sum(
+                        node.GetSolutionStepValue(Kratos.REACTION_Y, step)
+                        for node in model["PorousDomain.Top"].Nodes
+                    )
+                    self.assertAlmostEqual(reaction, -20000.0, delta=1e-6)
+
+                # The pressure rows have no velocity term. With zero storage,
+                # a uniform pressure increment also produces zero flow.
+                for element in domain.Elements:
+                    lhs = Kratos.Matrix()
+                    element.CalculateLeftHandSide(lhs, domain.ProcessInfo)
+                    num_u_dofs = 2 * len(element.GetGeometry())
+                    for i in range(num_u_dofs, lhs.Size1()):
+                        for j in range(num_u_dofs):
+                            self.assertEqual(lhs[i, j], 0.0)
+                        self.assertAlmostEqual(
+                            sum(lhs[i, j] for j in range(num_u_dofs, lhs.Size2())), 0.0, delta=1e-14
+                        )
 
     def test_vertical_interface_matches_column_on_shared_unique_nodes(self):
         self._run_interface_vs_soil_scenario(

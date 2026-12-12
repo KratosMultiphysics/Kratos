@@ -1,5 +1,6 @@
 import os
 
+import KratosMultiphysics as Kratos
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 from KratosMultiphysics.GeoMechanicsApplication.gid_output_file_reader import GiDOutputFileReader
 import test_helper
@@ -39,6 +40,30 @@ class KratosGeoMechanicsCompressibilityTests(KratosUnittest.TestCase):
     def test_compressibility_upw_diff_order_updated_lagrange(self):
         test_name = 'compressibility_tests/upw_diff_order_updated_lagrange'
         self.run_and_assert_water_pressures(-53.8404, test_name)
+
+    def test_drained_fic_preserves_hydrostatic_pressure(self):
+        for element in ("upw_small_strain_fic", "upw_updated_lagrange_fic"):
+            with self.subTest(element=element), KratosUnittest.WorkFolderScope(
+                os.path.join("compressibility_tests", element), __file__
+            ):
+                model = Kratos.Model()
+                analysis = test_helper.make_geomechanics_analysis(model, "ProjectParameters.json")
+                settings = analysis.project_parameters["solver_settings"]
+                settings["residual_relative_tolerance"].SetDouble(1e-12)
+                settings["residual_absolute_tolerance"].SetDouble(1e-12)
+                analysis.Initialize()
+                domain = model["PorousDomain"]
+                drainage_type = Kratos.KratosGlobals.GetVariable("GEO_DRAINAGE_TYPE")
+                domain.Properties[1][drainage_type] = "DRAINED"
+                analysis.RunSolutionLoop()
+                analysis.Finalize()
+
+                # The updated Lagrangian mesh moves, so use the current height
+                # for the hydrostatic pressure under unit water density.
+                top_z = domain.Nodes[5].Z
+                for node in domain.Nodes:
+                    self.assertAlmostEqual(node.GetSolutionStepValue(Kratos.WATER_PRESSURE),
+                                           (node.Z - top_z) * 9.81, delta=1e-9)
 
     def run_and_assert_water_pressures(self, expected_water_pressure_at_bottom, test_name):
         output_data = self.run_simulation(test_name)

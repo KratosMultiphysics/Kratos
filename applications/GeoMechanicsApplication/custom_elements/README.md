@@ -37,6 +37,8 @@ where the degrees of freedom are displacement $u$ and water pressure $p_w$, thei
 $M$ is the mass matrix, $D$ the damping matrix, $Q$ the coupling matrix, $C$ the compressibility matrix, $K$ the stiffness matrix
 and $H$ the permeability matrix. $f_u$ are forces on boundary and body and $f_p$ are fluxes on boundary and body.
 
+With `"GEO_DRAINAGE_TYPE": "DRAINED"`, continuum and interface elements solve the steady flow equation $H p = f_p$ at each step. The pressure equation omits $Q^T \dot{u}$ and $C \dot{p}$. The mechanical equation retains the pressure load $-Q p$.
+
 # U-Pw Interface Elements
 
 The `UPwInterfaceElement` models a interface between two domains, for instance a soil-structure contact or a discontinuity in the soil. Like the continuum elements, it takes into account the displacement field ($u$) and the pore water pressure field ($p_w$).

@@ -146,6 +146,7 @@ protected:
 
         // Properties and processinfo variables
         bool IsConstantWaterPressure;
+        bool HasTransientFlow;
         bool UseHenckyStrain;
         bool ConsiderGeometricStiffness;
 

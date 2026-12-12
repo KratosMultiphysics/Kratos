@@ -111,6 +111,7 @@ protected:
     struct InterfaceElementVariables {
         /// Properties variables
         bool   IsConstantWaterPressure;
+        bool   HasTransientFlow;
         double DynamicViscosityInverse;
         double BiotCoefficient;
         double BiotModulusInverse;

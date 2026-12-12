@@ -711,7 +711,7 @@ Vector SmallStrainUPwDiffOrderElement::CalculateInternalForces(ElementVariables&
 
         this->CalculateAndAddCouplingTerms(result, rVariables);
     }
-    if (!rVariables.IsConstantWaterPressure) {
+    if (rVariables.HasTransientFlow) {
         for (unsigned int integration_point = 0;
              integration_point < rIntegrationCoefficients.size(); ++integration_point) {
             noalias(rVariables.Np)            = row(rVariables.NpContainer, integration_point);
@@ -720,6 +720,8 @@ Vector SmallStrainUPwDiffOrderElement::CalculateInternalForces(ElementVariables&
 
             CalculateAndAddCompressibilityFlow(result, rVariables);
         }
+    }
+    if (!rVariables.IsConstantWaterPressure) {
         for (unsigned int integration_point = 0;
              integration_point < rIntegrationCoefficients.size(); ++integration_point) {
             noalias(rVariables.DNp_DX)        = rVariables.DNp_DXContainer[integration_point];
@@ -1086,6 +1088,7 @@ void SmallStrainUPwDiffOrderElement::InitializeProperties(ElementVariables& rVar
     const auto& r_properties = this->GetProperties();
 
     rVariables.IsConstantWaterPressure = GeoMechanicsConstitutiveLawUtilities::IsConstantWaterPressure(r_properties);
+    rVariables.HasTransientFlow        = GeoMechanicsConstitutiveLawUtilities::HasTransientFlow(r_properties);
     rVariables.UseHenckyStrain = r_properties.Has(USE_HENCKY_STRAIN) ? r_properties[USE_HENCKY_STRAIN] : false;
 
     rVariables.ConsiderGeometricStiffness =
@@ -1146,7 +1149,9 @@ void SmallStrainUPwDiffOrderElement::CalculateAndAddLHS(MatrixType&             
             rVariables.DNp_DX, rVariables.DynamicViscosityInverse, rVariables.IntrinsicPermeability,
             rVariables.RelativePermeability, rVariables.IntegrationCoefficient);
         GeoElementUtilities::AssemblePPBlockMatrix(rLeftHandSideMatrix, permeability_matrix);
+    }
 
+    if (rVariables.HasTransientFlow) {
         CalculateAndAddCompressibilityMatrix(rLeftHandSideMatrix, rVariables);
     }
 
@@ -1181,7 +1186,7 @@ void SmallStrainUPwDiffOrderElement::CalculateAndAddCouplingMatrix(MatrixType& r
         rVariables.BiotCoefficient, rVariables.BishopCoefficient, rVariables.IntegrationCoefficient);
     GeoElementUtilities::AssembleUPBlockMatrix(rLeftHandSideMatrix, coupling_matrix);
 
-    if (!rVariables.IsConstantWaterPressure) {
+    if (rVariables.HasTransientFlow) {
         GeoTransportEquationUtilities::CalculateCouplingMatrix(
             coupling_matrix, rVariables.B, GetStressStatePolicy().GetVoigtVector(), rVariables.Np,
             rVariables.BiotCoefficient, rVariables.DegreeOfSaturation, rVariables.IntegrationCoefficient);
@@ -1264,7 +1269,7 @@ void SmallStrainUPwDiffOrderElement::CalculateAndAddCouplingTerms(VectorType& rR
     const Vector coupling_force = prod(coupling_matrix, rVariables.PressureVector);
     GeoElementUtilities::AssembleUBlockVector(rRightHandSideVector, coupling_force);
 
-    if (!rVariables.IsConstantWaterPressure) {
+    if (rVariables.HasTransientFlow) {
         GeoTransportEquationUtilities::CalculateCouplingMatrix(
             coupling_matrix, rVariables.B, GetStressStatePolicy().GetVoigtVector(), rVariables.Np,
             rVariables.BiotCoefficient, rVariables.DegreeOfSaturation, rVariables.IntegrationCoefficient);

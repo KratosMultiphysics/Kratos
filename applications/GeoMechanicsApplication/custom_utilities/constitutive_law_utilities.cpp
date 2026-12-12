@@ -292,6 +292,12 @@ bool GeoMechanicsConstitutiveLawUtilities::IsConstantWaterPressure(const Propert
     return StringToDrainageType(rProperties[GEO_DRAINAGE_TYPE]) == DrainageType::CONSTANT_WATER_PRESSURE;
 }
 
+bool GeoMechanicsConstitutiveLawUtilities::HasTransientFlow(const Properties& rProperties)
+{
+    const auto drainage_type = StringToDrainageType(rProperties[GEO_DRAINAGE_TYPE]);
+    return drainage_type == DrainageType::FULLY_COUPLED || drainage_type == DrainageType::UNDRAINED;
+}
+
 bool GeoMechanicsConstitutiveLawUtilities::IsUndrained(const Properties& rProperties)
 {
     return StringToDrainageType(rProperties[GEO_DRAINAGE_TYPE]) == DrainageType::UNDRAINED;
