@@ -29,6 +29,12 @@
 namespace Kratos
 {
 
+namespace
+{
+// Legacy binary archives store the integration method at the marker position.
+constexpr int mixed_volumetric_shear_history_format = 0x4d565301;
+} // namespace
+
 /***********************************************************************************/
 /***********************************************************************************/
 
@@ -241,6 +247,9 @@ void TotalLagrangianMixedVolumetricStrainElement<TDim>::Initialize(const Process
 
         // Allocate the minimum shear modulus vector
         mMinShearModulusVector = Vector(r_integration_points.size(), std::numeric_limits<double>::max());
+    } else {
+        KRATOS_ERROR_IF(mMinShearModulusVector.empty())
+            << "Missing minimum shear modulus history for restarted element " << Id() << ".";
     }
 
     KRATOS_CATCH( "" )
@@ -253,6 +262,9 @@ template<std::size_t TDim>
 void TotalLagrangianMixedVolumetricStrainElement<TDim>::InitializeSolutionStep(const ProcessInfo& rCurrentProcessInfo)
 {
     KRATOS_TRY
+
+    KRATOS_ERROR_IF(mMinShearModulusVector.empty())
+        << "Missing minimum shear modulus history at the start of the solution step for element " << Id() << ".";
 
     const auto& r_geometry = GetGeometry();
     const auto& r_integration_points = r_geometry.IntegrationPoints(GetIntegrationMethod());
@@ -7220,9 +7232,14 @@ template<std::size_t TDim>
 void TotalLagrangianMixedVolumetricStrainElement<TDim>::save(Serializer& rSerializer) const
 {
     KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, TotalLagrangianMixedVolumetricStrainElement::BaseType);
-    int IntMethod = int(this->GetIntegrationMethod());
-    rSerializer.save("IntegrationMethod",IntMethod);
+    rSerializer.save("MixedVolumetricShearHistoryFormat", mixed_volumetric_shear_history_format);
+    const int integration_method = static_cast<int>(GetIntegrationMethod());
+    rSerializer.save("IntegrationMethod", integration_method);
     rSerializer.save("ConstitutiveLawVector", mConstitutiveLawVector);
+    rSerializer.save("MinimumShearModulusCount", mMinShearModulusVector.size());
+    for (const double min_shear_modulus : mMinShearModulusVector) {
+        rSerializer.save("MinimumShearModulus", min_shear_modulus);
+    }
 }
 
 /***********************************************************************************/
@@ -7231,11 +7248,37 @@ void TotalLagrangianMixedVolumetricStrainElement<TDim>::save(Serializer& rSerial
 template<std::size_t TDim>
 void TotalLagrangianMixedVolumetricStrainElement<TDim>::load(Serializer& rSerializer)
 {
+    KRATOS_TRY
+
     KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, TotalLagrangianMixedVolumetricStrainElement::BaseType);
-    int IntMethod;
-    rSerializer.load("IntegrationMethod",IntMethod);
-    mThisIntegrationMethod = IntegrationMethod(IntMethod);
+    int format = 0;
+    rSerializer.load("MixedVolumetricShearHistoryFormat", format);
+    KRATOS_ERROR_IF(rSerializer.pGetBuffer()->fail() || format != mixed_volumetric_shear_history_format)
+        << "Incompatible restart archive for TotalLagrangianMixedVolumetricStrainElement. "
+        << "The archive must contain the minimum shear modulus history.";
+
+    int integration_method = 0;
+    rSerializer.load("IntegrationMethod", integration_method);
+    KRATOS_ERROR_IF(rSerializer.pGetBuffer()->fail() || integration_method < 0 ||
+        integration_method >= static_cast<int>(GeometryData::IntegrationMethod::NumberOfIntegrationMethods))
+        << "Invalid integration method in restart archive for element " << Id() << ".";
+    mThisIntegrationMethod = static_cast<IntegrationMethod>(integration_method);
     rSerializer.load("ConstitutiveLawVector", mConstitutiveLawVector);
+
+    SizeType history_size = 0;
+    rSerializer.load("MinimumShearModulusCount", history_size);
+    // An empty history represents an element that still needs to be initialized.
+    KRATOS_ERROR_IF(rSerializer.pGetBuffer()->fail() ||
+        (history_size != 0 && history_size != GetGeometry().IntegrationPointsNumber(GetIntegrationMethod())))
+        << "Missing or incompatible minimum shear modulus history in restart archive for element " << Id() << ".";
+    mMinShearModulusVector.resize(history_size, false);
+    for (double& r_min_shear_modulus : mMinShearModulusVector) {
+        rSerializer.load("MinimumShearModulus", r_min_shear_modulus);
+    }
+    KRATOS_ERROR_IF(rSerializer.pGetBuffer()->fail())
+        << "Incomplete minimum shear modulus history in restart archive for element " << Id() << ".";
+
+    KRATOS_CATCH("")
 }
 
 /***********************************************************************************/
