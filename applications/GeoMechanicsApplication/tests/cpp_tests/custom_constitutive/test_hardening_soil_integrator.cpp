@@ -60,7 +60,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_IsotropicCompression, KratosGeoMechanics
 
     // Unload to the cohesionless apex, followed by elastic recompression.
     const auto unloaded = integrator.Integrate(loaded, IsotropicStress(-elastic));
-    KRATOS_EXPECT_VECTOR_NEAR(unloaded.mStressVector, ZeroVector(4), 1.e-7);
+    KRATOS_EXPECT_VECTOR_NEAR(unloaded.mStressVector, IsotropicStress(0.), 1.e-7);
     const auto reloaded = integrator.Integrate(unloaded, IsotropicStress(elastic));
     KRATOS_EXPECT_VECTOR_NEAR(reloaded.mStressVector, loaded.mStressVector, 1.e-7);
     KRATOS_EXPECT_NEAR(reloaded.mPreconsolidationStress, 100., 1.e-7);
@@ -191,10 +191,10 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ZeroConfinementAndRetry, KratosGeoMechan
     const auto initial    = integrator.Initialize(ZeroVector(4));
     const auto shear      = UblasUtilities::CreateVector({0., 0., 0., -1.e-4});
     const auto apex       = integrator.Integrate(initial, shear);
-    KRATOS_EXPECT_VECTOR_NEAR(apex.mStressVector, ZeroVector(4), 1.e-10);
+    KRATOS_EXPECT_VECTOR_NEAR(apex.mStressVector, IsotropicStress(0.), 1.e-10);
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         static_cast<void>(integrator.Integrate(initial, IsotropicStress(-1.e-4))), "subdivision");
-    KRATOS_EXPECT_VECTOR_NEAR(initial.mStressVector, ZeroVector(4), 1.e-14);
+    KRATOS_EXPECT_VECTOR_NEAR(initial.mStressVector, IsotropicStress(0.), 1.e-14);
     KRATOS_EXPECT_EQ(initial.mPreconsolidationStress, 100.);
     const auto reloaded = integrator.Integrate(initial, IsotropicStress(0.00168484354453281));
     KRATOS_EXPECT_VECTOR_NEAR(reloaded.mStressVector, IsotropicStress(25.), 1.e-7);
