@@ -1,0 +1,120 @@
+{
+    "problem_data": {
+        "problem_name": "plate_with_hole_thb_test",
+        "echo_level": 0,
+        "parallel_type": "OpenMP",
+        "start_time": 0,
+        "end_time": 0.1
+    },
+    "solver_settings": {
+        "model_part_name": "IgaModelPart",
+        "domain_size": 3,
+        "echo_level": 0,
+        "buffer_size": 2,
+        "analysis_type": "linear",
+        "model_import_settings": {
+            "input_type": "use_input_model_part"
+        },
+        "material_import_settings": {
+            "materials_filename": "plate_with_hole_thb_test/plate_with_hole_thb_materials.json"
+        },
+        "time_stepping": {
+            "time_step": 0.1
+        },
+        "rotation_dofs": false,
+        "reform_dofs_at_each_step": false,
+        "compute_reactions": true,
+        "solver_type": "static",
+        "linear_solver_settings": {
+            "solver_type": "LinearSolversApplication.sparse_lu"
+        }
+    },
+    "modelers": [
+        {
+            "modeler_name": "CadIoModeler",
+            "Parameters": {
+                "cad_model_part_name": "IgaModelPart",
+                "geometry_file_name": "plate_with_hole_thb_test/plate_with_hole_thb_geometry.cad.json"
+            }
+        },
+        {
+            "modeler_name": "IgaModeler",
+            "Parameters": {
+                "cad_model_part_name": "IgaModelPart",
+                "analysis_model_part_name": "IgaModelPart",
+                "physics_file_name": "plate_with_hole_thb_test/plate_with_hole_thb_physics.iga.json"
+            }
+        }
+    ],
+    "processes": {
+        "dirichlet_process_list": [
+            {
+                "python_module": "assign_vector_variable_process",
+                "kratos_module": "KratosMultiphysics",
+                "Parameters": {
+                    "model_part_name": "IgaModelPart.Support_left",
+                    "variable_name": "DISPLACEMENT",
+                    "constrained": [true, false, true],
+                    "value": [0.0, null, 0.0],
+                    "interval": [0.0, "End"]
+                }
+            },
+            {
+                "python_module": "assign_vector_variable_process",
+                "kratos_module": "KratosMultiphysics",
+                "Parameters": {
+                    "model_part_name": "IgaModelPart.Support_right",
+                    "variable_name": "DISPLACEMENT",
+                    "constrained": [false, false, true],
+                    "value": [null, null, 0.0],
+                    "interval": [0.0, "End"]
+                }
+            },
+            {
+                "python_module": "assign_vector_variable_process",
+                "kratos_module": "KratosMultiphysics",
+                "Parameters": {
+                    "model_part_name": "IgaModelPart.Support_bottom",
+                    "variable_name": "DISPLACEMENT",
+                    "constrained": [false, false, true],
+                    "value": [null, null, 0.0],
+                    "interval": [0.0, "End"]
+                }
+            },
+            {
+                "python_module": "assign_vector_variable_process",
+                "kratos_module": "KratosMultiphysics",
+                "Parameters": {
+                    "model_part_name": "IgaModelPart.Support_top",
+                    "variable_name": "DISPLACEMENT",
+                    "constrained": [false, false, true],
+                    "value": [null, null, 0.0],
+                    "interval": [0.0, "End"]
+                }
+            },
+            {
+                "python_module": "assign_vector_variable_process",
+                "kratos_module": "KratosMultiphysics",
+                "Parameters": {
+                    "model_part_name": "IgaModelPart.Support_corner",
+                    "variable_name": "DISPLACEMENT",
+                    "constrained": [false, true, true],
+                    "value": [null, 0.0, 0.0],
+                    "interval": [0.0, "End"]
+                }
+            }
+        ],
+        "neumann_process_list": [
+            {
+                "python_module": "assign_vector_variable_to_conditions_process",
+                "kratos_module": "KratosMultiphysics",
+                "Parameters": {
+                    "model_part_name": "IgaModelPart.Load_right",
+                    "variable_name": "LINE_LOAD",
+                    "value": [1.0, 0.0, 0.0],
+                    "interval": [0, "End"]
+                }
+            }
+        ]
+    }
+}

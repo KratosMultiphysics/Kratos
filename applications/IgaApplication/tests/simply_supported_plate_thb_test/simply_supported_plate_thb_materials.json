@@ -1,0 +1,41 @@
+{
+    "properties": [
+        {
+            "model_part_name": "IgaModelPart.StructuralAnalysis",
+            "properties_id": 1,
+            "Material": {
+                "name": "LIN_ELAST",
+                "constitutive_law": {
+                    "name": "LinearElasticPlaneStress2DLaw"
+                },
+                "Variables": {
+                    "THICKNESS": 0.1,
+                    "YOUNG_MODULUS": 1000000.0,
+                    "POISSON_RATIO": 0.3
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "IgaModelPart.Support",
+            "properties_id": 2,
+            "Material": {
+                "Variables": {
+                    "PENALTY_FACTOR": 1000000000.0
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "IgaModelPart.Coupling",
+            "properties_id": 3,
+            "Material": {
+                "Variables": {
+                    "PENALTY_FACTOR": 1000000000.0,
+                    "PENALTY_ROTATION_FACTOR": 1000000000.0
+                },
+                "Tables": {}
+            }
+        }
+    ]
+}

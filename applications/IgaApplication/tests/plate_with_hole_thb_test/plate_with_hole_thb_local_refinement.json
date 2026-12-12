@@ -1,0 +1,55 @@
+{
+    "breps": [
+        {
+            "brep_id": 2,
+            "locally_refined": true,
+            "local_refinement": [
+                {
+                    "type": "THB",
+                    "refinement_level": 1,
+                    "refinement_method": "h",
+                    "refined_region": {
+                        "u_range": [0.0, 1.0],
+                        "v_range": [0.0, 1.0]
+                    }
+                },
+                {
+                    "type": "THB",
+                    "refinement_level": 2,
+                    "refinement_method": "h",
+                    "refined_region": {
+                        "u_range": [0.25, 0.75],
+                        "v_range": [0.25, 0.75]
+                    }
+                },
+                {
+                    "type": "THB",
+                    "refinement_level": 3,
+                    "refinement_method": "h",
+                    "refined_region": {
+                        "u_range": [0.375, 0.625],
+                        "v_range": [0.375, 0.625]
+                    }
+                },
+                {
+                    "type": "THB",
+                    "refinement_level": 4,
+                    "refinement_method": "h",
+                    "refined_region": {
+                        "u_range": [0.40625, 0.59375],
+                        "v_range": [0.40625, 0.59375]
+                    }
+                },
+                {
+                    "type": "THB",
+                    "refinement_level": 5,
+                    "refinement_method": "h",
+                    "refined_region": {
+                        "u_range": [0.421875, 0.578125],
+                        "v_range": [0.421875, 0.578125]
+                    }
+                }
+            ]
+        }
+    ]
+}
