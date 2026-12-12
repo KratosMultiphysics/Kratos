@@ -45,6 +45,9 @@ class MultiplePointsOutputProcess(KratosMultiphysics.OutputProcess):
             raise Exception('The positions have to be provided with 3 coordinates!')
 
         self.point_output_processes = []
+
+        # Adapt a copy for PointOutputProcess so the validated settings can be reused.
+        params = params.Clone()
         params.RemoveValue("positions")
         params.AddEmptyValue("position")
         position_vec = KratosMultiphysics.Vector(3)
