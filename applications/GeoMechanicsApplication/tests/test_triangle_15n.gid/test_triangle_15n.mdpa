@@ -48,7 +48,7 @@ Begin Nodes
 End Nodes
 
 
-Begin Elements SmallStrainUPwDiffOrderElement2D15N
+Begin Elements UPwSmallStrainElement2D15N
   1  1   1  5 17  2  3  4 21 22 23 20 19 18 30 31 32
   2  1   5  9 17  6  7  8 24 25 26 23 22 21 33 34 35
   3  1   9 13 17 10 11 12 27 28 29 26 25 24 36 37 38
