@@ -621,8 +621,22 @@ As it is mentioned above, in hardening process, the material properties for Coul
 
 Where $`H_\phi`$, $`H_c`$ and $`H_\psi`$ are hardening modulus for the friction angle, cohesion and dilatancy angle, respectively.
 
-Note: These formulations will be extended for more physics-based form.
 
+#### Exponential hardening
+In exponential hardening, the material properties of the Coulomb yield surface follow exponential-type functions:
+
+```math
+    \phi(\kappa) = \phi_{\mathrm{res}} + (\phi_0 - \phi_{\mathrm{res}}) e^{-a_{\phi} \kappa }
+```
+```math
+    c(\kappa) = c_{\mathrm{res}} + (c_0 - c_{\mathrm{res}}) e^{-a_c \kappa }
+```
+```math
+    \psi(\kappa) = \psi_{\mathrm{res}} + (\psi_0 - \psi_{\mathrm{res}}) e^{-a_{\psi} \kappa }
+```
+
+where $\phi_{\mathrm{res}}$, $c_{\mathrm{res}}$, and $\psi_{\mathrm{res}}$ are the residual values and are user-defined parameters. The variables $a_{\phi}$, $a_c$, and $a_{\psi}$ are shape factors that control the rate of hardening and are also user-defined.
+Note that $\phi_{\mathrm{res}}$ and $\psi_{\mathrm{res}}$ should be given in $^\circ$ like $\phi$ and $\psi$. Internally, they are converted to radians. $c_{res}$ should be given in the same units as $c$. The shape factors $a_{\phi}$, $a_c$, and $a_{\psi}$ are dimensionless.
 
 #### Iterative process
 

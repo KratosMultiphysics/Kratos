@@ -379,7 +379,7 @@ KRATOS_TEST_CASE_IN_SUITE(MohrCoulombWithTensionCutOff_CalculateMaterialResponse
                               Defaults::absolute_tolerance * 1.0e3);
     KRATOS_EXPECT_EQ(plasticity_status, static_cast<int>(PlasticityStatus::TENSION_APEX));
 
-    // Act, sligthly different start stress, projecting to tension cut-off ending in same point.
+    // Act, slightly different start stress, projecting to tension cut-off ending in same point.
     cauchy_stress_vector = UblasUtilities::CreateVector({11.5, 10.0, 10.5, 0.0});
     resulting_cauchy_stress_vector = CalculateMappedStressVector(cauchy_stress_vector, parameters, law);
     law.GetValue(GEO_PLASTICITY_STATUS, plasticity_status);
@@ -896,6 +896,40 @@ KRATOS_TEST_CASE_IN_SUITE(MohrCoulombWithTensionCutOff_CalculateMaterialResponse
                               Defaults::absolute_tolerance * 1.0e3);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(MohrCoulombWithTensionCutOff_CheckInputForLinearHardeningOfFrictionSurface,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Arrange
+    auto       law = MohrCoulombLaw(std::make_unique<PlaneStrain>());
+    Properties properties;
+    properties.SetValue(GEO_COULOMB_HARDENING_TYPE, "Linear");
+    properties.SetValue(GEO_COHESION_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({0.0}));
+    properties.SetValue(GEO_DILATANCY_ANGLE_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({0.0}));
+    properties.SetValue(GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({1.0, 1.0}));
+    properties.SetValue(GEO_FRICTION_ANGLE, 30.0);
+    properties.SetValue(GEO_COHESION, 10.0);
+    properties.SetValue(GEO_DILATANCY_ANGLE, 0.0);
+    properties.SetValue(GEO_TENSILE_STRENGTH, 10.0);
+    properties.SetValue(YOUNG_MODULUS, 1.0e6);
+    properties.SetValue(POISSON_RATIO, 0.0);
+    properties.SetValue(GEO_MAX_PLASTIC_ITERATIONS, 100);
+
+    const auto dummy_element_geometry      = Geometry<Node>{};
+    const auto dummy_shape_function_values = Vector{};
+
+    // Act and Assert
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        law.InitializeMaterial(properties, dummy_element_geometry, dummy_shape_function_values),
+        "GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS must contain exactly 1 coefficient(s) "
+        "for Coulomb hardening type 'linear'. Actual size: 2 (material 0)");
+
+    // Arrange
+    properties.SetValue(GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({1.0}));
+
+    // Act and Assert
+    EXPECT_NO_THROW(law.InitializeMaterial(properties, dummy_element_geometry, dummy_shape_function_values));
+}
+
 KRATOS_TEST_CASE_IN_SUITE(MohrCoulombWithTensionCutOff_CalculateMaterialResponseCauchyAtRegularFailureZoneWithLinearHardening,
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
@@ -956,6 +990,128 @@ KRATOS_TEST_CASE_IN_SUITE(MohrCoulombWithTensionCutOff_CalculateMaterialResponse
         UblasUtilities::CreateVector({1.16025403784, 0.0, -31.16025403784, 0.0}); // regression values
     KRATOS_EXPECT_VECTOR_NEAR(resulting_cauchy_stress_vector, expected_cauchy_stress_vector, tolerance);
 }
+
+struct ExponentialHardeningTestCase {
+    std::string name;
+    double      c_res;
+    double      a_c;
+    double      phi_res;
+    double      a_phi;
+    double      psi;
+    double      psi_res;
+    double      a_psi;
+    Vector      expected_stress;
+    double      tolerance = Defaults::absolute_tolerance;
+};
+
+class ParametrizedMohrCoulombExponentialHardening : public ::testing::TestWithParam<ExponentialHardeningTestCase>
+{
+};
+
+TEST_P(ParametrizedMohrCoulombExponentialHardening,
+       MohrCoulombWithTensionCutOff_CalculateMaterialResponseCauchyAtRegularFailureZoneWithExponentialHardening)
+{
+    // Arrange
+    const auto& r_case = GetParam();
+    auto        law    = MohrCoulombLaw(std::make_unique<PlaneStrain>());
+    Properties  properties;
+
+    properties.SetValue(GEO_DRAINAGE_TYPE, "FULLY_COUPLED");
+    properties.SetValue(GEO_FRICTION_ANGLE, 35.0);
+    properties.SetValue(GEO_COHESION, 10.0);
+    properties.SetValue(GEO_DILATANCY_ANGLE, r_case.psi);
+    properties.SetValue(GEO_ENABLE_TENSION_CUT_OFF, true);
+    properties.SetValue(GEO_TENSILE_STRENGTH, 10.0);
+    properties.SetValue(YOUNG_MODULUS, 1.0e6);
+    properties.SetValue(POISSON_RATIO, 0.25);
+    properties.SetValue(GEO_MAX_PLASTIC_ITERATIONS, 100);
+    properties.SetValue(GEO_COULOMB_HARDENING_TYPE, "Exponential");
+    properties.SetValue(GEO_COHESION_FUNCTION_COEFFICIENTS,
+                        UblasUtilities::CreateVector({r_case.c_res, r_case.a_c}));
+    properties.SetValue(GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS,
+                        UblasUtilities::CreateVector({r_case.phi_res, r_case.a_phi}));
+    properties.SetValue(GEO_DILATANCY_ANGLE_FUNCTION_COEFFICIENTS,
+                        UblasUtilities::CreateVector({r_case.psi_res, r_case.a_psi}));
+
+    ConstitutiveLaw::Parameters parameters;
+    const auto                  dummy_element_geometry      = Geometry<Node>{};
+    const auto                  dummy_shape_function_values = Vector{};
+    parameters.SetMaterialProperties(properties);
+    law.InitializeMaterial(properties, dummy_element_geometry, dummy_shape_function_values);
+
+    // Act
+    auto cauchy_stress_vector = UblasUtilities::CreateVector({8.0, 0.0, -12.0, 0.0});
+    const auto calculated_result = CalculateMappedStressVector(cauchy_stress_vector, parameters, law);
+    auto plasticity_status = 0;
+    law.GetValue(GEO_PLASTICITY_STATUS, plasticity_status);
+
+    // Assert
+    KRATOS_EXPECT_VECTOR_NEAR(calculated_result, r_case.expected_stress, r_case.tolerance);
+    KRATOS_EXPECT_EQ(plasticity_status, static_cast<int>(PlasticityStatus::MOHR_COULOMB_FAILURE));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    KratosGeoMechanicsFastSuiteWithoutKernel,
+    ParametrizedMohrCoulombExponentialHardening,
+    ::testing::ValuesIn([] {
+        // For E=1e6, nu=0.25 and trial stress (8,0,-12), the shear modulus G and
+        // Lame's first parameter both equal 4e5. With a positive plastic multiplier l:
+        // sigma = (8-G*l*(1+2*sin(psi)), -G*l*sin(psi), -12+G*l*(1-2*sin(psi))).
+        // kappa = l*sqrt(3+sin(psi)^2)/3 and
+        // f = 10-2*sin(phi)-G*l*(1+2*sin(phi)*sin(psi))-c*cos(phi) = 0.
+        // Each exponential parameter obeys x(kappa)=x_res+(x_initial-x_res)*exp(-a_x*kappa).
+        constexpr auto shear_modulus = 4.0e5;
+        const auto     sin_phi       = std::sin(MathUtils<>::DegreesToRadians(35.0));
+        const auto     cos_phi       = std::cos(MathUtils<>::DegreesToRadians(35.0));
+
+        // Prescribe kappa=2e-6 and psi=0. Taking a_c=log(2)/kappa makes
+        // c(kappa)=(10+c_res)/2; the yield equation then determines c_res.
+        constexpr auto cohesion_kappa      = 2.0e-6;
+        const auto     cohesion_multiplier = std::sqrt(3.0) * cohesion_kappa;
+        const auto final_cohesion = (10.0 - 2.0 * sin_phi - shear_modulus * cohesion_multiplier) / cos_phi;
+
+        // Prescribe phi=30 degrees and psi=0, with phi_res=10 degrees.
+        // Solve f=0 for l, then choose a_phi so that phi(kappa)=30 degrees.
+        const auto friction_multiplier = (10.0 - 2.0 * std::sin(MathUtils<>::DegreesToRadians(30.0)) -
+                                          10.0 * std::cos(MathUtils<>::DegreesToRadians(30.0))) /
+                                         shear_modulus;
+        const auto friction_kappa = friction_multiplier / std::sqrt(3.0);
+
+        // Prescribe phi=30 and psi=20 degrees, with residual angles of 10 and 5 degrees.
+        // Thus exp(-a_psi*kappa)=1/2; f=0 again determines l independently.
+        const auto sin_psi = std::sin(MathUtils<>::DegreesToRadians(20.0));
+        const auto dilatancy_multiplier =
+            friction_multiplier / (1.0 + 2.0 * std::sin(MathUtils<>::DegreesToRadians(30.0)) * sin_psi);
+        const auto dilatancy_kappa = dilatancy_multiplier * std::sqrt(3.0 + sin_psi * sin_psi) / 3.0;
+
+        return std::vector<ExponentialHardeningTestCase>{
+            {"ConstantStrength", 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+             UblasUtilities::CreateVector({7.338673315592010089, 0.0, -11.338673315592010089, 0.0})},
+            {"FrictionSoftening", 0.0, 0.0, 0.0, 15.0, 0.0, 0.0, 0.0,
+             UblasUtilities::CreateVector({7.3387091532328732, 0.0, -11.338709153232873, 0.0})},
+            {"AssociatedSoftening", 0.0, 0.0, 0.0, 15.0, 35.0, 0.0, 15.0,
+             UblasUtilities::CreateVector({7.14358, -0.22878, -12.05869, 0.0}), 1.0e-4},
+            {"CohesionSoftening", 2.0 * final_cohesion - 10.0, std::log(2.0) / cohesion_kappa, 0.0,
+             0.0, 0.0, 0.0, 0.0,
+             UblasUtilities::CreateVector({8.0 - shear_modulus * cohesion_multiplier, 0.0,
+                                           -12.0 + shear_modulus * cohesion_multiplier, 0.0}),
+             1.0e-7},
+            {"FrictionSofteningWithResidual", 0.0, 0.0, 10.0,
+             std::log(25.0 / 20.0) / friction_kappa, 0.0, 0.0, 0.0,
+             UblasUtilities::CreateVector({8.0 - shear_modulus * friction_multiplier, 0.0,
+                                           -12.0 + shear_modulus * friction_multiplier, 0.0}),
+             1.0e-7},
+            {"FrictionAndDilatancySofteningWithResiduals", 0.0, 0.0, 10.0,
+             std::log(25.0 / 20.0) / dilatancy_kappa, 35.0, 5.0, std::log(2.0) / dilatancy_kappa,
+             UblasUtilities::CreateVector(
+                 {8.0 - shear_modulus * dilatancy_multiplier * (1.0 + 2.0 * sin_psi),
+                  -shear_modulus * dilatancy_multiplier * sin_psi,
+                  -12.0 + shear_modulus * dilatancy_multiplier * (1.0 - 2.0 * sin_psi), 0.0}),
+             1.0e-7}};
+    }()),
+    [](const ::testing::TestParamInfo<ExponentialHardeningTestCase>& rInfo) {
+        return rInfo.param.name;
+    });
 
 Vector ComputeStressVectorUsingCPhiReductionTestData(double  Cohesion,
                                                      double  FrictionAngle,
