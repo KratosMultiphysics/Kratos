@@ -10,7 +10,7 @@ def Factory(settings, Model):
 
 ## All the processes python should be derived from "Process"
 class PrintInfoInFileProcess(KratosMultiphysics.OutputProcess):
-    """This process prints a text file with the required nodal or elemental information
+    """This process prints a text file with results from nodes, elements or conditions.
 
     Only the member variables listed below should be accessed directly.
 
@@ -30,7 +30,7 @@ class PrintInfoInFileProcess(KratosMultiphysics.OutputProcess):
 
         default_settings = KratosMultiphysics.Parameters("""
         {
-            "help"                     : "This process prints nodal/elemental information ina .txt file",
+            "help"                     : "This process prints results from nodes, elements or conditions to a text file",
             "model_part_name"          : "please_specify_model_part_name",
             "variable_name"            : "SPECIFY_VARIABLE_NAME",
             "results_type"             : "not_provided_by_default",
@@ -47,8 +47,8 @@ class PrintInfoInFileProcess(KratosMultiphysics.OutputProcess):
 
         self.variable = KratosMultiphysics.KratosGlobals.GetVariable(settings["variable_name"].GetString())
         self.results_type = settings["results_type"].GetString()
-        if not self.results_type == "nodal_historical" and not self.results_type == "nodal_non_historical" and not self.results_type == "elemental":
-            raise NameError("results_type not correct, must be nodal_historical, nodal_non_historical or elemental")
+        if self.results_type not in ("nodal_historical", "nodal_non_historical", "elemental", "condition"):
+            raise NameError("results_type not correct, must be nodal_historical, nodal_non_historical, elemental or condition")
         self.is_nodal_results_type = "nodal" in self.results_type
         self.file_name = settings["file_name"].GetString()
         self.output_control_type = settings["output_control_type"].GetString()
@@ -64,8 +64,10 @@ class PrintInfoInFileProcess(KratosMultiphysics.OutputProcess):
         if not self.sum_results_from_multiple_entites:
             if self.is_nodal_results_type and self.model_part.NumberOfNodes() > 1:
                 raise NameError("The sum_results_from_multiple_entites is false but more than one node is given...")
-            if not self.is_nodal_results_type and self.model_part.NumberOfElements() > 1:
+            if self.results_type == "elemental" and self.model_part.NumberOfElements() > 1:
                 raise NameError("The sum_results_from_multiple_entites is false but more than one element is given...")
+            if self.results_type == "condition" and self.model_part.NumberOfConditions() > 1:
+                raise NameError("sum_results_from_multiple_entities is false but more than one condition is given")
 
         ascii_writer_params = KratosMultiphysics.Parameters("""{}""")
         ascii_writer_params.AddValue("file_name", settings["file_name"])
@@ -91,26 +93,21 @@ class PrintInfoInFileProcess(KratosMultiphysics.OutputProcess):
                     break
             self.PrintInFile(array_values)
         else:
-            for elem in self.model_part.Elements:
-                array_values = self.GetValueToPrint(elem)[self.integration_point]
-                if not isinstance(array_values, (float, int)): # Can be an scalar entity...
-                    for comp in range(len(array_values)):
-                        array_values[comp] = 0.0
-                else:
-                    array_values = 0.0
-                break
-            for elem in self.model_part.Elements:
-                if self.sum_results_from_multiple_entites:
-                    for ip in range(len(self.GetValueToPrint(elem))):
-                        if not isinstance(array_values, (float, int)):
-                            for comp in range(len(array_values)):
-                                array_values[comp] += self.GetValueToPrint(elem)[ip][comp]
-                        else:
-                            array_values += float(self.GetValueToPrint(elem)[ip])
-                else:
-                    array_values = self.GetValueToPrint(elem)[self.integration_point]
-                    break
-            self.PrintInFile(array_values)
+            entities = self.model_part.Conditions if self.results_type == "condition" else self.model_part.Elements
+            total = None
+            for entity in entities:
+                values = self.GetValueToPrint(entity)
+                if not self.sum_results_from_multiple_entites:
+                    self.PrintInFile(values[self.integration_point])
+                    return
+                for value in values:
+                    if total is None:
+                        total = value
+                    else:
+                        total += value
+            if total is None:
+                raise RuntimeError(f"No {self.results_type} integration point results in {self.model_part.FullName()}")
+            self.PrintInFile(total)
 
     def IsOutputStep(self):
         if self.output_control_type == "step":
