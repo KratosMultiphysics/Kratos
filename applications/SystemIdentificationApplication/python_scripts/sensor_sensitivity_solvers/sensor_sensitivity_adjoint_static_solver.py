@@ -6,7 +6,6 @@ from KratosMultiphysics.SystemIdentificationApplication.sensor_sensitivity_solve
 class SensorSensitivityAdjointStaticSolver(StructuralMechanicsAdjointStaticSolver, ResponseSensitivityInterface):
     def __init__(self, model: Kratos.Model, custom_settings: Kratos.Parameters):
         super().__init__(model, custom_settings)
-        self.sensitivity_builder_initialized = False
 
         default_response_function_settings = Kratos.Parameters("""{
             "perturbation_size"      : 1e-8,
@@ -33,9 +32,7 @@ class SensorSensitivityAdjointStaticSolver(StructuralMechanicsAdjointStaticSolve
         self.response_function = response_function
         self.sensitivity_builder.SetResponseFunction(response_function)
         self._GetScheme().SetResponseFunction(response_function)
-        if not self.sensitivity_builder_initialized:
-            self.sensitivity_builder.Initialize()
-            self.sensitivity_builder_initialized = True
+        self.sensitivity_builder.Initialize()
 
     def GetResponseFunction(self) -> Kratos.AdjointResponseFunction:
         return self._GetScheme().GetResponseFunction()
