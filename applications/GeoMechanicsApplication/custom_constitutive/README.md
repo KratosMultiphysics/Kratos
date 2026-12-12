@@ -779,5 +779,55 @@ If the curvature is reduced significantly like it is shown on this picture
 <img src="documentation_data/pwlmc3.svg">
 then the moment is decreased until point B, which is mirrored point A, then the  moment follows the mirrored backbone curve.
 
+## 4. Modified Cam Clay at a material point
+
+`Geo::ModifiedCamClay::Integrate` takes a committed effective stress, a positive
+preconsolidation pressure $p_c$ and a small strain increment. It returns a new
+state and the derivative of its stress with respect to that increment. Reuse the
+committed state for each trial and accept the returned state only after convergence.
+This C++ update does not yet have an element or material-file interface.
+
+Stress and strain use tension-positive Voigt order $(xx,yy,zz,xy,yz,xz)$ with
+engineering shear strains. Pressure $p=-\mathrm{tr}(\boldsymbol{\sigma}')/3$
+and volumetric compression $\Delta v=-\mathrm{tr}(\Delta\boldsymbol{\varepsilon})$
+are positive in compression. With deviatoric stress $\mathbf{s}$, define
+$q=\sqrt{3\mathbf{s}:\mathbf{s}/2}$. Start at $p>0$ with
+$f=(q/M)^2+p(p-p_c)\leq 0$.
+
+| Material property | Meaning |
+| --- | --- |
+| `CRITICAL_STATE_LINE` | Critical state slope $M>0$ |
+| `SHEAR_MODULUS` | Constant shear modulus $G>0$, in the same units as pressure |
+| `NORMAL_COMPRESSION_SLOPE` | Virgin compression slope $\lambda^*$ |
+| `SWELLING_SLOPE` | Elastic unloading and reloading slope $0<\kappa^*<\lambda^*$ |
+
+Both slopes measure volumetric strain per unit change in natural log pressure.
+Divide conventional specific-volume slopes by the reference specific volume
+to obtain these small-strain parameters.
+
+The elastic predictor uses $p_t=p_n\exp(\Delta v/\kappa^*)$ and
+$\mathbf{s}_t=\mathbf{s}_n+2G\,\mathrm{dev}(\Delta\boldsymbol{\varepsilon})$.
+An admissible predictor leaves $p_c$ unchanged. Otherwise, backward Euler
+evaluates associated flow at the end of the step. The plastic volume increment
+$x$ and multiplier $\gamma\geq 0$ satisfy
+
+```math
+x=\gamma(2p-p_c),\qquad
+p=p_t\exp(-x/\kappa^*),\qquad
+p_c=p_{c,n}\exp\!\left(\frac{x}{\lambda^*-\kappa^*}\right),\qquad
+\mathbf{s}=\frac{\mathbf{s}_t}{1+6G\gamma/M^2},\qquad f=0.
+```
+
+The return solves a scalar equation in $r=q/(Mp)$ using $p_c=p(1+r^2)$.
+For $r<1$ the cap expands, for $r>1$ it contracts, and at $r=1$ the material
+flows at constant volume. Implicit differentiation of the flow and yield
+equations in $p$ and $\gamma$ gives the consistent tangent. There is no internal
+substepping.
+
+The [material-point tests](../tests/cpp_tests/custom_constitutive/test_modified_cam_clay.cpp)
+check the two logarithmic compression slopes, a prescribed drained triaxial
+endpoint, and [Wood's undrained stress path](https://docs.itascacg.com/itasca910/flac3d/zone/test3d/VerificationProblems/TriaxialCompressionTest/TriaxialCompressionTest.html)
+at initial overconsolidation ratios of 1.6, 2 and 8.
+
 ## References
 <a id="1">[1]</a> Schanz, T., Vermeer, P.A., and Bonnier, P.G., 1999. The hardening soil model: formulation and verification. Beyond 2000 in computational geotechnics.
