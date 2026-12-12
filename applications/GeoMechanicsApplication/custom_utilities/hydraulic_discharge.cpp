@@ -11,9 +11,9 @@
 //
 
 #include "hydraulic_discharge.h"
-#include "custom_utilities/node_utilities.h"
 #include "geo_mechanics_application_variables.h"
 #include "includes/default_interface.h"
+#include "utilities/atomic_utilities.h"
 
 namespace Kratos
 {
@@ -42,8 +42,7 @@ void HydraulicDischarge::CalculateHydraulicDischarge(const std::vector<array_1d<
             }
 
             hydraulic_discharge *= integration_coefficient;
-            hydraulic_discharge += rGeometry[node].FastGetSolutionStepValue(HYDRAULIC_DISCHARGE);
-            NodeUtilities::ThreadSafeNodeWrite(rGeometry[node], HYDRAULIC_DISCHARGE, hydraulic_discharge);
+            AtomicAdd(rGeometry[node].FastGetSolutionStepValue(HYDRAULIC_DISCHARGE), hydraulic_discharge);
         }
     }
 
