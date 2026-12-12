@@ -97,6 +97,7 @@ public:
                 strategy_parameters.AddValue("quasi_newton_max_rank",
                                              rSolverSettings["quasi_newton_max_rank"]);
             }
+            strategy_parameters.AddValue("linear_solver_settings", rSolverSettings["linear_solver_settings"]);
 
             auto result =
                 std::make_unique<GeoMechanicsQuasiNewtonStrategy<TSparseSpace, TDenseSpace, TLinearSolver>>(
