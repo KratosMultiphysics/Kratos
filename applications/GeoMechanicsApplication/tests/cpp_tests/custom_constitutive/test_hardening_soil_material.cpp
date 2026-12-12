@@ -9,6 +9,7 @@
 //
 
 #include "custom_constitutive/hardening_soil/hardening_soil_material.h"
+#include "custom_constitutive/interface_plane_strain.h"
 #include "custom_constitutive/plane_strain.h"
 #include "custom_constitutive/three_dimensional.h"
 #include "custom_utilities/ublas_utilities.h"
@@ -72,6 +73,14 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ConfinementAndUnits, KratosGeoMe
         KRATOS_EXPECT_NEAR(material.Eur(300.0 * scale), 122540.618 * scale, 0.001 * scale);
         KRATOS_EXPECT_NEAR(material.Eur(0.0), scale * 60000.0 * std::pow(1.e-4, 0.65), 1.e-10 * scale);
     }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_RejectsInterfaceDimension, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    const auto material = HardeningSoilMaterial{MakeHostunProperties()};
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        static_cast<void>(material.ElasticMatrix(100., InterfacePlaneStrain{})),
+        "Hardening Soil requires a four- or six-component continuum strain");
 }
 
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoilMaterial_ElasticPredictor, KratosGeoMechanicsFastSuiteWithoutKernel)

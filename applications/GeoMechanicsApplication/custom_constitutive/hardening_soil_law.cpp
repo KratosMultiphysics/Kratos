@@ -65,7 +65,7 @@ void HardeningSoilLaw::GetLawFeatures(Features& rFeatures)
     options.Set(INFINITESIMAL_STRAINS);
     options.Set(ISOTROPIC);
     rFeatures.SetOptions(options);
-    rFeatures.SetStrainMeasure(GetStrainMeasure());
+    rFeatures.SetStrainMeasures({GetStrainMeasure()});
     rFeatures.SetStrainSize(GetStrainSize());
     rFeatures.SetSpaceDimension(WorkingSpaceDimension());
 }
@@ -106,8 +106,14 @@ const HardeningSoilIntegrator& HardeningSoilLaw::GetIntegrator(const Properties&
 void HardeningSoilLaw::InitializeMaterialResponseCauchy(Parameters& rParameters)
 {
     KRATOS_TRY
+    if (mIntegrator && !mStrainVectorFinalized.empty()) return;
+    KRATOS_ERROR_IF_NOT(rParameters.IsSetMaterialProperties())
+        << "Missing Hardening Soil material properties";
     const auto& r_integrator = GetIntegrator(rParameters.GetMaterialProperties());
+    // A restart needs the material constants but already has the stress and strain datum.
     if (!mStrainVectorFinalized.empty()) return;
+    KRATOS_ERROR_IF_NOT(rParameters.IsSetStrainVector()) << "Missing Hardening Soil strain vector";
+    KRATOS_ERROR_IF_NOT(rParameters.IsSetStressVector()) << "Missing Hardening Soil stress vector";
     const auto& r_strain = rParameters.GetStrainVector();
     const auto  finite   = [](double Value) { return std::isfinite(Value); };
     KRATOS_ERROR_IF_NOT(r_strain.size() == GetStrainSize() && std::all_of(r_strain.begin(), r_strain.end(), finite))
@@ -123,6 +129,9 @@ HardeningSoilMaterialState HardeningSoilLaw::CalculateTrial(Parameters& rParamet
 {
     KRATOS_ERROR_IF(mStrainVectorFinalized.empty())
         << "Initialize the Hardening Soil material response first";
+    KRATOS_ERROR_IF_NOT(rParameters.IsSetMaterialProperties())
+        << "Missing Hardening Soil material properties";
+    KRATOS_ERROR_IF_NOT(rParameters.IsSetStrainVector()) << "Missing Hardening Soil strain vector";
     const auto& r_strain = rParameters.GetStrainVector();
     KRATOS_ERROR_IF(r_strain.size() != GetStrainSize())
         << "Expected " << GetStrainSize() << " Hardening Soil strain components, got " << r_strain.size();
@@ -136,6 +145,10 @@ void HardeningSoilLaw::CalculateMaterialResponseCauchy(Parameters& rParameters)
     const bool  compute_stress  = r_options.Is(COMPUTE_STRESS);
     const bool  compute_tangent = r_options.Is(COMPUTE_CONSTITUTIVE_TENSOR);
     if (!compute_stress && !compute_tangent) return;
+    KRATOS_ERROR_IF(compute_stress && !rParameters.IsSetStressVector())
+        << "Missing Hardening Soil stress vector";
+    KRATOS_ERROR_IF(compute_tangent && !rParameters.IsSetConstitutiveMatrix())
+        << "Missing Hardening Soil constitutive matrix";
     const auto trial =
         CalculateTrial(rParameters, compute_tangent ? &rParameters.GetConstitutiveMatrix() : nullptr);
     if (compute_stress) rParameters.GetStressVector() = trial.mStressVector;

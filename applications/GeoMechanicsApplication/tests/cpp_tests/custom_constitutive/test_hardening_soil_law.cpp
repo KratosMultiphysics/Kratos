@@ -81,6 +81,9 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_Features, KratosGeoMechanicsFastSuite
     const auto check = [](ConstitutiveLaw& rLaw, const ConstitutiveLawDimension& rDimension) {
         auto features = ConstitutiveLaw::Features{};
         rLaw.GetLawFeatures(features);
+        rLaw.GetLawFeatures(features);
+        KRATOS_EXPECT_EQ(features.GetStrainMeasures().size(), 1);
+        KRATOS_EXPECT_EQ(features.GetStrainMeasures().at(0), rLaw.GetStrainMeasure());
         KRATOS_EXPECT_TRUE(features.GetOptions().Is(ConstitutiveLaw::ISOTROPIC));
         KRATOS_EXPECT_TRUE(features.GetOptions().Is(ConstitutiveLaw::INFINITESIMAL_STRAINS));
         KRATOS_EXPECT_TRUE(features.GetOptions().Is(rDimension.GetSpatialType()));
@@ -105,6 +108,61 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_Features, KratosGeoMechanicsFastSuite
     auto spatial = HardeningSoilLaw{std::make_unique<ThreeDimensional>()};
     check(plane, PlaneStrain{});
     check(spatial, ThreeDimensional{});
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_ChecksInitialData, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto law        = HardeningSoilLaw{std::make_unique<PlaneStrain>()};
+    auto point      = MaterialPoint{};
+    auto parameters = ConstitutiveLaw::Parameters{};
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(law.InitializeMaterialResponseCauchy(parameters),
+                                      "Missing Hardening Soil material properties");
+    parameters.SetMaterialProperties(point.mProperties);
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(law.InitializeMaterialResponseCauchy(parameters),
+                                      "Missing Hardening Soil strain vector");
+    parameters.SetStrainVector(point.mStrain);
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(law.InitializeMaterialResponseCauchy(parameters),
+                                      "Missing Hardening Soil stress vector");
+    KRATOS_EXPECT_TRUE(GetVector(law, STATE_VARIABLES).empty());
+
+    point.Initialize(law);
+    auto unused = ConstitutiveLaw::Parameters{};
+    law.InitializeMaterialResponseCauchy(unused);
+    KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, CAUCHY_STRESS_VECTOR), point.mStress, 0.);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_ChecksRequestedBuffers, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto law   = HardeningSoilLaw{std::make_unique<PlaneStrain>()};
+    auto point = MaterialPoint{};
+    point.Initialize(law);
+    auto parameters = ConstitutiveLaw::Parameters{};
+    law.CalculateMaterialResponseCauchy(parameters);
+    parameters.SetMaterialProperties(point.mProperties);
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(law.FinalizeMaterialResponseCauchy(parameters),
+                                      "Missing Hardening Soil strain vector");
+    parameters.SetStrainVector(point.mStrain);
+    parameters.GetOptions().Set(ConstitutiveLaw::COMPUTE_STRESS);
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(law.CalculateMaterialResponseCauchy(parameters),
+                                      "Missing Hardening Soil stress vector");
+    parameters.GetOptions().Set(ConstitutiveLaw::COMPUTE_STRESS, false);
+    parameters.GetOptions().Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR);
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(law.CalculateMaterialResponseCauchy(parameters),
+                                      "Missing Hardening Soil constitutive matrix");
+
+    parameters.SetConstitutiveMatrix(point.mTangent);
+    law.CalculateMaterialResponseCauchy(parameters);
+    KRATOS_EXPECT_TRUE(point.mTangent(0, 0) > 0.);
+    auto stress_only = ConstitutiveLaw::Parameters{};
+    stress_only.SetStrainVector(point.mStrain);
+    stress_only.SetStressVector(point.mStress);
+    stress_only.GetOptions().Set(ConstitutiveLaw::COMPUTE_STRESS);
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(law.CalculateMaterialResponseCauchy(stress_only),
+                                      "Missing Hardening Soil material properties");
+    stress_only.SetMaterialProperties(point.mProperties);
+    point.mStress.clear();
+    law.CalculateMaterialResponseCauchy(stress_only);
+    KRATOS_EXPECT_VECTOR_NEAR(point.mStress, GetVector(law, CAUCHY_STRESS_VECTOR), 1.e-12);
 }
 
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_IndependentOutputFlags, KratosGeoMechanicsFastSuiteWithoutKernel)

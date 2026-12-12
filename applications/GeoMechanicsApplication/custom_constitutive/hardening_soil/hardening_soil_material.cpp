@@ -14,6 +14,7 @@
 #include "custom_utilities/check_utilities.hpp"
 #include "custom_utilities/constitutive_law_utilities.h"
 #include "custom_utilities/stress_strain_utilities.h"
+#include "geo_mechanics_application_constants.h"
 #include "geo_mechanics_application_variables.h"
 #include "utilities/math_utils.h"
 
@@ -155,8 +156,13 @@ double HardeningSoilMaterial::MeanEurDerivative(double InitialConfinement, doubl
 
 Matrix HardeningSoilMaterial::ElasticMatrix(double Confinement, const ConstitutiveLawDimension& rDimension) const
 {
+    const auto size              = rDimension.GetStrainSize();
+    const auto normal_components = rDimension.GetNumberOfNormalComponents();
+    const bool supported_size    = size == VOIGT_SIZE_2D_PLANE_STRAIN || size == VOIGT_SIZE_3D;
+    KRATOS_ERROR_IF_NOT(supported_size && normal_components == STRESS_TENSOR_SIZE_3D)
+        << "Hardening Soil requires a four- or six-component continuum strain";
     return GeoMechanicsConstitutiveLawUtilities::MakeContinuumElasticConstitutiveTensor(
-        Eur(Confinement), mPoissonRatio, rDimension.GetStrainSize(), rDimension.GetNumberOfNormalComponents());
+        Eur(Confinement), mPoissonRatio, size, normal_components);
 }
 
 HardeningSoilMaterial::PrincipalVector HardeningSoilMaterial::ShearResponse::FlowDirection() const
