@@ -385,6 +385,30 @@ std::optional<Correction> PrincipalReturn::Solve()
     for (const auto edge : edges) {
         if (auto point = SolveOnEdge(trial, edge)) return point;
     }
+    // The plastic correction can raise confinement even if the elastic
+    // predictor lowers it. Near failure, try a frozen-modulus projection
+    // onto the strength line. Start just inside to use the hardening slope.
+    const double slope     = 1.0 + mrMaterial.FailureSlope();
+    const double intercept = mrMaterial.FailureDeviator(0.0);
+    if (trial[0] > slope * trial[2] + intercept) {
+        auto peak       = HardeningSoilMaterial::ShearResponse{};
+        peak.mDilatancy = mBranch == Dilatancy::Suppressed ? 0.0 : mrMaterial.PeakDilatancy();
+        const PrincipalVector flow = prod(mNormalStiffness, peak.FlowDirection());
+        for (const auto edge : edges) {
+            const auto            projection = Projector(edge);
+            PrincipalVector       guess      = prod(projection, trial);
+            const PrincipalVector direction  = prod(projection, flow);
+            const double          overshoot  = guess[0] - slope * guess[2] - intercept;
+            const double          stiffness  = direction[0] - slope * direction[2];
+            if (overshoot <= 0.0 || stiffness <= 0.0) continue;
+            guess -= (overshoot / stiffness) * direction;
+            if (guess[2] <= mInitialConfinement) continue;
+            const double limit = guess[2] + mrMaterial.FailureDeviator(guess[2]);
+            // Allow for rounding in both the sum above and the subsequent q = s1 - s3.
+            guess[0] = limit * (1.0 - 2.0 * std::numeric_limits<double>::epsilon());
+            if (auto point = SolveOnEdge(guess, edge)) return point;
+        }
+    }
     if (AtApex()) {
         auto apex  = Correction{};
         apex.mApex = true;

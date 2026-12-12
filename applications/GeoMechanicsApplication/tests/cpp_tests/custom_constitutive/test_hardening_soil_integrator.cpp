@@ -95,6 +95,51 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_OedometerCalibration, KratosGeoMechanics
     }
 }
 
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_LeavesFailureOnOedometerReloading, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Karlsruhe OE9 after unloading to the origin. The old cap stays inactive.
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_HS_E50_REF, 20972.496);
+    properties.SetValue(GEO_HS_EOED_REF, 21656.676);
+    properties.SetValue(GEO_HS_EUR_REF, 107278.656);
+    properties.SetValue(GEO_FRICTION_ANGLE, 37.423);
+    properties.SetValue(GEO_DILATANCY_ANGLE, 7.594);
+    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.677);
+    properties.SetValue(POISSON_UNLOADING_RELOADING, 0.094);
+    properties.SetValue(GEO_HS_FAILURE_RATIO, 0.952);
+    properties.SetValue(K0_NC, 0.408);
+    properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 302.49);
+    const auto   integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const double peak       = 0.111 + HardeningSoilMaterial{properties}.FailureDeviator(0.111);
+    const auto start = integrator.Initialize(UblasUtilities::CreateVector({-0.111, -peak, -0.111, 0.0}));
+    const auto increment = UblasUtilities::CreateVector({0., -1.e-5, 0., 0.});
+    auto       tangent   = Matrix{};
+    const auto state     = integrator.Integrate(start, increment, &tangent);
+
+    // Independent scalar solve for the mobilized stress ratio x = q/r.
+    // Eliminate slip between axial and radial strains and solve for r at each x.
+    // At peak, extra slip would be negative. The solution is 0.000109 kPa inside.
+    const auto expected =
+        UblasUtilities::CreateVector({-0.113312413332286, -0.464253475940641, -0.113312413332286, 0.});
+    KRATOS_EXPECT_VECTOR_NEAR(state.mStressVector, expected, 1.e-8);
+    KRATOS_EXPECT_NEAR(state.mPlasticShearStrain, 0.035188579867017, 1.e-10);
+    KRATOS_EXPECT_EQ(state.mPreconsolidationStress, 302.49);
+    // Differentiate the same two compatibility equations. Allow 1e-7 relative
+    // error in the moduli for the stress residual at this very low confinement.
+    KRATOS_EXPECT_NEAR(tangent(1, 1), 943.240902911164, 1.e-4);
+    KRATOS_EXPECT_NEAR(tangent(0, 1), 232.873955968569, 2.5e-5);
+
+    // The same scalar compatibility solve with lateral expansion. Elastic
+    // confinement is unchanged but the plastic correction increases it.
+    const auto triaxial  = UblasUtilities::CreateVector({9.4e-7, -1.e-5, 9.4e-7, 0.});
+    const auto corrected = integrator.Integrate(start, triaxial, &tangent);
+    const auto stresses =
+        UblasUtilities::CreateVector({-0.112976803162316, -0.462895645148720, -0.112976803162316, 0.});
+    KRATOS_EXPECT_VECTOR_NEAR(corrected.mStressVector, stresses, 1.e-8);
+    KRATOS_EXPECT_NEAR(corrected.mPlasticShearStrain, 0.0351913271620453, 1.e-10);
+    KRATOS_EXPECT_NEAR(tangent(1, 1), 941.34060274765, 1.e-4);
+}
+
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_TriaxialExtension, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // The two largest stresses coincide. The exact proportional 1.5 scaling
