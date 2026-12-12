@@ -1332,7 +1332,7 @@
                     "residual_relative_tolerance": 2.0e-02,
                     "residual_absolute_tolerance": 1.0e-09,
                     "min_iterations": 6,
-                    "max_iterations": 100,
+                    "max_iterations": 110,
                     "number_cycles": 1,
                     "reduction_factor": 0.5,
                     "increase_factor": 2.0,
