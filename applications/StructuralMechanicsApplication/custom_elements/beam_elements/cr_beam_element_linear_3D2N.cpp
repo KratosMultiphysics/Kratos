@@ -223,6 +223,11 @@ CrBeamElementLinear3D2N::CalculateDeformationStiffness() const
     KRATOS_CATCH("")
 }
 
+double CrBeamElementLinear3D2N::CalculateLengthForShearCorrection() const
+{
+    return StructuralMechanicsElementUtilities::CalculateReferenceLength3D2N(*this);
+}
+
 void CrBeamElementLinear3D2N::Calculate(const Variable<Matrix>& rVariable,
      Matrix& rOutput, const ProcessInfo& rCurrentProcessInfo)
 {

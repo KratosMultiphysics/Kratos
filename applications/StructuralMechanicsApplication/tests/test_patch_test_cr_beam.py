@@ -422,6 +422,54 @@ class DynamicPatchTestBeam3D2N(BasePatchTestCrBeam3D2N):
                 time_step += 1
 
 class StaticPatchTestBeam3D2N(BasePatchTestCrBeam3D2N):
+    def test_cr_beam_linear_in_plane_stiffness(self):
+        model = KratosMultiphysics.Model()
+        mp = model.CreateModelPart("beam")
+        self._add_variables(mp)
+        self._apply_material_properties(mp, 3)
+        props = mp.GetProperties()[0]
+        props[StructuralMechanicsApplication.AREA_EFFECTIVE_Y] = 0.008
+
+        # Share the prescribed displacement field. The beam axes coincide with the global axes.
+        length = 2.0
+        mp.CreateNewNode(1, 0.0, 0.0, 0.0)
+        tip = mp.CreateNewNode(2, length, 0.0, 0.0)
+        self._add_dofs(mp)
+        beam_2d = mp.CreateNewElement("CrLinearBeamElement2D2N", 1, [1, 2], props)
+        beam_3d = mp.CreateNewElement("CrLinearBeamElement3D2N", 2, [1, 2], props)
+        in_plane = (0, 1, 5, 6, 7, 11)  # ux, uy, rz at each node
+
+        # Generate shear without changing the chord, then superpose an axial preload.
+        rotation = 0.001
+        tip.SetSolutionStepValue(KratosMultiphysics.ROTATION_Z, rotation)
+        young = props[KratosMultiphysics.YOUNG_MODULUS]
+        shear = young / (2.0 * (1.0 + props[KratosMultiphysics.POISSON_RATIO]))
+        ei = young * props[StructuralMechanicsApplication.I33]
+        ga = shear * props[StructuralMechanicsApplication.AREA_EFFECTIVE_Y]
+        transverse_stiffness = 1.0 / (length**3 / (12.0 * ei) + length / ga)
+        shear_force = -0.5 * length * transverse_stiffness * rotation
+
+        for extension in (0.0, 0.002):
+            with self.subTest(extension=extension):
+                tip.SetSolutionStepValue(KratosMultiphysics.DISPLACEMENT_X, extension)
+                lhs_2d, rhs_2d = KratosMultiphysics.Matrix(), KratosMultiphysics.Vector()
+                lhs_3d, rhs_3d = KratosMultiphysics.Matrix(), KratosMultiphysics.Vector()
+                beam_2d.CalculateLocalSystem(lhs_2d, rhs_2d, mp.ProcessInfo)
+                beam_3d.CalculateLocalSystem(lhs_3d, rhs_3d, mp.ProcessInfo)
+
+                self.assertAlmostEqual(lhs_2d[1, 1], transverse_stiffness)
+                for i, row in enumerate(in_plane):
+                    for j, col in enumerate(in_plane):
+                        self.assertAlmostEqual(lhs_2d[i, j], lhs_3d[row, col])
+                    self.assertAlmostEqual(rhs_2d[i], rhs_3d[row])
+
+                axial_force = young * props[StructuralMechanicsApplication.CROSS_AREA] * extension / length
+                for beam in (beam_2d, beam_3d):
+                    forces = beam.CalculateOnIntegrationPoints(KratosMultiphysics.FORCE, mp.ProcessInfo)
+                    self.assertEqual(len(forces), 3)
+                    for force in forces:
+                        self.assertVectorAlmostEqual(force, [axial_force, shear_force, 0.0])
+
     def test_cr_beam_linear(self):
         dim = 3
         nr_nodes = 11
