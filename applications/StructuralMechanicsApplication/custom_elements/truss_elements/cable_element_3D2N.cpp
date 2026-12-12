@@ -47,6 +47,15 @@ CableElement3D2N::Create(IndexType NewId, GeometryType::Pointer pGeom,
             pProperties);
 }
 
+Element::Pointer
+CableElement3D2N::Clone(IndexType NewId, NodesArrayType const& rThisNodes) const
+{
+    Element::Pointer p_new_elem = Create(NewId, rThisNodes, pGetProperties());
+    p_new_elem->SetData(this->GetData());
+    p_new_elem->Set(Flags(*this));
+    return p_new_elem;
+}
+
 CableElement3D2N::~CableElement3D2N() {}
 
 BoundedMatrix<double, TrussElement3D2N::msLocalSize,
