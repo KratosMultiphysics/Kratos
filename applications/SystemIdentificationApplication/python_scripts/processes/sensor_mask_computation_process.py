@@ -14,9 +14,10 @@ class SensorMaskComputationProcess(Kratos.Process):
         Kratos.Process.__init__(self)
 
         default_parameters = Kratos.Parameters("""{
-            "sensor_group_name"    : "",
-            "automatic_threshold"  : true,
-            "sensitivity_threshold": -1,
+            "sensor_group_name"      : "",
+            "automatic_threshold"    : true,
+            "sensitivity_threshold"  : -1,
+            "normalize_sensitivities": true,
             "expression_names"     : [
                 {
                     "input" : "",
@@ -37,15 +38,35 @@ class SensorMaskComputationProcess(Kratos.Process):
             self.expressions_names_list.append((expression_parameter["input"].GetString(), expression_parameter["output"].GetString()))
 
         self.automatic_threshold = parameters["automatic_threshold"].GetBool()
+        self.normalize_sensitivities = parameters["normalize_sensitivities"].GetBool()
         self.sensitivity_threshold = parameters["sensitivity_threshold"].GetDouble()
+
+        self.domain_sizes_dict = {}
 
     def ExecuteFinalizeSolutionStep(self) -> None:
         sensor_group_data = ComponentDataView(self.sensor_group_name, self.optimization_problem)
 
         for input_name, output_name in self.expressions_names_list:
-            expression: Kratos.TensorAdaptors.DoubleTensorAdaptor = sensor_group_data.GetUnBufferedData().GetValue(input_name)
+            ta: Kratos.TensorAdaptors.DoubleTensorAdaptor = self.__GetNormalizedSensitivities(sensor_group_data.GetUnBufferedData().GetValue(input_name), input_name)
             if self.automatic_threshold:
-                mask_exp = KratosSI.MaskUtils.GetMask(expression)
+                mask_exp = KratosSI.MaskUtils.GetMask(ta)
             else:
-                mask_exp = KratosSI.MaskUtils.GetMask(expression, self.sensitivity_threshold)
+                mask_exp = KratosSI.MaskUtils.GetMask(ta, self.sensitivity_threshold)
             sensor_group_data.GetUnBufferedData().SetValue(output_name, mask_exp.Clone(), overwrite=True)
+
+    def __GetNormalizedSensitivities(self, sensitivities: Kratos.TensorAdaptors.DoubleTensorAdaptor, input_name: str) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
+        if self.normalize_sensitivities:
+            sensor_group_data = ComponentDataView(self.sensor_group_name, self.optimization_problem)
+            normalized_ta = sensitivities.Clone()
+            normalized_ta.data[:] /= self.__GetDomainSizes(sensitivities).data
+            sensor_group_data.GetUnBufferedData().SetValue(f"NORMALIZED_{input_name}", normalized_ta, overwrite=True)
+            return normalized_ta
+        else:
+            return sensitivities
+
+    def __GetDomainSizes(self, sensitivities: Kratos.TensorAdaptors.DoubleTensorAdaptor) -> Kratos.TensorAdaptors.DoubleTensorAdaptor:
+        if sensitivities.GetContainer() not in self.domain_sizes_dict.keys():
+            domain_size_ta = Kratos.TensorAdaptors.GeometryMetricsTensorAdaptor(sensitivities.GetContainer(), Kratos.TensorAdaptors.GeometryMetricsTensorAdaptor.Metric.DomainSize)
+            domain_size_ta.CollectData()
+            self.domain_sizes_dict[sensitivities.GetContainer()] = domain_size_ta
+        return self.domain_sizes_dict[sensitivities.GetContainer()]
