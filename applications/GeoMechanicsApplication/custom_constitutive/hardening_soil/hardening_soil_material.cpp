@@ -15,6 +15,7 @@
 #include "custom_utilities/constitutive_law_utilities.h"
 #include "custom_utilities/stress_strain_utilities.h"
 #include "geo_mechanics_application_variables.h"
+#include "utilities/math_utils.h"
 
 #include <algorithm>
 #include <cmath>
@@ -65,10 +66,17 @@ HardeningSoilMaterial::HardeningSoilMaterial(const Properties& rMaterialProperti
         << "Invalid stiffness at GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS in property with Id "
         << rMaterialProperties.Id();
 
+    mFailureRatio = rMaterialProperties[GEO_HS_FAILURE_RATIO];
+    mSinPhi       = std::sin(phi);
+    mSinPsi = std::sin(MathUtils<>::DegreesToRadians(rMaterialProperties[GEO_DILATANCY_ANGLE]));
+    mSinPhiCritical = (mSinPhi - mSinPsi) / (1.0 - mSinPhi * mSinPsi);
+    KRATOS_ERROR_IF_NOT(mSinPhiCritical < 1.0)
+        << "Singular GEO_DILATANCY_ANGLE in property with Id " << rMaterialProperties.Id();
+
     KRATOS_CATCH("")
 }
 
-Geo::PrincipalStresses::InternalVectorType HardeningSoilMaterial::PrincipalStresses(const Vector& rKratosStress)
+HardeningSoilMaterial::PrincipalVector HardeningSoilMaterial::PrincipalStresses(const Vector& rKratosStress)
 {
     KRATOS_ERROR_IF(rKratosStress.size() != 4 && rKratosStress.size() != 6)
         << "Hardening Soil expects 4 or 6 stress components, got " << rKratosStress.size();
@@ -115,5 +123,65 @@ Matrix HardeningSoilMaterial::ElasticMatrix(double Confinement, const Constituti
 {
     return GeoMechanicsConstitutiveLawUtilities::MakeContinuumElasticConstitutiveTensor(
         Eur(Confinement), mPoissonRatio, rDimension.GetStrainSize(), rDimension.GetNumberOfNormalComponents());
+}
+
+HardeningSoilMaterial::PrincipalVector HardeningSoilMaterial::ShearResponse::FlowDirection() const
+{
+    PrincipalVector result = ZeroVector(3);
+    result[0]              = 0.5 * (1.0 - mDilatancy);
+    result[2]              = -0.5 * (1.0 + mDilatancy);
+    return result;
+}
+
+double HardeningSoilMaterial::FailureDeviator(double MinorStress) const
+{
+    // The stiffness floor must not increase the Mohr-Coulomb strength.
+    return 2.0 * mSinPhi / (1.0 - mSinPhi) * (MinorStress + mShift);
+}
+
+HardeningSoilMaterial::ShearResponse HardeningSoilMaterial::CalculateShear(double MajorStress,
+                                                                           double MinorStress,
+                                                                           bool   AtCutOff) const
+{
+    auto         response = ShearResponse{};
+    const double strength = FailureDeviator(MinorStress);
+    if (strength <= 0.0) return response;
+
+    // Evaluate only the bounded branch, even if the elastic trial crossed the asymptote.
+    const double q           = std::min(MajorStress - MinorStress, strength);
+    const double denominator = 1.0 - mFailureRatio * (q / strength);
+    const double compliance  = 1.0 / PressureFactor(std::max(MinorStress, mPressureFloor));
+    const double hyperbolic  = (2.0 - mFailureRatio) * compliance / (mE50Ref * denominator);
+    const double elastic     = 2.0 * compliance / mEurRef;
+    response.mHardening      = q * (hyperbolic - elastic);
+
+    // Euler's identity in (q, s3+a), with degree 1-m above the stiffness floor.
+    const double shifted = MinorStress + mShift;
+    const double degree  = MinorStress > mPressureFloor ? 1.0 - mExponent : 1.0;
+    if (q == strength) {
+        // Only the minor stress can change the peak value. Extra slip is perfectly plastic.
+        response.mHardeningGradient[2] = degree * response.mHardening / shifted;
+        response.mDilatancy            = AtCutOff ? 0.0 : mSinPsi;
+        return response;
+    }
+    const double derivative        = hyperbolic / denominator - elastic;
+    response.mHardeningGradient[0] = derivative;
+    response.mHardeningGradient[2] = (degree * response.mHardening - q * derivative) / shifted - derivative;
+
+    const double sum       = q + 2.0 * shifted;
+    const double mobilized = q / sum;
+    // PLAXIS 2D 2024.1, Eq. 148. The cutoff suppresses the shear volume increment.
+    if (!AtCutOff && mobilized >= 0.75 * mSinPhi) {
+        if (mSinPsi <= 0.0) {
+            response.mDilatancy = mSinPsi;
+        } else if (mobilized > mSinPhiCritical) {
+            const double factor = 1.0 - mobilized * mSinPhiCritical;
+            response.mDilatancy = (mobilized - mSinPhiCritical) / factor;
+            const double slope = (1.0 - mSinPhiCritical * mSinPhiCritical) / (factor * factor * sum);
+            response.mDilatancyGradient[0] = slope * (1.0 - mobilized);
+            response.mDilatancyGradient[2] = -slope * (1.0 + mobilized);
+        }
+    }
+    return response;
 }
 } // namespace Kratos
