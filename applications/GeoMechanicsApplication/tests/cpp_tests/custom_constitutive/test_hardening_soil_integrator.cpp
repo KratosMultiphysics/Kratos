@@ -570,6 +570,20 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_DilatancyCutOff, KratosGeoMechanicsFastS
     KRATOS_EXPECT_NEAR(reversed.mVoidRatio, 0.8, 1.e-14);
     KRATOS_EXPECT_VECTOR_NEAR(reversed.mStressVector, reversed_split.mStressVector, 1.e-7);
 
+    // Recompress with continued shear. The second half must dilate again.
+    // With dilation still suppressed the axial stress differs by 9 kPa.
+    auto shearing = reversal;
+    shearing[0] -= 0.001;
+    shearing[2] += 0.001;
+    const auto reopened = integrator.Integrate(end, shearing);
+    auto       restored = integrator.Integrate(end, 0.5 * shearing);
+    KRATOS_EXPECT_NEAR(restored.mVoidRatio, critical, 1.e-14);
+    restored.mVoidRatio = 0.; // Transfer to the law without a cutoff.
+    const auto active   = unlimited.Integrate(restored, 0.5 * shearing);
+    KRATOS_EXPECT_TRUE(reopened.mPlasticShearStrain > restored.mPlasticShearStrain);
+    KRATOS_EXPECT_VECTOR_NEAR(reopened.mStressVector, active.mStressVector, 1.e-7);
+    KRATOS_EXPECT_NEAR(reopened.mPlasticShearStrain, active.mPlasticShearStrain, 1.e-10);
+
     // The fraction itself varies with the imposed strain. Differentiate the
     // entire two-step map, restarting at exactly the same committed state.
     for (std::size_t i = 0; i < 4; ++i) {

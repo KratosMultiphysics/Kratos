@@ -16,11 +16,21 @@
 #include "testing/testing.h"
 #include "tests/cpp_tests/custom_constitutive/hardening_soil_test_utilities.h"
 #include "tests/cpp_tests/geo_mechanics_fast_suite_without_kernel.h"
+#include "utilities/math_utils.h"
+
+#include <utility>
 
 namespace Kratos::Testing
 {
 namespace
 {
+std::pair<Vector, Vector> NoncoaxialLoading()
+{
+    return {UblasUtilities::CreateVector({-250., -140., -100., 0., 0., 0.}),
+            UblasUtilities::CreateVector({-1.867421582904e-4, -8.998474178886e-5,
+                                          9.31262703526182e-5, -3.216701019110e-4, 0., 0.})};
+}
+
 // The two 3D cases prescribe the final principal stresses and frame U. Add the elastic
 // compliance integral to U diag(n * slip + cap_normal * cap_volume) U^T to get the increment.
 // Invert its stress derivative to get the expected rate. Each off-diagonal stress perturbation
@@ -61,10 +71,8 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_NoncoaxialTangent, KratosGeoMechanicsFas
 {
     // Scale the principal stresses by 1.02 and rotate by 0.07 rad about z. Both mechanisms
     // harden. Stress and history tolerances are below 1e-8 of their respective scales.
-    const auto stress    = UblasUtilities::CreateVector({-250., -140., -100., 0., 0., 0.});
-    const auto increment = UblasUtilities::CreateVector(
-        {-1.867421582904e-4, -8.998474178886e-5, 9.31262703526182e-5, -3.216701019110e-4, 0., 0.});
-    const auto expected_rate = UblasUtilities::CreateVector(
+    const auto [stress, increment] = NoncoaxialLoading();
+    const auto expected_rate       = UblasUtilities::CreateVector(
         {15441.575664, -10245.113696, 7853.474411, 17319.196305, -7350.185039, 5786.882025});
     const auto state    = CheckTangent(stress, increment, expected_rate);
     const auto expected = UblasUtilities::CreateVector(
@@ -72,6 +80,43 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_NoncoaxialTangent, KratosGeoMechanicsFas
     KRATOS_EXPECT_VECTOR_NEAR(state.mStressVector, expected, 1.e-7);
     KRATOS_EXPECT_NEAR(state.mPlasticShearStrain, 0.012719708931352184, 1.e-10);
     KRATOS_EXPECT_NEAR(state.mPreconsolidationStress, 217.12620527295098, 1.e-7);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_PlasticWorkDuringRotation, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    const auto [stress, increment] = NoncoaxialLoading();
+    const auto properties          = MakeHostunProperties();
+    const auto material            = HardeningSoilMaterial{properties};
+    const auto integrator          = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+    const auto nu                  = material.PoissonRatio();
+    // Independent RK4 integration of the differential compliance in the rotating frame.
+    const auto reference =
+        UblasUtilities::CreateVector({-254.437290136, -143.360800129, -102.001592170, -7.953640320, 0., 0.});
+    constexpr double reference_work = 0.0308177752871; // kPa
+    for (const unsigned int steps : {8u, 16u, 32u}) {
+        auto         state = integrator.Initialize(stress);
+        const Vector step  = increment / static_cast<double>(steps);
+        double       work  = 0.;
+        for (unsigned int i = 0; i < steps; ++i) {
+            auto next = integrator.Integrate(state, step);
+            // The minor principal direction remains z throughout this rotation about z.
+            const auto eur = material.MeanEur(-state.mStressVector[2], -next.mStressVector[2]);
+            const auto change = MathUtils<>::StressVectorToTensor(next.mStressVector - state.mStressVector);
+            const auto   trace       = change(0, 0) + change(1, 1) + change(2, 2);
+            const Matrix elastic     = ((1. + nu) * change - nu * trace * IdentityMatrix(3)) / eur;
+            const Vector plastic     = step - MathUtils<>::StrainTensorToVector(elastic);
+            const auto   dissipation = inner_prod(next.mStressVector, plastic);
+            KRATOS_EXPECT_TRUE(dissipation > 0.);
+            work += dissipation;
+            state = std::move(next);
+        }
+
+        // First-order bounds. At 8 increments these are 0.25% of the
+        // limiting shear stress and plastic work, respectively.
+        const double tolerance = 0.0025 * 8. / steps;
+        KRATOS_EXPECT_VECTOR_NEAR(state.mStressVector, reference, -reference[3] * tolerance);
+        KRATOS_EXPECT_NEAR(work, reference_work, reference_work * tolerance);
+    }
 }
 
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_PeakAndCapTangent, KratosGeoMechanicsFastSuiteWithoutKernel)

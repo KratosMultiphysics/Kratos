@@ -271,7 +271,24 @@ recover $K_0^\mathrm{NC}$ and $E_\mathrm{oed}^\mathrm{ref}$ in one and
 16 steps for $c=0,10$ kPa and $m=0.65,1$. Smooth tangent tests use a
 rotated inverse solution and centered perturbations of all six columns.
 They require relative norm error below $10^{-4}$. The tests also cover
-one-sided sliding, cutoff reversal and rollback after exhaustion.
+one-sided sliding, cutoff reversal with and without continued shear,
+and rollback after exhaustion.
+
+During plastic loading the work conjugate to shear slip is
+$[q-d(s_1+s_3)]/2\ge0$ since $d\le q/(s_1+s_3+2a)$. The work conjugate
+to cap volume is $p+Q^2/[M^2(p+a)]\ge0$. In `HardeningSoil_PlasticWorkDuringRotation`
+both mechanisms remain active. Integrate the differential compliance
+by fourth-order Runge–Kutta in the rotating principal frame, applying
+the elastic shear compliance to off-diagonal components. The limiting
+Kratos $\sigma_{xy}$ is $-7.95364032$ kPa. Shear and cap contribute
+0.00665909 and 0.02415868 kPa to plastic work per unit volume.
+The end-stress rule recovers the following values.
+
+| Increments | $\sigma_{xy}$ (kPa) | Plastic work (kPa) |
+| ---: | ---: | ---: |
+| 8 | −7.937206 | 0.0308552 |
+| 16 | −7.945394 | 0.0308365 |
+| 32 | −7.949510 | 0.0308271 |
 
 
 ## Independent triaxial calculation
