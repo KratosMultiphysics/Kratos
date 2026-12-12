@@ -35,7 +35,9 @@ namespace py = pybind11;
 template< class TObjectType >
 void SerializerSave(Serializer& rSerializer, std::string const & rName, TObjectType& rObject)
 {
-    return rSerializer.save(rName, rObject);
+    rSerializer.save(rName, rObject);
+    // Another reader may open the restart file while Python still owns the writer.
+    rSerializer.pGetBuffer()->flush();
 }
 
 template< class TObjectType >
