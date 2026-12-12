@@ -59,6 +59,7 @@ Any software able to handle `vtk` files can be used for post processing (e.g., [
 
 ## Examples & Tutorials
 * Use-cases and validation examples are available in the MPM section of the [Examples repository](https://kratosmultiphysics.github.io/Examples/).
+* [Run the MPM–FEM beam example](../CoSimulationApplication/tests/mpm_fem_beam/README.md) to see how CoSimulation exchanges displacements and loads across a penalty interface.
 * Unit tests of the main features can be found in the [tests](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/MPMApplication/tests) folder.
 * A step-by-step tutorial using GiD for both pre and post processing is available [here](https://kratosmultiphysics.github.io/Kratos/pages/Applications/MPM_Application/Step-by-step_Tutorial_in_GiD/introduction.html).
 

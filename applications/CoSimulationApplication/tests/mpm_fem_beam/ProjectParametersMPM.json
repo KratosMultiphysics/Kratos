@@ -7,7 +7,7 @@
         "end_time"      : 1.0
     },
     "solver_settings"  : {
-        "solver_type"                        : "Static",
+        "solver_type"                        : "Quasi-static",
         "model_part_name"                    : "MPM_Material",
         "domain_size"                        : 2,
         "echo_level"                         : 0,
@@ -47,8 +47,8 @@
             "kratos_module" : "KratosMultiphysics.MPMApplication",
             "Parameters"    : {
                 "model_part_name" : "Background_Grid.INTERFACE_coupling_to_fem",
-                "material_points_per_condition" : 7,
-                "penalty_factor"  : 900000000.0,
+                "material_points_per_condition" : 5,
+                "penalty_coefficient" : 900000000.0,
                 "constrained"     : "fixed"
             }
         },{

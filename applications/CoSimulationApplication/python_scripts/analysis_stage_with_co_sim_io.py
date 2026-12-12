@@ -104,7 +104,7 @@ def CreateAnalysisStageWithCoSimIO(BaseAnalysisStage):
             if self.echo_level > 0: FlushAll()
 
             # Import fields
-            for field_settings in self.communication_settings["import_fields"]:
+            for field_settings in self.communication_settings["import_fields"].values():
                 identifier = field_settings["identifier"].GetString()
                 model_part_name = field_settings["model_part_name"].GetString()
                 model_part = self.model[model_part_name]
@@ -121,7 +121,7 @@ def CreateAnalysisStageWithCoSimIO(BaseAnalysisStage):
             self._GetSolver().SolveSolutionStep()
 
             # Export fields
-            for field_settings in self.communication_settings["export_fields"]:
+            for field_settings in self.communication_settings["export_fields"].values():
                 identifier = field_settings["identifier"].GetString()
                 model_part_name = field_settings["model_part_name"].GetString()
                 model_part = self.model[model_part_name]
