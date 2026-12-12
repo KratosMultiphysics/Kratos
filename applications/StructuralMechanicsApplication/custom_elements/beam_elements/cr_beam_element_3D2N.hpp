@@ -313,6 +313,7 @@ public:
 
 private:
 
+    virtual double CalculateLengthForShearCorrection() const;
 
     Vector mDeformationCurrentIteration = ZeroVector(msElementSize);
     Vector mDeformationPreviousIteration = ZeroVector(msElementSize);

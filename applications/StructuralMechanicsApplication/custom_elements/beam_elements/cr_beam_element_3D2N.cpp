@@ -1138,11 +1138,16 @@ CrBeamElement3D2N::CalculateElementForces() const
     KRATOS_CATCH("")
 }
 
+double CrBeamElement3D2N::CalculateLengthForShearCorrection() const
+{
+    return StructuralMechanicsElementUtilities::CalculateCurrentLength3D2N(*this);
+}
+
 double CrBeamElement3D2N::CalculatePsi(const double I, const double A_eff) const
 {
     KRATOS_TRY;
     const double E = GetProperties()[YOUNG_MODULUS];
-    const double L = StructuralMechanicsElementUtilities::CalculateCurrentLength3D2N(*this);
+    const double L = CalculateLengthForShearCorrection();
     const double G = CalculateShearModulus();
 
     const double phi = (12.0 * E * I) / (L * L * G * A_eff);
