@@ -191,30 +191,44 @@ void  AddContainersToPython(pybind11::module& m)
 
     py::class_<Variable<double>,VariableData>(m, "DoubleVariable")
     .def("__str__", PrintObject<Variable<double>>)
+    .def("HasAdjoint", &Variable<double>::HasAdjoint)
+    .def("GetAdjoint", &Variable<double>::GetAdjoint, py::return_value_policy::reference)
     ;
 
     py::class_<Variable<Vector >,VariableData>(m, "VectorVariable")
     .def("__str__", PrintObject<Variable<Vector >>)
+    .def("HasAdjoint", &Variable<Vector >::HasAdjoint)
+    .def("GetAdjoint", &Variable<Vector >::GetAdjoint, py::return_value_policy::reference)
     ;
 
     py::class_<Array1DVariable3,VariableData>(m, "Array1DVariable3")
     .def("__str__", PrintObject<Array1DVariable3>)
+    .def("HasAdjoint", &Array1DVariable3::HasAdjoint)
+    .def("GetAdjoint", &Array1DVariable3::GetAdjoint, py::return_value_policy::reference)
     ;
 
     py::class_<Array1DVariable4,VariableData>(m, "Array1DVariable4")
     .def("__str__", PrintObject<Array1DVariable4>)
+    .def("HasAdjoint", &Array1DVariable4::HasAdjoint)
+    .def("GetAdjoint", &Array1DVariable4::GetAdjoint, py::return_value_policy::reference)
     ;
 
     py::class_<Array1DVariable6,VariableData>(m, "Array1DVariable6")
     .def("__str__", PrintObject<Array1DVariable6>)
+    .def("HasAdjoint", &Array1DVariable6::HasAdjoint)
+    .def("GetAdjoint", &Array1DVariable6::GetAdjoint, py::return_value_policy::reference)
     ;
 
     py::class_<Array1DVariable9,VariableData>(m, "Array1DVariable9")
     .def("__str__", PrintObject<Array1DVariable9>)
+    .def("HasAdjoint", &Array1DVariable9::HasAdjoint)
+    .def("GetAdjoint", &Array1DVariable9::GetAdjoint, py::return_value_policy::reference)
     ;
 
     py::class_<Variable<DenseMatrix<double> >,VariableData>(m, "MatrixVariable")
     .def("__str__", PrintObject<Variable<DenseMatrix<double> >>)
+    .def("HasAdjoint", &Variable<DenseMatrix<double> >::HasAdjoint)
+    .def("GetAdjoint", &Variable<DenseMatrix<double> >::GetAdjoint, py::return_value_policy::reference)
     ;
 
     py::class_<Variable<ConstitutiveLaw::Pointer>,VariableData>(m, "ConstitutuveLawVariable")
@@ -368,6 +382,8 @@ void  AddContainersToPython(pybind11::module& m)
     KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, CONSTRAINT_SCALE_FACTOR )
     KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, AUXILIAR_CONSTRAINT_SCALE_FACTOR )
     KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, TEMPERATURE )
+    KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, ADJOINT_TEMPERATURE )
+    KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, ADJOINT_PRESSURE )
     KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, TEMPERATURE_OLD_IT )
     KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, PRESSURE )
     KRATOS_REGISTER_IN_PYTHON_VARIABLE(m, VISCOSITY_AIR )
@@ -392,6 +408,12 @@ void  AddContainersToPython(pybind11::module& m)
     KRATOS_REGISTER_IN_PYTHON_3D_VARIABLE_WITH_COMPONENTS(m, ACCELERATION )
     KRATOS_REGISTER_IN_PYTHON_3D_VARIABLE_WITH_COMPONENTS(m, VELOCITY )
     KRATOS_REGISTER_IN_PYTHON_3D_VARIABLE_WITH_COMPONENTS(m, DISPLACEMENT )
+    KRATOS_REGISTER_IN_PYTHON_3D_VARIABLE_WITH_COMPONENTS(m, ADJOINT_ACCELERATION )
+    KRATOS_REGISTER_IN_PYTHON_3D_VARIABLE_WITH_COMPONENTS(m, ADJOINT_VELOCITY )
+    KRATOS_REGISTER_IN_PYTHON_3D_VARIABLE_WITH_COMPONENTS(m, ADJOINT_DISPLACEMENT )
+    KRATOS_REGISTER_IN_PYTHON_3D_VARIABLE_WITH_COMPONENTS(m, ADJOINT_ANGULAR_ACCELERATION )
+    KRATOS_REGISTER_IN_PYTHON_3D_VARIABLE_WITH_COMPONENTS(m, ADJOINT_ANGULAR_VELOCITY )
+    KRATOS_REGISTER_IN_PYTHON_3D_VARIABLE_WITH_COMPONENTS(m, ADJOINT_ROTATION )
     KRATOS_REGISTER_IN_PYTHON_3D_VARIABLE_WITH_COMPONENTS(m, DISPLACEMENT_SUBSCALE )
     KRATOS_REGISTER_IN_PYTHON_3D_VARIABLE_WITH_COMPONENTS(m, DISPLACEMENT_PROJECTION )
     KRATOS_REGISTER_IN_PYTHON_3D_VARIABLE_WITH_COMPONENTS(m, DISPLACEMENT_PROJECTION_REACTION )
