@@ -37,6 +37,8 @@ where the degrees of freedom are displacement $u$ and water pressure $p_w$, thei
 $M$ is the mass matrix, $D$ the damping matrix, $Q$ the coupling matrix, $C$ the compressibility matrix, $K$ the stiffness matrix
 and $H$ the permeability matrix. $f_u$ are forces on boundary and body and $f_p$ are fluxes on boundary and body.
 
+For a crack crossing the interior of a triangle, see [XFEM feasibility for a U-Pw triangle](xfem.md).
+
 # U-Pw Interface Elements
 
 The `UPwInterfaceElement` models a interface between two domains, for instance a soil-structure contact or a discontinuity in the soil. Like the continuum elements, it takes into account the displacement field ($u$) and the pore water pressure field ($p_w$).
