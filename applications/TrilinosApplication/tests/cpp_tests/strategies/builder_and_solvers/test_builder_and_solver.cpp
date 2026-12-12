@@ -1596,52 +1596,57 @@ namespace Kratos::Testing
         TrilinosCPPTestUtilities::CheckSparseMatrix(r_T, row_indexes, column_indexes, values);
     }
 
-    // NOTE: Fails with more than one partition
-    // /**
-    // * Checks if the elimination builder and solver performs correctly the assemble of the system
-    // */
-    // KRATOS_TEST_CASE_IN_SUITE(TrilinosBasicDisplacementEliminationBuilderAndSolverWithZeroContribution, KratosTrilinosApplicationMPITestSuite)
-    // {
-    //     // The base model part
-    //     Model current_model;
-    //     ModelPart& r_model_part = current_model.CreateModelPart("Main", 3);
+    KRATOS_TEST_CASE_IN_SUITE(TrilinosBasicDisplacementEliminationBuilderAndSolver, KratosTrilinosApplicationMPITestSuite)
+    {
+        Model model;
+        auto& r_model_part = model.CreateModelPart("Main", 3);
+        const auto& r_comm = Testing::GetDefaultDataCommunicator();
+        Epetra_MpiComm epetra_comm(MPIDataCommunicator::GetMPICommunicator(r_comm));
+        BasicTestBuilderAndSolverDisplacement(r_model_part, r_comm);
 
-    //     // The data communicator
-    //     const DataCommunicator& r_comm = Testing::GetDefaultDataCommunicator();
+        auto p_scheme = Kratos::make_shared<TrilinosResidualBasedIncrementalUpdateStaticSchemeType>();
+        auto p_solver = Kratos::make_shared<AmgclMPISolverType>(Parameters(R"({"tolerance":1e-12,"verbosity":0})"));
+        TrilinosResidualBasedEliminationBuilderAndSolverType builder(epetra_comm, 15, p_solver);
+        builder.SetUpDofSet(p_scheme, r_model_part);
+        builder.SetUpSystem(r_model_part);
 
-    //     // Generate Epetra communicator
-    //     KRATOS_ERROR_IF_NOT(r_comm.IsDistributed()) << "Only distributed DataCommunicators can be used!" << std::endl;
-    //     auto raw_mpi_comm = MPIDataCommunicator::GetMPICommunicator(r_comm);
-    //     Epetra_MpiComm epetra_comm(raw_mpi_comm);
+        // Only the axial displacements of nodes 2 and 3 are free. Node 2 is shared on two ranks.
+        KRATOS_EXPECT_EQ(builder.GetEquationSystemSize(), 2);
+        for (const auto& r_node : r_model_part.Nodes()) {
+            const auto x_id = r_node.GetDof(DISPLACEMENT_X).EquationId();
+            if (r_node.Id() == 1) {
+                KRATOS_EXPECT_GE(x_id, 2);
+            } else {
+                KRATOS_EXPECT_EQ(x_id, r_node.Id() - 2);
+            }
+            KRATOS_EXPECT_GE(r_node.GetDof(DISPLACEMENT_Y).EquationId(), 2);
+        }
 
-    //     // Basic build
-    //     BasicTestBuilderAndSolverDisplacement(r_model_part, r_comm);
+        TrilinosSparseSpaceType::MatrixPointerType p_a;
+        TrilinosSparseSpaceType::VectorPointerType p_dx, p_b;
+        builder.ResizeAndInitializeVectors(p_scheme, p_a, p_dx, p_b, r_model_part);
 
-    //     // Create the solvers and things required
-    //     auto p_scheme = TrilinosSchemeType::Pointer( new TrilinosResidualBasedIncrementalUpdateStaticSchemeType() );
-    //     auto p_solver = TrilinosLinearSolverType::Pointer( new AmgclMPISolverType() );
-    //     auto p_builder_and_solver = TrilinosBuilderAndSolverType::Pointer( new TrilinosResidualBasedEliminationBuilderAndSolverType(epetra_comm, 15, p_solver) );
+        // TestBarElement has no external load. Apply equal axial and restrained transverse tip loads.
+        const auto& r_properties = r_model_part.GetProperties(1);
+        const double k = r_properties[YOUNG_MODULUS] * r_properties[NODAL_AREA];
+        if (r_model_part.HasNode(3)) {
+            const auto& r_tip = r_model_part.GetNode(3);
+            TrilinosSparseSpaceType::AssembleRHS(*p_b, ScalarVector(2, k),
+                {r_tip.GetDof(DISPLACEMENT_X).EquationId(), r_tip.GetDof(DISPLACEMENT_Y).EquationId()});
+        }
+        builder.BuildAndSolve(p_scheme, r_model_part, *p_a, *p_dx, *p_b);
 
-    //     const auto& rA = BuildSystem(r_model_part, p_scheme, p_builder_and_solver);
+        KRATOS_EXPECT_EQ(p_a->NumGlobalRows(), 2);
+        KRATOS_EXPECT_EQ(p_a->NumGlobalCols(), 2);
+        KRATOS_EXPECT_EQ(p_a->NumGlobalNonzeros(), 4);
+        TrilinosCPPTestUtilities::CheckSparseMatrix(*p_a, {0, 0, 1, 1}, {0, 1, 0, 1}, {2*k, -k, -k, k});
 
-    //     // // To create the solution of reference
-    //     // DebugLHS(rA);
-
-    //     // The solution check
-    //     KRATOS_EXPECT_EQ(rA.NumGlobalRows(), 2);
-    //     KRATOS_EXPECT_EQ(rA.NumGlobalCols(), 2);
-    //     KRATOS_EXPECT_EQ(rA.NumGlobalNonzeros(), 4);
-
-    //     // Values to check
-    //     auto p_prop = r_model_part.pGetProperties(1);
-    //     const double E_100 = p_prop->GetValue(YOUNG_MODULUS)/100.0;
-    //     std::vector<int> row_indexes = {0, 0, 1, 1};
-    //     std::vector<int> column_indexes = {0, 1, 0, 1};
-    //     std::vector<double> values = {2 * E_100, -E_100, -E_100, E_100};
-
-    //     // Check assembly
-    //     TrilinosCPPTestUtilities::CheckSparseMatrix(rA, row_indexes, column_indexes, values);
-    // }
+        p_scheme->Update(r_model_part, builder.GetDofSet(), *p_a, *p_dx, *p_b);
+        for (const auto& r_node : r_model_part.Nodes()) {
+            KRATOS_EXPECT_NEAR(r_node.FastGetSolutionStepValue(DISPLACEMENT_X), r_node.Id() - 1, 1e-12);
+            KRATOS_EXPECT_DOUBLE_EQ(r_node.FastGetSolutionStepValue(DISPLACEMENT_Y), 0.0);
+        }
+    }
 
     // NOTE: Fails with more than one partition
     // /**
