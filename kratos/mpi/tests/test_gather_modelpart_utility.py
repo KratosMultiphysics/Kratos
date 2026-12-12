@@ -103,6 +103,91 @@ class TestGatherModelPartUtility(UnitTest.TestCase):
         self.gather_model_part_util = KratosMPI.GatherModelPartUtility(
             self.master_rank, self.model_part, self.mesh_id, self.gather_model_part)
 
+    def test_gather_geometry(self):
+        comm = self.model_part.GetCommunicator().GetDataCommunicator()
+        gather_rank = comm.Size() - 1
+        for node in self.model_part.Nodes:
+            node.Z = 0.25 * node.Id
+            node.AddDof(Kratos.PRESSURE)
+            node.SetValue(Kratos.TEMPERATURE, 100.0)
+
+        self.model_part.GetProperties()[0].SetValue(Kratos.DENSITY, 1000.0)
+        for element in self.model_part.Elements:
+            element.SetValue(Kratos.TEMPERATURE, 200.0)
+            edge = [element.GetGeometry()[i].Id for i in (1, 0)]
+            condition = self.model_part.CreateNewCondition(
+                "LineCondition2D2N", element.Id, edge, element.Properties)
+            condition.SetValue(Kratos.TEMPERATURE, 300.0)
+
+        full = self.model.CreateModelPart("Full")
+        KratosMPI.GatherModelPartUtility(gather_rank, self.model_part, full)
+        geometry = self.model.CreateModelPart("Geometry")
+        KratosMPI.GatherModelPartUtility.GatherGeometry(gather_rank, self.model_part, geometry)
+
+        if comm.Rank() != gather_rank:
+            self.assertEqual(geometry.NumberOfNodes(), 0)
+            self.assertEqual(geometry.NumberOfElements(), 0)
+            self.assertEqual(geometry.NumberOfConditions(), 0)
+            return
+
+        self.assertEqual(geometry.NumberOfNodes(), full.NumberOfNodes())
+        self.assertFalse(geometry.HasNodalSolutionStepVariable(Kratos.PRESSURE))
+        self.assertFalse(geometry.HasNodalSolutionStepVariable(Kratos.PARTITION_INDEX))
+        for node in full.Nodes:
+            copy = geometry.GetNode(node.Id)
+            self.assertEqual((copy.X, copy.Y, copy.Z), (node.X, node.Y, node.Z))
+            self.assertFalse(copy.HasDofFor(Kratos.PRESSURE))
+            self.assertFalse(copy.Has(Kratos.TEMPERATURE))
+
+        for entities, reference in ((geometry.Elements, full.Elements),
+                                    (geometry.Conditions, full.Conditions)):
+            self.assertEqual(len(entities), len(reference))
+            for entity in reference:
+                copy = entities[entity.Id]
+                self.assertFalse(copy.Has(Kratos.TEMPERATURE))
+                self.assertFalse(copy.Properties.Has(Kratos.DENSITY))
+                actual = copy.GetGeometry()
+                expected = entity.GetGeometry()
+                self.assertEqual(actual.GetGeometryType(), expected.GetGeometryType())
+                self.assertEqual([n.Id for n in actual], [n.Id for n in expected])
+                for node in actual:
+                    self.assertIs(node, geometry.GetNode(node.Id))
+
+    def test_gather_geometry_uses_owner_coordinates(self):
+        comm = self.model_part.GetCommunicator().GetDataCommunicator()
+        if comm.Rank() < 2:
+            self.model_part.CreateNewCondition(
+                "LineCondition2D2N", 17, [3, 1], self.model_part.GetProperties()[0])
+        for node in self.model_part.Nodes:
+            # Shared nodes 1 and 3 have different owners, so neither rank can win by order.
+            if node.Id == 1 and comm.Size() > 1:
+                node.SetSolutionStepValue(Kratos.PARTITION_INDEX, 1)
+            if node.GetSolutionStepValue(Kratos.PARTITION_INDEX) != comm.Rank():
+                node.Z = -1.0
+
+        geometry = self.model.CreateModelPart("Geometry")
+        KratosMPI.GatherModelPartUtility.GatherGeometry(comm.Size() - 1, self.model_part, geometry)
+        if comm.Rank() == comm.Size() - 1:
+            self.assertGreater(geometry.NumberOfNodes(), 0)
+            self.assertEqual(geometry.NumberOfConditions(), 1)
+            self.assertEqual([n.Id for n in geometry.GetCondition(17).GetGeometry()], [3, 1])
+            for node in geometry.Nodes:
+                self.assertEqual(node.Z, 0.0)
+
+    def test_gather_geometry_selected_mesh_with_empty_ranks(self):
+        comm = self.model_part.GetCommunicator().GetDataCommunicator()
+        self.model_part.GetMesh(1)
+        if comm.Rank() == 0:
+            self.model_part.AddNode(self.model_part.GetNode(4), 1)
+
+        geometry = self.model.CreateModelPart("Geometry")
+        KratosMPI.GatherModelPartUtility.GatherGeometry(
+            comm.Size() - 1, self.model_part, geometry, mesh_id=1)
+        expected_ids = [4] if comm.Rank() == comm.Size() - 1 else []
+        self.assertEqual([node.Id for node in geometry.Nodes], expected_ids)
+        self.assertEqual(geometry.NumberOfElements(), 0)
+        self.assertEqual(geometry.NumberOfConditions(), 0)
+
     def testGatherOnMaster(self):
         mpi_comm = Kratos.DataCommunicator.GetDefault()
         def test_func(node): return exp(-float(node.Id))

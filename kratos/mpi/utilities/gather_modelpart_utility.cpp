@@ -14,6 +14,7 @@
 //
 
 // System includes
+#include <type_traits>
 
 // External includes
 
@@ -22,6 +23,7 @@
 #include "mpi/utilities/parallel_fill_communicator.h"
 #include "includes/data_communicator.h"
 #include "mpi/includes/mpi_communicator.h"
+#include "utilities/geometry_utilities.h"
 
 namespace Kratos
 {
@@ -145,6 +147,109 @@ GatherModelPartUtility::GatherModelPartUtility(
     }
 
     KRATOS_CATCH("");
+}
+
+void GatherModelPartUtility::GatherGeometry(
+    const int GatherRank,
+    const ModelPart& rOriginModelPart,
+    ModelPart& rDestinationModelPart,
+    const ModelPart::IndexType MeshId)
+{
+    KRATOS_TRY
+
+    using IndexType = ModelPart::IndexType;
+    const auto& r_comm = rOriginModelPart.GetCommunicator().GetDataCommunicator();
+    const int rank = r_comm.Rank();
+    KRATOS_ERROR_IF(GatherRank < 0 || GatherRank >= r_comm.Size()) << "Invalid gather rank " << GatherRank;
+    KRATOS_ERROR_IF(r_comm.ErrorIfTrueOnAnyRank(MeshId >= rOriginModelPart.GetMeshes().size()))
+        << "Mesh " << MeshId << " does not exist on every rank.";
+    const bool invalid_destination = rDestinationModelPart.IsSubModelPart() ||
+        rDestinationModelPart.NumberOfNodes() || rDestinationModelPart.NumberOfElements() ||
+        rDestinationModelPart.NumberOfConditions();
+    KRATOS_ERROR_IF(r_comm.BroadcastErrorIfTrue(invalid_destination, GatherRank))
+        << "GatherGeometry requires an empty root model part as destination.";
+
+    const auto& r_mesh = rOriginModelPart.GetMesh(MeshId);
+    const bool distributed = r_comm.IsDistributed();
+    KRATOS_ERROR_IF(distributed && r_comm.ErrorIfTrueOnAnyRank(
+        r_mesh.NumberOfNodes() > 0 && !rOriginModelPart.HasNodalSolutionStepVariable(PARTITION_INDEX)))
+        << "GatherGeometry requires PARTITION_INDEX on distributed nodes.";
+
+    std::vector<IndexType> node_ids;
+    std::vector<array_1d<double, 3>> coordinates;
+    node_ids.reserve(r_mesh.NumberOfNodes());
+    coordinates.reserve(r_mesh.NumberOfNodes());
+    for (const auto& r_node : r_mesh.Nodes()) {
+        if (!distributed || r_node.FastGetSolutionStepValue(PARTITION_INDEX) == rank) {
+            node_ids.push_back(r_node.Id());
+            coordinates.push_back(r_node.Coordinates());
+        }
+    }
+
+    const auto gather_connectivities = [&](const auto& rEntities) {
+        // Each record contains the entity ID, geometry type, point count and ordered node IDs.
+        std::vector<IndexType> data;
+        for (const auto& r_entity : rEntities) {
+            const auto& r_geometry = r_entity.GetGeometry();
+            data.push_back(r_entity.Id());
+            data.push_back(static_cast<IndexType>(r_geometry.GetGeometryType()));
+            data.push_back(r_geometry.PointsNumber());
+            for (const auto& r_node : r_geometry) {
+                data.push_back(r_node.Id());
+            }
+        }
+        return r_comm.Gatherv(data, GatherRank);
+    };
+
+    const auto ids = r_comm.Gatherv(node_ids, GatherRank);
+    const auto points = r_comm.Gatherv(coordinates, GatherRank);
+    const auto elements = gather_connectivities(r_mesh.Elements());
+    const auto conditions = gather_connectivities(r_mesh.Conditions());
+
+    if (rank != GatherRank) {
+        return;
+    }
+
+    // IDs can be interleaved across ranks. Sort once after appending all owned nodes.
+    auto& r_nodes = rDestinationModelPart.Nodes();
+    for (int i = 0; i < r_comm.Size(); ++i) {
+        for (IndexType j = 0; j < ids[i].size(); ++j) {
+            auto p_node = Kratos::make_intrusive<Node>(ids[i][j], points[i][j]);
+            p_node->SolutionStepData().SetVariablesList(
+                rDestinationModelPart.pGetNodalSolutionStepVariablesList(), rDestinationModelPart.GetBufferSize());
+            r_nodes.push_back(p_node);
+        }
+    }
+    r_nodes.Unique();
+
+    const auto p_properties = Kratos::make_shared<Properties>();
+    const auto create_entities = [&](const auto& rConnectivities, auto& rEntities) {
+        using EntityType = typename std::decay_t<decltype(rEntities)>::value_type;
+        for (const auto& r_data : rConnectivities) {
+            auto it = r_data.begin();
+            while (it != r_data.end()) {
+                const auto id = *it++;
+                const auto type = static_cast<GeometryData::KratosGeometryType>(*it++);
+                const auto num_nodes = *it++;
+                Geometry<Node>::PointsArrayType nodes;
+                nodes.reserve(num_nodes);
+                for (IndexType i = 0; i < num_nodes; ++i) {
+                    nodes.push_back(rDestinationModelPart.pGetNode(*it++));
+                }
+                const auto name = GeometryUtils::GetGeometryName(type);
+                KRATOS_ERROR_IF_NOT(KratosComponents<Geometry<Node>>::Has(name))
+                    << "Cannot gather geometry of type " << name << " from connectivity.";
+                auto p_geometry = KratosComponents<Geometry<Node>>::Get(name).Create(nodes);
+                rEntities.push_back(Kratos::make_intrusive<EntityType>(id, p_geometry, p_properties));
+            }
+        }
+        rEntities.Unique();
+    };
+
+    create_entities(elements, rDestinationModelPart.Elements());
+    create_entities(conditions, rDestinationModelPart.Conditions());
+
+    KRATOS_CATCH("")
 }
 
 void GatherModelPartUtility::GatherOnMaster()

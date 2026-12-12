@@ -80,6 +80,11 @@ void AddMPIUtilitiesToPython(pybind11::module& m)
     py::class_<GatherModelPartUtility>(m, "GatherModelPartUtility")
         .def(py::init<int, ModelPart&, ModelPart&>())
         .def(py::init<int, ModelPart&, int, ModelPart&>())
+        .def_static("GatherGeometry", &GatherModelPartUtility::GatherGeometry,
+            py::arg("gather_rank"), py::arg("origin_model_part"), py::arg("destination_model_part"),
+            py::arg("mesh_id") = 0,
+            "Gather current coordinates and connectivity into an empty root model part on gather_rank. "
+            "All ranks participate. The snapshot contains no solution data or DOFs.")
         .def("GatherOnMaster", &GatherModelPartUtility::GatherOnMaster<double>)
         .def("GatherOnMaster", &GatherModelPartUtility::GatherOnMaster<array_1d<double, 3>>)
         .def("ScatterFromMaster", &GatherModelPartUtility::ScatterFromMaster<double>)
