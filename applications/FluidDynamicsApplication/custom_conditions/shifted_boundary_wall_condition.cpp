@@ -190,7 +190,7 @@ void ShiftedBoundaryWallCondition<TDim>::AddNitscheImposition(
     normal /= norm_2(normal);
 
     // Get the velocity of the immersed boundary at the skin integration point (for moving boundaries)
-    const auto& r_embedded_velocity = GetValue(EMBEDDED_VELOCITY);
+    const array_1d<double,3> embedded_velocity = GetValue(EMBEDDED_VELOCITY);
 
     // Set slip length from condition data
     const double slip_length    = GetValue(NAVIER_SLIP_LENGTH);
@@ -205,19 +205,24 @@ void ShiftedBoundaryWallCondition<TDim>::AddNitscheImposition(
     const double gamma_penalty_shear    = 1.0 / rCurrentProcessInfo.GetValue(PENALTY_COEFFICIENT_TANGENTIAL);
     const double delta_time             = rCurrentProcessInfo.GetValue(DELTA_TIME);
 
-    // Obtain the previous iteration velocity and pressure solution for all cloud nodes
-    // and the embedded nodal velocity EMBEDDED_VELOCITY to account for a moving boundary (FM-ALE)
+    // Obtain the previous iteration velocity and pressure solution for all cloud nodes and
+    // interpolate density and velocity to the integration point (in the same loop over the cloud nodes)
     Vector unknown_values(local_size);
-    Vector embedded_velocity(local_size);
+    double int_pt_rho = 0.0;
+    double sum_N = 0.0;
+    array_1d<double,3> int_pt_v = ZeroVector(3);
     for (std::size_t i_node = 0; i_node < n_nodes; ++i_node) {
-        const auto& r_velocity= r_geometry[i_node].FastGetSolutionStepValue(VELOCITY);
+        const auto& r_node = r_geometry[i_node];
+        const auto& r_velocity = r_node.FastGetSolutionStepValue(VELOCITY);
+        const double N_i = r_N(i_node);
         const std::size_t base = i_node * BlockSize;
         for (std::size_t d = 0; d < TDim; ++d) {
             unknown_values[base + d] = r_velocity[d];
-            embedded_velocity[base + d] = r_embedded_velocity[d];
         }
-        unknown_values[base + TDim] = r_geometry[i_node].FastGetSolutionStepValue(PRESSURE);
-        embedded_velocity[base + TDim] = 0.0;
+        unknown_values[base + TDim] = r_node.FastGetSolutionStepValue(PRESSURE);
+        int_pt_rho += N_i * r_node.FastGetSolutionStepValue(DENSITY);
+        noalias(int_pt_v) += N_i * r_velocity;
+        sum_N += N_i;
     }
 
     // Set the current integration point's strain matrix (SF derivatives at all cloud points)
@@ -250,14 +255,6 @@ void ShiftedBoundaryWallCondition<TDim>::AddNitscheImposition(
     p_constitutive_law->CalculateMaterialResponseCauchy(constitutive_law_values);
     p_constitutive_law->CalculateValue(constitutive_law_values, EFFECTIVE_VISCOSITY, effective_viscosity);
 
-    // Set the shape functions auxiliary matrix
-    Matrix N_matrix = ZeroMatrix(TDim, local_size);
-    for (std::size_t i_node = 0; i_node < n_nodes; ++i_node){
-        for (std::size_t d = 0; d < TDim; ++d){
-            N_matrix(d, i_node*BlockSize + d) = r_N(i_node);
-        }
-    }
-
     // Precompute projection matrices
     // Normal projection in Voigt notation (A matrix)
     BoundedMatrix<double, TDim, VoigtSize> voigt_normal_proj_matrix;
@@ -278,118 +275,113 @@ void ShiftedBoundaryWallCondition<TDim>::AddNitscheImposition(
     const Matrix BtAt = prod(trans(B_matrix), trans(voigt_normal_proj_matrix));
 
     // ---------------------------------------------------------------
-    //      Build aux_LHS_vel and aux_LHS_tau by accumulating contributions regarding the velocity and shear stress
+    // All Nitsche terms have the structure (row factor) x (column factor), where the column factor
+    // is either the shape function matrix N (TDim x local_size) or the traction operator A*C*B (TDim x local_size).
+    // We therefore accumulate the thin row factors
+    //      L_vel (local_size x TDim), multiplying N       (velocity terms)
+    //      L_tau (local_size x TDim), multiplying A*C*B   (traction terms)
+    // so that LHS = L_vel * N + L_tau * A*C*B is assembled in a single pass over the local matrix.
     // ---------------------------------------------------------------
-    MatrixType aux_LHS_vel = ZeroMatrix(local_size, local_size);
-    MatrixType aux_LHS_tau = ZeroMatrix(local_size, local_size);
+    Matrix L_vel = ZeroMatrix(local_size, TDim);
+    Matrix L_tau = ZeroMatrix(local_size, TDim);
 
     /////////////////////////////////////////////////////////////////////////////////
-    // 1. Normal penalty: pen * w * (N_i n_di) (N_j n_dj)
+    // Compute coefficients
 
-    // Compute the Nitsche normal imposition penalty coefficient
+    // Nitsche normal imposition penalty coefficient
     const double pen_coeff_normal = this->ComputeNormalPenaltyCoefficient(
-        r_N, delta_time, gamma_penalty, parent_size, effective_viscosity);
+        int_pt_rho, int_pt_v, delta_time, gamma_penalty, parent_size, effective_viscosity);
     const double pen_normal_w = pen_coeff_normal * weight;
 
-    // Add normal velocity penalty contribution of the integration point
-    for (std::size_t i_node = 0; i_node < n_nodes; ++i_node) {
-        for (std::size_t j_node = 0; j_node < n_nodes; ++j_node) {
-            for (std::size_t di = 0; di < TDim; ++di) {
-                const std::size_t row = i_node * BlockSize + di;
-                for (std::size_t dj = 0; dj < TDim; ++dj){
-                    const std::size_t col = j_node * BlockSize + dj;
-                    aux_LHS_vel(row, col) += pen_normal_w * r_N(i_node) * normal(di) * normal(dj) * r_N(j_node);
-                }
-            }
-        }
-    }
-
-    /////////////////////////////////////////////////////////////////////////////////
-    // 2. Normal Nitsche symmetric counterpart stabilization (shear stress + pressure)
-
-    // Fill the pressure to Voigt notation operator normal projected matrix
-    Matrix trans_pres_to_voigt_matrix_normal_op = ZeroMatrix(local_size, TDim);
-    for (std::size_t i_node = 0; i_node < n_nodes; ++i_node){
-        for (std::size_t d = 0; d < TDim; ++d){
-            trans_pres_to_voigt_matrix_normal_op(i_node*BlockSize + TDim, d) = r_N(i_node)*normal(d);
-        }
-    }
-
-    // Compute some integration point auxiliary matrices
-    const Matrix AtPnorm = prod(trans(voigt_normal_proj_matrix), Pnorm);
-    const Matrix BtCtAtPnorm = prod(trans(CB), AtPnorm);
-
-    // Contribution coming from the shear stress operator (traction vector normal component)
-    noalias(aux_LHS_vel) -= adjoint_consistency * weight * prod(BtCtAtPnorm, N_matrix);
-    // const double stab_const_u = pen_coeff_normal * gamma_penalty * parent_size - 2* effective_viscosity;
-    // const Matrix BtAtPnorm = prod(trans(B_matrix), AtPnorm);
-    // noalias(aux_LHS_vel) -= adjoint_consistency * weight * stab_const_u * prod(BtAtPnorm, N_matrix);
-
-    // Contribution coming from the pressure terms
-    const Matrix aux_matrix_VPnorm = prod(trans_pres_to_voigt_matrix_normal_op, Pnorm);
-    noalias(aux_LHS_vel) -= weight * prod(aux_matrix_VPnorm, N_matrix);
-
-    /////////////////////////////////////////////////////////////////////////////////
-    // 3. Tangential penalty
-
-    // Compute the Nitsche slip tangential penalty coefficients
+    // Nitsche slip tangential penalty coefficients
     auto [pen_coeff_tang_1, pen_coeff_tang_2] = this->ComputeTangentialPenaltyCoefficients(
-        r_N, delta_time,
+        int_pt_rho, int_pt_v, embedded_velocity, delta_time,
         slip_length, gamma_penalty, gamma_penalty_shear, parent_size, effective_viscosity);
     const double pen_tang_w_1 = pen_coeff_tang_1 * weight;
     const double pen_tang_w_2 = pen_coeff_tang_2 * weight;
 
-    const Matrix Nt_Ptang = prod(trans(N_matrix), Ptang);
-
-    // Contribution coming from the tangential velocity (towards zero for slip)
-    // pen * w * N^T * P_tang * N
-    noalias(aux_LHS_vel) += pen_tang_w_2 * prod(Nt_Ptang, N_matrix);
-
-    // Contribution coming from the traction vector tangential component (no contribution for no slip)
-    // pen * w * N^T * P_tang * A*C*B
-    noalias(aux_LHS_tau) += pen_tang_w_1 * prod(Nt_Ptang, ACB);
-
-    /////////////////////////////////////////////////////////////////////////////////
-    // 4. Tangential Nitsche symmetric counterpart stabilization
-
-    // Compute the stabilization coefficients
+    // Tangential Nitsche stabilization coefficients
     auto [nitsche_coeff_tang_1, nitsche_coeff_tang_2] = this->ComputeTangentialNitscheCoefficients(
-        r_N,
+        int_pt_rho, int_pt_v, embedded_velocity,
         slip_length, gamma_penalty_shear, parent_size, effective_viscosity);
     const double nitsche_tang_w_1 = nitsche_coeff_tang_1 * weight * adjoint_consistency;
     const double nitsche_tang_w_2 = nitsche_coeff_tang_2 * weight * adjoint_consistency;
 
-    // BtAtPtang = BtAt * Ptang  (local_size x TDim)
-    const Matrix BtAtPtang = prod(BtAt, Ptang);
-
-    // Contribution coming from the tangential velocity (towards zero for slip)
-    // (-1) * pen * w * 2 * B^T*A^T*P_tang * N (exploit sparsity)
-    for (std::size_t i = 0; i < local_size; ++i) {
-        for (std::size_t j_node = 0; j_node < n_nodes; ++j_node) {
-            const double Nj = r_N(j_node);
-            const std::size_t base_j = j_node * BlockSize;
-            for (std::size_t d = 0; d < TDim; ++d) {
-                //aux_LHS_vel(i, base_j + d) -= nitsche_tang_w_2 * 2.0 * BtAtPtang(i, d) * Nj;
-                // TODO Claude said that e * A * B * v doubles the shear part and affects stability
-                aux_LHS_vel(i, base_j + d) -= nitsche_tang_w_2 * BtAtPtang(i, d) * Nj;
-            }
+    /////////////////////////////////////////////////////////////////////////////////
+    // Velocity rows of the N^T-type terms
+    // 1. Normal penalty:           pen_n  * w * N^T * P_norm * N
+    // 3. Tangential penalty:       pen_t2 * w * N^T * P_tang * N       (tangential velocity, towards zero for slip)
+    //                              pen_t1 * w * N^T * P_tang * A*C*B   (traction tangential component, no contribution for no slip)
+    // 2. Pressure rows (normal Nitsche symmetric counterpart): - w * (N_i n^T) * P_norm * N
+    const BoundedMatrix<double, TDim, TDim> P_vel = pen_normal_w * Pnorm + pen_tang_w_2 * Ptang;
+    const BoundedMatrix<double, TDim, TDim> P_tau = pen_tang_w_1 * Ptang;
+    array_1d<double, TDim> nt_Pnorm;    // n^T * P_norm
+    for (std::size_t d = 0; d < TDim; ++d) {
+        nt_Pnorm[d] = 0.0;
+        for (std::size_t k = 0; k < TDim; ++k) {
+            nt_Pnorm[d] += normal(k) * Pnorm(k, d);
         }
     }
+    for (std::size_t i_node = 0; i_node < n_nodes; ++i_node) {
+        const double N_i = r_N(i_node);
+        const std::size_t base = i_node * BlockSize;
+        for (std::size_t di = 0; di < TDim; ++di) {
+            for (std::size_t dj = 0; dj < TDim; ++dj) {
+                L_vel(base + di, dj) += N_i * P_vel(di, dj);
+                L_tau(base + di, dj) += N_i * P_tau(di, dj);
+            }
+        }
+        for (std::size_t d = 0; d < TDim; ++d) {
+            L_vel(base + TDim, d) -= weight * N_i * nt_Pnorm[d];
+        }
+    }
+
+    /////////////////////////////////////////////////////////////////////////////////
+    // 2. Normal Nitsche symmetric counterpart stabilization, shear stress part
+    // - adj * w * (C*B)^T * A^T * P_norm * N
+    const Matrix AtPnorm = prod(trans(voigt_normal_proj_matrix), Pnorm);
+    const Matrix BtCtAtPnorm = prod(trans(CB), AtPnorm);
+    noalias(L_vel) -= (adjoint_consistency * weight) * BtCtAtPnorm;
+    // const double stab_const_u = pen_coeff_normal * gamma_penalty * parent_size - 2* effective_viscosity;
+    // const Matrix BtAtPnorm = prod(trans(B_matrix), AtPnorm);
+    // noalias(L_vel) -= adjoint_consistency * weight * stab_const_u * BtAtPnorm;
+
+    /////////////////////////////////////////////////////////////////////////////////
+    // 4. Tangential Nitsche symmetric counterpart stabilization
+    // (-1) * nitsche * w * 2 * B^T*A^T*P_tang * N       (tangential velocity, towards zero for slip)
+    // (-1) * nitsche * w * 2 * B^T*A^T*P_tang * A*C*B   (traction tangential component, no contribution for no slip)
+    const Matrix BtAtPtang = prod(BtAt, Ptang);
+    noalias(L_vel) -= (2.0 * nitsche_tang_w_2) * BtAtPtang;
+    noalias(L_tau) -= (2.0 * nitsche_tang_w_1) * BtAtPtang;
     // const Matrix aux_matrix_VPtang = prod(trans_pres_to_voigt_matrix_normal_op, Ptang);
     // noalias(aux_LHS_vel) -= nitsche_tang_w_2 * (-1/effective_viscosity) * prod(aux_matrix_VPtang, N_matrix);
 
-    // Contribution coming from the traction vector tangential component (no contribution for no slip)
-    // (-1) * pen * w * 2 * B^T*A^T*P_tang * A*C*B
-    //noalias(aux_LHS_tau) -= nitsche_tang_w_1 * 2.0 * prod(BtAtPtang, ACB);
-    // TODO Claude said that e * A * B * v doubles the shear part and affects stability
-    noalias(aux_LHS_tau) -= nitsche_tang_w_1 * prod(BtAtPtang, ACB);
-
     /////////////////////////////////////////////////////////////////////////////////
     // Add Nitsche Navier-slip contributions of the integration point to the local system (residual-based formulation with RHS=f_gamma-LHS*previous_solution)
+
+    // LHS = L_vel * N + L_tau * A*C*B
+    // The product with N is done by hand to exploit its sparsity (one non-zero per velocity column, zero pressure columns)
+    noalias(rLHS) += prod(L_tau, ACB);
+    for (std::size_t i = 0; i < local_size; ++i) {
+        for (std::size_t j_node = 0; j_node < n_nodes; ++j_node) {
+            const double N_j = r_N(j_node);
+            const std::size_t base_j = j_node * BlockSize;
+            for (std::size_t d = 0; d < TDim; ++d) {
+                rLHS(i, base_j + d) += L_vel(i, d) * N_j;
+            }
+        }
+    }
+
+    // RHS = - L_vel * N*(u - u_embedded) - L_tau * A*C*B*u
+    // N*u is the integration point velocity and N*u_embedded = sum(N_i) * embedded velocity, both of size TDim
     // NOTE we subtract the embedded velocity here to account for a moving boundary (FM-ALE)
-    noalias(rLHS) += aux_LHS_vel + aux_LHS_tau;
-    noalias(rRHS) -= prod(aux_LHS_vel, unknown_values - embedded_velocity);
-    noalias(rRHS) -= prod(aux_LHS_tau, unknown_values);
+    array_1d<double, TDim> rel_vel;
+    for (std::size_t d = 0; d < TDim; ++d) {
+        rel_vel[d] = int_pt_v[d] - sum_N * embedded_velocity[d];
+    }
+    const Vector traction = prod(ACB, unknown_values);
+    noalias(rRHS) -= prod(L_vel, rel_vel);
+    noalias(rRHS) -= prod(L_tau, traction);
 }
 
 template <>
@@ -434,25 +426,17 @@ void ShiftedBoundaryWallCondition<3>::CalculateStrainMatrix(
 
 template<std::size_t TDim>
 double ShiftedBoundaryWallCondition<TDim>::ComputeNormalPenaltyCoefficient(
-    const Vector& rN,
+    const double IntPtDensity,
+    const array_1d<double,3>& rIntPtVelocity,
     const double DeltaTime,
     const double Gamma,
     const double ParentSize,
     const double EffectiveViscosity) const
 {
-    // Get the velocity and density for the integration point
-    const auto& r_geometry = this->GetGeometry();
-    const std::size_t n_nodes = r_geometry.PointsNumber();
-    double int_pt_rho = rN(0) * r_geometry[0].FastGetSolutionStepValue(DENSITY);
-    array_1d<double,3> int_pt_v = rN(0) * r_geometry[0].FastGetSolutionStepValue(VELOCITY);
-    for (std::size_t i_node = 1;  i_node < n_nodes; ++i_node) {
-        int_pt_rho += rN(i_node) * r_geometry[i_node].FastGetSolutionStepValue(DENSITY);
-        int_pt_v += rN(i_node) * r_geometry[i_node].FastGetSolutionStepValue(VELOCITY);
-    }
-    const double int_pt_v_norm = norm_2(int_pt_v);
+    const double int_pt_v_norm = norm_2(rIntPtVelocity);
 
     // Compute the velocity stabilization constant of Schott et al. (doi: 10.1002/fld.4218)
-    const double stab_constant_u = EffectiveViscosity + int_pt_rho*int_pt_v_norm*ParentSize / 6.0 + int_pt_rho*ParentSize*ParentSize/DeltaTime / 12.0;
+    const double stab_constant_u = EffectiveViscosity + IntPtDensity*int_pt_v_norm*ParentSize / 6.0 + IntPtDensity*ParentSize*ParentSize/DeltaTime / 12.0;
 
     // Compute the Nitsche coefficient (including the stabilization term from Schott et al. (doi: 10.1002/fld.4218))
     const double coeff = (EffectiveViscosity + stab_constant_u) / (Gamma * ParentSize);
@@ -462,7 +446,9 @@ double ShiftedBoundaryWallCondition<TDim>::ComputeNormalPenaltyCoefficient(
 
 template<std::size_t TDim>
 std::pair<const double, const double> ShiftedBoundaryWallCondition<TDim>::ComputeTangentialPenaltyCoefficients(
-    const Vector& rN,
+    const double IntPtDensity,
+    const array_1d<double,3>& rIntPtVelocity,
+    const array_1d<double,3>& rEmbeddedVelocity,
     const double DeltaTime,
     const double SlipLength,
     const double Gamma,
@@ -470,21 +456,10 @@ std::pair<const double, const double> ShiftedBoundaryWallCondition<TDim>::Comput
     const double ParentSize,
     const double EffectiveViscosity) const
 {
-    // Get the velocity and density for the integration point
-    const auto& r_geometry = this->GetGeometry();
-    const std::size_t n_nodes = r_geometry.PointsNumber();
-    double int_pt_rho = rN(0) * r_geometry[0].FastGetSolutionStepValue(DENSITY);
-    array_1d<double,3> int_pt_v = rN(0) * r_geometry[0].FastGetSolutionStepValue(VELOCITY);
-    for (std::size_t i_node = 1;  i_node < n_nodes; ++i_node) {
-        int_pt_rho += rN(i_node) * r_geometry[i_node].FastGetSolutionStepValue(DENSITY);
-        int_pt_v += rN(i_node) * r_geometry[i_node].FastGetSolutionStepValue(VELOCITY);
-    }
-    const double int_pt_v_norm = norm_2(int_pt_v);
-    const double int_pt_v_conv_norm = norm_2(int_pt_v - GetValue(EMBEDDED_VELOCITY));
+    //const double int_pt_v_norm = norm_2(int_pt_v);
+    const double int_pt_v_conv_norm = norm_2(rIntPtVelocity - rEmbeddedVelocity);
 
     //const double stab_constant_u = EffectiveViscosity + int_pt_rho*int_pt_v_norm*ParentSize / 6.0 + int_pt_rho*ParentSize*ParentSize/DeltaTime / 12.0;
-
-    // const double penalty_coeff = 1.0 / (SlipLength + Gamma*ParentSize);
 
     // ShearStab (a)
     //const double coeff_1 = 0.0;
@@ -509,10 +484,14 @@ std::pair<const double, const double> ShiftedBoundaryWallCondition<TDim>::Comput
 
     //const double penalty_coeff = 1.0 / ( GammaShear * SlipLength * CharactLength / ParentSize + Gamma * ParentSize );
 
+    // Winter et al. (2018)
+    //const double penalty_coeff = 1.0 / (SlipLength + Gamma*ParentSize);
+
     // Scaling the shear terms with the Reynolds number for high Reynolds numbers with a cap of 1e4 to avoid ill-conditioning, also avoid division by zero
     //const double re_scaling = std::max(1e-12, std::min((int_pt_rho*int_pt_v_norm*ParentSize)/EffectiveViscosity, 1e4));
-    const double pe_scaling = 1.0 + int_pt_rho*int_pt_v_conv_norm*ParentSize/EffectiveViscosity;
-    const double penalty_coeff = 1.0 / ( GammaShear*SlipLength/pe_scaling + Gamma*ParentSize );
+    // Scaling the shear terms additionally with the Reynolds number for high Reynolds numbers
+    const double re_scaling = 1.0 + IntPtDensity*int_pt_v_conv_norm*ParentSize/EffectiveViscosity;
+    const double penalty_coeff = 1.0 / ( GammaShear*SlipLength/re_scaling + Gamma*ParentSize );
 
     const double coeff_1 = penalty_coeff * SlipLength;
     const double coeff_2 = penalty_coeff * (EffectiveViscosity);  // + stab_constant_u);  // Winter et al. (2018): * EffectiveViscosity;
@@ -523,23 +502,16 @@ std::pair<const double, const double> ShiftedBoundaryWallCondition<TDim>::Comput
 
 template<std::size_t TDim>
 std::pair<const double, const double> ShiftedBoundaryWallCondition<TDim>::ComputeTangentialNitscheCoefficients(
-    const Vector& rN,
+    const double IntPtDensity,
+    const array_1d<double,3>& rIntPtVelocity,
+    const array_1d<double,3>& rEmbeddedVelocity,
     const double SlipLength,
     const double GammaShear,
     const double ParentSize,
     const double EffectiveViscosity) const
 {
-    // Get the velocity and density for the integration point
-    const auto& r_geometry = this->GetGeometry();
-    const std::size_t n_nodes = r_geometry.PointsNumber();
-    double int_pt_rho = rN(0) * r_geometry[0].FastGetSolutionStepValue(DENSITY);
-    array_1d<double,3> int_pt_v = rN(0) * r_geometry[0].FastGetSolutionStepValue(VELOCITY);
-    for (std::size_t i_node = 1;  i_node < n_nodes; ++i_node) {
-        int_pt_rho += rN(i_node) * r_geometry[i_node].FastGetSolutionStepValue(DENSITY);
-        int_pt_v += rN(i_node) * r_geometry[i_node].FastGetSolutionStepValue(VELOCITY);
-    }
-    const double int_pt_v_norm = norm_2(int_pt_v);
-    const double int_pt_v_conv_norm = norm_2(int_pt_v - GetValue(EMBEDDED_VELOCITY));
+    //const double int_pt_v_norm = norm_2(int_pt_v);
+    const double int_pt_v_conv_norm = norm_2(rIntPtVelocity - rEmbeddedVelocity);
 
     // const double b_ref = 1.0;
 
@@ -571,10 +543,14 @@ std::pair<const double, const double> ShiftedBoundaryWallCondition<TDim>::Comput
 
     //const double stab_coeff = CharactLength / ( SlipLength + CharactLength );
 
+    // Winter et al. (2018)
+    //const double stab_coeff = GammaShear * ParentSize / (SlipLength + GammaShear*ParentSize);
+
     // Scaling the shear terms with the Reynolds number for high Reynolds numbers with a cap of 1e4 to avoid ill-conditioning, also avoid division by zero
     //const double re_scaling = std::max(1e-12, std::min((int_pt_rho*int_pt_v_norm*ParentSize)/EffectiveViscosity, 1e4));
-    const double pe_scaling = 1.0 + int_pt_rho*int_pt_v_conv_norm*ParentSize/EffectiveViscosity;
-    const double stab_coeff = ParentSize / ( SlipLength/pe_scaling + ParentSize );
+    // Scaling the shear terms additionally with the Reynolds number for high Reynolds numbers
+    const double re_scaling = 1.0 + IntPtDensity*int_pt_v_conv_norm*ParentSize/EffectiveViscosity;
+    const double stab_coeff = ParentSize / ( SlipLength/re_scaling + ParentSize );
 
     const double coeff_1 = stab_coeff * SlipLength;
     const double coeff_2 = stab_coeff * EffectiveViscosity;

@@ -299,7 +299,8 @@ protected:
     /**
      * This function computes the penalty coefficient for the Nitsche normal penalization
      * It includes the Schott et al. (doi: 10.1002/fld.4218) velocity stabilization term
-     * @param rN the current Gauss pt. shape functions vector
+     * @param IntPtDensity density interpolated at the integration point
+     * @param rIntPtVelocity velocity interpolated at the integration point
      * @param DeltaTime time step size
      * @param Gamma Nitsche penalty constant (gamma)
      * @param ParentSize size/ volume of the parent element
@@ -307,7 +308,8 @@ protected:
      * @return double the normal penalty coefficient value
      */
     double ComputeNormalPenaltyCoefficient(
-        const Vector& rN,
+        const double IntPtDensity,
+        const array_1d<double,3>& rIntPtVelocity,
         const double DeltaTime,
         const double Gamma,
         const double ParentSize,
@@ -315,7 +317,9 @@ protected:
 
     /**
      * This function computes the penalty coefficients for the Nitsche tangential penalization
-     * @param rN the current Gauss pt. shape functions vector
+     * @param IntPtDensity density interpolated at the integration point
+     * @param rIntPtVelocity velocity interpolated at the integration point
+     * @param rEmbeddedVelocity velocity of the (moving) boundary at the integration point
      * @param DeltaTime time step size
      * @param SlipLength slip length for Navier-slip (zero for no-slip)
      * @param Gamma Nitsche penalty constant (gamma)
@@ -325,7 +329,9 @@ protected:
      * @return a pair of double containing the two coefficients for the tangential velocity and shear stress terms
      */
     std::pair<const double, const double> ComputeTangentialPenaltyCoefficients(
-        const Vector& rN,
+        const double IntPtDensity,
+        const array_1d<double,3>& rIntPtVelocity,
+        const array_1d<double,3>& rEmbeddedVelocity,
         const double DeltaTime,
         const double SlipLength,
         const double Gamma,
@@ -335,7 +341,9 @@ protected:
 
     /**
      * This function computes the coefficients for the tangential Nitsche stabilization
-     * @param rN the current Gauss pt. shape functions vector
+     * @param IntPtDensity density interpolated at the integration point
+     * @param rIntPtVelocity velocity interpolated at the integration point
+     * @param rEmbeddedVelocity velocity of the (moving) boundary at the integration point
      * @param SlipLength slip length for Navier-slip (zero for no-slip)
      * @param GammaShear Nitsche penalty constant (gamma)
      * @param ParentSize size/ volume of the parent element
@@ -343,7 +351,9 @@ protected:
      * @return a pair of double containing the two coefficients for the tangential velocity and shear stress terms
      */
     std::pair<const double, const double> ComputeTangentialNitscheCoefficients(
-        const Vector& rN,
+        const double IntPtDensity,
+        const array_1d<double,3>& rIntPtVelocity,
+        const array_1d<double,3>& rEmbeddedVelocity,
         const double SlipLength,
         const double GammaShear,
         const double ParentSize,
