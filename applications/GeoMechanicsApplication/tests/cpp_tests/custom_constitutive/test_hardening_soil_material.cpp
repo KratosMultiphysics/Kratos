@@ -20,6 +20,7 @@
 
 #include <cmath>
 #include <limits>
+#include <tuple>
 
 namespace Kratos::Testing
 {
@@ -276,6 +277,35 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_CapCalibration, KratosGeoMechanicsFastSu
     const auto logarithmic = HardeningSoilMaterial{properties};
     KRATOS_EXPECT_NEAR(logarithmic.CapAspectRatio(), 0.7562440512235786, 1.e-12);
     KRATOS_EXPECT_NEAR(logarithmic.ReferenceCapModulus(), 43464.87888802405, 1.e-8);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_CapAtSwitch, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // u = (1 - K)/(1 + K) equals the activation ratio. The calibration
+    // uses the mobilized value at equality, for either sign of the jump.
+    // Constrained compliance at equality, including a small principal
+    // difference. Constants rounded to at least twelve significant digits.
+    for (const auto& [phi, angle, aspect, modulus] :
+         {std::tuple{34., -3., 1.4823904529252, 31407.249215471},
+          std::tuple{34., 20., 1.57720571921184, 25381.646708135},
+          std::tuple{0.1, -3., 0.04524846382296541, 30773.402516296855}}) {
+        const double threshold = 0.75 * std::sin(MathUtils<>::DegreesToRadians(phi));
+        const double k         = (1. - threshold) / (1. + threshold);
+        for (const double scale : {1., 1000., 0.001, 1.e-6}) {
+            auto properties = MakeHostunProperties(scale);
+            properties.SetValue(GEO_FRICTION_ANGLE, phi);
+            properties.SetValue(GEO_DILATANCY_ANGLE, angle);
+            properties.SetValue(K0_NC, k);
+            const auto material = HardeningSoilMaterial{properties};
+            KRATOS_EXPECT_NEAR(material.CapAspectRatio(), aspect, 1.e-12);
+            KRATOS_EXPECT_NEAR(material.ReferenceCapModulus() / scale, modulus, 1.e-8);
+            const double vertical = 100. * scale;
+            const auto   below    = material.CalculateShear(vertical, (k + 1.e-8) * vertical);
+            const auto   above    = material.CalculateShear(vertical, (k - 1.e-8) * vertical);
+            KRATOS_EXPECT_EQ(below.mDilatancy, 0.);
+            KRATOS_EXPECT_TRUE(above.mDilatancy * angle > 0.);
+        }
+    }
 }
 
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_InfeasibleCap, KratosGeoMechanicsFastSuiteWithoutKernel)

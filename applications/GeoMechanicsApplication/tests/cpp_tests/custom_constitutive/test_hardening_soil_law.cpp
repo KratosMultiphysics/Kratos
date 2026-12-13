@@ -285,6 +285,40 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_TrialOverflow, KratosGeoMechanicsFast
     KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, STATE_VARIABLES), history, 0.0);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_CutOffHistory, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto point = MaterialPoint{};
+    point.mProperties.SetValue(GEO_DILATANCY_ANGLE, 10.);
+    point.mProperties.SetValue(GEO_PRECONSOLIDATION_STRESS, 450.);
+    point.mProperties.SetValue(GEO_HS_INITIAL_VOID_RATIO, 0.8);
+    point.mProperties.SetValue(GEO_HS_CRITICAL_VOID_RATIO, 0.805);
+    // Rotate peak stress in the xy plane. Subtracting two accumulated strains
+    // can leave a nonzero trace at the scale of the first (larger) increment.
+    const double gap    = 353.7132037454109 - 150.;
+    const double c      = std::cos(MathUtils<>::DegreesToRadians(4.));
+    const double s      = std::sin(MathUtils<>::DegreesToRadians(4.));
+    const double xx     = -150. - gap * c * c;
+    const double yy     = -150. - gap * s * s;
+    const auto   stress = UblasUtilities::CreateVector({xx, yy, -100., -gap * s * c});
+    point.mStress       = stress;
+    auto law            = HardeningSoilLaw{std::make_unique<PlaneStrain>()};
+    point.Initialize(law);
+    const double d      = std::sin(MathUtils<>::DegreesToRadians(10.));
+    const double volume = -std::log1p((0.8 - 0.805) / 1.805);
+    const double first  = -0.5 * volume * (1. - d) / d;
+    for (const double slip : {0., 5.e-5, 1.e-4, 1.5e-4, 2.e-4}) {
+        const double axial = first - slip;
+        const double shear = 2. * axial * c * s;
+        point.mStrain[0]   = axial * c * c;
+        point.mStrain[1]   = axial * s * s;
+        point.mStrain[2]   = volume - axial;
+        point.mStrain[3]   = shear;
+        point.Commit(law);
+        KRATOS_EXPECT_EQ(GetVector(law, STATE_VARIABLES)[2], 0.805);
+        KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, CAUCHY_STRESS_VECTOR), stress, 1.e-7);
+    }
+}
+
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_StageTransfer, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto point = MaterialPoint{};

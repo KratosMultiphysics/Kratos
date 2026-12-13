@@ -46,6 +46,14 @@ constexpr double       admissibility_tolerance = 1.e-8;
 constexpr unsigned int max_iterations          = 32;
 constexpr unsigned int max_subdivisions        = 12;
 
+double VolumetricStrain(const Vector& rIncrement)
+{
+    // Sum the extremes first to retain a small trace under axis permutations.
+    auto normal = std::array{rIncrement[0], rIncrement[1], rIncrement[2]};
+    std::sort(normal.begin(), normal.end());
+    return (normal[0] + normal[2]) + normal[1];
+}
+
 PrincipalMatrix NormalCompliance(double Nu)
 {
     return (1.0 + Nu) * IdentityMatrix(3) - ScalarMatrix(3, 3, Nu);
@@ -161,12 +169,8 @@ public:
           mElasticIncrement(rIncrement),
           mrUnitStiffness(rUnitStiffness)
     {
-        // Collect the volumetric strain before multiplying by the Lamé
-        // coefficient. Sum the extremes first for near-incompressible
-        // increments and use the same trace under axis permutations.
-        auto normal = std::array{rIncrement[0], rIncrement[1], rIncrement[2]};
-        std::sort(normal.begin(), normal.end());
-        mVolumeIncrement        = (normal[0] + normal[2]) + normal[1];
+        // Collect the volumetric strain before multiplying by the Lamé coefficient.
+        mVolumeIncrement        = VolumetricStrain(rIncrement);
         const double shear      = rUnitStiffness(3, 3);
         const double volumetric = rUnitStiffness(0, 1) * mVolumeIncrement;
         for (std::size_t i = 0; i < 3; ++i) {
@@ -205,6 +209,10 @@ public:
             mScale = std::min(mScale, mInitialModulus * norm_inf(mPrincipalStrain));
         }
         mStartsAtSwitch = !mAtCutOff && mBranch != Dilatancy::Automatic && AtSwitch(principal);
+        if (mInitialConfinement >= mrMaterial.PressureFloor() && mVolumeIncrement > 0.0 &&
+            mBranch == Dilatancy::Mobilized && mrMaterial.PeakDilatancy() < 0.0) {
+            mContractiveSeed = ContractiveGuess(principal);
+        }
     }
 
     [[nodiscard]] Solution Solve(bool LastSubdivision);
@@ -262,6 +270,7 @@ private:
     [[nodiscard]] Solution        TryPeakEdge(Edge ActiveEdge);
     void                          PreferPeakEdge(Correction& rPoint) const;
     [[nodiscard]] double          VirginCapPressure(double Volume) const;
+    [[nodiscard]] CapSeed         ContractiveGuess(const PrincipalVector& rInitial) const;
     [[nodiscard]] PrincipalVector TrialGuess(const PrincipalVector& rTrial) const;
     [[nodiscard]] PrincipalVector WithShearSlip(PrincipalVector Stress) const;
     [[nodiscard]] PrincipalVector OriginGuess(const PrincipalVector& rTrial, Estimate Start) const;
@@ -301,13 +310,14 @@ private:
     double                            mInitialRatio       = 0.0;
     double                            mInitialPosition    = 0.5;
     double                            mInitialModulus     = 0.0;
-    double                            mSlipScale          = 0.0;
-    double                            mScale              = 0.0;
-    Edge                              mClosestEdge        = Edge::NO_AVERAGING;
-    double                            mClosestSlip        = 0.0;
-    double                            mClosestCompaction  = 0.0;
-    bool                              mClosestPeak        = false;
-    double                            mResidual           = std::numeric_limits<double>::infinity();
+    CapSeed                           mContractiveSeed{0.0, 0.0};
+    double                            mSlipScale         = 0.0;
+    double                            mScale             = 0.0;
+    Edge                              mClosestEdge       = Edge::NO_AVERAGING;
+    double                            mClosestSlip       = 0.0;
+    double                            mClosestCompaction = 0.0;
+    bool                              mClosestPeak       = false;
+    double                            mResidual          = std::numeric_limits<double>::infinity();
 };
 
 bool PrincipalReturn::AtApex() const
@@ -817,6 +827,51 @@ PrincipalVector PrincipalReturn::OnCap(double Radius, double Ratio, double Posit
     return Geo::PrincipalStresses{b + gap, b + Position * gap, b}.Values();
 }
 
+// Invert the compliance integral along a shifted stress ray, including m = 1.
+double LogPressureRatio(double Value, double Power)
+{
+    return Power == 0.0 ? Value : std::log1p(Power * Value) / Power;
+}
+
+// For a positive increase y in integrated compliance, the volume is
+// E y + max(S y - ds, 0) + max(C y - dc, 0). Each delayed mechanism
+// increases this slope, so the first intersection is the minimum of
+// the four affine inverses. See the cap continuation derivation.
+CapSeed PrincipalReturn::ContractiveGuess(const PrincipalVector& rInitial) const
+{
+    const double shift       = mrMaterial.CohesionShift();
+    const double power       = 1.0 - mrMaterial.PressureExponent();
+    const double trace       = sum(rInitial) + 3.0 * shift;
+    const double elastic     = (1.0 - 2.0 * mrMaterial.PoissonRatio()) * trace / mInitialModulus;
+    const double contraction = -mrMaterial.PeakDilatancy();
+    const auto   response    = mrMaterial.CalculateShear(rInitial[0], rInitial[2]);
+    const double hardening   = response.mHardening;
+    const double shear       = contraction * power * hardening;
+    const double history     = std::max(0.0, mrState.mPlasticShearStrain - hardening);
+    const double shear_delay = contraction * history;
+    const double pressure    = mrMaterial.CalculateCap(rInitial).mPressure;
+    const double radius      = pressure + shift;
+    const double cap         = radius * mrMaterial.CapCompliance(pressure);
+    const double cap_delay   = mrMaterial.CapVolume(pressure, mrState.mPreconsolidationStress);
+    const double volume      = mVolumeIncrement;
+    const double value = std::min({volume / elastic, (volume + shear_delay) / (elastic + shear),
+                                   (volume + cap_delay) / (elastic + cap),
+                                   (volume + shear_delay + cap_delay) / (elastic + shear + cap)});
+    // B(t) - B(1) = (1 - m) B(1) y. Subtracting two hardening
+    // values near m = 1 can change the initial active set by roundoff.
+    const double scale = std::exp(LogPressureRatio(value, power));
+    double       slip  = std::max(0.0, power * hardening * value - history);
+    // On the shear surface, bias only the first Newton estimate
+    // towards active shear for a resolved relative rate (1 - m).
+    // For small q include the error of the principal stress difference.
+    const double slope_scale = rInitial[0] * response.mHardeningGradient[0];
+    const double margin = roundoff_tolerance * std::max(mrState.mPlasticShearStrain, slope_scale);
+    if (power > roundoff_tolerance && history <= margin) {
+        slip = std::max(slip, 2.0 * roundoff_tolerance * mrState.mPlasticShearStrain);
+    }
+    return {radius * scale, slip};
+}
+
 // On a soft cap the trial stress can exceed the return by orders of
 // magnitude. Estimate cap growth at fixed shifted stress ratios, then
 // restore elasticity and solve for all three principal stresses.
@@ -852,7 +907,7 @@ std::optional<CapSeed> PrincipalReturn::CapGuess(const PrincipalVector& rTrial, 
     const double power     = 1.0 - mrMaterial.PressureExponent();
     const double radius    = pressure + shift;
     const double value     = volume / (radius * mrMaterial.CapCompliance(pressure));
-    const double log_ratio = power == 0.0 ? value : std::log1p(power * value) / power;
+    const double log_ratio = LogPressureRatio(value, power);
     if (log_ratio >= std::log((trial + shift) / radius)) return std::nullopt;
 
     return CapSeed{radius * std::exp(log_ratio), slip};
@@ -1161,7 +1216,24 @@ Solution PrincipalReturn::SolveOnBranch(const PrincipalVector& rTrial)
     const bool check_trace = mAtOrigin && !mHoldMobilization && no_dilation;
     const bool apex_only   = check_trace && std::abs(volume) <= roundoff_tolerance * strain_norm;
     const bool from_origin = mAtOrigin && !isotropic;
-    const auto first       = from_origin ? OriginGuess(trial, Estimate::Cap) : TrialGuess(trial);
+    // A contractive material can have both a receding and a loading root.
+    // Start on the continuation of the old ray, subject to the same residual
+    // and admissibility checks as the elastic predictor.
+    if (mContractiveSeed.mRadius > 0.0 && std::isfinite(mContractiveSeed.mRadius)) {
+        auto start = OnCap(mContractiveSeed.mRadius, mInitialRatio, mInitialPosition);
+        // Resolve both the slip and the augmented stress. Before peak,
+        // convexity gives dB/dq >= B/q. For a neutral or inactive seed
+        // start just inside the elastic domain, also at small q.
+        const double margin = 2.0 * roundoff_tolerance * start[0];
+        if (mContractiveSeed.mSlip > roundoff_tolerance * mrState.mPlasticShearStrain) {
+            start[0] += std::max(mSlipScale * mContractiveSeed.mSlip, margin);
+        } else {
+            start[0] = std::max(start[2], start[0] - margin);
+        }
+        auto point = solve(start);
+        if (point && point->mStress[2] > mInitialConfinement) return point;
+    }
+    const auto first = from_origin ? OriginGuess(trial, Estimate::Cap) : TrialGuess(trial);
     if (!apex_only) {
         if (auto point = solve(first)) return point;
     }
@@ -1588,19 +1660,30 @@ HardeningSoilMaterialState HardeningSoilIntegrator::Integrate(const MaterialStat
         derivative  = IdentityMatrix(size);
     }
     const Vector increment  = -rStrainIncrement;
-    const double volume     = increment[0] + increment[1] + increment[2];
+    const double critical   = mCriticalVoidRatio;
+    const double volume     = critical > 0.0 ? VolumetricStrain(increment) : 0.0;
     bool         at_cut_off = false;
     double       fraction   = 1.0;
-    const double critical   = mCriticalVoidRatio;
     if (critical > 0.0) {
+        // Roundoff in a rotated isochoric slip must not reopen dilation.
         const double initial = rInitialState.mVoidRatio;
-        result.mVoidRatio    = (1.0 + initial) * std::exp(-volume) - 1.0;
+        // At equality a change in relative volume smaller than machine
+        // precision is unresolved when subtracting accumulated strains.
+        const double resolution = initial == critical ? std::numeric_limits<double>::epsilon() : 0.;
+        const double tolerance  = std::max(roundoff_tolerance * norm_inf(increment), resolution);
+        at_cut_off = initial > critical || (initial == critical && volume <= tolerance);
+        if (std::abs(volume) > tolerance) {
+            const double crossing = std::log1p((initial - critical) / (1.0 + critical));
+            if (std::abs(crossing - volume) <= tolerance) {
+                result.mVoidRatio = critical;
+            } else {
+                result.mVoidRatio  = initial + (1.0 + initial) * std::expm1(-volume);
+                const double ratio = crossing / volume;
+                if (ratio > 0.0 && ratio < 1.0) fraction = ratio;
+            }
+        }
         KRATOS_ERROR_IF_NOT(result.mVoidRatio > 0.0 && std::isfinite(result.mVoidRatio))
             << "Invalid void ratio in Hardening Soil property with Id " << mMaterial.PropertyId();
-        at_cut_off            = initial > critical || (initial == critical && volume <= 0.0);
-        const double crossing = std::log1p((initial - critical) / (1.0 + critical));
-        if (volume != 0.0 && crossing / volume > 0.0 && crossing / volume < 1.0)
-            fraction = crossing / volume;
     }
     auto* p_sensitivity = pTangent ? &sensitivity : nullptr;
     if (fraction < 1.0) {

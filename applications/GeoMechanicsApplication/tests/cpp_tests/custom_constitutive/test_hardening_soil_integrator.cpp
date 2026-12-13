@@ -696,6 +696,88 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_IsotropicTangent, KratosGeoMechanicsFast
     }
 }
 
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_IsochoricCutOff, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_DILATANCY_ANGLE, 10.);
+    properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 450.);
+    // At peak, suppressed flow is exactly (1/2, 0, -1/2). The strain
+    // increment is pure slip, so neither stress nor void ratio changes.
+    const auto stress = UblasUtilities::CreateVector({-353.7132037454109, -150., -100., 0.});
+    const auto slip   = UblasUtilities::CreateVector({-0.0005, 0., 0.0005, 0.});
+    for (const double critical : {0.65, 0.9}) {
+        properties.SetValue(GEO_HS_INITIAL_VOID_RATIO, critical);
+        properties.SetValue(GEO_HS_CRITICAL_VOID_RATIO, critical);
+        const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+        const auto initial    = integrator.Initialize(stress);
+        const auto first      = integrator.Integrate(initial, slip);
+        const auto second     = integrator.Integrate(first, slip);
+        const auto full       = integrator.Integrate(initial, 2. * slip);
+        KRATOS_EXPECT_EQ(first.mVoidRatio, critical);
+        KRATOS_EXPECT_EQ(second.mVoidRatio, critical);
+        KRATOS_EXPECT_EQ(full.mVoidRatio, critical);
+        // Use 1e-9 of the minor confinement for the stress comparison.
+        KRATOS_EXPECT_VECTOR_NEAR(full.mStressVector, stress, 1.e-7);
+        KRATOS_EXPECT_VECTOR_NEAR(second.mStressVector, full.mStressVector, 1.e-7);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_CutOffEndpoint, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_DILATANCY_ANGLE, 10.);
+    properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 450.);
+    properties.SetValue(GEO_HS_INITIAL_VOID_RATIO, 0.8);
+    properties.SetValue(GEO_HS_CRITICAL_VOID_RATIO, 0.8001);
+    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto stress     = UblasUtilities::CreateVector({-353.7132037454109, -150., -100., 0.});
+    const auto initial    = integrator.Initialize(stress);
+    // End exactly at the cutoff by pure peak slip with trace d times the slip.
+    const double dilation  = std::sin(MathUtils<>::DegreesToRadians(10.));
+    const double volume    = -std::log1p((0.8 - 0.8001) / 1.8001);
+    const double axial     = -0.5 * volume * (1. - dilation) / dilation;
+    const auto   increment = UblasUtilities::CreateVector({axial, 0., volume - axial, 0.});
+    const auto   at_limit  = integrator.Integrate(initial, increment);
+    KRATOS_EXPECT_EQ(at_limit.mVoidRatio, 0.8001);
+    const auto slip     = UblasUtilities::CreateVector({-0.0005, 0., 0.0005, 0.});
+    const auto sheared  = integrator.Integrate(at_limit, slip);
+    const auto reversed = integrator.Integrate(at_limit, slip + IsotropicStress(1.e-5));
+    // An isochoric continuation stays at peak with no dilation. Compression
+    // reopens the flow and increases confinement above the elastic increment.
+    KRATOS_EXPECT_EQ(sheared.mVoidRatio, 0.8001);
+    KRATOS_EXPECT_VECTOR_NEAR(sheared.mStressVector, stress, 1.e-7);
+    KRATOS_EXPECT_TRUE(reversed.mVoidRatio < 0.8001);
+    KRATOS_EXPECT_TRUE(reversed.mStressVector[2] < -101.);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_RotatedCutOff, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_DILATANCY_ANGLE, 10.);
+    properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 450.);
+    properties.SetValue(GEO_HS_INITIAL_VOID_RATIO, 0.8);
+    properties.SetValue(GEO_HS_CRITICAL_VOID_RATIO, 0.8);
+    const auto integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+    // Rotate the trace-free peak flow about z. A one-ulp perturbation of
+    // the rounded extension must not select the opposite side of the jump.
+    const double angle  = MathUtils<>::DegreesToRadians(15.);
+    const double c      = std::cos(angle);
+    const double s      = std::sin(angle);
+    const double gap    = 353.7132037454109 - 150.;
+    const auto   stress = UblasUtilities::CreateVector(
+        {-150. - gap * c * c, -150. - gap * s * s, -100., -gap * s * c, 0., 0.});
+    const auto   state = integrator.Initialize(stress);
+    const double h     = 0.0005;
+    const double shear = -2. * h * c * s;
+    for (const double extension : {std::nextafter(h, 0.), h, std::nextafter(h, 1.)}) {
+        const auto increment =
+            UblasUtilities::CreateVector({-h * c * c, -h * s * s, extension, shear, 0., 0.});
+        const auto end = integrator.Integrate(state, increment);
+        KRATOS_EXPECT_EQ(end.mVoidRatio, 0.8);
+        KRATOS_EXPECT_VECTOR_NEAR(end.mStressVector, stress, 1.e-7);
+    }
+}
+
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_DilatancyCutOff, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto properties = MakeHostunProperties();

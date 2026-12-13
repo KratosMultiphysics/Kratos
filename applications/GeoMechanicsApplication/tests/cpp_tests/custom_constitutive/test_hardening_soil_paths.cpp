@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <utility>
 
 namespace Kratos::Testing
 {
@@ -137,6 +138,40 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_LargeStepFailure, KratosGeoMechanicsFast
     KRATOS_EXPECT_NEAR(path[3].mDeviator, peak, 1.e-6);
     KRATOS_EXPECT_NEAR(path[4].mDeviator, peak, 1.e-6);
     KRATOS_EXPECT_NEAR(path[4].mVolume, path[3].mVolume, 1.e-10);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_OedometerAtSwitch, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Eq. 37 gives the axial shortening on the virgin K0 ray from 80 to
+    // 100 kPa. The mobilized friction stays on the flow discontinuity.
+    const double         axial = 100. / 16000. * (1. - std::pow(0.8, 0.35)) / 0.35;
+    constexpr std::array angles{std::pair{34., -3.}, std::pair{34., 20.}, std::pair{0.1, -3.}};
+    for (const auto& [phi, angle] : angles) {
+        const double threshold = 0.75 * std::sin(MathUtils<>::DegreesToRadians(phi));
+        const double k         = (1. - threshold) / (1. + threshold);
+        for (const double scale : {1., 1000., 0.001, 1.e-6}) {
+            auto properties = MakeHostunProperties(scale);
+            properties.SetValue(GEO_FRICTION_ANGLE, phi);
+            properties.SetValue(GEO_DILATANCY_ANGLE, angle);
+            properties.SetValue(K0_NC, k);
+            const auto   integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+            const double vertical   = 80. * scale;
+            const double lateral    = vertical * k;
+            const auto   stress = UblasUtilities::CreateVector({-vertical, -lateral, -lateral, 0.});
+            for (const int steps : {1, 16, 64}) {
+                auto       state     = integrator.Initialize(stress);
+                auto       tangent   = Matrix{};
+                const auto increment = UblasUtilities::CreateVector({-axial / steps, 0., 0., 0.});
+                for (int i = 0; i < steps; ++i) {
+                    state = integrator.Integrate(state, increment, &tangent);
+                }
+                // As for the regular constrained ray, allow for local solve error.
+                KRATOS_EXPECT_NEAR(state.mStressVector[0] / scale, -100., 1.e-6);
+                KRATOS_EXPECT_NEAR(state.mStressVector[1] / state.mStressVector[0], k, 1.e-8);
+                KRATOS_EXPECT_NEAR(tangent(0, 0) / scale, 16000., 1.e-3);
+            }
+        }
+    }
 }
 
 } // namespace Kratos::Testing

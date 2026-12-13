@@ -36,6 +36,18 @@ using RefinedRate   = std::optional<SoilMaterial::ElasticRate>;
 using Precise       = boost::multiprecision::cpp_bin_float_quad;
 using PreciseTensor = BoundedMatrix<Precise, 3, 3>;
 
+// At equality Eq. 148 selects the mobilized branch. Use the same roundoff
+// allowance on the calibration ray and at the start of each stress update.
+bool IsMobilized(double Deviator, double Minor, double Shift, double Threshold)
+{
+    constexpr double roundoff = 64.0 * std::numeric_limits<double>::epsilon();
+    const double     limit    = Threshold * (Deviator + 2.0 * (Minor + Shift));
+    // Subtracting nearly equal principal stresses loses relative
+    // accuracy in q. The cohesion shift enters only through the limit.
+    const double scale = std::max({limit, std::abs(Minor), std::abs(Minor + Deviator)});
+    return Deviator >= limit - roundoff * scale;
+}
+
 // Narrow only after shifting the close eigenvalues near zero and projecting
 // onto the existing principal axes. The scaled residual can then be much
 // smaller than double precision relative to the original stress.
@@ -360,9 +372,8 @@ SoilMaterial::Dilatancy HardeningSoilMaterial::DilatancyBranch(const PrincipalVe
     const double threshold = DilatancyThreshold();
     const bool   has_jump  = mSinPsi < 0.0 || (mSinPsi > 0.0 && mSinPhiCritical < threshold);
     if (!has_jump) return Dilatancy::Automatic;
-    const double q     = rStress[0] - rStress[2];
-    const double limit = threshold * (rStress[0] + rStress[2] + 2.0 * mShift);
-    return q < limit ? Dilatancy::Suppressed : Dilatancy::Mobilized;
+    const bool mobilized = IsMobilized(rStress[0] - rStress[2], rStress[2], mShift, threshold);
+    return mobilized ? Dilatancy::Mobilized : Dilatancy::Suppressed;
 }
 
 double HardeningSoilMaterial::FailureSlope() const { return 2.0 * mSinPhi / (1.0 - mSinPhi); }
@@ -406,8 +417,9 @@ HardeningSoilMaterial::ShearResponse HardeningSoilMaterial::CalculateShear(doubl
     const double sum       = q + 2.0 * shifted;
     const double mobilized = q / sum;
     // PLAXIS 2D 2024.1, Eq. 148. The cutoff suppresses the shear volume increment.
+    const double threshold = DilatancyThreshold();
     if (Branch == Dilatancy::Mobilized ||
-        (Branch == Dilatancy::Automatic && mobilized >= DilatancyThreshold())) {
+        (Branch == Dilatancy::Automatic && IsMobilized(q, MinorStress, mShift, threshold))) {
         if (mSinPsi <= 0.0) {
             response.mDilatancy = mSinPsi;
         } else if (mobilized > mSinPhiCritical) {

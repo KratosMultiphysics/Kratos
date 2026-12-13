@@ -66,6 +66,14 @@ d=\sin\psi_m=\begin{cases}
 \end{cases}
 ```
 
+Determine activation consistently in the cap calibration and the stress
+update. The mobilized branch includes equality. Allow
+$64\epsilon_\mathrm{mach}\max(|s_1|,|s_3|,q_*)$ in the comparison
+with $q_*=0.75\sin\phi\,(s_1+s_3+2a)$. The principal stress terms
+account for the loss of precision in $q=s_1-s_3$ at small $\phi$.
+For example, with $c=0$ and $\phi=34^\circ$,
+$K_0^\mathrm{NC}=(1-0.75\sin\phi)/(1+0.75\sin\phi)$ lies on this boundary.
+
 Each nonnegative slip increment multiplies $n_i=(1-d)/2$,
 $n_j=-(1+d)/2$, with the remaining component zero. Its trace is $-d$,
 consistent with Eqs. 14–15 and 39 and opposite to the sign printed in Eq. 10.
@@ -448,6 +456,73 @@ consistency, branch and edge checks.
    $v\simeq\sum e_j+d\lambda$. For positive slip and volume, invert
    the cap law and try this estimate below the stiffness floor.
 
+### Contractive loading and nonuniqueness
+
+An active contractive shear surface can admit both unloading and continued
+plastic flow. In the absence of cap growth the consistency equation gives
+
+```math
+(1+\nabla B^T D_e n)\,d\lambda=\nabla B^T D_e\,d\varepsilon.
+```
+
+When the factor multiplying $d\lambda$ and the right side are both negative, $d\lambda>0$ satisfies
+consistency while the elastic solution unloads into the interior. Here
+$D_e$ is the current elastic matrix and $n$ includes the edge partition.
+This loss of uniqueness can occur for negative $\psi$ and a large
+$\nu_\mathrm{ur}$. A small residual alone cannot distinguish the roots.
+
+After checking elastic unloading towards lower confinement, prefer
+continuation towards increasing confinement for positive volume $V$,
+mobilized $d=\sin\psi<0$ and $b_0$ at or above the stiffness floor.
+Estimate the new stress by scaling $T=s_0+a\mathbf{1}$ by $t>1$. Write
+$y=\int_1^t z^{-m}dz$ and $\rho=\sqrt{(p_0+a)^2+(Q_0/M)^2}$. Along
+this ray $B=t^{1-m}B_0$. The elastic volume, shear contraction and cap
+compaction give three terms, with delays for the previous history.
+
+```math
+\begin{aligned}
+V &= A y + \max(S y-\delta_s,0)+\max(C y-\delta_c,0),\\
+A &= (1-2\nu_\mathrm{ur})\sum_i T_i/E_\mathrm{ur}(b_0),\\
+S &= -d(1-m)B_0,\qquad \delta_s=-d\max(\gamma_0-B_0,0),\\
+C &= \rho J(\rho-a),\qquad
+\delta_c=\int_{\rho-a}^{\max(p_{c,0},\rho-a)}J(p)\,dp .
+\end{aligned}
+```
+
+Here $J$ is the reciprocal cap modulus. The right side is the maximum
+of four affine functions with positive slopes. Take the smallest of
+their inverse values at $V$. Use the inverse below with $w=y$ to
+obtain $t$. Calculate the starting slip directly as
+$\max((1-m)B_0 y-\max(\gamma_0-B_0,0),0)$. This avoids subtracting
+nearly equal hardening values and gives exactly zero for $m=1$.
+
+Write $\tau=64\epsilon_\mathrm{mach}$. Test for an initially active
+shear surface within $\tau\max(\gamma_0,s_{1,0}\partial B/\partial q)$.
+This includes the effect of roundoff in the principal stress difference.
+If active and $1-m>\tau$, start with a slip of at least $2\tau\gamma_0$.
+For estimated slip above $\tau\gamma_0$, augment the major stress by at
+least $2\tau s_1$. This biases the first estimate towards active shear
+even for short increments or a small hardening slope. Before peak,
+$B/q$ increases with $q$ at fixed confinement, so
+$\partial B/\partial q\ge B/q$. For a neutral or inactive estimate
+reduce the major stress by the same stress margin, keeping it at or
+above the minor stress. Solve the full equations without a lower
+bound on slip or an offset in stress. Accept this candidate
+only when $b>b_0$ and the usual residual, ordering and yield checks
+pass. Otherwise retain the trial and fallback searches. On the peak the
+estimate omits additional perfectly plastic slip.
+
+This branch selection is a numerical convention. Even when both
+solutions increase confinement, it can select continued shear over an
+admissible elastic increment. Check sensitivity to the stress path and
+material parameters when $1+\nabla B^T D_e n\le 0$. The tests
+`HardeningSoil_ContractiveCap`, `HardeningSoil_ShearRay` and
+`HardeningSoil_DelayedShear` cover constrained compression and
+shear paths with and without a delay. `HardeningSoil_RisingPressure`
+checks unloading under rising confinement. `HardeningSoil_NeutralRay`,
+`HardeningSoil_WeakShearGradient` and `HardeningSoil_LowFrictionRay`
+check the branch selection near $m=1$ in two pressure units.
+
 ### Cap continuation
 
 After an unsuccessful trial return at nonzero shifted confinement,
@@ -588,7 +663,16 @@ discontinuous dilatancy activations trigger bisection up to depth 12.
 The final crossing interval uses the incoming flow unless the stress
 ratio stays on the positive jump. A void cutoff crossing
 splits the increment at the exact logarithmic volume change, including on
-reversal. A failed trial leaves the input state unchanged.
+reversal. For the cutoff decision, resolve volume changes relative to
+$64\epsilon_\mathrm{mach}\|\Delta\boldsymbol\varepsilon\|_\infty$ in
+engineering components. At $e_\mathrm{old}=e_\mathrm{cv}$ take the
+maximum of this tolerance and $\epsilon_\mathrm{mach}$, since
+subtracting accumulated strains can produce spurious changes in relative
+volume. Preserve $e$ for an unresolved trace. At an
+endpoint within this tolerance of the logarithmic crossing, store
+$e_\mathrm{cv}$ exactly. Otherwise use
+$\Delta e=(1+e_\mathrm{old})\operatorname{expm1}(-\Delta\varepsilon_v)$.
+A failed trial leaves the input state unchanged.
 
 ### Algorithmic derivative
 

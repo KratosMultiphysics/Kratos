@@ -17,6 +17,7 @@
 #include "tests/cpp_tests/geo_mechanics_fast_suite_without_kernel.h"
 
 #include <cmath>
+#include <limits>
 #include <tuple>
 #include <utility>
 
@@ -696,6 +697,211 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ApexReversal, KratosGeoMechanicsFastSuit
         KRATOS_EXPECT_EQ(norm_inf(tangent), 0.);
         KRATOS_EXPECT_EQ(end.mPlasticShearStrain, initial.mPlasticShearStrain);
         KRATOS_EXPECT_EQ(end.mPreconsolidationStress, initial.mPreconsolidationStress);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ContractiveCap, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // A receding shear-only solution competes with the continuation of the
+    // virgin compression path. Integrating Eq. 37 fixes every stress on the path.
+    for (const auto& [psi, m, nu, k] :
+         {std::tuple{-5., 0.9, 0.49, 3. / 7.}, std::tuple{-10., 0.65, 0.49, 3. / 7.},
+          std::tuple{-15., 0.9, 0.45, 0.55 / 1.45}}) {
+        auto properties = MakeSandProperties(1., m, 30., 60000.);
+        properties.SetValue(POISSON_UNLOADING_RELOADING, nu);
+        properties.SetValue(GEO_DILATANCY_ANGLE, psi);
+        properties.SetValue(K0_NC, k);
+        const auto   integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+        const auto   stress  = UblasUtilities::CreateVector({-80., -80. * k, -80. * k, 0., 0., 0.});
+        const auto   initial = integrator.Initialize(stress);
+        const double power   = 1. - m;
+        const double integral = (1. - std::pow(0.8, power)) / power;
+        for (const int count : {1, 4, 16, 64}) {
+            auto         state   = initial;
+            auto         tangent = Matrix{};
+            const Vector step    = (-100. * integral / (16000. * count)) * UnitVector(6, 0);
+            for (int i = 1; i <= count; ++i) {
+                state                  = integrator.Integrate(state, step, &tangent);
+                const double remaining = integral * (count - i) / count;
+                const double target    = 100. * std::pow(1. - power * remaining, 1. / power);
+                // Bound accumulated local return error by 1e-8 of reference stress.
+                KRATOS_EXPECT_NEAR(state.mStressVector[0], -target, 1.e-6);
+                KRATOS_EXPECT_NEAR(state.mStressVector[1], -k * target, 1.e-6);
+            }
+            KRATOS_EXPECT_NEAR(tangent(0, 0), 16000., 1.e-3);
+        }
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ShearRay, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto properties = MakeSandProperties(1., 0.9, 30., 60000.);
+    properties.SetValue(POISSON_UNLOADING_RELOADING, 0.49);
+    properties.SetValue(GEO_DILATANCY_ANGLE, -5.);
+    properties.SetValue(K0_NC, 3. / 7.);
+    properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 150.);
+    const auto integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+    const auto stress     = UblasUtilities::CreateVector({-280. / 3., -40., -40., 0., 0., 0.});
+    const auto initial    = integrator.Initialize(stress);
+    // Scale all stresses by t = 1.25. The cap remains inactive. Integrate
+    // elastic compliance plus 0.1 B times the averaged shear normal against
+    // t^(-0.9) dt. The resulting strain direction stays fixed throughout.
+    const double axial   = -0.0006198506527940431;
+    const double lateral = 0.0002825934336211538;
+    const auto   step    = UblasUtilities::CreateVector({axial, lateral, lateral, 0., 0., 0.});
+    auto         tangent = Matrix{};
+    const auto   end     = integrator.Integrate(initial, step, &tangent);
+    const Vector expected_stress = 1.25 * stress;
+    KRATOS_EXPECT_VECTOR_NEAR(end.mStressVector, expected_stress, 1.e-7);
+    KRATOS_EXPECT_NEAR(end.mPlasticShearStrain, 0.012958791549122323, 1.e-11);
+    KRATOS_EXPECT_EQ(end.mPreconsolidationStress, 150.);
+    // Directional derivative dt/dF = t^0.9 for F = integral of t^(-0.9).
+    const double factor        = std::pow(1.25, 0.9) * (std::pow(1.25, 0.1) - 1.) / 0.1;
+    const Vector expected_rate = factor * stress;
+    KRATOS_EXPECT_VECTOR_NEAR(prod(tangent, step), expected_rate, 1.e-7);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_RisingPressure, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto properties = MakeSandProperties(1., 0.65, 30., 60000.);
+    properties.SetValue(POISSON_UNLOADING_RELOADING, 0.49);
+    properties.SetValue(GEO_DILATANCY_ANGLE, -5.);
+    properties.SetValue(K0_NC, 3. / 7.);
+    properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 89.39328948073943);
+    const auto integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+    // Initial mobilization is 0.775 sin(phi). Adding 10 kPa isotropically
+    // unloads the shear surface and stays inside the overconsolidated cap.
+    const double major    = 40. * 111. / 49.;
+    const auto   stress   = UblasUtilities::CreateVector({-major, -40., -40., 0., 0., 0.});
+    const auto   initial  = integrator.Initialize(stress);
+    const double integral = (std::pow(0.5, 0.35) - std::pow(0.4, 0.35)) / 0.35;
+    const double h        = -0.02 * 100. / 60000. * integral;
+    const auto   step     = UblasUtilities::CreateVector({h, h, h, 0., 0., 0.});
+    const auto   end      = integrator.Integrate(initial, step);
+    const auto   target   = UblasUtilities::CreateVector({-major - 10., -50., -50., 0., 0., 0.});
+    KRATOS_EXPECT_VECTOR_NEAR(end.mStressVector, target, 1.e-7);
+    KRATOS_EXPECT_EQ(end.mPlasticShearStrain, initial.mPlasticShearStrain);
+    KRATOS_EXPECT_EQ(end.mPreconsolidationStress, initial.mPreconsolidationStress);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_DelayedShear, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto properties = MakeSandProperties(1., 0.9, 30., 60000.);
+    properties.SetValue(POISSON_UNLOADING_RELOADING, 0.49);
+    properties.SetValue(GEO_DILATANCY_ANGLE, -5.);
+    properties.SetValue(K0_NC, 3. / 7.);
+    properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 150.);
+    const auto integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+    const auto stress     = UblasUtilities::CreateVector({-280. / 3., -40., -40., 0., 0., 0.});
+    auto       initial    = integrator.Initialize(stress);
+    // Restore the shear history at 1.1 times the initial stress. The
+    // elastic part integrates to t = 1.25 but shear only contributes
+    // B0 (1.25^0.1 - 1.1^0.1) times the normal on the two lower faces.
+    initial.mPlasticShearStrain *= std::pow(1.1, 0.1);
+    const double axial    = -0.0005538807508958917;
+    const double lateral  = 0.00025489719667398544;
+    const auto   step     = UblasUtilities::CreateVector({axial, lateral, lateral, 0., 0., 0.});
+    const auto   end      = integrator.Integrate(initial, step);
+    const Vector expected = 1.25 * stress;
+    KRATOS_EXPECT_VECTOR_NEAR(end.mStressVector, expected, 1.e-7);
+    KRATOS_EXPECT_NEAR(end.mPlasticShearStrain, 0.012958791549122326, 1.e-11);
+    KRATOS_EXPECT_EQ(end.mPreconsolidationStress, 150.);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_NeutralRay, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // The elastic path raises b from 40 to 50 kPa and q by 10%. For
+    // m = 1 the shifted ray is neutral and q/b decreases on unloading.
+    // A second, plastic solution has b = 41.54617 kPa. Roundoff in the
+    // initial estimate must not choose between the two solutions.
+    const double axial   = -0.0001315870760174098;
+    const double lateral = 0.0002311226237551422;
+    const auto   step    = UblasUtilities::CreateVector({axial, axial, lateral, 0., 0., 0.});
+    // At 384 eps below unity the ray rate is resolved, but the
+    // predicted slip is close to 64 eps times the current history.
+    const auto   expected = UblasUtilities::CreateVector({-122., -122., -50., 0., 0., 0.});
+    const double resolved = 1. - 384. * std::numeric_limits<double>::epsilon();
+    for (const double scale : {1., 1000.}) {
+        auto properties = MakeSandProperties(scale, 1., 30., 60000.);
+        properties.SetValue(POISSON_UNLOADING_RELOADING, 0.49);
+        properties.SetValue(GEO_DILATANCY_ANGLE, -5.);
+        properties.SetValue(K0_NC, 3. / 7.);
+        properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 149.355458934883 * scale);
+        const double major  = 105.45454545454544;
+        const auto   stress = UblasUtilities::CreateVector({-major, -major, -40., 0., 0., 0.});
+        for (const double exponent : {1., std::nextafter(1., 0.), resolved}) {
+            properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, exponent);
+            const auto [initial, end, tangent] = Integrate(properties, scale * stress, step);
+            const Vector stress_in_kpa         = end.mStressVector / scale;
+            if (exponent == resolved) {
+                // Bisect B(s(lambda)) - B0 - lambda with the elastic
+                // compliance inverted after subtracting upper-edge slip.
+                KRATOS_EXPECT_NEAR(stress_in_kpa[0], -109.6800247031217, 1.e-7);
+                KRATOS_EXPECT_NEAR(stress_in_kpa[2], -41.54617393068585, 1.e-7);
+                const double slip = end.mPlasticShearStrain - initial.mPlasticShearStrain;
+                KRATOS_EXPECT_NEAR(slip, 0.00027396434098401546, 1.e-11);
+            } else {
+                KRATOS_EXPECT_VECTOR_NEAR(stress_in_kpa, expected, 1.e-7);
+                KRATOS_EXPECT_EQ(end.mPlasticShearStrain, initial.mPlasticShearStrain);
+                // For logarithmic compliance db/dF = b, with F = log(b/b0).
+                const Vector rate        = (5. * std::log(1.25)) * (expected - stress);
+                const Vector rate_in_kpa = prod(tangent, step) / scale;
+                KRATOS_EXPECT_VECTOR_NEAR(rate_in_kpa, rate, 1.e-7);
+            }
+        }
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_WeakShearGradient, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Synthetic high-friction material with Eur*dB/dq = 0.39057.
+    // A slip of twice the history tolerance alone is insufficient
+    // to start the iteration on the active branch.
+    const double exponent = 1. - 65. * std::numeric_limits<double>::epsilon();
+    const auto   start =
+        UblasUtilities::CreateVector({-451.0584096769475, -245.52920483847376, -40., 0., 0., 0.});
+    const auto step = UblasUtilities::CreateVector(
+        {-0.0017337981907700525, -3.39188416904792e-05, 0.0016659605073890942, 0., 0., 0.});
+    // Invert elastic compliance at fixed slip and bisect the
+    // consistency equation, as in HardeningSoil_NeutralRay.
+    const auto expected = UblasUtilities::CreateVector(
+        {-485.4704330037224, -263.69679567330064, -41.53044012598954, 0., 0., 0.});
+    for (const double scale : {1., 1000.}) {
+        auto properties = MakeSandProperties(scale, exponent, 80., 40200.);
+        properties.SetValue(POISSON_UNLOADING_RELOADING, 0.49);
+        properties.SetValue(GEO_HS_FAILURE_RATIO, 0.99);
+        properties.SetValue(GEO_DILATANCY_ANGLE, -5.);
+        properties.SetValue(K0_NC, 0.6);
+        properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 881.4857598611122 * scale);
+        const auto [initial, end, tangent] = Integrate(properties, scale * start, step);
+        const Vector stress_in_kpa         = end.mStressVector / scale;
+        KRATOS_EXPECT_VECTOR_NEAR(stress_in_kpa, expected, 1.e-7);
+        const double slip = end.mPlasticShearStrain - initial.mPlasticShearStrain;
+        KRATOS_EXPECT_NEAR(slip, 0.0004097382242943475, 1.e-11);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_LowFrictionRay, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Synthetic low friction and near incompressibility. When m = 1,
+    // B is constant on the ray although q loses digits in s1 - s3.
+    // An elastic increment of 10 kPa in b and 0.1 q in the principal
+    // range is admissible and must give the same branch in Pa and kPa.
+    const auto start =
+        UblasUtilities::CreateVector({-40.54472924016394, -40.272364620081966, -40., 0., 0., 0.});
+    const auto step = UblasUtilities::CreateVector(
+        {-1.5938926922215898e-6, -7.458377179996835e-8, 1.444725148621653e-6, 0., 0., 0.});
+    const auto expected =
+        UblasUtilities::CreateVector({-50.59920216418033, -50.29960108209016, -50., 0., 0., 0.});
+    for (const double scale : {1., 1000.}) {
+        auto properties = MakeSandProperties(scale, 1., 0.5, 60000.);
+        properties.SetValue(POISSON_UNLOADING_RELOADING, 0.4999);
+        properties.SetValue(GEO_DILATANCY_ANGLE, -5.);
+        properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 60.827834429202284 * scale);
+        const auto [initial, end, tangent] = Integrate(properties, scale * start, step);
+        const Vector stress_in_kpa         = end.mStressVector / scale;
+        KRATOS_EXPECT_VECTOR_NEAR(stress_in_kpa, expected, 1.e-7);
+        KRATOS_EXPECT_EQ(end.mPlasticShearStrain, initial.mPlasticShearStrain);
     }
 }
 } // namespace Kratos::Testing
