@@ -65,8 +65,9 @@ StressPath CompressSample(const ConstitutiveLawDimension& rDimension,
                 if (std::abs(residual) <= 1.e-9 * CellPressure) break;
                 lateral -= residual / (tangent(1, 1) + tangent(1, 2));
             }
-            if (!Sealed)
+            if (!Sealed) {
                 KRATOS_EXPECT_NEAR(trial.mStressVector[1], -CellPressure, 1.e-9 * CellPressure);
+            }
             KRATOS_EXPECT_NEAR(trial.mStressVector[1], trial.mStressVector[2], 1.e-8);
             KRATOS_EXPECT_TRUE(trial.mPlasticShearStrain >= state.mPlasticShearStrain);
             KRATOS_EXPECT_TRUE(trial.mPreconsolidationStress >= state.mPreconsolidationStress);
