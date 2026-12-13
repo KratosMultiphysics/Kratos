@@ -877,6 +877,9 @@ three values. They must be finite, nonnegative and compatible with the
 effective stress and cutoff settings. A restored cap supersedes the initial
 intercept. Avoid applying an additional preload during transfer.
 UPw elements transfer the history saved at the end of a solution step.
+The mixed-order element retrieves the finalized effective stress together
+with the history. This keeps them consistent when displacement convergence
+accepts the last update without recomputing reactions.
 After directly setting integration-point history, finalize a solution step
 before starting a new stage or the last finalized history will be used.
 The law returns the **committed** `CAUCHY_STRESS_VECTOR` (read-only) and

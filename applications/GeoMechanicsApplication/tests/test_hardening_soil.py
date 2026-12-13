@@ -188,6 +188,27 @@ class KratosGeoMechanicsHardeningSoilStageTests(KratosUnittest.TestCase):
                     for i, actual in enumerate(continuation, len(first)):
                         self.assert_same_points(actual, reference[i])
 
+    def test_displacement_convergence_without_reactions(self):
+        # The default displacement criterion can accept the updated
+        # displacement without another assembly of the internal forces.
+        for mesh in MESHES:
+            with self.subTest(mesh=mesh):
+                model = Kratos.Model()
+                run_stage(model, mesh, [0.001], k0=True)
+                suffix = "3d" if mesh == "3d" else "2d"
+                material = INPUTS / f"MaterialParametersHardeningSoil_{suffix}.json"
+                stage = OedometerStage(model, mesh, [0.001], material)
+                settings = stage._GetSolver().settings
+                settings["compute_reactions"].SetBool(False)
+                settings["convergence_criterion"].SetString("displacement_criterion")
+                stage.Run()
+
+                # Starting a new stage with no further displacement must
+                # recover stress and history at the same accepted strain.
+                continued = run_stage(restart(model), mesh, [0.0])[0]
+                self.assert_same_points(continued, stage.results[0])
+                self.assert_primary_compression(continued, mesh, 0.001)
+
     def test_independent_integration_points(self):
         model = Kratos.Model()
         run_stage(model, "plane_strain", [0.001], k0=True)
