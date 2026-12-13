@@ -170,6 +170,18 @@ residual. The first comparison input is the baseline. Add `--plot` to either com
 command for optional Matplotlib overlays. Compare at measured settlements by linear
 interpolation within the computed range. Exclude the two table anchors from the RMSE.
 
+To check whether a coarse mesh can reach the diagnostic settlement, use
+one cell per half-width and refine the prescribed step separately.
+
+```sh
+for ds in 0.5 0.25 0.125; do
+    python3 hardening_soil_footing.py --divisions 1 --settlement-mm 150 \
+        --step-mm "$ds" "$out/one-$ds.csv"
+done
+python3 test_hardening_soil_footing/compare_footing.py "$out/mesh9.csv" \
+    "$out"/one-*.csv --output "$out/diagnostic"
+```
+
 The following are separate limit tests. Run individually and retain the last
 accepted settlement even when the analysis exits with an error.
 
@@ -177,6 +189,7 @@ accepted settlement even when the analysis exits with an error.
 python3 hardening_soil_footing.py --divisions 10 "$out/mesh10.csv"
 python3 hardening_soil_footing.py --settlement-mm 150 "$out/diagnostic.csv"
 python3 hardening_soil_footing.py --divisions 4 --settlement-mm 150 "$out/coarse.csv"
+python3 hardening_soil_footing.py --divisions 2 --settlement-mm 150 "$out/two.csv"
 ```
 
 ## Results
@@ -227,10 +240,29 @@ this range to correct the refined result. On the nine-cell mesh the 0.5 m case
 gives 1,369 kN. The ungraded case stops during placement and the 1.5 m case near
 23.5 mm.
 
-The 150 mm request stops near 25.18 mm and 1,503 kN. Minor compression immediately
-outside the bed approaches zero. Even four cells stop near 54 mm. No 150 mm force
-or capacity is inferred. A finite-deformation analysis with an appropriate
-soil–footing interface would be needed to investigate larger movements.
+### Large-settlement diagnostic
+
+The last accepted settlement depends strongly on the cell size $h=1502/n$ mm
+at the edge of the plate. The table uses the original material card and
+0.5 mm steps. The 150 mm target terminates the one-cell run. The other runs
+exhaust the step reductions as the minor compression outside the bed approaches zero.
+
+| Cells per half-width | Load at 25 mm (kN) | Last settlement $s$ (mm) | $s/h$ | Last load (kN) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 2,207 | 150.00 | 0.100 | 10,397 |
+| 2 | 1,800 | 108.21 | 0.144 | 6,408 |
+| 4 | 1,614 | 53.97 | 0.144 | 3,126 |
+| 9 | 1,494 | 25.18 | 0.151 | 1,503 |
+
+The one-cell result at 150 mm is 1.44% above the measured 10,250 kN.
+At 25 mm it is 57.57% below the measured load and 47.72% above the
+nine-cell result. At 100 mm, changing from one to two cells reduces
+the load from 7,310 to 5,983 kN. Refining the step to 0.25 and 0.125 mm
+on the one-cell mesh gives 10,398.44 and 10,399.02 kN at 150 mm.
+The small step sensitivity on that mesh does not establish spatial convergence.
+The coarse endpoint provides no estimate of the refined bearing capacity.
+Larger movements would require a finite-deformation analysis with an
+appropriate soil–footing interface.
 
 To diagnose the limit, sample `CAUCHY_STRESS_VECTOR` and `ENGINEERING_STRAIN_VECTOR`
 at all sand integration points after each accepted load step. Build symmetric tensors
