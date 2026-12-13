@@ -77,6 +77,17 @@ class LaboratoryStage(GeoMechanicsAnalysis):
             else:
                 node.Fix(Kratos.WATER_PRESSURE)
 
+        if self.oedometer:
+            # A rigid loading plate transmits a prescribed resultant. At
+            # complete unloading the released surface has no shear stiffness
+            # to restrain differential vertical motion of its nodes.
+            part = self.GetComputingModelPart()
+            top = [node for node in part.Nodes if node.Y0 == 1.0]
+            for index, node in enumerate(top[1:], 1):
+                part.CreateNewMasterSlaveConstraint(
+                    "LinearMasterSlaveConstraint", index, top[0], Kratos.DISPLACEMENT_Y,
+                    node, Kratos.DISPLACEMENT_Y, 1.0, 0.0)
+
         if not self.equilibrate and not self.axisymmetric and not self.oedometer:
             # A tied plastic edge allows stress-neutral transverse distortion.
             # In the homogeneous test use a single unknown radial displacement.

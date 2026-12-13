@@ -103,6 +103,32 @@ class KratosGeoMechanicsHardeningSoilValidationTests(KratosUnittest.TestCase):
                     self.assertAlmostEqual(deviator, q, delta=0.01 * q)
                     self.assertAlmostEqual(state["volume_pct"], volume, delta=0.02)
 
+    def test_karlsruhe_complete_unloading(self):
+        # The last extension starts at b = 0.111/N kPa on s_r = K_p b.
+        # With zero radial strain, the axial rebound is 9.67152720636
+        # times the integral of 1/Eur from zero to b (see laboratory README).
+        # The first two cross the stiffness floor. At 20 subdivisions
+        # the complete unloading increment lies below it.
+        rebounds = ((5, 0.08788884943772918), (8, 0.06192276042681442),
+                    (20, 0.02554316548218719))
+        for dimension in (2, 3):
+            for steps, rebound in rebounds:
+                with self.subTest(dimension=dimension, substeps=steps):
+                    path = oe9("OE9", substeps=steps, dimension=dimension)
+                    index = 55 * steps
+                    before, end = path[index - 1:index + 1]
+                    # First arrival, in kPa and percentage points. Check
+                    # the one-step extension to the global solver accuracy.
+                    self.assertAlmostEqual(before["vertical_kpa"], 0.111 / steps, delta=1.e-9)
+                    self.assertAlmostEqual(end["vertical_kpa"], 0.0, delta=1.e-9)
+                    self.assertAlmostEqual(end["radial_kpa"], 0.0, delta=1.e-9)
+                    self.assertAlmostEqual(before["axial_pct"] - end["axial_pct"],
+                                           rebound, delta=1.e-9)
+                    self.assertLess(end["strain_spread"], 1.e-10)
+                    self.assertAlmostEqual(end["gamma"], before["gamma"], delta=1.e-12)
+                    self.assertAlmostEqual(end["pc_kpa"], before["pc_kpa"], delta=1.e-9)
+                    self.assertAlmostEqual(path[-1]["vertical_kpa"], 407.089, delta=1.e-6)
+
     def test_karlsruhe_oedometer(self):
         # The measured and exported pressure histories have distinct extrema.
         # Reference strains follow differential constrained compression with

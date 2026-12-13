@@ -44,8 +44,9 @@ equilibrates uniform effective stress with fixed zero pore pressure.
 The next stage starts at this datum. Triaxial loading prescribes homogeneous
 axial strain, with total normal traction on the lateral faces. A single
 radial degree of freedom in 3D enforces transverse symmetry at plastic
-edges. The oedometer fixes lateral displacement and prescribes platen
-stress. The axisymmetric top line load includes $2\pi r$.
+edges. The oedometer fixes lateral displacement. All top nodes share one
+unknown vertical displacement under a prescribed platen load. The
+axisymmetric top line load includes $2\pi r$.
 
 All tables use compression-positive effective stresses in kPa and strains
 in percent, with $q=s_v-s_r$ and $p'=s_r+q/3$. Output includes the shear
@@ -190,6 +191,29 @@ branches. The computed reload ends below the original shortening because
 the lateral and axial principal directions exchange on unloading, and
 shear flow can continue during extension. Zero vertical stress is a
 singular control point. Use first arrival without imposing a strain dwell.
+
+For the last unloading step of OE9 the radial effective stress is
+$K b$, where $K=(1+\sin\phi)/(1-\sin\phi)$ and $b$ is vertical
+pressure. With $\eta=(1+\sin\psi)/(1-\sin\psi)$, the weighted sum
+$d\varepsilon_v+2\eta\,d\varepsilon_r$ cancels the peak slip.
+Here $\varepsilon_v$ denotes vertical strain. At zero radial strain
+the rebound from pressure $b$ to zero is
+
+```math
+\Delta\varepsilon_\mathrm{rebound}
+=\left[1-2\nu K+2\eta\{(1-\nu)K-\nu\}\right]
+\int_0^b\frac{ds}{E_\mathrm{ur}(s)}.
+```
+
+The factor in brackets is 9.67152720636. Integrate through the
+0.01 kPa stiffness floor. With five or eight subdivisions the
+last positive load is 0.0222 or 0.013875 kPa and the rebound is
+0.08788885 or 0.06192276 percentage points. At 20 subdivisions the
+whole step from 0.00555 kPa uses the floor stiffness and the rebound
+is 0.02554317 percentage points. The limiting vertical stiffness is
+21.72793 kPa. At complete release the shear stiffness
+vanishes. A rigid platen prevents differential motion of the top
+nodes without prescribing the rebound.
 
 The published PLAXIS history loads to 400.003520 kPa and ends at
 50.000144 kPa. The predicted elastic rebound is 0.27011 pp.
