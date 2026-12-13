@@ -750,6 +750,35 @@ $10^{-4}$ kPa confinement with the same relative gap.
 relabeling axes. With a prescribed gap of $10^{-11}$ kPa at $0.1$ kPa
 confinement this avoids rounding the inputs during the transformation.
 
+For example, use the [loose Hostun parameters](#independent-triaxial-calculation)
+and unload in one increment. Use the initial enclosing histories for the
+stress below and a 0.01 kPa stiffness floor. These components are
+compression-positive with engineering shear strain. Negate both vectors
+at the Kratos interface.
+
+| Component | Initial stress (kPa) | Strain increment |
+|---|---:|---:|
+| $xx$ | 29.280736357659435 | -0.0027754484542009653 |
+| $yy$ | 24.58645627876397 | -0.001989017938381894 |
+| $zz$ | 22.132807363576596 | -0.0015787785926720298 |
+| $xy$ | -10.16699539776463 | 0.003397664203791037 |
+| $yz$ | 3.161078238001315 | -0.001052856966030183 |
+| $xz$ | -6.2274819197896125 | 0.0020803254259286743 |
+
+Read as binary64, then multiply stress and pressure-valued properties by
+1,000 in binary64 for the Pa case. Both paths end near $s_3=0.03125$ kPa.
+Solving the elastic pressure equation above at 88 digits for each represented
+input gives gaps of $3.124014$ and $3.125599$ times $10^{-12}$ kPa.
+Centered stress differences on these high-precision solutions at strain
+steps $10^{-24}$ to $10^{-30}$ give tangent infinity norms of 17,586.182
+and 17,586.417 kPa. After conversion to kPa the norm of the difference
+is $\|D_\mathrm{Pa}-D_\mathrm{kPa}\|_\infty=4.860832$ kPa.
+By the triangle inequality, approximations within $10^{-4}$ relative to
+their respective derivatives must differ by at least 1.34357 kPa.
+Thus a $10^{-9}$ relative unit comparison cannot hold uniformly for
+smooth tangents at arbitrarily small gaps. Multiplication by 1,024
+preserves the represented stress and gives identical converted derivatives.
+
 #### Small elastic gaps and short floor crossings
 
 An elastic unloading step can leave a minor gap smaller than one unit
