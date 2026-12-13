@@ -194,9 +194,10 @@ public:
             mPrincipalStrain    = values;
             if (mAtOrigin) mInitialDirections = std::move(axes);
         }
-        mInitialModulus = mrMaterial.Eur(mInitialConfinement);
-        mScale          = std::max(mrMaterial.ReferencePressure(), norm_inf(principal));
-        mSlipScale      = mInitialModulus;
+        mInitialModulus   = mrMaterial.Eur(mInitialConfinement);
+        mInitialMagnitude = norm_inf(principal);
+        mScale            = std::max(mrMaterial.ReferencePressure(), mInitialMagnitude);
+        mSlipScale        = mInitialModulus;
         if (mAtOrigin && mrState.mPreconsolidationStress == 0.0) {
             // Balance shear and elasticity with their geometric mean.
             // No initial stress enters the residual at the virgin origin.
@@ -295,6 +296,7 @@ private:
     Matrix                            mInitialDirections;
     double                            mVolumeIncrement    = 0.0;
     bool                              mUseCompliance      = true;
+    double                            mInitialMagnitude   = 0.0;
     double                            mInitialConfinement = 0.0;
     double                            mInitialRatio       = 0.0;
     double                            mInitialPosition    = 0.5;
@@ -1282,7 +1284,8 @@ PrincipalMatrix StressMap(const HardeningSoilMaterial& rMaterial,
                           const Correction&            rPoint,
                           const PrincipalVector&       rLoading,
                           const PrincipalVector&       rMinor,
-                          double                       RepeatedShearRatio)
+                          double                       RepeatedShearRatio,
+                          double                       EndSlope)
 {
     const bool elastic = rPoint.IsElastic();
     // On complete elastic release the incoming minor direction need
@@ -1292,7 +1295,7 @@ PrincipalMatrix StressMap(const HardeningSoilMaterial& rMaterial,
         const double compliance =
             rPoint.mCompaction > 0.0 ? rMaterial.CapCompliance(rPoint.mCap.mPressure) : 0.0;
         const double change   = sum(rPoint.mPlasticStress - rLoading) / 3.0;
-        const double ratio    = 1.0 / (1.0 + bulk * compliance + rPoint.mEndDerivative * change);
+        const double ratio    = 1.0 / (1.0 + bulk * compliance + EndSlope * change);
         const double coupling = (ratio - RepeatedShearRatio) / 3.0;
         return RepeatedShearRatio * IdentityMatrix(3) + ScalarMatrix(3, 3, coupling);
     }
@@ -1302,7 +1305,7 @@ PrincipalMatrix StressMap(const HardeningSoilMaterial& rMaterial,
     PrincipalMatrix jacobian = rPoint.mJacobian;
     if (elastic) {
         jacobian = IdentityMatrix(3);
-        noalias(jacobian) -= rPoint.mEndDerivative * outer_prod(rLoading, rMinor);
+        noalias(jacobian) -= EndSlope * outer_prod(rLoading, rMinor);
     }
     PrincipalMatrix inverse     = ZeroMatrix(3, 3);
     double          determinant = 0.0;
@@ -1326,7 +1329,32 @@ void PrincipalReturn::UpdateConstitutiveSensitivity(const Correction& rPoint,
         return;
     }
 
-    const double start_slope = mrMaterial.MeanEurDerivative(rPoint.mStress[2], mInitialConfinement);
+    const bool released = rPoint.IsElastic() && rPoint.mStress[0] == 0.;
+    std::optional<SoilMaterial::ElasticRate> refined;
+    if (rPoint.IsElastic()) {
+        // The axis at a small gap and the active fraction in a short
+        // crossing of the floor both involve ratios of small differences.
+        const double scale = norm_inf(rPoint.mStress);
+        const double gap   = rPoint.mStress[1] - rPoint.mStress[2];
+        const double floor = mrMaterial.PressureFloor();
+        const double distance =
+            std::max(std::abs(mInitialConfinement - floor), std::abs(rPoint.mStress[2] - floor));
+        const double threshold   = std::sqrt(relative_tolerance);
+        const double trial_scale = std::max(scale, mInitialMagnitude);
+        const bool   close    = rPoint.mEndDerivative != 0. && gap > relative_tolerance * scale &&
+                                gap <= threshold * trial_scale;
+        const bool   incoming = released && rPoint.mEndDerivative != 0.;
+        if (incoming || close || distance <= threshold * LocalScale(rPoint.mStress)) {
+            refined = mrMaterial.RefineElasticRate(mrState.mStressVector, mInitialDirections,
+                                                   mrIncrement, rPoint.mStress, rPoint.mDirections,
+                                                   admissibility_tolerance * scale);
+        }
+    }
+    const auto&  r_axes = refined ? refined->mDirections : rPoint.mDirections;
+    const double b1     = rPoint.mStress[2];
+    const double start_slope =
+        refined ? refined->mStartDerivative : mrMaterial.MeanEurDerivative(b1, mInitialConfinement);
+    const double end_slope   = refined ? refined->mEndDerivative : rPoint.mEndDerivative;
     const bool   hardening   = rPoint.mShear.mHardening > mrState.mPlasticShearStrain;
     const bool   compacting  = rPoint.mCompaction > 0.0;
     const double nu          = mrMaterial.PoissonRatio();
@@ -1338,11 +1366,11 @@ void PrincipalReturn::UpdateConstitutiveSensitivity(const Correction& rPoint,
     Matrix          elastic_derivative;
     PrincipalVector elastic = ZeroVector(3);
     if (use_strain) {
-        loading             = ToPrincipalStrainFrame(mrIncrement, rPoint.mDirections) / (1.0 + nu);
-        const auto previous = ToPrincipalFrame(mrState.mStressVector, rPoint.mDirections);
+        loading             = ToPrincipalStrainFrame(mrIncrement, r_axes) / (1.0 + nu);
+        const auto previous = ToPrincipalFrame(mrState.mStressVector, r_axes);
         elastic             = prod(compliance, rPoint.mStress + Diagonal(previous));
     } else {
-        loading            = ToPrincipalFrame(mElasticIncrement, rPoint.mDirections);
+        loading            = ToPrincipalFrame(mElasticIncrement, r_axes);
         elastic_derivative = prod(mrUnitStiffness, rIncrementDerivative);
     }
     double shear_ratio = rPoint.IsElastic() ? 1.0 : 0.0;
@@ -1350,19 +1378,19 @@ void PrincipalReturn::UpdateConstitutiveSensitivity(const Correction& rPoint,
         const bool virgin = mrState.mPlasticShearStrain == 0.0;
         shear_ratio       = HydrostaticShearRatio(mrMaterial, rPoint, virgin);
     }
-    const double gap_tolerance = relative_tolerance * LocalScale(rPoint.mTrial);
-    const auto   load          = Diagonal(loading);
-    const bool   released      = rPoint.mStress[0] == 0.0 && rPoint.IsElastic();
-    const auto   minor         = released ? mInitialMinorGradient : MinorGradient(rPoint.mStress);
-    const auto   stress_map    = StressMap(mrMaterial, rPoint, load, minor, shear_ratio);
+    const double gap_tolerance  = relative_tolerance * LocalScale(rPoint.mTrial);
+    const auto   load           = Diagonal(loading);
+    const auto&  r_initial_axes = released ? r_axes : mInitialDirections;
+    const auto   minor          = released ? mInitialMinorGradient : MinorGradient(rPoint.mStress);
+    const auto   stress_map = StressMap(mrMaterial, rPoint, load, minor, shear_ratio, end_slope);
 
     for (std::size_t j = 0; j < size; ++j) {
         auto            sensitivity_column = column(rSensitivity, j);
         const Vector    previous           = subrange(sensitivity_column, 0, size);
-        const auto      initial   = Diagonal(ToPrincipalFrame(previous, mInitialDirections));
-        const double    old_minor = inner_prod(mInitialMinorGradient, initial);
-        const double    change    = start_slope * old_minor;
-        PrincipalVector history   = ZeroVector(3);
+        const auto      initial            = Diagonal(ToPrincipalFrame(previous, r_initial_axes));
+        const double    old_minor          = inner_prod(mInitialMinorGradient, initial);
+        const double    change             = start_slope * old_minor;
+        PrincipalVector history            = ZeroVector(3);
         if (hardening) noalias(history) += rSensitivity(size, j) * rPoint.mShear.FlowDirection();
         if (compacting && rSensitivity(size + 1, j) != 0.0) {
             const double compliance = mrMaterial.CapCompliance(mrState.mPreconsolidationStress);
@@ -1373,9 +1401,9 @@ void PrincipalReturn::UpdateConstitutiveSensitivity(const Correction& rPoint,
         if (use_strain) {
             // Differentiate the strain residual directly. Forming the
             // elastic trial stress first loses precision as nu approaches 1/2.
-            rotated           = ToPrincipalFrame(previous, rPoint.mDirections);
+            rotated           = ToPrincipalFrame(previous, r_axes);
             const auto step   = column(rIncrementDerivative, j);
-            const auto strain = ToPrincipalStrainFrame(step, rPoint.mDirections);
+            const auto strain = ToPrincipalStrainFrame(step, r_axes);
             rhs = prod(compliance, Diagonal(rotated)) + (change / rPoint.mModulus) * elastic +
                   rPoint.mModulus * (Diagonal(strain) + history);
             if (rPoint.mIsochoric) {
@@ -1386,7 +1414,7 @@ void PrincipalReturn::UpdateConstitutiveSensitivity(const Correction& rPoint,
         } else {
             const auto   step  = column(elastic_derivative, j);
             const Vector trial = previous + rPoint.mModulus * step + change * mElasticIncrement;
-            rotated            = ToPrincipalFrame(trial, rPoint.mDirections);
+            rotated            = ToPrincipalFrame(trial, r_axes);
             rhs                = Diagonal(rotated) - change * rPoint.mPlasticStress +
                                  rPoint.mModulus * prod(NormalStiffness(), history);
         }
@@ -1398,7 +1426,7 @@ void PrincipalReturn::UpdateConstitutiveSensitivity(const Correction& rPoint,
 
         // Spectral derivative of the rotating frame. On a persistent plastic
         // edge the relative rotation within the tied eigenspace has no effect.
-        noalias(rotated) += (rPoint.mEndDerivative * inner_prod(principal, minor)) * loading;
+        noalias(rotated) += (end_slope * inner_prod(principal, minor)) * loading;
         for (std::size_t a = 0; a < 3; ++a) {
             rotated(a, a) = principal[a];
             for (std::size_t b = a + 1; b < 3; ++b) {
@@ -1412,8 +1440,7 @@ void PrincipalReturn::UpdateConstitutiveSensitivity(const Correction& rPoint,
                 rotated(b, a) = rotated(a, b);
             }
         }
-        const auto& r_axes = rPoint.mDirections;
-        const auto  tensor = GeoMechanicsMathUtilities::RotateSecondOrderTensor(rotated, r_axes);
+        const auto tensor = GeoMechanicsMathUtilities::RotateSecondOrderTensor(rotated, r_axes);
         subrange(sensitivity_column, 0, size) = MathUtils<>::StressTensorToVector(tensor, size);
     }
 }

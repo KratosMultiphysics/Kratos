@@ -413,6 +413,58 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ElasticUnits, KratosGeoMechanicsFastSuit
     KRATOS_EXPECT_NEAR(norm_frobenius(pa - kpa), 0., 1.e-9 * norm_frobenius(kpa));
 }
 
+namespace
+{
+Matrix CheckElasticRate(const Properties& rProperties,
+                        const Vector&     rStart,
+                        const Vector&     rIncrement,
+                        const Vector&     rExpectedRate,
+                        double            Scale)
+{
+    const auto integrator = HardeningSoilIntegrator{rProperties, ThreeDimensional{}};
+    const auto initial    = integrator.Initialize(Scale * rStart);
+    auto       tangent    = Matrix{};
+    const auto state      = integrator.Integrate(initial, rIncrement, &tangent);
+    KRATOS_EXPECT_EQ(state.mPlasticShearStrain, initial.mPlasticShearStrain);
+    KRATOS_EXPECT_EQ(state.mPreconsolidationStress, initial.mPreconsolidationStress);
+    tangent /= Scale;
+    const double tolerance = 1.e-4 * norm_inf(rExpectedRate);
+    KRATOS_EXPECT_VECTOR_NEAR(column(tangent, 0), rExpectedRate, tolerance);
+    return tangent;
+}
+
+void CheckElasticUnits(const Vector& rStart, const Vector& rIncrement, const Vector& rRate)
+{
+    // The initial stresses convert exactly from kPa to Pa. The floor is inactive.
+    const auto kpa = CheckElasticRate(MakeHostunProperties(), rStart, rIncrement, rRate, 1.);
+    const auto pa = CheckElasticRate(MakeHostunProperties(1000.), rStart, rIncrement, rRate, 1000.);
+    KRATOS_EXPECT_NEAR(norm_frobenius(pa - kpa), 0., 1.e-9 * norm_frobenius(kpa));
+}
+
+void CheckAxisCycle(const Vector& rStart, const Vector& rIncrement, double Pressure, double Eur)
+{
+    constexpr auto cycle = std::array<std::size_t, 6>{2, 0, 1, 5, 3, 4};
+    Vector         rotated_start(6);
+    Vector         rotated_increment(6);
+    for (std::size_t i = 0; i < cycle.size(); ++i) {
+        rotated_start[i]     = rStart[cycle[i]];
+        rotated_increment[i] = rIncrement[cycle[i]];
+    }
+    const auto integrator = HardeningSoilIntegrator{MakeHostunProperties(), ThreeDimensional{}};
+    auto       tangent    = Matrix{};
+    auto       rotated    = Matrix{};
+    const auto state   = integrator.Integrate(integrator.Initialize(rStart), rIncrement, &tangent);
+    const auto initial = integrator.Initialize(rotated_start);
+    const auto other   = integrator.Integrate(initial, rotated_increment, &rotated);
+    for (std::size_t i = 0; i < cycle.size(); ++i) {
+        KRATOS_EXPECT_NEAR(other.mStressVector[i], state.mStressVector[cycle[i]], 1.e-9 * Pressure);
+        for (std::size_t j = 0; j < cycle.size(); ++j) {
+            KRATOS_EXPECT_NEAR(rotated(i, j), tangent(cycle[i], cycle[j]), 1.e-9 * Eur);
+        }
+    }
+}
+} // namespace
+
 KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_CyclicPermutation, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // At constant b = 0.1 kPa, unload the first two directions by
@@ -424,26 +476,212 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_CyclicPermutation, KratosGeoMechanicsFas
     const Vector     start   = -b * UblasUtilities::CreateVector({2.78, 1.1, 1., 0., 0., 0.});
     const auto       factors = UblasUtilities::CreateVector(
         {-1. + 0.2 * 0.1 - 0.4 * h, 0.2 - 0.1 + 0.8 * h, 0.2 * 1.1 + 0.8 * h, 0., 2.4 * h, 0.});
-    const Vector   increment = -b * factors / eur;
-    constexpr auto cycle     = std::array<std::size_t, 6>{2, 0, 1, 5, 3, 4};
-    Vector         rotated_start(6);
-    Vector         rotated_increment(6);
-    for (std::size_t i = 0; i < cycle.size(); ++i) {
-        rotated_start[i]     = start[cycle[i]];
-        rotated_increment[i] = increment[cycle[i]];
-    }
+    const Vector increment = -b * factors / eur;
+    CheckAxisCycle(start, increment, b, eur);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_RotatedPair, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Raise the minor stress from 100 to 120 kPa during unloading.
+    // The final principal stresses are 120 times (1.5, 1+h, 1).
+    // Major and middle directions are parallel to (1,1,1) and (1,-1,0).
+    // A cyclic permutation introduces no rounding in the input components.
+    constexpr double b       = 100.;
+    constexpr double ratio   = 1.2;
+    constexpr double h       = 1.e-10;
+    constexpr double major   = (1.5 - 1.) / 3.;
+    constexpr double middle  = 0.5 * h;
+    constexpr double xx      = (1. + major + middle) * ratio - 2.78;
+    constexpr double yy      = (1. + major + middle) * ratio - 1.1;
+    constexpr double zz      = (1. + major) * ratio - 1.;
+    const double     modulus = 60000. * (ratio - 1.) * 0.35 / std::expm1(0.35 * std::log(ratio));
+    const Vector     start   = -b * UblasUtilities::CreateVector({2.78, 1.1, 1., 0., 0., 0.});
+    const auto       factors = UblasUtilities::CreateVector(
+        {xx - 0.2 * (yy + zz), yy - 0.2 * (xx + zz), zz - 0.2 * (xx + yy),
+         2.4 * ratio * (major - middle), 2.4 * ratio * major, 2.4 * ratio * major});
+    CheckAxisCycle(start, -b * factors / modulus, b, modulus);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_CloseTriple, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Start at (2.5, 1.25, 1) kPa. Unload towards 1.2 I with principal
+    // differences 2e-10 and 1e-10 kPa in the frame 2/3 ones - I.
+    // For the supplied binary strains solve b = min_eig(S0 + E*(b) K de)
+    // independently at 68 digits. For unit axial strain use
+    // db = E* (v^T K_xx v) / (1 - E*' v^T (K de) v) with minor axis v.
+    const auto start     = UblasUtilities::CreateVector({-2.5, -1.25, -1., 0., 0., 0.});
+    const auto increment = UblasUtilities::CreateVector(
+        {0.00041633106458225153, -5.3215248886127675e-05, -0.00014712451158731626,
+         6.67798922962866e-14, -8.347489039281242e-14, 1.6694956392435547e-14});
+    const auto reference =
+        UblasUtilities::CreateVector({2896.936074162056, 862.281805948127, 987.779794460192,
+                                      -4.46214884196e-8, 5.57768772442e-8, -1.11553609584e-8});
+    CheckElasticUnits(start, increment, reference);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_UnloadingGap, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // The gap of 9.43e-13 kPa exceeds the final tie tolerance but is below
+    // one ulp of the initial major stress. Evaluate the same implicit rate
+    // as in CloseTriple for the supplied strain, retaining all input digits.
+    const auto start     = UblasUtilities::CreateVector({-10240., -5120., -4096., 0., 0., 0.});
+    const auto increment = UblasUtilities::CreateVector({
+        0.03521927453720732,
+        0.00944897007567342,
+        0.004294919669309035,
+        6.990628264064283e-8,
+        -1.3981256527457464e-7,
+        6.990628263393184e-8,
+    });
+    const auto reference =
+        UblasUtilities::CreateVector({37766.5494601827, -47342.3402195010, -24628.4257046406,
+                                      -0.154038591279, 0.308077182543, -0.154038591264});
+    CheckElasticUnits(start, increment, reference);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ObliqueUnloading, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Rotate diag(1280, 512, 512) kPa with the quaternion (2,2,3,2) / sqrt(21).
+    // The supplied components have a 4.54e-14 kPa minor gap. Retain it
+    // in the initial pressure for the 88-digit elastic reference solution.
+    // After unloading the minor gap is only 2e-12 kPa at about 0.03125 kPa.
+    auto properties = MakeHostunProperties();
+    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.15);
+    const auto start     = UblasUtilities::CreateVector({
+        -555.5374149659864,
+        -1208.5986394557824,
+        -539.8639455782313,
+        174.14965986394557,
+        139.31972789115645,
+        -34.82993197278912,
+    });
+    const auto increment = UblasUtilities::CreateVector({
+        0.0031583240433189774,
+        0.015183213529936072,
+        0.0028695499272271214,
+        -0.006413136292539734,
+        -0.0051311535022043496,
+        0.0012829034591533028,
+    });
+    const auto reference =
+        UblasUtilities::CreateVector({47165.2207240644, -36822.3243840181, -6430.38740967398,
+                                      7914.28287710684, 6332.22162291214, -1583.19742737562});
+    CheckElasticRate(properties, start, increment, reference, 1.);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_FloorCrossing, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // The old major axis becomes the minor one. Move b between f(1 +/- 1e-9)
+    // across the floor f = 0.01 kPa. The fraction of this interval above f
+    // enters both pressure derivatives. Use the implicit elastic derivative
+    // at 88 digits for the actual binary inputs, with a 1e-4 relative limit.
+    const auto integrator = HardeningSoilIntegrator{MakeHostunProperties(), PlaneStrain{}};
+    const auto start      = UblasUtilities::CreateVector(
+        {-0.024999999975000003, -0.012499999987500001, -0.009999999990000001, 0.});
+    const auto increment = UblasUtilities::CreateVector(
+        {0.00010947947172186094, -6.170661156045769e-05, -1.791482272308665e-05, 0.});
+    const auto expected = UblasUtilities::CreateVector(
+        {-0.010000000010000001, -0.019000000019000002, -0.011000000011000002, 0.});
+    const auto initial = integrator.Initialize(start);
+    auto       tangent = Matrix{};
+    const auto state   = integrator.Integrate(initial, increment, &tangent);
+    KRATOS_EXPECT_VECTOR_NEAR(state.mStressVector, expected, 1.e-9 * norm_inf(expected));
+    KRATOS_EXPECT_EQ(state.mPlasticShearStrain, initial.mPlasticShearStrain);
+    KRATOS_EXPECT_EQ(state.mPreconsolidationStress, initial.mPreconsolidationStress);
+    KRATOS_EXPECT_NEAR(tangent(0, 0), 122.62450831402207, 1.e-4 * 122.62450831402207);
+    KRATOS_EXPECT_NEAR(tangent(1, 0), 61.293095101884944, 1.e-4 * 61.293095101884944);
+    KRATOS_EXPECT_NEAR(tangent(3, 3), 62.79716079794403, 1.e-4 * 62.79716079794403);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_RateInputSize, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    const auto   material  = HardeningSoilMaterial{MakeHostunProperties()};
+    const Matrix axes      = IdentityMatrix(3);
+    const Vector start     = ZeroVector(4);
+    const auto   principal = material.PrincipalStresses(start);
+    const auto refine = [&](const Matrix& rOldAxes, const Vector& rIncrement, const Matrix& rAxes) {
+        return material.RefineElasticRate(start, rOldAxes, rIncrement, principal, rAxes, 0.);
+    };
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(refine(IdentityMatrix(2), start, axes),
+                                      "Invalid Hardening Soil elastic rate dimensions");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(refine(axes, ZeroVector(6), axes),
+                                      "Invalid Hardening Soil elastic rate dimensions");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(refine(axes, start, IdentityMatrix(4)),
+                                      "Invalid Hardening Soil elastic rate dimensions");
+    KRATOS_EXPECT_FALSE(refine(axes, start, axes).has_value());
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_RotatedGap, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Rotate the initial (40,20,16) kPa by cos(theta) = 3/5 and sin(theta) = 4/5.
+    // The final minor gap is 5.424e-7 kPa, below sqrt(epsilon) times 40 kPa
+    // but above sqrt(epsilon) times the largest rotated component. Check the
+    // implicit derivative for the represented inputs at the rotation tolerance.
     const auto integrator = HardeningSoilIntegrator{MakeHostunProperties(), ThreeDimensional{}};
-    auto       tangent    = Matrix{};
-    auto       rotated    = Matrix{};
-    const auto state      = integrator.Integrate(integrator.Initialize(start), increment, &tangent);
-    const auto initial    = integrator.Initialize(rotated_start);
-    const auto other      = integrator.Integrate(initial, rotated_increment, &rotated);
-    for (std::size_t i = 0; i < cycle.size(); ++i) {
-        KRATOS_EXPECT_NEAR(other.mStressVector[i], state.mStressVector[cycle[i]], 1.e-9 * b);
-        for (std::size_t j = 0; j < cycle.size(); ++j) {
-            KRATOS_EXPECT_NEAR(rotated(i, j), tangent(cycle[i], cycle[j]), 1.e-9 * eur);
-        }
-    }
+    const auto start      = UblasUtilities::CreateVector({
+        -27.2,
+        -32.800000000000004,
+        -16.,
+        -9.600000000000003,
+        0.,
+        0.,
+    });
+    const auto increment  = UblasUtilities::CreateVector({
+        0.0024255520812503048,
+        0.003364292805858398,
+        0.0005534000528028073,
+        0.0032110753932089527,
+        -8.360183933799802e-7,
+        4.597798872649602e-6,
+    });
+    const auto reference =
+        UblasUtilities::CreateVector({-367.08495881675594, -123.60448351930472, -994.6281248355799,
+                                      836.7242201896895, 2091.8105553826813, -298.8300780882478});
+    const auto initial = integrator.Initialize(start);
+    auto       tangent = Matrix{};
+    const auto state   = integrator.Integrate(initial, increment, &tangent);
+    KRATOS_EXPECT_EQ(state.mPlasticShearStrain, initial.mPlasticShearStrain);
+    KRATOS_EXPECT_EQ(state.mPreconsolidationStress, initial.mPreconsolidationStress);
+    KRATOS_EXPECT_VECTOR_NEAR(row(tangent, 1), reference, 1.e-9 * norm_inf(reference));
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ReleaseUnits, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Release the principal stresses (100.000001, 100.0000005, 100) kPa
+    // rotated by 0.17 rad about (2,-3,5). After removing the hydrostatic
+    // part, the two represented minor projectors give a 4.60e-10 relative
+    // difference in the incoming derivative, below the unit tolerance.
+    const auto initial   = UblasUtilities::CreateVector({
+        -100.00000098410096,
+        -100.00000050727063,
+        -100.00000000862843,
+        -6.422515631744788e-8,
+        -3.595221290039534e-8,
+        -8.158590027436199e-8,
+    });
+    const auto increment = UblasUtilities::CreateVector({
+        0.002783208709188902,
+        0.0027832086826465358,
+        0.0027832086548900303,
+        7.150080471491965e-12,
+        4.002500423594969e-12,
+        9.082823394270675e-12,
+    });
+    const auto release   = [&](double Scale) {
+        const auto properties = MakeHostunProperties(Scale);
+        const auto integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+        const auto start      = integrator.Initialize(Scale * initial);
+        auto       tangent    = Matrix{};
+        const auto state      = integrator.Integrate(start, increment, &tangent);
+        KRATOS_EXPECT_EQ(norm_inf(state.mStressVector), 0.);
+        KRATOS_EXPECT_EQ(state.mPlasticShearStrain, start.mPlasticShearStrain);
+        KRATOS_EXPECT_EQ(state.mPreconsolidationStress, start.mPreconsolidationStress);
+        tangent /= Scale;
+        return tangent;
+    };
+    const auto kpa = release(1.);
+    const auto pa  = release(1000.);
+    KRATOS_EXPECT_NEAR(norm_frobenius(pa - kpa), 0., 1.e-9 * norm_frobenius(kpa));
 }
 
 } // namespace Kratos::Testing

@@ -13,6 +13,7 @@
 #include "custom_constitutive/principal_stresses.hpp"
 #include "includes/properties.h"
 
+#include <optional>
 #include <utility>
 
 namespace Kratos
@@ -36,6 +37,12 @@ public:
         PrincipalVector mDilatancyGradient = ZeroVector(3);
 
         [[nodiscard]] PrincipalVector FlowDirection() const;
+    };
+
+    struct ElasticRate {
+        Matrix mDirections;
+        double mStartDerivative = 0.0;
+        double mEndDerivative   = 0.0;
     };
 
     struct CapResponse {
@@ -85,6 +92,17 @@ public:
     [[nodiscard]] Matrix ElasticMatrix(double                          MinorPrincipalStress,
                                        const ConstitutiveLawDimension& rLawDimension) const;
 
+    /// Resolve a small principal gap or a short pressure interval across the stiffness floor.
+    /// Initial stress uses Kratos signs. The engineering strain increment and returned
+    /// principal stresses use positive compression. Columns of each frame are principal axes.
+    /// On complete release the derivative uses the incoming principal frame.
+    [[nodiscard]] std::optional<ElasticRate> RefineElasticRate(const Vector& rInitialStress,
+                                                               const Matrix& rOldAxes,
+                                                               const Vector& rIncrement,
+                                                               const PrincipalVector& rStress,
+                                                               const Matrix&          rAxes,
+                                                               double Tolerance) const;
+
     [[nodiscard]] double        FailureSlope() const;
     [[nodiscard]] double        FailureDeviator(double MinorStress) const;
     [[nodiscard]] ShearResponse CalculateShear(double    MajorStress,
@@ -99,9 +117,15 @@ public:
     [[nodiscard]] double      InitialCap(const PrincipalVector& rStress) const;
 
 private:
-    void                 CalibrateCap(double K0, double EoedRef);
-    [[nodiscard]] double PressureFactor(double Pressure) const;
-    [[nodiscard]] double IntegratedCompliance(double LowerPressure, double UpperPressure) const;
+    void CalibrateCap(double K0, double EoedRef);
+    template <typename T>
+    [[nodiscard]] T PressureFactor(T Pressure) const;
+    template <typename T>
+    [[nodiscard]] T IntegratedCompliance(T LowerPressure, T UpperPressure) const;
+    template <typename T>
+    [[nodiscard]] T CalculateMeanEur(T InitialPressure, T FinalPressure) const;
+    template <typename T>
+    [[nodiscard]] double MeanSlope(T InitialPressure, T FinalPressure, double Modulus) const;
 
     std::size_t             mPropertyId             = 0;
     double                  mAlpha                  = 0.0;

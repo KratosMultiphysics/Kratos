@@ -666,6 +666,71 @@ $10^{-4}$ kPa confinement with the same relative gap.
 relabeling axes. With a prescribed gap of $10^{-11}$ kPa at $0.1$ kPa
 confinement this avoids rounding the inputs during the transformation.
 
+#### Small elastic gaps and short floor crossings
+
+An elastic unloading step can leave a minor gap smaller than one unit
+in the last place of the **initial** stress. Also, a small error in $b$
+can change the fraction of a short chord above the stiffness floor.
+Both effects amplify rounding in the tangent. With $S_0$ the initial
+compression-positive tensor and $L$ the unit-modulus elastic stress
+increment, let $v$ be a unit eigenvector for a simple minimum at the
+solution. Then
+
+```math
+F(b)=b-\lambda_{\min}(S_0+E_* L)=0,\qquad
+F'(b)=1-\partial_b E_*\, v^TLv
+=\frac{E_*}{E_\mathrm{ur}(b)}
+ +\frac{\partial_b E_*}{E_*}(v^TS_0v-b_0)>0 .
+```
+
+The equality follows from the chord derivative above. The final term is
+nonnegative because $v^TS_0v\ge b_0$ and $E_\mathrm{ur}$ is nondecreasing.
+This bound holds at a compressive root, including each one-sided
+selection in the minor eigenspace at a tie and either one-sided slope
+at $b=b_0=s_\mathrm{min}$. Outside the root a nonpositive derivative
+terminates refinement.
+
+Let $s=\max_i|s_i|>0$, $\tau=10^{-11}$ and $s_L$ be the local residual
+target divided by $\tau$. Refine a requested elastic tangent if either
+of the following conditions holds.
+
+- $\partial_b E_*\ne0$ and $\tau s < s_2-s_3 \le \sqrt{\tau}\max(s,\|S_0\|_2)$.
+- $\max(|b_0-s_\mathrm{min}|,|b-s_\mathrm{min}|)\le\sqrt{\tau}\,s_L$.
+
+Both thresholds use the square root of the local tolerance to flag a
+potential loss of half the significant digits in the gap or chord fraction.
+They do not bound the error. The spectral norm makes the gap criterion
+independent of the Cartesian axes. Use Boost's header-only
+`cpp_bin_float_quad` for the shifted projections, chord and pressure
+corrections. Diagonalize $U^T(S_0+E_* L-bI)U/s$ in double precision
+after the subtraction. Apply the same shift about the previous Rayleigh
+quotient to resolve $b_0$. Allow six Newton evaluations with a scaled
+minor residual target of $\epsilon_\mathrm{mach}^{3/2}$. Retain the
+original derivative if the correction fails or a principal stress
+differs by more than $10^{-8}s$. The stress, history, active set and
+symmetric selection at ties are unchanged. Precision lost when specifying
+the original inputs cannot be recovered.
+
+`HardeningSoil_CloseTriple`, `HardeningSoil_UnloadingGap` and
+`HardeningSoil_ObliqueUnloading` compare against the implicit derivative
+for the actual binary inputs. `HardeningSoil_FloorCrossing` checks a
+pressure chord spanning $2\times10^{-11}$ kPa across the stiffness floor.
+
+On complete elastic release from above the floor, resolve the incoming
+frame in the same shifted coordinates. For a fixed initial state and a
+distinct minor direction $v_0$, the limiting stress variation is
+
+```math
+dS=E_*\,dL+[E_\mathrm{ur}(0)-E_*]\,\frac{S_0}{b_0}
+              (v_0^T dL\,v_0).
+```
+
+It follows by substituting $L=-S_0/E_*$ and differentiating the
+pressure-dependent modulus along the incoming branch. This limit
+depends on the initial minor direction even though the final stress
+vanishes. `HardeningSoil_ReleaseUnits` checks it for a rotated
+nearly hydrostatic initial stress in kPa and Pa.
+
 ### Material-point verification
 
 Run the GeoMechanics C++ tests with `--gtest_filter='*HardeningSoil*'`.

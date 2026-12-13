@@ -13,10 +13,13 @@
 #include "custom_constitutive/constitutive_law_dimension.h"
 #include "custom_utilities/check_utilities.hpp"
 #include "custom_utilities/constitutive_law_utilities.h"
+#include "custom_utilities/math_utilities.hpp"
 #include "custom_utilities/stress_strain_utilities.h"
 #include "geo_mechanics_application_constants.h"
 #include "geo_mechanics_application_variables.h"
 #include "utilities/math_utils.h"
+
+#include <boost/multiprecision/cpp_bin_float.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -27,8 +30,32 @@ namespace Kratos
 {
 namespace
 {
-using SoilMaterial = HardeningSoilMaterial;
-using LawUtilities = GeoMechanicsConstitutiveLawUtilities;
+using SoilMaterial  = HardeningSoilMaterial;
+using LawUtilities  = GeoMechanicsConstitutiveLawUtilities;
+using RefinedRate   = std::optional<SoilMaterial::ElasticRate>;
+using Precise       = boost::multiprecision::cpp_bin_float_quad;
+using PreciseTensor = BoundedMatrix<Precise, 3, 3>;
+
+// Narrow only after shifting the close eigenvalues near zero and projecting
+// onto the existing principal axes. The scaled residual can then be much
+// smaller than double precision relative to the original stress.
+bool DiagonalizeResidual(const PreciseTensor& rReduced, Vector& rResidual, Matrix& rRotation)
+{
+    auto local = Matrix(3, 3);
+    for (std::size_t i = 0; i < 3; ++i) {
+        for (std::size_t j = 0; j < 3; ++j) {
+            local(i, j) = static_cast<double>(rReduced(i, j));
+        }
+    }
+    constexpr double epsilon = std::numeric_limits<double>::epsilon();
+    Matrix           values;
+    if (!MathUtils<>::GaussSeidelEigenSystem(local, rRotation, values, epsilon * epsilon)) {
+        return false;
+    }
+    rResidual = GeoMechanicsMathUtilities::DiagonalOfMatrixToVector(values);
+    StressStrainUtilities::ReorderEigenValuesAndVectors(rResidual, rRotation);
+    return true;
+}
 } // namespace
 
 HardeningSoilMaterial::HardeningSoilMaterial(const Properties& rMaterialProperties)
@@ -123,9 +150,11 @@ SoilMaterial::PrincipalVector HardeningSoilMaterial::PrincipalStresses(const Vec
     return DecomposeStress(rStress).first;
 }
 
-double HardeningSoilMaterial::PressureFactor(double Pressure) const
+template <typename T>
+T HardeningSoilMaterial::PressureFactor(T Pressure) const
 {
-    return std::pow((Pressure + mShift) / (mReferencePressure + mShift), mExponent);
+    using std::pow;
+    return pow((Pressure + mShift) / (T(mReferencePressure) + mShift), T(mExponent));
 }
 
 double HardeningSoilMaterial::E50(double Confinement) const
@@ -139,29 +168,38 @@ double HardeningSoilMaterial::Eur(double Confinement) const
 }
 
 // Integral of 1/L(p). log1p and expm1 also handle close pressures and exponents near one.
-double HardeningSoilMaterial::IntegratedCompliance(double LowerPressure, double UpperPressure) const
+template <typename T>
+T HardeningSoilMaterial::IntegratedCompliance(T LowerPressure, T UpperPressure) const
 {
-    const double lower    = LowerPressure + mShift;
-    const double exponent = 1.0 - mExponent;
+    using std::expm1;
+    using std::log1p;
+    const T lower    = LowerPressure + mShift;
+    const T exponent = T(1) - mExponent;
     if (lower == 0.0) {
         KRATOS_ERROR_IF(exponent == 0.0)
             << "m=1 needs positive initial shifted pressure in property with Id " << mPropertyId;
         return (UpperPressure + mShift) / (exponent * PressureFactor(UpperPressure));
     }
-    const double log_ratio = std::log1p((UpperPressure - LowerPressure) / lower);
+    const T log_ratio = log1p((UpperPressure - LowerPressure) / lower);
     return lower / PressureFactor(LowerPressure) *
-           (exponent == 0.0 ? log_ratio : std::expm1(exponent * log_ratio) / exponent);
+           (exponent == 0.0 ? log_ratio : expm1(exponent * log_ratio) / exponent);
+}
+
+template <typename T>
+T HardeningSoilMaterial::CalculateMeanEur(T InitialPressure, T FinalPressure) const
+{
+    const auto [lower, upper] = std::minmax(InitialPressure, FinalPressure);
+    const T start             = std::max(lower, T(mPressureFloor));
+    if (lower == upper || upper <= mPressureFloor) return mEurRef * PressureFactor(start);
+
+    const T below_floor = (start - lower) / PressureFactor(start);
+    const T integral    = below_floor + IntegratedCompliance(start, upper);
+    return mEurRef * (upper - lower) / integral;
 }
 
 double HardeningSoilMaterial::MeanEur(double InitialPressure, double FinalPressure) const
 {
-    const auto [lower, upper] = std::minmax(InitialPressure, FinalPressure);
-    if (lower == upper || upper <= mPressureFloor) return Eur(lower);
-
-    const double start       = std::max(lower, mPressureFloor);
-    const double below_floor = (start - lower) / PressureFactor(start);
-    const double integral    = below_floor + IntegratedCompliance(start, upper);
-    return mEurRef * (upper - lower) / integral;
+    return CalculateMeanEur(InitialPressure, FinalPressure);
 }
 
 // Derivative with respect to the end point. Interchange the arguments for
@@ -169,28 +207,128 @@ double HardeningSoilMaterial::MeanEur(double InitialPressure, double FinalPressu
 double HardeningSoilMaterial::MeanEurDerivative(double InitialPressure, double FinalPressure) const
 {
     if (std::max(InitialPressure, FinalPressure) <= mPressureFloor) return 0.0;
-    const double difference = FinalPressure - InitialPressure;
-    const double modulus    = MeanEur(InitialPressure, FinalPressure);
-    const double scale      = std::max(FinalPressure, mPressureFloor) + mShift;
-    if (std::abs(difference) > std::cbrt(std::numeric_limits<double>::epsilon()) * scale) {
-        return modulus * (1.0 - modulus / Eur(FinalPressure)) / difference;
+    return MeanSlope(InitialPressure, FinalPressure, MeanEur(InitialPressure, FinalPressure));
+}
+
+template <typename T>
+double HardeningSoilMaterial::MeanSlope(T InitialPressure, T FinalPressure, double Modulus) const
+{
+    if (std::max(InitialPressure, FinalPressure) <= mPressureFloor) return 0.0;
+    const T difference = FinalPressure - InitialPressure;
+    const T scale      = std::max(FinalPressure, T(mPressureFloor)) + mShift;
+    using std::abs;
+    if (abs(difference) > std::cbrt(std::numeric_limits<double>::epsilon()) * scale) {
+        const double ratio = Modulus / Eur(static_cast<double>(FinalPressure));
+        return Modulus * (1.0 - ratio) / static_cast<double>(difference);
     }
 
     // Expand the divided difference through the first power of the relative pressure change.
     // These are the first two moments of the pressure path clipped at the stiffness floor.
-    double first  = 0.5;
-    double second = 1.0 / 3.0;
+    T first  = 0.5;
+    T second = 1.0 / 3.0;
     if (InitialPressure < mPressureFloor) {
-        const double active = (FinalPressure - mPressureFloor) / difference;
-        first               = active * (1.0 - 0.5 * active);
-        second              = active * active * (1.0 - 2.0 * active / 3.0);
+        const T active = (FinalPressure - mPressureFloor) / difference;
+        first          = active * (1.0 - 0.5 * active);
+        second         = active * active * (1.0 - 2.0 * active / 3.0);
     } else if (FinalPressure < mPressureFloor) {
-        const double active = (mPressureFloor - InitialPressure) / difference;
-        first               = 0.5 * active * active;
-        second              = active * active * active / 3.0;
+        const T active = (mPressureFloor - InitialPressure) / difference;
+        first          = 0.5 * active * active;
+        second         = active * active * active / 3.0;
     }
-    const double slope = 0.5 * (mExponent + 1.0) * second - mExponent * first * first;
-    return mExponent * modulus / scale * (first + difference / scale * slope);
+    const T slope = 0.5 * (mExponent + 1.0) * second - mExponent * first * first;
+    return static_cast<double>(mExponent * Modulus / scale * (first + difference / scale * slope));
+}
+
+// The minor direction and the fraction above the stiffness floor can be
+// sensitive to rounding of the trial stress and modulus. Refine the elastic
+// tangent only, leaving the accepted branch and stress unchanged.
+RefinedRate HardeningSoilMaterial::RefineElasticRate(const Vector&          rInitialStress,
+                                                     const Matrix&          rOldAxes,
+                                                     const Vector&          rIncrement,
+                                                     const PrincipalVector& rStress,
+                                                     const Matrix&          rAxes,
+                                                     double                 Tolerance) const
+{
+    using std::abs;
+    using Axis = BoundedVector<Precise, 3>;
+
+    const auto valid_frame = [](const Matrix& rFrame) {
+        return rFrame.size1() == STRESS_TENSOR_SIZE_3D && rFrame.size2() == STRESS_TENSOR_SIZE_3D;
+    };
+    const auto size      = rInitialStress.size();
+    const bool continuum = size == VOIGT_SIZE_2D_PLANE_STRAIN || size == VOIGT_SIZE_3D;
+    const bool frames    = valid_frame(rOldAxes) && valid_frame(rAxes);
+    const bool vectors   = continuum && rIncrement.size() == size;
+    KRATOS_ERROR_IF_NOT(vectors && frames && rStress.size() == STRESS_TENSOR_SIZE_3D)
+        << "Invalid Hardening Soil elastic rate dimensions in property with Id " << mPropertyId;
+    const double        scale   = norm_inf(rStress);
+    const PreciseTensor initial = MathUtils<>::StressVectorToTensor(rInitialStress);
+    // Keep U^T U rather than replacing it by I in the shifted projection.
+    const auto project = [](const PreciseTensor& rA, const PreciseTensor& rU) -> PreciseTensor {
+        const PreciseTensor partial = prod(rA, rU);
+        return prod(trans(rU), partial);
+    };
+    Vector  residual;
+    Matrix  rotation;
+    Precise start = 0;
+    if (const double old_scale = norm_inf(rInitialStress); old_scale > 0.) {
+        // At a second close pair even the initial Rayleigh quotient needs
+        // a correction to evaluate the mean modulus accurately.
+        const PreciseTensor old_axes = rOldAxes;
+        const PreciseTensor old      = project(-initial, old_axes);
+        const PreciseTensor gram     = prod(trans(old_axes), old_axes);
+        if (gram(2, 2) == 0.) return std::nullopt;
+        start = old(2, 2) / gram(2, 2);
+        if (!DiagonalizeResidual((old - start * gram) / old_scale, residual, rotation)) {
+            return std::nullopt;
+        }
+        start = std::max(Precise{}, start + Precise(old_scale) * residual[2]);
+    }
+    if (scale == 0.) {
+        // On complete elastic release only the incoming frame is defined.
+        if (start == 0.) return std::nullopt;
+        const auto   b0    = static_cast<double>(start);
+        const double slope = MeanEurDerivative(b0, 0.);
+        return ElasticRate{prod(rOldAxes, rotation), MeanEurDerivative(0., b0), slope};
+    }
+
+    PreciseTensor load   = MathUtils<>::StrainVectorToTensor(rIncrement);
+    const Precise nu     = mPoissonRatio;
+    const Precise volume = load(0, 0) + load(1, 1) + load(2, 2);
+    for (std::size_t i = 0; i < 3; ++i) {
+        load(i, i) += nu * volume / (1 - 2 * nu);
+    }
+    load /= 1 + nu;
+
+    const PreciseTensor axes    = rAxes;
+    const PreciseTensor base    = project(-initial, axes);
+    const PreciseTensor loading = project(load, axes);
+    const PreciseTensor metric  = prod(trans(axes), axes);
+
+    // Newton on the least eigenvalue of S0 + E*(b) L - b I. The initial
+    // pressure has already converged to the stress tolerance.
+    Precise                b               = rStress[2];
+    constexpr double       epsilon         = std::numeric_limits<double>::epsilon();
+    constexpr unsigned int max_refinements = 6;
+    for (unsigned int i = 0; i < max_refinements; ++i) {
+        const auto          modulus = CalculateMeanEur(start, b);
+        const PreciseTensor reduced = (base + modulus * loading - b * metric) / scale;
+        if (!DiagonalizeResidual(reduced, residual, rotation)) return std::nullopt;
+        const double mean  = static_cast<double>(modulus);
+        const double slope = MeanSlope(start, b, mean);
+        if (std::abs(residual[2]) <= epsilon * std::sqrt(epsilon)) {
+            for (std::size_t j = 0; j < 3; ++j) {
+                if (abs(b + scale * residual[j] - rStress[j]) > Tolerance) return std::nullopt;
+            }
+            return ElasticRate{prod(rAxes, rotation), MeanSlope(b, start, mean), slope};
+        }
+        const Axis    v          = column(rotation, 2);
+        const Precise derivative = inner_prod(v, prod(metric - slope * loading, v));
+        if (derivative <= 0) return std::nullopt;
+        b += Precise(scale) * residual[2] / derivative;
+        if (b <= 0 || abs(b - rStress[2]) > Tolerance) return std::nullopt;
+    }
+    return std::nullopt;
 }
 
 Matrix HardeningSoilMaterial::ElasticMatrix(double                          MinorPrincipalStress,
