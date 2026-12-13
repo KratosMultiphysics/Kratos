@@ -74,7 +74,16 @@ def karlsruhe_triaxial(name, substeps, recorded, dimension=2):
                         initial_q=initial_q, dimension=dimension)
 
 
-def histories(substeps, dimension):
+def texas_triaxial(cell, substeps, dimension=2):
+    controls = [(cell, i * 0.001 / substeps) for i in range(1, 160 * substeps + 1)]
+    return run_triaxial("Texas", cell, controls, dimension=dimension)
+
+
+def histories(substeps, dimension, texas=False):
+    if texas:
+        for cell in (34.5, 138, 345):
+            yield f"texas_{cell}", "Kratos", texas_triaxial(cell, substeps, dimension)
+        return
     yield "hostun_oedometer", "Kratos", hostun_oedometer(substeps, dimension)
     yield "hostun_drained", "Kratos", hostun_drained(substeps, dimension)
     for cell in (300, 600):
@@ -94,13 +103,14 @@ def main():
     parser.add_argument("--substeps", type=int, default=8,
                         help="Increments per 0.1%% or pressure interval")
     parser.add_argument("--dimension", type=int, choices=(2, 3), default=2)
+    parser.add_argument("--texas", action="store_true", help="Run the North footing sand tests")
     args = parser.parse_args()
     if args.substeps < 1:
         parser.error("--substeps must be positive")
     Kratos.Logger.GetDefaultOutput().SetSeverity(Kratos.Logger.Severity.WARNING)
     with args.output.open("w", newline="", encoding="utf-8") as stream:
         writer = None
-        for case, series, path in histories(args.substeps, args.dimension):
+        for case, series, path in histories(args.substeps, args.dimension, args.texas):
             if writer is None:
                 fields = ["case", "series", "branch"] + [key for key in path[0] if key != "branch"]
                 writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")

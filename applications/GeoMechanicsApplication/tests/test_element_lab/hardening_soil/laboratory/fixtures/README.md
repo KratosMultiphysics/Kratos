@@ -128,3 +128,10 @@ The parameter file is in the parent directory.
 | `10_MachineLearning/Triaxial test_q_eps1.txt` | `eb2f2c1efd46a2e127babc9c5259a2e16d49f0155fb1cb5a3141d0770311b6db` |
 | `10_MachineLearning/Triaxial test_epsvol.txt` | `a8ba9655a16a7b68f8d615d400304129d1b04a8020be3efe30a4c6708f031da8` |
 | `10_MachineLearning/Oedometer.txt` | `d291a2426d993d93b99f0cb1b13e98dcb496048e742b346d93f261ed2f3400fe` |
+
+## Texas A&M sand
+
+`texas_triaxial.csv` contains sparse deviatoric stress observations for the
+[North footing comparison](../../../../test_hardening_soil_footing/README.md#offline-observations).
+That section gives the source, chart coordinates, digitization, licensing and limitations.
+The experimental and PLAXIS columns are separate. No volumetric data are inferred.

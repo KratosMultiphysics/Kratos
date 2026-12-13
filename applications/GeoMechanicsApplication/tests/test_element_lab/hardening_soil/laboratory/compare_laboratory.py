@@ -67,6 +67,12 @@ def observations(folder):
             point = float(row["axial_pct"]), float(row[quantity])
             curves[case, "load", quantity, source].append(point)
 
+    if (folder / "texas_triaxial.csv").is_file():
+        for row in rows(folder / "texas_triaxial.csv"):
+            case = "texas_" + row["cell_kPa"]
+            for source, column in (("experiment", "measured_q_kPa"), ("PLAXIS", "plaxis_q_kPa")):
+                point = float(row["axial_percent"]), float(row[column])
+                curves[case, "load", "q_kpa", source].append(point)
     return curves
 
 
@@ -102,8 +108,9 @@ def predictions(path):
             curves[case, branch, "p_kpa", series].append((q, radial + q / 3))
         else:
             curves[case, branch, "q_kpa", series].append((strain, q))
-            volume = float(row["volume_pct"])
-            curves[case, branch, "volume_pct", series].append((strain, volume))
+            if not case.startswith("texas"):
+                volume = float(row["volume_pct"])
+                curves[case, branch, "volume_pct", series].append((strain, volume))
         if case.startswith("hostun"):
             curves[case, branch, "stress_ratio", series].append((strain, vertical / radial))
     return curves
@@ -197,7 +204,8 @@ def plot(observed, predicted, output):
     studies = {"hostun_drained": ["hostun_drained", "hostun_oedometer"],
                "hostun_undrained": ["hostun_undrained_300", "hostun_undrained_600"],
                "karlsruhe_triaxial": ["tmd12", "tmd13", "tmd14"],
-               "karlsruhe_oedometer": ["oe9", "oe9_plaxis"]}
+               "karlsruhe_oedometer": ["oe9", "oe9_plaxis"],
+               "texas_triaxial": ["texas_34.5", "texas_138", "texas_345"]}
     present = {key[0] for key in predicted}
     for study, cases in studies.items():
         panels = list(dict.fromkeys(
@@ -240,7 +248,7 @@ def plot(observed, predicted, output):
             horizontal = {"p_kpa": "p_kpa", "axial_pct": "vertical_kpa"}
             ax.set(xlabel=labels[horizontal.get(quantity, "axial_pct")],
                    ylabel=labels["q_kpa" if quantity == "p_kpa" else quantity])
-            title = titles[case]
+            title = titles.get(case, f"Texas · drained at {case.split('_')[-1]} kPa")
             ax.set_title(title, fontsize=10, loc="left", weight="bold")
             ax.spines["top"].set_visible(False)
             ax.spines["right"].set_visible(False)

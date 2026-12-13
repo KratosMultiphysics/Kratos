@@ -3,7 +3,9 @@
 These homogeneous tests compare the [constitutive model](../../../../custom_constitutive/hardening_soil/README.md)
 with independent calculations, laboratory measurements and published numerical
 curves. See [source data](fixtures/README.md) for the references, units, licenses,
-checksums, interpolation and plot-reading uncertainties.
+checksums, interpolation and plot-reading uncertainties. See the
+[Texas sand tests and North footing](../../../test_hardening_soil_footing/README.md)
+for the separate field study.
 
 ## Reproduction
 
@@ -221,3 +223,30 @@ The loading and unloading RMSEs at the three common levels are 0.347 and
 0.350 pp. Preserve this strain offset. Initial stresses, stiffness
 regularization near zero pressure and cap calibration can affect the
 absolute strain. The data do not identify a unique cause.
+
+## Grenoble pressuremeter
+
+[Schanz et al. (1999), section 7.2 and Figs. 9–11](https://www.igs.uni-stuttgart.de/institut/publikationen/Publikationen/Veroeffentlichungen_vor_2010/40.pdf#page=13)
+describe loose Hostun sand under 500 kPa surcharge in a chamber 1.50 m
+high and 1.20 m in diameter. Hold the chamber wall fixed radially and
+suppress cavity movement during initial loading. Then expand the probe
+of radius 27.5 mm and active length 160 mm at constant surcharge.
+[Biarez et al. (1998), ISC-1, pp. 747–752](https://usucger.org/wp-content/uploads/ISC-1-Vol.2.pdf#page=40)
+describe the apparatus. Their test 16 has similar conditions.
+[Foray and Flavigny (2004), slide 26](https://www.cfms-sols.org/sites/default/files/manifestations/040505/PForay.pdf#page=26)
+show lower membrane pressures for test 16, about 0.58 and 0.75 MPa
+at volume changes of 10% and 21%. The
+[PLAXIS 2D 2026.1 manual, section 17.2.3](https://files.seequent.com/PLAXIS/Manuals/PLAXIS_2D/English/PLAXIS_2D_3_Material%20Models%20Manual.pdf#page=201)
+describes dense sand and a 22 mm probe radius. Twelve experimental
+markers in Fig. 17–16 agree with Fig. 11 to within the marker widths.
+The specimen identity and pressure corrections remain uncertain.
+
+At $\Delta V/V_0=0.10$ and $0.21$ the original figure gives about
+1.35 and 1.86 MPa in the experiment and 1.11 and 1.80 MPa in the
+published simulation (reading uncertainty about 0.04 MPa). At fixed
+length, $\Delta r/r_0=\sqrt{1+\Delta V/V_0}-1$ gives radial strains
+of 4.88% and 10%. Equation (40) converts reference-circumference load
+intensity to current pressure. A quantitative replay requires updated
+geometry, the end-interface laws and stiffnesses, membrane corrections
+and the applied load definition. These two readings provide context
+only. There is no Kratos prediction for this test.

@@ -894,6 +894,11 @@ before retrying a failed initialization with a corrected card. Clearing
 
 ### 4.3 Element and solver considerations
 
+Use the standard equal-order or mixed-order small-strain UPw elements.
+The FIC formulation is outside this scope. Its stabilization divides by
+the last diagonal shear entry of the tangent, which can vanish on a
+plastic edge. Its archive also omits the UPw material history.
+
 Use `CONSTANT_PW_FIELD` and prescribe pore pressure for drained tests.
 For sealed saturated tests use `FULLY_COUPLED` with impermeable boundaries,
 fluid and grain bulk moduli, saturation and permeability. Specify the Biot
@@ -915,6 +920,8 @@ formulations. Run `KratosGeoMechanicsCoreTest --gtest_filter='*HardeningSoilLaw*
 for cloning, restart, output flags, rollback and registration.
 See the [laboratory comparisons](../tests/test_element_lab/hardening_soil/laboratory/README.md)
 for the element tests and the Hostun and Karlsruhe results.
+The [North footing benchmark](../tests/test_hardening_soil_footing/README.md)
+uses a fixed Texas sand card in drained triaxial tests and a staged 3D quarter model.
 
 ## References
 <a id="1">[1]</a> Schanz, T., Vermeer, P.A., and Bonnier, P.G., 1999. The hardening soil model: formulation and verification. Beyond 2000 in computational geotechnics.

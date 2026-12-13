@@ -1,0 +1,13 @@
+source,settlement_mm,load_kN
+figure,1.8,890
+figure,3.8,1780
+figure,7.0,2670
+figure,11.1,3560
+figure,17.7,4450
+figure,39.3,6230
+figure,53.3,7120
+figure,70.2,8010
+figure,117.4,9790
+figure,147.5,10240
+table,25,5200
+table,150,10250
