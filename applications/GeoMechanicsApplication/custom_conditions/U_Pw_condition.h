@@ -52,7 +52,14 @@ public:
 
     void GetDofList(DofsVectorType& rConditionDofList, const ProcessInfo&) const override;
 
-    IntegrationMethod GetIntegrationMethod() const override { return mThisIntegrationMethod; }
+    IntegrationMethod GetIntegrationMethod() const override
+    {
+        // The serializer attaches the geometry after default construction.
+        if (mThisIntegrationMethod == IntegrationMethod::NumberOfIntegrationMethods) {
+            return Condition::GetIntegrationMethod();
+        }
+        return mThisIntegrationMethod;
+    }
 
     void SetIntegrationMethod(IntegrationMethod method) { mThisIntegrationMethod = method; }
 
@@ -74,7 +81,7 @@ protected:
     [[nodiscard]] DofsVectorType GetDofs() const;
 
 private:
-    GeometryData::IntegrationMethod mThisIntegrationMethod{Condition::GetIntegrationMethod()};
+    IntegrationMethod mThisIntegrationMethod{IntegrationMethod::NumberOfIntegrationMethods};
 
     friend Serializer;
     void save(Serializer& rSerializer) const override;
