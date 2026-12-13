@@ -165,7 +165,10 @@ Form $D$ directly for unit modulus. Evaluate the volumetric contribution
 to $D\Delta\varepsilon$ from the trace before multiplying by the Lamé
 coefficient. Sum the least and greatest normal strains first. This
 reduces cancellation near incompressibility and makes the result
-independent of the axis order.
+independent of the axis order. At an initially hydrostatic state
+classify isotropic loading using the unscaled principal strain
+increments. Comparing a small deviator with the trial mean pressure
+can suppress resolved shear near incompressibility.
 
 During unloading an elastic solution and a plastic return can both
 satisfy the finite-step equations. Test the elastic branch first.
@@ -288,7 +291,8 @@ interior solution first when starting on the switch, including at
 the cohesionless origin, or in the last localized interval. For
 an endpoint use the applicable one-sided flow. Treat volumes
 within $64\epsilon_\mathrm{mach}\max_i |s_i|/\kappa$ of an endpoint
-as unresolved in $z_1-s_1$. At zero slip use the shear-inactive
+as unresolved in $z_1-s_1$. Require $\lambda>64\epsilon_\mathrm{mach}\gamma_0$
+to sustain the jump. At zero slip use the shear-inactive
 rate, allowing $64\epsilon_\mathrm{mach}$ relative roundoff on
 the incoming shear history. Try one further Newton correction at
 the switch or when the initial estimate already satisfies the
@@ -311,26 +315,94 @@ below activation. Starting with mobilized contractive flow instead can
 select another root or miss a compressive solution. The selection at
 the origin is an additional convention for this nonunique case.
 
+### Principal strain equations
+
+Let $e=\operatorname{diag}(U^T\Delta\varepsilon U)$,
+$s^0=\operatorname{diag}(U^T S_0 U)$ and $h$ be the plastic strain
+increment in the trial frame. Use tensorial shear strains for the
+rotation. With $C=(1+\nu)I-\nu\mathbf{1}\mathbf{1}^T$, the equivalent
+form $F=CR/E_*$ gives
+
+```math
+F=P\left(C(s-s^0)/E_*+h-e\right)=0.
+```
+
+The projection commutes with $C$. Except for bracketed unloading with
+decreasing deviator, solve in strain to avoid subtracting large
+volumetric stresses near incompressibility. Omit the common Lamé
+term before diagonalizing $T$. It affects neither the trial axes nor
+the gaps. Recover the middle normal strain from the imposed trace.
+Backtrack on $F$ and scale the residual and Jacobian by $E_*$ after
+differentiation. On bracketed unloading with $t_1-t_3\le s_{1,0}-b_0$
+use the stress equations to resolve small changes in slip.
+
+When $1-2\nu < 64\epsilon_\mathrm{mach}/10^{-11}$, recovering pressure
+from a small volume residual can amplify roundoff beyond the local
+tolerance. After identifying an elastic return or an inactive cap
+with zero shear dilation and dilation derivative, use
+$\operatorname{tr} h=0$ exactly. With $V=\operatorname{tr}\Delta\varepsilon$,
+the equivalent normal residual is
+
+```math
+P\left[(1+\nu)(s-s^0)+E_*\left(h-e-\frac{\nu V}{1-2\nu}\mathbf{1}\right)\right].
+```
+
+Use this refinement outside the fixed-axis origin and sustained
+mobilization cases. When the active set changes, use the corresponding
+flow and derivative.
+
+### Complete plastic release
+
+For a cohesionless, compressive initial state with positive peak dilation
+$d=\sin\psi$, a return to zero stress can still carry slip. With
+$A=(1-d)/2$, $B_p=(1+d)/2$, the face flow is $(A,0,-B_p)^T$.
+In the trial frame at $b=0$ the required plastic strain is
+$u=e+C s^0/E_*$. For $\lambda=-\sum u_i/d>0$, its components must satisfy
+$u_1\le A\lambda$ and $u_3\ge-B_p\lambda$. These inequalities describe
+the convex hull of the permutations of the face flow times $\lambda$.
+
+In the strict interior the stress derivative is zero. At the boundary
+use the one-sided peak equations where a compressive branch leaves the
+cone. Set $K=1+x_f$. For either edge write $s=bR$. Multiplication by
+$L^T$ eliminates the slip and the split between faces.
+
+| Active bound | $R^T$ | $L^T$ |
+|---|---|---|
+| $u_3=-B_p\lambda$ | $(K,K,1)$ | $(1,1,A/B_p)$ |
+| $u_1=A\lambda$ | $(K,1,1)$ | $(B_p/A,1,1)$ |
+
+For a fixed incoming state the limiting normal derivative is
+
+```math
+\frac{ds}{de} =
+\frac{E_* R L^T}{L^T C\left(R+\frac{\partial_b E_*}{E_*}s^0\right)}.
+```
+
+Rotation of the returned stress contributes zero at the apex. When
+both bounds are active, take the limit from the single peak face,
+allowing $s_2$ to vary independently. Define
+$\delta=64\epsilon_\mathrm{mach}\max(\|S_0\|_\infty,
+E_*\|\Delta\varepsilon\|_\infty)$. Recheck a regular return for contact
+if the stress is within the larger of $\delta$ and the Newton residual
+tolerance of zero. The reconstructed face or edge residual must be at
+most $\delta$. Recover the slip from the sum of the extensional components
+divided by $-B_p$. This avoids division by a small dilation.
+
+The determinant of the projected Jacobian on an edge has the sign
+of the denominator above. The slip column and the projection leave
+a positive scale factor. If the determinant is nonpositive or singular
+to machine precision, retain the apex rate. A reversal of the major
+and minor axes can put the regular solution inside the cone. In
+`HardeningSoil_ApexReversal` a second admissible solution exists at
+$b=0.290431$ kPa. A compressive perturbation can select that solution
+discontinuously. There is no unique two-sided derivative.
+
 ### Starting from zero effective stress
 
 At $S_0=0$ and $c=0$ the trial axes are the principal strain axes. Compute
-these once using the tensorial shear strains. A vanishing strain trace to
-roundoff must not erase the deviatoric increment. Classify isotropic loading
-using the unscaled principal strains. With $e$ their increment,
-$C=(1+\nu)I-\nu\mathbf{1}\mathbf{1}^T$ and $h$ the total plastic strain,
-use the equivalent equations
-
-```math
-F=P(Cs/E_*+h-e)=0,\qquad
-E_*\,dF=P\left(C\,ds+E_*\,dh-\frac{dE_*}{E_*}Cs-E_*\,de\right).
-```
-
-This avoids cancellation of large volumetric stresses as $\nu$ approaches
-$1/2$. Backtrack on the strain residual. Multiply the residual and its
-derivative by $E_*$ after differentiation for the linear solve and check
-convergence in stress units. Since $C$ and $P$ commute, transform the
-right-hand side of the stress sensitivity equation by $C$ as well.
-Only trial differences enter these equations. Compute them from
+these once. A vanishing trace to roundoff must not erase the deviatoric
+increment. Classify isotropic loading using the unscaled principal strains.
+Only trial differences enter the strain equations. Compute them from
 $t_i=E_* e_i/(1+\nu)$, omitting the common volumetric stress.
 For hydrostatic stress evaluate $Cs=(1-2\nu)s$ directly. In an elastic
 hydrostatic return check convergence on the pressure residual
@@ -376,18 +448,77 @@ consistency, branch and edge checks.
    $v\simeq\sum e_j+d\lambda$. For positive slip and volume, invert
    the cap law and try this estimate below the stiffness floor.
 
+### Cap continuation
+
+After an unsuccessful trial return at nonzero shifted confinement,
+estimate the cap radius $r=p_c+a$ from a positive volume $v$.
+Let $r_0=p_{c,0}+a$, $J_0=(dv/dp_c)_0$ and $w=v/(r_0J_0)$. Invert
+the integrated cap compliance using
+
+```math
+\log(r/r_0)=
+\begin{cases}
+\log(1+(1-m)w)/(1-m), & m<1,\\
+w, & m=1 .
+\end{cases}
+```
+
+Use the initial-stiffness trial norm plus $a$ as an upper bound on
+the estimate. For $s=b\mathbf{1}+x(b+a)(1,\theta,0)^T$ the cap gives
+
+```math
+b+a=\frac{r}{\sqrt{[1+(1+\theta)x/3]^2+
+                    [x(1+(\alpha-1)\theta)/M]^2}} .
+```
+
+First try $v=V$ and the initial stress ratios, including the two
+ends and midpoint of the middle stress interval to allow an edge to
+release. On a very soft cap, neglect the initial deviator, elastic
+strain and dilation to estimate $y=Q/(p+a)$ from
+$e_2-V/3\simeq V(\alpha-1)y/M^2$. For $0<y<3(\alpha-1)$ this gives
+$x=2y/(1+\alpha-y)$ at midrange. Also try the activation ratio.
+
+At peak $N_1-N_3=3(\alpha^2-1)/M^2$. Estimate the strain spread
+$g=(1+\nu)(t^0_1-t^0_3-s_{1,0}+b_0)/E_\mathrm{ur}(b_0)$ from the
+initial-stiffness trial values $t^0$. Eliminating slip gives
+
+```math
+v\simeq\frac{V+dg}{1+d(N_1-N_3)},\qquad
+\lambda\simeq g-(N_1-N_3)v.
+```
+
+Require a positive denominator and volume for this estimate. On a
+dilating peak face the cap can grow even when $V<0$. All estimates
+initialize the same coupled equations with the full elastic increment.
+
+At $m=1$ a fixed $x$ above the stiffness floor leaves $B$ unchanged.
+When the cap grows, refine the solution and test the shear-inactive
+limit if slip is within $64\epsilon_\mathrm{mach}\gamma_0$. Reconstruct
+the previous $x$ bounded by $x_f=q_f/(b+a)$ and require zero slip,
+convergence and admissibility. This selects a one-sided derivative
+even on a peak ray without additional slip.
+
+### Cap coordinates for Newton iteration
+
 On a soft cap at peak or sustained activation, $z_1$ controls only
-the plastic strain. When starting at zero stress with cap loading,
+the plastic strain. During cap loading in the strain formulation,
 scale this column to the infinity norm of the Jacobian before the edge
 projection. Undo the scaling in the Newton step, including $z_2$ on
 an upper tie. These coordinates have zero direct stress derivative,
 so that the returned stress map is unchanged.
 
-On a single peak face $s_1=(1+x_f)b$ and
-$Q/p=6\sin\phi/(3-\sin\phi)$. The flow directions are constant
-and $p_c$ is proportional to $T=\sum s_i$ when the cap is loading.
+For distinct principal stresses outside sustained mobilization,
+$dp=dQ=0$ gives
+$ds=(1+x_f,-2-x_f,1)^T\,db$ because $(2\alpha-1)/(2-\alpha)=1+x_f$.
+Along this direction both the cap normal and its volume are fixed.
+Evaluate the shear terms directly, avoiding subtraction of large cap
+derivatives. Recover the original step using $dz_1=ds_1+\kappa\,d\lambda$.
+
+On a single peak face $s_1=b+x_f(b+a)$ and
+$Q/(p+a)=6\sin\phi/(3-\sin\phi)$. The flow directions are constant
+and $p_c+a$ is proportional to $T=\sum s_i+3a$ on the active cap.
 In place of the Newton variation in $s_2$, use a scaled trace variation.
-Let $k=(dv/dp_c)p_c/T$. Then
+Let $k=(dv/dp_c)(p_c+a)/T$. Then
 
 ```math
 ds=(1+x_f,-2-x_f,1)^T\,db+(0,1,0)^T\,dT,\qquad
@@ -395,8 +526,9 @@ dT=\frac{d\hat z_2}{1+E_* k},\qquad dv=k\,dT .
 ```
 
 This avoids cancellation of large cap terms for changes at fixed trace.
-Below the stiffness floor, only the elastic strain distinguishes different
-$b$ at fixed $T$ and slip. The largest change between the two edges is
+For a step from the cohesionless origin ending below the stiffness floor,
+only the elastic strain distinguishes different $b$ at fixed $T$ and slip.
+The largest change between the two edges is
 in $s_2$. The end values of $b$ are $b_l=T/(3+x_f)$ and $b_u=T/(3+2x_f)$.
 When $(2+x_f)(b_l-b_u)\le64\epsilon_\mathrm{mach}\max_i|t_i|$, test the lower
 then upper edge at the same trace and slip. Use the first that satisfies
@@ -417,7 +549,7 @@ representable in the selected pressure units.
 Newton uses backtracking and at most 32 iterations per candidate.
 A tensile predictor can collapse the initial principal differences to zero.
 Outside the deviatoric origin search above, if the ordinary face, edge
-and apex checks fail and $p_{c,0}>0$, retry the same equations with
+and apex checks fail and $p_{c,0}+a>0$, retry the same equations with
 $z_2=z_3=p_{c,0}$ and
 $z_1=z_3+(1+\nu)(t_1^0-t_3^0)$ before bisecting. Apply the candidate
 edge constraints to this starting point. Here $t^0$ uses the initial
@@ -429,9 +561,9 @@ at convergence.
 When the required cap pressure equals the previous one to roundoff,
 use the loading slope for an outward trial correction and the unloading
 slope otherwise. Test $N^T R<0$ in stress form and $N^T F<0$ in strain
-form. Exclude the singular virgin origin from this choice. This rule
-only selects a Newton direction. The integrated cap volume is unchanged
-and the converged derivative uses the actual
+form. Exclude the singular virgin origin and the pressure refinement
+with zero plastic trace. This rule only selects a Newton direction.
+The cap volume is unchanged and the converged derivative uses the actual
 compaction. A trial step switching a surface on or off can increase the
 residual. In that case try one further correction and accept the pair
 only if it reduces the original residual. Intermediate estimates may
@@ -479,6 +611,22 @@ clipped linear function on the two parts of the chord. Use the expansion
 for $|y|\le\sqrt[3]{\epsilon_\mathrm{mach}}$ to balance the truncation
 error against roundoff in the divided difference. At constant pressure
 use the limiting slope above the floor and zero at or below it.
+
+In the strain formulation differentiate before applying $E_*$ as a
+row scale. For variations of the incoming state and imposed strain
+rotated into the converged frame this gives
+
+```math
+E_*\,dF=P\left[C(ds-ds^0)+E_*(dh-de)
+            -\frac{dE_*}{E_*} C(s-s^0)\right].
+```
+
+Use $dE_*=\partial_b E_*\,db+\partial_{b_0} E_*\,db_0$. The two
+rotation terms in $ds^0$ and $de$ cancel from the diagonal because
+$U^T T U$ is diagonal. Directly rotating the strain variation avoids
+forming and then cancelling large bulk stiffness terms. For the
+zero-plastic-trace refinement replace $C$ by $(1+\nu)I$ and $de$
+by $de+\nu\,dV\mathbf{1}/(1-2\nu)$ in this expression.
 
 In the principal frame the off-diagonal derivative is
 $(s_i-s_j)(U^T dT U)_{ij}/(t_i-t_j)$. This includes rotation of the
@@ -529,6 +677,29 @@ constant-trace direction on a single face and prescribed slip on both
 edges. For negligible elastic strains, scaling the applied strain by
 $r$ scales the stress by $r^{1/(1-m)}$ on a virgin peak edge. Thus
 $(1-m)D_\mathrm{alg}\Delta\varepsilon=\sigma$ in this limit.
+
+`test_hardening_soil_continuation.cpp` checks loading from nonzero
+effective stress. For an exact finite path below the stiffness floor,
+take $c=\psi=0$ and $s=b(1+x,1,1)^T$. With symmetric shear sharing on
+the lower edge, require the elastic and shear increments together to
+be parallel to the cap normal. Substituting $n=(1/2,-1/4,-1/4)^T$
+and $d\lambda=dB$ gives
+
+```math
+x=\frac{x_f}{R_f}\left[1-\frac{E_\mathrm{ur}/E_i}
+ {(1-2\nu)(1/3+3/M^2)}\right],\quad
+p_c=b\sqrt{(1+x/3)^2+(x/M)^2}.
+```
+
+For $0<x<x_f$ and increasing $b$ the exact strain direction is $N$.
+Both $E_\mathrm{ur}$ and the ratio $p_c/b$ are constant. The imposed
+trace is $(1-2\nu)(3+x)\Delta b/E_\mathrm{ur}+v$. Use the Hostun
+properties with $m=0.95$ and increase $b$ from $10^{-10}$ to
+$10^{-3}$ kPa. The end pressure $p_c=0.0016146040$ kPa, shear history
+$0.00025716128$ and directional tangent follow from this scalar relation.
+The same tests also cover shifted peak rays with and without additional
+slip, rotating edge returns and unloading at the dilation switch.
+
 `test_hardening_soil_paths.cpp` solves radial equilibrium in drained loading
 and prescribes zero volume in sealed loading. At 2% Hostun compression the
 step refinement gives the following values. Stresses are in kPa.
