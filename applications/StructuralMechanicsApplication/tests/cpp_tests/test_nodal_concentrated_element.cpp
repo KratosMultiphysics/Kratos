@@ -11,7 +11,11 @@
 
 // Project includes
 #include "containers/model.h"
+#include "custom_constitutive/elastic_isotropic_3d.h"
 #include "custom_constitutive/linear_nodal_spring_constitutive_law.h"
+#include "custom_constitutive/linear_plane_stress.h"
+#include "custom_elements/nodal_elements/nodal_concentrated_element.hpp"
+#include "geometries/point_3d.h"
 #include "includes/initial_state.h"
 #include "structural_mechanics_fast_suite.h"
 #include "structural_mechanics_application_variables.h"
@@ -176,7 +180,7 @@ namespace {
         // Impose an initial force, as e.g. ApplyFinalStressesOfPreviousStageToInitialState of the GeoMechanicsApplication does
         std::vector<ConstitutiveLaw::Pointer> constitutive_laws;
         p_element->CalculateOnIntegrationPoints(CONSTITUTIVE_LAW, constitutive_laws, r_process_info);
-        KRATOS_EXPECT_EQ(constitutive_laws.size(), std::size_t{1});
+        ASSERT_EQ(constitutive_laws.size(), std::size_t{1});
         const Vector initial_force(array_1d<double, 3>{ 100.0, 200.0, 300.0 });
         constitutive_laws[0]->SetInitialState(Kratos::make_intrusive<InitialState>(ZeroVector(3), initial_force));
 
@@ -191,7 +195,7 @@ namespace {
         std::vector<Vector> calculated_forces;
         p_element->CalculateOnIntegrationPoints(PK2_STRESS_VECTOR, calculated_forces, r_process_info);
         const Vector expected_forces(array_1d<double, 3>{ 20.0 * 5.0 + 100.0, 30.0 * 6.0 + 200.0, 40.0 * 7.0 + 300.0 });
-        KRATOS_EXPECT_EQ(calculated_forces.size(), std::size_t{1});
+        ASSERT_EQ(calculated_forces.size(), std::size_t{1});
         KRATOS_EXPECT_VECTOR_NEAR(expected_forces, calculated_forces[0], 1e-10);
 
         Matrix calculated_lhs;
@@ -215,7 +219,7 @@ namespace {
 
         std::vector<ConstitutiveLaw::Pointer> constitutive_laws;
         p_element->CalculateOnIntegrationPoints(CONSTITUTIVE_LAW, constitutive_laws, r_process_info);
-        KRATOS_EXPECT_EQ(constitutive_laws.size(), std::size_t{1});
+        ASSERT_EQ(constitutive_laws.size(), std::size_t{1});
         KRATOS_EXPECT_NE(dynamic_cast<LinearNodalSpringConstitutiveLaw*>(constitutive_laws[0].get()), nullptr);
         const Vector initial_force(array_1d<double, 3>{ 100.0, 200.0, 300.0 });
         constitutive_laws[0]->SetInitialState(Kratos::make_intrusive<InitialState>(ZeroVector(3), initial_force));
@@ -233,5 +237,124 @@ namespace {
         expected_lhs(1, 1) = 3.0;
         expected_lhs(2, 2) = 4.0;
         KRATOS_EXPECT_MATRIX_NEAR(expected_lhs, calculated_lhs, 1e-10);
+    }
+
+    // Tests that a continuum law in the (shared) properties is ignored and the elemental stiffness is used, both for a
+    // NodalConcentratedElement2D1N with a plane stress law (strain size 3 in 2D) and for a NodalConcentratedElement3D1N with
+    // a 3D law (strain size 6)
+    KRATOS_TEST_CASE_IN_SUITE(NodalConcentratedElementIgnoresContinuumLawInProperties, KratosStructuralMechanicsFastSuite)
+    {
+        const std::vector<std::pair<std::string, ConstitutiveLaw::Pointer>> cases{
+            {"NodalConcentratedElement2D1N", Kratos::make_shared<LinearPlaneStress>()},
+            {"NodalConcentratedElement3D1N", Kratos::make_shared<ElasticIsotropic3D>()}};
+
+        for (const auto& [r_element_name, p_continuum_law] : cases) {
+            Model current_model;
+            auto& r_model_part = current_model.CreateModelPart("ModelPart", 1);
+            auto p_element = SetUpNodalConcentratedElement(r_model_part, r_element_name);
+            p_element->GetProperties().SetValue(CONSTITUTIVE_LAW, p_continuum_law);
+
+            const auto& r_process_info = r_model_part.GetProcessInfo();
+            p_element->Initialize(r_process_info);
+
+            std::vector<ConstitutiveLaw::Pointer> constitutive_laws;
+            p_element->CalculateOnIntegrationPoints(CONSTITUTIVE_LAW, constitutive_laws, r_process_info);
+            ASSERT_EQ(constitutive_laws.size(), std::size_t{1});
+            KRATOS_EXPECT_NE(dynamic_cast<LinearNodalSpringConstitutiveLaw*>(constitutive_laws[0].get()), nullptr);
+
+            // F = K * u, with K from the element
+            const array_1d<double, 3> all_expected_forces{ 2.0 * 5.0, 3.0 * 6.0, 4.0 * 7.0 };
+            Vector expected_internal_forces(p_element->GetGeometry().WorkingSpaceDimension());
+            for (std::size_t i = 0; i < expected_internal_forces.size(); ++i) {
+                expected_internal_forces[i] = all_expected_forces[i];
+            }
+            Vector calculated_internal_forces;
+            p_element->Calculate(INTERNAL_FORCES_VECTOR, calculated_internal_forces, r_process_info);
+            KRATOS_EXPECT_VECTOR_NEAR(expected_internal_forces, calculated_internal_forces, 1e-10);
+        }
+    }
+
+    // Tests that a nodal spring law in the properties cannot be evaluated before the element is initialized
+    KRATOS_TEST_CASE_IN_SUITE(NodalConcentratedElementWithConstitutiveLawThrowsWhenNotInitialized, KratosStructuralMechanicsFastSuite)
+    {
+        Model current_model;
+        auto& r_model_part = current_model.CreateModelPart("ModelPart", 1);
+        auto p_element = SetUpNodalConcentratedElement(r_model_part, "NodalConcentratedElement3D1N");
+        p_element->GetProperties().SetValue(CONSTITUTIVE_LAW, Kratos::make_shared<LinearNodalSpringConstitutiveLaw>());
+
+        Vector output;
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+            p_element->Calculate(INTERNAL_FORCES_VECTOR, output, r_model_part.GetProcessInfo()),
+            "is not initialized, call Initialize first");
+    }
+
+    // Tests that a law added to the properties after Initialize does not replace the law chosen in Initialize
+    KRATOS_TEST_CASE_IN_SUITE(NodalConcentratedElementKeepsLawChosenInInitialize, KratosStructuralMechanicsFastSuite)
+    {
+        Model current_model;
+        auto& r_model_part = current_model.CreateModelPart("ModelPart", 1);
+        auto p_element = SetUpNodalConcentratedElement(r_model_part, "NodalConcentratedElement3D1N");
+
+        const auto& r_process_info = r_model_part.GetProcessInfo();
+        p_element->Initialize(r_process_info);
+        p_element->GetProperties().SetValue(CONSTITUTIVE_LAW, Kratos::make_shared<LinearNodalSpringConstitutiveLaw>());
+
+        // F = K * u, with K from the element (the properties have no NODAL_DISPLACEMENT_STIFFNESS)
+        Vector calculated_internal_forces;
+        p_element->Calculate(INTERNAL_FORCES_VECTOR, calculated_internal_forces, r_process_info);
+        const Vector expected_internal_forces(array_1d<double, 3>{ 2.0 * 5.0, 3.0 * 6.0, 4.0 * 7.0 });
+        KRATOS_EXPECT_VECTOR_NEAR(expected_internal_forces, calculated_internal_forces, 1e-10);
+    }
+
+    // Tests that a clone of an initialized NodalConcentratedElement3D1N keeps (a copy of) the law and its initial state
+    KRATOS_TEST_CASE_IN_SUITE(NodalConcentratedElementCloneKeepsConstitutiveLaw, KratosStructuralMechanicsFastSuite)
+    {
+        Model current_model;
+        auto& r_model_part = current_model.CreateModelPart("ModelPart", 1);
+        auto p_element = SetUpNodalConcentratedElement(r_model_part, "NodalConcentratedElement3D1N");
+
+        const auto& r_process_info = r_model_part.GetProcessInfo();
+        p_element->Initialize(r_process_info);
+
+        std::vector<ConstitutiveLaw::Pointer> constitutive_laws;
+        p_element->CalculateOnIntegrationPoints(CONSTITUTIVE_LAW, constitutive_laws, r_process_info);
+        ASSERT_EQ(constitutive_laws.size(), std::size_t{1});
+        const Vector initial_force(array_1d<double, 3>{ 100.0, 200.0, 300.0 });
+        constitutive_laws[0]->SetInitialState(Kratos::make_intrusive<InitialState>(ZeroVector(3), initial_force));
+
+        auto p_clone = p_element->Clone(2, p_element->GetGeometry().Points());
+        p_clone->SetValue(NODAL_DISPLACEMENT_STIFFNESS, array_1d<double, 3>{ 2.0, 3.0, 4.0 });
+
+        std::vector<ConstitutiveLaw::Pointer> cloned_constitutive_laws;
+        p_clone->CalculateOnIntegrationPoints(CONSTITUTIVE_LAW, cloned_constitutive_laws, r_process_info);
+        ASSERT_EQ(cloned_constitutive_laws.size(), std::size_t{1});
+        KRATOS_EXPECT_NE(cloned_constitutive_laws[0].get(), constitutive_laws[0].get());
+
+        // F = K * u + F_0
+        Vector calculated_internal_forces;
+        p_clone->Calculate(INTERNAL_FORCES_VECTOR, calculated_internal_forces, r_process_info);
+        const Vector expected_internal_forces(array_1d<double, 3>{ 2.0 * 5.0 + 100.0, 3.0 * 6.0 + 200.0, 4.0 * 7.0 + 300.0 });
+        KRATOS_EXPECT_VECTOR_NEAR(expected_internal_forces, calculated_internal_forces, 1e-10);
+    }
+
+    // Tests that a NodalConcentratedElement without properties uses the elemental stiffness
+    KRATOS_TEST_CASE_IN_SUITE(NodalConcentratedElementWithoutProperties, KratosStructuralMechanicsFastSuite)
+    {
+        Model current_model;
+        auto& r_model_part = current_model.CreateModelPart("ModelPart", 1);
+        r_model_part.AddNodalSolutionStepVariable(DISPLACEMENT);
+        auto p_node = r_model_part.CreateNewNode(1, 0.0, 0.0, 0.0);
+        p_node->FastGetSolutionStepValue(DISPLACEMENT) = array_1d<double, 3>{ 5.0, 6.0, 7.0 };
+
+        auto p_element = Kratos::make_intrusive<NodalConcentratedElement>(1, Kratos::make_shared<Point3D<Node>>(p_node));
+        p_element->SetValue(NODAL_DISPLACEMENT_STIFFNESS, array_1d<double, 3>{ 2.0, 3.0, 4.0 });
+
+        const auto& r_process_info = r_model_part.GetProcessInfo();
+        p_element->Initialize(r_process_info);
+
+        Vector calculated_internal_forces;
+        p_element->Calculate(INTERNAL_FORCES_VECTOR, calculated_internal_forces, r_process_info);
+        const Vector expected_internal_forces(array_1d<double, 3>{ 2.0 * 5.0, 3.0 * 6.0, 4.0 * 7.0 });
+        KRATOS_EXPECT_VECTOR_NEAR(expected_internal_forces, calculated_internal_forces, 1e-10);
     }
 }
