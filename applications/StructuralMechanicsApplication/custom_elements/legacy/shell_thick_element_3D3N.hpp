@@ -19,7 +19,7 @@
 // External includes
 
 // Project includes
-#include "base_shell_element.h"
+#include "custom_elements/shell_elements/base_shell_element.h"
 #include "custom_utilities/shellt3_corotational_coordinate_transformation.hpp"
 #include "custom_utilities/shellt3_local_coordinate_system.hpp"
 
@@ -155,6 +155,17 @@ public:
         IndexType NewId,
         NodesArrayType const& ThisNodes,
         PropertiesType::Pointer pProperties
+    ) const override;
+
+    /**
+     * @brief Clones the element, warning that this legacy element is deprecated
+     * @param NewId The Id of the new created element
+     * @param ThisNodes The array containing nodes
+     * @return The pointer to the cloned element
+     */
+    Element::Pointer Clone(
+        IndexType NewId,
+        NodesArrayType const& ThisNodes
     ) const override;
 
     // More results calculation on integration points to interface with python

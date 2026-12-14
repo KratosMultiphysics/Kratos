@@ -354,6 +354,17 @@ Element::Pointer ShellThickElement3D4N<TKinematics>::Create(IndexType NewId, Geo
 }
 
 template <ShellKinematics TKinematics>
+Element::Pointer ShellThickElement3D4N<TKinematics>::Clone(IndexType NewId, NodesArrayType const& rThisNodes) const
+{
+    KRATOS_WARNING_ONCE("DeprecatedElement") << "The legacy element 'ShellThickElement3D4N' is deprecated and will be removed. Please use '"
+        << (TKinematics == ShellKinematics::NONLINEAR_COROTATIONAL ? "MITCThickShellCorotationalElement3D4N" : "MITCThickShellElement3D4N") << "' instead." << std::endl;
+    Element::Pointer p_new_elem = Create(NewId, rThisNodes, this->pGetProperties());
+    p_new_elem->SetData(this->GetData());
+    p_new_elem->Set(Flags(*this));
+    return p_new_elem;
+}
+
+template <ShellKinematics TKinematics>
 void ShellThickElement3D4N<TKinematics>::Initialize(const ProcessInfo& rCurrentProcessInfo)
 {
     KRATOS_TRY

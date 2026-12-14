@@ -16,7 +16,7 @@
 // External includes
 
 // Project includes
-#include "truss_element_3D2N.hpp"
+#include "custom_elements/legacy/truss_element_3D2N.hpp"
 #include "includes/define.h"
 #include "includes/variables.h"
 
@@ -71,6 +71,17 @@ public:
         IndexType NewId,
         NodesArrayType const& ThisNodes,
         PropertiesType::Pointer pProperties
+    ) const override;
+
+    /**
+     * @brief Clones the element
+     * @param NewId The Id of the new created element
+     * @param ThisNodes The array containing nodes
+     * @return The pointer to the cloned element
+     */
+    Element::Pointer Clone(
+        IndexType NewId,
+        NodesArrayType const& ThisNodes
     ) const override;
 
     BoundedMatrix<double,msLocalSize,msLocalSize>
