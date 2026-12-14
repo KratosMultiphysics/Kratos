@@ -109,8 +109,6 @@ public:
 
 private:
 
-    double CalculateLengthForShearCorrection() const override;
-
     /**
     * @brief This function calculates a matrix which is used to reduce rigidity at the beam connections
     */
