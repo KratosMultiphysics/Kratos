@@ -233,6 +233,7 @@ class MmgProcess(KratosMultiphysics.Process):
         # Setting initial_step_done here
         self.initial_step_done = False
 
+        # Initialize flags
         self._step_initialized = False
         self.remesh_executed = False
 
@@ -423,12 +424,13 @@ class MmgProcess(KratosMultiphysics.Process):
             self.main_model_part.Set(KratosMultiphysics.MODIFIED, False)
             # Our own remesh already reset the counters. Count this step towards the next one.
             if not self.remesh_executed:
-                self.step = 0
-                self.time = 0.0
+                self.step = 0   # Reset (just to be sure)
+                self.time = 0.0 # Reset (just to be sure)
                 return
 
         self.remesh_executed = False
         current_time = self.main_model_part.ProcessInfo[KratosMultiphysics.TIME]
+        # We remesh if needed
         if self.interval.IsInInterval(current_time) and self.__execute_remesh():
             if self.strategy in ["hessian", "levelset", "optimization"]:
                 if self.settings["blocking_threshold_size"].GetBool():
@@ -474,6 +476,7 @@ class MmgProcess(KratosMultiphysics.Process):
                         self.step = 0  # Reset
                         self.time = 0.0  # Reset
 
+        # Reset flag
         self._step_initialized = False
 
     def ExecuteBeforeOutputStep(self):
