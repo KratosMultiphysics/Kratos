@@ -92,15 +92,48 @@ void DataValueContainer::load(Serializer& rSerializer)
 
     std::size_t size;
     rSerializer.load("Size", size);
-    mData.resize(size);
     std::string name;
-    for (std::size_t i = 0; i < size; i++) {
-        rSerializer.load("Variable Name", name);
-        mData[i].first = KratosComponents<VariableData>::pGet(name);
-        if (!rSerializer.IsDataOnly()) {
-            mData[i].first->Allocate(&(mData[i].second));
+    if (!rSerializer.IsDataOnly()) {
+        Clear();
+        mData.reserve(size);
+        for (std::size_t i = 0; i < size; i++) {
+            rSerializer.load("Variable Name", name);
+            const VariableData* p_variable = KratosComponents<VariableData>::pGet(name);
+            void* p_data = nullptr;
+            p_variable->Allocate(&p_data);
+            mData.emplace_back(p_variable, p_data);
+            p_variable->Load(rSerializer, p_data);
         }
-        mData[i].first->Load(rSerializer, mData[i].second);
+    } else {
+        ContainerType old_data;
+        old_data.swap(mData);
+        mData.reserve(size);
+        for (std::size_t i = 0; i < size; i++) {
+            rSerializer.load("Variable Name", name);
+            const VariableData* p_variable = KratosComponents<VariableData>::pGet(name);
+            void* p_data = nullptr;
+            if (i < old_data.size() && old_data[i].first->SourceKey() == p_variable->SourceKey() && old_data[i].second != nullptr) {
+                p_data = old_data[i].second;
+                old_data[i].second = nullptr;
+            } else {
+                auto it = std::find_if(old_data.begin(), old_data.end(), [p_variable](const ValueType& rEntry) {
+                    return rEntry.first->SourceKey() == p_variable->SourceKey() && rEntry.second != nullptr;
+                });
+                if (it != old_data.end()) {
+                    p_data = it->second;
+                    it->second = nullptr;
+                } else {
+                    p_variable->Allocate(&p_data);
+                }
+            }
+            mData.emplace_back(p_variable, p_data);
+            p_variable->Load(rSerializer, p_data);
+        }
+        for (auto& r_entry : old_data) {
+            if (r_entry.second != nullptr) {
+                r_entry.first->Delete(r_entry.second);
+            }
+        }
     }
 
     KRATOS_CATCH("")

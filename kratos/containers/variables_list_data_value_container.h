@@ -927,20 +927,38 @@ private:
 
     void load(Serializer& rSerializer)
     {
+        const SizeType old_data_size = mpVariablesList ? mpVariablesList->DataSize() : 0;
+        if (!rSerializer.IsDataOnly()) {
+            Clear();
+        }
         rSerializer.load("Variables List", mpVariablesList);
-        rSerializer.load("QueueSize", mQueueSize);
+        SizeType queue_size;
+        rSerializer.load("QueueSize", queue_size);
         SizeType queue_index;
         rSerializer.load("QueueIndex", queue_index);
-        Allocate();
+
+        const bool reuse_existing =
+            rSerializer.IsDataOnly() &&
+            mpData != nullptr &&
+            mQueueSize == queue_size &&
+            mpVariablesList != nullptr &&
+            old_data_size == mpVariablesList->DataSize();
+
+        if (!reuse_existing) {
+            Clear();
+            mQueueSize = queue_size;
+            Allocate();
+        }
 
         // Setting the current position at the begining of data
         if(queue_index > mQueueSize)
             KRATOS_THROW_ERROR(std::invalid_argument, "Invalid Queue index loaded : ", queue_index)
-            mpCurrentPosition = mpData + queue_index * mpVariablesList->DataSize();
+        mpCurrentPosition = mpData + queue_index * mpVariablesList->DataSize();
 
-        std::string name;
-        for(SizeType i = 0 ; i < mQueueSize ; i++)
-            AssignZero(i);
+        if (!reuse_existing) {
+            for(SizeType i = 0 ; i < mQueueSize ; i++)
+                AssignZero(i);
+        }
 
         const SizeType size = mpVariablesList->DataSize();
         for(VariablesList::const_iterator it_variable = mpVariablesList->begin() ;it_variable != mpVariablesList->end() ; it_variable++) {

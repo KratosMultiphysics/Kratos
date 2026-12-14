@@ -37,6 +37,7 @@ const VariableData* Serializer::GetVariableData(std::string const & VariableName
 /// Note: If the same object is loaded twice before deleting it from memory all its pointers will be duplicated.
 void Serializer::SetLoadState() {
     mLoadedPointers.clear();
+    mLoadedSharedPointers.clear();
     SeekBegin();
 }
 

@@ -13,12 +13,15 @@
 //
 
 // System includes
+#include <sstream>
 #include <unordered_set>
 
 // External includes
 
 // Project includes
 #include "containers/data_value_container.h"
+#include "includes/serializer.h"
+#include "includes/stream_serializer.h"
 #include "includes/variables.h"
 #include "testing/testing.h"
 #include "includes/expect.h"
@@ -194,6 +197,47 @@ KRATOS_TEST_CASE_IN_SUITE(DataValueContainerEmplace, KratosCoreFastSuite) {
     Vector vec_2 = Vector(5, 0.1);
     vec_2[2] = 0.2;
     KRATOS_EXPECT_VECTOR_EQ(container.GetValue(CONSTRAINT_LABELS), vec_2);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DataValueContainerDataOnlyReload, KratosCoreFastSuite) {
+    DataValueContainer container;
+    Vector distances(3);
+    distances[0] = 0.1; distances[1] = 0.2; distances[2] = 0.3;
+    container.SetValue(DENSITY, 7850.0);
+    container.SetValue(VISCOSITY, 1.5e-3);
+    container.SetValue(ELEMENTAL_DISTANCES, distances);
+
+    Serializer data_only_serializer(new std::stringstream(std::ios::binary | std::ios::in | std::ios::out), Serializer::SERIALIZER_NO_TRACE, true);
+    data_only_serializer.save("Data", container);
+
+    // Mutate, add extra entries, and reorder existing entries before DataOnly reload.
+    container.SetValue(DENSITY, 100.0);
+    container.SetValue(UPDATE_SENSITIVITIES, true);
+    container.SetValue(TEMPERATURE, 300.0);
+    container.Erase(VISCOSITY);
+    container.SetValue(VISCOSITY, 9.9e-3);
+    container.SetValue(ELEMENTAL_DISTANCES, Vector(2, 4.0));
+
+    data_only_serializer.SetLoadState();
+    data_only_serializer.load("Data", container);
+
+    KRATOS_EXPECT_EQ(container.Size(), 3u);
+    KRATOS_EXPECT_EQ(container.GetValue(DENSITY), 7850.0);
+    KRATOS_EXPECT_EQ(container.GetValue(VISCOSITY), 1.5e-3);
+    KRATOS_EXPECT_VECTOR_EQ(container.GetValue(ELEMENTAL_DISTANCES), distances);
+    KRATOS_EXPECT_FALSE(container.Has(UPDATE_SENSITIVITIES));
+    KRATOS_EXPECT_FALSE(container.Has(TEMPERATURE));
+
+    // Non-DataOnly reload into a non-empty container replaces contents cleanly.
+    StreamSerializer full_serializer;
+    full_serializer.save("Data", container);
+    container.SetValue(DENSITY, 0.0);
+    container.SetValue(TEMPERATURE, 123.0);
+    full_serializer.load("Data", container);
+
+    KRATOS_EXPECT_EQ(container.Size(), 3u);
+    KRATOS_EXPECT_EQ(container.GetValue(DENSITY), 7850.0);
+    KRATOS_EXPECT_FALSE(container.Has(TEMPERATURE));
 }
 }
 } // namespace Kratos.
