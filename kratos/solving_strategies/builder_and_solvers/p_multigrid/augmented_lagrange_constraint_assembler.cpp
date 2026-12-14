@@ -266,7 +266,7 @@ void AugmentedLagrangeConstraintAssembler<TSparse,TDense>::AllocateSystem(
                     this->GetRelationMatrix(),
                     this->GetHessian());
             }
-            MergeMatrices<typename TSparse::DataType>(rLhs, this->GetHessian());
+            MergeMatrices<typename TSparse::DataType, true>(rLhs, this->GetHessian());
         KRATOS_CATCH("")
 }
 

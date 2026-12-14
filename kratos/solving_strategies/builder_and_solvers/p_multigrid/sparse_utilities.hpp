@@ -135,7 +135,7 @@ InPlaceMatrixAdd(typename TUblasSparseSpace<TValue>::MatrixType& rLeft,
 
 
 /// @brief Compute the union of two sparse matrix' sparsity patterns.
-template <class TValue>
+template <class TValue, bool Fill = false>
 static void
 MergeMatrices(typename TUblasSparseSpace<TValue>::MatrixType& rLeft,
               const typename TUblasSparseSpace<TValue>::MatrixType& rRight)
@@ -208,14 +208,32 @@ MergeMatrices(typename TUblasSparseSpace<TValue>::MatrixType& rLeft,
         // Fill column indices and entries.
         column_indices.resize(row_extents[rLeft.size1()], false);
         values.resize(row_extents[rLeft.size1()], false);
-        IndexPartition<IndexType>(rLeft.size1()).for_each([&rows, &row_extents, &column_indices, &values](const IndexType i_row){
-            const IndexType i_begin = row_extents[i_row];
-            for (IndexType i_pair=0ul; i_pair<static_cast<IndexType>(rows[i_row].size()); ++i_pair) {
-                const auto i_entry = i_begin + i_pair;
-                column_indices[i_entry] = rows[i_row][i_pair].first;
-                values[i_entry] = rows[i_row][i_pair].second;
-            }
-        }); // for i_row in range(rLeft.size1())
+
+        if constexpr (Fill) {
+            IndexPartition<IndexType>(rLeft.size1()).for_each([&rows, &row_extents, &column_indices, &values](const IndexType i_row){
+                // Silence unused variable warnings when Fill is false.
+                (void)values;
+
+                const IndexType i_begin = row_extents[i_row];
+                for (IndexType i_pair=0ul; i_pair<static_cast<IndexType>(rows[i_row].size()); ++i_pair) {
+                    const auto i_entry = i_begin + i_pair;
+                    column_indices[i_entry] = rows[i_row][i_pair].first;
+                    values[i_entry] = rows[i_row][i_pair].second;
+                }
+            }); // for i_row in range(rLeft.size1())
+        } /*is Fill*/ else {
+            IndexPartition<IndexType>(rLeft.size1()).for_each([&rows, &row_extents, &column_indices, &values](const IndexType i_row){
+                // Silence unused variable warnings when Fill is false.
+                (void)values;
+
+                const IndexType i_begin = row_extents[i_row];
+                for (IndexType i_pair=0ul; i_pair<static_cast<IndexType>(rows[i_row].size()); ++i_pair) {
+                    const auto i_entry = i_begin + i_pair;
+                    column_indices[i_entry] = rows[i_row][i_pair].first;
+                }
+            }); // for i_row in range(rLeft.size1())
+            block_for_each(values, [] (auto& r_entry) {r_entry = static_cast<TValue>(0);});
+        }
     }
 
     // Construct the new matrix.
@@ -502,12 +520,9 @@ void ApplyDirichletConditions(typename TSparse::MatrixType& rLhs,
                         //   force the DoF to also vanish.
                         // - Otherwise it's impossible to solve the system,
                         //   so throw an exception.
-                        KRATOS_ERROR_IF(rRhs[i_dof])
-                            << "explicit zero on the main diagonal of row " << i_dof << " "
-                            << "related to dof " << r_dof.GetVariable().Name() << " "
-                            << "of node " << r_dof.Id()
-                            << ", but the related entry on the right hand side does not vanish ("
-                            << rLhs.value_data()[i_entry] << ")";
+                        KRATOS_ERROR_IF(rRhs[i_dof] != static_cast<typename TSparse::DataType>(0))
+                            << std::format("explicit zero on the main diagonal of row {} related to dof {} of node {}, but the related entry on the right hand side does not vanish ({:.3E})",
+                                i_dof, r_dof.GetVariable().Name(), r_dof.Id(), rRhs[i_dof]);
                         rLhs.value_data()[i_entry] = DiagonalScaleFactor;
                     }
                 } /*if i_column == i_dof*/ else if (it_column_dof->IsFixed()) {
