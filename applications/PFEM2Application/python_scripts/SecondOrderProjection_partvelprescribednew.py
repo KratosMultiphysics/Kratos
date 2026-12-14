@@ -314,8 +314,8 @@ class PFEM2Solver:
     def PrintInfo(self,print_times):
         self.print_times=print_times
 
-    def InterpolateParticleTemperature_tzero(self):
-        (self.moveparticles).InterpolateParticleTemperature_tzero()
+    def InterpolateParticleTemperature(self):
+        (self.moveparticles).InterpolateParticleTemperature()
     
     def InterpolateParticleTemperature_prescribed_tzero(self):
         (self.moveparticles).InterpolateParticleTemperature_prescribed_tzero()

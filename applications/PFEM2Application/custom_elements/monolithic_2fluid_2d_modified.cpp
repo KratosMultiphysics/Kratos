@@ -68,75 +68,148 @@ namespace Kratos
 
 	void MonolithicPFEM22DModified::CalculateLocalSystem(MatrixType& rLeftHandSideMatrix, VectorType& rRightHandSideVector, const ProcessInfo& rCurrentProcessInfo)
 	{
-		KRATOS_TRY
+    KRATOS_TRY
 
-		const int TDim = 2;
+    const unsigned int NumNodes = 3;
 
-		const SizeType NumNodes = TDim+1;
-		const SizeType LocalSize = TDim+1;
-		const GeometryType& rGeom = this->GetGeometry();
+    if (rLeftHandSideMatrix.size1() != NumNodes || rLeftHandSideMatrix.size2() != NumNodes)
+        rLeftHandSideMatrix.resize(NumNodes, NumNodes, false);
+    noalias(rLeftHandSideMatrix) = ZeroMatrix(NumNodes, NumNodes);
 
-		if (rLeftHandSideMatrix.size1() != LocalSize || rLeftHandSideMatrix.size2() != LocalSize)
-            rLeftHandSideMatrix.resize(LocalSize, LocalSize, false);
-        noalias(rLeftHandSideMatrix) = ZeroMatrix(LocalSize, LocalSize);
+    if (rRightHandSideVector.size() != NumNodes)
+        rRightHandSideVector.resize(NumNodes, false);
+    noalias(rRightHandSideVector) = ZeroVector(NumNodes);
 
-        if (rRightHandSideVector.size() != LocalSize)
-            rRightHandSideVector.resize(LocalSize, false);
-        noalias(rRightHandSideVector) = ZeroVector(LocalSize);
+    KRATOS_ERROR_IF_NOT(rCurrentProcessInfo.Has(DELTA_TIME))
+        << "DELTA_TIME is not set in ProcessInfo." << std::endl;
+    const double dt = rCurrentProcessInfo[DELTA_TIME];
+    KRATOS_ERROR_IF(dt <= 0.0)
+        << "DELTA_TIME must be positive, got " << dt << std::endl;
+    const double inv_dt = 1.0 / dt;
 
-		KRATOS_ERROR_IF_NOT(rCurrentProcessInfo.Has(DELTA_TIME))
-            << "DELTA_TIME is not set in ProcessInfo." << std::endl;
-        const double dt = rCurrentProcessInfo[DELTA_TIME];
-        KRATOS_ERROR_IF(dt <= 0.0)
-            << "DELTA_TIME must be positive, got " << dt << std::endl;
-        const double inv_dt = 1.0 / dt;
+    // theta = 1.0 -> BDF1 (Backward Euler), 0.5 -> Crank-Nicolson, 0.0 -> Forward Euler
+    const double theta = rCurrentProcessInfo.Has(TIMEDIS_THETA)
+        ? rCurrentProcessInfo[TIMEDIS_THETA]
+        : 1.0;
 
-        // theta = 1.0 -> BDF1 (Backward Euler), 0.5 -> Crank-Nicolson, 0.0 -> Forward Euler
-        const double theta = rCurrentProcessInfo.Has(TIMEDIS_THETA)
-            ? rCurrentProcessInfo[TIMEDIS_THETA]
-            : 1.0;
+    const double diffusivity = this->GetProperties().Has(CONDUCTIVITY)
+        ? this->GetProperties()[CONDUCTIVITY]
+        : 1.0;
 
-        const double diffusivity = this->GetProperties().Has(CONDUCTIVITY)
-            ? this->GetProperties()[CONDUCTIVITY]
-            : 1.0;
+    // KRATOS_WATCH("MonolithicPFEM22DAux::CalculateLocalSystem: Using diffusivity = " << diffusivity);
+	// KRATOS_WATCH("MonolithicPFEM22DAux::CalculateLocalSystem: Using theta = " << theta);
 
-		double Area;
-        BoundedMatrix<double, 3, 2> DN_DX;
-        array_1d<double, 3> N;
-        GeometryUtils::CalculateGeometryData(this->GetGeometry(), DN_DX, N, Area);
+    double Area;
+    BoundedMatrix<double, 3, 2> DN_DX;
+    array_1d<double, 3> N;
+    GeometryUtils::CalculateGeometryData(this->GetGeometry(), DN_DX, N, Area);
 
-		// Consistent mass matrix M_ij = (Area / 12) * (1 + delta_ij)
-        BoundedMatrix<double, 3, 3> M;
-        FillConsistentMassMatrix(M, Area);
+    // Consistent mass matrix M_ij = (Area / 12) * (1 + delta_ij)
+    BoundedMatrix<double, 3, 3> M;
+    FillConsistentMassMatrix(M, Area);
 
-		// Diffusion (stiffness) matrix K_ij = Area * k * (grad N_i . grad N_j)
-        const BoundedMatrix<double, 3, 3> K = Area * diffusivity * prod(DN_DX, trans(DN_DX));
+    // Diffusion (stiffness) matrix K_ij = Area * k * (grad N_i . grad N_j)
+    const BoundedMatrix<double, 3, 3> K = Area * diffusivity * prod(DN_DX, trans(DN_DX));
 
-        array_1d<double, 3> T_curr, T_prev;
-        for (unsigned int i = 0; i < NumNodes; ++i)
-        {
-            const auto& rNode = this->GetGeometry()[i];
-            T_curr[i] = rNode.FastGetSolutionStepValue(TEMPERATURE, 0);
-            T_prev[i] = (rNode.GetBufferSize() > 1)
-                ? rNode.FastGetSolutionStepValue(TEMPERATURE, 1)
-                : T_curr[i];
-        }
+    array_1d<double, 3> T_curr, T_prev;
+    for (unsigned int i = 0; i < NumNodes; ++i)
+    {
+        const auto& rNode = this->GetGeometry()[i];
+        T_curr[i] = rNode.FastGetSolutionStepValue(TEMPERATURE, 0);
+        T_prev[i] = (rNode.GetBufferSize() > 1)
+            ? rNode.FastGetSolutionStepValue(TEMPERATURE, 1)
+            : T_curr[i];
+    }
 
-        array_1d<double, 3> f_curr, f_prev;
-        this->GetNodalSource(f_curr, 0);
-        this->GetNodalSource(f_prev, 1);
+    array_1d<double, 3> f_curr, f_prev;
+    this->GetNodalSource(f_curr, 0);
+    this->GetNodalSource(f_prev, 1);
 
-        const array_1d<double, 3> f_theta = theta * f_curr + (1.0 - theta) * f_prev;
-        const array_1d<double, 3> T_theta = theta * T_curr + (1.0 - theta) * T_prev;
+    const array_1d<double, 3> f_theta = theta * f_curr + (1.0 - theta) * f_prev;
 
-        // Theta-method residual form: (1/dt * M + theta * K) * dT = M * f_theta - (1/dt) * M * (T_curr - T_prev) - K * T_theta
-        noalias(rLeftHandSideMatrix) = inv_dt * M + theta * K;
-        noalias(rRightHandSideVector) = prod(M, f_theta)
-            - inv_dt * prod(M, T_curr - T_prev)
-            - prod(K, T_theta);
+    // 1. Assemble LHS and total RHS (without subtracting LHS * T_curr yet)
+    noalias(rLeftHandSideMatrix) = inv_dt * M + theta * K;
+    noalias(rRightHandSideVector) = prod(M, f_theta)
+        + inv_dt * prod(M, T_prev)
+        - (1.0 - theta) * prod(K, T_prev);
 
-		KRATOS_CATCH("");
+    // 2. Convert to incremental residual form: (LHS) * dT = b_ext - LHS * T_curr = -R(T_curr)
+    noalias(rRightHandSideVector) -= prod(rLeftHandSideMatrix, T_curr);
+
+    KRATOS_CATCH("")
 	}
+
+	// void MonolithicPFEM22DModified::CalculateLocalSystem(MatrixType& rLeftHandSideMatrix, VectorType& rRightHandSideVector, const ProcessInfo& rCurrentProcessInfo)
+	// {
+	// 	KRATOS_TRY
+
+	// 	const int TDim = 2;
+
+	// 	const SizeType NumNodes = TDim+1;
+	// 	const SizeType LocalSize = TDim+1;
+	// 	const GeometryType& rGeom = this->GetGeometry();
+
+	// 	if (rLeftHandSideMatrix.size1() != LocalSize || rLeftHandSideMatrix.size2() != LocalSize)
+    //         rLeftHandSideMatrix.resize(LocalSize, LocalSize, false);
+    //     noalias(rLeftHandSideMatrix) = ZeroMatrix(LocalSize, LocalSize);
+
+    //     if (rRightHandSideVector.size() != LocalSize)
+    //         rRightHandSideVector.resize(LocalSize, false);
+    //     noalias(rRightHandSideVector) = ZeroVector(LocalSize);
+
+	// 	KRATOS_ERROR_IF_NOT(rCurrentProcessInfo.Has(DELTA_TIME))
+    //         << "DELTA_TIME is not set in ProcessInfo." << std::endl;
+    //     const double dt = rCurrentProcessInfo[DELTA_TIME];
+    //     KRATOS_ERROR_IF(dt <= 0.0)
+    //         << "DELTA_TIME must be positive, got " << dt << std::endl;
+    //     const double inv_dt = 1.0 / dt;
+
+    //     // theta = 1.0 -> BDF1 (Backward Euler), 0.5 -> Crank-Nicolson, 0.0 -> Forward Euler
+    //     const double theta = rCurrentProcessInfo.Has(TIMEDIS_THETA)
+    //         ? rCurrentProcessInfo[TIMEDIS_THETA]
+    //         : 1.0;
+
+    //     const double diffusivity = this->GetProperties().Has(CONDUCTIVITY)
+    //         ? this->GetProperties()[CONDUCTIVITY]
+    //         : 1.0;
+
+	// 	double Area;
+    //     BoundedMatrix<double, 3, 2> DN_DX;
+    //     array_1d<double, 3> N;
+    //     GeometryUtils::CalculateGeometryData(this->GetGeometry(), DN_DX, N, Area);
+
+	// 	// Consistent mass matrix M_ij = (Area / 12) * (1 + delta_ij)
+    //     BoundedMatrix<double, 3, 3> M;
+    //     FillConsistentMassMatrix(M, Area);
+
+	// 	// Diffusion (stiffness) matrix K_ij = Area * k * (grad N_i . grad N_j)
+    //     const BoundedMatrix<double, 3, 3> K = Area * diffusivity * prod(DN_DX, trans(DN_DX));
+
+    //     array_1d<double, 3> T_curr, T_prev;
+    //     for (unsigned int i = 0; i < NumNodes; ++i)
+    //     {
+    //         const auto& rNode = this->GetGeometry()[i];
+    //         T_curr[i] = rNode.FastGetSolutionStepValue(TEMPERATURE, 0);
+    //         T_prev[i] = (rNode.GetBufferSize() > 1)
+    //             ? rNode.FastGetSolutionStepValue(TEMPERATURE, 1)
+    //             : T_curr[i];
+    //     }
+
+    //     array_1d<double, 3> f_curr, f_prev;
+    //     this->GetNodalSource(f_curr, 0);
+    //     this->GetNodalSource(f_prev, 1);
+
+    //     const array_1d<double, 3> f_theta = theta * f_curr + (1.0 - theta) * f_prev;
+    //     const array_1d<double, 3> T_theta = theta * T_curr + (1.0 - theta) * T_prev;
+
+    //     // Theta-method residual form: (1/dt * M + theta * K) * dT = M * f_theta - (1/dt) * M * (T_curr - T_prev) - K * T_theta
+    //     noalias(rLeftHandSideMatrix) = inv_dt * M + theta * K;
+    //     noalias(rRightHandSideVector) = prod(M, f_theta)
+    //         - inv_dt * prod(M, T_curr - T_prev)
+    //         - prod(K, T_theta);
+
+	// 	KRATOS_CATCH("");
+	// }
 
 
 	//************************************************************************************

@@ -775,6 +775,31 @@ namespace Kratos
 			KRATOS_CATCH("")
 		}
 
+		void CalculateDeltaTemperature()
+		{
+			KRATOS_TRY
+			ModelPart::NodesContainerType::iterator inodebegin = mr_model_part.NodesBegin();
+			vector<unsigned int> node_partition;
+#ifdef _OPENMP
+			int number_of_threads = omp_get_max_threads();
+#else
+			int number_of_threads = 1;
+#endif
+			OpenMPUtils::CreatePartition(number_of_threads, mr_model_part.Nodes().size(), node_partition);
+
+#pragma omp parallel for
+			for (int kkk = 0; kkk < number_of_threads; kkk++)
+			{
+				for (unsigned int ii = node_partition[kkk]; ii < node_partition[kkk + 1]; ii++)
+				{
+					ModelPart::NodesContainerType::iterator inode = inodebegin + ii;
+					inode->FastGetSolutionStepValue(DELTA_TEMPERATURE) = inode->FastGetSolutionStepValue(TEMPERATURE) - inode->FastGetSolutionStepValue(PROJECTED_TEMPERATURE);
+				}
+			}
+
+			KRATOS_CATCH("")
+		}
+
 		void CalculateDeltaVelocity()
 		{
 			KRATOS_TRY
@@ -856,11 +881,84 @@ namespace Kratos
 			KRATOS_CATCH("")
 		}
 
-		void InterpolateParticleTemperature_tzero()
+		void InterpolateParticleTemperature()
 		{
 			KRATOS_TRY
 
 			ProcessInfo &CurrentProcessInfo = mr_model_part.GetProcessInfo();
+
+			KRATOS_INFO("MoveParticleUtilityPfem2Modified") << "Interpolating the Particle Temperature" << std::endl;
+
+			vector<unsigned int> particle_partition;
+			#ifdef _OPENMP
+				int number_of_threads = omp_get_max_threads();
+			#else
+				int number_of_threads = 1;
+			#endif
+			OpenMPUtils::CreatePartition(number_of_threads, mparticles_vector.size(), particle_partition);
+			const int num_elements = static_cast<int>(mr_model_part.Elements().size());
+			ModelPart::ElementsContainerType::iterator ielembegin = mr_model_part.ElementsBegin();
+
+
+			#pragma omp parallel for
+			for (int kkk = 0; kkk < number_of_threads; kkk++)
+			{
+				for (int ii = particle_partition[kkk]; ii < particle_partition[kkk + 1]; ii++)
+				{
+					PFEM_Particle_Fluid &pparticle = mparticles_vector[ii];
+					bool &erase_flag = pparticle.GetEraseFlag();
+					const int elem_id = pparticle.GetElementId();
+					if (!erase_flag && elem_id > 0 && elem_id <= num_elements)
+					{
+						array_1d<double, 3> &position = pparticle.Coordinates();
+						array_1d<double, TDim + 1> N;
+						double& particle_temperature = pparticle.GetTemperature();
+						float & particle_distance = pparticle.GetDistance();
+						Element::Pointer pelement(*(ielembegin + elem_id - 1).base());
+						Geometry<Node> &geom = pelement->GetGeometry();
+						bool isfound = CalculatePosition(geom, position[0], position[1], position[2], N);
+						if (isfound == true)
+						{	
+							particle_distance = 0.0;
+							for (int j = 0; j != (TDim + 1); j++)
+							{
+                        		particle_distance +=  (N(j) * geom[j].FastGetSolutionStepValue(DISTANCE));
+							}
+
+							particle_temperature = 0.0;
+							for (unsigned int j = 0; j <= TDim; ++j)
+							{
+								particle_temperature += geom[j].FastGetSolutionStepValue(TEMPERATURE) * N[j];
+							}
+
+							if (particle_distance <= 0.0)
+                        		particle_distance = -1.0;
+                    		else
+                        		particle_distance = 1.0;
+						}
+						else
+						{
+							erase_flag = true;
+            				pparticle.GetElementId() = 0;
+						}
+					}
+					
+				}
+			}
+
+			KRATOS_CATCH("")
+		}
+
+		void InterpolateParticleTemperature_prescribed_tzero_special()
+		{
+			KRATOS_TRY
+
+			ProcessInfo &CurrentProcessInfo = mr_model_part.GetProcessInfo();
+
+			double conductivity = CurrentProcessInfo[CONDUCTIVITY];
+
+			KRATOS_WATCH("conductivity=" << conductivity);
+
 
 			KRATOS_INFO("MoveParticleUtilityPfem2Modified") << "Interpolating the Particle Velocities prescribed at t=0" << std::endl;
 
@@ -898,11 +996,14 @@ namespace Kratos
                         		particle_distance +=  (N(j) * geom[j].FastGetSolutionStepValue(DISTANCE));
 							}
 
-							particle_temperature = 0.0;
-							for (unsigned int j = 0; j <= TDim; ++j)
-							{
-								particle_temperature += geom[j].FastGetSolutionStepValue(TEMPERATURE) * N[j];
-							}
+							const double x = position[0];
+					        const double y = position[1];
+							const double r_x = 0.0 * std::cos(0.0);
+							const double r_y = 0.0 * std::sin(0.0);
+							const double dx = x - r_x;
+							const double dy = y - r_y;
+							const double t_analytical = ((0.025)/(0.025+4.0*conductivity*0.0))*std::exp((-1.0 * dx * dx - 1.0 * dy * dy)/(0.025+4.0*conductivity*0.0));
+							particle_temperature = t_analytical;
 
 							if (particle_distance <= 0.0)
                         		particle_distance = -1.0;
@@ -910,7 +1011,6 @@ namespace Kratos
                         		particle_distance = 1.0;
 						}
 					}
-					
 				}
 			}
 
@@ -922,6 +1022,11 @@ namespace Kratos
 			KRATOS_TRY
 
 			ProcessInfo &CurrentProcessInfo = mr_model_part.GetProcessInfo();
+
+			double conductivity = CurrentProcessInfo[CONDUCTIVITY];
+
+			KRATOS_WATCH("conductivity=" << conductivity);
+
 
 			KRATOS_INFO("MoveParticleUtilityPfem2Modified") << "Interpolating the Particle Velocities prescribed at t=0" << std::endl;
 
@@ -965,7 +1070,7 @@ namespace Kratos
 							const double r_y = 0.5 * std::sin(0.0);
 							const double dx = x - r_x;
 							const double dy = y - r_y;
-							const double t_analytical = std::exp(-40.0 * dx * dx - 40.0 * dy * dy);
+							const double t_analytical = ((0.025)/(0.025+4.0*conductivity*0.0))*std::exp((-1.0 * dx * dx - 1.0 * dy * dy)/(0.025+4.0*conductivity*0.0));
 							particle_temperature = t_analytical;
 
 							if (particle_distance <= 0.0)
@@ -979,6 +1084,74 @@ namespace Kratos
 
 			KRATOS_CATCH("")
 		}
+
+		// void InterpolateParticleTemperature_prescribed_tzero()
+		// {
+		// 	KRATOS_TRY
+
+		// 	ProcessInfo &CurrentProcessInfo = mr_model_part.GetProcessInfo();
+
+		// 	double conductivity = CurrentProcessInfo[CONDUCTIVITY];
+
+		// 	KRATOS_WATCH("conductivity=" << conductivity);
+
+
+		// 	KRATOS_INFO("MoveParticleUtilityPfem2Modified") << "Interpolating the Particle Velocities prescribed at t=0" << std::endl;
+
+		// 	vector<unsigned int> particle_partition;
+		// 	#ifdef _OPENMP
+		// 		int number_of_threads = omp_get_max_threads();
+		// 	#else
+		// 		int number_of_threads = 1;
+		// 	#endif
+		// 	OpenMPUtils::CreatePartition(number_of_threads, mparticles_vector.size(), particle_partition);
+		// 	ModelPart::ElementsContainerType::iterator ielembegin = mr_model_part.ElementsBegin();
+
+
+		// 	#pragma omp parallel for
+		// 	for (int kkk = 0; kkk < number_of_threads; kkk++)
+		// 	{
+		// 		for (int ii = particle_partition[kkk]; ii < particle_partition[kkk + 1]; ii++)
+		// 		{
+		// 			PFEM_Particle_Fluid &pparticle = mparticles_vector[ii];
+		// 			bool &erase_flag = pparticle.GetEraseFlag();
+		// 			if (erase_flag == false)
+		// 			{
+		// 				array_1d<double, 3> &position = pparticle.Coordinates();
+		// 				array_1d<double, TDim + 1> N;
+		// 				double& particle_temperature = pparticle.GetTemperature();
+		// 				float & particle_distance = pparticle.GetDistance();
+		// 				Element::Pointer pelement(*(ielembegin + pparticle.GetElementId() - 1).base());
+		// 				Geometry<Node> &geom = pelement->GetGeometry();
+		// 				bool isfound = CalculatePosition(geom, position[0], position[1], position[2], N);
+		// 				if (isfound == true)
+		// 				{	
+		// 					particle_distance = 0.0;
+		// 					for (int j = 0; j != (TDim + 1); j++)
+		// 					{
+        //                 		particle_distance +=  (N(j) * geom[j].FastGetSolutionStepValue(DISTANCE));
+		// 					}
+
+		// 					const double x = position[0];
+		// 			        const double y = position[1];
+		// 					const double r_x = 0.5 * std::cos(0.0);
+		// 					const double r_y = 0.5 * std::sin(0.0);
+		// 					const double dx = x - r_x;
+		// 					const double dy = y - r_y;
+		// 					const double t_analytical = ((0.025)/(0.025+4.0*conductivity*0.0))*std::exp((-1.0 * dx * dx - 1.0 * dy * dy)/(0.025+4.0*conductivity*0.0));
+		// 					particle_temperature = t_analytical;
+
+		// 					if (particle_distance <= 0.0)
+        //                 		particle_distance = -1.0;
+        //             		else
+        //                 		particle_distance = 1.0;
+		// 				}
+		// 			}
+		// 		}
+		// 	}
+
+		// 	KRATOS_CATCH("")
+		// }
 
 		void CopyVectorVarToPreviousTimeStep(const Variable<array_1d<double, 3>> &OriginVariable,
 											 ModelPart::NodesContainerType &rNodes)
@@ -2131,7 +2304,7 @@ namespace Kratos
 			const double time = CurrentProcessInfo[TIME];
 			const double delta_t = CurrentProcessInfo[DELTA_TIME];
 			const double threshold = 0.0 / (double(TDim) + 1.0);
-			std::cout << "Projecting temperature to mesh with Least Squares-Second Order" << std::endl;
+			std::cout << "Projecting temperature to mesh with GLSL" << std::endl;
 			vector<unsigned int> node_partition;
 			vector<unsigned int> particle_partition;
 			vector<unsigned int> element_partition;
@@ -2321,7 +2494,7 @@ namespace Kratos
 				projecteddeltatemperatureratio = sumprojecteddeltatemperaturenorm / sumtemperaturenorm;
 				continue_temperature_iteration = false;
 
-				// KRATOS_WATCH(whileloopcounter);
+				KRATOS_WATCH(whileloopcounter);
 				// KRATOS_WATCH(projecteddeltatemperatureratio);
 			}
 			KRATOS_WATCH(whileloopcounter);
@@ -2347,7 +2520,7 @@ namespace Kratos
 			const double time = CurrentProcessInfo[TIME];
 			const double delta_t = CurrentProcessInfo[DELTA_TIME];
 			const double threshold = 0.0 / (double(TDim) + 1.0);
-			std::cout << "Projecting temperature to mesh with Least Squares-Second Order" << std::endl;
+			std::cout << "Projecting temperature to mesh with GLSC" << std::endl;
 			vector<unsigned int> node_partition;
 			vector<unsigned int> particle_partition;
 			vector<unsigned int> element_partition;
@@ -3754,6 +3927,78 @@ namespace Kratos
 
 			KRATOS_CATCH("")
 		}
+
+		void HeatParticlesWithoutMovingUsingDeltaTemperature()
+        {
+            KRATOS_TRY
+            //std::cout << "updating particles" << std::endl;
+            ProcessInfo& CurrentProcessInfo = mr_model_part.GetProcessInfo();
+
+//          const int offset = CurrentProcessInfo[WATER_PARTICLE_POINTERS_OFFSET]; //the array of pointers for each element has twice the required size so that we use a part in odd timesteps and the other in even ones.
+                                                                                //(flag managed only by MoveParticles
+            //KRATOS_WATCH(offset)
+         ModelPart::ElementsContainerType::iterator ielembegin = mr_model_part.ElementsBegin();
+            const unsigned int max_results = 1000; 
+
+            vector<unsigned int> element_partition;
+            vector<unsigned int> particle_partition;
+            #ifdef _OPENMP
+                int number_of_threads = omp_get_max_threads();
+            #else
+                int number_of_threads = 1;
+            #endif
+            OpenMPUtils::CreatePartition(number_of_threads, mr_model_part.Elements().size(), element_partition);
+            OpenMPUtils::CreatePartition(number_of_threads, mparticles_vector.size(), particle_partition); 
+            
+            const double& delta_t = CurrentProcessInfo[DELTA_TIME];
+            const array_1d<double,3>& gravity = CurrentProcessInfo[GRAVITY];
+
+            #pragma omp parallel for
+            for(int kkk=0; kkk<number_of_threads; kkk++)
+            {
+              //initial coordinates 
+              array_1d<double,3> position;
+              double particle_temperature;
+              float particle_distance;
+//               array_1d<double,3> last_useful_vel;
+//               array_1d<double,3> vel;
+              
+              ResultContainerType results(max_results);
+              if ( (results.size()) !=max_results)
+                      results.resize(max_results);
+              array_1d<double,TDim+1> N;
+              
+                for (int ii=particle_partition[kkk]; ii<particle_partition[kkk+1]; ii++)
+              {
+                PFEM_Particle_Fluid& pparticle = mparticles_vector[ii];
+                bool & erase_flag=pparticle.GetEraseFlag();
+                if (erase_flag==false)
+                {
+                 particle_distance = pparticle.GetDistance();
+                 particle_temperature = pparticle.GetTemperature();
+                 position = pparticle.Coordinates(); //initial coordinates
+                
+//                 double sum_Ns_without_other_phase_nodes;
+               
+//                 double only_integral  = 0.0 ;
+                //  ResultIteratorType result_begin = results.begin();
+                Element::Pointer pelement(*(ielembegin+pparticle.GetElementId()-1).base());
+            //    bool isfound = FindNodeOnMesh( position, N, pelement, result_begin, max_results);
+                Geometry<Node>& geom = pelement->GetGeometry();
+                array_1d<double,3> & position = pparticle.Coordinates();
+                bool isfound = CalculatePosition(geom,position[0],position[1],position[2],N);
+                if(isfound == true)
+                {
+                     HeatParticleUsingDeltaTemperature(pparticle,pelement,geom, delta_t, gravity, N); //'lite' version, we pass by reference the geometry, so much cheaper                                       
+                }
+                else
+                    pparticle.GetEraseFlag()=true;
+
+                }  
+              }
+            }
+            KRATOS_CATCH("")
+        }
 
 		void AccelerateParticlesWithoutMovingUsingDeltaVelocity()
         {
@@ -5862,7 +6107,98 @@ namespace Kratos
 		pparticle.Coordinates() = position;
 	}
 
-		void AccelerateParticleUsingDeltaVelocity(
+    void HeatParticleUsingDeltaTemperature(
+                         PFEM_Particle_Fluid & pparticle,
+                         Element::Pointer & pelement,
+                         Geometry<Node>& geom,
+                         const double& delta_t,
+                         const array_1d<double,3>& gravity,
+                         array_1d<double,TDim+1>& N)
+    {
+//      array_1d<double,TDim+1> N;
+
+        ProcessInfo& CurrentProcessInfo = mr_model_part.GetProcessInfo();
+//      const double delta_t = CurrentProcessInfo[DELTA_TIME];
+//      array_1d<double,3> gravity = CurrentProcessInfo[GRAVITY];
+
+
+        //we start with the first position, then it will enter the loop.
+        array_1d<double,3> coords = pparticle.Coordinates();
+        float & particle_distance = pparticle.GetDistance();
+        //double distance=0.0;
+        double delta_temperature = 0.0;
+
+        double delta_temperature_without_air = 0.0;
+        double delta_temperature_without_water = 0.0;
+        double sum_Ns_without_water_nodes = 0.0;
+        double sum_Ns_without_air_nodes = 0.0;
+
+//      bool is_found = CalculatePosition(geom,coords[0],coords[1],coords[2],N);
+//      if(is_found == false)
+//      {
+//          KRATOS_WATCH(N)
+//          for (int j=0 ; j!=(TDim+1); j++)
+//                              if (N[j]<0.0 )
+//                                  N[j]=1e-10;
+//      }
+
+
+            if (particle_distance>0.0) //no problem. air
+            {
+				KRATOS_THROW_ERROR(std::logic_error, "HeatParticleUsingDeltaTemperature called for an air particle", "");
+				// KRATOS_WATCH("no problem air");
+                // for(unsigned int j=0; j<(TDim+1); j++)
+                // {
+                //     //just for air
+                //     if ((geom[j].FastGetSolutionStepValue(DISTANCE))>0.0)
+                //     {
+                //         noalias(delta_temperature_without_water) += geom[j].FastGetSolutionStepValue(DELTA_TEMPERATURE)*N[j];
+                //         sum_Ns_without_air_nodes += N[j];
+
+                //     }
+                //     //both air and water
+                //     noalias(delta_temperature) += geom[j].FastGetSolutionStepValue(DELTA_TEMPERATURE)*N[j];
+                // }
+
+                // if (sum_Ns_without_water_nodes>0.01)
+                // {
+                //     //delta_velocity = delta_velocity_without_water/sum_Ns_without_water_nodes ; //commented = using all the velocities always!
+                // }
+                // //else we use the complete field
+
+            }
+            else //water particle
+            {
+				// KRATOS_WATCH("else water particle");
+
+                for(unsigned int j=0; j<(TDim+1); j++)
+                {
+                    // if ((geom[j].FastGetSolutionStepValue(DISTANCE))<0.0)
+                    // {
+                    //     delta_temperature_without_air += geom[j].FastGetSolutionStepValue(DELTA_TEMPERATURE)*N[j];
+                    //     sum_Ns_without_air_nodes += N[j];
+                    // }
+					
+                    delta_temperature += geom[j].FastGetSolutionStepValue(DELTA_TEMPERATURE)*N[j];
+                }
+
+                // if (sum_Ns_without_air_nodes>0.01)
+                // {
+                //     delta_temperature = delta_temperature_without_air/sum_Ns_without_air_nodes ;
+                // }
+                // else
+                // {
+                //     if (mDENSITY_WATER>(10.0*mDENSITY_AIR))
+                //     {
+                //         delta_velocity=gravity*(1.0-mDENSITY_AIR/mDENSITY_WATER)*delta_t;
+                //     }
+                // }
+
+            }
+            pparticle.GetTemperature() = pparticle.GetTemperature() + delta_temperature;
+    }
+
+	void AccelerateParticleUsingDeltaVelocity(
                          PFEM_Particle_Fluid & pparticle,
                          Element::Pointer & pelement,
                          Geometry<Node>& geom,
