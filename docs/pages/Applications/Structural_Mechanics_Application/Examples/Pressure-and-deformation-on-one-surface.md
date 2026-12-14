@@ -52,27 +52,42 @@ End SubModelPart
 
 ## Select the design surface
 
-Load the Structural Mechanics and Shape Optimization applications before reading the mesh.
-In `optimization_settings.model_settings`, give the design surface name relative to the
-root model part `Structure`.
+Import `StructuralMechanicsApplication` and `OptimizationApplication` before reading the mesh.
+Add these top-level entries to the optimization parameters to read `channel.mdpa` into
+`Structure` and select the design surface by its full name, `Structure.Deformation`.
 
 ```json
 {
-    "model_part_name": "Structure",
-    "model_import_settings": {
-        "input_type": "mdpa",
-        "input_filename": "channel"
-    },
-    "design_surface_sub_model_part_name": "Deformation"
+    "model_parts": [
+        {
+            "settings": {
+                "model_part_name": "Structure",
+                "domain_size": 3,
+                "input_filename": "channel"
+            }
+        }
+    ],
+    "controls": [
+        {
+            "name": "wall_shape",
+            "type": "shape.vertex_morphing_shape_control",
+            "settings": {
+                "controlled_model_part_names": ["Structure.Deformation"],
+                "filter_settings": {
+                    "filter_type": "explicit_filter"
+                }
+            }
+        }
+    ]
 }
 ```
 
-When the optimizer computes design surface normals, it uses only condition `2`.
-Selecting the design surface does not prescribe a displacement.
+Include `"wall_shape"` in `algorithm_settings.controls`. The control uses only
+condition `2` to define the design surface. When the control moves the shared nodes,
+the loaded triangle moves with them. Selecting the surface does not prescribe a displacement.
 
-If the optimizer imports the mesh, set
-`solver_settings.model_part_name` to `Structure` and
-`solver_settings.model_import_settings.input_type` to `use_input_model_part` in the structural analysis.
+To reuse the mesh in the structural analysis, set `solver_settings.model_part_name` to
+`Structure` and `solver_settings.model_import_settings.input_type` to `use_input_model_part`.
 
 ## Apply pressure to the wall
 
@@ -99,5 +114,5 @@ The triangle has area `0.5`, so the resultant force is `1000 × 0.5 = 500`.
 With this node order the force points in the positive z direction. Orient each
 face so that internal pressure pushes from the channel into the wall.
 
-These snippets describe the boundary only. For a complete analysis with a point load,
-see the [shell shape optimization example](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/ShapeOptimizationApplication/tests/opt_process_shell_test).
+These snippets describe the boundary only. For examples of shape updates on shells
+and solids, see the [vertex morphing shape control tests](https://github.com/KratosMultiphysics/Kratos/blob/master/applications/OptimizationApplication/tests/control/shape/test_vm_shape_control.py).
