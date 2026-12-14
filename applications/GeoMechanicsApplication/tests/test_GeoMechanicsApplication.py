@@ -8,6 +8,7 @@ import KratosMultiphysics.KratosUnittest as KratosUnittest
 from test_excavation import KratosGeoMechanicsExcavationTests
 from test_interface import KratosGeoMechanicsInterfaceTests
 from test_reset_totals import KratosGeoMechanicsResetTotalsTests
+from test_multi_stage_nodal_concentrated_element import KratosGeoMechanicsMultiStageNodalConcentratedElementTests
 from test_benchmark_set_1 import KratosGeoMechanicsBenchmarkSet1
 from test_benchmark_set_2 import KratosGeoMechanicsBenchmarkSet2
 from test_soil_structure_interactions import KratosGeoMechanicsSoilStructureInteractionTests
@@ -98,6 +99,7 @@ def AssembleTestSuites():
     small_test_cases = [
                         KratosGeoMechanicsExcavationTests,
                         KratosGeoMechanicsResetTotalsTests,
+                        KratosGeoMechanicsMultiStageNodalConcentratedElementTests,
                         KratosGeoMechanicsSoilStructureInteractionTests,
                         KratosGeoMechanicsWaterPressureTests,
                         KratosGeoMechanicsElementTypeTests,
