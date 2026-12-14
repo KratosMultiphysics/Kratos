@@ -1,4 +1,4 @@
-from math import pi
+from math import pi, sqrt
 
 import KratosMultiphysics
 
@@ -183,46 +183,86 @@ class TestPatchTestShellsStressRec(KratosUnittest.TestCase):
             self.__post_process(mp)
 
 
-    def test_thin_shell_triangle_restored_dofs(self):
-        model = KratosMultiphysics.Model()
+    def _create_shell_for_output(self, model, element_name, node_ids):
         mp = model.CreateModelPart("Structure")
         self._add_variables(mp)
         self._apply_material_properties(mp)
         properties = mp.GetProperties()[1]
         properties[KratosMultiphysics.THICKNESS] = 0.1
         properties[KratosMultiphysics.POISSON_RATIO] = 0.0
+        law = StructuralMechanicsApplication.ReissnerMindlinShellElasticConstitutiveLaw()
+        properties[KratosMultiphysics.CONSTITUTIVE_LAW] = law
         mp.CreateNewNode(1, 0.0, 0.0, 0.0)
         mp.CreateNewNode(2, 1.0, 0.0, 0.0)
-        mp.CreateNewNode(3, 0.0, 1.0, 0.0)
+        mp.CreateNewNode(3, 1.0, 1.0, 0.0)
+        mp.CreateNewNode(4, 0.0, 1.0, 0.0)
         self._add_dofs(mp)
-        element = mp.CreateNewElement("ShellThinElementCorotational3D3N", 1, [1, 2, 3], properties)
+        element = mp.CreateNewElement(element_name, 1, node_ids, properties)
         element.Initialize(mp.ProcessInfo)
+        return mp, element
 
-        # Restore each mode on the undeformed mesh, without a solver iteration.
-        # Constant axial strain and curvature give sigma_xx = E * (strain + z * curvature).
-        for curvature in (0.01, -0.01):
-            for node in mp.Nodes:
-                node.SetSolutionStepValue(KratosMultiphysics.DISPLACEMENT, [0.001 * node.X0, 0.0, 0.0])
-                node.SetSolutionStepValue(KratosMultiphysics.ROTATION, [0.0, curvature * (node.X0 - 0.5), 0.0])
+    def test_corotational_shell_restored_dofs(self):
+        for name, node_ids in (("CSDSG3ThickShellCorotationalElement3D3N", [1, 2, 4]),
+                               ("MITCThickShellCorotationalElement3D4N", [1, 2, 3, 4])):
+            model = KratosMultiphysics.Model()
+            mp, element = self._create_shell_for_output(model, name, node_ids)
 
-            bending_stress = 100e3 * 0.05 * curvature
-            for variable, expected in (
-                (StructuralMechanicsApplication.VON_MISES_STRESS, 150.0),
-                (StructuralMechanicsApplication.VON_MISES_STRESS_TOP_SURFACE, 100.0 + bending_stress),
-                (StructuralMechanicsApplication.VON_MISES_STRESS_MIDDLE_SURFACE, 100.0),
-                (StructuralMechanicsApplication.VON_MISES_STRESS_BOTTOM_SURFACE, 100.0 - bending_stress),
-            ):
-                with self.subTest(curvature=curvature, variable=variable.Name()):
+            # Restore modes on the undeformed mesh, without a solver iteration.
+            # Constant axial strain and curvature give sigma_xx = E * (strain + z * curvature).
+            for curvature in (0.01, -0.01):
+                for node in mp.Nodes:
+                    node.SetSolutionStepValue(KratosMultiphysics.DISPLACEMENT, [0.001 * node.X0, 0.0, 0.0])
+                    node.SetSolutionStepValue(KratosMultiphysics.ROTATION, [0.0, curvature * (node.X0 - 0.5), 0.0])
+
+                bending_stress = 100e3 * 0.05 * curvature
+                for variable, expected in (
+                    (StructuralMechanicsApplication.VON_MISES_STRESS, 150.0),
+                    (StructuralMechanicsApplication.VON_MISES_STRESS_TOP_SURFACE, 100.0 + bending_stress),
+                    (StructuralMechanicsApplication.VON_MISES_STRESS_MIDDLE_SURFACE, 100.0),
+                    (StructuralMechanicsApplication.VON_MISES_STRESS_BOTTOM_SURFACE, 100.0 - bending_stress),
+                ):
+                    with self.subTest(element=name, curvature=curvature, variable=variable.Name()):
+                        stresses = element.CalculateOnIntegrationPoints(variable, mp.ProcessInfo)
+                        self.assertVectorAlmostEqual(stresses, [expected] * len(node_ids), 9)
+
+            # Rotate the extended shell about Z, then remove the extension.
+            for strain in (0.001, 0.0):
+                for node in mp.Nodes:
+                    displacement = [-node.Y0 - node.X0, (1.0 + strain) * node.X0 - node.Y0, 0.0]
+                    node.SetSolutionStepValue(KratosMultiphysics.DISPLACEMENT, displacement)
+                    node.SetSolutionStepValue(KratosMultiphysics.ROTATION, [0.0, 0.0, pi / 2])
+                for variable, value in (
+                    (StructuralMechanicsApplication.SHELL_STRESS_MIDDLE_SURFACE, 100e3 * strain),
+                    (StructuralMechanicsApplication.SHELL_FORCE, 100e3 * strain * 0.1),
+                ):
+                    with self.subTest(element=name, strain=strain, variable=variable.Name()):
+                        tensors = element.CalculateOnIntegrationPoints(variable, mp.ProcessInfo)
+                        self.assertEqual(len(tensors), len(node_ids))
+                        expected = KratosMultiphysics.Matrix(3, 3, 0.0)
+                        expected[1, 1] = value
+                        for tensor in tensors:
+                            self.assertMatrixAlmostEqual(tensor, expected, 9)
+                for node in mp.Nodes:
+                    self.assertVectorAlmostEqual([node.X, node.Y, node.Z], [node.X0, node.Y0, node.Z0], 12)
+
+    def test_mitc_restored_enhanced_strains(self):
+        for name in ("MITCThickShellElement3D4N", "MITCThickShellCorotationalElement3D4N"):
+            model = KratosMultiphysics.Model()
+            mp, element = self._create_shell_for_output(model, name, [1, 2, 3, 4])
+            # Assemble the stiffness once, as in the eigenvalue analysis.
+            element.CalculateLeftHandSide(KratosMultiphysics.Matrix(), mp.ProcessInfo)
+            for strain in (0.001, -0.002, 0.0):
+                if strain == 0.0:
+                    # A residual from a previous assembly must not contribute to a restored mode.
+                    element.CalculateLeftHandSide(KratosMultiphysics.Matrix(), mp.ProcessInfo)
+                for node in mp.Nodes:
+                    u = strain * (node.X0 - 0.5) * (node.Y0 - 0.5)
+                    node.SetSolutionStepValue(KratosMultiphysics.DISPLACEMENT_X, u)
+                # The enhanced strains cancel the parasitic shear. Only epsilon_xx = strain * (y - 0.5) remains.
+                with self.subTest(element=name, strain=strain):
+                    variable = StructuralMechanicsApplication.VON_MISES_STRESS
                     stresses = element.CalculateOnIntegrationPoints(variable, mp.ProcessInfo)
-                    self.assertVectorAlmostEqual(stresses, [expected] * 3, 9)
-
-            # A subsequent rigid rotation about another axis must be stress-free.
-            for node in mp.Nodes:
-                displacement = [-node.Y0 - node.X0, node.X0 - node.Y0, 0.0]
-                node.SetSolutionStepValue(KratosMultiphysics.DISPLACEMENT, displacement)
-                node.SetSolutionStepValue(KratosMultiphysics.ROTATION, [0.0, 0.0, pi / 2])
-            stresses = element.CalculateOnIntegrationPoints(StructuralMechanicsApplication.VON_MISES_STRESS, mp.ProcessInfo)
-            self.assertVectorAlmostEqual(stresses, [0.0] * 3, 9)
+                    self.assertVectorAlmostEqual(stresses, [100e3 * abs(strain) / (2.0 * sqrt(3.0))] * 4, 9)
 
     def test_thin_shell_triangle(self):
         element_name = "ShellThinElementCorotational3D3N"

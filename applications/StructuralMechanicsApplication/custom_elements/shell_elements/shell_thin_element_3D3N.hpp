@@ -303,7 +303,7 @@ private:
 
     void CalculateVonMisesStress(const CalculationData& data, const Variable<double>& rVariable, double& rVon_Mises_Result);
 
-    void InitializeCalculationData(CalculationData& data, const bool ForOutput);
+    void InitializeCalculationData(CalculationData& data);
 
     void CalculateBMatrix(CalculationData& data);
 

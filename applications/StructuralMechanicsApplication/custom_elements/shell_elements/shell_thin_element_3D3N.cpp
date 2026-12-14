@@ -51,7 +51,7 @@ template <ShellKinematics TKinematics>
 ShellThinElement3D3N<TKinematics>::CalculationData::CalculationData(const CoordinateTransformationPointerType& pCoordinateTransformation,
         const ProcessInfo& rCurrentProcessInfo)
     : LCS0(pCoordinateTransformation->CreateReferenceCoordinateSystem())
-    , LCS(LCS0)
+    , LCS(pCoordinateTransformation->CreateLocalCoordinateSystem())
     , CurrentProcessInfo(rCurrentProcessInfo)
 
 {
@@ -129,7 +129,7 @@ void ShellThinElement3D3N<TKinematics>::CalculateOnIntegrationPoints(const Varia
         CalculationData data(this->mpCoordinateTransformation, rCurrentProcessInfo);
         data.CalculateLHS = false;
         data.CalculateRHS = true;
-        InitializeCalculationData(data, true);
+        InitializeCalculationData(data);
 
         // Gauss Loop.
         for (SizeType i = 0; i < num_gps; i++) {
@@ -170,7 +170,7 @@ void ShellThinElement3D3N<TKinematics>::CalculateOnIntegrationPoints(const Varia
         CalculationData data(this->mpCoordinateTransformation, rCurrentProcessInfo);
         data.CalculateLHS = false;
         data.CalculateRHS = true;
-        InitializeCalculationData(data, true);
+        InitializeCalculationData(data);
 
         // Get all laminae strengths
         const PropertiesType& props = GetProperties();
@@ -548,7 +548,7 @@ void ShellThinElement3D3N<TKinematics>::CalculateVonMisesStress(const Calculatio
 }
 
 template <ShellKinematics TKinematics>
-void ShellThinElement3D3N<TKinematics>::InitializeCalculationData(CalculationData& data, const bool ForOutput)
+void ShellThinElement3D3N<TKinematics>::InitializeCalculationData(CalculationData& data)
 {
     //-------------------------------------
     // Computation of all stuff that remain
@@ -788,6 +788,17 @@ void ShellThinElement3D3N<TKinematics>::InitializeCalculationData(CalculationDat
     data.TTu(2, 8) = 1.0;
 
     //--------------------------------------
+    // calculate the displacement vector
+    // in global and local coordinate systems
+
+    data.globalDisplacements.resize(18, false);
+    this->GetValuesVector(data.globalDisplacements);
+
+    data.localDisplacements =
+        this->mpCoordinateTransformation->CalculateLocalDisplacements(
+            data.LCS, data.globalDisplacements);
+
+    //--------------------------------------
     // Finally allocate all auxiliary
     // matrices to be used later on
     // during the element integration.
@@ -828,24 +839,6 @@ void ShellThinElement3D3N<TKinematics>::InitializeCalculationData(CalculationDat
     Flags& options = data.SectionParameters.GetOptions();
     options.Set(ConstitutiveLaw::COMPUTE_STRESS, data.CalculateRHS);
     options.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, data.CalculateLHS);
-
-    //--------------------------------------
-    // calculate the displacement vector
-    // in global and local coordinate systems
-
-    if constexpr (TKinematics == ShellKinematics::NONLINEAR_COROTATIONAL) {
-        if (ForOutput) {
-            data.localDisplacements = this->mpCoordinateTransformation->CalculateLocalDisplacementsForOutput(data.LCS);
-            return;
-        }
-        data.LCS = this->mpCoordinateTransformation->CreateLocalCoordinateSystem();
-    }
-
-    this->GetValuesVector(data.globalDisplacements);
-
-    data.localDisplacements =
-        this->mpCoordinateTransformation->CalculateLocalDisplacements(
-            data.LCS, data.globalDisplacements);
 }
 
 template <ShellKinematics TKinematics>
@@ -1181,7 +1174,7 @@ void ShellThinElement3D3N<TKinematics>::CalculateAll(MatrixType& rLeftHandSideMa
     CalculationData data(this->mpCoordinateTransformation, rCurrentProcessInfo);
     data.CalculateLHS = CalculateStiffnessMatrixFlag;
     data.CalculateRHS = CalculateResidualVectorFlag;
-    InitializeCalculationData(data, false);
+    InitializeCalculationData(data);
 
     // Gauss Loop.
     for (SizeType i = 0; i < this->GetNumberOfGPs(); ++i) {
@@ -1242,7 +1235,7 @@ bool ShellThinElement3D3N<TKinematics>::TryCalculateOnIntegrationPoints_Generali
     CalculationData data(this->mpCoordinateTransformation, rCurrentProcessInfo);
     data.CalculateLHS = false;
     data.CalculateRHS = true;
-    InitializeCalculationData(data, true);
+    InitializeCalculationData(data);
 
     // Gauss Loop.
 

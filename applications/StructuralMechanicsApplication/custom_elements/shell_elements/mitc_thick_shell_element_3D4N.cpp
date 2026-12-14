@@ -103,6 +103,10 @@ void MITCThickShellElement3D4N<TKinematics>::EASOperatorStorage::Initialize(cons
     if (!mInitialized) {
         noalias(alpha) = ZeroVector(5);
         noalias(alpha_converged) = ZeroVector(5);
+        // Stress output can precede the first stiffness assembly.
+        L.clear();
+        Hinv.clear();
+        residual.clear();
 
         array_1d<double, 3> initial_displacement, initial_rotation;
 
@@ -812,10 +816,13 @@ void MITCThickShellElement3D4N<TKinematics>::CalculateOnIntegrationPoints(
         rVariable == SHELL_STRESS_MIDDLE_SURFACE) {
         // In these cases we need to rotate the gen. stress tensor to the global coordinate system
         MatrixType rotation_matrix;
-        const auto LCS = this->mpCoordinateTransformation->CreateLocalCoordinateSystem();
-        LCS.ComputeTotalRotationMatrix(rotation_matrix);
-        for (IndexType i = 0; i < number_of_integration_points; ++i) {
-            RotateTensorToGlobal<MatrixType>(rOutput[i], rotation_matrix);
+        if constexpr (TKinematics == ShellKinematics::NONLINEAR_COROTATIONAL) {
+            rotation_matrix = this->mpCoordinateTransformation->CreateLocalCoordinateSystemForOutput().Orientation();
+        } else {
+            rotation_matrix = this->mpCoordinateTransformation->CreateReferenceCoordinateSystem().Orientation();
+        }
+        for (auto& r_tensor : rOutput) {
+            RotateTensorToGlobal(r_tensor, rotation_matrix);
         }
     }
 

@@ -17,6 +17,7 @@
 
 // Project includes
 #include "EICR.hpp"
+#include "shell_utilities.h"
 #include "shellq4_coordinate_transformation.hpp"
 
 namespace Kratos
@@ -144,15 +145,29 @@ public:
 
     ShellQ4_LocalCoordinateSystem CreateLocalCoordinateSystem()const override
     {
-        const GeometryType& geom = GetGeometry();
+        return CreateLocalCoordinateSystem(GetGeometry());
+    }
 
-        //return ShellQ4_LocalCoordinateSystem(geom[0], geom[1], geom[2], geom[3]);
+    ShellQ4_LocalCoordinateSystem CreateLocalCoordinateSystemForOutput() const
+    {
+        return CreateLocalCoordinateSystem(ShellUtilities::GetPositionsForOutput<4>(GetGeometry()));
+    }
 
+    VectorType CalculateLocalDisplacementsForOutput(const ShellQ4_LocalCoordinateSystem& rCurrent) const
+    {
+        return ShellUtilities::CalculateLocalDisplacementsForOutput(
+            GetGeometry(), CreateReferenceCoordinateSystem(), rCurrent, mRV, mQN);
+    }
+
+private:
+    template<class TPoints>
+    ShellQ4_LocalCoordinateSystem CreateLocalCoordinateSystem(const TPoints& rPositions) const
+    {
         // reference coordinate system
         ShellQ4_LocalCoordinateSystem a(CreateReferenceCoordinateSystem());
 
         // current coordinate system using the 1-2 side alignment
-        ShellQ4_LocalCoordinateSystem b(geom[0], geom[1], geom[2], geom[3]);
+        ShellQ4_LocalCoordinateSystem b(rPositions[0], rPositions[1], rPositions[2], rPositions[3]);
 
         double aX1 = a.X1();
         double aY1 = a.Y1();
@@ -195,9 +210,10 @@ public:
 
         // this final coordinate system is the one in which
         // the deformation gradient is equal to the stretch tensor
-        return ShellQ4_LocalCoordinateSystem(geom[0], geom[1], geom[2], geom[3], alpha);
+        return ShellQ4_LocalCoordinateSystem(rPositions[0], rPositions[1], rPositions[2], rPositions[3], alpha);
     }
 
+public:
     VectorType CalculateLocalDisplacements(const ShellQ4_LocalCoordinateSystem& LCS,
                                            const VectorType& globalDisplacements) override
     {
