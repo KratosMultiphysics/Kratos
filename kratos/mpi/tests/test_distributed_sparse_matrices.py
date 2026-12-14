@@ -129,7 +129,39 @@ class TestDistributedSparseMatrices(KratosUnittest.TestCase):
 
         y = A@b
 
+        #TransposeSpMV through the binding (the binding owns and releases the on-the-fly exporter it creates).
+        #A is the FEM assembly of a uniform element matrix and therefore symmetric, so A^T b must equal A b
+        y_transposed = KratosMultiphysics.mpi.DistributedSystemVector(Agraph)
+        y_transposed.SetValue(0.0)
+        A.TransposeSpMV(b, y_transposed)
+        for i in range(y.LocalSize()):
+            self.assertEqual(y_transposed[i], y[i], 1e-14)
+
+        #SpMM: B = A*A, checked against the square of the reference matrix Aref_all
         B = A.SpMM(A)
+
+        A_rows = {}
+        for (i, j), value in self.Aref_all.items():
+            A_rows.setdefault(i, {})[j] = value
+        Cref = {}
+        for i, row_i in A_rows.items():
+            acc = {}
+            for j, aij in row_i.items():
+                for k, ajk in A_rows.get(j, {}).items():
+                    acc[k] = acc.get(k, 0.0) + aij * ajk
+            for k, value in acc.items():
+                if value != 0.0:
+                    Cref[(i, k)] = value
+
+        B_row_numbering = B.GetRowNumbering()
+        for (i, k), value in Cref.items():
+            if B_row_numbering.IsLocal(i):
+                #note: the binding takes (i, j) as two args, so the dunder must be called explicitly
+                self.assertEqual(B.__getitem__(i, k), value, 1e-14)
+
+        #completeness: the product must not carry entries beyond the reference pattern (summed over all ranks)
+        total_nnz = B.GetDiagonalBlock().nnz() + B.GetOffDiagonalBlock().nnz()
+        self.assertEqual(kratos_comm.SumAll(total_nnz), len(Cref))
 
         for i in range(y.LocalSize()):
             global_i = y.GetNumbering().GlobalId(i);
@@ -188,6 +220,100 @@ class TestDistributedSparseMatrices(KratosUnittest.TestCase):
         c = 2.0*b+y*2.0 - b
         for i in range(y.LocalSize()):
             self.assertEqual(c[i], 5.0)
+
+    def test_clear_copy_and_importer(self):
+        #Checks Clear(), the vector assembly interface, copy/Assign semantics and the
+        #DistributedVectorImporter (repeated entries, empty plans, gather ranks).
+        kratos_comm = KratosMultiphysics.DataCommunicator.GetDefault()
+        world_size = kratos_comm.Size()
+        my_rank = kratos_comm.Rank()
+
+        dofs_bounds = self.ComputeBounds(40, world_size, my_rank)
+        local_size = int(dofs_bounds[1] - dofs_bounds[0])
+
+        Agraph = KratosMultiphysics.mpi.DistributedSparseGraph(local_size, kratos_comm)
+        for i in range(dofs_bounds[0], dofs_bounds[1]):
+            Agraph.AddEntry(i, i)
+            if i + 1 < dofs_bounds[1]:
+                Agraph.AddEntry(i, i + 1)
+                Agraph.AddEntry(i + 1, i)
+        Agraph.Finalize()
+
+        A = KratosMultiphysics.mpi.DistributedCsrMatrix(Agraph)
+        A.BeginAssemble()
+        for i in range(dofs_bounds[0], dofs_bounds[1]):
+            A.AssembleEntry(2.0, i, i)
+            if i + 1 < dofs_bounds[1]:
+                A.AssembleEntry(1.0, i, i + 1)
+                A.AssembleEntry(1.0, i + 1, i)
+        A.FinalizeAssemble()
+
+        #Clear() must leave the matrix empty (NormFrobenius is reduced over all ranks) and zero the sizes
+        self.assertTrue(A.NormFrobenius() > 0.0)
+        A.Clear()
+        self.assertEqual(A.NormFrobenius(), 0.0, 1e-14)
+        self.assertEqual(A.local_size1(), 0)
+        self.assertEqual(A.size2(), 0)
+
+        #vector assembly through the python interface (every rank writes to its own ids)
+        v = KratosMultiphysics.mpi.DistributedSystemVector(Agraph)
+        v.SetValue(0.0)
+        v.BeginAssemble()
+        assembled_value = KratosMultiphysics.Vector(1)
+        assembled_value[0] = 1.0
+        for i in range(dofs_bounds[0], dofs_bounds[1]):
+            v.Assemble(assembled_value, [i])
+        v.FinalizeAssemble()
+        for i in range(local_size):
+            self.assertEqual(v[i], 1.0, 1e-14)
+
+        #global-id dependent values so that imports can detect wrong positions
+        for i in range(local_size):
+            v[i] = float(dofs_bounds[0] + i + 1)
+
+        #copy() must be independent from the original
+        w = v.copy()
+        for i in range(local_size):
+            self.assertEqual(w[i], v[i], 1e-14)
+        w.SetValue(-100.0)
+        for i in range(local_size):
+            self.assertEqual(v[i], float(dofs_bounds[0] + i + 1), 1e-14)
+
+        #Assign() (copy assignment) must overwrite the receiver
+        w.Assign(v)
+        for i in range(local_size):
+            self.assertEqual(w[i], v[i], 1e-14)
+
+        #Dot gathers on rank 0 by default, non-gatherers receive -1
+        expected_dot = sum(float(g + 1)**2 for g in range(40))
+        dot_default = v.Dot(v)
+        dot_explicit = v.Dot(v, 0)
+        if my_rank == 0:
+            self.assertEqual(dot_default, expected_dot, 1e-12)
+        else:
+            self.assertEqual(dot_default, -1.0, 1e-15)
+        self.assertEqual(dot_explicit, dot_default, 1e-15)
+
+        #importer with repeated ids must return one slot per requested global id
+        to_import = [39, 0, 20, 20, 13]
+        importer = KratosMultiphysics.mpi.DistributedVectorImporter(kratos_comm, to_import, v.GetNumbering())
+        imported = importer.ImportData(v)
+        self.assertEqual(imported.Size(), len(to_import))
+        for k, global_id in enumerate(to_import):
+            self.assertEqual(imported[k], float(global_id + 1), 1e-14)
+
+        #an empty import plan must produce an empty result
+        empty_importer = KratosMultiphysics.mpi.DistributedVectorImporter(kratos_comm, [], v.GetNumbering())
+        empty_data = empty_importer.ImportData(v)
+        self.assertEqual(empty_data.Size(), 0)
+
+        #vector Clear() must zero all sizes consistently (exporter dropped, numbering emptied)
+        v.BeginAssemble()
+        v.Clear()
+        self.assertEqual(v.Size(), 0)
+        self.assertEqual(v.LocalSize(), 0)
+        self.assertEqual(v.GetNumbering().LocalSize(), 0)
+        self.assertEqual(v.GetLocalData().Size(), 0)
 
 if __name__ == '__main__':
     KratosUnittest.main()
