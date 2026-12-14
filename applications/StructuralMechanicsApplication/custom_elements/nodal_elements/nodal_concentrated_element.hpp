@@ -146,8 +146,8 @@ public:
 
 
     /**
-     * @brief Creates the constitutive law of the spring, if a CONSTITUTIVE_LAW is defined in the properties.
-     * Without a constitutive law, the elemental NODAL_DISPLACEMENT_STIFFNESS is used (F = K * u).
+     * @brief Creates the constitutive law of the spring: the CONSTITUTIVE_LAW of the properties, or, if none is defined,
+     * a LinearNodalSpringConstitutiveLaw with the elemental NODAL_DISPLACEMENT_STIFFNESS as stiffness (F = K * u).
      * @param rCurrentProcessInfo the current process info instance
      */
     void Initialize(const ProcessInfo& rCurrentProcessInfo) override;
@@ -209,7 +209,7 @@ public:
         ) override;
 
     /**
-     * Get the constitutive law on the (single) integration point of the Element (empty without a constitutive law)
+     * Get the constitutive law on the (single) integration point of the Element (empty if the Element is not initialized)
      * @param rVariable: the variable to calculate (CONSTITUTIVE_LAW)
      * @param rOutput: the constitutive laws
      * @param rCurrentProcessInfo: the current process info instance
@@ -353,7 +353,7 @@ private:
     ///@name Member Variables
     ///@{
 
-    /// Optional constitutive law of the spring
+    /// Constitutive law of the spring (created in Initialize)
     ConstitutiveLaw::Pointer mpConstitutiveLaw = nullptr;
 
     ///@}
@@ -364,8 +364,8 @@ private:
     ///@{
 
     /**
-     * Calculates the force F and the stiffness K of the spring (always 3 components: x, y and z), either from
-     * the constitutive law or, without a constitutive law, from the elemental NODAL_DISPLACEMENT_STIFFNESS (F = K * u)
+     * Calculates the force F and the stiffness K of the spring (always 3 components: x, y and z) with its constitutive law.
+     * Without a CONSTITUTIVE_LAW in the properties, the stiffness is the elemental NODAL_DISPLACEMENT_STIFFNESS (F = K * u)
      * @param rForce: the force of the spring
      * @param rStiffness: the stiffness matrix of the spring
      * @param rCurrentProcessInfo: the current process info instance

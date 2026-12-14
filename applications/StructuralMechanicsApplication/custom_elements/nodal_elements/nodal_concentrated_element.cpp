@@ -17,6 +17,7 @@
 #include "includes/define.h"
 #include "includes/checks.h"
 #include "nodal_concentrated_element.hpp"
+#include "custom_constitutive/linear_nodal_spring_constitutive_law.h"
 #include "custom_utilities/structural_mechanics_element_utilities.h"
 
 #include "structural_mechanics_application_variables.h"
@@ -230,8 +231,11 @@ void NodalConcentratedElement::Initialize(const ProcessInfo& rCurrentProcessInfo
     KRATOS_TRY
 
     // Initialization should not be done again in a restart!
-    if (!rCurrentProcessInfo[IS_RESTARTED] && GetProperties().Has(CONSTITUTIVE_LAW)) {
-        mpConstitutiveLaw = GetProperties()[CONSTITUTIVE_LAW]->Clone();
+    if (!rCurrentProcessInfo[IS_RESTARTED]) {
+        // Without a constitutive law in the properties, a linear spring is used
+        mpConstitutiveLaw = GetProperties().Has(CONSTITUTIVE_LAW)
+            ? GetProperties()[CONSTITUTIVE_LAW]->Clone()
+            : Kratos::make_shared<LinearNodalSpringConstitutiveLaw>();
         // The single node has a shape function value of 1
         mpConstitutiveLaw->InitializeMaterial(GetProperties(), GetGeometry(), ScalarVector(1, 1.0));
     }
@@ -251,26 +255,29 @@ void NodalConcentratedElement::CalculateSpringForceAndStiffness(
 {
     KRATOS_TRY
 
-    const array_1d<double, 3 >& r_displacement = GetGeometry()[0].FastGetSolutionStepValue(DISPLACEMENT);
+    // Without a constitutive law in the properties, the default linear spring takes (for backward compatibility)
+    // its stiffness from the elemental NODAL_DISPLACEMENT_STIFFNESS, which may differ per element
+    const bool has_properties_law = GetProperties().Has(CONSTITUTIVE_LAW);
+    Properties default_law_properties;
+    if (!has_properties_law) {
+        default_law_properties.SetValue(NODAL_DISPLACEMENT_STIFFNESS, GetValue(NODAL_DISPLACEMENT_STIFFNESS));
+    }
+    const Properties& r_material_properties = has_properties_law ? GetProperties() : default_law_properties;
+
+    // The "strain" of the spring is its displacement and the "stress" is its force
+    Vector displacement(GetGeometry()[0].FastGetSolutionStepValue(DISPLACEMENT));
+    ConstitutiveLaw::Parameters values(GetGeometry(), r_material_properties, rCurrentProcessInfo);
+    values.GetOptions().Set(ConstitutiveLaw::COMPUTE_STRESS, true);
+    values.GetOptions().Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, true);
+    values.SetStrainVector(displacement);
+    values.SetStressVector(rForce);
+    values.SetConstitutiveMatrix(rStiffness);
 
     if (mpConstitutiveLaw) {
-        // The "strain" of the spring is its displacement and the "stress" is its force
-        Vector displacement(r_displacement);
-        ConstitutiveLaw::Parameters values(GetGeometry(), GetProperties(), rCurrentProcessInfo);
-        values.GetOptions().Set(ConstitutiveLaw::COMPUTE_STRESS, true);
-        values.GetOptions().Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, true);
-        values.SetStrainVector(displacement);
-        values.SetStressVector(rForce);
-        values.SetConstitutiveMatrix(rStiffness);
         mpConstitutiveLaw->CalculateMaterialResponsePK2(values);
     } else {
-        const array_1d<double, 3 >& r_nodal_stiffness = GetValue(NODAL_DISPLACEMENT_STIFFNESS);
-        rForce = ZeroVector(3);
-        rStiffness = ZeroMatrix(3, 3);
-        for ( unsigned int j = 0; j < 3; ++j ) {
-            rForce[j] = r_nodal_stiffness[j] * r_displacement[j];
-            rStiffness(j, j) = r_nodal_stiffness[j];
-        }
+        // The element is not initialized (yet): use a linear spring without initial state
+        LinearNodalSpringConstitutiveLaw().CalculateMaterialResponsePK2(values);
     }
 
     KRATOS_CATCH( "" );
