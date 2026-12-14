@@ -58,6 +58,7 @@
 #include "custom_elements/membrane_elements/membrane_element_2D2N.h"
 #include "custom_elements/shell_elements/mitc_thick_shell_element_3D4N.hpp"
 #include "custom_elements/shell_elements/bcn_thick_shell_element_3D4N.h"
+#include "custom_elements/shell_elements/bcn_thick_shell_element_3D3N.h"
 #include "custom_elements/shell_elements/shell_thick_element_3D4N.hpp"
 #include "custom_elements/shell_elements/shell_thin_element_3D4N.hpp"
 #include "custom_elements/shell_elements/shell_thin_element_3D3N.hpp"
@@ -316,6 +317,9 @@ private:
 
     const BCNThickShellElement3D4N<false> mBCNThickShellElement3D4N;
     const BCNThickShellElement3D4N<true> mBCNThickShellCorotationalElement3D4N;
+
+    const BCNThickShellElement3D3N<false> mBCNThickShellElement3D3N;
+    const BCNThickShellElement3D3N<true> mBCNThickShellCorotationalElement3D3N;
 
     // Deprecated names, to be removed by Dec 2026
     const MITCThickShellElement3D4N<ShellKinematics::LINEAR> mShellThickElement3D4N;

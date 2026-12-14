@@ -89,6 +89,8 @@ KratosStructuralMechanicsApplication::KratosStructuralMechanicsApplication()
       mMITCThickShellCorotationalElement3D4N(0, Element::GeometryType::Pointer(new Quadrilateral3D4<NodeType >(Element::GeometryType::PointsArrayType(4)))),
       mBCNThickShellElement3D4N(0, Element::GeometryType::Pointer(new Quadrilateral3D4<NodeType >(Element::GeometryType::PointsArrayType(4)))),
       mBCNThickShellCorotationalElement3D4N(0, Element::GeometryType::Pointer(new Quadrilateral3D4<NodeType >(Element::GeometryType::PointsArrayType(4)))),
+      mBCNThickShellElement3D3N(0, Element::GeometryType::Pointer(new Triangle3D3<NodeType >(Element::GeometryType::PointsArrayType(3)))),
+      mBCNThickShellCorotationalElement3D3N(0, Element::GeometryType::Pointer(new Triangle3D3<NodeType >(Element::GeometryType::PointsArrayType(3)))),
       // deprecated names
       mShellThickElement3D4N(0, Element::GeometryType::Pointer(new Quadrilateral3D4<NodeType >(Element::GeometryType::PointsArrayType(4)))),
       mShellThickCorotationalElement3D4N(0, Element::GeometryType::Pointer(new Quadrilateral3D4<NodeType >(Element::GeometryType::PointsArrayType(4)))),
@@ -613,6 +615,9 @@ void KratosStructuralMechanicsApplication::Register() {
 
     KRATOS_REGISTER_ELEMENT("BCNThickShellElement3D4N", mBCNThickShellElement3D4N)
     KRATOS_REGISTER_ELEMENT("BCNThickShellCorotationalElement3D4N", mBCNThickShellCorotationalElement3D4N)
+
+    KRATOS_REGISTER_ELEMENT("BCNThickShellElement3D3N", mBCNThickShellElement3D3N)
+    KRATOS_REGISTER_ELEMENT("BCNThickShellCorotationalElement3D3N", mBCNThickShellCorotationalElement3D3N)
 
     // deprecated names
     KRATOS_REGISTER_ELEMENT("ShellThickElement3D4N", mShellThickElement3D4N) // It uses MITC
