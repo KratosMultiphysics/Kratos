@@ -74,7 +74,6 @@ class TestElementaryGroundWaterFlow(KratosUnittest.TestCase):
         """ Hydrostatic conditions test """
         test_name = os.path.join(
             "elementary_groundwater_flow_tests",
-            "test_elementary_groundwater_flow",
             "benchmark_1_hydrostatic.gid",
         )
         self.latex_writer.filename = \
@@ -102,7 +101,6 @@ class TestElementaryGroundWaterFlow(KratosUnittest.TestCase):
         """ Fully saturated soil with pressure boundary """
         test_name = os.path.join(
             "elementary_groundwater_flow_tests",
-            "test_elementary_groundwater_flow",
             "benchmark_1_saturated_flow_pressure_bound.gid",
         )
         self.latex_writer.filename = \
@@ -152,7 +150,6 @@ class TestElementaryGroundWaterFlow(KratosUnittest.TestCase):
         """ Fully saturated soil with head boundary """
         test_name = os.path.join(
             "elementary_groundwater_flow_tests",
-            "test_elementary_groundwater_flow",
             "benchmark_3_saturated_flow_head_bound.gid",
         )
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
@@ -204,7 +201,6 @@ class TestElementaryGroundWaterFlow(KratosUnittest.TestCase):
         """ Fully saturated soil with flux boundary """
         test_name = os.path.join(
             "elementary_groundwater_flow_tests",
-            "test_elementary_groundwater_flow",
             "benchmark_4_saturated_flux_bound.gid",
         )
         file_path = test_helper.get_file_path(os.path.join('.', test_name))
