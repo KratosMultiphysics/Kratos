@@ -1807,6 +1807,37 @@ void BCNThickShellElement3D4N<IS_COROTATIONAL>::GetSecondDerivativesVector(Vecto
 /***********************************************************************************/
 /***********************************************************************************/
 
+template <bool IS_COROTATIONAL>
+void BCNThickShellElement3D4N<IS_COROTATIONAL>::save(Serializer& rSerializer) const
+{
+    KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, Element);
+    int IntMethod = int(GetIntegrationMethod());
+    rSerializer.save("IntegrationMethod", IntMethod);
+    rSerializer.save("ConstitutiveLawVector", mConstitutiveLawVector);
+    if constexpr (is_corotational) {
+        rSerializer.save("pCoordinateTransformation", mpCoordinateTransformation);
+    }
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+template <bool IS_COROTATIONAL>
+void BCNThickShellElement3D4N<IS_COROTATIONAL>::load(Serializer& rSerializer)
+{
+    KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, Element);
+    int IntMethod;
+    rSerializer.load("IntegrationMethod", IntMethod);
+    mThisIntegrationMethod = IntegrationMethod(IntMethod);
+    rSerializer.load("ConstitutiveLawVector", mConstitutiveLawVector);
+    if constexpr (is_corotational) {
+        rSerializer.load("pCoordinateTransformation", mpCoordinateTransformation);
+    }
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
 // Either corotational or linear
 template class BCNThickShellElement3D4N<true>;
 template class BCNThickShellElement3D4N<false>;

@@ -61,7 +61,7 @@ public:
     static constexpr IndexType SystemSize = NumNodes * DofsPerNode; // 24
     static constexpr bool is_corotational = IS_COROTATIONAL;
     static constexpr double DefaultShearCorrectionFactor = 5.0 / 6.0;
-    static constexpr double DefaultDrillFactor = 1.0; // Set to 0.1 if reduced drilling penalty is desired
+    static constexpr double DefaultDrillFactor = 0.1; // Set to 0.1 if reduced drilling penalty is desired
 
     /**
      * @brief Precomputed per-element 1D Timoshenko edge-beam hierarchical bubble operators
@@ -521,11 +521,11 @@ private:
     ///@name Serialization
     ///@{
 
-    // friend class Serializer;
+    friend class Serializer;
 
-    // void save(Serializer& rSerializer) const override;
+    void save(Serializer& rSerializer) const override;
 
-    // void load(Serializer& rSerializer) override;
+    void load(Serializer& rSerializer) override;
 
     ///@}
 }; // class BCNThickShellElement3D4N
