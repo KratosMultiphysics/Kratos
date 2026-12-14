@@ -59,6 +59,7 @@ NodalConcentratedElement::NodalConcentratedElement(
 NodalConcentratedElement::NodalConcentratedElement( NodalConcentratedElement const& rOther)
     :Element(rOther)
     ,mUseRayleighDamping(rOther.mUseRayleighDamping)
+    ,mpConstitutiveLaw(rOther.mpConstitutiveLaw ? rOther.mpConstitutiveLaw->Clone() : nullptr)
 {
 
 }
@@ -221,7 +222,60 @@ void NodalConcentratedElement::GetSecondDerivativesVector( Vector& rValues, int 
 }
 
 
+//************************************************************************************
+//************************************************************************************
+
+void NodalConcentratedElement::Initialize(const ProcessInfo& rCurrentProcessInfo)
+{
+    KRATOS_TRY
+
+    // Initialization should not be done again in a restart!
+    if (!rCurrentProcessInfo[IS_RESTARTED] && GetProperties().Has(CONSTITUTIVE_LAW)) {
+        mpConstitutiveLaw = GetProperties()[CONSTITUTIVE_LAW]->Clone();
+        // The single node has a shape function value of 1
+        mpConstitutiveLaw->InitializeMaterial(GetProperties(), GetGeometry(), ScalarVector(1, 1.0));
+    }
+
+    KRATOS_CATCH("")
+}
+
 //************* COMPUTING  METHODS
+//************************************************************************************
+//************************************************************************************
+
+void NodalConcentratedElement::CalculateSpringForceAndStiffness(
+    Vector& rForce,
+    Matrix& rStiffness,
+    const ProcessInfo& rCurrentProcessInfo
+    ) const
+{
+    KRATOS_TRY
+
+    const array_1d<double, 3 >& r_displacement = GetGeometry()[0].FastGetSolutionStepValue(DISPLACEMENT);
+
+    if (mpConstitutiveLaw) {
+        // The "strain" of the spring is its displacement and the "stress" is its force
+        Vector displacement(r_displacement);
+        ConstitutiveLaw::Parameters values(GetGeometry(), GetProperties(), rCurrentProcessInfo);
+        values.GetOptions().Set(ConstitutiveLaw::COMPUTE_STRESS, true);
+        values.GetOptions().Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, true);
+        values.SetStrainVector(displacement);
+        values.SetStressVector(rForce);
+        values.SetConstitutiveMatrix(rStiffness);
+        mpConstitutiveLaw->CalculateMaterialResponsePK2(values);
+    } else {
+        const array_1d<double, 3 >& r_nodal_stiffness = GetValue(NODAL_DISPLACEMENT_STIFFNESS);
+        rForce = ZeroVector(3);
+        rStiffness = ZeroMatrix(3, 3);
+        for ( unsigned int j = 0; j < 3; ++j ) {
+            rForce[j] = r_nodal_stiffness[j] * r_displacement[j];
+            rStiffness(j, j) = r_nodal_stiffness[j];
+        }
+    }
+
+    KRATOS_CATCH( "" );
+}
+
 //************************************************************************************
 //************************************************************************************
 
@@ -256,7 +310,6 @@ void NodalConcentratedElement::CalculateRightHandSide(VectorType& rRightHandSide
 
     rRightHandSideVector = ZeroVector( system_size ); //resetting RHS
 
-    const array_1d<double, 3 >& current_displacement = GetGeometry()[0].FastGetSolutionStepValue(DISPLACEMENT);
     array_1d<double, 3 > volume_acceleration = ZeroVector(3);
 
     if( GetGeometry()[0].SolutionStepsDataHas(VOLUME_ACCELERATION) )
@@ -272,9 +325,11 @@ void NodalConcentratedElement::CalculateRightHandSide(VectorType& rRightHandSide
         rRightHandSideVector[j]  += volume_acceleration[j] * nodal_mass;
 
     // Compute and add internal forces
-    const array_1d<double, 3 >& nodal_stiffness = rconst_this.GetValue(NODAL_DISPLACEMENT_STIFFNESS);
+    Vector spring_force;
+    Matrix spring_stiffness;
+    CalculateSpringForceAndStiffness(spring_force, spring_stiffness, rCurrentProcessInfo);
     for ( unsigned int j = 0; j < dimension; ++j )
-        rRightHandSideVector[j]  -= nodal_stiffness[j] * current_displacement[j];
+        rRightHandSideVector[j]  -= spring_force[j];
 }
 
 //***********************************************************************************
@@ -295,15 +350,12 @@ void NodalConcentratedElement::CalculateInternalForces(
 
     rInternalForces = ZeroVector( system_size ); //resetting internal forces
 
-    const array_1d<double, 3 >& current_displacement = GetGeometry()[0].FastGetSolutionStepValue(DISPLACEMENT);
-
-    // We get the reference
-    const auto& rconst_this = *this;
-
     // Compute and add internal forces
-    const array_1d<double, 3 >& nodal_stiffness = rconst_this.GetValue(NODAL_DISPLACEMENT_STIFFNESS);
+    Vector spring_force;
+    Matrix spring_stiffness;
+    CalculateSpringForceAndStiffness(spring_force, spring_stiffness, rCurrentProcessInfo);
     for ( unsigned int j = 0; j < dimension; ++j )
-        rInternalForces[j] += nodal_stiffness[j] * current_displacement[j];
+        rInternalForces[j] += spring_force[j];
 }
 
 //***********************************************************************************
@@ -360,6 +412,40 @@ void NodalConcentratedElement::Calculate(
 //***********************************************************************************
 //***********************************************************************************
 
+void NodalConcentratedElement::CalculateOnIntegrationPoints(
+    const Variable<Vector>& rVariable,
+    std::vector<Vector>& rOutput,
+    const ProcessInfo& rCurrentProcessInfo
+    )
+{
+    if ( rVariable == PK2_STRESS_VECTOR ) {
+        // The "stress" of the spring is its force
+        rOutput.resize(1);
+        Matrix spring_stiffness;
+        CalculateSpringForceAndStiffness(rOutput[0], spring_stiffness, rCurrentProcessInfo);
+    } else {
+        Element::CalculateOnIntegrationPoints(rVariable, rOutput, rCurrentProcessInfo);
+    }
+}
+
+//***********************************************************************************
+//***********************************************************************************
+
+void NodalConcentratedElement::CalculateOnIntegrationPoints(
+    const Variable<ConstitutiveLaw::Pointer>& rVariable,
+    std::vector<ConstitutiveLaw::Pointer>& rOutput,
+    const ProcessInfo& rCurrentProcessInfo
+    )
+{
+    rOutput.clear();
+    if ( rVariable == CONSTITUTIVE_LAW && mpConstitutiveLaw ) {
+        rOutput.push_back(mpConstitutiveLaw);
+    }
+}
+
+//***********************************************************************************
+//***********************************************************************************
+
 void NodalConcentratedElement::CalculateLeftHandSide( MatrixType& rLeftHandSideMatrix, const ProcessInfo& rCurrentProcessInfo )
 {
     const unsigned int dimension = GetGeometry().WorkingSpaceDimension();
@@ -372,13 +458,13 @@ void NodalConcentratedElement::CalculateLeftHandSide( MatrixType& rLeftHandSideM
 
     noalias( rLeftHandSideMatrix ) = ZeroMatrix( system_size, system_size ); //resetting LHS
 
-    // We get the reference
-    const auto& rconst_this = *this;
-
-    // We add the nodal stiffness
-    const array_1d<double, 3 >& nodal_stiffness = rconst_this.GetValue(NODAL_DISPLACEMENT_STIFFNESS);
-    for ( unsigned int j = 0; j < dimension; ++j )
-        rLeftHandSideMatrix(j, j) += nodal_stiffness[j];
+    // We add the stiffness of the spring
+    Vector spring_force;
+    Matrix spring_stiffness;
+    CalculateSpringForceAndStiffness(spring_force, spring_stiffness, rCurrentProcessInfo);
+    for ( unsigned int i = 0; i < dimension; ++i )
+        for ( unsigned int j = 0; j < dimension; ++j )
+            rLeftHandSideMatrix(i, j) += spring_stiffness(i, j);
 }
 
 //*************************COMPUTE DELTA POSITION*************************************
@@ -546,6 +632,10 @@ int NodalConcentratedElement::Check( const ProcessInfo& rCurrentProcessInfo ) co
         KRATOS_CHECK_DOF_IN_NODE(DISPLACEMENT_Z,rnode)
     }
 
+    if ( GetProperties().Has(CONSTITUTIVE_LAW) ) {
+        GetProperties()[CONSTITUTIVE_LAW]->Check(GetProperties(), GetGeometry(), rCurrentProcessInfo);
+    }
+
     return 0;
 
     KRATOS_CATCH( "Problem in the Check in the NodalConcentratedElement" )
@@ -558,11 +648,13 @@ int NodalConcentratedElement::Check( const ProcessInfo& rCurrentProcessInfo ) co
 void NodalConcentratedElement::save( Serializer& rSerializer ) const
 {
     KRATOS_SERIALIZE_SAVE_BASE_CLASS( rSerializer, Element )
+    rSerializer.save("ConstitutiveLaw", mpConstitutiveLaw);
 }
 
 void NodalConcentratedElement::load( Serializer& rSerializer )
 {
     KRATOS_SERIALIZE_LOAD_BASE_CLASS( rSerializer, Element )
+    rSerializer.load("ConstitutiveLaw", mpConstitutiveLaw);
 }
 
 } // Namespace Kratos

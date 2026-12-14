@@ -11,6 +11,8 @@
 
 // Project includes
 #include "containers/model.h"
+#include "custom_constitutive/linear_nodal_spring_constitutive_law.h"
+#include "includes/initial_state.h"
 #include "structural_mechanics_fast_suite.h"
 #include "structural_mechanics_application_variables.h"
 
@@ -156,5 +158,47 @@ namespace {
         KRATOS_EXPECT_EXCEPTION_IS_THROWN(
             p_element->Calculate(RESIDUAL_VECTOR, output, r_model_part.GetProcessInfo()),
             "Variable RESIDUAL_VECTOR not supported in element Element #1");
+    }
+
+    // Tests that the NodalConcentratedElement2D1N uses the constitutive law (and its initial state) when it is
+    // defined in the properties, instead of the elemental NODAL_DISPLACEMENT_STIFFNESS
+    KRATOS_TEST_CASE_IN_SUITE(NodalConcentratedElementWithConstitutiveLawUsesInitialState, KratosStructuralMechanicsFastSuite)
+    {
+        Model current_model;
+        auto& r_model_part = current_model.CreateModelPart("ModelPart", 1);
+        auto p_element = SetUpNodalConcentratedElement(r_model_part, "NodalConcentratedElement2D1N");
+        p_element->GetProperties().SetValue(CONSTITUTIVE_LAW, Kratos::make_shared<LinearNodalSpringConstitutiveLaw>());
+        p_element->GetProperties().SetValue(NODAL_DISPLACEMENT_STIFFNESS, array_1d<double, 3>{ 20.0, 30.0, 40.0 });
+
+        const auto& r_process_info = r_model_part.GetProcessInfo();
+        p_element->Initialize(r_process_info);
+
+        // Impose an initial force, as e.g. ApplyFinalStressesOfPreviousStageToInitialState of the GeoMechanicsApplication does
+        std::vector<ConstitutiveLaw::Pointer> constitutive_laws;
+        p_element->CalculateOnIntegrationPoints(CONSTITUTIVE_LAW, constitutive_laws, r_process_info);
+        KRATOS_EXPECT_EQ(constitutive_laws.size(), std::size_t{1});
+        const Vector initial_force(array_1d<double, 3>{ 100.0, 200.0, 300.0 });
+        constitutive_laws[0]->SetInitialState(Kratos::make_intrusive<InitialState>(ZeroVector(3), initial_force));
+
+        // F = K * u + F_0, with K from the properties
+        Vector calculated_internal_forces;
+        p_element->Calculate(INTERNAL_FORCES_VECTOR, calculated_internal_forces, r_process_info);
+        Vector expected_internal_forces = ZeroVector(2);
+        expected_internal_forces(0) = 20.0 * 5.0 + 100.0;
+        expected_internal_forces(1) = 30.0 * 6.0 + 200.0;
+        KRATOS_EXPECT_VECTOR_NEAR(expected_internal_forces, calculated_internal_forces, 1e-10);
+
+        std::vector<Vector> calculated_forces;
+        p_element->CalculateOnIntegrationPoints(PK2_STRESS_VECTOR, calculated_forces, r_process_info);
+        const Vector expected_forces(array_1d<double, 3>{ 20.0 * 5.0 + 100.0, 30.0 * 6.0 + 200.0, 40.0 * 7.0 + 300.0 });
+        KRATOS_EXPECT_EQ(calculated_forces.size(), std::size_t{1});
+        KRATOS_EXPECT_VECTOR_NEAR(expected_forces, calculated_forces[0], 1e-10);
+
+        Matrix calculated_lhs;
+        p_element->CalculateLeftHandSide(calculated_lhs, r_process_info);
+        Matrix expected_lhs = ZeroMatrix(2, 2);
+        expected_lhs(0, 0) = 20.0;
+        expected_lhs(1, 1) = 30.0;
+        KRATOS_EXPECT_MATRIX_NEAR(expected_lhs, calculated_lhs, 1e-10);
     }
 }
