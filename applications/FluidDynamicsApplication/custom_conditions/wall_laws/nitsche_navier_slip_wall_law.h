@@ -325,8 +325,6 @@ public:
             const Matrix CB = prod(C_matrix, B_matrix);
             // A * C * B  (TDim x LocalSize)
             const Matrix ACB  = prod(voigt_normal_proj_matrix, CB);
-            // B^T * A^T  (LocalSize x TDim)
-            const Matrix BtAt = prod(trans(B_matrix), trans(voigt_normal_proj_matrix));
 
 
             // ---------------------------------------------------------------
@@ -444,11 +442,16 @@ public:
             // Compute the stabilization coefficients
             auto [nitsche_coeff_tang_1, nitsche_coeff_tang_2] = NitscheNavierSlipWallLaw<TDim, TNumNodes>::ComputeTangentialNitscheCoefficients(
                 wall_law_data, N_gauss, effective_viscosity);
-            const double nitsche_tang_w_1 = nitsche_coeff_tang_1 * w_gauss * adjoint_consistency * 2.0;
-            const double nitsche_tang_w_2 = nitsche_coeff_tang_2 * w_gauss * adjoint_consistency * 2.0;
+            const double nitsche_tang_w_1 = nitsche_coeff_tang_1 * w_gauss * adjoint_consistency;
+            const double nitsche_tang_w_2 = nitsche_coeff_tang_2 * w_gauss * adjoint_consistency;
 
-            // BtAtPtang = BtAt * Ptang  (LocalSize x TDim)
-            const Matrix BtAtPtang = prod(BtAt, Ptang);
+            // D*B: double the normal-strain rows (ε_ii -> 2 ε_ii), keep engineering shear rows
+            Matrix DB = B_matrix;
+            for (std::size_t i = 0; i < TDim; ++i) row(DB, i) *= 2.0;
+            // (D*B)^T * A^T  (LocalSize x TDim), evaluated into a temporary
+            const Matrix DBtAt = prod(trans(DB), trans(voigt_normal_proj_matrix));
+            // (D*B)^T * A^T * Ptang  (LocalSize x TDim) instead of matrix BtAtPtang = B^T*A^T*Ptang;
+            const Matrix BtAtPtang = prod(DBtAt, Ptang);
 
             // Contribution coming from the tangential velocity (towards zero for slip)
             // (-1) * pen * w * 2 * B^T*A^T*P_tang * N (exploit sparsity)
@@ -577,17 +580,17 @@ private:
             gp_v += rN[i_node] * rWallLawData.NodalVelocities[i_node];
             gp_penalty += rN[i_node] * rWallLawData.NodalPenalty[i_node];
         }
-        const double gp_v_norm = norm_2(gp_v);
+        const double gp_v_norm = norm_2(gp_v);  //TODO subtract the wall/ mesh velocity here! Also use the max. convective velocity of the parent element instead of the Gauss point velocity!
         const double gamma = 1.0 / gp_penalty;
 
         // Compute the Nitsche coefficient (including the Winter stabilization term)
         const double h = rWallLawData.ElementSize;
         const double eff_mu = EffectiveViscosity;  // rWallLawData.DynamicViscosity;
 
-        // Compute the velocity stabilization constant of Schott et al. (doi: 10.1002/fld.4218)
+        // Compute the velocity stabilization constant of Schott et al. (doi: 10.1002/nme.4789)
         const double stab_constant_u = eff_mu + gp_rho*gp_v_norm*h / 6.0 + gp_rho*h*h/DeltaTime / 12.0;
 
-        // Compute the Nitsche coefficient (including the stabilization term from Schott et al. (doi: 10.1002/fld.4218))
+        // Compute the Nitsche coefficient (including the stabilization term from Schott et al. (doi: 10.1002/nme.4789))
         const double coeff = (eff_mu + stab_constant_u) / (gamma * h);
 
         return coeff;
@@ -638,32 +641,6 @@ private:
 
         return std::make_pair(coeff_1, coeff_2);
     }
-
-    // //TODO: Remove this by a common implementation (FluidElementUtilities cannot be used yet)
-    // static void SetNormalProjectionMatrix(
-    //     const array_1d<double,3>& rUnitNormal,
-    //     BoundedMatrix<double,TDim,TDim>& rNormProjMat)
-    // {
-    //     noalias(rNormProjMat) = ZeroMatrix(TDim,TDim);
-    //     for (IndexType d1 = 0; d1 < TDim; ++d1) {
-    //         for (IndexType d2 = 0; d2 < TDim; ++d2) {
-    //             rNormProjMat(d1,d2) += rUnitNormal[d1]*rUnitNormal[d2];
-    //         }
-    //     }
-    // }
-
-    // //TODO: Remove this by a common implementation (FluidElementUtilities cannot be used yet)
-    // static void SetTangentialProjectionMatrix(
-    //     const array_1d<double,3>& rUnitNormal,
-    //     BoundedMatrix<double,TDim,TDim>& rTangProjMat)
-    // {
-    //     noalias(rTangProjMat) = IdentityMatrix(TDim,TDim);
-    //     for (IndexType d1 = 0; d1 < TDim; ++d1) {
-    //         for (IndexType d2 = 0; d2 < TDim; ++d2) {
-    //             rTangProjMat(d1,d2) -= rUnitNormal[d1]*rUnitNormal[d2];
-    //         }
-    //     }
-    // }
 
     /**
      * @brief This function builds the strain matrix from the shape function derivatives utilizing Voigt notation.

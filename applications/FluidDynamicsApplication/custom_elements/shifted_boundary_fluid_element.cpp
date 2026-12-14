@@ -302,7 +302,7 @@ const Parameters ShiftedBoundaryFluidElement<TBaseElement>::GetSpecifications() 
         "compatible_geometries"      : ["Triangle2D3","Tetrahedra3D4"],
         "element_integrates_in_time" : true,
         "compatible_constitutive_laws": {
-            "type"        : ["Newtonian2DLaw","Newtonian3DLaw","NewtonianTemperatureDependent2DLaw","NewtonianTemperatureDependent3DLaw","Euler2DLaw","Euler3DLaw"],
+            "type"        : ["Newtonian2DLaw","Newtonian3DLaw"],
             "dimension"   : ["2D","3D"],
             "strain_size" : [3,6]
         },
@@ -310,6 +310,7 @@ const Parameters ShiftedBoundaryFluidElement<TBaseElement>::GetSpecifications() 
         "documentation"   :
             "This element is based on the Shifted-Boundary Method using MLS shape functions. Therfore, it adds surrogate boundary flux contributions for elements marked with the INTERFACE flag. The element is meant to be used together with the NavierStokesShiftedBoundarySolver, which sets up the ShiftedBoundaryMeshlessInterfaceUtility creating ShiftedBoundaryWallConditions for the interface."
     })");
+    //TODO more compatible elements? ["NewtonianTemperatureDependent2DLaw","NewtonianTemperatureDependent3DLaw","Euler2DLaw","Euler3DLaw"]
 
     if (Dim == 2) {
         std::vector<std::string> dofs_2d({"VELOCITY_X","VELOCITY_Y","PRESSURE"});

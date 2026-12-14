@@ -298,18 +298,18 @@ protected:
 
     /**
      * This function computes the penalty coefficient for the Nitsche normal penalization
-     * It includes the Schott et al. (doi: 10.1002/fld.4218) velocity stabilization term
+     * It includes the Schott et al. (doi: 10.1002/nme.4789) velocity stabilization term
      * @param IntPtDensity density interpolated at the integration point
-     * @param rIntPtVelocity velocity interpolated at the integration point
+     * @param ConvectiveVelocityNormMax maximum convective velocity norm of the integration point node cloud
      * @param DeltaTime time step size
-     * @param Gamma Nitsche penalty constant (gamma)
+     * @param Gamma Nitsche penalty constant (gamma_n)
      * @param ParentSize size/ volume of the parent element
      * @param EffectiveViscosity effective viscosity
      * @return double the normal penalty coefficient value
      */
     double ComputeNormalPenaltyCoefficient(
         const double IntPtDensity,
-        const array_1d<double,3>& rIntPtVelocity,
+        const double ConvectiveVelocityNormMax,
         const double DeltaTime,
         const double Gamma,
         const double ParentSize,
@@ -318,20 +318,18 @@ protected:
     /**
      * This function computes the penalty coefficients for the Nitsche tangential penalization
      * @param IntPtDensity density interpolated at the integration point
-     * @param rIntPtVelocity velocity interpolated at the integration point
-     * @param rEmbeddedVelocity velocity of the (moving) boundary at the integration point
+     * @param ConvectiveVelocityNormMax maximum convective velocity norm of the integration point node cloud
      * @param DeltaTime time step size
      * @param SlipLength slip length for Navier-slip (zero for no-slip)
      * @param Gamma Nitsche penalty constant (gamma)
-     * @param GammaShear Nitsche penalty constant for slip (gamma)
+     * @param GammaShear Nitsche penalty constant for slip (gamma_s)
      * @param ParentSize size/ volume of the parent element
      * @param EffectiveViscosity effective viscosity
      * @return a pair of double containing the two coefficients for the tangential velocity and shear stress terms
      */
     std::pair<const double, const double> ComputeTangentialPenaltyCoefficients(
         const double IntPtDensity,
-        const array_1d<double,3>& rIntPtVelocity,
-        const array_1d<double,3>& rEmbeddedVelocity,
+        const double ConvectiveVelocityNormMax,
         const double DeltaTime,
         const double SlipLength,
         const double Gamma,
@@ -342,18 +340,16 @@ protected:
     /**
      * This function computes the coefficients for the tangential Nitsche stabilization
      * @param IntPtDensity density interpolated at the integration point
-     * @param rIntPtVelocity velocity interpolated at the integration point
-     * @param rEmbeddedVelocity velocity of the (moving) boundary at the integration point
+     * @param ConvectiveVelocityNormMax maximum convective velocity norm of the integration point node cloud
      * @param SlipLength slip length for Navier-slip (zero for no-slip)
-     * @param GammaShear Nitsche penalty constant (gamma)
+     * @param GammaShear Nitsche penalty constant (gamma_s)
      * @param ParentSize size/ volume of the parent element
      * @param EffectiveViscosity effective viscosity
      * @return a pair of double containing the two coefficients for the tangential velocity and shear stress terms
      */
     std::pair<const double, const double> ComputeTangentialNitscheCoefficients(
         const double IntPtDensity,
-        const array_1d<double,3>& rIntPtVelocity,
-        const array_1d<double,3>& rEmbeddedVelocity,
+        const double ConvectiveVelocityNormMax,
         const double SlipLength,
         const double GammaShear,
         const double ParentSize,

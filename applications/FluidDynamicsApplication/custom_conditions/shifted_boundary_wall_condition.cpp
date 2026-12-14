@@ -153,11 +153,12 @@ int ShiftedBoundaryWallCondition<TDim>::Check(const ProcessInfo& rCurrentProcess
         // Check variables
         KRATOS_CHECK_VARIABLE_IN_NODAL_DATA(VELOCITY, r_node)
         KRATOS_CHECK_VARIABLE_IN_NODAL_DATA(PRESSURE, r_node)
+        KRATOS_CHECK_VARIABLE_IN_NODAL_DATA(DENSITY, r_node)
 
         // Check DOFs
         KRATOS_CHECK_DOF_IN_NODE(VELOCITY_X, r_node)
         KRATOS_CHECK_DOF_IN_NODE(VELOCITY_Y, r_node)
-        KRATOS_CHECK_DOF_IN_NODE(VELOCITY_Z, r_node)
+        if constexpr (TDim == 3) { KRATOS_CHECK_DOF_IN_NODE(VELOCITY_Z, r_node) }
         KRATOS_CHECK_DOF_IN_NODE(PRESSURE, r_node)
     }
 
@@ -211,6 +212,7 @@ void ShiftedBoundaryWallCondition<TDim>::AddNitscheImposition(
     double int_pt_rho = 0.0;
     double sum_N = 0.0;
     array_1d<double,3> int_pt_v = ZeroVector(3);
+    double v_conv_max = 0.0;
     for (std::size_t i_node = 0; i_node < n_nodes; ++i_node) {
         const auto& r_node = r_geometry[i_node];
         const auto& r_velocity = r_node.FastGetSolutionStepValue(VELOCITY);
@@ -222,6 +224,7 @@ void ShiftedBoundaryWallCondition<TDim>::AddNitscheImposition(
         unknown_values[base + TDim] = r_node.FastGetSolutionStepValue(PRESSURE);
         int_pt_rho += N_i * r_node.FastGetSolutionStepValue(DENSITY);
         noalias(int_pt_v) += N_i * r_velocity;
+        v_conv_max = std::max(v_conv_max, norm_2(r_velocity - embedded_velocity));
         sum_N += N_i;
     }
 
@@ -271,8 +274,6 @@ void ShiftedBoundaryWallCondition<TDim>::AddNitscheImposition(
     const Matrix CB = prod(C_matrix, B_matrix);
     // A * C * B  (TDim x local_size)
     const Matrix ACB  = prod(voigt_normal_proj_matrix, CB);
-    // B^T * A^T  (local_size x TDim)
-    const Matrix BtAt = prod(trans(B_matrix), trans(voigt_normal_proj_matrix));
 
     // ---------------------------------------------------------------
     // All Nitsche terms have the structure (row factor) x (column factor), where the column factor
@@ -290,19 +291,19 @@ void ShiftedBoundaryWallCondition<TDim>::AddNitscheImposition(
 
     // Nitsche normal imposition penalty coefficient
     const double pen_coeff_normal = this->ComputeNormalPenaltyCoefficient(
-        int_pt_rho, int_pt_v, delta_time, gamma_penalty, parent_size, effective_viscosity);
+        int_pt_rho, v_conv_max, delta_time, gamma_penalty, parent_size, effective_viscosity);
     const double pen_normal_w = pen_coeff_normal * weight;
 
     // Nitsche slip tangential penalty coefficients
     auto [pen_coeff_tang_1, pen_coeff_tang_2] = this->ComputeTangentialPenaltyCoefficients(
-        int_pt_rho, int_pt_v, embedded_velocity, delta_time,
+        int_pt_rho, v_conv_max, delta_time,
         slip_length, gamma_penalty, gamma_penalty_shear, parent_size, effective_viscosity);
     const double pen_tang_w_1 = pen_coeff_tang_1 * weight;
     const double pen_tang_w_2 = pen_coeff_tang_2 * weight;
 
     // Tangential Nitsche stabilization coefficients
     auto [nitsche_coeff_tang_1, nitsche_coeff_tang_2] = this->ComputeTangentialNitscheCoefficients(
-        int_pt_rho, int_pt_v, embedded_velocity,
+        int_pt_rho, v_conv_max,
         slip_length, gamma_penalty_shear, parent_size, effective_viscosity);
     const double nitsche_tang_w_1 = nitsche_coeff_tang_1 * weight * adjoint_consistency;
     const double nitsche_tang_w_2 = nitsche_coeff_tang_2 * weight * adjoint_consistency;
@@ -348,11 +349,19 @@ void ShiftedBoundaryWallCondition<TDim>::AddNitscheImposition(
 
     /////////////////////////////////////////////////////////////////////////////////
     // 4. Tangential Nitsche symmetric counterpart stabilization
-    // (-1) * nitsche * w * 2 * B^T*A^T*P_tang * N       (tangential velocity, towards zero for slip)
-    // (-1) * nitsche * w * 2 * B^T*A^T*P_tang * A*C*B   (traction tangential component, no contribution for no slip)
-    const Matrix BtAtPtang = prod(BtAt, Ptang);
-    noalias(L_vel) -= (2.0 * nitsche_tang_w_2) * BtAtPtang;
-    noalias(L_tau) -= (2.0 * nitsche_tang_w_1) * BtAtPtang;
+    // (-1) * nitsche * w * DB^T*A^T*P_tang * N       (tangential velocity, towards zero for slip)
+    // (-1) * nitsche * w * DB^T*A^T*P_tang * A*C*B   (traction tangential component, no contribution for no slip)
+
+    // D*B: double the normal-strain rows (ε_ii -> 2 ε_ii), keep engineering shear rows
+    Matrix DB = B_matrix;
+    for (std::size_t i = 0; i < TDim; ++i) row(DB, i) *= 2.0;
+    // (D*B)^T * A^T  (LocalSize x TDim), evaluated into a temporary
+    const Matrix DBtAt = prod(trans(DB), trans(voigt_normal_proj_matrix));
+    // (D*B)^T * A^T * Ptang  (LocalSize x TDim) instead of matrix BtAtPtang = B^T*A^T*Ptang;
+    const Matrix BtAtPtang = prod(DBtAt, Ptang);
+
+    noalias(L_vel) -= nitsche_tang_w_2 * BtAtPtang;
+    noalias(L_tau) -= nitsche_tang_w_1 * BtAtPtang;
     // const Matrix aux_matrix_VPtang = prod(trans_pres_to_voigt_matrix_normal_op, Ptang);
     // noalias(aux_LHS_vel) -= nitsche_tang_w_2 * (-1/effective_viscosity) * prod(aux_matrix_VPtang, N_matrix);
 
@@ -427,18 +436,16 @@ void ShiftedBoundaryWallCondition<3>::CalculateStrainMatrix(
 template<std::size_t TDim>
 double ShiftedBoundaryWallCondition<TDim>::ComputeNormalPenaltyCoefficient(
     const double IntPtDensity,
-    const array_1d<double,3>& rIntPtVelocity,
+    const double ConvectiveVelocityNormMax,
     const double DeltaTime,
     const double Gamma,
     const double ParentSize,
     const double EffectiveViscosity) const
 {
-    const double int_pt_v_norm = norm_2(rIntPtVelocity);
+    // Compute the velocity stabilization constant of Schott et al. (doi: 10.1002/nme.4789)
+    const double stab_constant_u = EffectiveViscosity + IntPtDensity*ConvectiveVelocityNormMax*ParentSize / 6.0 + IntPtDensity*ParentSize*ParentSize/DeltaTime / 12.0;
 
-    // Compute the velocity stabilization constant of Schott et al. (doi: 10.1002/fld.4218)
-    const double stab_constant_u = EffectiveViscosity + IntPtDensity*int_pt_v_norm*ParentSize / 6.0 + IntPtDensity*ParentSize*ParentSize/DeltaTime / 12.0;
-
-    // Compute the Nitsche coefficient (including the stabilization term from Schott et al. (doi: 10.1002/fld.4218))
+    // Compute the Nitsche coefficient (including the stabilization term from Schott et al. (doi: 10.1002/nme.4789))
     const double coeff = (EffectiveViscosity + stab_constant_u) / (Gamma * ParentSize);
 
     return coeff;
@@ -447,8 +454,7 @@ double ShiftedBoundaryWallCondition<TDim>::ComputeNormalPenaltyCoefficient(
 template<std::size_t TDim>
 std::pair<const double, const double> ShiftedBoundaryWallCondition<TDim>::ComputeTangentialPenaltyCoefficients(
     const double IntPtDensity,
-    const array_1d<double,3>& rIntPtVelocity,
-    const array_1d<double,3>& rEmbeddedVelocity,
+    const double ConvectiveVelocityNormMax,
     const double DeltaTime,
     const double SlipLength,
     const double Gamma,
@@ -456,45 +462,15 @@ std::pair<const double, const double> ShiftedBoundaryWallCondition<TDim>::Comput
     const double ParentSize,
     const double EffectiveViscosity) const
 {
-    //const double int_pt_v_norm = norm_2(int_pt_v);
-    const double int_pt_v_conv_norm = norm_2(rIntPtVelocity - rEmbeddedVelocity);
-
-    //const double stab_constant_u = EffectiveViscosity + int_pt_rho*int_pt_v_norm*ParentSize / 6.0 + int_pt_rho*ParentSize*ParentSize/DeltaTime / 12.0;
-
-    // ShearStab (a)
-    //const double coeff_1 = 0.0;
-    // Winter et al. (2018): * SlipLength;
-    // const double coeff_1 =  penalty_coeff * SlipLength;
-    // ShearStab (b)
-    // const double coeff_1 = penalty_coeff * SlipLength * 1.0/GammaShear * CharactLength / ParentSize;
-    // ShearStab (c)
-    // const double coeff_1 = penalty_coeff * SlipLength * 1.0/GammaShear * int_pt_rho*std::pow(int_pt_v_norm,2)*DeltaTime/EffectiveViscosity;
-    // ShearStab (d)
-    // const double coeff_1 = penalty_coeff * SlipLength * 1.0/GammaShear * int_pt_rho*int_pt_v_norm*ParentSize/EffectiveViscosity;
-    // ShearStab (e)
-    // const double coeff_1 = penalty_coeff * SlipLength * 1.0/GammaShear;
-    // ShearStab (f)
-    // const double coeff_1 = penalty_coeff * SlipLength * 1.0/GammaShear * int_pt_v_norm*DeltaTime/ParentSize;
-
-    // Development version 6.2e
-    // const double penalty_coeff = 1.0 / ( GammaShear * (SlipLength + Gamma*ParentSize/GammaShear) );
-
-    //TODO paper
-    //const double penalty_coeff = 1.0 / ( GammaShear * SlipLength + Gamma * ParentSize );
-
-    //const double penalty_coeff = 1.0 / ( GammaShear * SlipLength * CharactLength / ParentSize + Gamma * ParentSize );
-
     // Winter et al. (2018)
     //const double penalty_coeff = 1.0 / (SlipLength + Gamma*ParentSize);
 
-    // Scaling the shear terms with the Reynolds number for high Reynolds numbers with a cap of 1e4 to avoid ill-conditioning, also avoid division by zero
-    //const double re_scaling = std::max(1e-12, std::min((int_pt_rho*int_pt_v_norm*ParentSize)/EffectiveViscosity, 1e4));
-    // Scaling the shear terms additionally with the Reynolds number for high Reynolds numbers
-    const double re_scaling = 1.0 + IntPtDensity*int_pt_v_conv_norm*ParentSize/EffectiveViscosity;
-    const double penalty_coeff = 1.0 / ( GammaShear*SlipLength/re_scaling + Gamma*ParentSize );
+    // Scaling the shear terms additionally with the mesh Reynolds number for high slip velocities
+    const double stab_const_s = IntPtDensity*ConvectiveVelocityNormMax*ParentSize/EffectiveViscosity;
+    const double penalty_coeff = 1.0 / ( GammaShear*SlipLength/(1.0+stab_const_s) + Gamma*ParentSize );
 
     const double coeff_1 = penalty_coeff * SlipLength;
-    const double coeff_2 = penalty_coeff * (EffectiveViscosity);  // + stab_constant_u);  // Winter et al. (2018): * EffectiveViscosity;
+    const double coeff_2 = penalty_coeff * (EffectiveViscosity);
 
     std::pair<const double, const double> coefficients(coeff_1, coeff_2);
     return coefficients;
@@ -503,54 +479,18 @@ std::pair<const double, const double> ShiftedBoundaryWallCondition<TDim>::Comput
 template<std::size_t TDim>
 std::pair<const double, const double> ShiftedBoundaryWallCondition<TDim>::ComputeTangentialNitscheCoefficients(
     const double IntPtDensity,
-    const array_1d<double,3>& rIntPtVelocity,
-    const array_1d<double,3>& rEmbeddedVelocity,
+    const double ConvectiveVelocityNormMax,
     const double SlipLength,
     const double GammaShear,
     const double ParentSize,
     const double EffectiveViscosity) const
 {
-    //const double int_pt_v_norm = norm_2(int_pt_v);
-    const double int_pt_v_conv_norm = norm_2(rIntPtVelocity - rEmbeddedVelocity);
-
-    // const double b_ref = 1.0;
-
-    // const double stab_coeff = 1 / (SlipLength + 1);  // Winter et al. (2018): GammaShear * ParentSize / (SlipLength + GammaShear*ParentSize);
-
-    // Winter et al. (2018): * SlipLength
-    // const double coeff_1 = stab_coeff * SlipLength * GammaShear * ParentSize;
-    // ShearStab (1) - dev2.3
-    // const double coeff_1 = stab_coeff * SlipLength * ParentSize/GammaShear;
-    // ShearStab (2.2)
-    // const double coeff_1 = stab_coeff * SlipLength * CharactLength*b_ref/ParentSize * 1/GammaShear;
-    // ShearStab (3.2)
-    // const double coeff_1 = stab_coeff * SlipLength * int_pt_rho*std::pow(int_pt_v_norm,2)*ParentSize*DeltaTime/EffectiveViscosity * 1/GammaShear;
-    // ShearStab (4.2)
-    // const double coeff_1 = stab_coeff * SlipLength * int_pt_rho*int_pt_v_norm*std::pow(ParentSize,2)/EffectiveViscosity * 1/GammaShear;
-    // ShearStab (5.2)
-    // const double coeff_1 = stab_coeff * SlipLength * int_pt_v_norm*DeltaTime * 1/GammaShear;
-    // ShearStab (6.2)
-    // const double coeff_1 = stab_coeff * SlipLength * CharactLength * 1/GammaShear;
-
-    // std::string grad_coeff = "Stabilization coefficient: " + std::to_string(coeff_1);
-    // KRATOS_WATCH(grad_coeff);
-
-    // Development version 6.2e
-    // const double stab_coeff = CharactLength / ( GammaShear * (SlipLength + CharactLength/GammaShear) );
-
-    //TODO paper
-    //const double stab_coeff = CharactLength / ( GammaShear * SlipLength + CharactLength );
-
-    //const double stab_coeff = CharactLength / ( SlipLength + CharactLength );
-
     // Winter et al. (2018)
     //const double stab_coeff = GammaShear * ParentSize / (SlipLength + GammaShear*ParentSize);
 
-    // Scaling the shear terms with the Reynolds number for high Reynolds numbers with a cap of 1e4 to avoid ill-conditioning, also avoid division by zero
-    //const double re_scaling = std::max(1e-12, std::min((int_pt_rho*int_pt_v_norm*ParentSize)/EffectiveViscosity, 1e4));
-    // Scaling the shear terms additionally with the Reynolds number for high Reynolds numbers
-    const double re_scaling = 1.0 + IntPtDensity*int_pt_v_conv_norm*ParentSize/EffectiveViscosity;
-    const double stab_coeff = ParentSize / ( SlipLength/re_scaling + ParentSize );
+    // Scaling the shear terms additionally with the mesh Reynolds number for high slip velocities
+    const double stab_const_s = IntPtDensity*ConvectiveVelocityNormMax*ParentSize/EffectiveViscosity;
+    const double stab_coeff = ParentSize / ( SlipLength/(1.0+stab_const_s) + ParentSize );
 
     const double coeff_1 = stab_coeff * SlipLength;
     const double coeff_2 = stab_coeff * EffectiveViscosity;

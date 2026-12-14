@@ -400,6 +400,8 @@ namespace Kratos
             rElement.Set(ACTIVE, true);          // Elements to be assembled
             rElement.Set(SBM_BOUNDARY, false);   // Elements in which the skin geometry is located (true boundary gamma) - tessellated skin and skin integration points.
             rElement.Set(SBM_INTERFACE, false);  // Elements owning the surrogate boundary nodes
+            rElement.Set(BOUNDARY, false);       // Laplacian elements in which the skin geometry is located (true boundary gamma) - tessellated skin and skin integration points.
+            rElement.Set(INTERFACE, false);      // Laplacian elements owning the surrogate boundary nodes
         });
         //KRATOS_INFO("ShiftedBoundaryPointBasedUtility") << "Boundary and interface flags were reset and all elements and nodes re-activated." << std::endl;
     }
@@ -1143,7 +1145,7 @@ namespace Kratos
             }
 
             // Calculate and store the average position and average normal of the skin points located in the element
-            avg_normal /= norm_2(avg_normal);
+            avg_normal /= std::max(1e-10, norm_2(avg_normal));
             avg_position /= n_skin_points;
             const auto avg_position_and_normal = std::make_pair(avg_position, avg_normal);
             rAvgSkinMap.insert(std::make_pair(p_element, avg_position_and_normal));
@@ -1555,13 +1557,13 @@ namespace Kratos
         }
 
         // Fill the coordinates matrix
-        rCloudCoordinates.resize(n_cloud_nodes, 3);
-        IndexPartition<std::size_t>(n_cloud_nodes).for_each(array_1d<double,3>(), [&rCloudNodes, &rCloudCoordinates](std::size_t iNode, array_1d<double,3>& rAuxCoordTLS){
-            noalias(rAuxCoordTLS) = rCloudNodes[iNode].Coordinates();
-            rCloudCoordinates(iNode, 0) = rAuxCoordTLS[0];
-            rCloudCoordinates(iNode, 1) = rAuxCoordTLS[1];
-            rCloudCoordinates(iNode, 2) = rAuxCoordTLS[2];
-        });
+        rCloudCoordinates.resize(n_cloud_nodes, 3, false);
+        for (std::size_t i_node = 0; i_node < n_cloud_nodes; ++i_node) {
+            const auto& r_coords = rCloudNodes[i_node].Coordinates();
+            rCloudCoordinates(i_node, 0) = r_coords[0];
+            rCloudCoordinates(i_node, 1) = r_coords[1];
+            rCloudCoordinates(i_node, 2) = r_coords[2];
+        }
     }
 
     void ShiftedBoundaryPointBasedUtility::AddLateralSupportLayer(
@@ -2071,7 +2073,7 @@ namespace Kratos
         block_for_each(mpSkinPointsSubModelPart->Nodes(), [&](NodeType& rSkinPoint){
             // Search for the skin point in the skin mesh to get the element containing the point and the shape function values
             array_1d<double,3> skin_pt_position = rSkinPoint.Coordinates();
-            Vector skin_pt_N(TDim+1); //Note that this restricts the use to tri and tetra
+            Vector skin_pt_N(TDim); //Note that this restricts the use to line and triangular immersed skin elements
             Element::Pointer p_element = nullptr;
 
             // Create bounding box for the skin point
@@ -2128,7 +2130,7 @@ namespace Kratos
         block_for_each(mpSkinDiscSubModelPart->Nodes(), [&](NodeType& rSkinNode){
             const auto& sum_weighted_p = dict_sum_weighted_p[rSkinNode.Id()];
             const auto& sum_weighted_u = dict_sum_weighted_u[rSkinNode.Id()];
-            const double& sum_weights = dict_sum_weights[rSkinNode.Id()];
+            const double& sum_weights = std::max(1e-10, dict_sum_weights[rSkinNode.Id()]);
 
             rSkinNode.FastGetSolutionStepValue(POSITIVE_FACE_PRESSURE)       = sum_weighted_p[0] / sum_weights;
             rSkinNode.FastGetSolutionStepValue(NEGATIVE_FACE_PRESSURE)       = sum_weighted_p[1] / sum_weights;
@@ -2301,11 +2303,14 @@ namespace Kratos
         const Matrix& rCloudCoordinates,
         const array_1d<double,3>& rOrigin)
     {
-        const std::size_t n_nodes = rCloudCoordinates.size1();
-        const double squared_rad = IndexPartition<std::size_t>(n_nodes).for_each<MaxReduction<double>>([&](std::size_t I){
-            return std::pow(rCloudCoordinates(I,0) - rOrigin(0),2) + std::pow(rCloudCoordinates(I,1) - rOrigin(1),2) + std::pow(rCloudCoordinates(I,2) - rOrigin(2),2);
-        });
-        return std::sqrt(squared_rad);
+        double max_squared_rad = 0.0;
+        for (std::size_t i_node = 0; i_node < rCloudCoordinates.size1(); ++i_node) {
+            const double dx = rCloudCoordinates(i_node, 0) - rOrigin[0];
+            const double dy = rCloudCoordinates(i_node, 1) - rOrigin[1];
+            const double dz = rCloudCoordinates(i_node, 2) - rOrigin[2];
+            max_squared_rad = std::max(max_squared_rad, dx*dx + dy*dy + dz*dz);
+        }
+        return std::sqrt(max_squared_rad);
     }
 
     std::size_t ShiftedBoundaryPointBasedUtility::GetRequiredNumberOfPoints()
