@@ -449,7 +449,8 @@ void AMGCLSolver<TSparse,TDense>::ProvideAdditionalData(SparseMatrixType& rA,
     }
 
     if (mBlockSize.has_value()) {
-        KRATOS_WARNING_IF("AMGCLSolver", mBlockSize.value() != detected_block_size)
+        // A scalar solver is a valid explicit choice for a coupled system.
+        KRATOS_WARNING_IF("AMGCLSolver", mBlockSize.value() != 1 && mBlockSize.value() != detected_block_size)
             << "The user-specified block size (" << mBlockSize.value() << ") "
             << "does not match the detected block size (" << detected_block_size << "). "
             << "Continuing with the user-specified block size (" << mBlockSize.value() << ").\n";

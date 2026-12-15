@@ -174,6 +174,7 @@ public:
         mAuxModelPartName = ThisParameters["auxiliary_model_part_name"].GetString();
         mCoefficient1 = ThisParameters["variational_redistance_coefficient_1"].GetDouble();
         mCoefficient2 = ThisParameters["variational_redistance_coefficient_2"].GetDouble();
+        mPreserveFixedDistances = ThisParameters["preserve_fixed_distances"].GetBool();
 
         // Check that the process input is valid
         ValidateInput();
@@ -298,6 +299,20 @@ public:
         // Unfix the distances
         const int nnodes = static_cast<int>(r_distance_model_part.NumberOfNodes());
 
+        // Keep explicitly prescribed distance values for reduced domains.
+        // The legacy process intentionally frees every DOF, so preservation is opt-in.
+        std::vector<bool> was_fixed;
+        std::vector<double> fixed_values;
+        if (mPreserveFixedDistances) {
+            was_fixed.resize(nnodes, false);
+            fixed_values.resize(nnodes, 0.0);
+            for (int i = 0; i < nnodes; ++i) {
+                auto it_node = r_distance_model_part.NodesBegin() + i;
+                was_fixed[i] = it_node->IsFixed(DISTANCE);
+                if (was_fixed[i]) fixed_values[i] = it_node->FastGetSolutionStepValue(DISTANCE);
+            }
+        }
+
         block_for_each(r_distance_model_part.Nodes(), [](Node& rNode){
             double& d = rNode.FastGetSolutionStepValue(DISTANCE);
 
@@ -367,6 +382,16 @@ public:
             }
         });
 
+        if (mPreserveFixedDistances) {
+            for (int i = 0; i < nnodes; ++i) {
+                if (was_fixed[i]) {
+                    auto it_node = r_distance_model_part.NodesBegin() + i;
+                    it_node->FastGetSolutionStepValue(DISTANCE) = fixed_values[i];
+                    it_node->Fix(DISTANCE);
+                }
+            }
+        }
+
         // SHALL WE SYNCHRONIZE SOMETHING IN HERE?¿?¿??¿ WE'VE CHANGED THE NODAL DISTANCE VALUES FROM THE ELEMENTS...
         this->SynchronizeFixity();
         this->SynchronizeDistance();
@@ -414,6 +439,11 @@ public:
 
         // Unfix the distances
         VariableUtils().ApplyFixity(DISTANCE, false, r_distance_model_part.Nodes());
+        if (mPreserveFixedDistances) {
+            for (int i = 0; i < nnodes; ++i) {
+                if (was_fixed[i]) (r_distance_model_part.NodesBegin() + i)->Fix(DISTANCE);
+            }
+        }
         VariableUtils().SetFlag(BOUNDARY, false, r_distance_model_part.Nodes());
         VariableUtils().SetFlag(BLOCKED, false, r_distance_model_part.Nodes());
 
@@ -438,6 +468,7 @@ public:
             "echo_level" : 0,
             "max_iterations" : 10,
             "calculate_exact_distances_to_plane" : false,
+            "preserve_fixed_distances" : false,
             "variational_redistance_coefficient_1" : 0.01,
             "variational_redistance_coefficient_2" : 0.1
         })");
@@ -498,6 +529,7 @@ protected:
 
     double mCoefficient1;
     double mCoefficient2;
+    bool mPreserveFixedDistances = false;
 
     typename SolvingStrategyType::UniquePointer mpSolvingStrategy;
 

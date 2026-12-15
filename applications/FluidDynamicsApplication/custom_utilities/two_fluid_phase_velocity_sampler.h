@@ -25,6 +25,7 @@
 #include "includes/model_part.h"
 #include "includes/variables.h"
 #include "custom_utilities/piecewise_linear_interface_search.h"
+#include "custom_utilities/gap_q1_basis_regularization.h"
 
 namespace Kratos {
 
@@ -43,6 +44,102 @@ public:
     using ParentType = std::array<NodeType, 4>;
     using CellType = std::tuple<std::vector<PointType>, ParentType, std::string>;
     using CellsType = std::vector<CellType>;
+    using OverlayPieceType = std::tuple<ModelPart::IndexType, std::vector<PointType>>;
+    using ParentSnapshotsType = std::map<ModelPart::IndexType, ParentType>;
+
+    /// Read a value snapshot using the existing Q1 element geometries.
+    static ParentSnapshotsType CaptureParents(
+        const ModelPart& rPhase,
+        const std::set<ModelPart::IndexType>& rParentIds,
+        const Variable<array_1d<double, 3>>& rVariable)
+    {
+        std::map<ModelPart::IndexType, NodeType> nodes;
+        ParentSnapshotsType parents;
+        for (const auto id : rParentIds) {
+            const auto& r_geometry = rPhase.GetElement(id).GetGeometry();
+            KRATOS_ERROR_IF(r_geometry.size() != 4) << "Phase history requires Q1 parent elements.";
+            auto& r_parent = parents[id];
+            for (std::size_t i = 0; i < r_parent.size(); ++i) {
+                const auto& r_node = r_geometry[i];
+                auto [it, inserted] = nodes.try_emplace(r_node.Id());
+                if (inserted) {
+                    const auto& r_velocity = r_node.FastGetSolutionStepValue(rVariable);
+                    it->second = {r_node.Id(), r_node.X(), r_node.Y(),
+                                  VelocityType{r_velocity[0], r_velocity[1], r_velocity[2]}};
+                }
+                r_parent[i] = it->second;
+            }
+        }
+        return parents;
+    }
+
+    /// Build a value-owning sampler without passing nodal values through Python.
+    static TwoFluidPhaseVelocitySampler FromWaterOverlay(
+        const ModelPart& rPhase,
+        std::vector<OverlayPieceType> Pieces,
+        const std::map<std::size_t, ModelPart::IndexType>& rPieceParents,
+        const std::set<ModelPart::IndexType>& rBulkCells,
+        const std::map<ModelPart::IndexType, double>& rWaterAreas,
+        const Variable<array_1d<double, 3>>& rVariable,
+        const std::string& rPhaseName,
+        const double Tolerance)
+    {
+        KRATOS_ERROR_IF(rPieceParents.size() != Pieces.size()) << "Every water overlay piece requires a parent.";
+        std::set<ModelPart::IndexType> parent_ids;
+        for (const auto id : rBulkCells) {
+            if (rWaterAreas.at(id) > 0.0) {
+                parent_ids.insert(id);
+            }
+        }
+        for (std::size_t i = 0; i < Pieces.size(); ++i) {
+            const auto id = rPieceParents.at(i);
+            if (rBulkCells.count(std::get<0>(Pieces[i])) == 0) {
+                parent_ids.insert(id);
+            }
+        }
+        const auto parents = CaptureParents(rPhase, parent_ids, rVariable);
+        CellsType cells;
+        for (const auto id : rBulkCells) {
+            if (rWaterAreas.at(id) <= 0.0) {
+                continue;
+            }
+            const auto& r_parent = parents.at(id);
+            std::vector<PointType> polygon;
+            polygon.reserve(r_parent.size());
+            for (const auto& r_node : r_parent) {
+                polygon.push_back({std::get<1>(r_node), std::get<2>(r_node)});
+            }
+            cells.emplace_back(std::move(polygon), r_parent, "bulk");
+        }
+        for (std::size_t i = 0; i < Pieces.size(); ++i) {
+            auto& [cell_id, polygon] = Pieces[i];
+            if (rBulkCells.count(cell_id) == 0) {
+                cells.emplace_back(std::move(polygon), parents.at(rPieceParents.at(i)), "gap");
+            }
+        }
+        return TwoFluidPhaseVelocitySampler(std::move(cells), rPhaseName, Tolerance);
+    }
+
+    const CellsType& GetCells() const { return mCells; }
+
+    /// Basis used by this snapshot, including the configured extrapolation map.
+    std::array<double, 4> ParentBasis(const ParentType& rParent, PointType Point) const
+    {
+        const PointType lower{std::get<1>(rParent[0]), std::get<2>(rParent[0])};
+        const PointType upper{std::get<1>(rParent[2]), std::get<2>(rParent[2])};
+        if (mRegularize) {
+            const PointType closest{std::clamp(Point[0], lower[0], upper[0]),
+                                    std::clamp(Point[1], lower[1], upper[1])};
+            const double distance = std::hypot(Point[0]-closest[0], Point[1]-closest[1]);
+            const double limit = mMaxDistance * std::max(upper[0]-lower[0], upper[1]-lower[1]);
+            if (distance > limit) {
+                for (std::size_t d = 0; d < 2; ++d)
+                    Point[d] = closest[d] + (Point[d]-closest[d]) * limit/distance;
+            }
+        }
+        return GapQ1BasisRegularization::Evaluate(
+            lower, upper, Point, mGapBasisRegularization, mGapBasisOnset, mGapBasisDecay).values;
+    }
 
     TwoFluidPhaseVelocitySampler(CellsType Cells, std::string PhaseName, double Tolerance)
         : mCells(std::move(Cells)), mPhaseName(std::move(PhaseName)), mTolerance(Tolerance)
@@ -77,6 +174,58 @@ public:
                     mBins[{ix, iy}].push_back(i);
                 }
             }
+        }
+    }
+
+    void SetTransportRegularization(const bool Enabled, const double MaxDistance)
+    {
+        KRATOS_ERROR_IF(Enabled && mGapBasisRegularization)
+            << "Transport and gap-basis regularization cannot both be enabled." << std::endl;
+        KRATOS_ERROR_IF_NOT(std::isfinite(MaxDistance) && MaxDistance > 0.0)
+            << "Transport extrapolation distance must be finite and positive." << std::endl;
+        mRegularize = Enabled;
+        mMaxDistance = MaxDistance;
+    }
+
+    void SetGapBasisRegularization(const bool Enabled, const double Onset, const double Decay)
+    {
+        KRATOS_ERROR_IF(Enabled && mRegularize)
+            << "Transport and gap-basis regularization cannot both be enabled." << std::endl;
+        KRATOS_ERROR_IF_NOT(std::isfinite(Onset) && Onset >= 0.0 && std::isfinite(Decay) && Decay > 0.0)
+            << "Gap basis onset must be nonnegative and decay length positive and finite." << std::endl;
+        mGapBasisRegularization = Enabled;
+        mGapBasisOnset = Onset;
+        mGapBasisDecay = Decay;
+    }
+
+    void ResetTransportStatistics() { mStatistics = {}; }
+
+    // Number regularized, maximum distance/h, maximum correction, point and
+    // parent node IDs. Parent node IDs identify a parent in legacy snapshots.
+    auto GetTransportStatistics() const
+    {
+        return std::make_tuple(mStatistics.count, mStatistics.max_ratio,
+            mStatistics.max_correction, mStatistics.point, mStatistics.parent);
+    }
+
+    auto CompareTransportSample(const double X, const double Y)
+    {
+        const auto saved_statistics = mStatistics;
+        const bool saved_regularize = mRegularize;
+        try {
+            mStatistics = {};
+            mRegularize = true;
+            const auto regularized = Sample(X, Y);
+            const double ratio = mStatistics.max_ratio;
+            mRegularize = false;
+            const auto original = Sample(X, Y);
+            mRegularize = saved_regularize;
+            mStatistics = saved_statistics;
+            return std::make_tuple(original, regularized, ratio);
+        } catch (...) {
+            mRegularize = saved_regularize;
+            mStatistics = saved_statistics;
+            throw;
         }
     }
 
@@ -130,7 +279,42 @@ public:
             << " velocity support at (" << X << ", " << Y << ")" << std::endl;
         VelocityType result{0.0, 0.0, 0.0};
         for (const auto* p_parent : parents) {
-            const auto value = Interpolate(*p_parent, X, Y);
+            auto value = Interpolate(*p_parent, X, Y);
+            if (mGapBasisRegularization) {
+                const auto& a = (*p_parent)[0];
+                const auto& c = (*p_parent)[2];
+                const auto mapped = GapQ1BasisRegularization::Evaluate(
+                    {{std::get<1>(a), std::get<2>(a)}}, {{std::get<1>(c), std::get<2>(c)}},
+                    {{X, Y}}, true, mGapBasisOnset, mGapBasisDecay);
+                value = Interpolate(*p_parent, mapped.mapped_point[0], mapped.mapped_point[1]);
+            }
+            if (mRegularize) {
+                double xmin = std::get<1>((*p_parent)[0]), xmax = xmin;
+                double ymin = std::get<2>((*p_parent)[0]), ymax = ymin;
+                for (const auto& r_node : *p_parent) {
+                    xmin = std::min(xmin, std::get<1>(r_node));
+                    xmax = std::max(xmax, std::get<1>(r_node));
+                    ymin = std::min(ymin, std::get<2>(r_node));
+                    ymax = std::max(ymax, std::get<2>(r_node));
+                }
+                const double h = std::max(xmax - xmin, ymax - ymin);
+                KRATOS_ERROR_IF(h <= 0.0) << "Degenerate transport parent" << std::endl;
+                const double xc = std::clamp(X, xmin, xmax), yc = std::clamp(Y, ymin, ymax);
+                const double distance = std::hypot(X - xc, Y - yc);
+                mStatistics.max_ratio = std::max(mStatistics.max_ratio, distance / h);
+                if (distance > mMaxDistance * h) {
+                    const double scale = mMaxDistance * h / distance;
+                    const auto regularized = Interpolate(*p_parent, xc + scale * (X - xc), yc + scale * (Y - yc));
+                    const double correction = std::hypot(regularized[0] - value[0], regularized[1] - value[1]);
+                    ++mStatistics.count;
+                    if (mStatistics.count == 1 || correction > mStatistics.max_correction) {
+                        mStatistics.max_correction = correction;
+                        mStatistics.point = {X, Y};
+                        for (std::size_t i = 0; i < 4; ++i) mStatistics.parent[i] = std::get<0>((*p_parent)[i]);
+                    }
+                    value = regularized;
+                }
+            }
             for (std::size_t d = 0; d < 3; ++d) {
                 result[d] += value[d];
             }
@@ -244,6 +428,19 @@ private:
     std::string mPhaseName;
     double mTolerance;
     double mWidth = 0.0;
+    bool mRegularize = false;
+    bool mGapBasisRegularization = false;
+    double mGapBasisOnset = 0.0;
+    double mGapBasisDecay = 1.0;
+    double mMaxDistance = 1.0;
+    struct TransportStatistics {
+        std::size_t count = 0;
+        double max_ratio = 0.0;
+        double max_correction = 0.0;
+        PointType point{};
+        std::array<std::size_t, 4> parent{};
+    };
+    mutable TransportStatistics mStatistics;
     std::map<std::pair<long, long>, std::vector<std::size_t>> mBins;
 
     long Bin(const double Coordinate) const

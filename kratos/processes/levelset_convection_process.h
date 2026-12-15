@@ -78,7 +78,8 @@ private:
         ProcessInfoDataContainer(const ProcessInfo& rInputProcessInfo)
         : DeltaTime(rInputProcessInfo.GetValue(DELTA_TIME))
         , pUnknownVariable(&((rInputProcessInfo.GetValue(CONVECTION_DIFFUSION_SETTINGS))->GetUnknownVariable()))
-        , pGradientVariable(&((rInputProcessInfo.GetValue(CONVECTION_DIFFUSION_SETTINGS))->GetGradientVariable()))
+        , pGradientVariable((rInputProcessInfo.GetValue(CONVECTION_DIFFUSION_SETTINGS))->IsDefinedGradientVariable()
+            ? &((rInputProcessInfo.GetValue(CONVECTION_DIFFUSION_SETTINGS))->GetGradientVariable()) : nullptr)
         , pConvectionVariable(&((rInputProcessInfo.GetValue(CONVECTION_DIFFUSION_SETTINGS))->GetConvectionVariable()))
         {}
 
@@ -86,7 +87,9 @@ private:
         {
             rOutputProcessInfo.SetValue(DELTA_TIME, DeltaTime);
             (rOutputProcessInfo.GetValue(CONVECTION_DIFFUSION_SETTINGS))->SetUnknownVariable(*pUnknownVariable);
-            (rOutputProcessInfo.GetValue(CONVECTION_DIFFUSION_SETTINGS))->SetGradientVariable(*pGradientVariable);
+            if (pGradientVariable != nullptr) {
+                (rOutputProcessInfo.GetValue(CONVECTION_DIFFUSION_SETTINGS))->SetGradientVariable(*pGradientVariable);
+            }
             (rOutputProcessInfo.GetValue(CONVECTION_DIFFUSION_SETTINGS))->SetConvectionVariable(*pConvectionVariable);
         }
 
@@ -223,7 +226,9 @@ public:
         const double dt =  previous_delta_time / static_cast<double>(n_substep);
         r_conv_process_info.SetValue(DELTA_TIME, dt);
         r_conv_process_info.GetValue(CONVECTION_DIFFUSION_SETTINGS)->SetUnknownVariable(*mpLevelSetVar);
-        r_conv_process_info.GetValue(CONVECTION_DIFFUSION_SETTINGS)->SetGradientVariable(*mpLevelSetGradientVar);
+        if (mpLevelSetGradientVar != nullptr) {
+            r_conv_process_info.GetValue(CONVECTION_DIFFUSION_SETTINGS)->SetGradientVariable(*mpLevelSetGradientVar);
+        }
         r_conv_process_info.GetValue(CONVECTION_DIFFUSION_SETTINGS)->SetConvectionVariable(*mpConvectVar);
         r_conv_process_info.GetValue(CONVECTION_DIFFUSION_SETTINGS)->SetMeshVelocityVariable(*mpMeshConvectVar);
 

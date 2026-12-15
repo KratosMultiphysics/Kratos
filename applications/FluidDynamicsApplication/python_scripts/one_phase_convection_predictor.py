@@ -55,8 +55,8 @@ def calculate_predictor(lifecycle, time_value, settings, linear_solver=None):
         node.SetSolutionStepValue(KM.VELOCITY, 1, current)
         node.SetSolutionStepValue(KM.VELOCITY, 2, previous)
         node.SetSolutionStepValue(CFD.FRACTIONAL_VELOCITY, current)
-        for d, physical, fractional in ((0, KM.VELOCITY_X, CFD.FRACTIONAL_VELOCITY_X),
-                                        (1, KM.VELOCITY_Y, CFD.FRACTIONAL_VELOCITY_Y)):
+        for physical, fractional in ((KM.VELOCITY_X, CFD.FRACTIONAL_VELOCITY_X),
+                                     (KM.VELOCITY_Y, CFD.FRACTIONAL_VELOCITY_Y)):
             if source.IsFixed(physical):
                 node.Fix(fractional)
     # The Python CreateNewElement binding resolves node IDs in the target

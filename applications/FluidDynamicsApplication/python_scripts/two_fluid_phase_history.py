@@ -214,32 +214,6 @@ class PhaseHistory:
         exact = cached[1].get(node.Id)
         return list(exact[2]) if exact is not None and exact[:2] == (node.X, node.Y) else None
 
-    def capture(self, phase, gap_geometry, time):
-        if not math.isfinite(time):
-            raise ValueError("History time must be finite")
-
-        def parent_snapshot(nodes):
-            if len(nodes) != 4:
-                raise ValueError("Phase history requires Q1 parent elements")
-            return tuple((node.Id, node.X, node.Y, tuple(node.GetSolutionStepValue(KM.VELOCITY))) for node in nodes)
-
-        cells = []
-        for element in phase.Elements:
-            if element.IsDefined(KM.ACTIVE) and element.IsNot(KM.ACTIVE):
-                continue
-            nodes = list(element.GetGeometry())
-            cells.append((tuple((node.X, node.Y) for node in nodes), parent_snapshot(nodes), "bulk"))
-        volumes = {geometry.Id: geometry for geometry in gap_geometry.GetSubModelPart("GapVolumes").Geometries}
-        triangles = list(gap_geometry.GetSubModelPart("GapTriangles").Geometries)
-        if len(volumes) != len(triangles):
-            raise RuntimeError("Gap triangle and quadrature counts differ")
-        for triangle in triangles:
-            if triangle.Id - 1 not in volumes:
-                raise RuntimeError("Gap triangle has no parent quadrature geometry")
-            parent = parent_snapshot(list(volumes[triangle.Id - 1]))
-            cells.append((tuple((node.X, node.Y) for node in triangle), parent, "gap"))
-        self.slots[0] = (float(time), cells)
-
     def capture_water_overlay(self, phase, overlay, ownership, time):
         """Capture the exact bulk and gap support of a water overlay assembly."""
         if not math.isfinite(time):
