@@ -125,7 +125,8 @@ namespace Kratos
             SPRErrorProcess<3> spr_process = SPRErrorProcess<3>(this_model_part);
             spr_process.Execute();
 
-            KRATOS_EXPECT_RELATIVE_NEAR(0.0494477, process_info[ERROR_OVERALL], 1.0e-5);
+            // Reference updated from 0.0494477 after fixing boundary patch averaging (keeping only the last patch -> averaging all valid patches)
+            KRATOS_EXPECT_RELATIVE_NEAR(0.168357, process_info[ERROR_OVERALL], 1.0e-5);
             KRATOS_EXPECT_RELATIVE_NEAR(0.244949, process_info[ENERGY_NORM_OVERALL], 1.0e-5);
         }
 
