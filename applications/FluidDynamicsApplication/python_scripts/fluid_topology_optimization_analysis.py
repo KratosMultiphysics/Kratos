@@ -579,6 +579,9 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self.mma_xold2 = None
         self.mma_low = None
         self.mma_upp = None
+        self._mma_kkt_state = None
+        self.kkt_norm = np.nan
+        self.kkt_residual_max = np.nan
         while (not self.end_solution):
             self.opt_it = self.opt_it+1
             self._GetSolver().GetMainModelPart().ProcessInfo[KratosMultiphysics.STEP] = self.opt_it
@@ -608,6 +611,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
     def _IsTopologyOptimizationSolutionEnd(self):
         design_parameter_converged = self._EvaluateDesignParameterChange()
         volume_constraint_valid = not (self.volume_constraint > 0.0)
+        if self._mma_kkt_state is not None:
+            self._EvaluateKKTConditions()
         self.converged = design_parameter_converged and volume_constraint_valid
         return not (((self.opt_it < self.max_it) and (not self.converged)) or (self.opt_it < self.min_it))
         # return (self.opt_it >= self.max_it)
@@ -620,7 +625,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
             pass
         else:
             self.MpiPrint("--|" + self.topology_optimization_stage_str + "| SOLVE OPTIMIZER")
-            opt_design_parameter = self._ExtractVariableInOptimizationDomain(self.design_parameter)
+            opt_design_parameter = self._ExtractVariableInOptimizationDomain(self.design_parameter_base)
             self._SolveMMA(opt_design_parameter, self.n_opt_design_parameters, self.n_optimization_constraints, self.design_parameter_min_value, self.design_parameter_max_value, self.optimizer_max_outer_it, self.optimizer_kkt_tolerance)
     
     def _SolveTopologyOptimizationStepPhysics(self): 
@@ -1106,7 +1111,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
     
     def _InsertDesignParameterFromOptimizationDomain(self, optimization_domain_design_parameter):
         mask = self._GetOptimizationDomainNodesMask()
-        design_parameter = self.design_parameter.copy()
+        design_parameter = self.design_parameter_base.copy()
         design_parameter[mask] = optimization_domain_design_parameter
         return design_parameter
     
@@ -1134,9 +1139,12 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         """
         self.MpiPrint("\n--|INITIALIZE OPTIMIZATION STEP PHYSICS SOLUTION|")
         self._SetTopologyOptimizationStage(0)
-        if (not self.first_iteration):
-                self._ReInitializePhysics()
-        self._UpdateDesignParameterAndPhysicsParameters(self.design_parameter)
+        if self.first_iteration:
+            # Subsequent designs are already filtered and projected when MMA produces them.
+            self._UpdateDesignParameter(self.design_parameter)
+        else:
+            self._ReInitializePhysics()
+        self._UpdatePhysicsParameters()
 
     def _UpdateDesignParameterAndPhysicsParameters(self, design_parameter):
         self._UpdateDesignParameter(design_parameter)
@@ -1156,8 +1164,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
 
     def _UpdateDesignParameter(self, design_parameter):
         self.MpiPrint("--|" + self.topology_optimization_stage_str + "| UPDATE DESIGN PARAMETER")
-        self.design_parameter_base = design_parameter
-        self._ApplyDesignParameterDiffusiveFilter(design_parameter)
+        self.design_parameter_base = design_parameter.copy()
+        self._ApplyDesignParameterDiffusiveFilter(self.design_parameter_base)
         self._ApplyDesignParameterProjectiveFilter(self.design_parameter_filtered)
         self.design_parameter = self.design_parameter_projected
         self._UpdateDesignParameterVariable()
@@ -2068,8 +2076,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
             destination_path = self.optimization_parameters["optimization_settings"]["solution_output_settings"]["output_path"].GetString()
             destination_path += "/files"
             with open(destination_path+"/parameters_history.txt", "a") as file:
-                file.write(str(self.design_parameter_change))
-                file.write("\n")
+                file.write(f"{self.design_parameter_change} {self.kkt_norm} {self.kkt_residual_max}\n")
 
     def _EvaluateDesignParameterChange(self):
             design_parameter_converged = False
@@ -2137,7 +2144,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
             destination_path = self.optimization_parameters["optimization_settings"]["solution_output_settings"]["output_path"].GetString()
             destination_path += "/files"
             with open(destination_path+"/parameters_history.txt", "w") as file:
-                file.write("DESIGN CHANGE" + "\n")
+                file.write("DESIGN CHANGE | KKT NORM | KKT RESIDUAL MAX\n")
 
     def _PrintConstraints(self):
         self._PrintVolumeConstraint()
@@ -2310,7 +2317,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         
     def _ApplyDesignParameterDiffusiveFilter(self, design_parameter):
         self.MpiPrint("--|" + self.topology_optimization_stage_str + "| --> Apply Diffusive Filter: " + str(self.apply_diffusive_filter))
-        self.design_parameter_filtered = design_parameter
+        self.design_parameter_filtered = design_parameter.copy()
         mask = self._GetOptimizationDomainNodesMask()
         self.design_parameter_filtered[mask] = self._ApplyDiffusiveFilter(design_parameter)
 
@@ -3204,6 +3211,17 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
     def _SynchronizeFluidPhysicsParametersVariables(self):
         self._GetMainModelPart().GetCommunicator().SynchronizeNonHistoricalVariable(KratosCFD.RESISTANCE)
 
+    def _EvaluateKKTConditions(self):
+        # Use the latest MMA multipliers with the gradients from the new primal and adjoint solves.
+        n_per_rank = self.data_communicator.AllGatherInts([self.n_opt_design_parameters])
+        df0dx, dfdx = self.CreateFunctionalAndConstraintsDerivativesCompleteArrays(
+            self._ExtractVariableInOptimizationDomain(self.functional_derivatives_wrt_design),
+            self.constraints_derivatives_wrt_design, len(n_per_rank), n_per_rank, self.n_optimization_constraints)
+        _, self.kkt_norm, self.kkt_residual_max = MMA.kktcheck(
+            **self._mma_kkt_state, df0dx=df0dx, fval=self.constraints, dfdx=dfdx)
+        self._mma_kkt_state = None
+        self.MpiPrint(f"--|OPT| KKT NORM: {self.kkt_norm} | KKT RESIDUAL MAX: {self.kkt_residual_max}", min_echo=0)
+
     def _SolveMMA(self, design_parameter, n_opt_variables, n_opt_constraints, min_value, max_value, max_outer_it, kkt_tolerance):
         self.MpiPrint("--|" + self.topology_optimization_stage_str + "| SOLVE MMA", min_echo=0)
         # MMA PARAMETERS INITIALIZATION
@@ -3238,17 +3256,14 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         d = eeem.copy()
         a0 = 1
         a = zerom.copy()
-        maxoutit = max_outer_it
-        kkttol = kkt_tolerance
-        # Refresh the objective and constraints after every physics update.
-        curr_rank_design = xval[get_current_rank_nodes_subset[rank]:get_current_rank_nodes_subset[rank+1]]
-        f0val, temp_df0dx, fval, temp_dfdx = self._UpdateOptimizationProblem(curr_rank_design.flatten())
+        # Reuse the values and gradients evaluated after the last primal and adjoint solves.
+        f0val = self.functional
+        fval = self.constraints
+        temp_df0dx = self._ExtractVariableInOptimizationDomain(self.functional_derivatives_wrt_design)
+        temp_dfdx = self.constraints_derivatives_wrt_design
         df0dx, dfdx = self.CreateFunctionalAndConstraintsDerivativesCompleteArrays(temp_df0dx, temp_dfdx, n_ranks, n_opt_variables_in_rank, n_opt_constraints)
         # The iterations start
-        kktnorm = kkttol + 10
-        outit = 0
-        while ((kktnorm > kkttol) and (outit < maxoutit)):
-            outit += 1
+        for outit in range(max_outer_it):
             self.mma_iteration += 1
             # The MMA subproblem is solved at the point xval:
             xmma, ymma, zmma, lam, xsi, eta, mu, zet, s, self.mma_low, self.mma_upp = MMA.mmasub(
@@ -3258,18 +3273,20 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
             self.mma_xold2 = self.mma_xold1
             self.mma_xold1 = xval.copy()
             xval = xmma.copy()
-            # Re-calculate function values and gradients of the objective and constraints functions
-            # self.MpiBarrier()
+            self._mma_kkt_state = dict(
+                m=m, n=n, x=xmma, y=ymma, z=zmma, lam=lam, xsi=xsi, eta=eta, mu=mu,
+                zet=zet, s=s, xmin=xmin, xmax=xmax, a0=a0, a=a, c=c, d=d)
             curr_rank_design = xval[get_current_rank_nodes_subset[rank]:get_current_rank_nodes_subset[rank+1]]
+            if outit + 1 == max_outer_it:
+                new_design_parameter = self._InsertDesignParameterFromOptimizationDomain(curr_rank_design.flatten())
+                self._UpdateDesignParameter(new_design_parameter)
+                break
+            # The inner evaluation already filters this design, including on early KKT exit.
             f0val, temp_df0dx, fval, temp_dfdx = self._UpdateOptimizationProblem(curr_rank_design.flatten())
             df0dx, dfdx = self.CreateFunctionalAndConstraintsDerivativesCompleteArrays(temp_df0dx, temp_dfdx, n_ranks, n_opt_variables_in_rank, n_opt_constraints)
-            # self.MpiBarrier()
-            # The residual vector of the KKT conditions is calculated
-            residu, kktnorm, residumax = MMA.kktcheck(
-                m, n, xmma, ymma, zmma, lam, xsi, eta, mu, zet, s, xmin, xmax, df0dx, fval, dfdx, a0, a, c, d)
-        curr_rank_design = xval[get_current_rank_nodes_subset[rank]:get_current_rank_nodes_subset[rank+1]]
-        new_design_parameter = self._InsertDesignParameterFromOptimizationDomain(curr_rank_design.flatten())
-        self._UpdateDesignParameterAndPhysicsParameters(new_design_parameter)
+            _, kktnorm, _ = MMA.kktcheck(**self._mma_kkt_state, df0dx=df0dx, fval=fval, dfdx=dfdx)
+            if kktnorm <= kkt_tolerance:
+                break
 
     def _EvaluateSlackVariablePenalizationForMMA(self, delta_it = 1, slack_variable_residual_toll = 1e-3, slack_penalty_adaptation_factor=2.0):
         self.old_slack_variable_residual = self.slack_variable_residual
