@@ -1,5 +1,7 @@
 from conan import ConanFile
 from conan.tools.cmake import CMake, cmake_layout
+import os
+
 
 class KratosRecipe(ConanFile):
     settings = "os", "compiler", "build_type", "arch"
@@ -13,7 +15,11 @@ class KratosRecipe(ConanFile):
 
     def build(self):
         cmake = CMake(self)
-        cmake.configure()
+
+        install_prefix = os.path.join(
+            self.source_folder, "bin", str(self.settings.build_type)
+        )
+        cmake.configure(variables={"CMAKE_INSTALL_PREFIX": install_prefix})
         cmake.build()
         # Build and install are separate steps, since unity builds do not work when one cmake command does both
         cmake.install()
