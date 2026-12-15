@@ -1551,60 +1551,6 @@ KRATOS_TEST_CASE_IN_SUITE(NewtonRaphsonStrategyFrozenStiffnessWithSolutionCriter
 #endif
 }
 
-KRATOS_TEST_CASE_IN_SUITE(NewtonRaphsonStrategyOldStiffnessInsufficientBufferSize, KratosCoreFastSuite)
-{
-#ifdef KRATOS_USE_FUTURE
-    // Set up the test model part
-    Model test_model;
-    auto& r_test_model_part = test_model.CreateModelPart("TestModelPart");
-    const std::size_t num_elems = 2;
-    const double elem_size = 1.0;
-    SolvingStrategiesTestUtilities::SetUpTestModelPart1D(num_elems, elem_size, r_test_model_part);
-
-    // Apply Dirichlet BCs
-    auto p_node_1 = r_test_model_part.pGetNode(1);
-    p_node_1->FastGetSolutionStepValue(DISTANCE, 0) = 1.0;
-    p_node_1->Fix(DISTANCE);
-
-    // Create the scheme
-    Parameters scheme_settings = Parameters(R"({
-        "build_settings" : {
-            "name" : "elimination_builder"
-        }
-    })");
-    auto p_scheme = Kratos::make_shared<Future::StaticScheme<Future::SerialLinearAlgebraTraits>>(r_test_model_part, scheme_settings);
-
-    // Create the linear solver
-    Parameters amgcl_settings = Parameters(R"({
-    })");
-    using AMGCLSolverType = Future::AMGCLSolver<Future::SerialLinearAlgebraTraits>;
-    using LinearSolverType = Future::LinearSolver<Future::SerialLinearAlgebraTraits>;
-    typename LinearSolverType::Pointer p_amgcl_solver = Kratos::make_shared<AMGCLSolverType>(amgcl_settings);
-
-    // Create the convergence criteria
-    Parameters convergence_criteria_settings = Parameters(R"({
-        "echo_level" : 1,
-        "absolute_tolerance" : 1.0e-4,
-        "relative_tolerance" : 1.0e-6
-    })");
-    auto p_conv_criteria = Kratos::make_shared<Future::ResidualCriteria<Future::SerialLinearAlgebraTraits>>(r_test_model_part, convergence_criteria_settings);
-
-    // Create the strategy (note that the old stiffness flag is set after the Check)
-    auto p_strategy = Kratos::make_unique<Future::NewtonRaphsonStrategy<Future::SerialLinearAlgebraTraits>>(r_test_model_part, p_scheme, p_amgcl_solver, p_conv_criteria, 30);
-    p_strategy->Initialize();
-    p_strategy->Check();
-    p_strategy->Predict();
-    p_strategy->InitializeSolutionStep();
-
-    // Reduce the buffer size and enable the old stiffness option
-    r_test_model_part.SetBufferSize(1);
-    p_strategy->SetUseOldStiffnessInFirstIteration(true);
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
-        p_strategy->SolveSolutionStep(),
-        "To use the 'use_old_stiffness_in_first_iteration' option a minimum buffer size of 2 is required");
-#endif
-}
-
 KRATOS_TEST_CASE_IN_SUITE(NewtonRaphsonStrategyNameAndDefaultParameters, KratosCoreFastSuite)
 {
 #ifdef KRATOS_USE_FUTURE

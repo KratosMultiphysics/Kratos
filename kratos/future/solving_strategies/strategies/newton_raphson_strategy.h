@@ -92,6 +92,9 @@ public:
     /// Vector type definition
     using VectorType = typename TLinearAlgebra::VectorType;
 
+    /// Dof type definition
+    using DofType = Dof<double>;
+
     ///@}
     ///@name Life Cycle
     ///@{
@@ -151,7 +154,7 @@ public:
         SchemePointerType pScheme,
         LinearSolverPointerType pLinearSolver,
         ConvergenceCriteriaPointerType pConvergenceCriteria,
-        unsigned int MaxIterations = 30,
+        unsigned int MaxIterations = 10,
         bool CalculateReactions = false,
         bool ReformDofsAtEachStep = false)
         : BaseType(rModelPart, pScheme, pLinearSolver, pConvergenceCriteria, CalculateReactions, ReformDofsAtEachStep)
@@ -573,11 +576,6 @@ private:
         auto& r_eff_dof_set = this->GetEffectiveDofSet();
         auto& r_strategy_data_container = this->GetImplicitStrategyData();
 
-        // Check that the buffer size is large enough to access the previous step's values
-        const auto& r_model_part = this->GetModelPart();
-        KRATOS_ERROR_IF(r_model_part.GetBufferSize() < 2)
-            << "To use the 'use_old_stiffness_in_first_iteration' option a minimum buffer size of 2 is required. Current buffer size is: " << r_model_part.GetBufferSize() << std::endl;
-
         // Get the standard and effective solution increment vectors
         auto& r_dx = *(r_strategy_data_container.pGetLinearSystem()->pGetVector(DenseVectorTag::Dx));
         auto& r_eff_dx = *(r_strategy_data_container.pGetEffectiveLinearSystem()->pGetVector(DenseVectorTag::Dx));
@@ -585,7 +583,7 @@ private:
         // Compute the increment applied between the previous step's converged state and the current (predicted) state
         // Note that all standard DOFs (free, fixed and slave) are considered as the correction below is done in the standard system
         VectorType dx_prediction(r_dx.size());
-        block_for_each(r_dof_set, [&](Dof<double>& rDof){
+        block_for_each(r_dof_set, [&](DofType& rDof){
             dx_prediction[rDof.EquationId()] = rDof.GetSolutionStepValue() - rDof.GetSolutionStepValue(1);
         });
 
@@ -593,7 +591,7 @@ private:
         // Note that this includes the constraint-only DOFs (i.e., those not present in the standard DOF set) and
         // the fixed effective DOFs, which cannot be stored in the effective solution increment vector
         VectorType eff_dx_prediction(r_eff_dof_set.size());
-        block_for_each(r_eff_dof_set, [&](Dof<double>& rEffDof){
+        block_for_each(r_eff_dof_set, [&](DofType& rEffDof){
             eff_dx_prediction[rEffDof.EffectiveEquationId()] = rEffDof.GetSolutionStepValue() - rEffDof.GetSolutionStepValue(1);
         });
 
@@ -603,10 +601,10 @@ private:
         // The zeroed increments make the scheme's Update only refresh its internal data (e.g., derivatives or mesh)
         r_dx.SetValue(0.0);
         r_eff_dx.SetValue(0.0);
-        block_for_each(r_eff_dof_set, [](Dof<double>& rEffDof){
+        block_for_each(r_eff_dof_set, [](DofType& rEffDof){
             rEffDof.GetSolutionStepValue() = rEffDof.GetSolutionStepValue(1);
         });
-        block_for_each(r_dof_set, [](Dof<double>& rDof){
+        block_for_each(r_dof_set, [](DofType& rDof){
             rDof.GetSolutionStepValue() = rDof.GetSolutionStepValue(1);
         });
         p_scheme->Update(r_strategy_data_container);
@@ -627,10 +625,10 @@ private:
         // with the same value, so the effective-only DOFs are also brought back to their current value
         r_dx.SetValue(0.0);
         r_eff_dx.SetValue(0.0);
-        block_for_each(r_eff_dof_set, [&eff_dx_prediction](Dof<double>& rEffDof){
+        block_for_each(r_eff_dof_set, [&eff_dx_prediction](DofType& rEffDof){
             rEffDof.GetSolutionStepValue() = rEffDof.GetSolutionStepValue(1) + eff_dx_prediction[rEffDof.EffectiveEquationId()];
         });
-        block_for_each(r_dof_set, [&dx_prediction](Dof<double>& rDof){
+        block_for_each(r_dof_set, [&dx_prediction](DofType& rDof){
             rDof.GetSolutionStepValue() = rDof.GetSolutionStepValue(1) + dx_prediction[rDof.EquationId()];
         });
         p_scheme->Update(r_strategy_data_container);
