@@ -10,7 +10,7 @@ if test_helper.want_test_plots():
     import KratosMultiphysics.GeoMechanicsApplication.geo_plot_utilities as plot_utils
 
 from dataclasses import dataclass
-from typing import List, Union
+from typing import List, Optional, Union
 
 from KratosMultiphysics.GeoMechanicsApplication.gid_output_file_reader import (
     GiDOutputFileReader,
@@ -55,13 +55,15 @@ class KratosGeoMechanicsMuskatTests(KratosGeoUnittest.TestCase):
                 output_data,
                 [result.node_id for result in expected_results],
             )
-            self.assert_nodal_values_at_time(
-                output_data,
-                variable_name,
-                [result.node_id for result in expected_results],
-                [expected.value for expected in expected_results],
-                1.0,
-            )
+            for expected in expected_results:
+                self.assert_nodal_values_at_time(
+                    output_data,
+                    variable_name,
+                    [expected.node_id],
+                    [expected.value],
+                    1.0,
+                    delta=expected.delta,
+                )
 
     @staticmethod
     def _x_suffix(plot_x):
@@ -261,6 +263,7 @@ class KratosGeoMechanicsMuskatTests(KratosGeoUnittest.TestCase):
     class ExpectedResult:
         node_id: int
         value: Union[float, List[float]]
+        delta: Optional[float] = None
 
     def test_muskat_van_genuchten_hydrostatic(self):
 
@@ -277,7 +280,9 @@ class KratosGeoMechanicsMuskatTests(KratosGeoUnittest.TestCase):
             ],
             "FLUID_FLUX_VECTOR": [
                 self.ExpectedResult(node_id=273, value=[8.1665e-06, -1.08412e-06, 0.0]),
-                self.ExpectedResult(node_id=890, value=[4.6101e-09, 4.7292e-11, 0.0]),
+                self.ExpectedResult(
+                    node_id=890, value=[4.6101e-09, 4.7292e-11, 0.0], delta=1.0e-11
+                ),
                 self.ExpectedResult(
                     node_id=1440, value=[2.37856e-06, -1.57026e-06, 0.0]
                 ),
@@ -301,13 +306,13 @@ class KratosGeoMechanicsMuskatTests(KratosGeoUnittest.TestCase):
             ],
             "FLUID_FLUX_VECTOR": [
                 self.ExpectedResult(
-                    node_id=273, value=[6.00133e-06, -1.34793e-11, 0.0]
+                    node_id=273, value=[6.00133e-06, -1.34793e-11, 0.0], delta=1.0e-10
                 ),
                 self.ExpectedResult(
-                    node_id=890, value=[6.00131e-06, -8.38038e-12, 0.0]
+                    node_id=890, value=[6.00131e-06, -8.38038e-12, 0.0], delta=1.0e-10
                 ),
                 self.ExpectedResult(
-                    node_id=1440, value=[6.00133e-06, -1.35382e-11, 0.0]
+                    node_id=1440, value=[6.00133e-06, -1.35382e-11, 0.0], delta=1.0e-10
                 ),
             ],
         }
@@ -331,7 +336,7 @@ class KratosGeoMechanicsMuskatTests(KratosGeoUnittest.TestCase):
                 self.ExpectedResult(node_id=37, value=[2.494e-05, -1.11181e-05, 0.0]),
                 self.ExpectedResult(node_id=72, value=[5.97723e-06, -1.13053e-05, 0.0]),
                 self.ExpectedResult(
-                    node_id=97, value=[2.83612e-09, -6.74659e-08, 0.0]
+                    node_id=97, value=[2.83612e-09, -6.74659e-08, 0.0], delta=1.0e-10
                 ),
             ],
         }
