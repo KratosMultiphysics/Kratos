@@ -341,7 +341,7 @@
                                     "PorousDomain.Polygon_4_core",
                                     "PorousDomain.Polygon_2_clay"
                                 ],
-                                "use_standard_procedure": true
+                                "use_standard_procedure": false
                             }
                         }
                     ]
@@ -404,10 +404,10 @@
                     "model_part_name": "PorousDomain",
                     "solution_type": "static",
                     "convergence_criterion": "residual_criterion",
-                    "max_iterations": 150,
+                    "max_iterations": 250,
                     "time_stepping": {
-                        "time_step": 1.0,
-                        "minimum_allowable_value": 0.0001,
+                        "time_step": 0.001,
+                        "minimum_allowable_value": 0.00001,
                         "max_delta_time_factor": 1000.0
                     },
                     "buffer_size": 2,
@@ -1417,7 +1417,7 @@
                     "model_part_name": "PorousDomain",
                     "solution_type": "static",
                     "convergence_criterion": "residual_criterion",
-                    "max_iterations": 150,
+                    "max_iterations": 250,
                     "time_stepping": {
                         "time_step": 1.0,
                         "minimum_allowable_value": 0.0001,
