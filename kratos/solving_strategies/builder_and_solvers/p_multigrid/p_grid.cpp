@@ -36,6 +36,7 @@
 
 // System includes
 #include <limits> // std::numeric_limits
+#include <utility> // std::move
 #include <vector> // std::vector
 
 
@@ -234,6 +235,13 @@ void PGrid<TSparse,TDense>::Assemble(ModelPart& rModelPart,
                                      const ConstraintAssembler<TParentSparse,TDense>& rParentConstraintAssembler,
                                      IndirectDofSet& rParentDofSet)
 {
+    // Storage for the coarse constraint Hessian. It has to be installed after
+    // AllocateSystem, because AugmentedLagrangeConstraintAssembler::AllocateSystem
+    // uses the Hessian as scratch storage for the constraint gradients' outer
+    // product (C^T C) while extending the coarse LHS' sparsity pattern.
+    const ConstraintImposition parent_imposition = rParentConstraintAssembler.GetImposition();
+    typename TSparse::MatrixType coarse_hessian;
+
     KRATOS_TRY
     using SparseUtils = SparseMatrixMultiplicationUtility;
 
@@ -296,7 +304,7 @@ void PGrid<TSparse,TDense>::Assemble(ModelPart& rModelPart,
     // the relation matrix, while the noop imposition stores nothing. Since there are
     // two grid levels here that may use different imposition methods, all combinations
     // must be handled separately.
-    switch (rParentConstraintAssembler.GetImposition()) {
+    switch (parent_imposition) {
         // The parent does not impose constraints, so neither must the current level.
         case ConstraintImposition::None:
             KRATOS_ERROR_IF_NOT(mpImpl->mpConstraintAssembler->GetImposition() == ConstraintImposition::None)
@@ -306,10 +314,8 @@ void PGrid<TSparse,TDense>::Assemble(ModelPart& rModelPart,
             break;
 
         // The parent imposes constraints via master-slave elimination.
-        // Only linear constraints can be imposed in this manner, so there's
-        // no point in computing the Hessian. The coarse assembler's Hessian
-        // is left empty, which is interpreted as a zero Hessian by
-        // AugmentedLagrangeConstraintAssembler::Initialize.
+        // Only linear constraints can be imposed in this manner, so the coarse
+        // Hessian is zero. It is explicitly cleared after AllocateSystem below.
         case ConstraintImposition::MasterSlave:
             if (AssembleLHS) {
                 SparseUtils::MatrixMultiplication(
@@ -347,7 +353,7 @@ void PGrid<TSparse,TDense>::Assemble(ModelPart& rModelPart,
                 SparseUtils::MatrixMultiplication(
                     tmp,
                     mpImpl->mProlongationOperator,
-                    mpImpl->mpConstraintAssembler->GetHessian());
+                    coarse_hessian);
             }
 
             if (AssembleRHS) {
@@ -361,16 +367,37 @@ void PGrid<TSparse,TDense>::Assemble(ModelPart& rModelPart,
                 << "PMultigridBuilderAndSolver: unsupported constraint imposition at depth " << mpImpl->mDepth
                 << " (parent: " << rParentConstraintAssembler.GetValue(rParentConstraintAssembler.GetImpositionVariable())
                 << " child: " << mpImpl->mpConstraintAssembler->GetValue(mpImpl->mpConstraintAssembler->GetImpositionVariable()) << ")";
-    } // switch rParentConstraintAssembler.GetImposition()
+    } // switch parent_imposition
     KRATOS_CATCH("")
 
-    KRATOS_TRY
-    mpImpl->mpConstraintAssembler->AllocateSystem(
-        mpImpl->mLhs,
-        mpImpl->mSolution,
-        mpImpl->mRhs,
-        mpImpl->mIndirectDofSet);
-    KRATOS_CATCH("")
+    if constexpr (AssembleLHS) {
+        KRATOS_TRY
+        // AllocateSystem extends the coarse LHS' sparsity pattern to accommodate
+        // the penalty term. For augmented Lagrange, it also writes C^T C into the
+        // coarse Hessian as scratch storage, so the actual coarse Hessian has to
+        // be installed afterwards.
+        mpImpl->mpConstraintAssembler->AllocateSystem(
+            mpImpl->mLhs,
+            mpImpl->mSolution,
+            mpImpl->mRhs,
+            mpImpl->mIndirectDofSet);
+
+        switch (parent_imposition) {
+            case ConstraintImposition::MasterSlave:
+                // Linear constraints have a vanishing Hessian. An empty Hessian
+                // is interpreted as zero by AugmentedLagrangeConstraintAssembler::Initialize.
+                mpImpl->mpConstraintAssembler->GetHessian() = {};
+                break;
+
+            case ConstraintImposition::AugmentedLagrange:
+                mpImpl->mpConstraintAssembler->GetHessian() = std::move(coarse_hessian);
+                break;
+
+            default:
+                break;
+        }
+        KRATOS_CATCH("")
+    }
 }
 
 
