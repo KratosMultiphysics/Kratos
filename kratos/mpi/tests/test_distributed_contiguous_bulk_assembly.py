@@ -96,6 +96,9 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
 
         A = KratosMultiphysics.mpi.DistributedCsrMatrix(dist_graph)
         b = KratosMultiphysics.mpi.DistributedSystemVector(dist_graph)
+        # the constructor leaves the local slice uninitialized (DenseVector(N, false) semantics),
+        # so zero it before the read-modify-write checks in sections 4 and 5 below
+        b.SetValue(0.0)
 
         # 1. unified contiguous buffer sizes
         self.assertTrue(A.IsContiguousLayout())
