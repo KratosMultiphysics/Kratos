@@ -307,7 +307,9 @@ void PGrid<TSparse,TDense>::Assemble(ModelPart& rModelPart,
 
         // The parent imposes constraints via master-slave elimination.
         // Only linear constraints can be imposed in this manner, so there's
-        // no point in computing the Hessian.
+        // no point in computing the Hessian. The coarse assembler's Hessian
+        // is left empty, which is interpreted as a zero Hessian by
+        // AugmentedLagrangeConstraintAssembler::Initialize.
         case ConstraintImposition::MasterSlave:
             if (AssembleLHS) {
                 SparseUtils::MatrixMultiplication(

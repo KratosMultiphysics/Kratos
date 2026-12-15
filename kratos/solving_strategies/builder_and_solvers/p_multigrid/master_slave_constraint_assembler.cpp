@@ -300,6 +300,10 @@ void MasterSlaveConstraintAssembler<TSparse,TDense>::Assemble(
             return;
 
         KRATOS_TRY
+            // Initialize the constants stored internally.
+            // The constraint system is initialized in detail::AssembleRelationMatrix.
+            TSparse::SetToZero(mpImpl->mMasterSlaveConstants);
+
             /// @todo @p AssembleLhs and @p AssembleRhs are currently ignored,
             ///       and everything gets assembled. Think it through what needs
             ///       to be done and what can be omitted for each case. - matekelemen
@@ -604,6 +608,7 @@ void MasterSlaveConstraintAssembler<TSparse,TDense>::Clear() {
     mpImpl->mConstraintIdMap = decltype(mpImpl->mConstraintIdMap)();
     mpImpl->mMasterSlaveRelations = decltype(mpImpl->mMasterSlaveRelations)();
     mpImpl->mDependentSystem.reset();
+    mpImpl->mConstraintSystem.reset();
 }
 
 

@@ -373,10 +373,11 @@ void AugmentedLagrangeConstraintAssembler<TSparse,TDense>::Initialize(
                     relation_product,
                     penalty_factor);
 
-                InPlaceMatrixAdd(
-                    rLhs,
-                    this->GetHessian(),
-                    penalty_factor);
+                if (TSparse::Size1(this->GetHessian()))
+                    InPlaceMatrixAdd(
+                        rLhs,
+                        this->GetHessian(),
+                        penalty_factor);
 
                 // Add terms to the RHS vector.
                 BalancedProduct<TSparse,TSparse,TSparse>(
