@@ -603,6 +603,15 @@ PMultigridBuilderAndSolver<TSparse,TDense>::PMultigridBuilderAndSolver()
 
 
 template <class TSparse, class TDense>
+PMultigridBuilderAndSolver<TSparse,TDense>::PMultigridBuilderAndSolver(PMultigridBuilderAndSolver&&) noexcept = default;
+
+
+template <class TSparse, class TDense>
+PMultigridBuilderAndSolver<TSparse,TDense>&
+PMultigridBuilderAndSolver<TSparse,TDense>::operator=(PMultigridBuilderAndSolver&&) noexcept = default;
+
+
+template <class TSparse, class TDense>
 PMultigridBuilderAndSolver<TSparse,TDense>::PMultigridBuilderAndSolver(const typename LinearSolverType::Pointer& pSolver,
                                                                        Parameters Settings)
     : Interface(pSolver),

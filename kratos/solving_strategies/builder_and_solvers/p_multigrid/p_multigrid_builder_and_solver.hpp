@@ -161,9 +161,9 @@ public:
         const typename LinearSolverType::Pointer& pSolver,
         Parameters Settings);
 
-    PMultigridBuilderAndSolver(PMultigridBuilderAndSolver&& rOther) noexcept = default;
+    PMultigridBuilderAndSolver(PMultigridBuilderAndSolver&& rOther) noexcept;
 
-    PMultigridBuilderAndSolver& operator=(PMultigridBuilderAndSolver&& rRhs) noexcept = default;
+    PMultigridBuilderAndSolver& operator=(PMultigridBuilderAndSolver&& rRhs) noexcept;
 
     /// @brief Construct from a linear solver and parameters.
     /// @see PMultigridBuilderAndSolver::GetDefaultParameters
