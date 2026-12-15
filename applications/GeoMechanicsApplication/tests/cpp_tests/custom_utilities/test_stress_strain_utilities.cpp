@@ -321,14 +321,14 @@ KRATOS_TEST_CASE_IN_SUITE(CheckCalculatePrincipalStressesAndRotationMatrix, Krat
 
 KRATOS_TEST_CASE_IN_SUITE(CalculateLodeAngle_IsIndependentOfPrincipalStressOrder, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
-    // This test will fail and become obsolete when we have made sure that the principal stresses are always sorted in descending order.
-    // Sorted state: (30 + 10*sqrt(2), 30 + 5*(sqrt(6) - sqrt(2)), 30 - 5*(sqrt(6) + sqrt(2))) -> theta = 15 degrees
+    // Sorted principal stress state: (30 + 10*sqrt(2), 30 + 5*(sqrt(6) - sqrt(2)), 30 - 5*(sqrt(6) + sqrt(2))) -> theta = 15 degrees
     auto values = std::array{30.0 - 5.0 * (std::sqrt(6.0) + std::sqrt(2.0)),
                              30.0 + 5.0 * (std::sqrt(6.0) - std::sqrt(2.0)), 30.0 + 10.0 * std::sqrt(2.0)};
     std::sort(values.begin(), values.end());
     const auto expected_p_q_theta = Geo::PQTheta{30.0, 30.0, MathUtils<>::DegreesToRadians(15.0)};
 
     do {
+        // This principal stress setup will fail and the test will become obsolete when we have made sure that Geo::PrincipalStresses are always sorted in descending order.
         const auto principal_stresses = Geo::PrincipalStresses{values[0], values[1], values[2]};
 
         KRATOS_EXPECT_NEAR(StressStrainUtilities::CalculateLodeAngle(principal_stresses),
@@ -342,7 +342,6 @@ KRATOS_TEST_CASE_IN_SUITE(CalculateLodeAngle_IsIndependentOfPrincipalStressOrder
 KRATOS_TEST_CASE_IN_SUITE(TransformPQThetaToPrincipalStresses_ReturnsDescendingStresses,
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
-    // This test will fail and become obsolete when we have made sure that the principal stresses are always sorted in descending order.
     const auto p_q_theta = Geo::PQTheta{30.0, 30.0, MathUtils<>::DegreesToRadians(15.0)};
 
     const auto expected_principal_stress = Geo::PrincipalStresses{
@@ -356,6 +355,7 @@ KRATOS_TEST_CASE_IN_SUITE(TransformPQThetaToPrincipalStresses_ReturnsDescendingS
     KRATOS_EXPECT_GE(actual_principal_stress.Values()[0], actual_principal_stress.Values()[1]);
     KRATOS_EXPECT_GE(actual_principal_stress.Values()[1], actual_principal_stress.Values()[2]);
 
+    // This unsorted Geo::PrincipalStresses setup will fail an the test obsolete when we have made sure that the Geo::PrincipalStresses are always sorted in descending order.
     const auto unsorted_principal_stress = Geo::PrincipalStresses{
         expected_principal_stress.Values()[2], expected_principal_stress.Values()[0],
         expected_principal_stress.Values()[1]};

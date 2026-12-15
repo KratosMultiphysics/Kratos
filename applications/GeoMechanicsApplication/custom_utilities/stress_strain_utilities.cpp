@@ -275,14 +275,10 @@ Geo::PQTheta StressStrainUtilities::TransformPrincipalStressesToPQTheta(const Ge
 
 Geo::PrincipalStresses StressStrainUtilities::TransformPQThetaToPrincipalStresses(const Geo::PQTheta& rPQTheta)
 {
-    auto principal_stresses = Geo::PrincipalStresses{
+    return Geo::PrincipalStresses{
         rPQTheta.P() + 2.0 * rPQTheta.Q() * std::sin(rPQTheta.Theta() + 2.0 * std::numbers::pi / 3.0) / 3.0,
         rPQTheta.P() + 2.0 * rPQTheta.Q() * std::sin(rPQTheta.Theta()) / 3.0,
         rPQTheta.P() + 2.0 * rPQTheta.Q() * std::sin(rPQTheta.Theta() - 2.0 * std::numbers::pi / 3.0) / 3.0};
-    auto& r_principal_stress_values = principal_stresses.Values();
-    std::sort(r_principal_stress_values.begin(), r_principal_stress_values.end(),
-              [](auto a, auto b) { return a > b; });
-    return principal_stresses;
 }
 
 std::vector<Vector> StressStrainUtilities::CalculateStressVectorsFromStrainVectors(
