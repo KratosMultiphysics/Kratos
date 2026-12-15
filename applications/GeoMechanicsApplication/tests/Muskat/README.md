@@ -51,7 +51,7 @@ The representative water pressure nodes are shown in the picture below
 
 The test in the folder [van_genuchten_with_seepage](van_genuchten_with_seepage) is the 'real' Muskat problem. It uses the same geometry and Van Genuchten material as the semi-Muskat variant, but the right boundary is split in two parts:
 - Below the seepage point, the water pressure is prescribed using a hydrostatic profile with reference coordinate of 0.48 m.
-- Above it, a seepage boundary (`ApplySeepageBoundaryProcess`) is applied, which lets the water leave the model where the pressure would otherwise become positive.
+- Above it, a seepage boundary (`ApplySeepageBoundaryProcess`) is applied, which lets the water leave the model where the pressure would otherwise become negative (indicating water is present in the pores).
 
 The left boundary is hydrostatic with reference coordinate 3.22 m, and the initial water pressure is based on a phreatic line through (-0.25, 3.22), (0.05, 3.22), (1.6, 0.48), (1.7, 0.48). The calculation is a single-stage steady state groundwater flow calculation.
 
