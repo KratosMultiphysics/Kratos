@@ -60,9 +60,7 @@ class KratosGeoMechanicsMasterSlaveConstraints(KratosUnittest.TestCase):
         )
 
     def test_equal_displacements_constraints_at_middle_section(self):
-        test_files_path = test_helper.get_file_path(
-            os.path.join("master_slave_constraints_tests", "test_master_slave_constraints")
-        )
+        test_files_path = test_helper.get_file_path("master_slave_constraints_tests")
         test_helper.run_kratos(test_files_path)
 
         reader = GiDOutputFileReader()

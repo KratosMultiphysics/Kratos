@@ -31,7 +31,7 @@ class KratosGeoMechanicsPrestressTests(KratosUnittest.TestCase):
         for name in ("two_truss_prestress", "two_beam_prestress"):
             with self.subTest(name=name):
                 project_path = test_helper.get_file_path(
-                    os.path.join("prestress_tests", "prestress", name)
+                    os.path.join("prestress_tests", name)
                 )
 
                 with open(

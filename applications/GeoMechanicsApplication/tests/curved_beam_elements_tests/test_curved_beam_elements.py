@@ -21,8 +21,7 @@ class KratosGeoMechanicsCurvedBeamElementTests(KratosUnittest.TestCase):
         pass
 
     def test_inclined_beam_2D3N(self):
-        test_name = 'test_inclined_beam_2D3N'
-        file_path = test_helper.get_file_path(os.path.join('curved_beam_elements_tests', test_name + '.gid'))
+        file_path = test_helper.get_file_path('curved_beam_elements_tests')
         simulation = test_helper.run_kratos(file_path)
 
         displacements = test_helper.get_displacement(simulation)

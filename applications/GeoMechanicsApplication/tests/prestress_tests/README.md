@@ -1,6 +1,6 @@
 # Prestress tests
 
-Test cases for prestressed structural elements, run by `../test_prestress.py`.
+Test cases for prestressed structural elements, run by `test_prestress.py`.
 
 There are variants for trusses and beams respectively. Each variant consists of two structural elements in series, fixed at both ends. The first element is prestressed in the first stage.
 
