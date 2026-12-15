@@ -70,12 +70,19 @@ void FluidTopologyOptimizationElementData<TDim, TNumNodes, TElementIntegratesInT
     this->FillFromProcessInfo(DynamicTau,DYNAMIC_TAU,rProcessInfo);
     this->FillFromProcessInfo(TopOptProblemStage,FLUID_TOP_OPT_PROBLEM_STAGE,rProcessInfo);
 
-    // TIME DEPENDENT PROBLEMS NOT YET IMPLEMENTED
     const Vector& BDFVector = rProcessInfo[BDF_COEFFICIENTS];
     bdf0 = BDFVector[0];
     bdf1 = BDFVector[1];
     bdf2 = BDFVector[2];
     this->FillFromProcessInfo(TopOptTimeCoefficient,TOP_OPT_TIME_COEFFICIENT,rProcessInfo);
+    if (TopOptProblemStage == 2 && TopOptTimeCoefficient != 0.0) {
+        // After division by w_n, the Galerkin and ASGS history terms carry
+        // w_(n+j)/w_n. Only the local adjoint coefficients are scaled.
+        const auto& r_ratios = rProcessInfo[FLUID_ADJOINT_TIME_WEIGHT_RATIOS];
+        KRATOS_ERROR_IF(r_ratios.size() != 2) << "Expected two BDF2 adjoint time weight ratios." << std::endl;
+        bdf1 *= r_ratios[0];
+        bdf2 *= r_ratios[1];
+    }
 
     // Functionals Database
     // 0: resistance  : int_{\Omega}{alpha*||u||^2}
@@ -96,7 +103,6 @@ void FluidTopologyOptimizationElementData<TDim, TNumNodes, TElementIntegratesInT
     this->FillFromHistoricalNodalData(MeshVelocity,MESH_VELOCITY,r_geometry);
     this->FillFromHistoricalNodalData(BodyForce,BODY_FORCE,r_geometry);
     this->FillFromHistoricalNodalData(Pressure,PRESSURE,r_geometry);
-    // TIME DEPENDENT PROBLEMS NOT YET IMPLEMENTED
     this->FillFromHistoricalNodalData(Velocity_OldStep1,VELOCITY,r_geometry,1);
     this->FillFromHistoricalNodalData(Velocity_OldStep2,VELOCITY,r_geometry,2);
     // this->FillFromHistoricalNodalData(Pressure_OldStep1,PRESSURE,r_geometry,1);
@@ -119,8 +125,14 @@ void FluidTopologyOptimizationElementData<TDim, TNumNodes, TElementIntegratesInT
     // time dependent
     this->FillFromHistoricalNodalData(Velocity_adj_OldStep1,VELOCITY_ADJ,r_geometry,1);
     this->FillFromHistoricalNodalData(Velocity_adj_OldStep2,VELOCITY_ADJ,r_geometry,2);
-    // this->FillFromHistoricalNodalData(Pressure_adj_OldStep1,PRESSURE_ADJ,r_geometry,1);
-    // this->FillFromHistoricalNodalData(Pressure_adj_OldStep2,PRESSURE_ADJ,r_geometry,2);
+    this->FillFromHistoricalNodalData(Pressure_adj_OldStep1,PRESSURE_ADJ,r_geometry,1);
+    this->FillFromHistoricalNodalData(Pressure_adj_OldStep2,PRESSURE_ADJ,r_geometry,2);
+    // The primal kernel computes its own BDF acceleration from the forward buffer.
+    if (TopOptTimeCoefficient != 0.0 && TopOptProblemStage != 1) {
+        this->FillFromHistoricalNodalData(PrimalAcceleration,ACCELERATION,r_geometry);
+    } else {
+        PrimalAcceleration.clear();
+    }
     
 }
 

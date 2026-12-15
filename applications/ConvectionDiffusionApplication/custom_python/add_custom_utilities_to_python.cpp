@@ -20,6 +20,7 @@
 #include "processes/process.h"
 #include "custom_python/add_custom_utilities_to_python.h"
 #include "custom_utilities/face_heat_utilities.h"
+#include "custom_utilities/transport_topology_optimization_sensitivity_utility.h"
 #include "custom_utilities/pure_convection_tools.h"
 #include "custom_utilities/pure_convection_CrankN_tools.h"
 #include "custom_utilities/bfecc_convection.h"
@@ -65,6 +66,11 @@ void MountBin2(MoveParticleUtilityScalarTransport<TDim>& rMoveParticleUtility, c
 void  AddCustomUtilitiesToPython(pybind11::module& m)
 {
     namespace py = pybind11;
+    using TransportSensitivity = TransportTopologyOptimizationSensitivityUtility;
+    py::class_<TransportSensitivity>(m, "TransportTopologyOptimizationSensitivityUtility")
+        .def_static("CalculateOutletFunctional", &TransportSensitivity::CalculateOutletFunctional)
+        .def_static("CalculateDesignPartials", &TransportSensitivity::CalculateDesignPartials)
+        .def_static("SetVelocityAdjointRHS", &TransportSensitivity::SetVelocityAdjointRHS);
 
 
     py::class_<FaceHeatUtilities>(m,"FaceHeatUtilities").def(py::init<>())

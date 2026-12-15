@@ -339,7 +339,14 @@ public:
 
     ///@}
 
+    /// Integrated ASGS partial derivative with respect to the nodal resistances.
+    void CalculateStabilizationSensitivity(
+        VectorType& rOutput, const ProcessInfo& rCurrentProcessInfo) const;
+
 protected:
+    void AddGaussPointStabilizationSensitivity(
+        const TElementData& rData, VectorType& rOutput) const;
+
 
     ///@name Protected static Member Variables
     ///@{

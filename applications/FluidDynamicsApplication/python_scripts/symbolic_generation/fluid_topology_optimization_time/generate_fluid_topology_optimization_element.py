@@ -1,3 +1,5 @@
+"""Fluid adjoint from the primal ASGS variation. time_coeff switches off all BDF terms in steady flow."""
+from pathlib import Path
 import sympy
 from KratosMultiphysics import *
 from KratosMultiphysics.sympy_fe_utilities import *
@@ -16,14 +18,10 @@ do_simplifications = False
 # Problem Type Definitios: "NS"-> Navier-Stokes, "ADJ_NS"->ADJOINT Navier-Stokes
 problem_types = ["NS", "ADJ_NS"] # vector containing the problem types
 
-## Prepare I/O files
-# Template .cpp file
-template_filename = "fluid_topology_optimization_element_template.cpp" # Template file name
-print("Reading template file \'"+ template_filename + "\'\n") 
-templatefile = open(template_filename) # Open template file
-# Outfile
-outstring       = templatefile.read() # Initialize outstring
-output_filename = "fluid_topology_optimization_element.cpp" # Output file name
+# Always write beside this generator, even when launched from custom_elements.
+directory = Path(__file__).resolve().parent
+outstring = (directory / "fluid_topology_optimization_element_template.cpp").read_text()
+output_file = directory / "fluid_topology_optimization_element.cpp"
 
 ## Problem Settings
 convective_term = True # Convection or Not
@@ -31,9 +29,6 @@ stabilization   = True # Include Stabilization
 include_functionals = True # Include Functional Terms in the Adjoint Forcing Term
 transport_coupling = True # Include Transport Coupling Terms in the Adjoint Forcing Term
 n_functionals = 20 # Number of implemented functionals
-
-# ## ARTIFICIAL COMPRESSIBILITY NOT YET IMPLEMENTED, AND POSSIBLY WILL NEVER BE
-# artificial_compressibility = False # Include Artificial Compressibility
 
 ## PROBLEM DIMENSION & N° nodes per element definition
 dim_vector    = [2,3]
@@ -57,8 +52,8 @@ for dim, nnodes in zip(dim_vector, nnodes_vector):
     ## Material properties
     rho    = sympy.Symbol('rho', positive = True)   # Density
     mu    = sympy.Symbol('mu', positive = True)     # Dynamic viscosity
-    alpha = DefineVector('alpha', nnodes)           # Resistance term
-    alpha_gauss = alpha.transpose()*N               # Resistance at gauss points
+    nodal_alpha = DefineVector('alpha', nnodes)           # Resistance term
+    alpha_gauss = nodal_alpha.transpose()*N               # Resistance at gauss points
     alpha = alpha_gauss[0]
     dt = sympy.Symbol('dt', positive = True)         # Time increment
     dyn_tau = sympy.Symbol('dyn_tau', positive = True)
@@ -164,7 +159,9 @@ for dim, nnodes in zip(dim_vector, nnodes_vector):
         ##  STABILIZATION functional terms
         # momentum conservation residual
         momentum_residual  =  rho*f_gauss # forcing
-        momentum_residual += -time_coeff*rho*accel_gauss # time derivative
+        # Keep acceleration independent until the forward or reverse BDF substitution.
+        acceleration = DefineMatrix("acceleration", nnodes, dim)
+        momentum_residual -= time_coeff*rho*(acceleration.transpose()*N)
         momentum_residual += -grad_p # pressure gradient
         # diffusion eliminates since it involves 2nd order derivatives for 1st order solutions
         momentum_residual += -(alpha)*v_gauss
@@ -172,18 +169,17 @@ for dim, nnodes in zip(dim_vector, nnodes_vector):
             momentum_residual += -rho*grad_v*vconv_gauss
         # mass conservation residual
         mass_residual = -div_v
-        # Velocity and Presure subscales
+        # Velocity and pressure subscales
         velocity_subscale = tau1*momentum_residual
         pressure_subscale = tau2*mass_residual
-        # ASGS stabilization
-        # some of the terms in rv_stab are taken with sign (+) since they derive from an integration by parts 
+        # Integrating primal advection by parts gives both grad(w) * vconv and div(vconv) * w.
         rv_stab  =  velocity_subscale.transpose()*grad_q
         rv_stab += -alpha*velocity_subscale.transpose()*w_gauss # stab resistance residual
         rv_stab +=  pressure_subscale*div_w
         if (convective_term):
             rv_stab += rho*velocity_subscale.transpose()*(grad_w*vconv_gauss) # 1st stab convective residual
             rv_stab += rho*div_vconv*velocity_subscale.transpose()*w_gauss  # 2nd stab convective residual
-        rv += rv_stab # save STABILIZATION residual into TOTAL element residual
+        rv += rv_stab.xreplace(dict(zip(acceleration, bdf0*v + bdf1*vn + bdf2*vnn)))
     # END HANDLE STABILIZATION
 
     ## Define DOFs and test function vectors
@@ -206,7 +202,6 @@ for dim, nnodes in zip(dim_vector, nnodes_vector):
     SubstituteMatrixValue(rhs, stress, C*grad_sym_voigt_v)
     lhs = Compute_LHS(rhs, testfunc, dofs, do_simplifications) # Compute the LHS (considering stress as C*(B*v) to derive w.r.t. v)
     lhs_out = OutputMatrix_CollectingFactors(gauss_weight*lhs, "rLHS", mode, assignment_op='+=')
-    # print(OutputMatrix_CollectingFactors(lhs,"lhs",mode))
     ## Replace the computed RHS and LHS in the template outstring
     outstring = outstring.replace(f"//substitute_lhs_{dim}D{nnodes}N_NS", lhs_out)
     outstring = outstring.replace(f"//substitute_rhs_{dim}D{nnodes}N_NS", rhs_out)
@@ -243,7 +238,6 @@ for dim, nnodes in zip(dim_vector, nnodes_vector):
     v_adj_gauss = v_adj.transpose()*N                       # Velocity_adj at gauss points
     p_adj_gauss = p_adj.transpose()*N                       # Pressure_adj at gauss points
     f_adj_gauss = f_adj.transpose()*N                       # Forcing_adj at gauss points
-    v_conv_ns_gauss  = v_conv_ns.transpose()*N              # NS velocity solution at gauss points
     functional_v_gauss  = functional_v.transpose()*N        # NS velocity solution at gauss points
     w_adj_gauss = w_adj.transpose()*N                       # Velocity_adj test function at gauss points
     q_adj_gauss = q_adj.transpose()*N                       # Pressure_adj test function at gauss points
@@ -251,10 +245,7 @@ for dim, nnodes in zip(dim_vector, nnodes_vector):
 
     # Derivatives evaluation
     # Gradient
-    grad_v_adj = DfiDxj(DN,v_adj)  # Velocity_adj gradient
-    grad_p_adj = DfjDxi(DN,p_adj)  # Pressure_adj gradient VERTICAL VECTOR
     grad_w_adj = DfiDxj(DN,w_adj)  # Velocity_adj test function gradient
-    grad_q_adj = DfjDxi(DN,q_adj)  # Pressure_adj test function gradient VERTICAL VECTOR
     grad_v_conv_ns  = DfiDxj(DN,v_conv_ns)                # Gradient of the NS velocity solution
     grad_functional_v  = DfiDxj(DN,functional_v)     # Gradient of the NS velocity solution
 
@@ -269,12 +260,13 @@ for dim, nnodes in zip(dim_vector, nnodes_vector):
     #Divergence
     div_v_adj = div(DN,v_adj)   # Velocity_adj divergence
     div_w_adj = div(DN,w_adj)   # Velocity_adj test function divergence
-    div_v_conv_ns  = div(DN,v_conv_ns)    # NS velocity solution divergence
 
     ## ADJOINT BASE GALERKIN FUNCTIONAL RESIDUAL
     rv_galerkin_adj  = -(grad_sym_voigt_w_adj.transpose()*stress_adj) # diffusion term, OBS--> A:B=A_sym:B_sym + A_asym:B_asym, but (grad(u)+grad(u)^T) is sym, so we can use the grad_sym_voigt(w)
     rv_galerkin_adj += -time_coeff*rho*w_adj_gauss.transpose()*accel_adj_gauss
-    rv_galerkin_adj +=  div_w_adj*p_adj_gauss # pressure term
+    # Use q = +pi (PRESSURE_ADJ) as the primal continuity multiplier.
+    # The weak adjoint contains +pi div(w_adj), so the Kratos RHS has a minus sign.
+    rv_galerkin_adj -= div_w_adj*p_adj_gauss
     rv_galerkin_adj += -alpha*(w_adj_gauss.transpose()*v_adj_gauss) # resistance (alpha) term
     rv_galerkin_adj +=  rho*w_adj_gauss.transpose()*f_adj_gauss # RHS forcing
     rv_galerkin_adj += -q_adj_gauss*div_v_adj # mass conservation term
@@ -322,99 +314,65 @@ for dim, nnodes in zip(dim_vector, nnodes_vector):
     
     ## HANDLE ADJOINT CONVECTION 
     if (convective_term):
-        # CONVECTIVE ADJOINT GALERKIN FUNCTIONAL RESIDUAL
-        # Adjoint velocity convection driven by the vconv = NS velocity = v_conv_ns
-        # -> evaluated in a weak form such that the Neumann BC are imposed "naturally"
-        # from the Adjoint PDE its formulation should be: rv_galerkin  += rho*(w_gauss.transpose()*(grad_v*v_conv_ns_gauss))
-        rv_conv_adj   = -rho*(v_adj_gauss.transpose()*(grad_w_adj*v_conv_ns_gauss)) 
-        # Velocity convection driven by the adjoint velocity: called ADJOINT RESISTANCE caouse we can write (alphaI+grad(U))u_a * w
-        # additional term appearing in the ADJ_NS system w.r.t. the NS eqs.
+        mesh_velocity = DefineMatrix("mesh_velocity", nnodes, dim)
+        relative_velocity = v_conv_ns - mesh_velocity
+        relative_gauss = relative_velocity.transpose()*N
+        # Keep the derivative on the test function in the weak adjoint advection term.
+        rv_conv_adj   = -rho*(v_adj_gauss.transpose()*(grad_w_adj*relative_gauss))
+        # Linearizing the advecting velocity gives the reaction term rho * grad(U)^T * v_adj.
         rv_conv_adj  += -rho*(w_adj_gauss.transpose()*(grad_v_conv_ns.transpose()*v_adj_gauss))
         rv_adj += rv_conv_adj # save CONVECTION residual into TOTAL element residual
     # END HANDLE CONVECTION
 
-    # HANDLE ADJOINT STABILIZATION
-    if (stabilization):
-        # Parameters definition
-        h = sympy.Symbol('h', positive = True)      # Mesh size
-        # dt = sympy.Symbol('dt', positive = True) # Time increment
-        # dyn_tau = sympy.Symbol('dyn_tau', positive = True) # Time stabilization constant
-        #Stabilization constants definition
-        stab_c1 = sympy.Symbol('stab_c1', positive = True) # Diffusion stabilization constant
-        stab_c2 = sympy.Symbol('stab_c2', positive = True) # Convection stabilization constant
-        stab_c3 = sympy.Symbol('stab_c3', positive = True) # Resistance (alphaI+grad(u)) term stabilization constant
-        # TAU1 EVALUATION steps
-        tau1_denominator_adj = 0.0
-        tau1_denominator_adj += rho*dyn_tau/dt # time contribution to tau_1
-        tau1_denominator_adj += stab_c1*mu/h**2 # diffusion contribution to tau_1
-        tau1_denominator_adj += stab_c3*alpha # resistance (alpha) contribution to tau_1
-        # TAU2 EVALUATION steps
-        tau2_factor_adj  = 0.0
-        tau2_factor_adj += stab_c3*alpha*h*h # resistance contribution to tau_2
-        # Update TAU1 & TAU2 with CONVECTIVE term stabilization
-        if (convective_term):
-            # USED:     the true convection could be stabilized as the classic convection term with ||a||
-            #           the term similar to the resistance term stabilization has been added to the Resistance stabilization using the frobenius norm of ||grad(U)||_frob
-            # TRUE CONVECTION STABILIZATION
-            stab_norm_a_adj = 0.0
-            for i in range(0, dim): # evaluate the v_conv_ns norm
-                stab_norm_a_adj += v_conv_ns_gauss[i]**2
-            stab_norm_a_adj = sympy.sqrt(stab_norm_a_adj)
-            tau1_denominator_adj += stab_c2*rho*stab_norm_a_adj/h # convection contribution to tau_1
-            tau2_factor_adj      += stab_c2*rho*stab_norm_a_adj*h # convection contribution to tau_2
-            # The stabilization should be the same for primal and adjoint since the filter is the same. 
-            # Therefore the following lines have been commented.
-            # grad(U) ADJOINT RESISTANCE STABILIZATION
-            stab_norm_gradU_adj = 0.0
-            for i in range(0,dim):
-                for j in range(0,dim):
-                    stab_norm_gradU_adj += grad_v_conv_ns[i,j]**2
-            stab_norm_gradU_adj = sympy.sqrt(stab_norm_gradU_adj)
-            tau1_denominator_adj += stab_c3*rho*stab_norm_gradU_adj # convection contribution to tau_1
-            tau2_factor_adj += stab_c3*rho*stab_norm_gradU_adj*h*h # convection contribution to tau_2
-        # Definition of TAU1 & TAU2
-        tau1_adj = 1.0/tau1_denominator_adj         # Stabilization parameter 1
-        tau2_adj = mu + tau2_factor_adj/stab_c1     # Stabilization parameter 2
-        ##  STABILIZATION functional terms
-        # momentum conservation residual
-        momentum_residual_adj  =  rho*f_adj_gauss # forcing
-        momentum_residual     += -time_coeff*rho*accel_adj_gauss # time derivative
-        momentum_residual_adj += -grad_p_adj # pressure gradient
-        # diffusion eliminates since it involves 2nd order derivatives for 1st order solutions
-        momentum_residual_adj += -alpha*v_adj_gauss
-        if (convective_term):
-            momentum_residual_adj +=  rho*grad_v_adj*v_conv_ns_gauss
-            momentum_residual_adj += -rho*grad_v_conv_ns.transpose()*v_adj_gauss
+    # Differentiate the original ASGS weak residual, not the Picard LHS.
+    # Use the same q = +pi in ASGS, giving +grad(pi) in the primal test operator.
+    # The pressure variation dp = -q_adj independently sets the continuity row sign.
+    # The objective load already appears in the Galerkin part above.
+    if stabilization:
+        eps = sympy.Symbol("eps")
+        # At time n, only bdf0*u_n varies in the current acceleration.
+        perturb = dict(zip(acceleration, acceleration + eps*bdf0*w_adj))
+        perturb.update(zip(w, v_adj))
+        perturb.update(zip(q, p_adj))
+        perturb.update(zip(p, p - eps*q_adj))
+        perturb.update(zip(v, v_conv_ns + eps*w_adj))
+        if convective_term:
+            perturb.update(zip(vconv, relative_velocity + eps*w_adj))
+            # Differentiate the norm separately to handle stagnation without
+            # regularizing the primal. Use the zero subgradient at zero speed.
+            speed = sympy.Symbol("speed", nonnegative=True)
+            inverse_speed = sympy.Symbol("inverse_speed", nonnegative=True)
+            d_speed = inverse_speed * (relative_gauss.dot(w_adj_gauss))
+            perturb[stab_norm_a] = speed + eps*d_speed
 
-        ## Include adjoint forcing terms coming from the functional definition
-        if (include_functionals):
-            momentum_residual_adj += -functional_weights[0]*2.0*alpha*v_conv_ns_gauss
+        varied_stab = rv_stab.xreplace(perturb)
+        rv_adj += varied_stab.diff(eps).subs(eps, 0)
 
-        if (transport_coupling):
-            momentum_residual_adj += -grad_functional_t*functional_t_adj_gauss*t_ConvCoeff_gauss
-            if (include_functionals):
-                momentum_residual_adj += -functional_weights[6]*grad_functional_t*functional_t_gauss*t_ConvCoeff_gauss
+        # The same variation enters the accelerations at n+1 and n+2.
+        # In reverse time their primal velocities and multipliers are in buffer 1 and 2.
+        # The Galerkin mass terms are already in accel_adj_gauss above.
+        for coeff, future_u, future_z, future_pi in (
+            (bdf1, vn, vn_adj, DefineVector("pn_adj", nnodes)),
+            (bdf2, vnn, vnn_adj, DefineVector("pnn_adj", nnodes)),
+        ):
+            history = dict(zip(acceleration, acceleration + eps*coeff*w_adj))
+            history.update(zip(w, future_z))
+            history.update(zip(q, future_pi))
+            if convective_term:
+                history.update(zip(vconv, future_u - mesh_velocity))
+            rv_adj += rv_stab.xreplace(history).diff(eps).subs(eps, 0)
 
-        # mass conservation residual
-        mass_residual_adj = -div_v_adj
-        # Velocity and Presure subscales
-        velocity_adj_subscale = tau1_adj*momentum_residual_adj
-        pressure_adj_subscale = tau2_adj*mass_residual_adj
-        # ASGS stabilization
-        # some of the terms in rv_stab are taken with sign (+) since they derive from an integration by parts 
-        rv_stab_adj  =  velocity_adj_subscale.transpose()*grad_q_adj
-        rv_stab_adj += -alpha*velocity_adj_subscale.transpose()*w_adj_gauss # stab resistance residual
-        rv_stab_adj +=  pressure_adj_subscale*div_w_adj
-        if (convective_term):
-            #SIGN - WAS DONE TO STAB THE ADJ, BUT WAS UNCOHERENT WITH STABILIZED NS ADJOINT 
-            # without - the adjoint should be the adjoint of the stabilized version!
-            # the stabilizing filter is set to be the same of the primal but evaluated in adjoint test functions
-            rv_stab_adj += -rho*velocity_adj_subscale.transpose()*(grad_w_adj*v_conv_ns_gauss) # 1st stab convective residual: convective term
-            rv_stab_adj += -rho*w_adj_gauss.transpose()*(grad_v_conv_ns.transpose()*velocity_adj_subscale)  # 2nd stab convective residual: adjoint resistance term
-            # rv_stab_adj += rho*velocity_adj_subscale.transpose()*(grad_w_adj*v_conv_ns_gauss) 
-            # rv_stab_adj += rho*div_v_ns*velocity_adj_subscale.transpose()*w_adj_gauss
-        rv_adj += rv_stab_adj # save STABILIZATION residual into TOTAL element residual
-    # END HANDLE STABILIZATION
+        # At zero variation the adjoint-weighted ASGS form is the negative
+        # of S (Kratos RHS convention). Differentiate after interpolation,
+        # holding the state, adjoint and quadrature fixed. Each column includes N_i.
+        stabilization_form = -varied_stab[0].subs(eps, 0)
+        sensitivity = sympy.Matrix([stabilization_form.diff(ai) for ai in nodal_alpha])
+        sensitivity_out = OutputVector_CollectingFactors(
+            gauss_weight*sensitivity, "rOutput", mode, assignment_op="+=")
+    else:
+        sensitivity_out = ""
+    outstring = outstring.replace(
+        f"//substitute_sensitivity_{dim}D{nnodes}N", sensitivity_out)
 
     ## Define DOFs and test function vectors
     dofs = sympy.zeros(nnodes*(dim+1), 1)
@@ -436,16 +394,12 @@ for dim, nnodes in zip(dim_vector, nnodes_vector):
     SubstituteMatrixValue(rhs_adj, stress_adj, C*grad_sym_voigt_v_adj)
     lhs_adj = Compute_LHS(rhs_adj, testfunc, dofs, do_simplifications) # Compute the LHS (considering stress as C*(B*v) to derive w.r.t. v)
     lhs_adj_out = OutputMatrix_CollectingFactors(gauss_weight*lhs_adj, "rLHS", mode, assignment_op='+=')
-    # print(OutputMatrix_CollectingFactors(lhs,"lhs",mode))
     ## Replace the computed RHS and LHS in the template outstring
     outstring = outstring.replace(f"//substitute_lhs_{dim}D{nnodes}N_ADJ_NS", lhs_adj_out)
     outstring = outstring.replace(f"//substitute_rhs_{dim}D{nnodes}N_ADJ_NS", rhs_adj_out)
     ## | END ADJOINT NAVIER-STOKES ELEMENT DEFINITION |
     ## |----------------------------------------------|
 
-## Write the modified template
-print("Writing output file \'" + output_filename + "\'")
-out = open(output_filename,'w')
-out.write(outstring)
-out.close()
-
+if "//substitute_" in outstring:
+    raise RuntimeError("Unresolved element kernels")
+output_file.write_text(outstring)

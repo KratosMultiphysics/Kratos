@@ -326,7 +326,13 @@ public:
 
     ///@}
 
+    /// Integrated design partials or the correction to the coupled velocity adjoint load.
+    void CalculateTransportDerivatives(Matrix& rOutput, const ProcessInfo& rInfo, bool VelocityDerivative) const;
+
 protected:
+    void AddTransportDerivatives(const TElementData& rData, Matrix& rOutput,
+                                 bool VelocityDerivative) const;
+
 
     ///@name Protected static Member Variables
     ///@{

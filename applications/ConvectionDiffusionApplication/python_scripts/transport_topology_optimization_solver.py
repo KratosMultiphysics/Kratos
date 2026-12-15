@@ -316,11 +316,10 @@ class TransportTopologyOptimizationSolver(ConvectionDiffusionTransientSolver):
         if (self.IsPhysics()):
             self._ImportModelPart(self.main_model_part, self.settings["model_import_settings"])
         else:
-            source_mp = model_parts[0]
-            modeler = KratosMultiphysics.ConnectivityPreserveModeler()
-            element_name, condition_name = self.__GetElementAndConditionNames()
-            modeler.GenerateModelPart(source_mp, self.main_model_part, element_name, condition_name)
-    
+            # The transport element switches equations by stage on the same mesh.
+            # Cloning the model part onto itself would erase its nodes.
+            self.main_model_part = model_parts[0]
+
     def InitializeSolutionStep(self):
         self.is_conductivity_updated = False
         self.is_decay_updated = False

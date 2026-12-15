@@ -1,31 +1,17 @@
+from pathlib import Path
 import sympy
 from KratosMultiphysics import *
 from KratosMultiphysics.sympy_fe_utilities import *
 
-## Symbolic element generation for the Topology Optimization problems for Fluid Problems
-# The following script build both elements for the primal NS problem and the ADJ NS problem
-# The element LHS and RHS are than saved  for both problems in the same .cpp element file
-
-## PHYSICS EQUATIONS ASSUMPTIONS
-# -DIVIDE BY RHO: the mass conservation equation is considered divided by rho
-
-## Symbolic generation settings
+# One primal transport form generates the theta-method residual, its
+# variational adjoint and the nodal design and velocity derivatives.
 mode = "c"
 do_simplifications = False
 
-# Problem Type Definitios: "NS"-> Navier-Stokes, "ADJ_NS"->ADJOINT Navier-Stokes
-problem_types = ["T", "ADJ_T"] # vector containing the problem types
+directory = Path(__file__).resolve().parent
+outstring = (directory / "transport_topology_optimization_element_template.cpp").read_text()
+output_filename = directory / "transport_topology_optimization_element.cpp"
 
-## Prepare I/O files
-# Template .cpp file
-template_filename = "transport_topology_optimization_element_template.cpp" # Template file name
-print("Reading template file \'"+ template_filename + "\'\n") 
-templatefile = open(template_filename) # Open template file
-# Outfile
-outstring       = templatefile.read() # Initialize outstring
-output_filename = "transport_topology_optimization_element.cpp" # Output file name
-
-## Problem Settings
 convective_term = True # Convective Term
 stabilization   = True # Include Stabilization
 include_functionals = True # Include Functional Terms in the Adjoint Source Term Term
@@ -183,50 +169,37 @@ for dim, nnodes in zip(dim_vector, nnodes_vector):
     print("---\n-| ADJOINT FLUID TOPOLOGY OPTIMIZATION TRANSPORT ELEMENT\n---")
 
     # Unknowns definition
-    t_adj  = DefineVector('t_adj',nnodes)           # transport_scalar
-    tn_adj = DefineVector('tn_adj',nnodes)          # Previous step transport_scalar
-    time_der_t_adj = 1.0/dt*(t_adj-tn_adj)          # transport scalar time derivative
-    theta_t_adj = theta*t_adj + (1.0-theta)*tn_adj  # transport scalar at theta time
+    t_adj = DefineVector("t_adj", nnodes)
+    tn_adj = DefineVector("tn_adj", nnodes)
+    q_adj = DefineVector("q_adj", nnodes)
+    q_adj_gauss = q_adj.transpose()*N
+    grad_q_adj = DfjDxi(DN, q_adj)
+    vconv_adj = DefineMatrix("vconv_adj", nnodes, dim)
+    next_velocity = DefineMatrix("next_velocity", nnodes, dim)
+    next_weight = sympy.Symbol("next_weight")
+    eps = sympy.Symbol("eps")
 
-    # Source Term definitions
-    f_adj  = DefineVector('source_adj', nnodes)        # Source Term
-    fn_adj = DefineVector('sourcen_adj',nnodes)        # Previous step transport_scalar
-    theta_f_adj = theta*f_adj + (1.0-theta)*fn_adj     # Source term at theta time
+    # Differentiate the primal weak form, including ASGS, with its test
+    # function set to the multiplier. T_n enters R_n and R_(n+1).
+    def variation(state, multiplier, velocity):
+        substitutions = dict(zip(q, multiplier))
+        substitutions.update(zip(state, state + eps*q_adj))
+        if convective_term:
+            substitutions.update(zip(vconv, velocity))
+        return rv.xreplace(substitutions).diff(eps).subs(eps, 0)
 
-    # Test functions definition
-    q_adj = DefineVector('q_adj', nnodes)        # transport_scalar test function
+    rv_adj = variation(t, t_adj, vconv_adj)
+    rv_adj += time_coeff * next_weight * variation(tn, tn_adj, next_velocity)
+    rv_adj += q_adj_gauss * (DefineVector("source_adj", nnodes).transpose()*N)
 
-    # Compute functions at Gauss points
-    t_adj_gauss  = t_adj.transpose()*N                  # transport_scalar at gauss points
-    tn_adj_gauss = tn_adj.transpose()*N                 # transport_scalar at gauss points
-    f_adj_gauss  = f_adj.transpose()*N                  # Source Term at gauss points
-    fn_adj_gauss = fn_adj.transpose()*N                 # Source Term at gauss points
-    q_adj_gauss  = q_adj.transpose()*N                  # transport_scalar test function at gauss points
-    time_der_t_adj_gauss = time_der_t_adj.transpose()*N # transport scalar time derivative at gauss points
-    theta_t_adj_gauss = theta_t_adj.transpose()*N       # transport scalar at theta time at gauss points
-    theta_f_adj_gauss = theta_f_adj.transpose()*N       # source term at theta time at gauss points
-
-    # Derivatives evaluation
-    # Gradient
-    grad_t_adj = DfjDxi(DN,t_adj)           # transport_scalar gradient VERTICAL VECTOR
-    grad_q_adj = DfjDxi(DN,q_adj)           # transport_scalar test function gradient VERTICAL VECTOR
-    grad_theta_t_adj = DfjDxi(DN,theta_t_adj)     # transport_scalar at theta time test function gradient VERTICAL VECTOR
-
-    ## BASE GALERKIN FUNCTIONAL RESIDUAL
-    rv_time_derivative_adj = -time_coeff*ConvCoeff_gauss*(q_adj_gauss.transpose()*time_der_t_adj_gauss) # time derivative term
-    rv_conductivtiy_adj    = -Conductivity_gauss*(grad_q_adj.transpose()*grad_theta_t_adj)  # diffusion term
-    rv_source_adj          =  q_adj_gauss.transpose()*theta_f_adj_gauss # RHS Source Term
-    rv_decay_adj           = -Decay_gauss*(q_adj_gauss.transpose()*theta_t_adj_gauss) # reaction term
-    rv_adj                 = rv_time_derivative_adj + rv_conductivtiy_adj + rv_source_adj + rv_decay_adj # save BASE residual into TOTAL element residual
-    
-    ## HANDLE ADJOINT FORCING TERMS  
+    # The objective load is outside the primal stabilization.
     if (include_functionals):
         # Functionals Database
         # 0: resistance  : int_{\Omega}{alpha*||u||^2}
         # 1: strain-rate : int_{\Omega}{2*mu*||S||^2} , with S = 1/2*(grad(u)+grad(u)^T) strain-rate tensor
         # 2: vorticity   : int_{\Omega}{2*mu*||R||^2} = int_{\Omega}{mu*||curl(u)||^2} , curl(u) = vorticity vector, R = 1/2*(grad(u)-grad(u)^T) rotation-rate tensor
         # 3: outlet_transport_scalar : int_{\Gamma_{out}}{c}
-        # 4: region_transport_scalar: int_{\Omega}{c^2}
+        # 4: focus region integral of (T - target)^2
         # 5: transport_scalar_diffusion: int_{\Omega}{D\\||grad(u)||^2}
 	    # 6: transport_scalar_convection: int_{\Omega}{beta*T*dot(u,grad(T))}
 	    # 7: transport_scalar_decay: int_{\Omega}{kT^2}
@@ -234,106 +207,65 @@ for dim, nnodes in zip(dim_vector, nnodes_vector):
         # Source Term definitions
         functional_weights = DefineVector('functional_weights', n_functionals) # Weights of the functionals terms
 
-        # VARIABLES
-        opt_t = DefineVector('opt_t', nnodes)  
-        functional_t = DefineVector('functional_t', nnodes) 
-        functional_v = DefineMatrix('functional_v',nnodes,dim)
-        f_physics = DefineVector('source', nnodes) 
-        # VARIABLES AT GAUSS POINTS
-        opt_t_gauss = opt_t.transpose()*N # Optimization transport_scalar at gauss points
-        functional_t_gauss = functional_t.transpose()*N # Transport scalar at gauss points
-        functional_v_gauss = functional_v.transpose()*N # Physics convective velocity at gauss points
-        f_physics_gauss = f_physics.transpose()*N # Physics source at gauss points
-        # GRADIENTS
-        grad_functional_t = DfjDxi(DN,functional_t)
-        
-        # region_transport_scalar functional
-        rv_funct_region_transport_scalar  = -2.0*(q_adj_gauss*opt_t_gauss)
-        # transport_scalar_transfer
-        rv_funct_transport_scalar_diffusion       = -2.0*Conductivity_gauss*(grad_q_adj.transpose()*grad_functional_t)
-        rv_funct_transport_scalar_convection      = -ConvCoeff_gauss*((functional_v_gauss.transpose()*grad_functional_t)*q_adj_gauss + functional_t_gauss*(functional_v_gauss.transpose()*grad_q_adj)) 
-        rv_funct_transport_scalar_decay           = -2.0*Decay_gauss*(q_adj_gauss*functional_t_gauss)
-        rv_funct_transport_scalar_source          = f_physics_gauss*q_adj_gauss
+        # Differentiate the same interpolated fields as the objective processes.
+        # The source functional uses the current source, not its theta average.
+        opt_t = DefineVector("opt_t", nnodes)
+        focus = DefineVector("focus", nnodes)
+        functional_t = DefineVector("functional_t", nnodes)
+        functional_v = DefineMatrix("functional_v", nnodes, dim)
+        functional_t_gauss = functional_t.transpose()*N
+        functional_v_gauss = functional_v.transpose()*N
+        grad_functional_t = DfjDxi(DN, functional_t)
+
+        rv_funct_region_transport_scalar = -2*(focus.transpose()*N)*(opt_t.transpose()*N)*q_adj_gauss
+        rv_funct_transport_scalar_diffusion = -2*Conductivity_gauss*(grad_q_adj.transpose()*grad_functional_t)
+        rv_funct_transport_scalar_convection = -ConvCoeff_gauss*(
+            q_adj_gauss*(functional_v_gauss.transpose()*grad_functional_t)
+            + functional_t_gauss*(functional_v_gauss.transpose()*grad_q_adj))
+        rv_funct_transport_scalar_decay = -2*Decay_gauss*q_adj_gauss*functional_t_gauss
+        rv_funct_transport_scalar_source = f_gauss*q_adj_gauss
         rv_funct_transport_scalar_1st_order_decay = -Decay_gauss*q_adj_gauss
-        
-        # SUM FUNCTIONAL CONTRIBUTIONS TO ADJ RESIDUAL
-        rv_adj += functional_weights[4]*rv_funct_region_transport_scalar 
+
+        rv_adj += functional_weights[4]*rv_funct_region_transport_scalar
         rv_adj += functional_weights[5]*rv_funct_transport_scalar_diffusion
         rv_adj += functional_weights[6]*rv_funct_transport_scalar_convection
         rv_adj += functional_weights[7]*rv_funct_transport_scalar_decay
         rv_adj += functional_weights[8]*rv_funct_transport_scalar_source
         rv_adj += functional_weights[9]*rv_funct_transport_scalar_1st_order_decay
     
-    ## HANDLE CONVECTION 
-    if (convective_term):
-        # CONVECTIVE ADJOINT GALERKIN FUNCTIONAL RESIDUAL
-        # Adjoint convection driven by the vconv = -vel_NS
-        # -> evaluated in a weak form such that the Neumann BC are imposed "naturally"
-        # from the Adjoint PDE its formulation should be: rv_conv_adj = ConvCoeff_gauss*(q_adj_gauss.transpose()*(vconv_adj_gauss.transpose()*grad_t_adj))
-        # Definition
-        vconv_adj = DefineMatrix('vconv_adj',nnodes,dim)    # Convective velocity 
-        # Gauss points
-        vconv_adj_gauss = vconv_adj.transpose()*N           # Convective velocity on gauus points
-        # CONVECTIVE GALERKIN FUNCTIONAL RESIDUAL
-        rv_conv_adj = -ConvCoeff_gauss*(theta_t_adj_gauss.transpose()*(vconv_adj_gauss.transpose()*grad_q_adj)) # convective term
-        rv_adj += rv_conv_adj # save CONVECTION residual into TOTAL element residual
-    # END HANDLE CONVECTION
+    # Integrate the four partials of the adjoint-weighted primal residual.
+    # Galerkin and ASGS share the same theta state and quadrature. The design
+    # source is set before the first clone, so both source levels vary.
+    form = rv[0].xreplace(dict(zip(q, t_adj)))
+    if stabilization and convective_term:
+        # Keep |c| and |u| independent during differentiation, then apply
+        # their chain rules with the zero subgradient at stagnation.
+        abs_c, sign_c, speed, inverse_speed = sympy.symbols("abs_c sign_c speed inverse_speed")
+        form = form.xreplace({abs(ConvCoeff_gauss[0]): abs_c, stab_norm_a: speed})
+    partials = sympy.zeros(nnodes, 4)
+    for i in range(nnodes):
+        partials[i,0] = -form.diff(Conductivity[i])
+        partials[i,1] = -form.diff(Decay[i])
+        partials[i,2] = -form.diff(ConvCoeff[i])
+        if stabilization and convective_term:
+            partials[i,2] -= form.diff(abs_c)*sign_c*N[i]
+        partials[i,3] = -form.diff(f[i]) - form.diff(fn[i])
+    outstring = outstring.replace(f"//substitute_partials_{dim}D{nnodes}N",
+        OutputMatrix_CollectingFactors(gauss_weight*partials, "rPartials", mode, assignment_op="+="))
 
-    ## HANDLE STABILIZATION
-    if (stabilization):
-        # Parameters definition
-        h = sympy.Symbol('h', positive = True)      # Mesh size
-        # dt = sympy.Symbol('dt', positive = True) # Time increment
-        # dyn_tau = sympy.Symbol('dyn_tau', positive = True) # Time stabilization constant
-        #Stabilization constants definition
-        stab_c1 = sympy.Symbol('stab_c1', positive = True) # Diffusion stabilization constant
-        stab_c2 = sympy.Symbol('stab_c2', positive = True) # Convection stabilization constant
-        stab_c3 = sympy.Symbol('stab_c3', positive = True) # Decay term stabilization constant
-        # TAU1 EVALUATION steps
-        tau1_denominator_adj = 0.0
-        tau1_denominator_adj += time_coeff*ConvCoeff_gauss[0]*dyn_tau/dt # time contribution to tau_1
-        tau1_denominator_adj += stab_c1*Conductivity_gauss[0]/h**2 # diffusion contribution to tau_1
-        tau1_denominator_adj += stab_c3*Decay_gauss[0] # decay contribution to tau_1
-        # Update TAU1 with CONVECTIVE term stabilization 
-        # WITH THE NATURAL NEUMANN BC the adjoint convection stabilization should be the same
-        if (convective_term):
-            stab_norm_a_adj = 0.0
-            for i in range(0, dim): # evaluate the vconv norm
-                stab_norm_a_adj += vconv_adj_gauss[i]**2
-            stab_norm_a_adj = sympy.sqrt(stab_norm_a_adj)
-            tau1_denominator_adj += stab_c2*abs(ConvCoeff_gauss[0])*stab_norm_a_adj/h # convection contribution to tau_1
-        # Definition of TAU1 & TAU2
-        tau1_adj = 1.0/tau1_denominator_adj         # Stabilization parameter 1
-        ##  STABILIZATION functional terms
-        # mass conservation residual
-        mass_residual_adj  = theta_f_adj_gauss # Source Term
-        mass_residual     += -time_coeff*ConvCoeff_gauss*time_der_t_adj_gauss # time derivative factor
-        mass_residual_adj += -Decay_gauss*theta_t_adj_gauss # decay factor
-        # eliminates diffusion involving 2nd order derivatives for 1st order solutions
-        if (convective_term):
-            mass_residual_adj += ConvCoeff_gauss*vconv_adj_gauss.transpose()*grad_theta_t_adj # convective term
-
-        ## Include adjoint forcing terms coming from the functional definition
-        if (include_functionals):
-            mass_residual_adj += -functional_weights[4]*2.0*opt_t_gauss
-            # residual coming from transfer functional DIFFUSION  term involves second order derivatives (relative to functional_weights[5]). 
-            # residual coming from transfer functional CONVECTION term erases when evaluated not in the weak form (relative to functional_weights[6]), only a term in grad(beta) remains
-            grad_ConvCoeff = DfjDxi(DN,ConvCoeff) 
-            mass_residual_adj += functional_weights[6]*((functional_v_gauss.transpose()*grad_ConvCoeff)*functional_t_gauss)
-            mass_residual_adj += -functional_weights[7]*(2.0*Decay_gauss*functional_t_gauss)
-            mass_residual_adj += functional_weights[8]*(f_physics_gauss) 
-            mass_residual_adj += -functional_weights[9]*(Decay_gauss)
-
-        # transport_scalar subscales
-        transport_scalar_subscale_adj = tau1_adj*mass_residual_adj
-
-        # ASGS stabilization
-        # some of the terms in rv_stab are taken with sign (+) since they derive from an integration by parts 
-        rv_stab_adj = -Decay_gauss*q_adj_gauss.transpose()*transport_scalar_subscale_adj # stab decay residual
-        if (convective_term):
-            rv_stab_adj += -ConvCoeff_gauss*transport_scalar_subscale_adj*vconv_adj_gauss.transpose()*grad_q_adj # stab convection
-        rv_adj += rv_stab_adj # save STABILIZATION residual into TOTAL element residual
-    # END HANDLE STABILIZATION
+    # The fluid element already contains the current Galerkin convection
+    # term and the Gauss-point velocity derivative of the convection
+    # objective. Only the theta correction and ASGS variation are missing.
+    correction = sympy.zeros(nnodes, dim)
+    if convective_term:
+        current = rv_conv[0].xreplace(dict(zip(q, t_adj))).subs(theta, 1)
+        for i in range(nnodes):
+            for d in range(dim):
+                correction[i,d] = (form-current).diff(vconv[i,d])
+                if stabilization:
+                    correction[i,d] += form.diff(speed)*inverse_speed*vconv_gauss[d]*N[i]
+    outstring = outstring.replace(f"//substitute_velocity_{dim}D{nnodes}N",
+        OutputMatrix_CollectingFactors(gauss_weight*correction, "rVelocity", mode, assignment_op="+="))
 
     ## Define DOFs and test function vectors
     dofs = sympy.zeros(nnodes, 1)
@@ -358,8 +290,4 @@ for dim, nnodes in zip(dim_vector, nnodes_vector):
     ## |----------------------------------------------|
 
 ## Write the modified template
-print("Writing output file \'" + output_filename + "\'")
-out = open(output_filename,'w')
-out.write(outstring)
-out.close()
-
+output_filename.write_text(outstring)

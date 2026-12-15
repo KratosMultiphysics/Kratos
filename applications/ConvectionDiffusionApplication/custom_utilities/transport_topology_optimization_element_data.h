@@ -74,7 +74,8 @@ public:
     double TopOptTimeCoefficient;
 
     Vector Functional_Weights; // weigths of the functional terms
-    NodalScalarData Optimization_Temperature; // temperature in the optimization region
+    NodalScalarData Optimization_Temperature; // T - target
+    NodalScalarData FocusWeight;
 
     int TopOptProblemStage;
 
@@ -93,6 +94,8 @@ public:
     NodalScalarData Temperature_adj;
     NodalScalarData Temperature_adj_OldStep1;
     NodalVectorData ConvectionVelocity_adj;
+    NodalVectorData NextVelocity;
+    double NextWeight = 0.0;
     NodalScalarData SourceTerm_adj;
     NodalScalarData SourceTerm_adj_OldStep1;
     NodalVectorData Functional_derivative_velocity;

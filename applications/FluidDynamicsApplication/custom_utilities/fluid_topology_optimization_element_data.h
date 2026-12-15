@@ -84,6 +84,7 @@ public:
 
     // NAVIER-STOKES VARIABLES
     NodalVectorData Velocity;
+    NodalVectorData PrimalAcceleration;
     NodalVectorData Velocity_OldStep1;
     NodalVectorData Velocity_OldStep2;
     NodalVectorData MeshVelocity;

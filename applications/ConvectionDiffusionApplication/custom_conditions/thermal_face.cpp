@@ -13,6 +13,7 @@
 
 
 #include "thermal_face.h"
+#include "convection_diffusion_application_variables.h"
 #include "utilities/integration_utilities.h"
 #include "includes/convection_diffusion_settings.h"
 
@@ -367,6 +368,17 @@ void ThermalFace::FillConditionDataStructure(
     for (unsigned int i = 0; i < n_nodes; ++i) {
         rData.UnknownValues[i] = r_geometry[i].FastGetSolutionStepValue(r_unknown_var);
         rData.FaceHeatFluxValues[i] = r_geometry[i].FastGetSolutionStepValue(r_flux_var);
+    }
+
+    // Only selected adjoint faces receive -dJ/dT. Keep the load local to
+    // this face so neighbouring insulated faces sharing nodes stay unloaded.
+    if (r_flux_var == FACE_HEAT_FLUX_ADJ && this->Has(TRANSPORT_OUTLET_TARGET)) {
+        const double target = this->GetValue(TRANSPORT_OUTLET_TARGET);
+        const double weight = rCurrentProcessInfo[FUNCTIONAL_DERIVATIVE_WEIGHTS][3];
+        for (unsigned int i = 0; i < n_nodes; ++i) {
+            const double temperature = r_geometry[i].GetValue(FUNCTIONAL_DERIVATIVE_TRANSPORT_SCALAR);
+            rData.FaceHeatFluxValues[i] -= weight * (temperature - target);
+        }
     }
 
     // Check (and resize) and fill data container arrays

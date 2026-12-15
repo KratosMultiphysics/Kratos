@@ -244,6 +244,9 @@ class TrilinosFluidTransportTopologyOptimizationSolver(PythonSolver):
             self.MpiPrint("--|PHY| --|ADJ-T| ---> Top. Opt. solution: Solve Transport Adjoint", min_echo=0)
             transport_is_converged = self.transport_solver.SolveSolutionStep()
             self.MpiPrint("--|PHY| --|ADJ_NS| ---> Top. Opt. solution: Solve Fluid Adjoint", min_echo=0)
+            KratosCD.TransportTopologyOptimizationSensitivityUtility.SetVelocityAdjointRHS(
+                self.transport_solver.GetComputingModelPart(), self.fluid_solver.GetComputingModelPart(),
+                KratosCFD.TRANSPORT_ADJOINT_VELOCITY_RHS)
             self._SaveAdjointTransportScalarForAdjointFluidSolution()
             fluid_is_converged = self.fluid_solver.SolveSolutionStep()
         else:

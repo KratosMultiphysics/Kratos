@@ -39,6 +39,13 @@ void TransportTopologyOptimizationElementData<TDim, TNumNodes, TElementIntegrate
     this->FillFromProcessInfo(TimeIntegrationTheta,TIME_INTEGRATION_THETA,rProcessInfo);
     this->FillFromProcessInfo(TopOptTimeCoefficient,TOP_OPT_TIME_COEFFICIENT,rProcessInfo);
 
+    if (TopOptProblemStage == 2 && TopOptTimeCoefficient != 0.0) {
+        NextWeight = rProcessInfo[TRANSPORT_ADJOINT_TIME_WEIGHT_RATIO];
+        this->FillFromNonHistoricalNodalData(NextVelocity,TRANSPORT_NEXT_VELOCITY,r_geometry);
+    } else {
+        NextVelocity.clear();
+    }
+
     // Functionals Database
     // 0: resistance  : int_{\Omega}{alpha*||u||^2}
     // 1: strain-rate : int_{\Omega}{2*mu*||S||^2} , with S = 1/2*(grad(u)+grad(u)^T) strain-rate tensor
@@ -50,6 +57,14 @@ void TransportTopologyOptimizationElementData<TDim, TNumNodes, TElementIntegrate
     Functional_Weights.resize(20, false);       // Resize to length 20
     this->FillFromProcessInfo(Functional_Weights,FUNCTIONAL_DERIVATIVE_WEIGHTS,rProcessInfo);
     this->FillFromHistoricalNodalData(Optimization_Temperature,OPTIMIZATION_TEMPERATURE,r_geometry);
+    // A volume submodel part restricts the integration cells. For a node-only
+    // selection the nodal indicator is interpolated on the whole mesh.
+    if (TopOptProblemStage == 2 && Functional_Weights[4] != 0.0 &&
+        rElement.GetValue(TRANSPORT_FOCUS_WEIGHT) != 0.0) {
+        this->FillFromNonHistoricalNodalData(FocusWeight,TRANSPORT_FOCUS_WEIGHT,r_geometry);
+    } else {
+        FocusWeight.clear();
+    }
 
     // TRANSPORT VARIABLES
     // non historical updates

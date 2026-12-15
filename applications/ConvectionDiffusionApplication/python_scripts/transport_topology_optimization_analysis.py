@@ -50,10 +50,10 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         """
         if self.IsMpiParallelism():
             self.physics_solver = trilinos_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters)
-            self.adjoint_solver = trilinos_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters, isAdjointSolver=True)
+            self.adjoint_solver = trilinos_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters_adjoint, isAdjointSolver=True)
         else:
             self.physics_solver = transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters)
-            self.adjoint_solver = transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters, isAdjointSolver=True)
+            self.adjoint_solver = transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters_adjoint, isAdjointSolver=True)
 
     def _CreateSolver(self, isAdjointSolver = False):
         """
@@ -62,9 +62,9 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         isAdjointSolver == True  --> adjoint_solver
         """
         if self.IsMpiParallelism():
-            return trilinos_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters, isAdjointSolver)
+            return trilinos_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters_adjoint if isAdjointSolver else self.project_parameters, isAdjointSolver)
         else:
-            return transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters, isAdjointSolver)
+            return transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters_adjoint if isAdjointSolver else self.project_parameters, isAdjointSolver)
 
     def _RunStageSolutionLoop(self):
         """
@@ -86,6 +86,9 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         # transport_scalar_gradient
         self.transport_scalar_gradient_solutions         = np.zeros((self.n_time_steps, self.n_nodes, self.dim))
         self.adjoint_transport_scalar_gradient_solutions = np.zeros((self.n_time_steps, self.n_nodes, self.dim))
+        if self.IsUnsteadySolution():
+            self.initial_transport_scalar = np.zeros(self.n_nodes)
+            self.initial_transport_source = np.zeros(self.n_nodes)
         # convection velocity
         self.velocity_solutions = np.zeros((self.n_time_steps, self.n_nodes, self.dim))
 
@@ -107,10 +110,40 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
     def InitializeAdjointPhysicsSolutionStep(self):
         self._InitializeAdjointTransportSolutionStep()
 
+    def _SetTransportHistory(self, i, adjoint):
+        # The theta method couples T_i to R_i and R_(i+1) only.
+        mp = self._GetTransportModelPart()
+        info = mp.ProcessInfo
+        nodes = self._GetLocalMeshNodes(mp)
+        utils = KratosMultiphysics.VariableUtils()
+        previous = self.transport_scalar_solutions[i-1] if i else self.initial_transport_scalar
+        old_source = self.transport_source if i else self.initial_transport_source
+        fields = [(KratosCD.TRANSPORT_PREVIOUS_TEMPERATURE, previous),
+                  (KratosCD.TRANSPORT_PREVIOUS_SOURCE, old_source)]
+        if adjoint:
+            weights = self.time_steps_integration_weights
+            has_next = i + 1 < self.n_time_steps
+            info[KratosCD.TRANSPORT_ADJOINT_TIME_WEIGHT_RATIO] = weights[i+1] / weights[i] if has_next else 0.0
+            next_velocity = self.velocity_solutions[i+1] if has_next else np.zeros_like(self.velocity_solutions[i])
+            fields.append((KratosCD.TRANSPORT_NEXT_VELOCITY, next_velocity))
+        for variable, values in fields:
+            if len(nodes):
+                utils.SetValuesVector(nodes, variable, values.ravel())
+            mp.GetCommunicator().SynchronizeNonHistoricalVariable(variable)
+
     def _InitializeAdjointTransportSolutionStep(self):
+        if self.IsUnsteadySolution():
+            i = self.n_time_steps - self.time_step_counter
+            self._SetTransportHistory(i, adjoint=True)
+            if abs(self.functional_weights[4]) > 1e-10:
+                self._UpdateOptimizationTransportScalarVariable(self.transport_scalar_solutions[i])
         self._InitializeAdjointTransportSolutionStepConvectionVelocity()
         self._InitializeAdjointPhysicsSolutionStepFunctionalDerivativeVelocity()
         self._InitializeAdjointPhysicsSolutionStepFunctionalDerivativeTransportScalar()
+        if self.time_step_counter == 1 and abs(self.functional_weights[3]) > 1e-10:
+            KratosMultiphysics.VariableUtils().SetNonHistoricalVariable(
+                KratosCD.TRANSPORT_OUTLET_TARGET, self.target_outlet_transport_scalar,
+                self._GetTransportOutlet().Conditions)
 
     def _InitializeTransportSolutionStepConvectionVelocity(self):
         convection_velocity = self.velocity_solutions[self.time_step_counter-1,:,:].copy()
@@ -128,10 +161,20 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         self._GetMainModelPart().GetCommunicator().SynchronizeNonHistoricalVariable(KratosMultiphysics.FUNCTIONAL_DERIVATIVE_TRANSPORT_SCALAR)
 
     def StoreTimeStepSolution(self):
+        if self.IsPhysicsStage():
+            # The primal element reads historical VELOCITY, including prescribed fields.
+            velocity = KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(
+                self._GetLocalMeshNodes(), KratosMultiphysics.VELOCITY, 0, self.dim)
+            self.velocity_solutions[self.time_step_counter-1] = np.asarray(velocity).reshape(self.n_nodes, self.dim)
         self.StoreTimeStepTransportSolution()
     
     def StoreTimeStepTransportSolution(self):
         if self.IsPhysicsStage():
+            if self.IsUnsteadySolution() and self.time_step_counter == 1:
+                utils = KratosMultiphysics.VariableUtils()
+                nodes = self._GetLocalMeshNodes()
+                self.initial_transport_scalar[:] = utils.GetSolutionStepValuesVector(nodes, KratosMultiphysics.TEMPERATURE, 1)
+                self.initial_transport_source[:] = utils.GetSolutionStepValuesVector(nodes, KratosMultiphysics.HEAT_FLUX, 1)
             transport_scalar = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(), KratosMultiphysics.TEMPERATURE, 0))
             transport_scalar_gradient = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(), KratosMultiphysics.TEMPERATURE_GRADIENT, 0, self.dim)).reshape(self.n_nodes, self.dim)
             self.transport_scalar_solutions[self.time_step_counter-1,:]   = transport_scalar.copy()
@@ -206,32 +249,6 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         elif self.IsAdjointStage(): # ADJ T
             KratosMultiphysics.Logger.PrintInfo(self._GetSimulationName(), "ADJ T STEP: ", self._GetComputingModelPart().ProcessInfo[KratosCD.TRANSPORT_TOP_OPT_ADJ_T_STEP])
 
-    def _SetTransportSurfaceSourceFromFunctional(self):
-        process = self._FindAdjointSurfaceSourceProcess()
-        process.value += self.functional_weights[3]*self.avg_outlet_transport_scalar_diff
-
-    def _FindAdjointSurfaceSourceProcess(self):
-        # Get the list of processes
-        process_list = self._GetListOfProcesses()
-        # Find a process by class name
-        for process in process_list:
-            if isinstance(process, KratosMultiphysics.assign_scalar_variable_process.AssignScalarVariableProcess):
-                if (process.variable == KratosCD.FACE_HEAT_FLUX_ADJ):
-                    found = True
-                    surface_source_process = process
-        if (found):
-            if (self.first_iteration):
-                self.outlet_size = 0.0
-                outlet_mp = self._FindAdjointSurfaceSourceProcess().model_part
-                for condition in outlet_mp.Conditions:
-                    geom = condition.GetGeometry()
-                    self.outlet_size += geom.DomainSize()  # Surface area in 3D
-                if _CheckIsDistributed():
-                    self.outlet_size = self.MpiSumLocalValues(self.outlet_size)
-            return surface_source_process
-        else:
-            raise RuntimeError("Not Found Adjoint Volume Source Process", "It should be using the 'FACE_HEAT_FLUX_ADJ' variable")
-    
     def _FindAdjointVolumeSourceProcess(self):
         # Get the list of processes
         process_list = self._GetListOfProcesses()
@@ -270,48 +287,31 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         self._InitializeTransportFunctionalsWeightsInTime()
 
     def _InitializeTransportFunctionalsWeightsInTime(self):
-        self._InitializeOutletTransportScalarFunctionalWeightsInTime()
-        self._InitializeFocusRegionTransportScalarFunctionalWeightsInTime()
-        self._InitializeTransportScalarDiffusionFunctionalWeightsInTime()
-        self._InitializeTransportScalarConvectionFunctionalWeightsInTime()
-        self._InitializeTransportScalarDecayFunctionalWeightsInTime()
-        self._InitializeTransportScalarSourceFunctionalWeightsInTime()
-        self._InitializeTransportScalar1stOrderDecayFunctionalWeightsInTime()
+        # Divide the derivative of each time-integrated objective by the
+        # residual weight at the same step. This also handles partial windows.
+        if not self.IsUnsteadySolution():
+            self.functional_weights_in_time[:, 3:10] = 1.0
+            return
+        residual_weights = self.time_steps_integration_weights / self.time_integral_normalization_factor
+        functionals = (
+            (self.outlet_transport_scalar_functional_time_steps_integration_weights, self.outlet_transport_scalar_functional_time_info),
+            (self.focus_region_transport_scalar_functional_time_steps_integration_weights, self.focus_region_transport_scalar_functional_time_info),
+            (self.transport_scalar_diffusion_functional_time_steps_integration_weights, self.transport_scalar_diffusion_functional_time_info),
+            (self.transport_scalar_convection_functional_time_steps_integration_weights, self.transport_scalar_convection_functional_time_info),
+            (self.transport_scalar_decay_functional_time_steps_integration_weights, self.transport_scalar_decay_functional_time_info),
+            (self.transport_scalar_source_functional_time_steps_integration_weights, self.transport_scalar_source_functional_time_info),
+            (self.transport_scalar_1st_order_decay_functional_time_steps_integration_weights, self.transport_scalar_1st_order_decay_functional_time_info))
+        for index, (weights, info) in enumerate(functionals, start=3):
+            self.functional_weights_in_time[:, index] = (
+                weights / info["time_integral_normalization_factor"] / residual_weights)
 
-    def _InitializeOutletTransportScalarFunctionalWeightsInTime(self):
-        outlet_transport_scalar_functional_id = 3
-        self._SetFunctionalWeightsInTime(outlet_transport_scalar_functional_id, self.outlet_transport_scalar_functional_time_info)
-
-    def _InitializeFocusRegionTransportScalarFunctionalWeightsInTime(self):
-        focus_region_transport_scalar_functional_id = 4
-        self._SetFunctionalWeightsInTime(focus_region_transport_scalar_functional_id, self.focus_region_transport_scalar_functional_time_info)
-
-    def _InitializeTransportScalarDiffusionFunctionalWeightsInTime(self):
-        transport_scalar_diffusion_functional_id = 5
-        self._SetFunctionalWeightsInTime(transport_scalar_diffusion_functional_id, self.transport_scalar_diffusion_functional_time_info)
-
-    def _InitializeTransportScalarConvectionFunctionalWeightsInTime(self):
-        transport_scalar_convection_functional_id = 6
-        self._SetFunctionalWeightsInTime(transport_scalar_convection_functional_id, self.transport_scalar_convection_functional_time_info)
-
-    def _InitializeTransportScalarDecayFunctionalWeightsInTime(self):
-        transport_scalar_decay_functional_id = 7
-        self._SetFunctionalWeightsInTime(transport_scalar_decay_functional_id, self.transport_scalar_decay_functional_time_info)
-
-    def _InitializeTransportScalarSourceFunctionalWeightsInTime(self):
-        transport_scalar_source_functional_id = 8
-        self._SetFunctionalWeightsInTime(transport_scalar_source_functional_id, self.transport_scalar_source_functional_time_info)
-
-    def _InitializeTransportScalar1stOrderDecayFunctionalWeightsInTime(self):
-        transport_scalar_1st_order_decay_functional_id = 9
-        self._SetFunctionalWeightsInTime(transport_scalar_1st_order_decay_functional_id, self.transport_scalar_1st_order_decay_functional_time_info)
-    
     def _InitializeFunctionalWeights(self):
         "This method assumes that the '_ImportFunctionalWeights()' has already been called"
         if (self.functional_weights_imported):
             # get number of functionals
             self.n_transport_functionals = len(self.normalized_transport_functional_weights)
-            self.n_functionals = 3 + self.n_transport_functionals # 3 = fluid fucntionals
+            self.n_fluid_functionals = 3  # Reserved entries in FUNCTIONAL_DERIVATIVE_WEIGHTS
+            self.n_functionals = self.n_fluid_functionals + self.n_transport_functionals
             # initialize initial functionals vector container
             self.initial_transport_functionals_values = np.zeros(self.n_transport_functionals)
             self.initial_functionals_values = np.zeros(self.n_functionals)
@@ -338,8 +338,6 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         else:
             self.transport_functional_normalization_strategy == "initial"
         transport_functional_weights[0] = functional_weights_parameters["outlet_transport_scalar"]["weight"].GetDouble()
-        if (abs(transport_functional_weights[0] > 1e-10)):
-            raise RuntimeError("OUTLET_TRANSPORT_SCALAR FUNCTIONAL NOT WORKIUNG AND ITS WEIGHT IS DIFFERENT FROM ZERO", "Running '_ImportTransportFunctionalWeights' with the wrong transport_weights[0].")
         transport_functional_weights[1] = functional_weights_parameters["focus_region_transport_scalar"]["weight"].GetDouble()
         transport_functional_weights[2] = functional_weights_parameters["diffusion_transport"]["weight"].GetDouble()
         transport_functional_weights[3] = functional_weights_parameters["convection_transport"]["weight"].GetDouble()
@@ -418,8 +416,12 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
 
     def EvaluateTransportFunctionalsInDeltaTime(self, time_step_id):
         if (abs(self.normalized_transport_functional_weights[0]) > 1e-10):
+            if time_step_id == 0:
+                self.SetTargetOutletTransportScalar()
             self.outlet_transport_scalar_functionals_in_delta_time[time_step_id]          = self._EvaluateOutletTransportScalarFunctionalInDeltaTime()
         if (abs(self.normalized_transport_functional_weights[1]) > 1e-10):
+            if time_step_id == 0:
+                self.SetTargetFocusRegionTransportScalar()
             self.focus_region_transport_scalar_functionals_in_delta_time[time_step_id]    = self._EvaluateFocusRegionTransportScalarFunctionalInDeltaTime()
         if (abs(self.normalized_transport_functional_weights[2]) > 1e-10):
             self.transport_scalar_diffusion_functionals_in_delta_time[time_step_id]       = self._EvaluateTransportScalarDiffusionFunctionalInDeltaTime()
@@ -427,10 +429,17 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
             self.transport_scalar_convection_functionals_in_delta_time[time_step_id]      = self._EvaluateTransportScalarConvectionFunctionalInDeltaTime()
         if (abs(self.normalized_transport_functional_weights[4]) > 1e-10):
             self.transport_scalar_decay_functionals_in_delta_time[time_step_id]           = self._EvaluateTransportScalarDecayFunctionalInDeltaTime()
-        if (abs(self.normalized_transport_functional_weights[5]) > 1e-10):
-            self.transport_scalar_source_functionals_in_delta_time[time_step_id]          = self._EvaluateTransportScalarSourceFunctionalInDeltaTime()
-        if (abs(self.normalized_transport_functional_weights[6]) > 1e-10):
-            self.transport_scalar_1st_order_decay_functionals_in_delta_time[time_step_id] = self._EvaluateTransportScalar1stOrderDecayFunctionalInDeltaTime()
+        source_active = abs(self.normalized_transport_functional_weights[5]) > 1e-10
+        linear_decay_active = abs(self.normalized_transport_functional_weights[6]) > 1e-10
+        if source_active or linear_decay_active:
+            # Both linear objectives contract their nodal coefficient with integral(N_i T_h).
+            moments = self._ComputeTransportScalarMoments()
+            if source_active:
+                self.transport_scalar_source_functionals_in_delta_time[time_step_id] = (
+                    self._EvaluateTransportScalarSourceFunctionalInDeltaTime(moments))
+            if linear_decay_active:
+                self.transport_scalar_1st_order_decay_functionals_in_delta_time[time_step_id] = (
+                    self._EvaluateTransportScalar1stOrderDecayFunctionalInDeltaTime(moments))
 
     def _ConcatenatePhysicsFunctionals(self):
         self.functionals = np.concatenate((np.zeros(self.n_functionals-self.n_transport_functionals), self.transport_functionals))
@@ -442,18 +451,10 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         self.transport_functional = np.sum(self.weighted_functionals[self.n_fluid_functionals:self.n_functionals])
 
     def _EvaluateOutletTransportScalarFunctional(self, print_functional=False):
-        """
-        This method computes the Outlet Concentration functional: int_{\Gamma_{out}}{1/2(c-c_target)^2}
-        The evaluation of avg_outlet_transport_scalar_diff approximates the avg of the square of the difference with the square of the differences of the averages.
-        THIS FUNCTIONAL IS NOT TESTED AND OUTDATED.
-        """
-        if (self.first_iteration):
-            self.SetTargetOutletTransportScalar()
+        """Integrate half the squared temperature error on the selected outlet."""
         self.transport_functionals[0] = np.dot(self.outlet_transport_scalar_functionals_in_delta_time, self.outlet_transport_scalar_functional_time_steps_integration_weights) / self.outlet_transport_scalar_functional_time_info["time_integral_normalization_factor"]
         if _CheckIsDistributed():
             self.transport_functionals[0] = self.MpiSumLocalValues(self.transport_functionals[0])
-        integral_value = np.sqrt(2.0*self.transport_functionals[0])
-        self.avg_outlet_transport_scalar_diff = integral_value/self.outlet_size
         if (self.first_iteration):
             self.initial_transport_functionals_values[0] = self.transport_functionals[0] 
         if (print_functional):
@@ -461,36 +462,18 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         else:
             self.MpiPrint("--|" + self.topology_optimization_stage_str + "| ---> Outlet Transport Scalar Functional")
 
+    def _GetTransportOutlet(self):
+        outlet = self._GetTransportModelPart().GetSubModelPart(self.target_outlet_transport_scalar_model_part_name)
+        if outlet.GetCommunicator().GlobalNumberOfConditions() == 0:
+            raise RuntimeError("The transport outlet must contain boundary conditions.")
+        return outlet
+
     def _EvaluateOutletTransportScalarFunctionalInDeltaTime(self):
-        """
-        This method computes the Outlet Concentration functional: int_{\Gamma_{out}}{1/2(c-c_target)^2}
-        THIS FUNCTIONAL IS NOT TESTED AND OUTDATED.
-        """
-        outlet_mp = self._FindAdjointSurfaceSourceProcess().model_part
-        integral_value = 0.0
-        integral_value_sq = 0.0
-        self.outlet_size = 0.0
-        for condition in outlet_mp.Conditions:
-            geom = condition.GetGeometry()
-            size = geom.DomainSize()  # Surface area in 3D
-            nodes = condition.GetNodes()
-            cond_transport_scalar = 0.0
-            cond_transport_scalar_sq = 0.0
-            for node in nodes:
-                temp_target_diff = node.GetSolutionStepValue(KratosMultiphysics.TEMPERATURE) - self.target_outlet_transport_scalar
-                cond_transport_scalar    += temp_target_diff
-                cond_transport_scalar_sq += temp_target_diff**2
-            cond_transport_scalar    /= len(nodes)
-            cond_transport_scalar_sq /= len(nodes)
-            integral_value    += cond_transport_scalar*size
-            integral_value_sq += cond_transport_scalar_sq*size
-        outlet_transport_scalar_functional_in_delta_time = 0.5 * integral_value_sq
-        return outlet_transport_scalar_functional_in_delta_time
+        return KratosCD.TransportTopologyOptimizationSensitivityUtility.CalculateOutletFunctional(
+            self._GetTransportOutlet(), self.target_outlet_transport_scalar)
 
     def _EvaluateFocusRegionTransportScalarFunctional(self, print_functional=False):
-        """
-        This method computes the Focus Region Concentration functional: int_{\Gamma_{out}}{c}
-        """
+        """Time average of the squared temperature error over the focus region."""
         self.transport_functionals[1] = np.dot(self.focus_region_transport_scalar_functionals_in_delta_time, self.focus_region_transport_scalar_functional_time_steps_integration_weights) / self.focus_region_transport_scalar_functional_time_info["time_integral_normalization_factor"]
         if _CheckIsDistributed():
             self.transport_functionals[1] = self.MpiSumLocalValues(self.transport_functionals[1])
@@ -502,19 +485,14 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
             self.MpiPrint("--|" + self.topology_optimization_stage_str + "| ---> Focus Region Concentration Functional")
 
     def _EvaluateFocusRegionTransportScalarFunctionalInDeltaTime(self):
-        """
-        This method computes the Focus Region Concentration functional: int_{\Gamma_{out}}{c}
-        """
-        if (self.first_iteration):
-            self.SetTargetFocusRegionTransportScalar()
-        t_target = self.target_focus_region_transport_scalar
-        focus_mp = self._GetSubModelPart(self._GetTransportModelPart(), self.target_focus_region_transport_scalar_model_part_name)
-        if focus_mp is None:
-            focus_mp = self._GetOptimizationDomain()
-        focus_nodes_list = [self.nodes_ids_global_to_local_partition_dictionary[node.Id] for node in self._GetLocalMeshNodes(focus_mp)]
-        t_focus_sq = (np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(focus_mp), KratosMultiphysics.TEMPERATURE, 0))-t_target)**2
-        focus_region_transport_scalar_functional_in_delta_time = np.dot(self.nodal_domain_sizes[focus_nodes_list], t_focus_sq)
-        return focus_region_transport_scalar_functional_in_delta_time
+        self._UpdateOptimizationTransportScalarVariable()
+        mp = self._focus_integration_model_part
+        error = KratosCD.OPTIMIZATION_TEMPERATURE
+        squared_error = self._ComputeNodalDotProduct(error, error, model_part=mp)
+        # Use the areas assembled on the selected cells, including at the region boundary.
+        areas = np.asarray(KratosMultiphysics.VariableUtils().GetValuesVector(
+            self._GetLocalMeshNodes(mp), KratosMultiphysics.NODAL_AREA))
+        return np.dot(areas * self._focus_node_weights, squared_error)
 
     def _EvaluateTransportScalarDiffusionFunctional(self, print_functional=False):
         """
@@ -534,9 +512,8 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         """
         This method computes the Transport Scalar Diffusion functional: int_{\Omega}{D\\||grad(u)||^2}
         """
-        mp = self._GetComputingModelPart()
-        transport_scalar_gradient = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(mp), KratosMultiphysics.TEMPERATURE_GRADIENT, 0, self.dim)).reshape(self.n_nodes, self.dim)
-        transport_scalar_gradient_norm_squared = (np.linalg.norm(transport_scalar_gradient, axis=1))**2
+        transport_scalar_gradient_norm_squared = self._ComputeNodalDotProductOfGradients(
+            KratosMultiphysics.TEMPERATURE, KratosMultiphysics.TEMPERATURE)
         integrand = self.conductivity * transport_scalar_gradient_norm_squared
         transport_scalar_diffusion_functional_in_delta_time = np.dot(integrand, self.nodal_domain_sizes)
         return transport_scalar_diffusion_functional_in_delta_time
@@ -555,17 +532,19 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         else:
             self.MpiPrint("--|" + self.topology_optimization_stage_str + "| ---> Transport Scalar Convection Functional")
 
-    def _EvaluateTransportScalarConvectionFunctionalInDeltaTime(self):
-        """
-        This method computes the Transport Scalar Convection functional: int_{\Omega}{beta*T*dot(u,grad(T))}
-        """
+    def _ComputeTransportConvectionMoments(self):
+        """Integrate N_i T_h (u_h . grad T_h) with the element quadrature."""
         mp = self._GetComputingModelPart()
-        transport_scalar = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(mp), KratosMultiphysics.TEMPERATURE, 0))
-        transport_scalar_gradient = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(mp), KratosMultiphysics.TEMPERATURE_GRADIENT, 0, self.dim)).reshape(self.n_nodes, self.dim)
-        convection_velocity = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(mp), KratosMultiphysics.VELOCITY, 0, self.dim)).reshape(self.n_nodes, self.dim)
-        integrand = self.convection_coefficient * transport_scalar * np.einsum('ij,ij->i', convection_velocity, transport_scalar_gradient)
-        transport_scalar_convection_functional_in_delta_time = np.dot(integrand, self.nodal_domain_sizes)
-        return transport_scalar_convection_functional_in_delta_time
+        result = KratosCFD.DOT_PRODUCT
+        KratosCFD.ComputeNodalScalarTimesVectorDotGradientProcess(
+            mp, KratosMultiphysics.TEMPERATURE, KratosMultiphysics.VELOCITY,
+            KratosMultiphysics.TEMPERATURE, result, KratosMultiphysics.NODAL_AREA).Execute()
+        projection = np.asarray(KratosMultiphysics.VariableUtils().GetValuesVector(
+            self._GetLocalMeshNodes(mp), result))
+        return projection * self.nodal_domain_sizes
+
+    def _EvaluateTransportScalarConvectionFunctionalInDeltaTime(self):
+        return np.dot(self.convection_coefficient, self._ComputeTransportConvectionMoments())
 
     def _EvaluateTransportScalarDecayFunctional(self, print_functional=False):
         """
@@ -585,9 +564,8 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         """
         This method computes the Transport Scalar Decay functional: int_{\Omega}{kT^2}
         """
-        mp = self._GetComputingModelPart()
-        transport_scalar = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(mp), KratosMultiphysics.TEMPERATURE, 0))
-        integrand = self.decay*(transport_scalar**2)
+        transport_scalar_squared = self._ComputeNodalDotProduct(KratosMultiphysics.TEMPERATURE, KratosMultiphysics.TEMPERATURE)
+        integrand = self.decay * transport_scalar_squared
         transport_scalar_decay_functional_in_delta_time = np.dot(integrand, self.nodal_domain_sizes)
         return transport_scalar_decay_functional_in_delta_time
 
@@ -605,16 +583,13 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         else:
             self.MpiPrint("--|" + self.topology_optimization_stage_str + "| ---> Transport Scalar Source Functional")
 
-    def _EvaluateTransportScalarSourceFunctionalInDeltaTime(self):
-        """
-        This method computes the Transport Scalar Source functional: int_{\Omega}{-Q*T}
-        """
-        mp = self._GetComputingModelPart()
-        transport_scalar = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(mp), KratosMultiphysics.TEMPERATURE, 0))
-        transport_scalar_volume_flux = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(mp), KratosMultiphysics.HEAT_FLUX, 0))
-        integrand = -transport_scalar_volume_flux*transport_scalar
-        transport_scalar_source_functional_in_delta_time = np.dot(integrand, self.nodal_domain_sizes)
-        return transport_scalar_source_functional_in_delta_time
+    def _ComputeTransportScalarMoments(self):
+        return self.nodal_domain_sizes * self._ComputeNodalDotProduct(KratosMultiphysics.TEMPERATURE)
+
+    def _EvaluateTransportScalarSourceFunctionalInDeltaTime(self, moments):
+        source = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(
+            self._GetLocalMeshNodes(), KratosMultiphysics.HEAT_FLUX, 0))
+        return -np.dot(source, moments)
 
     def _EvaluateTransportScalar1stOrderDecayFunctional(self, print_functional=False):
         """
@@ -630,16 +605,9 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         else:
             self.MpiPrint("--|" + self.topology_optimization_stage_str + "| ---> Transport Scalar 1st Order Decay Functional")
 
-    def _EvaluateTransportScalar1stOrderDecayFunctionalInDeltaTime(self):
-        """
-        This method computes the Transport Scalar Decay functional: int_{\Omega}{kT}
-        """
-        mp = self._GetComputingModelPart()
-        transport_scalar = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(mp), KratosMultiphysics.TEMPERATURE, 0))
-        integrand = self.decay*transport_scalar
-        transport_scalar_1st_order_decay_functional_in_delta_time = np.dot(integrand, self.nodal_domain_sizes)
-        return transport_scalar_1st_order_decay_functional_in_delta_time
-    
+    def _EvaluateTransportScalar1stOrderDecayFunctionalInDeltaTime(self, moments):
+        return np.dot(self.decay, moments)
+
     def _InitializeFunctionalsInTime(self):
         self._InitializeTransportFunctionalsInTime()
     
@@ -686,82 +654,102 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         self.target_outlet_transport_scalar = functional_settings["target_value"].GetDouble()
 
     def SetTargetFocusRegionTransportScalar(self):
-        functional_settings = self.functional_settings["functional_weights"]["transport_functionals"]["focus_region_transport_scalar"]
-        self.target_focus_region_transport_scalar_model_part_name = functional_settings["focus_region_model_part"].GetString()
-        self.target_focus_region_transport_scalar = functional_settings["target_value"].GetDouble()
+        settings = self.functional_settings["functional_weights"]["transport_functionals"]["focus_region_transport_scalar"]
+        self.target_focus_region_transport_scalar_model_part_name = settings["focus_region_model_part"].GetString()
+        self.target_focus_region_transport_scalar = settings["target_value"].GetDouble()
+        mp = self._GetTransportModelPart()
+        focus = self._GetSubModelPart(mp, self.target_focus_region_transport_scalar_model_part_name)
+        if focus is None:
+            focus = self._GetSubModelPart(mp, self.optimization_domain_name)
+        if focus is None:
+            focus = mp
 
-    def _ComputeFunctionalDerivativesFunctionalContribution(self):
-        return self._ComputeFunctionalDerivativesTransportFunctionalContribution()
-    
-    def _ComputeFunctionalDerivativesPhysicsContribution(self):
-        return self._ComputeFunctionalDerivativesTransportPhysicsContribution()
-    
-    def _ComputeFunctionalDerivativesTransportFunctionalContribution(self):
-        transport_diffusion_functional_derivatives       = self._ComputeFunctionalDerivativesDiffusionFunctionalContribution()
-        transport_convection_functional_derivatives      = self._ComputeFunctionalDerivativesConvectionFunctionalContribution()
-        transport_decay_functional_derivatives           = self._ComputeFunctionalDerivativesDecayFunctionalContribution()
-        transport_source_functional_derivatives          = self._ComputeFunctionalDerivativesSourceFunctionalContribution()
-        transport_1st_order_decay_functional_derivatives = self._ComputeFunctionalDerivatives1stOrderDecayFunctionalContribution()
-        transport_functional_derivatives  = self.functional_derivative_weights[5]*transport_diffusion_functional_derivatives
-        transport_functional_derivatives += self.functional_derivative_weights[6]*transport_convection_functional_derivatives
-        transport_functional_derivatives += self.functional_derivative_weights[7]*transport_decay_functional_derivatives
-        transport_functional_derivatives += self.functional_derivative_weights[8]*transport_source_functional_derivatives
-        transport_functional_derivatives += self.functional_derivative_weights[9]*transport_1st_order_decay_functional_derivatives
-        return transport_functional_derivatives 
+        # A cell region is integrated on its own elements. With a node-only
+        # selection, interpolate its indicator on the complete transport mesh.
+        has_cells = focus.GetCommunicator().GlobalNumberOfElements() > 0
+        self._focus_integration_model_part = focus if has_cells else mp
+        utils = KratosMultiphysics.VariableUtils()
+        weight = KratosCD.TRANSPORT_FOCUS_WEIGHT
+        utils.SetNonHistoricalVariable(weight, 0.0 if has_cells else 1.0, mp.Elements)
+        utils.SetNonHistoricalVariable(weight, 1.0 if has_cells else 0.0, mp.Nodes)
+        if has_cells:
+            utils.SetNonHistoricalVariable(weight, 1.0, focus.Elements)
+        else:
+            utils.SetNonHistoricalVariable(weight, 1.0, focus.Nodes)
+            mp.GetCommunicator().SynchronizeNonHistoricalVariable(weight)
+        nodes = self._GetLocalMeshNodes(self._focus_integration_model_part)
+        self._focus_node_weights = np.asarray(utils.GetValuesVector(nodes, weight)).copy()
+        if self.symmetry_enabled:
+            indices = [self.nodes_ids_global_to_local_partition_dictionary[node.Id] for node in nodes]
+            self._focus_node_weights[np.isin(indices, self.symmetry_nodes_mask)] *= 2.0
 
-    def _ComputeFunctionalDerivativesDiffusionFunctionalContribution(self):
-        transport_diffusion_functional_derivatives_in_delta_time = np.zeros((self.n_nodes, self.n_time_steps))
-        for istep in range(self.n_time_steps):
-            transport_scalar_gradient = self.transport_scalar_gradient_solutions[istep]
-            transport_diffusion_functional_derivatives_in_delta_time[:,istep] = self.conductivity_derivative_wrt_design_base * np.einsum('ij,ij->i', transport_scalar_gradient, transport_scalar_gradient) * self.nodal_domain_sizes
-        return (np.einsum('ij,j->i', transport_diffusion_functional_derivatives_in_delta_time, self.transport_scalar_diffusion_functional_time_steps_integration_weights) / self.transport_scalar_diffusion_functional_time_info["time_integral_normalization_factor"])
-    
-    def _ComputeFunctionalDerivativesConvectionFunctionalContribution(self):
-        transport_convection_functional_derivatives_in_delta_time = np.zeros((self.n_nodes, self.n_time_steps))
-        for istep in range(self.n_time_steps):
-            transport_scalar = self.transport_scalar_solutions[istep]
-            velocity = self.velocity_solutions[istep]
-            transport_scalar_gradient = self.transport_scalar_gradient_solutions[istep]
-            transport_convection_functional_derivatives_in_delta_time[:,istep] = self.convection_coefficient_derivative_wrt_design_base * (transport_scalar*(np.einsum('ij,ij->i', velocity, transport_scalar_gradient))) * self.nodal_domain_sizes
-        return (np.einsum('ij,j->i', transport_convection_functional_derivatives_in_delta_time, self.transport_scalar_convection_functional_time_steps_integration_weights) / self.transport_scalar_convection_functional_time_info["time_integral_normalization_factor"])
-    
-    def _ComputeFunctionalDerivativesDecayFunctionalContribution(self):
-        transport_decay_functional_derivatives_in_delta_time = np.zeros((self.n_nodes, self.n_time_steps))
-        for istep in range(self.n_time_steps):
-            transport_scalar = self.transport_scalar_solutions[istep]
-            transport_decay_functional_derivatives_in_delta_time[:,istep] = self.decay_derivative_wrt_design_base * (transport_scalar**2) * self.nodal_domain_sizes
-        return (np.einsum('ij,j->i', transport_decay_functional_derivatives_in_delta_time, self.transport_scalar_decay_functional_time_steps_integration_weights) / self.transport_scalar_decay_functional_time_info["time_integral_normalization_factor"])
+    def _ComputeFunctionalDerivativesFunctionalContribution(self, istep):
+        return self._ComputeFunctionalDerivativesTransportFunctionalContribution(istep)
 
-    def _ComputeFunctionalDerivativesSourceFunctionalContribution(self):
-        transport_source_functional_derivatives_in_delta_time = np.zeros((self.n_nodes, self.n_time_steps))
-        for istep in range(self.n_time_steps):
-            transport_scalar = self.transport_scalar_solutions[istep]
-            # the source term functional is evalauted with a negative sign, trherfore also its derivartive w.r.t. design will be summed with the minus sign
-            transport_source_functional_derivatives_in_delta_time[:,istep] = -self.transport_source_derivative_wrt_design_base * transport_scalar * self.nodal_domain_sizes
-        return (np.einsum('ij,j->i', transport_source_functional_derivatives_in_delta_time, self.transport_scalar_source_functional_time_steps_integration_weights) / self.transport_scalar_source_functional_time_info["time_integral_normalization_factor"])
-    
-    def _ComputeFunctionalDerivatives1stOrderDecayFunctionalContribution(self):
-        transport_1st_order_decay_functional_derivatives_in_delta_time = np.zeros((self.n_nodes, self.n_time_steps))
-        for istep in range(self.n_time_steps):
-            transport_scalar = self.transport_scalar_solutions[istep]
-            transport_1st_order_decay_functional_derivatives_in_delta_time[:,istep] = self.decay_derivative_wrt_design_base * transport_scalar * self.nodal_domain_sizes 
-        return (np.einsum('ij,j->i', transport_1st_order_decay_functional_derivatives_in_delta_time, self.transport_scalar_1st_order_decay_functional_time_steps_integration_weights) / self.transport_scalar_1st_order_decay_functional_time_info["time_integral_normalization_factor"])
-    
-    def _ComputeFunctionalDerivativesTransportPhysicsContribution(self):
-        transport_physics_functional_derivatives_in_delta_time = np.zeros((self.n_nodes, self.n_time_steps))
-        for istep in range(self.n_time_steps):
-            velocity = self.velocity_solutions[istep]
-            transport_scalar = self.transport_scalar_solutions[istep]
-            transport_scalar_adj = self.adjoint_transport_scalar_solutions[istep]
-            transport_scalar_gradient = self.transport_scalar_gradient_solutions[istep]
-            transport_scalar_adj_gradient = self.adjoint_transport_scalar_gradient_solutions[istep]
-            transport_physics_functional_derivatives_in_delta_time[:,istep]  = self.conductivity_derivative_wrt_design_base * np.einsum('ij,ij->i', transport_scalar_gradient, transport_scalar_adj_gradient) * self.nodal_domain_sizes
-            transport_physics_functional_derivatives_in_delta_time[:,istep] += self.decay_derivative_wrt_design_base * (transport_scalar*transport_scalar_adj) * self.nodal_domain_sizes
-            transport_physics_functional_derivatives_in_delta_time[:,istep] += self.convection_coefficient_derivative_wrt_design_base * np.einsum('ij,ij->i', velocity, transport_scalar_gradient) * transport_scalar_adj * self.nodal_domain_sizes
-            # the imposed source term is implemented on the rhs in the weak form, therefore in the derivative of the weak form operator it is summed with the minus sign
-            transport_physics_functional_derivatives_in_delta_time[:,istep] -= self.transport_source_derivative_wrt_design_base * transport_scalar_adj * self.nodal_domain_sizes
-        return (np.einsum('ij,j->i', transport_physics_functional_derivatives_in_delta_time, self.time_steps_integration_weights) / self.time_integral_normalization_factor)
-    
+    def _ComputeFunctionalDerivativesPhysicsContribution(self, istep):
+        return self._ComputeFunctionalDerivativesTransportPhysicsContribution(istep)
+
+    def _ComputeFunctionalDerivativesTransportFunctionalContribution(self, istep):
+        transport_functional_derivatives = np.zeros(self.n_nodes)
+        weights = self.functional_derivative_weights
+        if weights[5] != 0.0:
+            transport_functional_derivatives += weights[5] * self._ComputeFunctionalDerivativesDiffusionFunctionalContribution(istep)
+        if weights[6] != 0.0:
+            transport_functional_derivatives += weights[6] * self._ComputeFunctionalDerivativesConvectionFunctionalContribution(istep)
+        if weights[7] != 0.0:
+            transport_functional_derivatives += weights[7] * self._ComputeFunctionalDerivativesDecayFunctionalContribution(istep)
+        if weights[8] != 0.0 or weights[9] != 0.0:
+            moments = self._ComputeTransportScalarMoments()
+            if weights[8] != 0.0:
+                transport_functional_derivatives += weights[8] * self._ComputeFunctionalDerivativesSourceFunctionalContribution(istep, moments)
+            if weights[9] != 0.0:
+                transport_functional_derivatives += weights[9] * self._ComputeFunctionalDerivatives1stOrderDecayFunctionalContribution(istep, moments)
+        return transport_functional_derivatives
+
+    def _ComputeFunctionalDerivativesDiffusionFunctionalContribution(self, istep):
+        transport_scalar_gradient_norm_squared = self._ComputeNodalDotProductOfGradients(
+            KratosMultiphysics.TEMPERATURE, KratosMultiphysics.TEMPERATURE)
+        time_weight = (self.transport_scalar_diffusion_functional_time_steps_integration_weights[istep] /
+                       self.transport_scalar_diffusion_functional_time_info["time_integral_normalization_factor"])
+        return time_weight * self.conductivity_derivative_wrt_design_base * transport_scalar_gradient_norm_squared * self.nodal_domain_sizes
+
+    def _ComputeFunctionalDerivativesConvectionFunctionalContribution(self, istep):
+        time_weight = (self.transport_scalar_convection_functional_time_steps_integration_weights[istep] /
+                       self.transport_scalar_convection_functional_time_info["time_integral_normalization_factor"])
+        return time_weight * self.convection_coefficient_derivative_wrt_design_base * self._ComputeTransportConvectionMoments()
+
+    def _ComputeFunctionalDerivativesDecayFunctionalContribution(self, istep):
+        transport_scalar_squared = self._ComputeNodalDotProduct(KratosMultiphysics.TEMPERATURE, KratosMultiphysics.TEMPERATURE)
+        time_weight = (self.transport_scalar_decay_functional_time_steps_integration_weights[istep] /
+                       self.transport_scalar_decay_functional_time_info["time_integral_normalization_factor"])
+        return time_weight * self.decay_derivative_wrt_design_base * transport_scalar_squared * self.nodal_domain_sizes
+
+    def _ComputeFunctionalDerivativesSourceFunctionalContribution(self, istep, moments):
+        time_weight = (self.transport_scalar_source_functional_time_steps_integration_weights[istep] /
+                       self.transport_scalar_source_functional_time_info["time_integral_normalization_factor"])
+        # The source functional is defined with a negative sign.
+        return -time_weight * self.transport_source_derivative_wrt_design_base * moments
+
+    def _ComputeFunctionalDerivatives1stOrderDecayFunctionalContribution(self, istep, moments):
+        time_weight = (self.transport_scalar_1st_order_decay_functional_time_steps_integration_weights[istep] /
+                       self.transport_scalar_1st_order_decay_functional_time_info["time_integral_normalization_factor"])
+        return time_weight * self.decay_derivative_wrt_design_base * moments
+
+    def _ComputeFunctionalDerivativesTransportPhysicsContribution(self, istep):
+        if self.IsUnsteadySolution():
+            self._SetTransportHistory(istep, adjoint=False)
+        # Columns are integrated derivatives of Galerkin + ASGS with respect
+        # to nodal conductivity, decay, convection coefficient and source.
+        partials = np.asarray(KratosCD.TransportTopologyOptimizationSensitivityUtility.CalculateDesignPartials(
+            self._GetTransportModelPart()))
+        derivative = (partials[:, 0] * self.conductivity_derivative_wrt_design_base
+                    + partials[:, 1] * self.decay_derivative_wrt_design_base
+                    + partials[:, 2] * self.convection_coefficient_derivative_wrt_design_base
+                    + partials[:, 3] * self.transport_source_derivative_wrt_design_base)
+        if self.symmetry_enabled:
+            derivative[self.symmetry_nodes_mask] *= 2.0
+        return derivative * (self.time_steps_integration_weights[istep] / self.time_integral_normalization_factor)
+
     def _UpdateRelevantPhysicsVariables(self):
         self._UpdateRelevantTransportPhysicsVariables()
     
@@ -772,24 +760,17 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         self._UpdateRelevantTransportAdjointVariables()
     
     def _UpdateRelevantTransportAdjointVariables(self):
-        if (abs(self.functional_weights[3]) > 1e-10):
-            if (self.first_iteration):
-                self.SetTargetOutletTransportScalar()
-            self._SetTransportSurfaceSourceFromFunctional()
-        if (abs(self.functional_weights[4]) > 1e-10):
-            if (self.first_iteration):
-                self.SetTargetFocusRegionTransportScalar()
-            self._UpdateOptimizationTransportScalarVariable()
+        if abs(self.functional_weights[4]) > 1e-10 and not self.IsUnsteadySolution():
+            self._UpdateOptimizationTransportScalarVariable(self.transport_scalar_solutions[0])
 
-    def _UpdateOptimizationTransportScalarVariable(self):
-        focus_mp = self._GetSubModelPart(self._GetTransportModelPart(), self.target_focus_region_transport_scalar_model_part_name)
-        if focus_mp is None:
-            focus_mp = self._GetOptimizationDomain()
-        target_t = self.target_focus_region_transport_scalar
-        for node in self._GetLocalMeshNodes(focus_mp):
-            node.SetSolutionStepValue(KratosCD.OPTIMIZATION_TEMPERATURE, node.GetSolutionStepValue(KratosMultiphysics.TEMPERATURE)-target_t)
-        self._GetMainModelPart().GetCommunicator().SynchronizeVariable(KratosCD.OPTIMIZATION_TEMPERATURE)
-        
+    def _UpdateOptimizationTransportScalarVariable(self, temperatures=None):
+        if temperatures is None:
+            temperatures = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(
+                self._GetLocalMeshNodes(), KratosMultiphysics.TEMPERATURE, 0))
+        # Interpolate the error independently of the integration region.
+        self._SetAndSynchronizeTimeSolutionStepVariable(
+            KratosCD.OPTIMIZATION_TEMPERATURE, temperatures - self.target_focus_region_transport_scalar)
+
     def _CheckMaterialProperties(self, check = False):
         if (check):
             self.MpiPrint("--|CHECK| Check Physics Properties")
@@ -909,11 +890,14 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
 
     def _UpdateTransportSource(self):
         """
-        This method handles the convection coefficient update.
+        Update the transport source and its design derivative.
         """
         self.MpiPrint("--|" + self.topology_optimization_stage_str + "| UPDATE TRANSPORT SOURCE")
         self.transport_source, self.transport_source_derivative_wrt_design_base = self._ComputeTransportSource(self.design_parameter)
         self._UpdateTransportSourceVariable()
+        if self.IsUnsteadySolution() and self.IsMpiParallelism():
+            # CloneTimeStep copies the initial source into the theta history on ghost nodes too.
+            self._GetMainModelPart().GetCommunicator().SynchronizeVariable(KratosMultiphysics.HEAT_FLUX)
     
     def _ComputeConductivity(self, design_parameter):
         return self._ComputePhysicsParameter(self.conductivity_parameters, design_parameter)
@@ -995,84 +979,32 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         return default_physics_parameters_settings
     
     def GetDefaultOptimizationSettings(self):
-        ##settings string in json format
-        default_optimization_settings = KratosMultiphysics.Parameters("""
-        {
-            "optimization_problem_settings": {
-                "functional_weights": {
-                    "transport_functionals": {
-                        "time_interval": ["Start","End"],
-                        "normalization" : {
-                            "type" : "initial",
-                            "value": 0.0
-                            },
-                        "outlet_transport_scalar" : {
-                            "weight"    : 0.0,
-                            "time_interval": ["Start","End"],
-                            "outlet_model_part": "Outlet",
-                            "target_value": 0.0
-                        },
-                        "focus_region_transport_scalar" : {
-                            "weight"    : 0.0,
-                            "time_interval": ["Start","End"],
-                            "focus_region_model_part": "FocusRegion",
-                            "target_value": 0.0
-                        },
-                        "diffusion_transport" : {
-                            "weight": 0.0,
-                            "time_interval": ["Start","End"]
-                        },
-                        "convection_transport" : {
-                            "weight": 0.0,
-                            "time_interval": ["Start","End"]
-                        },
-                        "decay_transport" : {
-                            "weight": 0.0,
-                            "time_interval": ["Start","End"]
-                        },
-                        "source_transport" : {
-                            "weight": 0.0,
-                            "time_interval": ["Start","End"]
-                        },
-                        "decay_1st_order_transport" : {
-                            "weight": 0.0,
-                            "time_interval": ["Start","End"]
-                        }
-                    }
-                },
-                "constraints_settings": {
-                    "volume_constraint_settings": {
-                        "fluid_or_solid": "fluid",
-                        "max_volume_fraction" : 0.4
-                    },
-                    "use_other_constraints": true,
-                    "other_constraints_list": {
-                        "WSS_constraint_settings": {
-                            "use_WSS_constraint" : false,
-                            "min_WSS" : 0.5
-                        }
-                    }
-                },
-                "use_custom_initial_design": false,
-                "custom_initial_design_settings": { 
-                    "custom_initial_design": [{
-                        "model_part_name": "",
-                        "initial_value": "0.0"
-                    }]
-                }
-            }
-        }""")
-        default_optimization_settings.AddMissingParameters(super().GetDefaultOptimizationSettings())
-        return default_optimization_settings
-    
-    def SetTimeOutputSolutionStepPhysicsVariables(self, time_step_id):
-        self._SetTimeOutputSolutionStepTransportVariables(time_step_id)
+        # Keep the fluid time intervals, normalization and derivative settings.
+        settings = super().GetDefaultOptimizationSettings()
+        weights = settings["optimization_problem_settings"]["functional_settings"]["functional_weights"]
+        transport = weights["transport_functionals"]
+        for old, new in (("conductivity_transfer", "diffusion_transport"),
+                         ("convection_transfer", "convection_transport"),
+                         ("decay_transfer", "decay_transport"),
+                         ("source_transfer", "source_transport")):
+            transport.AddValue(new, transport[old].Clone())
+            transport.RemoveValue(old)
+        transport["diffusion_transport"]["weight"].SetDouble(0.0)
+        return settings
 
-    def _SetTimeOutputSolutionStepTransportVariables(self, time_step_id): 
-        KratosMultiphysics.VariableUtils().SetSolutionStepValuesVector(self._GetLocalMeshNodes(), KratosMultiphysics.TEMPERATURE, self.transport_scalar_solutions[time_step_id], 0)
-        KratosMultiphysics.VariableUtils().SetSolutionStepValuesVector(self._GetLocalMeshNodes(), KratosMultiphysics.TEMPERATURE_GRADIENT, self.transport_scalar_gradient_solutions[time_step_id].flatten(), 0)
-        KratosMultiphysics.VariableUtils().SetSolutionStepValuesVector(self._GetLocalMeshNodes(), KratosMultiphysics.TEMPERATURE_ADJ, self.adjoint_transport_scalar_solutions[time_step_id], 0)  
-        KratosMultiphysics.VariableUtils().SetSolutionStepValuesVector(self._GetLocalMeshNodes(), KratosMultiphysics.TEMPERATURE_ADJ_GRADIENT, self.adjoint_transport_scalar_gradient_solutions[time_step_id].flatten(), 0) 
+    def _GetTimeSolutionStepPhysicsVariables(self, for_derivatives=False):
+        variables = self._GetTimeSolutionStepTransportVariables(for_derivatives)
+        if for_derivatives:
+            variables.append((KratosMultiphysics.VELOCITY, self.velocity_solutions))
+        return variables
+
+    def _GetTimeSolutionStepTransportVariables(self, for_derivatives):
+        variables = [(KratosMultiphysics.TEMPERATURE, self.transport_scalar_solutions),
+                     (KratosMultiphysics.TEMPERATURE_ADJ, self.adjoint_transport_scalar_solutions)]
+        if not for_derivatives:
+            variables.extend([(KratosMultiphysics.TEMPERATURE_GRADIENT, self.transport_scalar_gradient_solutions),
+                              (KratosMultiphysics.TEMPERATURE_ADJ_GRADIENT, self.adjoint_transport_scalar_gradient_solutions)])
+        return variables
     
     def _SynchronizePhysicsParametersVariables(self):
         self._SynchronizeTransportPhysicsParametersVariables()

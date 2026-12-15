@@ -1074,6 +1074,147 @@ void TransportTopologyOptimizationElement<TransportTopologyOptimizationElementDa
 }
 
 // BUILD ADJOINT NS SYSTEM
+
+template<class TElementData>
+void TransportTopologyOptimizationElement<TElementData>::CalculateTransportDerivatives(
+    Matrix& rOutput, const ProcessInfo& rInfo, bool VelocityDerivative) const
+{
+    TElementData data;
+    data.Initialize(*this, rInfo);
+    if (data.TopOptTimeCoefficient != 0.0) {
+        for (unsigned int i = 0; i < NumNodes; ++i) {
+            const auto& r_node = this->GetGeometry()[i];
+            data.Temperature_OldStep1[i] = r_node.GetValue(TRANSPORT_PREVIOUS_TEMPERATURE);
+            data.SourceTerm_OldStep1[i] = r_node.GetValue(TRANSPORT_PREVIOUS_SOURCE);
+        }
+    }
+    if (VelocityDerivative) {
+        data.Temperature = data.Functional_derivative_transport_scalar;
+        data.ConvectionVelocity = data.ConvectionVelocity_adj;
+    }
+    Vector weights;
+    Matrix shape_functions;
+    ShapeFunctionDerivativesArrayType gradients;
+    CalculateGeometryData(weights, shape_functions, gradients);
+    rOutput.resize(NumNodes, VelocityDerivative ? TElementData::Dim : 4, false);
+    rOutput.clear();
+    for (unsigned int g = 0; g < weights.size(); ++g) {
+        UpdateIntegrationPointData(data, g, weights[g], row(shape_functions, g), gradients[g]);
+        AddTransportDerivatives(data, rOutput, VelocityDerivative);
+    }
+}
+
+template <>
+void TransportTopologyOptimizationElement<TransportTopologyOptimizationElementData<2,3,true>>::AddTransportDerivatives(
+    const TransportTopologyOptimizationElementData<2,3,true>& rData, Matrix& rOutput,
+    bool VelocityDerivative) const
+{
+    const auto& D = rData.Conductivity;
+    const auto& k = rData.Decay;
+    const auto& c = rData.ConvectionCoefficient;
+    const auto& N = rData.N;
+    const auto& DN = rData.DN_DX;
+    const auto& t = rData.Temperature;
+    const auto& tn = rData.Temperature_OldStep1;
+    const auto& t_adj = rData.Temperature_adj;
+    const auto& source = rData.SourceTerm;
+    const auto& sourcen = rData.SourceTerm_OldStep1;
+    const BoundedMatrix<double,2,3> vconv = rData.ConvectionVelocity - rData.MeshVelocity;
+    const double h = rData.ElementSize;
+    const double dt = rData.DeltaTime;
+    const double theta = rData.TimeIntegrationTheta;
+    const double time_coeff = rData.TopOptTimeCoefficient;
+    const double dyn_tau = rData.DynamicTau;
+    constexpr double stab_c1 = 4.0, stab_c2 = 2.0, stab_c3 = 2.0;
+    const double gauss_weight = rData.Weight;
+    const double coefficient = inner_prod(c, N);
+    const double abs_c = std::abs(coefficient);
+    const double speed = norm_2(prod(trans(vconv), N));
+    if (VelocityDerivative) {
+        const double inverse_speed = speed > 0.0 ? 1.0 / speed : 0.0;
+        auto& rVelocity = rOutput;
+        //substitute_velocity_2D3N
+    } else {
+        const double sign_c = (coefficient > 0.0) - (coefficient < 0.0);
+        auto& rPartials = rOutput;
+        //substitute_partials_2D3N
+    }
+}
+
+template <>
+void TransportTopologyOptimizationElement<TransportTopologyOptimizationElementData<2,4,true>>::AddTransportDerivatives(
+    const TransportTopologyOptimizationElementData<2,4,true>& rData, Matrix& rOutput,
+    bool VelocityDerivative) const
+{
+    const auto& D = rData.Conductivity;
+    const auto& k = rData.Decay;
+    const auto& c = rData.ConvectionCoefficient;
+    const auto& N = rData.N;
+    const auto& DN = rData.DN_DX;
+    const auto& t = rData.Temperature;
+    const auto& tn = rData.Temperature_OldStep1;
+    const auto& t_adj = rData.Temperature_adj;
+    const auto& source = rData.SourceTerm;
+    const auto& sourcen = rData.SourceTerm_OldStep1;
+    const BoundedMatrix<double,2,4> vconv = rData.ConvectionVelocity - rData.MeshVelocity;
+    const double h = rData.ElementSize;
+    const double dt = rData.DeltaTime;
+    const double theta = rData.TimeIntegrationTheta;
+    const double time_coeff = rData.TopOptTimeCoefficient;
+    const double dyn_tau = rData.DynamicTau;
+    constexpr double stab_c1 = 4.0, stab_c2 = 2.0, stab_c3 = 2.0;
+    const double gauss_weight = rData.Weight;
+    const double coefficient = inner_prod(c, N);
+    const double abs_c = std::abs(coefficient);
+    const double speed = norm_2(prod(trans(vconv), N));
+    if (VelocityDerivative) {
+        const double inverse_speed = speed > 0.0 ? 1.0 / speed : 0.0;
+        auto& rVelocity = rOutput;
+        //substitute_velocity_2D4N
+    } else {
+        const double sign_c = (coefficient > 0.0) - (coefficient < 0.0);
+        auto& rPartials = rOutput;
+        //substitute_partials_2D4N
+    }
+}
+
+template <>
+void TransportTopologyOptimizationElement<TransportTopologyOptimizationElementData<3,4,true>>::AddTransportDerivatives(
+    const TransportTopologyOptimizationElementData<3,4,true>& rData, Matrix& rOutput,
+    bool VelocityDerivative) const
+{
+    const auto& D = rData.Conductivity;
+    const auto& k = rData.Decay;
+    const auto& c = rData.ConvectionCoefficient;
+    const auto& N = rData.N;
+    const auto& DN = rData.DN_DX;
+    const auto& t = rData.Temperature;
+    const auto& tn = rData.Temperature_OldStep1;
+    const auto& t_adj = rData.Temperature_adj;
+    const auto& source = rData.SourceTerm;
+    const auto& sourcen = rData.SourceTerm_OldStep1;
+    const BoundedMatrix<double,3,4> vconv = rData.ConvectionVelocity - rData.MeshVelocity;
+    const double h = rData.ElementSize;
+    const double dt = rData.DeltaTime;
+    const double theta = rData.TimeIntegrationTheta;
+    const double time_coeff = rData.TopOptTimeCoefficient;
+    const double dyn_tau = rData.DynamicTau;
+    constexpr double stab_c1 = 4.0, stab_c2 = 2.0, stab_c3 = 2.0;
+    const double gauss_weight = rData.Weight;
+    const double coefficient = inner_prod(c, N);
+    const double abs_c = std::abs(coefficient);
+    const double speed = norm_2(prod(trans(vconv), N));
+    if (VelocityDerivative) {
+        const double inverse_speed = speed > 0.0 ? 1.0 / speed : 0.0;
+        auto& rVelocity = rOutput;
+        //substitute_velocity_3D4N
+    } else {
+        const double sign_c = (coefficient > 0.0) - (coefficient < 0.0);
+        auto& rPartials = rOutput;
+        //substitute_partials_3D4N
+    }
+}
+
 template <>
 void TransportTopologyOptimizationElement< TransportTopologyOptimizationElementData<2,3,true>>::ComputeGaussPointLHSContributionAdjoint(
     TransportTopologyOptimizationElementData<2,3,true> & rData,
@@ -1212,8 +1353,11 @@ void TransportTopologyOptimizationElement<TransportTopologyOptimizationElementDa
     const BoundedMatrix<double,2,3>& vmesh = rData.MeshVelocity;
     const BoundedMatrix<double,2,3> vconv_adj = rData.ConvectionVelocity_adj - rData.MeshVelocity;
     const array_1d<double,3>& source_adj = rData.SourceTerm_adj;
+    const auto& next_velocity = rData.NextVelocity;
+    const double next_weight = rData.NextWeight;
     const array_1d<double,3>& sourcen_adj = rData.SourceTerm_adj_OldStep1;
     const array_1d<double,3>& opt_t = rData.Optimization_Temperature;
+    const auto& focus = rData.FocusWeight;
     const BoundedMatrix<double,2,3> functional_v = rData.Functional_derivative_velocity;
     const array_1d<double,3>& functional_t = rData.Functional_derivative_transport_scalar;
     const array_1d<double,3>& source = rData.SourceTerm;
@@ -1258,8 +1402,11 @@ void TransportTopologyOptimizationElement<TransportTopologyOptimizationElementDa
     const BoundedMatrix<double,2,4>& vmesh = rData.MeshVelocity;
     const BoundedMatrix<double,2,4> vconv_adj = rData.ConvectionVelocity_adj - rData.MeshVelocity;
     const array_1d<double,4>& source_adj = rData.SourceTerm_adj;
+    const auto& next_velocity = rData.NextVelocity;
+    const double next_weight = rData.NextWeight;
     const array_1d<double,4>& sourcen_adj = rData.SourceTerm_adj_OldStep1;
     const array_1d<double,4>& opt_t = rData.Optimization_Temperature;
+    const auto& focus = rData.FocusWeight;
     const BoundedMatrix<double,2,4> functional_v = rData.Functional_derivative_velocity;
     const array_1d<double,4>& functional_t = rData.Functional_derivative_transport_scalar;
     const array_1d<double,4>& source = rData.SourceTerm;
@@ -1304,8 +1451,11 @@ void TransportTopologyOptimizationElement<TransportTopologyOptimizationElementDa
     const BoundedMatrix<double,3,4>& vmesh = rData.MeshVelocity;
     const BoundedMatrix<double,3,4> vconv_adj = rData.ConvectionVelocity_adj - rData.MeshVelocity;
     const array_1d<double,4>& source_adj = rData.SourceTerm_adj;
+    const auto& next_velocity = rData.NextVelocity;
+    const double next_weight = rData.NextWeight;
     const array_1d<double,4>& sourcen_adj = rData.SourceTerm_adj_OldStep1;
     const array_1d<double,4>& opt_t = rData.Optimization_Temperature;
+    const auto& focus = rData.FocusWeight;
     const BoundedMatrix<double,3,4> functional_v = rData.Functional_derivative_velocity;
     const array_1d<double,4>& functional_t = rData.Functional_derivative_transport_scalar;
     const array_1d<double,4>& source = rData.SourceTerm;

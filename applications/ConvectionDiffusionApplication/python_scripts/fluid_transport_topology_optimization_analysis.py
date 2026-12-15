@@ -63,10 +63,10 @@ class FluidTransportTopologyOptimizationAnalysis(TransportTopologyOptimizationAn
         """
         if self.IsMpiParallelism():
             self.physics_solver = trilinos_fluid_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters)
-            self.adjoint_solver = trilinos_fluid_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters, isAdjointSolver=True)
+            self.adjoint_solver = trilinos_fluid_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters_adjoint, isAdjointSolver=True)
         else:
             self.physics_solver = fluid_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters)
-            self.adjoint_solver = fluid_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters, isAdjointSolver=True)
+            self.adjoint_solver = fluid_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters_adjoint, isAdjointSolver=True)
 
     def _CreateSolver(self, isAdjointSolver = False):
         """
@@ -75,9 +75,9 @@ class FluidTransportTopologyOptimizationAnalysis(TransportTopologyOptimizationAn
         isAdjointSolver == True  --> adjoint_solver
         """
         if self.IsMpiParallelism():
-            return trilinos_fluid_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters, isAdjointSolver)
+            return trilinos_fluid_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters_adjoint if isAdjointSolver else self.project_parameters, isAdjointSolver)
         else:
-            return fluid_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters, isAdjointSolver)
+            return fluid_transport_topology_optimization_solver.CreateSolver(self.model, self.project_parameters_adjoint if isAdjointSolver else self.project_parameters, isAdjointSolver)
     
     def _InitializeTopologyOptimizationProblem(self):
         super()._InitializeTopologyOptimizationProblem()        
@@ -190,28 +190,34 @@ class FluidTransportTopologyOptimizationAnalysis(TransportTopologyOptimizationAn
         self._EvaluateFluidFunctional()
         self._EvaluateTransportFunctional()
 
-    def _UpdateFunctionalDerivativeWeights(self):
-        if ((self.physics_derivatives_weights_type).lower() == "log-like"):
-            fluid_functionals_ids = range(0, self.n_fluid_functionals)
-            transport_functionals_ids = range(self.n_fluid_functionals, self.n_functionals)
-            if (abs(self.fluid_functional) > 1e-10):
-                self.functional_derivative_weights[fluid_functionals_ids] /= self.fluid_functional
-            else:
-                self.functional_derivative_weights[fluid_functionals_ids] = 0.0
-            if (abs(self.transport_functional) > 1e-10):
-                self.functional_derivative_weights[transport_functionals_ids] /= self.transport_functional
-            else:
-                self.functional_derivative_weights[transport_functionals_ids] = 0.0
-        super()._UpdateFunctionalDerivativeWeights()
+    def EvaluateTotalFunctional(self):
+        super().EvaluateTotalFunctional()
+        if self.physics_derivatives_weights_type == "log-like":
+            # The existing 1/J_i scaling differentiates log|J_i|. Use the same
+            # floor for the reported value and the derivative near zero.
+            self.functional = 0.0
+            self.functional_derivative_weights = self.functional_weights.copy()
+            for group, value in ((slice(0, self.n_fluid_functionals), self.fluid_functional),
+                                 (slice(self.n_fluid_functionals, None), self.transport_functional)):
+                weights = self.functional_derivative_weights[group]
+                if not np.any(weights):
+                    continue
+                self.functional += np.log(max(abs(value), 1e-10))
+                if abs(value) > 1e-10:
+                    weights /= value
+                else:
+                    weights.fill(0.0)
+            if self.first_iteration:
+                self.initial_functional = self.functional
 
-    def _ComputeFunctionalDerivativesFunctionalContribution(self):
-        fluid_contribution = self._ComputeFunctionalDerivativesFluidFunctionalContribution() 
-        transport_contribution = self._ComputeFunctionalDerivativesTransportFunctionalContribution()
+    def _ComputeFunctionalDerivativesFunctionalContribution(self, istep):
+        fluid_contribution = self._ComputeFunctionalDerivativesFluidFunctionalContribution(istep)
+        transport_contribution = self._ComputeFunctionalDerivativesTransportFunctionalContribution(istep)
         return (fluid_contribution + transport_contribution)
-    
-    def _ComputeFunctionalDerivativesPhysicsContribution(self):
-        fluid_contribution = self._ComputeFunctionalDerivativesFluidPhysicsContribution() 
-        transport_contribution = self._ComputeFunctionalDerivativesTransportPhysicsContribution()
+
+    def _ComputeFunctionalDerivativesPhysicsContribution(self, istep):
+        fluid_contribution = self._ComputeFunctionalDerivativesFluidPhysicsContribution(istep)
+        transport_contribution = self._ComputeFunctionalDerivativesTransportPhysicsContribution(istep)
         return (fluid_contribution + transport_contribution)
 
     def _GetFluidSolver(self):
@@ -265,6 +271,10 @@ class FluidTransportTopologyOptimizationAnalysis(TransportTopologyOptimizationAn
         self._UpdateRelevantTransportPhysicsVariables()
 
     def _UpdateRelevantAdjointVariables(self):
+        if self.physics_derivatives_weights_type == "log-like" and not self.first_iteration:
+            # Refresh denominators from this primal solve before the backward loop.
+            self.EvaluateFunctionals(print_functional=False)
+            self.EvaluateTotalFunctional()
         self._UpdateRelevantFluidAdjointVariables()
         self._UpdateRelevantTransportAdjointVariables()
 
@@ -284,87 +294,15 @@ class FluidTransportTopologyOptimizationAnalysis(TransportTopologyOptimizationAn
         self.StoreTimeStepFluidSolution()
         self.StoreTimeStepTransportSolution()
     
+    def _GetTimeSolutionStepPhysicsVariables(self, for_derivatives=False):
+        return (self._GetTimeSolutionStepFluidVariables(for_derivatives) +
+                self._GetTimeSolutionStepTransportVariables(for_derivatives))
+
     def GetDefaultOptimizationSettings(self):
-        ##settings string in json format
-        default_optimization_settings = KratosMultiphysics.Parameters("""
-        {
-            "optimization_problem_settings": {
-                "functional_weights": {
-                    "fluid_functionals": {
-                    "normalization" : {
-                        "type" : "initial",
-                        "value": 0.0
-                        },
-                        "resistance" : {
-                            "weight": 1.0
-                        },
-                        "strain_rate" : {
-                            "weight": 1.0
-                        },
-                        "vorticity" : {
-                            "weight": 0.0
-                        }
-                    },
-                    "transport_functionals": {
-                        "normalization" : {
-                            "type" : "initial",
-                            "value": 0.0
-                            },
-                        "outlet_transport_scalar" : {
-                            "weight"    : 0.0,
-                            "outlet_model_part": "Outlet",
-                            "target_value": 0.0
-                        },
-                        "focus_region_transport_scalar" : {
-                            "weight"    : 0.0,
-                            "focus_region_model_part": "FocusRegion",
-                            "target_value": 0.0
-                        },
-                        "conductivity_transfer" : {
-                            "weight": 1.0
-                        },
-                        "convection_transfer" : {
-                            "weight": 0.0
-                        },
-                        "decay_transfer" : {
-                            "weight": 0.0
-                        },
-                        "source_transfer" : {
-                            "weight": 0.0
-                        },
-                        "decay_1st_order_transport" : {
-                            "weight": 0.0
-                        }
-                    },
-                    "coupling" : {
-                        "fluid"    : 1.0,
-                        "transport": 1.0
-                    }
-                },
-                "constraints_settings": {
-                    "volume_constraint_settings": {
-                        "fluid_or_solid": "fluid",
-                        "max_volume_fraction" : 0.4
-                    },
-                    "use_other_constraints": true,
-                    "other_constraints_list": {
-                        "WSS_constraint_settings": {
-                            "use_WSS_constraint" : false,
-                            "min_WSS" : 0.5
-                        }
-                    }
-                },
-                "use_custom_initial_design": false,
-                "custom_initial_design_settings": { 
-                    "custom_initial_design": [{
-                        "model_part_name": "",
-                        "initial_value": "0.0"
-                    }]
-                }
-            }
-        }""")
-        default_optimization_settings.AddMissingParameters(super().GetDefaultOptimizationSettings())
-        return default_optimization_settings
+        settings = super().GetDefaultOptimizationSettings()
+        weights = settings["optimization_problem_settings"]["functional_settings"]["functional_weights"]
+        weights["transport_functionals"]["diffusion_transport"]["weight"].SetDouble(1.0)
+        return settings
 
     def ResetPhysicsTimeStepVariables(self):
         self._ResetFluidTimeStepVariables()
@@ -388,6 +326,12 @@ class FluidTransportTopologyOptimizationAnalysis(TransportTopologyOptimizationAn
     def InitializeAdjointPhysicsSolutionStep(self):
         self._InitializeAdjointFluidSolutionStep()
         self._InitializeAdjointTransportSolutionStep()
+
+    def _FinalizeAdjointPhysicsSolutionLoopStabilization(self):
+        super()._FinalizeAdjointPhysicsSolutionLoopStabilization()
+        # Restore the primal fields replayed by the inherited fluid adjoint.
+        if self.IsUnsteadySolution():
+            self._RestorePrimalFluidASGSHistory()
 
     def InitializePhysicsFunctionalsWeightsInTime(self):
         self._InitializeFluidFunctionalsWeightsInTime()

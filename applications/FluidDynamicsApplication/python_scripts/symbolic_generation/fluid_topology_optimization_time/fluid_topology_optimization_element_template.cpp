@@ -154,6 +154,10 @@ void FluidTopologyOptimizationElement<TElementData>::CalculateLocalSystem(Matrix
                 this->AddTimeIntegratedSystemAdjoint(
                     data, rLeftHandSideMatrix, rRightHandSideVector);
             }
+            // The coupled transport solve supplies the integrated ASGS and theta correction once per element.
+            if (this->Has(TRANSPORT_ADJOINT_VELOCITY_RHS)) {
+                noalias(rRightHandSideVector) += this->GetValue(TRANSPORT_ADJOINT_VELOCITY_RHS);
+            }
         }
         else
         {
@@ -280,6 +284,10 @@ void FluidTopologyOptimizationElement<TElementData>::CalculateRightHandSide(Vect
                     row(shape_functions, g),shape_derivatives[g]);
 
                 this->AddTimeIntegratedRHSAdjoint(data, rRightHandSideVector);
+            }
+            // The coupled transport solve supplies the integrated ASGS and theta correction once per element.
+            if (this->Has(TRANSPORT_ADJOINT_VELOCITY_RHS)) {
+                noalias(rRightHandSideVector) += this->GetValue(TRANSPORT_ADJOINT_VELOCITY_RHS);
             }
         }
         else
@@ -1159,6 +1167,99 @@ void FluidTopologyOptimizationElement<FluidTopologyOptimizationElementData<3,4,t
     //substitute_rhs_3D4N_NS
 }
 
+namespace {
+template<class TData>
+double RelativeSpeed(const TData& rData)
+{
+    double squared_speed = 0.0;
+    for (std::size_t d = 0; d < rData.Convection_velocity_adj.size2(); ++d) {
+        double component = 0.0;
+        for (std::size_t i = 0; i < rData.N.size(); ++i) {
+            component += rData.N[i] * (rData.Convection_velocity_adj(i,d) - rData.MeshVelocity(i,d));
+        }
+        squared_speed += component * component;
+    }
+    return std::sqrt(squared_speed);
+}
+} // namespace
+
+template<class TElementData>
+void FluidTopologyOptimizationElement<TElementData>::CalculateStabilizationSensitivity(
+    VectorType& rOutput, const ProcessInfo& rCurrentProcessInfo) const
+{
+    TElementData data;
+    data.Initialize(*this, rCurrentProcessInfo);
+    // Use the primal material response even during the optimization stage.
+    data.TopOptProblemStage = 1;
+    data.Convection_velocity_adj = data.Velocity;
+    Vector weights;
+    Matrix shape_functions;
+    ShapeFunctionDerivativesArrayType gradients;
+    CalculateGeometryData(weights, shape_functions, gradients);
+    rOutput.resize(NumNodes, false);
+    noalias(rOutput) = ZeroVector(NumNodes);
+    for (unsigned int g = 0; g < weights.size(); ++g) {
+        UpdateIntegrationPointData(data, g, weights[g], row(shape_functions, g), gradients[g]);
+        AddGaussPointStabilizationSensitivity(data, rOutput);
+    }
+}
+
+template<>
+void FluidTopologyOptimizationElement<FluidTopologyOptimizationElementData<2,3,true>>::AddGaussPointStabilizationSensitivity(
+    const FluidTopologyOptimizationElementData<2,3,true>& rData, VectorType& rOutput) const
+{
+    const double rho = rData.Density;
+    const double mu = rData.EffectiveViscosity;
+    const double h = rData.ElementSize;
+    const double speed = RelativeSpeed(rData);
+    const double gauss_weight = rData.Weight;
+    constexpr double stab_c1 = 4.0;
+    constexpr double stab_c2 = 2.0;
+    constexpr double stab_c3 = 2.0;
+    const auto& N = rData.N;
+    const auto& DN = rData.DN_DX;
+    const auto& alpha = rData.Resistance;
+    const double dt = rData.DeltaTime;
+    const double dyn_tau = rData.DynamicTau;
+    const double time_coeff = rData.TopOptTimeCoefficient;
+    const auto& acceleration = rData.PrimalAcceleration;
+    const auto& v_conv_ns = rData.Velocity;
+    const auto& mesh_velocity = rData.MeshVelocity;
+    const auto& f = rData.BodyForce;
+    const auto& p = rData.Pressure;
+    const auto& v_adj = rData.Velocity_adj;
+    const auto& p_adj = rData.Pressure_adj;
+    //substitute_sensitivity_2D3N
+}
+
+template<>
+void FluidTopologyOptimizationElement<FluidTopologyOptimizationElementData<3,4,true>>::AddGaussPointStabilizationSensitivity(
+    const FluidTopologyOptimizationElementData<3,4,true>& rData, VectorType& rOutput) const
+{
+    const double rho = rData.Density;
+    const double mu = rData.EffectiveViscosity;
+    const double h = rData.ElementSize;
+    const double speed = RelativeSpeed(rData);
+    const double gauss_weight = rData.Weight;
+    constexpr double stab_c1 = 4.0;
+    constexpr double stab_c2 = 2.0;
+    constexpr double stab_c3 = 2.0;
+    const auto& N = rData.N;
+    const auto& DN = rData.DN_DX;
+    const auto& alpha = rData.Resistance;
+    const double dt = rData.DeltaTime;
+    const double dyn_tau = rData.DynamicTau;
+    const double time_coeff = rData.TopOptTimeCoefficient;
+    const auto& acceleration = rData.PrimalAcceleration;
+    const auto& v_conv_ns = rData.Velocity;
+    const auto& mesh_velocity = rData.MeshVelocity;
+    const auto& f = rData.BodyForce;
+    const auto& p = rData.Pressure;
+    const auto& v_adj = rData.Velocity_adj;
+    const auto& p_adj = rData.Pressure_adj;
+    //substitute_sensitivity_3D4N
+}
+
 template <>
 void FluidTopologyOptimizationElement< FluidTopologyOptimizationElementData<2,3,true>>::ComputeGaussPointLHSContributionAdjoint(
     FluidTopologyOptimizationElementData<2,3,true>& rData,
@@ -1172,11 +1273,13 @@ void FluidTopologyOptimizationElement< FluidTopologyOptimizationElementData<2,3,
 
     const double h = rData.ElementSize;
     
-    const double dt = rData.DeltaTime;
+
     const double bdf0 = rData.bdf0;
     const double time_coeff = rData.TopOptTimeCoefficient;
 
+    const double dt = rData.DeltaTime;
     const double dyn_tau = rData.DynamicTau;
+    const auto& acceleration = rData.PrimalAcceleration;
     
     // Get constitutive matrix
     const BoundedMatrix<double,3,3>& C = rData.C;
@@ -1185,13 +1288,18 @@ void FluidTopologyOptimizationElement< FluidTopologyOptimizationElementData<2,3,
     const array_1d<double,3>& N = rData.N;
     const BoundedMatrix<double,3,2>& DN = rData.DN_DX;
 
-    // const double dyn_tau = rData.DynamicTau;
+
     // Stabilization parameters 
     constexpr double stab_c1 = 4.0;
     constexpr double stab_c2 = 2.0;
     constexpr double stab_c3 = 2.0;
 
     const BoundedMatrix<double,2,3> v_conv_ns = rData.Convection_velocity_adj; // CONVECTIVE VELOCITY FOR THE ADJOINT IS THE PRIMAL NS SOLUTION
+    const auto& mesh_velocity = rData.MeshVelocity;
+    const auto& p = rData.Pressure;
+    const auto& f = rData.BodyForce;
+    const double speed = RelativeSpeed(rData);
+    const double inverse_speed = speed > 0.0 ? 1.0 / speed : 0.0;
 
     // Assemble LHS contribution
     const double gauss_weight = rData.Weight;
@@ -1213,11 +1321,13 @@ void FluidTopologyOptimizationElement<FluidTopologyOptimizationElementData<3,4,t
 
     const double h = rData.ElementSize;
     
-    const double dt = rData.DeltaTime;
+
     const double bdf0 = rData.bdf0;
     const double time_coeff = rData.TopOptTimeCoefficient;
 
+    const double dt = rData.DeltaTime;
     const double dyn_tau = rData.DynamicTau;
+    const auto& acceleration = rData.PrimalAcceleration;
     
     // Get constitutive matrix
     const BoundedMatrix<double,6,6>& C = rData.C;
@@ -1226,13 +1336,18 @@ void FluidTopologyOptimizationElement<FluidTopologyOptimizationElementData<3,4,t
     const array_1d<double,4>& N = rData.N;
     const BoundedMatrix<double,4,3>& DN = rData.DN_DX;
 
-    // const double dyn_tau = rData.DynamicTau;
+
     // Stabilization parameters 
     constexpr double stab_c1 = 4.0;
     constexpr double stab_c2 = 2.0;
     constexpr double stab_c3 = 2.0;
 
     const BoundedMatrix<double,3,4> v_conv_ns = rData.Convection_velocity_adj; // CONVECTIVE VELOCITY FOR THE ADJOINT IS THE PRIMAL NS SOLUTION
+    const auto& mesh_velocity = rData.MeshVelocity;
+    const auto& p = rData.Pressure;
+    const auto& f = rData.BodyForce;
+    const double speed = RelativeSpeed(rData);
+    const double inverse_speed = speed > 0.0 ? 1.0 / speed : 0.0;
 
     // Assemble LHS contribution
     const double gauss_weight = rData.Weight;
@@ -1254,19 +1369,21 @@ void FluidTopologyOptimizationElement<FluidTopologyOptimizationElementData<2,3,t
 
     const double h = rData.ElementSize;
     
-    const double dt = rData.DeltaTime;
+
     const double bdf0 = rData.bdf0;
     const double bdf1 = rData.bdf1;
     const double bdf2 = rData.bdf2;
     const double time_coeff = rData.TopOptTimeCoefficient;
 
+    const double dt = rData.DeltaTime;
     const double dyn_tau = rData.DynamicTau;
+    const auto& acceleration = rData.PrimalAcceleration;
 
     // Get shape function values
     const array_1d<double,3>& N = rData.N;
     const BoundedMatrix<double,3,2>& DN = rData.DN_DX;
 
-    // const double dyn_tau = rData.DynamicTau;
+
     // Stabilization parameters
     constexpr double stab_c1 = 4.0;
     constexpr double stab_c2 = 2.0;
@@ -1279,14 +1396,21 @@ void FluidTopologyOptimizationElement<FluidTopologyOptimizationElementData<2,3,t
     const BoundedMatrix<double,2,3>& vnn_adj = rData.Velocity_adj_OldStep2;
     const BoundedMatrix<double,2,3>& vmesh_adj = rData.MeshVelocity_adj;
     const BoundedMatrix<double,2,3> v_conv_ns = rData.Convection_velocity_adj; // CONVECTIVE VELOCITY FOR THE ADJOINT IS THE PRIMAL NS SOLUTION
+    const auto& mesh_velocity = rData.MeshVelocity;
+    const auto& p = rData.Pressure;
+    const auto& f = rData.BodyForce;
+    const double speed = RelativeSpeed(rData);
+    const double inverse_speed = speed > 0.0 ? 1.0 / speed : 0.0;
     const BoundedMatrix<double,2,3>& f_adj = rData.BodyForce_adj;
     const array_1d<double,3>& p_adj = rData.Pressure_adj;
     const BoundedMatrix<double,2,3> functional_v = rData.Functional_derivative_velocity;
     const array_1d<double,3>& functional_t = rData.Functional_derivative_transport_scalar;
     const array_1d<double,3>& functional_t_adj = rData.Functional_derivative_transport_scalar_adj;
     const array_1d<double,3> t_ConvCoeff = rData.TransportCouplingConvectionCoefficient;
-    // const array_1d<double,3>& pn_adj = rData.Pressure_adj_OldStep1;
-    // const array_1d<double,3>& pnn_adj = rData.Pressure_adj_OldStep2;
+    const auto& vn = rData.Velocity_OldStep1;
+    const auto& vnn = rData.Velocity_OldStep2;
+    const auto& pn_adj = rData.Pressure_adj_OldStep1;
+    const auto& pnn_adj = rData.Pressure_adj_OldStep2;
     const array_1d<double,3>& stress_adj = rData.ShearStress;
 
     // Assemble RHS contribution
@@ -1309,19 +1433,21 @@ void FluidTopologyOptimizationElement<FluidTopologyOptimizationElementData<3,4,t
 
     const double h = rData.ElementSize;
     
-    const double dt = rData.DeltaTime;
+
     const double bdf0 = rData.bdf0;
     const double bdf1 = rData.bdf1;
     const double bdf2 = rData.bdf2;
     const double time_coeff = rData.TopOptTimeCoefficient;
 
+    const double dt = rData.DeltaTime;
     const double dyn_tau = rData.DynamicTau;
+    const auto& acceleration = rData.PrimalAcceleration;
 
     // Get shape function values
     const array_1d<double,4>& N = rData.N;
     const BoundedMatrix<double,4,3>& DN = rData.DN_DX;
 
-    // const double dyn_tau = rData.DynamicTau;
+
     // Stabilization parameters
     constexpr double stab_c1 = 4.0;
     constexpr double stab_c2 = 2.0;
@@ -1334,10 +1460,17 @@ void FluidTopologyOptimizationElement<FluidTopologyOptimizationElementData<3,4,t
     const BoundedMatrix<double,3,4>& vnn_adj = rData.Velocity_adj_OldStep2;
     const BoundedMatrix<double,3,4>& vmesh_adj = rData.MeshVelocity_adj;
     const BoundedMatrix<double,3,4> v_conv_ns = rData.Convection_velocity_adj; // CONVECTIVE VELOCITY FOR THE ADJOINT IS THE PRIMAL NS SOLUTION
+    const auto& mesh_velocity = rData.MeshVelocity;
+    const auto& p = rData.Pressure;
+    const auto& f = rData.BodyForce;
+    const double speed = RelativeSpeed(rData);
+    const double inverse_speed = speed > 0.0 ? 1.0 / speed : 0.0;
     const BoundedMatrix<double,3,4>& f_adj = rData.BodyForce_adj;
     const array_1d<double,4>& p_adj = rData.Pressure_adj;
-    // const array_1d<double,4>& pn_adj = rData.Pressure_adj_OldStep1;
-    // const array_1d<double,4>& pnn_adj = rData.Pressure_adj_OldStep2;
+    const auto& vn = rData.Velocity_OldStep1;
+    const auto& vnn = rData.Velocity_OldStep2;
+    const auto& pn_adj = rData.Pressure_adj_OldStep1;
+    const auto& pnn_adj = rData.Pressure_adj_OldStep2;
     const BoundedMatrix<double,3,4> functional_v = rData.Functional_derivative_velocity;
     const array_1d<double,4>& functional_t = rData.Functional_derivative_transport_scalar;
     const array_1d<double,4>& functional_t_adj = rData.Functional_derivative_transport_scalar_adj;

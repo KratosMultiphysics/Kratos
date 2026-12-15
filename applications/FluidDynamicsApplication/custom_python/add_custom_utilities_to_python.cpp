@@ -15,6 +15,7 @@
 // System includes
 
 // External includes
+#include <pybind11/stl.h>
 
 // Project includes
 #include "custom_python/add_custom_utilities_to_python.h"
@@ -37,6 +38,10 @@
 #include "custom_utilities/compressible_element_rotation_utility.h"
 #include "custom_utilities/acceleration_limitation_utilities.h"
 #include "custom_utilities/fluid_test_utilities.h"
+#include "custom_utilities/compute_nodal_dot_product_of_gradients_process.h"
+#include "custom_utilities/compute_nodal_dot_product_process.h"
+#include "custom_utilities/compute_nodal_scalar_times_vector_dot_gradient_process.h"
+#include "custom_utilities/compute_nodal_fluid_stabilization_sensitivity_process.h"
 
 #include "utilities/split_tetrahedra.h"
 
@@ -50,6 +55,44 @@ namespace Python
 void  AddCustomUtilitiesToPython(pybind11::module& m)
 {
     namespace py = pybind11;
+
+    // Topology optimization
+    using StabilizationProcess = ComputeNodalFluidStabilizationSensitivityProcess;
+    py::class_<StabilizationProcess, StabilizationProcess::Pointer, Process>(
+        m, "ComputeNodalFluidStabilizationSensitivityProcess")
+        .def(py::init<ModelPart&>(), py::arg("model_part"), py::keep_alive<1, 2>());
+
+    using GradientProductProcess = ComputeNodalDotProductOfGradientsProcess;
+    using ComponentsType = GradientProductProcess::ComponentsType;
+    using ScalarType = GradientProductProcess::ScalarVariableType;
+    using VectorType = ComputeNodalDotProductProcess::VectorVariableType;
+    py::class_<ComputeNodalDotProductProcess, ComputeNodalDotProductProcess::Pointer, Process>(
+        m, "ComputeNodalDotProductProcess")
+        .def(py::init<ModelPart&, const ScalarType&, const ScalarType&, const ScalarType&>(),
+            py::arg("model_part"), py::arg("field"), py::arg("output"), py::arg("area"), py::keep_alive<1, 2>())
+        .def(py::init<ModelPart&, const ScalarType&, const ScalarType&, const ScalarType&, const ScalarType&>(),
+            py::arg("model_part"), py::arg("left"), py::arg("right"), py::arg("output"),
+            py::arg("area"), py::keep_alive<1, 2>())
+        .def(py::init<ModelPart&, const VectorType&, const VectorType&, const ScalarType&, const ScalarType&>(),
+            py::arg("model_part"), py::arg("left"), py::arg("right"), py::arg("output"),
+            py::arg("area"), py::keep_alive<1, 2>());
+
+    using ScalarVectorGradientProcess = ComputeNodalScalarTimesVectorDotGradientProcess;
+    py::class_<ScalarVectorGradientProcess, ScalarVectorGradientProcess::Pointer, Process>(
+        m, "ComputeNodalScalarTimesVectorDotGradientProcess")
+        .def(py::init<ModelPart&, const ScalarType&, const VectorType&, const ScalarType&,
+                      const ScalarType&, const ScalarType&>(),
+            py::arg("model_part"), py::arg("scalar"), py::arg("vector"), py::arg("gradient_scalar"),
+            py::arg("output"), py::arg("area"), py::keep_alive<1, 2>());
+
+    py::class_<GradientProductProcess, GradientProductProcess::Pointer, Process>(
+        m, "ComputeNodalDotProductOfGradientsProcess")
+        .def(py::init<ModelPart&, const ScalarType&, const ScalarType&, const ScalarType&, const ScalarType&, bool>(),
+            py::arg("model_part"), py::arg("left"), py::arg("right"), py::arg("output"),
+            py::arg("area"), py::arg("first_factor_is_non_historical") = false, py::keep_alive<1, 2>())
+        .def(py::init<ModelPart&, ComponentsType, ComponentsType, const ScalarType&, const ScalarType&, bool>(),
+            py::arg("model_part"), py::arg("left"), py::arg("right"), py::arg("output"),
+            py::arg("area"), py::arg("transpose_second_factor") = false, py::keep_alive<1, 2>());
 
     typedef UblasSpace<double, CompressedMatrix, boost::numeric::ublas::vector<double> > SparseSpaceType;
     typedef UblasSpace<double, Matrix, Vector> LocalSpaceType;

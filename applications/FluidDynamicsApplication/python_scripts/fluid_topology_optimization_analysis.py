@@ -1,6 +1,7 @@
 ## IMPORT
 # Import Libraries
 from sys import argv
+from contextlib import contextmanager
 import numpy as np #import the numpy library
 import scipy as sp #import the scipy library
 from scipy.spatial import KDTree
@@ -572,6 +573,12 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self.design_parameter_change = self.design_parameter_change_toll + 10
         self.end_solution = False
         self.first_iteration = True
+        # Keep the moving asymptotes and design history across physics updates.
+        self.mma_iteration = 0
+        self.mma_xold1 = None
+        self.mma_xold2 = None
+        self.mma_low = None
+        self.mma_upp = None
         while (not self.end_solution):
             self.opt_it = self.opt_it+1
             self._GetSolver().GetMainModelPart().ProcessInfo[KratosMultiphysics.STEP] = self.opt_it
@@ -680,6 +687,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         # velocity
         self.velocity_solutions         = np.zeros((self.n_time_steps, self.n_nodes, self.dim))
         self.adjoint_velocity_solutions = np.zeros((self.n_time_steps, self.n_nodes, self.dim))
+        if self.IsUnsteadySolution():
+            self.fluid_acceleration_solutions = np.zeros_like(self.velocity_solutions)
         # pressure
         self.pressure_solutions         = np.zeros((self.n_time_steps, self.n_nodes))
         self.adjoint_pressure_solutions = np.zeros((self.n_time_steps, self.n_nodes))
@@ -985,6 +994,37 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         gradient_process = ComputeNodalGradientProcess(mp, scalar_variable, gradient_variable, KratosMultiphysics.NODAL_AREA)
         gradient_process.Execute()
 
+    def _ComputeNodalDotProduct(self, variable_1, variable_2=None, *, model_part=None):
+        """Project the Gauss-point product, with a unit second factor for a single scalar."""
+        mp = self._GetComputingModelPart() if model_part is None else model_part
+        result = KratosCFD.DOT_PRODUCT
+        fields = (variable_1,) if variable_2 is None else (variable_1, variable_2)
+        KratosCFD.ComputeNodalDotProductProcess(
+            mp, *fields, result, KratosMultiphysics.NODAL_AREA).Execute()
+        # The next product reuses the same non-historical output variable.
+        return np.asarray(KratosMultiphysics.VariableUtils().GetValuesVector(self._GetLocalMeshNodes(mp), result)).copy()
+
+    def _ComputeNodalDotProductOfGradients(self, variable_1, variable_2, *, transpose_second_factor=False, first_factor_is_non_historical=False):
+        """Multiply the gradients on each element before projecting the product onto the nodes."""
+        mp = self._GetComputingModelPart()
+        result = KratosCFD.DOT_PRODUCT_OF_GRADIENTS
+        options = {}
+        if transpose_second_factor:
+            options["transpose_second_factor"] = True
+        if first_factor_is_non_historical:
+            options["first_factor_is_non_historical"] = True
+        KratosCFD.ComputeNodalDotProductOfGradientsProcess(
+            mp, variable_1, variable_2, result, KratosMultiphysics.NODAL_AREA, **options).Execute()
+        # The next product reuses the same non-historical output variable.
+        return np.asarray(KratosMultiphysics.VariableUtils().GetValuesVector(self._GetLocalMeshNodes(mp), result)).copy()
+
+    def _ComputeVelocityGradientProducts(self):
+        """Return the nodal projections of G:G and G:G^T for G = grad(u)."""
+        velocity = [KratosMultiphysics.VELOCITY_X, KratosMultiphysics.VELOCITY_Y, KratosMultiphysics.VELOCITY_Z][:self.dim]
+        direct = self._ComputeNodalDotProductOfGradients(velocity, velocity)
+        transposed = self._ComputeNodalDotProductOfGradients(velocity, velocity, transpose_second_factor=True)
+        return direct, transposed
+
     def _ComputeDesignParameterFilterUtilities(self):
         self._ComputeDesignParameterDiffusiveFilterUtilities()
         self._ComputeDesignParameterProjectiveFilterUtilities()
@@ -1247,6 +1287,19 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         else:
             return final_value
         
+    def _GeometricInterpolationOverIterations(
+        self, initial_value, final_value, start_it, end_it
+    ):
+        if initial_value <= 0.0 or final_value <= 0.0:
+            raise ValueError("Geometric interpolation requires positive endpoints.")
+        if self.opt_it < start_it:
+            return initial_value
+        if self.opt_it >= end_it:
+            return final_value
+
+        fraction = (self.opt_it - start_it) / (end_it - start_it)
+        return initial_value * (final_value / initial_value) ** fraction
+
     def _GetPhysicsParameterSlopeScaling(self, interpolation_slope_parameters):
         slope_initial = interpolation_slope_parameters["initial_slope"].GetDouble()
         slope_final   = interpolation_slope_parameters["final_slope"].GetDouble()
@@ -1257,18 +1310,33 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
     def _EvaluatePhysicsParameterCurrentValue(self, physics_parameters):
         for subdomain_physics_parameters in physics_parameters.values():
             # Adjust void value
-            if (subdomain_physics_parameters["change_value_void"]["change_value"].GetBool()):
-                start_it      = subdomain_physics_parameters["change_value_void"]["iterations"][0].GetInt()
-                end_it      = subdomain_physics_parameters["change_value_void"]["iterations"][1].GetInt()
-                initial_value = subdomain_physics_parameters["change_value_void"]["initial_value"].GetDouble()
-                final_value = subdomain_physics_parameters["change_value_void"]["final_value"].GetDouble()
-                if (self.opt_it < self.min_it):
-                    current_value = initial_value
-                elif (self.opt_it < end_it):
-                    current_value = initial_value + (final_value-initial_value)*(self.opt_it-start_it)/(end_it-start_it)
+            void_settings = subdomain_physics_parameters["change_value_void"]
+            if void_settings["change_value"].GetBool():
+                change_type = "geometric"
+                if void_settings.Has("change_type"):
+                    change_type = void_settings["change_type"].GetString()
+
+                start_it = void_settings["iterations"][0].GetInt()
+                end_it = void_settings["iterations"][1].GetInt()
+                initial_value = void_settings["initial_value"].GetDouble()
+                final_value = void_settings["final_value"].GetDouble()
+
+                if change_type == "linear":
+                    current_value = self._LinearInterpolationOverIterations(
+                        initial_value, final_value, start_it, end_it
+                    )
+                elif change_type == "geometric":
+                    current_value = self._GeometricInterpolationOverIterations(
+                        initial_value, final_value, start_it, end_it
+                    )
                 else:
-                    current_value = final_value
+                    raise ValueError(
+                        f"Invalid change_value_void.change_type: {change_type!r}. "
+                        'Choose "linear" or "geometric".'
+                    )
+
                 subdomain_physics_parameters["value_void"].SetDouble(current_value)
+
             # Adjust full value
             if (subdomain_physics_parameters["change_value_full"]["change_value"].GetBool()):
                 start_it = subdomain_physics_parameters["change_value_full"]["iterations"][0].GetInt()
@@ -1361,6 +1429,19 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
 
     def _FinalizeAdjointFluidSolutionLoopStabilization(self):
         self._FinalizeAdjointSolutionLoopViscosityAdaptation()
+        if self.IsUnsteadySolution():
+            self._RestorePrimalFluidASGSHistory()
+
+    def _RestorePrimalFluidASGSHistory(self):
+        # Undo the ASGS replay. Without replay, CloneTimeStep would have
+        # carried the final primal state through the reverse steps.
+        nodes = self._GetLocalMeshNodes()
+        utils = KratosMultiphysics.VariableUtils()
+        if len(nodes) > 0:
+            for variable, solutions in self._GetPrimalFluidASGSHistory():
+                for level in range(min(self.n_time_steps, 3)):
+                    utils.SetSolutionStepValuesVector(nodes, variable, solutions[-1].ravel(), level)
+        self._GetPhysicsMainModelPart().GetCommunicator().SynchronizeNodalSolutionStepsData()
 
     def _FinalizeAdjointSolutionLoopViscosityAdaptation(self):
         if (self.use_adjoint_viscosity_adaptation):
@@ -1401,7 +1482,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
             process.ExecuteInitializeSolutionStep()
 
     def UpdateFunctionalWeights(self):
-        temp_functional_weights = self.functional_weights
+        # The time window only applies to the current adjoint step.
+        temp_functional_weights = self.functional_weights.copy()
         if self.IsUnsteadySolution():
             temp_functional_weights *= self.functional_weights_in_time[self.n_time_steps-self.time_step_counter,:]
         self._GetComputingModelPart().ProcessInfo.SetValue(KratosMultiphysics.FUNCTIONAL_WEIGHTS, temp_functional_weights)
@@ -1424,7 +1506,23 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
     def InitializeAdjointPhysicsSolutionStep(self):
         self._InitializeAdjointFluidSolutionStep()
 
+    def _GetPrimalFluidASGSHistory(self):
+        return [(KratosMultiphysics.VELOCITY, self.velocity_solutions),
+                (KratosMultiphysics.PRESSURE, self.pressure_solutions),
+                (KratosMultiphysics.ACCELERATION, self.fluid_acceleration_solutions)]
+
     def _InitializeAdjointFluidSolutionStep(self):
+        if self.IsUnsteadySolution():
+            i = self.n_time_steps - self.time_step_counter
+            weights = self.time_steps_integration_weights
+            # A forward residual beyond the terminal step contributes nothing.
+            ratios = [weights[i+j] / weights[i] if i+j < self.n_time_steps else 0.0 for j in (1, 2)]
+            info = self._GetAdjointSolver().GetComputingModelPart().ProcessInfo
+            info[KratosCFD.FLUID_ADJOINT_TIME_WEIGHT_RATIOS] = KratosMultiphysics.Vector(ratios)
+
+            # Replay the forward state in reverse order. Buffer levels 1 and 2
+            # then carry the velocities needed by the two BDF history terms.
+            self._SetTimeSolutionStepVariables(i, self._GetPrimalFluidASGSHistory())
         self._InitializeAdjointFluidSolutionStepConvectionVelocity()
         self._InitializeAdjointPhysicsSolutionStepFunctionalDerivativeVelocity()
 
@@ -1454,6 +1552,15 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
             pressure = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(), KratosMultiphysics.PRESSURE, 0))
             self.velocity_solutions[self.time_step_counter-1,:,:] = velocity.copy()
             self.pressure_solutions[self.time_step_counter-1,:]   = pressure.copy()
+            if self.IsUnsteadySolution():
+                # Use the same BDF coefficients and initial buffer as the primal ASGS residual.
+                bdf = self._GetPhysicsSolver().GetComputingModelPart().ProcessInfo[KratosMultiphysics.BDF_COEFFICIENTS]
+                acceleration = bdf[0] * velocity
+                for j in (1, 2):
+                    previous = KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(
+                        self._GetLocalMeshNodes(), KratosMultiphysics.VELOCITY, j, self.dim)
+                    acceleration += bdf[j] * np.asarray(previous).reshape(self.n_nodes, self.dim)
+                self.fluid_acceleration_solutions[self.time_step_counter-1] = acceleration
         elif self.IsAdjointStage():
             velocity_adj = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(), KratosMultiphysics.VELOCITY_ADJ, 0, self.dim)).reshape(self.n_nodes, self.dim)
             pressure_adj = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(), KratosMultiphysics.PRESSURE_ADJ, 0))
@@ -1524,10 +1631,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         """
         This method computes the resistance functional for a single dt: int_{\Omega}{\\alpha||u||^2}
         """
-        mp = self._GetPhysicsMainModelPart()
-        velocity = np.asarray(KratosMultiphysics.VariableUtils().GetSolutionStepValuesVector(self._GetLocalMeshNodes(mp), KratosMultiphysics.VELOCITY, 0, self.dim)).reshape(self.n_nodes, self.dim)
-        nodal_velocity_norm = np.linalg.norm(velocity, axis=1)
-        integrand = self.resistance * (nodal_velocity_norm**2) #component-wise multiplication
+        velocity_norm_squared = self._ComputeNodalDotProduct(KratosMultiphysics.VELOCITY, KratosMultiphysics.VELOCITY)
+        integrand = self.resistance * velocity_norm_squared
         resistance_functional_in_delta_time = np.dot(self.nodal_domain_sizes, integrand)
         return resistance_functional_in_delta_time
 
@@ -1549,9 +1654,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         """
         This method computes the resistance functional for a single dt: int_{\Omega}{\\2*mu*||1/2*[grad(u)+grad(u)^T]||^2}
         """
-        vel_gradient_on_nodes = self._AssembleVelocityGradientOnNodes(buffer_id=0)
-        vel_symmetric_gradient = 1.0/2.0 * (vel_gradient_on_nodes+(np.transpose(vel_gradient_on_nodes, axes=(0,2,1))))
-        vel_symmetric_gradient_norm_squared = (np.linalg.norm(vel_symmetric_gradient, ord='fro', axis=(1, 2)))**2
+        direct, transposed = self._ComputeVelocityGradientProducts()
+        vel_symmetric_gradient_norm_squared = 0.5 * (direct + transposed)
         mu = self._GetViscosity()
         strain_rate_functional_in_delta_time = 2.0*mu* np.dot(vel_symmetric_gradient_norm_squared, self.nodal_domain_sizes)
         return strain_rate_functional_in_delta_time
@@ -1574,9 +1678,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         """
         This method computes the resistance functional for a single dt: int_{\Omega}{\\2*mu*||1/2*[grad(u)-grad(u)^T]||^2}
         """
-        vel_gradient_on_nodes = self._AssembleVelocityGradientOnNodes(buffer_id=0)
-        vel_antisymmetric_gradient = 0.5 * (vel_gradient_on_nodes-(np.transpose(vel_gradient_on_nodes, axes=(0,2,1))))
-        vel_antisymmetric_gradient_norm_squared = (np.linalg.norm(vel_antisymmetric_gradient, ord='fro', axis=(1, 2)))**2
+        direct, transposed = self._ComputeVelocityGradientProducts()
+        vel_antisymmetric_gradient_norm_squared = 0.5 * (direct - transposed)
         mu = self._GetViscosity()
         vorticity_functional_in_delta_time = 2.0*mu* np.dot(vel_antisymmetric_gradient_norm_squared, self.nodal_domain_sizes)
         return vorticity_functional_in_delta_time
@@ -1595,8 +1698,12 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
     def _ComputeFunctionalDerivatives(self):
         mask = self._GetOptimizationDomainNodesMask()
         temp_functional_derivatives_wrt_design = np.zeros(self.n_nodes)
-        temp_functional_derivatives_wrt_design = self._ComputeFunctionalDerivativesFunctionalContribution()
-        temp_functional_derivatives_wrt_design += self._ComputeFunctionalDerivativesPhysicsContribution()
+        # Reuse the direct and adjoint fields at the same physical time for all contributions.
+        with self._PreserveTimeSolutionStepVariables(for_derivatives=True) as variables:
+            for istep in range(self.n_time_steps):
+                self._SetTimeSolutionStepVariables(istep, variables)
+                temp_functional_derivatives_wrt_design += self._ComputeFunctionalDerivativesFunctionalContribution(istep)
+                temp_functional_derivatives_wrt_design += self._ComputeFunctionalDerivativesPhysicsContribution(istep)
         temp_functional_derivatives_wrt_design_projected = temp_functional_derivatives_wrt_design * self.design_parameter_projected_derivatives
         if (self.functional_derivatives_methodology == "continuous"):
             temp_functional_derivatives_wrt_design_projected = temp_functional_derivatives_wrt_design_projected / self.nodal_optimization_domain_sizes
@@ -1604,31 +1711,40 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         temp_functional_derivatives_wrt_design[mask] = self._ApplyDiffusiveFilterDerivative(temp_functional_derivatives_wrt_design_projected)
         return temp_functional_derivatives_wrt_design
 
-    def _ComputeFunctionalDerivativesFunctionalContribution(self):
-        return self._ComputeFunctionalDerivativesFluidFunctionalContribution()
-    
-    def _ComputeFunctionalDerivativesPhysicsContribution(self):
-        return self._ComputeFunctionalDerivativesFluidPhysicsContribution()
+    def _ComputeFunctionalDerivativesFunctionalContribution(self, istep):
+        return self._ComputeFunctionalDerivativesFluidFunctionalContribution(istep)
 
-    def _ComputeFunctionalDerivativesFluidFunctionalContribution(self):
-        resistance_functional_derivatives = self._ComputeFunctionalDerivativesResistanceFunctionalContribution()
-        fluid_functional_derivatives = self.functional_derivative_weights[0]*resistance_functional_derivatives
-        return fluid_functional_derivatives 
+    def _ComputeFunctionalDerivativesPhysicsContribution(self, istep):
+        return self._ComputeFunctionalDerivativesFluidPhysicsContribution(istep)
 
-    def _ComputeFunctionalDerivativesResistanceFunctionalContribution(self):
-        resistance_functional_derivatives_in_delta_time = np.zeros((self.n_nodes, self.n_time_steps))
-        for istep in range(self.n_time_steps):
-            velocity = self.velocity_solutions[istep]
-            resistance_functional_derivatives_in_delta_time[:,istep] = self.resistance_derivative_wrt_design_base * np.sum(velocity*velocity, axis=1) * self.nodal_domain_sizes 
-        return (np.einsum('ij,j->i', resistance_functional_derivatives_in_delta_time, self.resistance_functional_time_steps_integration_weights) / self.resistance_functional_time_info["time_integral_normalization_factor"])
+    def _ComputeFunctionalDerivativesFluidFunctionalContribution(self, istep):
+        if self.functional_derivative_weights[0] == 0.0:
+            return np.zeros(self.n_nodes)
+        resistance_functional_derivatives = self._ComputeFunctionalDerivativesResistanceFunctionalContribution(istep)
+        return self.functional_derivative_weights[0] * resistance_functional_derivatives
 
-    def _ComputeFunctionalDerivativesFluidPhysicsContribution(self):
-        fluid_physics_functional_derivatives_in_delta_time = np.zeros((self.n_nodes, self.n_time_steps))
-        for istep in range(self.n_time_steps):
-            velocity = self.velocity_solutions[istep]
-            velocity_adjoint = self.adjoint_velocity_solutions[istep]       
-            fluid_physics_functional_derivatives_in_delta_time[:,istep] = self.resistance_derivative_wrt_design_base * np.sum(velocity*velocity_adjoint, axis=1) * self.nodal_domain_sizes
-        return (np.einsum('ij,j->i', fluid_physics_functional_derivatives_in_delta_time, self.time_steps_integration_weights) / self.time_integral_normalization_factor)
+    def _ComputeFunctionalDerivativesResistanceFunctionalContribution(self, istep):
+        velocity_norm_squared = self._ComputeNodalDotProduct(KratosMultiphysics.VELOCITY, KratosMultiphysics.VELOCITY)
+        time_weight = (self.resistance_functional_time_steps_integration_weights[istep] /
+                       self.resistance_functional_time_info["time_integral_normalization_factor"])
+        return time_weight * self.resistance_derivative_wrt_design_base * velocity_norm_squared * self.nodal_domain_sizes
+
+    def _ComputeNodalFluidStabilizationSensitivity(self):
+        mp = self._GetPhysicsSolver().GetComputingModelPart()
+        KratosCFD.ComputeNodalFluidStabilizationSensitivityProcess(mp).Execute()
+        result = np.asarray(KratosMultiphysics.VariableUtils().GetValuesVector(
+            self._GetLocalMeshNodes(mp), KratosCFD.FLUID_STABILIZATION_SENSITIVITY)).copy()
+        if self.symmetry_enabled:
+            result[self.symmetry_nodes_mask] *= 2.0
+        return result
+
+    def _ComputeFunctionalDerivativesFluidPhysicsContribution(self, istep):
+        velocity_product = self._ComputeNodalDotProduct(KratosMultiphysics.VELOCITY, KratosMultiphysics.VELOCITY_ADJ)
+        time_weight = self.time_steps_integration_weights[istep] / self.time_integral_normalization_factor
+        # The ASGS derivative already includes the integral of each nodal shape function.
+        stabilization = self._ComputeNodalFluidStabilizationSensitivity()
+        return time_weight * self.resistance_derivative_wrt_design_base * (
+            velocity_product * self.nodal_domain_sizes + stabilization)
 
     def _EvaluateVolumeConstraintAndDerivative(self):
         self.EvaluateDesignParameterIntegralInOptimizationDomain()
@@ -2317,24 +2433,66 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
                 process.ExecuteAfterOutputStep()
 
     def TimeOutputSolutionStep(self, print_time_step=True):
-        """This function printed / writes output files after the solution of a time step
-        """
-        if (print_time_step):
-            self.MpiPrint("\n--| PRINT TIME SOLUTION OUTPUT TO FILES")
+        """Write the stored time steps and leave the current solution unchanged."""
+        if not print_time_step:
+            return
+        output_processes = self._GetListOfTimeOutputProcesses()
+        if not output_processes:
+            return
+
+        self.MpiPrint("\n--| PRINT TIME SOLUTION OUTPUT TO FILES")
+        with self._PreserveTimeSolutionStepVariables():
             for istep in range(self.n_time_steps):
-                if len(self._GetListOfTimeOutputProcesses()) > 0:
-                    self.SetTimeOutputSolutionStepPhysicsVariables(istep)
-                    for output_process in self._GetListOfTimeOutputProcesses():
-                        self.PrintTimeOutputProcess(output_process, istep+1)
+                self.SetTimeOutputSolutionStepPhysicsVariables(istep)
+                for output_process in output_processes:
+                    self.PrintTimeOutputProcess(output_process, istep+1)
+
+    def _GetTimeSolutionStepPhysicsVariables(self, for_derivatives=False):
+        return self._GetTimeSolutionStepFluidVariables(for_derivatives)
+
+    def _GetTimeSolutionStepFluidVariables(self, for_derivatives):
+        variables = [(KratosMultiphysics.VELOCITY, self.velocity_solutions),
+                     (KratosMultiphysics.VELOCITY_ADJ, self.adjoint_velocity_solutions)]
+        # Both pressure gradients enter the ASGS sensitivity.
+        variables.extend([(KratosMultiphysics.PRESSURE, self.pressure_solutions),
+                          (KratosMultiphysics.PRESSURE_ADJ, self.adjoint_pressure_solutions)])
+        if for_derivatives and self.IsUnsteadySolution():
+            variables.append((KratosMultiphysics.ACCELERATION, self.fluid_acceleration_solutions))
+        return variables
 
     def SetTimeOutputSolutionStepPhysicsVariables(self, time_step_id):
-        self._SetTimeOutputSolutionStepFluidVariables(time_step_id)
+        self._SetTimeSolutionStepVariables(time_step_id, self._GetTimeSolutionStepPhysicsVariables())
 
-    def _SetTimeOutputSolutionStepFluidVariables(self, time_step_id): 
-        KratosMultiphysics.VariableUtils().SetSolutionStepValuesVector(self._GetLocalMeshNodes(), KratosMultiphysics.VELOCITY, self.velocity_solutions[time_step_id].flatten(), 0)
-        KratosMultiphysics.VariableUtils().SetSolutionStepValuesVector(self._GetLocalMeshNodes(), KratosMultiphysics.PRESSURE, self.pressure_solutions[time_step_id], 0)  
-        KratosMultiphysics.VariableUtils().SetSolutionStepValuesVector(self._GetLocalMeshNodes(), KratosMultiphysics.VELOCITY_ADJ, self.adjoint_velocity_solutions[time_step_id].flatten(), 0)  
-        KratosMultiphysics.VariableUtils().SetSolutionStepValuesVector(self._GetLocalMeshNodes(), KratosMultiphysics.PRESSURE_ADJ, self.adjoint_pressure_solutions[time_step_id], 0) 
+    def _SetTimeSolutionStepVariables(self, time_step_id, variables):
+        for variable, solutions in variables:
+            self._SetAndSynchronizeTimeSolutionStepVariable(variable, solutions[time_step_id].ravel())
+
+    def _SetAndSynchronizeTimeSolutionStepVariable(self, variable, values):
+        nodes = self._GetLocalMeshNodes()
+        if len(nodes) > 0:
+            KratosMultiphysics.VariableUtils().SetSolutionStepValuesVector(nodes, variable, values, 0)
+        # Ranks without owned nodes must also participate in the synchronization.
+        self._GetPhysicsMainModelPart().GetCommunicator().SynchronizeVariable(variable)
+
+    @contextmanager
+    def _PreserveTimeSolutionStepVariables(self, for_derivatives=False):
+        """Save only the current step of the fields that will be overwritten."""
+        variables = self._GetTimeSolutionStepPhysicsVariables(for_derivatives)
+        nodes = self._GetLocalMeshNodes()
+        variable_utils = KratosMultiphysics.VariableUtils()
+        current_values = []
+        for variable, solutions in variables:
+            # Vector histories have shape (steps, nodes, dim). Preserve all three Kratos components, even in 2D.
+            if solutions.ndim == 3:
+                values = variable_utils.GetSolutionStepValuesVector(nodes, variable, 0, 3)
+            else:
+                values = variable_utils.GetSolutionStepValuesVector(nodes, variable, 0)
+            current_values.append((variable, values))
+        try:
+            yield variables
+        finally:
+            for variable, values in current_values:
+                self._SetAndSynchronizeTimeSolutionStepVariable(variable, values)
 
     def PrintTimeOutputProcess(self, output_process, time_step_id):
         time_step_counter = str(time_step_id).zfill(len(str(self.n_time_steps))) 
@@ -2355,8 +2513,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
     def _GetListOfTimeOutputProcesses(self):
         """This function returns the list of output processes involved in this Analysis
         """
-        if not hasattr(self, '_list_of_optimization_output_processes'):
-            raise Exception("The list of optimization output-processes was not yet created!")
+        if not hasattr(self, '_list_of_time_output_processes'):
+            raise Exception("The list of time output-processes was not yet created!")
         return self._list_of_time_output_processes
 
     def _PrintOptimizationSolution(self):
@@ -2577,6 +2735,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
                 },
                 "change_value_void": {
                     "change_value": false,
+                    "change_type": "geometric",
                     "iterations"  : [2,100],
                     "initial_value": 0.0,
                     "final_value"  : 0.0
@@ -3066,41 +3225,38 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         zeron = np.zeros((n, 1))
         zerom = np.zeros((m, 1))
         xval  = xval.reshape(-1, 1)
-        xold1 = xval.copy()
-        xold2 = xval.copy()
         xmin = min_value * eeen
         xmax = max_value * eeen
-        low = xmin.copy()
-        upp = xmax.copy()
+        if self.mma_iteration == 0:
+            self.mma_xold1 = xval.copy()
+            self.mma_xold2 = xval.copy()
+            self.mma_low = xmin.copy()
+            self.mma_upp = xmax.copy()
         move = 0.4
         self._EvaluateSlackVariablePenalizationForMMA()
         c = self.slack_variable_penalty * eeem
         d = eeem.copy()
         a0 = 1
         a = zerom.copy()
-        innerit = 0
-        outeriter = 0
         maxoutit = max_outer_it
         kkttol = kkt_tolerance
-        # Calculate function values and gradients of the objective and constraints functions
-        if (outeriter == 0):
-            # self.MpiBarrier()
-            curr_rank_design = xval[get_current_rank_nodes_subset[rank]:get_current_rank_nodes_subset[rank+1]]
-            f0val, temp_df0dx, fval, temp_dfdx = self._UpdateOptimizationProblem(curr_rank_design.flatten())
-            df0dx, dfdx = self.CreateFunctionalAndConstraintsDerivativesCompleteArrays(temp_df0dx, temp_dfdx, n_ranks, n_opt_variables_in_rank, n_opt_constraints)
-            # self.MpiBarrier()
+        # Refresh the objective and constraints after every physics update.
+        curr_rank_design = xval[get_current_rank_nodes_subset[rank]:get_current_rank_nodes_subset[rank+1]]
+        f0val, temp_df0dx, fval, temp_dfdx = self._UpdateOptimizationProblem(curr_rank_design.flatten())
+        df0dx, dfdx = self.CreateFunctionalAndConstraintsDerivativesCompleteArrays(temp_df0dx, temp_dfdx, n_ranks, n_opt_variables_in_rank, n_opt_constraints)
         # The iterations start
         kktnorm = kkttol + 10
         outit = 0
         while ((kktnorm > kkttol) and (outit < maxoutit)):
             outit += 1
-            outeriter += 1
+            self.mma_iteration += 1
             # The MMA subproblem is solved at the point xval:
-            xmma, ymma, zmma, lam, xsi, eta, mu, zet, s, low, upp = MMA.mmasub(
-                m, n, outeriter, xval, xmin, xmax, xold1, xold2, f0val, df0dx, fval, dfdx, low, upp, a0, a, c, d, move)
+            xmma, ymma, zmma, lam, xsi, eta, mu, zet, s, self.mma_low, self.mma_upp = MMA.mmasub(
+                m, n, self.mma_iteration, xval, xmin, xmax, self.mma_xold1, self.mma_xold2,
+                f0val, df0dx, fval, dfdx, self.mma_low, self.mma_upp, a0, a, c, d, move)
             # Store previous results:
-            xold2 = xold1.copy()
-            xold1 = xval.copy()
+            self.mma_xold2 = self.mma_xold1
+            self.mma_xold1 = xval.copy()
             xval = xmma.copy()
             # Re-calculate function values and gradients of the objective and constraints functions
             # self.MpiBarrier()

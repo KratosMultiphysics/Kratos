@@ -203,6 +203,9 @@ class FluidTransportTopologyOptimizationSolver(PythonSolver):
             KratosMultiphysics.Logger.PrintInfo("--|PHY|--|ADJ-T| ---> Top. Opt. solution: Solve Transport Adjoint")
             transport_is_converged = self.transport_solver.SolveSolutionStep()
             KratosMultiphysics.Logger.PrintInfo("--|PHY|--|ADJ_NS| ---> Top. Opt. solution: Solve Fluid Adjoint")
+            KratosCD.TransportTopologyOptimizationSensitivityUtility.SetVelocityAdjointRHS(
+                self.transport_solver.GetComputingModelPart(), self.fluid_solver.GetComputingModelPart(),
+                KratosCFD.TRANSPORT_ADJOINT_VELOCITY_RHS)
             self._SaveAdjointTransportScalarForAdjointFluidSolution()
             fluid_is_converged = self.fluid_solver.SolveSolutionStep()
         else:
