@@ -33,6 +33,7 @@ KRATOS_TEST_CASE_IN_SUITE(LinearNodalSpringConstitutiveLaw_CalculatesForceAndSti
     Matrix stiffness;
     ConstitutiveLaw::Parameters parameters;
     parameters.SetMaterialProperties(properties);
+    parameters.GetOptions().Set(ConstitutiveLaw::COMPUTE_STRESS, true);
     parameters.GetOptions().Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, true);
     parameters.SetStrainVector(displacement);
     parameters.SetStressVector(force);
@@ -61,6 +62,33 @@ KRATOS_TEST_CASE_IN_SUITE(LinearNodalSpringConstitutiveLaw_CheckThrowsWithoutSti
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         law.Check(properties, geometry, process_info),
         "NODAL_DISPLACEMENT_STIFFNESS is not defined in the material properties");
+}
+
+KRATOS_TEST_CASE_IN_SUITE(LinearNodalSpringConstitutiveLaw_ThrowsForWrongStrainOrInitialStateSize, KratosStructuralMechanicsFastSuite)
+{
+    LinearNodalSpringConstitutiveLaw law;
+
+    Properties properties;
+    properties[NODAL_DISPLACEMENT_STIFFNESS] = array_1d<double, 3>{2.0, 3.0, 4.0};
+
+    Vector force(3);
+    ConstitutiveLaw::Parameters parameters;
+    parameters.SetMaterialProperties(properties);
+    parameters.GetOptions().Set(ConstitutiveLaw::COMPUTE_STRESS, true);
+    parameters.SetStressVector(force);
+
+    // A 2-component displacement
+    Vector displacement_2d(2, 1.0);
+    parameters.SetStrainVector(displacement_2d);
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(law.CalculateMaterialResponsePK2(parameters),
+                                      "must have 3 components, but it has 2");
+
+    // A Voigt-sized (3D) initial state, as e.g. set by the SetInitialStateProcess<3>
+    Vector displacement(3, 1.0);
+    parameters.SetStrainVector(displacement);
+    law.SetInitialState(Kratos::make_intrusive<InitialState>(ZeroVector(6), ZeroVector(6)));
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(law.CalculateMaterialResponsePK2(parameters),
+                                      "must have 3 components (an initial displacement and force), but they have 6 and 6");
 }
 
 } // namespace Kratos::Testing

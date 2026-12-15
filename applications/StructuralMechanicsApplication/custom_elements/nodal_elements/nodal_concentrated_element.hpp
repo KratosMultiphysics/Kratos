@@ -146,11 +146,30 @@ public:
 
 
     /**
-     * @brief Creates the constitutive law of the spring, if a CONSTITUTIVE_LAW is defined in the properties.
-     * Without a constitutive law, the elemental NODAL_DISPLACEMENT_STIFFNESS is used (F = K * u).
+     * @brief Creates the constitutive law of the spring: the CONSTITUTIVE_LAW of the properties if it is a nodal spring law
+     * (see HasNodalSpringLawInProperties), otherwise a LinearNodalSpringConstitutiveLaw with the elemental
+     * NODAL_DISPLACEMENT_STIFFNESS as stiffness (F = K * u). A CONSTITUTIVE_LAW of e.g. a continuum or truss element
+     * that shares the properties is thereby ignored.
      * @param rCurrentProcessInfo the current process info instance
      */
     void Initialize(const ProcessInfo& rCurrentProcessInfo) override;
+
+    /**
+     * @brief Initializes the material response of the constitutive law (if it requires so)
+     * @param rCurrentProcessInfo the current process info instance
+     */
+    void InitializeSolutionStep(const ProcessInfo& rCurrentProcessInfo) override;
+
+    /**
+     * @brief Finalizes the material response of the constitutive law (if it requires so), e.g. to update its history
+     * @param rCurrentProcessInfo the current process info instance
+     */
+    void FinalizeSolutionStep(const ProcessInfo& rCurrentProcessInfo) override;
+
+    /**
+     * @brief Resets the constitutive law of the spring
+     */
+    void ResetConstitutiveLaw() override;
 
     //************* COMPUTING  METHODS
 
@@ -209,7 +228,7 @@ public:
         ) override;
 
     /**
-     * Get the constitutive law on the (single) integration point of the Element (empty without a constitutive law)
+     * Get the constitutive law on the (single) integration point of the Element (empty if the Element is not initialized)
      * @param rVariable: the variable to calculate (CONSTITUTIVE_LAW)
      * @param rOutput: the constitutive laws
      * @param rCurrentProcessInfo: the current process info instance
@@ -349,12 +368,22 @@ private:
 
     ///@name Static Member Variables
     ///@{
+
+    /// Strain (displacement) size of the constitutive law of the spring, also for a 2D element
+    static constexpr SizeType msStrainSize = 3;
+
     ///@}
     ///@name Member Variables
     ///@{
 
-    /// Optional constitutive law of the spring
+    /// Constitutive law of the spring (created in Initialize)
     ConstitutiveLaw::Pointer mpConstitutiveLaw = nullptr;
+
+    /// Whether the spring uses the default linear law with the elemental NODAL_DISPLACEMENT_STIFFNESS (decided in Initialize)
+    bool mUseDefaultLaw = true;
+
+    /// The material properties of the default linear law (created when first needed, not serialized)
+    mutable Properties::Pointer mpDefaultLawProperties = nullptr;
 
     ///@}
     ///@name Private Operators
@@ -364,15 +393,46 @@ private:
     ///@{
 
     /**
-     * Calculates the force F and the stiffness K of the spring (always 3 components: x, y and z), either from
-     * the constitutive law or, without a constitutive law, from the elemental NODAL_DISPLACEMENT_STIFFNESS (F = K * u)
+     * Checks whether the properties hold a CONSTITUTIVE_LAW that describes a nodal spring of this element, i.e. a law whose
+     * strain (displacement) and stress (force) vectors have one component per direction in 3D: its strain size and working
+     * space dimension are 3, also for a 2D element (which uses the x and y components)
+     */
+    bool HasNodalSpringLawInProperties() const;
+
+    /**
+     * Gets the material properties of the constitutive law of the spring: the properties of the element, or, for the default
+     * linear law, properties with the (current) elemental NODAL_DISPLACEMENT_STIFFNESS
+     */
+    const Properties& GetSpringLawProperties() const;
+
+    /**
+     * Creates the parameters to evaluate the constitutive law of the spring, whose "strain" is the displacement of the node
+     * @param rDisplacement: the displacement of the node (output, the strain vector)
+     * @param rForce: the force of the spring (the stress vector)
+     * @param rStiffness: the stiffness matrix of the spring (the constitutive matrix)
+     * @param ComputeStiffness: whether the stiffness matrix is computed
+     * @param rCurrentProcessInfo: the current process info instance
+     */
+    ConstitutiveLaw::Parameters CreateConstitutiveLawParameters(
+        Vector& rDisplacement,
+        Vector& rForce,
+        Matrix& rStiffness,
+        const bool ComputeStiffness,
+        const ProcessInfo& rCurrentProcessInfo
+        ) const;
+
+    /**
+     * Calculates the force F and the stiffness K of the spring with its constitutive law (3 components, of which a 2D
+     * element uses the x and y components). Before Initialize, a linear spring without initial state is used.
      * @param rForce: the force of the spring
      * @param rStiffness: the stiffness matrix of the spring
+     * @param ComputeStiffness: whether the stiffness matrix is computed
      * @param rCurrentProcessInfo: the current process info instance
      */
     void CalculateSpringForceAndStiffness(
         Vector& rForce,
         Matrix& rStiffness,
+        const bool ComputeStiffness,
         const ProcessInfo& rCurrentProcessInfo
         ) const;
 

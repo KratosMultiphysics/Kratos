@@ -26,7 +26,9 @@ namespace Kratos
  *   F = K * (u - u_0) + F_0
  * where u_0 and F_0 are the initial strain and stress of the InitialState (if any). This allows e.g. a staged
  * analysis to keep the force of the spring by setting the final force of the previous stage as initial stress.
- * The strain and stress vectors always have three components (x, y, z), also for 2D elements.
+ * The strain and stress vectors always have three components (x, y, z), also for 2D elements. This also holds for the
+ * vectors of the InitialState, so a process that sets a Voigt-sized initial state (e.g. the SetInitialStateProcess)
+ * must not be applied to nodal springs: in 3D this is detected, in 2D (Voigt size 3) it is not.
  */
 class KRATOS_API(STRUCTURAL_MECHANICS_APPLICATION) LinearNodalSpringConstitutiveLaw : public ConstitutiveLaw
 {
@@ -46,6 +48,13 @@ public:
     bool RequiresFinalizeMaterialResponse() override { return false; }
 
     void CalculateMaterialResponsePK2(Parameters& rValues) override;
+
+    void ResetMaterial(const Properties&   rMaterialProperties,
+                       const GeometryType& rElementGeometry,
+                       const Vector&       rShapeFunctionsValues) override
+    {
+        // A linear spring has no internal variables to reset
+    }
 
     int Check(const Properties&   rMaterialProperties,
               const GeometryType& rElementGeometry,

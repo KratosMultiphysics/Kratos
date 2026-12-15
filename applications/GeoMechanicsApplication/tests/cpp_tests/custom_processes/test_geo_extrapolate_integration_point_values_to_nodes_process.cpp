@@ -481,20 +481,20 @@ KRATOS_TEST_CASE_IN_SUITE(TestExtrapolationProcess_ExtrapolatesMatrixCorrectlyFo
     const auto dummy_process_info = ProcessInfo{};
     r_model_part.Elements()[1].SetValuesOnIntegrationPoints(
         r_test_variable,
-        {Matrix(3, 3, -inv_sqrt3), Matrix(3, 3, inv_sqrt3), Matrix(3, 3, inv_sqrt3), Matrix(3, 3, -inv_sqrt3)},
+        {Matrix(ScalarMatrix(3, 3, -inv_sqrt3)), Matrix(ScalarMatrix(3, 3, inv_sqrt3)), Matrix(ScalarMatrix(3, 3, inv_sqrt3)), Matrix(ScalarMatrix(3, 3, -inv_sqrt3))},
         dummy_process_info);
 
     // Linear field in y between -1 and 1
     r_model_part.Elements()[2].SetValuesOnIntegrationPoints(
         r_test_variable,
-        {Matrix(3, 3, -inv_sqrt3), Matrix(3, 3, -inv_sqrt3), Matrix(3, 3, inv_sqrt3), Matrix(3, 3, inv_sqrt3)},
+        {Matrix(ScalarMatrix(3, 3, -inv_sqrt3)), Matrix(ScalarMatrix(3, 3, -inv_sqrt3)), Matrix(ScalarMatrix(3, 3, inv_sqrt3)), Matrix(ScalarMatrix(3, 3, inv_sqrt3))},
         dummy_process_info);
 
     CreateAndRunExtrapolationProcess(model, CreateExtrapolationProcessSettings(r_model_part, r_test_variable));
 
     const auto expected_values =
-        std::vector{Matrix(3, 3, -1.0), Matrix(3, 3, 0.0),  Matrix(3, 3, 1.0),
-                    Matrix(3, 3, -1.0), Matrix(3, 3, -1.0), Matrix(3, 3, 1.0)};
+        std::vector{Matrix(ScalarMatrix(3, 3, -1.0)), Matrix(ScalarMatrix(3, 3, 0.0)),  Matrix(ScalarMatrix(3, 3, 1.0)),
+                    Matrix(ScalarMatrix(3, 3, -1.0)), Matrix(ScalarMatrix(3, 3, -1.0)), Matrix(ScalarMatrix(3, 3, 1.0))};
     AssertNodalValues(r_model_part.Nodes(), r_test_variable, expected_values);
 }
 
@@ -514,19 +514,19 @@ KRATOS_TEST_CASE_IN_SUITE(TestExtrapolationProcess_ExtrapolatesVectorCorrectlyFo
     const auto dummy_process_info = ProcessInfo{};
     r_model_part.Elements()[1].SetValuesOnIntegrationPoints(
         r_test_variable,
-        std::vector{Vector(6, -inv_sqrt3), Vector(6, inv_sqrt3), Vector(6, inv_sqrt3), Vector(6, -inv_sqrt3)},
+        std::vector{Vector(ScalarVector(6, -inv_sqrt3)), Vector(ScalarVector(6, inv_sqrt3)), Vector(ScalarVector(6, inv_sqrt3)), Vector(ScalarVector(6, -inv_sqrt3))},
         dummy_process_info);
 
     // Linear field in y between -1 and 1
     r_model_part.Elements()[2].SetValuesOnIntegrationPoints(
         r_test_variable,
-        std::vector{Vector(6, -inv_sqrt3), Vector(6, -inv_sqrt3), Vector(6, inv_sqrt3), Vector(6, inv_sqrt3)},
+        std::vector{Vector(ScalarVector(6, -inv_sqrt3)), Vector(ScalarVector(6, -inv_sqrt3)), Vector(ScalarVector(6, inv_sqrt3)), Vector(ScalarVector(6, inv_sqrt3))},
         dummy_process_info);
 
     CreateAndRunExtrapolationProcess(model, CreateExtrapolationProcessSettings(r_model_part, r_test_variable));
 
-    const auto expected_values = std::vector{Vector(6, -1.0), Vector(6, 0.0),  Vector(6, 1.0),
-                                             Vector(6, -1.0), Vector(6, -1.0), Vector(6, 1.0)};
+    const auto expected_values = std::vector{Vector(ScalarVector(6, -1.0)), Vector(ScalarVector(6, 0.0)),  Vector(ScalarVector(6, 1.0)),
+                                             Vector(ScalarVector(6, -1.0)), Vector(ScalarVector(6, -1.0)), Vector(ScalarVector(6, 1.0))};
     AssertNodalValues(r_model_part.Nodes(), r_test_variable, expected_values);
 }
 
@@ -546,22 +546,22 @@ KRATOS_TEST_CASE_IN_SUITE(TestExtrapolationProcess_ExtrapolatesArrayCorrectlyFor
     const auto dummy_process_info = ProcessInfo{};
     r_model_part.Elements()[1].SetValuesOnIntegrationPoints(
         r_test_variable,
-        std::vector{array_1d<double, 3>(3, -inv_sqrt3), array_1d<double, 3>(3, inv_sqrt3),
-                    array_1d<double, 3>(3, inv_sqrt3), array_1d<double, 3>(3, -inv_sqrt3)},
+        std::vector{array_1d<double, 3>(ScalarVector(3, -inv_sqrt3)), array_1d<double, 3>(ScalarVector(3, inv_sqrt3)),
+                    array_1d<double, 3>(ScalarVector(3, inv_sqrt3)), array_1d<double, 3>(ScalarVector(3, -inv_sqrt3))},
         dummy_process_info);
 
     // Linear field in y between -1 and 1
     r_model_part.Elements()[2].SetValuesOnIntegrationPoints(
         r_test_variable,
-        std::vector{array_1d<double, 3>(3, -inv_sqrt3), array_1d<double, 3>(3, -inv_sqrt3),
-                    array_1d<double, 3>(3, inv_sqrt3), array_1d<double, 3>(3, inv_sqrt3)},
+        std::vector{array_1d<double, 3>(ScalarVector(3, -inv_sqrt3)), array_1d<double, 3>(ScalarVector(3, -inv_sqrt3)),
+                    array_1d<double, 3>(ScalarVector(3, inv_sqrt3)), array_1d<double, 3>(ScalarVector(3, inv_sqrt3))},
         dummy_process_info);
 
     CreateAndRunExtrapolationProcess(model, CreateExtrapolationProcessSettings(r_model_part, r_test_variable));
 
     const auto expected_values = std::vector{
-        array_1d<double, 3>(3, -1.0), array_1d<double, 3>(3, 0.0),  array_1d<double, 3>(3, 1.0),
-        array_1d<double, 3>(3, -1.0), array_1d<double, 3>(3, -1.0), array_1d<double, 3>(3, 1.0)};
+        array_1d<double, 3>(ScalarVector(3, -1.0)), array_1d<double, 3>(ScalarVector(3, 0.0)),  array_1d<double, 3>(ScalarVector(3, 1.0)),
+        array_1d<double, 3>(ScalarVector(3, -1.0)), array_1d<double, 3>(ScalarVector(3, -1.0)), array_1d<double, 3>(ScalarVector(3, 1.0))};
     AssertNodalValues(r_model_part.Nodes(), r_test_variable, expected_values);
 }
 
@@ -581,28 +581,28 @@ KRATOS_TEST_CASE_IN_SUITE(TestExtrapolationProcess_ExtrapolatesArrayCorrectlyFor
     const auto dummy_process_info = ProcessInfo{};
     r_model_part.Elements()[1].SetValuesOnIntegrationPoints(
         r_test_variable,
-        std::vector{array_1d<double, 3>(3, -inv_sqrt3), array_1d<double, 3>(3, inv_sqrt3),
-                    array_1d<double, 3>(3, inv_sqrt3), array_1d<double, 3>(3, -inv_sqrt3)},
+        std::vector{array_1d<double, 3>(ScalarVector(3, -inv_sqrt3)), array_1d<double, 3>(ScalarVector(3, inv_sqrt3)),
+                    array_1d<double, 3>(ScalarVector(3, inv_sqrt3)), array_1d<double, 3>(ScalarVector(3, -inv_sqrt3))},
         dummy_process_info);
 
     // Linear field in y between -1 and 1
     r_model_part.Elements()[2].SetValuesOnIntegrationPoints(
         r_test_variable,
-        std::vector{array_1d<double, 3>(3, -2. / 3.), array_1d<double, 3>(3, -2. / 3.),
-                    array_1d<double, 3>(3, 1. / 3.)},
+        std::vector{array_1d<double, 3>(ScalarVector(3, -2. / 3.)), array_1d<double, 3>(ScalarVector(3, -2. / 3.)),
+                    array_1d<double, 3>(ScalarVector(3, 1. / 3.))},
         dummy_process_info);
 
     r_model_part.Elements()[3].SetValuesOnIntegrationPoints(
         r_test_variable,
-        std::vector{array_1d<double, 3>(3, 2. / 3.), array_1d<double, 3>(3, 2. / 3.),
-                    array_1d<double, 3>(3, -1. / 3.)},
+        std::vector{array_1d<double, 3>(ScalarVector(3, 2. / 3.)), array_1d<double, 3>(ScalarVector(3, 2. / 3.)),
+                    array_1d<double, 3>(ScalarVector(3, -1. / 3.))},
         dummy_process_info);
 
     CreateAndRunExtrapolationProcess(model, CreateExtrapolationProcessSettings(r_model_part, r_test_variable));
 
     const auto expected_values = std::vector{
-        array_1d<double, 3>(3, -1.0), array_1d<double, 3>(3, 0.0),  array_1d<double, 3>(3, 1.0),
-        array_1d<double, 3>(3, -1.0), array_1d<double, 3>(3, -1.0), array_1d<double, 3>(3, 1.0)};
+        array_1d<double, 3>(ScalarVector(3, -1.0)), array_1d<double, 3>(ScalarVector(3, 0.0)),  array_1d<double, 3>(ScalarVector(3, 1.0)),
+        array_1d<double, 3>(ScalarVector(3, -1.0)), array_1d<double, 3>(ScalarVector(3, -1.0)), array_1d<double, 3>(ScalarVector(3, 1.0))};
     AssertNodalValues(r_model_part.Nodes(), r_test_variable, expected_values);
 }
 
