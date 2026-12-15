@@ -16,6 +16,7 @@
 #include <pybind11/numpy.h>
 
 // Project includes
+#include "includes/model_part.h"
 #include "containers/distributed_system_vector.h"
 #include "containers/distributed_sparse_graph.h"
 #include "containers/distributed_numbering.h"
@@ -23,6 +24,7 @@
 #include "containers/distributed_vector_exporter.h"
 #include "containers/distributed_csr_matrix.h"
 #include "add_distributed_sparse_matrices_to_python.h"
+#include "python/sparse_matrix_python_assembly_utils.h"
 #include "mpi/utilities/amgcl_distributed_csr_spmm_utilities.h"
 
 namespace Kratos::Python {
@@ -32,6 +34,9 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
     namespace py = pybind11;
     typedef std::size_t IndexType;
     typedef std::size_t MPIIndexType;
+
+    using ElementsContainerType = typename ModelPart::ElementsContainerType;
+    using ConditionsContainerType = typename ModelPart::ConditionsContainerType;
 
     py::class_<DistributedNumbering<IndexType>,DistributedNumbering<IndexType>::Pointer>(m,"DistributedNumbering")
         .def(py::init<const DataCommunicator&, IndexType>())
@@ -83,7 +88,7 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         .def("__str__", PrintObject<DistributedSparseGraph<IndexType>>)
         ;
 
-    py::class_<DistributedSystemVector<double,IndexType>,  DistributedSystemVector<double,IndexType>::Pointer>(m,"DistributedSystemVector")
+    py::class_<DistributedSystemVector<double,IndexType>,  DistributedSystemVector<double,IndexType>::Pointer>(m,"DistributedSystemVector", py::buffer_protocol())
         .def(py::init<const DistributedSparseGraph<IndexType>&>())
         .def(py::init<DistributedSystemVector<double,IndexType>&>())
         .def(py::init<const DistributedNumbering<IndexType>&>())
@@ -93,8 +98,77 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         .def("GetComm", &DistributedSystemVector<double,IndexType>::GetComm, py::return_value_policy::reference_internal)
         .def("LocalSize", [](const DistributedSystemVector<double,IndexType>& self)
             {return self.LocalSize();})
-        .def("GetLocalData", [](DistributedSystemVector<double,IndexType>& self) -> DenseVector<double>&
-             {return self.GetLocalData();}, py::return_value_policy::reference_internal)
+        .def("NonLocalSize", &DistributedSystemVector<double,IndexType>::NonLocalSize)
+        .def("TotalBufferSize", &DistributedSystemVector<double,IndexType>::TotalBufferSize)
+        .def("FinalizeNonLocalStructure", &DistributedSystemVector<double,IndexType>::FinalizeNonLocalStructure)
+        .def("FindValueIndex", &DistributedSystemVector<double,IndexType>::FindValueIndex)
+        .def("Has", &DistributedSystemVector<double,IndexType>::Has)
+        .def("AssembleEntry", &DistributedSystemVector<double,IndexType>::AssembleEntry)
+        .def("GetLocalData", [](DistributedSystemVector<double,IndexType>& self) {
+            return py::array_t<double>(
+                self.local_value_data().size(),
+                self.local_value_data().begin(),
+                py::cast(self)
+            );
+        }, py::return_value_policy::reference_internal)
+        .def("CopyLocalDataAsVector", [](const DistributedSystemVector<double,IndexType>& self) {
+            return self.GetLocalData().ToDenseVector();
+        })
+        .def_buffer([](DistributedSystemVector<double,IndexType>& self) -> py::buffer_info {
+            return py::buffer_info(
+                self.local_value_data().data(),
+                sizeof(double),
+                py::format_descriptor<double>::format(),
+                1,
+                { self.LocalSize() },
+                { sizeof(double) }
+            );
+        })
+        .def("value_data", [](DistributedSystemVector<double,IndexType>& self) {
+            return py::array_t<double>(
+                self.value_data().size(),
+                self.value_data().begin(),
+                py::cast(self)
+            );
+        }, py::return_value_policy::reference_internal)
+        .def("local_value_data", [](DistributedSystemVector<double,IndexType>& self) {
+            return py::array_t<double>(
+                self.local_value_data().size(),
+                self.local_value_data().begin(),
+                py::cast(self)
+            );
+        }, py::return_value_policy::reference_internal)
+        .def("non_local_value_data", [](DistributedSystemVector<double,IndexType>& self) {
+            return py::array_t<double>(
+                self.non_local_value_data().size(),
+                self.non_local_value_data().begin(),
+                py::cast(self)
+            );
+        }, py::return_value_policy::reference_internal)
+        .def("GetEquationIdVectorIndices", [](DistributedSystemVector<double,IndexType>& rV, const py::array_t<int>& rConnectivities) {
+            return SparseAssemblyPythonUtils::GetEquationIdVectorIndices<int>(rV, rConnectivities);
+        }, py::return_value_policy::move)
+        .def("GetEquationIdVectorIndices", [](DistributedSystemVector<double,IndexType>& rV, const py::array_t<int64_t>& rConnectivities) {
+            return SparseAssemblyPythonUtils::GetEquationIdVectorIndices<int64_t>(rV, rConnectivities);
+        }, py::return_value_policy::move)
+        .def("GetEquationIdVectorIndices", [](DistributedSystemVector<double,IndexType>& rV, const ElementsContainerType& rElements, const ProcessInfo& rProcessInfo) {
+            return SparseAssemblyPythonUtils::GetEquationIdVectorIndices<int, DistributedSystemVector<double,IndexType>, ElementsContainerType>(rV, rElements, rProcessInfo);
+        }, py::return_value_policy::move)
+        .def("GetEquationIdVectorIndices", [](DistributedSystemVector<double,IndexType>& rV, const ConditionsContainerType& rConditions, const ProcessInfo& rProcessInfo) {
+            return SparseAssemblyPythonUtils::GetEquationIdVectorIndices<int, DistributedSystemVector<double,IndexType>, ConditionsContainerType>(rV, rConditions, rProcessInfo);
+        }, py::return_value_policy::move)
+        .def("AssembleWithVectorIndices", [](DistributedSystemVector<double,IndexType>& rV, const py::array_t<double>& rRightHandSideContributions, const py::array_t<int>& rEqIdsVecIndices) {
+            SparseAssemblyPythonUtils::AssembleVectorWithIndicesTemplated<int>(rRightHandSideContributions, rEqIdsVecIndices, rV);
+        })
+        .def("AssembleWithVectorIndices", [](DistributedSystemVector<double,IndexType>& rV, const py::array_t<double>& rRightHandSideContributions, const py::array_t<int64_t>& rEqIdsVecIndices) {
+            SparseAssemblyPythonUtils::AssembleVectorWithIndicesTemplated<int64_t>(rRightHandSideContributions, rEqIdsVecIndices, rV);
+        })
+        .def("AssembleWithEquationIds", [](DistributedSystemVector<double,IndexType>& rV, const py::array_t<double>& rRightHandSideContributions, const py::array_t<int>& rEqIds) {
+            SparseAssemblyPythonUtils::AssembleVectorWithEquationIdsTemplated<int>(rRightHandSideContributions, rEqIds, rV);
+        })
+        .def("AssembleWithEquationIds", [](DistributedSystemVector<double,IndexType>& rV, const py::array_t<double>& rRightHandSideContributions, const py::array_t<int64_t>& rEqIds) {
+            SparseAssemblyPythonUtils::AssembleVectorWithEquationIdsTemplated<int64_t>(rRightHandSideContributions, rEqIds, rV);
+        })
         .def("GetNumbering", &DistributedSystemVector<double,IndexType>::GetNumbering, py::return_value_policy::reference_internal)
         .def("Size", &DistributedSystemVector<double,IndexType>::Size)
         .def("size", &DistributedSystemVector<double,IndexType>::Size)
@@ -117,7 +191,7 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         .def("__isub__", [](DistributedSystemVector<double,IndexType>& self, const DistributedSystemVector<double,IndexType>& other_vec) -> DistributedSystemVector<double,IndexType>& {self -= other_vec;  return self;}, py::is_operator() )
         .def("__imul__", [](DistributedSystemVector<double,IndexType>& self, const double& value) -> DistributedSystemVector<double,IndexType>& { self*=value; return self;}, py::is_operator() )
         .def("__itruediv__", [](DistributedSystemVector<double,IndexType>& self, const double& value) -> DistributedSystemVector<double,IndexType>& { self/=value; return self;} , py::is_operator())
-        .def("SetLocalData", [](DistributedSystemVector<double,IndexType>& self, const DenseVector<double>& data) { noalias(self.GetLocalData()) = data; })
+        .def("SetLocalData", [](DistributedSystemVector<double,IndexType>& self, const DenseVector<double>& data) { self.GetLocalData() = data; })
         .def("Assign", [](DistributedSystemVector<double,IndexType>& self, const DistributedSystemVector<double,IndexType>& other_vec){self = other_vec; } )
         .def("Add", [](DistributedSystemVector<double,IndexType>& self, const DistributedSystemVector<double,IndexType>& other_vec){self += other_vec; } )
         .def("Sub", [](DistributedSystemVector<double,IndexType>& self, const DistributedSystemVector<double,IndexType>& other_vec){self -= other_vec;  } )
@@ -243,6 +317,66 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
             })
         .def("ApplyHomogeneousDirichlet", &DistributedCsrMatrix<double,IndexType>::ApplyHomogeneousDirichlet )
         .def("ToSerialCSR", &DistributedCsrMatrix<double,IndexType>::ToSerialCSR )
+        .def("FindValueIndex", &DistributedCsrMatrix<double,IndexType>::FindValueIndex)
+        .def("Has", &DistributedCsrMatrix<double,IndexType>::Has)
+        .def("IsContiguousLayout", &DistributedCsrMatrix<double,IndexType>::IsContiguousLayout)
+        .def("RebuildContiguousLayout", &DistributedCsrMatrix<double,IndexType>::RebuildContiguousLayout)
+        .def("diag_nnz", &DistributedCsrMatrix<double,IndexType>::diag_nnz)
+        .def("off_diag_nnz", &DistributedCsrMatrix<double,IndexType>::off_diag_nnz)
+        .def("non_local_nnz", &DistributedCsrMatrix<double,IndexType>::non_local_nnz)
+        .def("total_cached_values_size", &DistributedCsrMatrix<double,IndexType>::total_cached_values_size)
+        .def("raw_index1_data", [](DistributedCsrMatrix<double,IndexType>& self) {
+            return py::array_t<IndexType>(
+                self.raw_index1_data().size(),
+                self.raw_index1_data().begin(),
+                py::cast(self)
+            );
+        }, py::return_value_policy::reference_internal)
+        .def("raw_index2_data", [](DistributedCsrMatrix<double,IndexType>& self) {
+            return py::array_t<IndexType>(
+                self.raw_index2_data().size(),
+                self.raw_index2_data().begin(),
+                py::cast(self)
+            );
+        }, py::return_value_policy::reference_internal)
+        .def("value_data", [](DistributedCsrMatrix<double,IndexType>& self) {
+            return py::array_t<double>(
+                self.value_data().size(),
+                self.value_data().begin(),
+                py::cast(self)
+            );
+        }, py::return_value_policy::reference_internal)
+        .def("non_local_value_data", [](DistributedCsrMatrix<double,IndexType>& self) {
+            return py::array_t<double>(
+                self.non_local_value_data().size(),
+                self.non_local_value_data().begin(),
+                py::cast(self)
+            );
+        }, py::return_value_policy::reference_internal)
+        .def("GetEquationIdCsrIndices", [](const DistributedCsrMatrix<double,IndexType>& rA, const py::array_t<int>& rConnectivities) {
+            return SparseAssemblyPythonUtils::GetEquationIdCsrIndices<int>(rA, rConnectivities);
+        }, py::return_value_policy::move)
+        .def("GetEquationIdCsrIndices", [](const DistributedCsrMatrix<double,IndexType>& rA, const py::array_t<int64_t>& rConnectivities) {
+            return SparseAssemblyPythonUtils::GetEquationIdCsrIndices<int64_t>(rA, rConnectivities);
+        }, py::return_value_policy::move)
+        .def("GetEquationIdCsrIndices", [](const DistributedCsrMatrix<double,IndexType>& rA, const ElementsContainerType& rElements, const ProcessInfo& rProcessInfo) {
+            return SparseAssemblyPythonUtils::GetEquationIdCsrIndices<int, DistributedCsrMatrix<double,IndexType>, ElementsContainerType>(rA, rElements, rProcessInfo);
+        }, py::return_value_policy::move)
+        .def("GetEquationIdCsrIndices", [](const DistributedCsrMatrix<double,IndexType>& rA, const ConditionsContainerType& rConditions, const ProcessInfo& rProcessInfo) {
+            return SparseAssemblyPythonUtils::GetEquationIdCsrIndices<int, DistributedCsrMatrix<double,IndexType>, ConditionsContainerType>(rA, rConditions, rProcessInfo);
+        }, py::return_value_policy::move)
+        .def("AssembleWithCsrIndices", [](DistributedCsrMatrix<double,IndexType>& rA, const py::array_t<double>& rLeftHandSideContributions, const py::array_t<int>& rEqIdsCsrIndices) {
+            SparseAssemblyPythonUtils::AssembleWithCsrIndicesTemplated<int>(rLeftHandSideContributions, rEqIdsCsrIndices, rA);
+        })
+        .def("AssembleWithCsrIndices", [](DistributedCsrMatrix<double,IndexType>& rA, const py::array_t<double>& rLeftHandSideContributions, const py::array_t<int64_t>& rEqIdsCsrIndices) {
+            SparseAssemblyPythonUtils::AssembleWithCsrIndicesTemplated<int64_t>(rLeftHandSideContributions, rEqIdsCsrIndices, rA);
+        })
+        .def("AssembleWithEquationIds", [](DistributedCsrMatrix<double,IndexType>& rA, const py::array_t<double>& rLeftHandSideContributions, const py::array_t<int>& rEqIds) {
+            SparseAssemblyPythonUtils::AssembleWithEquationIdsTemplated<int>(rLeftHandSideContributions, rEqIds, rA);
+        })
+        .def("AssembleWithEquationIds", [](DistributedCsrMatrix<double,IndexType>& rA, const py::array_t<double>& rLeftHandSideContributions, const py::array_t<int64_t>& rEqIds) {
+            SparseAssemblyPythonUtils::AssembleWithEquationIdsTemplated<int64_t>(rLeftHandSideContributions, rEqIds, rA);
+        })
         .def("__str__", PrintObject<DistributedCsrMatrix<double,IndexType>>);
 }
 

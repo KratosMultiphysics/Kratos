@@ -15,8 +15,10 @@
 // System includes
 #include <iostream>
 #include <limits>
+#include <algorithm>
 #include <span/span.hpp>
 
+#include "containers/sparse_graph.h"
 #include "containers/sparse_contiguous_row_graph.h"
 #include "containers/system_vector.h"
 #include "utilities/parallel_utilities.h"
@@ -137,7 +139,7 @@ public:
 
         // Assemble data from matrix map
         this->BeginAssemble();
-        for (const auto item : rMatrixMap) {
+        for (const auto& item : rMatrixMap) {
             IndexType I = item.first.first;
             IndexType J = item.first.second;
             TDataType value = item.second;
@@ -208,22 +210,28 @@ public:
     /// Move assignment operator
     CsrMatrix& operator=(CsrMatrix&& rOtherMatrix)
     {
-        mpComm = rOtherMatrix.mpComm;
-        mIsOwnerOfData=rOtherMatrix.mIsOwnerOfData;
-        rOtherMatrix.mIsOwnerOfData=false;
+        if (this != &rOtherMatrix) {
+            AssignIndex1Data(nullptr,0);
+            AssignIndex2Data(nullptr,0);
+            AssignValueData(nullptr,0);
 
-        //swap the pointers to take owership of data
-        mpRowIndicesData = rOtherMatrix.mpRowIndicesData;
-        mpColIndicesData = rOtherMatrix.mpColIndicesData;
-        mpValuesVectorData = rOtherMatrix.mpValuesVectorData;
+            mpComm = rOtherMatrix.mpComm;
+            mIsOwnerOfData=rOtherMatrix.mIsOwnerOfData;
+            rOtherMatrix.mIsOwnerOfData=false;
 
-        //here we assign the span
-        mRowIndices = rOtherMatrix.mRowIndices;
-        mColIndices = rOtherMatrix.mColIndices;
-        mValuesVector = rOtherMatrix.mValuesVector;
+            //swap the pointers to take owership of data
+            mpRowIndicesData = rOtherMatrix.mpRowIndicesData;
+            mpColIndicesData = rOtherMatrix.mpColIndicesData;
+            mpValuesVectorData = rOtherMatrix.mpValuesVectorData;
 
-        mNrows = rOtherMatrix.mNrows;
-        mNcols = rOtherMatrix.mNcols;
+            //here we assign the span
+            mRowIndices = rOtherMatrix.mRowIndices;
+            mColIndices = rOtherMatrix.mColIndices;
+            mValuesVector = rOtherMatrix.mValuesVector;
+
+            mNrows = rOtherMatrix.mNrows;
+            mNcols = rOtherMatrix.mNcols;
+        }
         return *this;
     }
     ///@}
@@ -320,6 +328,10 @@ public:
 
     void ComputeColSize()
     {
+        if (mColIndices.empty()) {
+            mNcols = 0;
+            return;
+        }
         //compute the max id
         IndexType max_col = IndexPartition<IndexType>(mColIndices.size()).template for_each< MaxReduction<double> >([&](IndexType i)
         {
@@ -400,6 +412,9 @@ public:
 
     IndexType FindValueIndex(IndexType I, IndexType J) const
     {
+        if (I >= size1()) {
+            return std::numeric_limits<IndexType>::max();
+        }
         const IndexType row_begin = index1_data()[I];
         const IndexType row_end = index1_data()[I+1];
         return BinarySearch(index2_data(), row_begin, row_end, J);
@@ -572,6 +587,7 @@ public:
         KRATOS_DEBUG_ERROR_IF(rMatrixInput.size2() != EquationId.size()) << "sizes of matrix and equation id do not match in Assemble" << std::endl;
 
         const unsigned int local_size = rMatrixInput.size1();
+        if (local_size == 0) return;
 
         for (unsigned int i_local = 0; i_local < local_size; ++i_local) {
             const IndexType I = EquationId[i_local];
@@ -591,10 +607,10 @@ public:
 
                 if(k+1<row_end && index2_data()[k+1] == J) {
                     k = k+1;
-                } else if(J > lastJ) { //note that the case k+2 >= index2_data().size() should be impossible
+                } else if(J > lastJ) {
                     k = BinarySearch(index2_data(), k+2, row_end, J);
                 } else if(J < lastJ) {
-                    k = BinarySearch(index2_data(), row_begin, k-1, J);
+                    k = BinarySearch(index2_data(), row_begin, k, J);
                 }
                 //the last missing case is J == lastJ, which should never happen in FEM. If that happens we can reuse k
 
@@ -615,6 +631,7 @@ public:
         KRATOS_DEBUG_ERROR_IF(rMatrixInput.size2() != EquationId.size()) << "sizes of matrix and equation id do not match in Assemble" << std::endl;
 
         const unsigned int local_size = rMatrixInput.size1();
+        if (local_size == 0) return;
 
         for (unsigned int i_local = 0; i_local < local_size; ++i_local) {
             const IndexType I = EquationId[i_local];
@@ -636,10 +653,10 @@ public:
 
                         if(k+1<row_end && index2_data()[k+1] == J) {
                             k = k+1;
-                        } else if(J > lastJ) { //note that the case k+2 >= index2_data().size() should be impossible
+                        } else if(J > lastJ) {
                             k = BinarySearch(index2_data(), k+2, row_end, J);
                         } else if(J < lastJ) {
-                            k = BinarySearch(index2_data(), row_begin, k-1, J);
+                            k = BinarySearch(index2_data(), row_begin, k, J);
                         }
                         //the last missing case is J == lastJ, which should never happen in FEM. If that happens we can reuse k
 
@@ -664,6 +681,7 @@ public:
 
         const unsigned int local_size = rMatrixInput.size1();
         const unsigned int col_size = rMatrixInput.size2();
+        if (local_size == 0 || col_size == 0) return;
 
         for (unsigned int i_local = 0; i_local < local_size; ++i_local) {
             const IndexType I = RowEquationId[i_local];
@@ -683,10 +701,10 @@ public:
 
                 if(k+1<row_end && index2_data()[k+1] == J) {
                     k = k+1;
-                } else if(J > lastJ) { //note that the case k+2 >= index2_data().size() should be impossible
+                } else if(J > lastJ) {
                     k = BinarySearch(index2_data(), k+2, row_end, J);
                 } else if(J < lastJ) {
-                    k = BinarySearch(index2_data(), row_begin, k-1, J);
+                    k = BinarySearch(index2_data(), row_begin, k, J);
                 }
                 //the last case is J == lastJ, which should never happen in FEM. If that happens we can reuse k
                 AtomicAdd(value_data()[k], rMatrixInput(i_local,j_local));
@@ -699,6 +717,8 @@ public:
     void AssembleEntry(const TDataType Value, const IndexType GlobalI, const IndexType GlobalJ)
     {
         IndexType k = BinarySearch(index2_data(), index1_data()[GlobalI], index1_data()[GlobalI+1], GlobalJ);
+        KRATOS_DEBUG_ERROR_IF(k == std::numeric_limits<IndexType>::max())
+            << "Entry (" << GlobalI << ", " << GlobalJ << ") not found in CsrMatrix::AssembleEntry" << std::endl;
         AtomicAdd(value_data()[k], Value);
     }
 
@@ -843,74 +863,29 @@ public:
     ///@}
 
 protected:
-    ///@name Protected static Member Variables
-    ///@{
-
-
-    ///@}
-    ///@name Protected member Variables
-    ///@{
-
-
-    ///@}
     ///@name Protected Operators
     ///@{
-    // A non-recursive binary search function. It returns
-    // location of x in given array arr[l..r] is present,
-    // otherwise std::dec << std::numeric_limits<IndexType>::max()
+    // Half-open binary search over arr[l..r). Returns index of x if present,
+    // otherwise std::numeric_limits<IndexType>::max(). Safe for empty ranges and unsigned IndexType.
     template< class TVectorType >
     inline IndexType BinarySearch(const TVectorType& arr,
                                   IndexType l, IndexType r, IndexType x) const
     {
-        while (l <= r)
-        {
-            int m = l + (r - l) / 2;
-
-            // Check if x is present at mid
-            if (arr[m] == x)
-                return m;
-
-            // If x greater, ignore left half
-            if (arr[m] < x)
-                l = m + 1;
-
-            // If x is smaller, ignore right half
-            else
-                r = m - 1;
+        if (l >= r) {
+            return std::numeric_limits<IndexType>::max();
         }
-
-        // if we reach here, then element was not present
+        const auto it_begin = arr.begin() + l;
+        const auto it_end = arr.begin() + r;
+        const auto it = std::lower_bound(it_begin, it_end, x);
+        if (it != it_end && *it == x) {
+            return static_cast<IndexType>(it - arr.begin());
+        }
         return std::numeric_limits<IndexType>::max();
     }
 
     ///@}
-    ///@name Protected Operations
-    ///@{
-
-
-    ///@}
-    ///@name Protected  Access
-    ///@{
-
-
-    ///@}
-    ///@name Protected Inquiry
-    ///@{
-
-
-    ///@}
-    ///@name Protected LifeCycle
-    ///@{
-
-
-    ///@}
 
 private:
-    ///@name Static Member Variables
-    ///@{
-
-
-    ///@}
     ///@name Member Variables
     ///@{
     const DataCommunicator* mpComm;
@@ -955,7 +930,7 @@ private:
         if(mIsOwnerOfData == false)
         {
             mIsOwnerOfData=true;
-            KRATOS_WARNING("csr_matrix becomes owner of a copy of data after serialization");
+            KRATOS_WARNING("CsrMatrix") << "csr_matrix becomes owner of a copy of data after serialization" << std::endl;
         }
 
         IndexType rows_size;
@@ -968,7 +943,7 @@ private:
         IndexType cols_size;
         rSerializer.load("cols_size",cols_size);
         mpColIndicesData = new TIndexType[cols_size];
-        mColIndices = Kratos::span<TIndexType>(mpRowIndicesData, cols_size);
+        mColIndices = Kratos::span<TIndexType>(mpColIndicesData, cols_size);
         for(IndexType i=0; i<mColIndices.size(); ++i)
             rSerializer.load("i",mColIndices[i]);
 
@@ -983,42 +958,14 @@ private:
         rSerializer.load("Ncol",mNcols);
     }
 
-
-    ///@}
-    ///@name Private Operations
-    ///@{
-
-
-    ///@}
-    ///@name Private  Access
-    ///@{
-
-
-    ///@}
-    ///@name Private Inquiry
-    ///@{
-
-
-    ///@}
-    ///@name Un accessible methods
-    ///@{
-
-
-
     ///@}
 
 }; // Class CsrMatrix
 
 ///@}
 
-///@name Type Definitions
-///@{
-
-
-///@}
 ///@name Input and output
 ///@{
-
 
 /// input stream function
 template< class TDataType>

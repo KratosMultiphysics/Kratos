@@ -171,7 +171,7 @@ class TestDistributedSparseMatrices(KratosUnittest.TestCase):
         local_mat = A.GetDiagonalBlock()
         local_output = KratosMultiphysics.Vector(local_mat.size1())
         local_output.fill(0.0)
-        local_mat.SpMV(b.GetLocalData(), local_output)
+        local_mat.SpMV(b.CopyLocalDataAsVector(), local_output)
 
         nonlocal_mat  = A.GetOffDiagonalBlock()
         importer = KratosMultiphysics.mpi.DistributedVectorImporter(kratos_comm,A.GetOffDiagonalGlobalIds(),A.GetColNumbering())
@@ -182,7 +182,7 @@ class TestDistributedSparseMatrices(KratosUnittest.TestCase):
 
         output = local_output + nonlocal_output
 
-        for i in range(y.GetLocalData().Size()):
+        for i in range(y.LocalSize()):
             self.assertEqual(y.GetLocalData()[i],  output[i], 1e-14 )
 
         dotprod = y.Dot(y,0)
@@ -313,7 +313,7 @@ class TestDistributedSparseMatrices(KratosUnittest.TestCase):
         self.assertEqual(v.Size(), 0)
         self.assertEqual(v.LocalSize(), 0)
         self.assertEqual(v.GetNumbering().LocalSize(), 0)
-        self.assertEqual(v.GetLocalData().Size(), 0)
+        self.assertEqual(len(v.GetLocalData()), 0)
 
 if __name__ == '__main__':
     KratosUnittest.main()
