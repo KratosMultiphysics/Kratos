@@ -77,6 +77,7 @@ from test_piecewise_linear_moment_capacity import KratosGeoMechanicsPiecewiseLin
 from test_udsm_serialization import KratosGeoMechanicsUDSMSerializationTest
 from test_Muskat import KratosGeoMechanicsMuskatTests
 from test_seepage import KratosGeoMechanicsSeepageTests
+from test_low_permeability_strip_load import KratosGeoMechanicsLowPermeabilityStripLoadTests
 from test_grouted_anchor import KratosGeoMechanicsGroutedAnchorTests
 from test_levee_seepage import KratosGeoMechanicsLeveeSeepageTests
 from test_prestress import KratosGeoMechanicsPrestressTests
@@ -144,6 +145,7 @@ def AssembleTestSuites():
                         KratosGeoMechanicsUDSMSerializationTest,
                         KratosGeoMechanicsMuskatTests,
                         KratosGeoMechanicsSeepageTests,
+                        KratosGeoMechanicsLowPermeabilityStripLoadTests,
                         KratosGeoMechanicsGroutedAnchorTests,
                         KratosGeoMechanicsPrestressTests,
                         ]
