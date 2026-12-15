@@ -26,11 +26,18 @@ public:
     using Point = std::array<double, 2>;
     using PointRecord = std::tuple<Id, Id, double, double>;
     using EdgeRecord = std::array<Id, 4>;
-    using Mismatch = std::tuple<Id, double, double>;
     using Result = std::tuple<std::vector<PointRecord>, std::vector<EdgeRecord>, std::vector<Key>,
                               std::vector<std::pair<Id, int>>, std::array<double, 4>>;
+    using OrientedResult = std::tuple<Result, std::vector<int>>;
 
-    static Result Collect(const ModelPart& rPart, const double Tolerance)
+    static Result Collect(const ModelPart& rPart, const double Tolerance,
+                          const std::vector<Id>& rExcludedElements = {})
+    {
+        return std::get<0>(CollectOriented(rPart, Tolerance, rExcludedElements));
+    }
+
+    static OrientedResult CollectOriented(const ModelPart& rPart, const double Tolerance,
+                                          const std::vector<Id>& rExcludedElements = {})
     {
         KRATOS_ERROR_IF_NOT(std::isfinite(Tolerance) && Tolerance > 0.0) << "Invalid contour tolerance." << std::endl;
         KRATOS_ERROR_IF(rPart.NumberOfNodes() == 0 || rPart.NumberOfElements() == 0)
@@ -45,9 +52,12 @@ public:
         }
         std::map<Key, Point> points;
         std::set<std::pair<Key, Key>> segments;
+        std::map<std::pair<Key, Key>, int> orientation_masks;
         std::set<Key> isolated;
         std::map<Id, int> signs;
+        const std::set<Id> excluded(rExcludedElements.begin(), rExcludedElements.end());
         for (const auto& r_element : rPart.Elements()) {
+            if (excluded.count(r_element.Id())) continue;
             const auto& g = r_element.GetGeometry();
             KRATOS_ERROR_IF(g.size() != 3) << "The level-set mesh must contain only triangles." << std::endl;
             std::array<double, 3> phi;
@@ -85,7 +95,21 @@ public:
                 }
             }
             if (found.size() == 1) isolated.insert(*found.begin());
-            else if (found.size() == 2) segments.emplace(*found.begin(), *std::next(found.begin()));
+            else if (found.size() == 2) {
+                const auto edge = std::make_pair(*found.begin(), *std::next(found.begin()));
+                segments.insert(edge);
+                const auto& a = points.at(edge.first);
+                const auto& b = points.at(edge.second);
+                const double cross_tolerance = Tolerance * std::hypot(b[0] - a[0], b[1] - a[1]);
+                int& r_mask = orientation_masks[edge];
+                for (std::size_t i = 0; i < 3; ++i) {
+                    const double cross = (b[0] - a[0]) * (g[i].Y() - a[1]) -
+                                         (b[1] - a[1]) * (g[i].X() - a[0]);
+                    if (std::abs(phi[i]) > Tolerance && std::abs(cross) > cross_tolerance) {
+                        r_mask |= phi[i] * cross > 0.0 ? 1 : 2;
+                    }
+                }
+            }
             else if (found.size() > 2) {
                 KRATOS_ERROR << "Ambiguous level-set intersection near element " << r_element.Id()
                     << "; restart from an accepted checkpoint or rerun with a smaller fixed time step." << std::endl;
@@ -95,31 +119,15 @@ public:
         for (const auto& r_item : points)
             point_records.emplace_back(r_item.first[0], r_item.first[1], r_item.second[0], r_item.second[1]);
         std::vector<EdgeRecord> edges;
-        for (const auto& r_edge : segments)
+        std::vector<int> orientations;
+        for (const auto& r_edge : segments) {
             edges.push_back({r_edge.first[0], r_edge.first[1], r_edge.second[0], r_edge.second[1]});
-        return {std::move(point_records), std::move(edges), std::vector<Key>(isolated.begin(), isolated.end()),
-                std::vector<std::pair<Id, int>>(signs.begin(), signs.end()), bounds};
+            orientations.push_back(orientation_masks.at(r_edge));
+        }
+        return {{std::move(point_records), std::move(edges), std::vector<Key>(isolated.begin(), isolated.end()),
+                 std::vector<std::pair<Id, int>>(signs.begin(), signs.end()), bounds}, std::move(orientations)};
     }
 
-    static std::vector<Mismatch> FindSignMismatches(
-        const ModelPart& rPart, const std::vector<Point>& rContour, const double Tolerance)
-    {
-        KRATOS_ERROR_IF(rContour.size() < 2) << "A height contour requires at least two points." << std::endl;
-        std::vector<Mismatch> result;
-        for (const auto& r_node : rPart.Nodes()) {
-            const auto it = std::upper_bound(rContour.begin(), rContour.end(), r_node.X(),
-                [](double x, const Point& rPoint) { return x < rPoint[0]; });
-            const std::size_t i = std::min<std::size_t>(it == rContour.begin() ? 0 : it-rContour.begin()-1,
-                                                        rContour.size()-2);
-            const auto& a = rContour[i];
-            const auto& b = rContour[i+1];
-            const double height = a[1] + (r_node.X()-a[0])*(b[1]-a[1])/(b[0]-a[0]);
-            const double value = r_node.FastGetSolutionStepValue(DISTANCE);
-            if ((r_node.Y() < height-Tolerance && value > Tolerance) ||
-                (r_node.Y() > height+Tolerance && value < -Tolerance))
-                result.emplace_back(r_node.Id(), r_node.X(), r_node.Y());
-        }
-        return result;
-    }
+
 };
 } // namespace Kratos

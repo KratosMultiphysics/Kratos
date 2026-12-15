@@ -13,28 +13,81 @@
 #
 
 """Experimental nonconservative Q1 Navier–Stokes moving Gap-SBM solver."""
+import math
 import KratosMultiphysics as KM
+import KratosMultiphysics.FluidDynamicsApplication as CFD
 from KratosMultiphysics import python_linear_solver_factory
 from KratosMultiphysics.FluidDynamicsApplication.moving_gap_stokes_solver import MovingGapStokesSolver
 
 
-def create_qsvms_picard_strategy(model_part, linear_solver, settings):
+def create_qsvms_picard_strategy(model_part, linear_solver, settings, *, convergence_data=None):
     """Build the combined local system each iteration for QSVMS Picard.
 
     QSVMS does not implement its BDF RHS-only path; rebuilding the matrix is
     required both on the first iteration and on subsequent iterations.
     """
     scheme = KM.ResidualBasedIncrementalUpdateStaticScheme()
-    criterion = KM.DisplacementCriteria(settings['relative_tolerance'].GetDouble(),
-                                        settings['absolute_tolerance'].GetDouble())
+    displacement = KM.DisplacementCriteria(settings['relative_tolerance'].GetDouble(),
+                                            settings['absolute_tolerance'].GetDouble())
+    residual_criterion = None
+    criterion = displacement
+    # Existing standalone callers without a residual setting retain their
+    # original increment-only criterion. Moving-gap solvers supply the limit.
+    if settings.Has('maximum_free_dof_residual'):
+        residual_criterion = CFD.QsvmsFreeDofResidualCriteria(settings['maximum_free_dof_residual'].GetDouble())
+        criterion = KM.AndCriteria(displacement, residual_criterion)
+    if convergence_data is not None:
+        convergence_data['residual_criterion'] = residual_criterion
     criterion.SetEchoLevel(settings['echo_level'].GetInt())
-    builder = KM.ResidualBasedBlockBuilderAndSolver(linear_solver)
+    builder = CFD.QsvmsDiagnosticBuilder(linear_solver)
+    if convergence_data is not None:
+        convergence_data['diagnostic_builder'] = builder
     strategy = KM.ResidualBasedNewtonRaphsonStrategy(
         model_part, scheme, criterion, builder, settings['maximum_iterations'].GetInt(),
         False, False, False)
     strategy.SetRebuildLevel(2)
     strategy.SetEchoLevel(settings['echo_level'].GetInt())
     return strategy
+
+
+def qsvms_picard_convergence_diagnostics(model_part, settings, convergence_data):
+    """Return the latest increment criterion, reassembled residual and iteration."""
+    info = model_part.ProcessInfo
+    has_free_dofs = any(node.HasDofFor(variable) and not node.IsFixed(variable) for node in model_part.Nodes
+                        for variable in (KM.VELOCITY_X, KM.VELOCITY_Y, KM.PRESSURE))
+    iteration = int(info[KM.NL_ITERATION_NUMBER]) if info.Has(KM.NL_ITERATION_NUMBER) else 0
+    ratio = float(info[KM.CONVERGENCE_RATIO]) if iteration and has_free_dofs and info.Has(KM.CONVERGENCE_RATIO) else None
+    absolute = float(info[KM.RESIDUAL_NORM]) if iteration and has_free_dofs and info.Has(KM.RESIDUAL_NORM) else None
+    if not has_free_dofs:
+        displacement_converged = True
+    elif ratio is None or absolute is None:
+        displacement_converged = None
+    else:
+        displacement_converged = (
+            math.isfinite(ratio) and ratio <= settings['relative_tolerance'].GetDouble() or
+            math.isfinite(absolute) and absolute < settings['absolute_tolerance'].GetDouble())
+    criterion = convergence_data.get('residual_criterion')
+    residual = criterion.GetLastResidual() if criterion is not None else None
+    builder = convergence_data.get('diagnostic_builder')
+    assembly_time, assembly_count, solve_time, solve_count = (
+        builder.GetTimings() if builder is not None else (0.0, 0, 0.0, 0))
+    records = [] if builder is None else [dict(iteration=int(i), max_assembled_residual=r,
+                                                max_increment=dx, max_nodal_velocity=v)
+                                          for i, r, dx, v in builder.GetRecords()]
+    updated = [] if criterion is None else [dict(iteration=int(i), max_residual=r,
+                                                 max_nodal_velocity=v, max_increment=dx)
+                                            for i, r, v, dx in criterion.GetHistory()]
+    return {'nonlinear_iterations': iteration, 'iteration_history': records,
+            'assembly_seconds': assembly_time, 'assembly_calls': int(assembly_count),
+            'linear_solve_seconds': solve_time, 'linear_solve_calls': int(solve_count),
+            'updated_iteration_history': updated,
+            'failure_stage': builder.GetFailureStage() if builder is not None else '',
+            'displacement_ratio': ratio if ratio is None or math.isfinite(ratio) else None,
+            'displacement_absolute_norm': absolute if absolute is None or math.isfinite(absolute) else None,
+            'displacement_converged': displacement_converged,
+            'picard_free_residual': residual if residual is None or math.isfinite(residual) else None,
+            'free_residual_converged': (None if residual is None else
+                                        math.isfinite(residual) and residual <= settings['maximum_free_dof_residual'].GetDouble())}
 
 
 def CreateSolver(model, custom_settings):
@@ -85,8 +138,9 @@ class MovingGapNavierStokesSolver(MovingGapStokesSolver):
                 self.settings['linear_solver_settings'].Clone())
         finally:
             output.SetSeverity(severity)
+        self._convergence_data = {}
         self._strategy = create_qsvms_picard_strategy(
-            self.GetComputingModelPart(), linear_solver, self.settings)
+            self.GetComputingModelPart(), linear_solver, self.settings, convergence_data=self._convergence_data)
         self._strategy.Initialize()
         self._strategy.Check()
 
@@ -96,6 +150,8 @@ class MovingGapNavierStokesSolver(MovingGapStokesSolver):
         self._strategy.InitializeSolutionStep()
         self._strategy.Predict()
         converged = self._strategy.SolveSolutionStep()
+        self.convergence_diagnostics = qsvms_picard_convergence_diagnostics(
+            self.GetComputingModelPart(), self.settings, self._convergence_data)
         self._strategy.FinalizeSolutionStep()
         if converged:
             # QSVMS has no RHS-only time-integrated assembly. Recompute the

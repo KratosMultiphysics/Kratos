@@ -15,6 +15,7 @@
 #include "includes/element.h"
 #include "includes/model_part.h"
 #include "includes/variables.h"
+#include "custom_utilities/fixed_solid_polygon_clipping.h"
 
 namespace Kratos {
 
@@ -29,113 +30,322 @@ public:
     using Result = std::tuple<std::map<Id, Polygons>, std::map<Id, double>, std::map<Id, double>,
                               std::map<Id, double>, double, double, std::size_t, double>;
 
-    static Result Build(const ModelPart& rFluid, const ModelPart& rLevelSet, double Tolerance, bool PositivePhase = false)
+    /// Fixed geometry for a fluid patch and a level-set mesh. Only DISTANCE may change.
+    class MeshTopology
     {
-        KRATOS_ERROR_IF_NOT(std::isfinite(Tolerance) && Tolerance > 0.0) << "Invalid overlay tolerance." << std::endl;
-        KRATOS_ERROR_IF(rFluid.NumberOfElements() == 0 || rLevelSet.NumberOfElements() == 0)
-            << "Overlay requires fluid cells and level-set triangles." << std::endl;
-        std::vector<double> xs, ys;
-        for (const auto& element : rFluid.Elements()) for (const auto& node : element.GetGeometry()) {
-            xs.push_back(node.X()); ys.push_back(node.Y());
-        }
-        std::sort(xs.begin(), xs.end()); xs.erase(std::unique(xs.begin(), xs.end()), xs.end());
-        std::sort(ys.begin(), ys.end()); ys.erase(std::unique(ys.begin(), ys.end()), ys.end());
-        KRATOS_ERROR_IF(xs.size() < 2 || ys.size() < 2) << "Fluid patch must span a Cartesian grid." << std::endl;
-        using GridKey = std::pair<std::size_t, std::size_t>;
-        std::map<GridKey, Id> grid;
-        std::map<Id, Polygons> pieces, coverage_pieces;
-        std::map<Id, double> areas, covered, air_areas;
-        for (const auto& element : rFluid.Elements()) {
-            const auto& g = element.GetGeometry();
-            KRATOS_ERROR_IF(g.size() != 4) << "Fluid overlay requires Q1 quadrilateral cells." << std::endl;
-            double x0 = g[0].X(), x1 = x0, y0 = g[0].Y(), y1 = y0;
-            std::set<Point> corners;
-            for (const auto& node : g) {
-                x0 = std::min(x0, node.X()); x1 = std::max(x1, node.X());
-                y0 = std::min(y0, node.Y()); y1 = std::max(y1, node.Y());
-                corners.insert({node.X(), node.Y()});
+    public:
+        struct Cell {
+            double xmin, xmax, ymin, ymax, h;
+            std::array<std::size_t, 2> indices;
+        };
+
+        MeshTopology(const ModelPart& rFluid, const ModelPart& rLevelSet, double Tolerance,
+                     const FixedSolidPolygonClipping::Polygons& rExcludedSolids = {},
+                     bool FluidBodyFitted = false,
+                     const FixedSolidPolygonClipping::Polygons& rSolids = {})
+            : mrFluid(rFluid), mrLevelSet(rLevelSet), mTolerance(Tolerance), Solids(rSolids)
+        {
+            KRATOS_ERROR_IF_NOT(std::isfinite(Tolerance) && Tolerance > 0.0) << "Invalid overlay tolerance." << std::endl;
+            KRATOS_ERROR_IF(rFluid.NumberOfElements() == 0 || rLevelSet.NumberOfElements() == 0)
+                << "Overlay requires fluid cells and level-set triangles." << std::endl;
+            FixedSolidPolygonClipping::ValidateDisjoint(rExcludedSolids);
+            std::vector<double> xs, ys;
+            for (const auto& element : rFluid.Elements()) for (const auto& node : element.GetGeometry()) {
+                xs.push_back(node.X()); ys.push_back(node.Y());
             }
-            const auto i = static_cast<std::size_t>(std::lower_bound(xs.begin(), xs.end(), x0)-xs.begin());
-            const auto j = static_cast<std::size_t>(std::lower_bound(ys.begin(), ys.end(), y0)-ys.begin());
-            const std::set<Point> expected{{x0,y0},{x1,y0},{x1,y1},{x0,y1}};
-            KRATOS_ERROR_IF(x0 == x1 || y0 == y1 || i+1 >= xs.size() || j+1 >= ys.size() ||
-                            xs[i+1] != x1 || ys[j+1] != y1 || corners != expected || !grid.emplace(GridKey{i,j},element.Id()).second)
-                << "Fluid cell " << element.Id() << " is not a unique Cartesian Q1 cell." << std::endl;
-            pieces[element.Id()] = {}; coverage_pieces[element.Id()] = {};
-            areas[element.Id()] = (x1-x0)*(y1-y0); covered[element.Id()] = 0.0; air_areas[element.Id()] = 0.0;
+            std::sort(xs.begin(), xs.end()); xs.erase(std::unique(xs.begin(), xs.end()), xs.end());
+            std::sort(ys.begin(), ys.end()); ys.erase(std::unique(ys.begin(), ys.end()), ys.end());
+            KRATOS_ERROR_IF(xs.size() < 2 || ys.size() < 2) << "Fluid patch must span a Cartesian grid." << std::endl;
+            std::map<std::pair<std::size_t, std::size_t>, Id> grid;
+            std::map<Id, Polygons> coverage_pieces;
+            std::map<Id, double> covered;
+            for (const auto& element : rFluid.Elements()) {
+                const auto& g = element.GetGeometry();
+                KRATOS_ERROR_IF(g.size() != 4) << "Fluid overlay requires Q1 quadrilateral cells." << std::endl;
+                double x0 = g[0].X(), x1 = x0, y0 = g[0].Y(), y1 = y0;
+                std::set<Point> corners;
+                for (const auto& node : g) {
+                    x0 = std::min(x0, node.X()); x1 = std::max(x1, node.X());
+                    y0 = std::min(y0, node.Y()); y1 = std::max(y1, node.Y());
+                    corners.insert({node.X(), node.Y()});
+                }
+                const auto i = static_cast<std::size_t>(std::lower_bound(xs.begin(), xs.end(), x0)-xs.begin());
+                const auto j = static_cast<std::size_t>(std::lower_bound(ys.begin(), ys.end(), y0)-ys.begin());
+                const std::set<Point> expected{{x0,y0},{x1,y0},{x1,y1},{x0,y1}};
+                KRATOS_ERROR_IF(x0 == x1 || y0 == y1 || i+1 >= xs.size() || j+1 >= ys.size() ||
+                                xs[i+1] != x1 || ys[j+1] != y1 || corners != expected || !grid.emplace(std::make_pair(i,j),element.Id()).second)
+                    << "Fluid cell " << element.Id() << " is not a unique Cartesian Q1 cell." << std::endl;
+                Cells.emplace(element.Id(), Cell{x0, x1, y0, y1, std::max(x1-x0, y1-y0), {i, j}});
+                coverage_pieces[element.Id()] = {};
+                covered[element.Id()] = 0.0;
+            }
+            if (!FluidBodyFitted) {
+                KRATOS_ERROR_IF(grid.size() != (xs.size()-1)*(ys.size()-1)) << "Fluid patch must be a complete Cartesian grid." << std::endl;
+            } else {
+                KRATOS_ERROR_IF(rExcludedSolids.empty()) << "A body-fitted fluid patch requires fixed solids." << std::endl;
+                for (std::size_t i = 0; i+1 < xs.size(); ++i) for (std::size_t j = 0; j+1 < ys.size(); ++j) {
+                    FixedSolidPolygonClipping::Polygons physical{{{xs[i],ys[j]}, {xs[i+1],ys[j]},
+                                                                  {xs[i+1],ys[j+1]}, {xs[i],ys[j+1]}}};
+                    for (const auto& r_solid : rExcludedSolids) physical = FixedSolidPolygonClipping::Subtract(physical, r_solid);
+                    double fluid_area = 0.0;
+                    for (const auto& r_piece : physical) fluid_area += FixedSolidPolygonClipping::Area(r_piece);
+                    const double cell_area = (xs[i+1]-xs[i])*(ys[j+1]-ys[j]);
+                    const double area_tolerance = std::max(1e-12*cell_area, 100*Tolerance*Tolerance);
+                    const bool present = grid.count({i,j}) != 0;
+                    KRATOS_ERROR_IF(present && std::abs(fluid_area-cell_area) > area_tolerance)
+                        << "Body-fitted fluid cell overlaps a fixed solid." << std::endl;
+                    KRATOS_ERROR_IF(!present && fluid_area > area_tolerance)
+                        << "Body-fitted fluid patch is missing a physical cell." << std::endl;
+                }
+            }
+            for (const auto& element : rLevelSet.Elements()) {
+                const auto& g = element.GetGeometry();
+                KRATOS_ERROR_IF(g.size() != 3) << "Level-set overlay requires P1 triangles." << std::endl;
+                for (const auto& node : g) {
+                    KRATOS_ERROR_IF_NOT(std::isfinite(node.X()) && std::isfinite(node.Y()))
+                        << "Level-set coordinates must be finite." << std::endl;
+                }
+                auto& r_targets = LevelSetCells.emplace_back(element.Id(), std::vector<Id>{}).second;
+                Polygon whole{{g[0].X(), g[0].Y()}, {g[1].X(), g[1].Y()}, {g[2].X(), g[2].Y()}};
+                KRATOS_ERROR_IF(Area(whole) == 0.0) << "Degenerate level-set triangle " << element.Id() << std::endl;
+                if (!rExcludedSolids.empty()) {
+                    FixedSolidPolygonClipping::Polygons physical{whole};
+                    for (const auto& solid : rExcludedSolids) physical = FixedSolidPolygonClipping::Subtract(physical, solid);
+                    double physical_area = 0.0;
+                    for (const auto& piece : physical) physical_area += FixedSolidPolygonClipping::Area(piece);
+                    const double triangle_area = Area(whole);
+                    KRATOS_ERROR_IF(triangle_area-physical_area > std::max(1e-12*triangle_area,100*Tolerance*Tolerance))
+                        << "Body-fitted level-set element " << element.Id() << " overlaps a fixed solid." << std::endl;
+                }
+                double x0 = whole[0][0], x1 = x0, y0 = whole[0][1], y1 = y0;
+                for (const auto& p : whole) { x0=std::min(x0,p[0]); x1=std::max(x1,p[0]); y0=std::min(y0,p[1]); y1=std::max(y1,p[1]); }
+                KRATOS_ERROR_IF(x0 < xs.front()-Tolerance || x1 > xs.back()+Tolerance || y0 < ys.front()-Tolerance || y1 > ys.back()+Tolerance)
+                    << "Level-set triangle " << element.Id() << " extends outside the fluid patch." << std::endl;
+                const auto first_x = std::max<std::ptrdiff_t>(0, std::upper_bound(xs.begin(),xs.end(),x0)-xs.begin()-1);
+                const auto last_x = std::min<std::ptrdiff_t>(xs.size()-2, std::lower_bound(xs.begin(),xs.end(),x1)-xs.begin());
+                const auto first_y = std::max<std::ptrdiff_t>(0, std::upper_bound(ys.begin(),ys.end(),y0)-ys.begin()-1);
+                const auto last_y = std::min<std::ptrdiff_t>(ys.size()-2, std::lower_bound(ys.begin(),ys.end(),y1)-ys.begin());
+                for (auto i=first_x; i<=last_x; ++i) for (auto j=first_y; j<=last_y; ++j) {
+                    const auto cell = grid.find({static_cast<std::size_t>(i),static_cast<std::size_t>(j)});
+                    if (cell == grid.end()) continue;
+                    const Id id = cell->second;
+                    r_targets.push_back(id);
+                    auto full = ClipToCell(whole, Cells.at(id));
+                    const double full_area = Area(full);
+                    if (full_area > 0.0) {
+                        covered[id] += full_area;
+                        coverage_pieces[id].push_back(std::move(full));
+                    }
+                }
+            }
+            for (const auto& [id, r_cell] : Cells) {
+                const double cell_area = (r_cell.xmax-r_cell.xmin)*(r_cell.ymax-r_cell.ymin);
+                const double area_tolerance=std::max(1e-12*cell_area,100*Tolerance*Tolerance);
+                const auto& full=coverage_pieces.at(id);
+                for (std::size_t i=0;i<full.size();++i) {
+                    for (std::size_t j=i+1;j<full.size();++j) {
+                        KRATOS_ERROR_IF(Overlap(full[i],full[j])>area_tolerance)
+                            << "Overlapping level-set triangles in fluid cell " << id << std::endl;
+                    }
+                }
+                double expected_area = cell_area;
+                if (!rExcludedSolids.empty()) {
+                    const auto& geometry = rFluid.GetElement(id).GetGeometry();
+                    FixedSolidPolygonClipping::Polygon cell;
+                    for (const auto& node : geometry) cell.push_back({node.X(), node.Y()});
+                    FixedSolidPolygonClipping::Polygons pieces{cell};
+                    for (const auto& solid : rExcludedSolids) pieces = FixedSolidPolygonClipping::Subtract(pieces, solid);
+                    expected_area = 0.0;
+                    for (const auto& piece : pieces) expected_area += FixedSolidPolygonClipping::Area(piece);
+                }
+                KRATOS_ERROR_IF(std::abs(covered.at(id)-expected_area)>area_tolerance)
+                    << "Level-set mesh does not cover the expected physical fluid area in cell " << id << "." << std::endl;
+                CellAreas[id] = cell_area;
+                PhysicalAreas[id] = expected_area;
+            }
+            TankArea = (xs.back()-xs.front())*(ys.back()-ys.front());
+            // Parent assignment measures the tank extent over the phase nodes.
+            std::vector<double> node_xs, node_ys;
+            for (const auto& r_node : rFluid.Nodes()) {
+                node_xs.push_back(r_node.X());
+                node_ys.push_back(r_node.Y());
+            }
+            KRATOS_ERROR_IF(node_xs.empty()) << "Fluid patch has no nodes." << std::endl;
+            std::sort(node_xs.begin(), node_xs.end());
+            std::sort(node_ys.begin(), node_ys.end());
+            node_xs.erase(std::unique(node_xs.begin(), node_xs.end()), node_xs.end());
+            node_ys.erase(std::unique(node_ys.begin(), node_ys.end()), node_ys.end());
+            DomainBounds = {node_xs.front(), node_xs.back(), node_ys.front(), node_ys.back()};
+            HasSameConnectivityAxes = node_xs == xs && node_ys == ys;
+            if (rSolids != rExcludedSolids) {
+                FixedSolidPolygonClipping::ValidateDisjoint(rSolids);
+            }
+            for (const auto& r_solid : rSolids) {
+                for (const auto& r_point : r_solid) {
+                    KRATOS_ERROR_IF(r_point[0] < DomainBounds[0] || r_point[0] > DomainBounds[1] ||
+                                    r_point[1] < DomainBounds[2] || r_point[1] > DomainBounds[3])
+                        << "Solid polygon extends outside the tank." << std::endl;
+                }
+                SolidArea += FixedSolidPolygonClipping::Area(r_solid);
+            }
+            if (!rSolids.empty()) {
+                for (const auto& [id, r_cell] : Cells) {
+                    const Polygon polygon{{r_cell.xmin, r_cell.ymin}, {r_cell.xmax, r_cell.ymin},
+                                          {r_cell.xmax, r_cell.ymax}, {r_cell.xmin, r_cell.ymax}};
+                    for (const auto& r_solid : rSolids) {
+                        if (FixedSolidPolygonClipping::HasPositiveAreaIntersection(polygon, r_solid)) {
+                            SolidCells.insert(id);
+                            break;
+                        }
+                    }
+                }
+            }
         }
-        KRATOS_ERROR_IF(grid.size() != (xs.size()-1)*(ys.size()-1)) << "Fluid patch must be a complete Cartesian grid." << std::endl;
-        double independent_area = 0.0, raw_area = 0.0;
+
+        bool Matches(const ModelPart& rFluid, const ModelPart& rLevelSet, double Tolerance) const
+        {
+            return &mrFluid == &rFluid && &mrLevelSet == &rLevelSet && mTolerance == Tolerance &&
+                   Cells.size() == rFluid.NumberOfElements() &&
+                   LevelSetCells.size() == rLevelSet.NumberOfElements();
+        }
+
+        const ModelPart& mrFluid;
+        const ModelPart& mrLevelSet;
+        const double mTolerance;
+        std::map<Id, Cell> Cells;
+        std::vector<std::pair<Id, std::vector<Id>>> LevelSetCells;
+        std::map<Id, double> CellAreas, PhysicalAreas;
+        std::array<double, 4> DomainBounds{};
+        double TankArea = 0.0;
+        bool HasSameConnectivityAxes = false;
+        const FixedSolidPolygonClipping::Polygons Solids;
+        std::set<Id> SolidCells;
+        double SolidArea = 0.0;
+    };
+
+    static Result Build(const ModelPart& rFluid, const ModelPart& rLevelSet, double Tolerance,
+                        bool PositivePhase = false, const FixedSolidPolygonClipping::Polygons& rExcludedSolids = {},
+                        bool FluidBodyFitted = false)
+    {
+        const MeshTopology topology(rFluid, rLevelSet, Tolerance, rExcludedSolids, FluidBodyFitted);
+        return BuildOnTopology(topology, PositivePhase);
+    }
+
+    static Result BuildOnTopology(const MeshTopology& rTopology, bool PositivePhase = false,
+                                  bool UseContourZeroTolerance = false,
+                                  std::map<Id, Polygons>* pOppositePieces = nullptr)
+    {
+        const double tolerance = rTopology.mTolerance;
+        std::map<Id, Polygons> pieces;
+        std::map<Id, double> water_areas, air_areas;
+        for (const auto& [id, area] : rTopology.CellAreas) {
+            pieces[id] = {};
+            water_areas[id] = air_areas[id] = 0.0;
+            if (pOppositePieces) {
+                (*pOppositePieces)[id] = {};
+            }
+        }
+        long double independent_area = 0.0L, raw_area = 0.0L, opposite_area = 0.0L;
         std::set<Id> snapped_nodes;
-        for (const auto& element : rLevelSet.Elements()) {
-            const auto& g = element.GetGeometry();
-            KRATOS_ERROR_IF(g.size() != 3) << "Level-set overlay requires P1 triangles." << std::endl;
-            std::vector<Vertex> raw, vertices;
+        for (const auto& [element_id, target_ids] : rTopology.LevelSetCells) {
+            const auto& g = rTopology.mrLevelSet.GetElement(element_id).GetGeometry();
+            std::array<double, 3> raw_distances{};
+            std::vector<Vertex> vertices;
+            vertices.reserve(3);
+            bool triangle_snapped = false;
             for (const auto& node : g) {
                 const double phi = (PositivePhase ? -1.0 : 1.0) * node.FastGetSolutionStepValue(DISTANCE);
-                KRATOS_ERROR_IF_NOT(std::isfinite(node.X()) && std::isfinite(node.Y()) && std::isfinite(phi))
-                    << "Level-set coordinates and distances must be finite." << std::endl;
-                raw.push_back({{node.X(),node.Y()},phi});
-                const double scale = std::max({std::abs(node.X()), std::abs(node.Y()), std::abs(phi), 1.0});
-                const double roundoff = 16.0*(std::nextafter(scale,std::numeric_limits<double>::infinity())-scale);
-                const bool snap = std::abs(phi) > 0.0 && std::abs(phi) <= roundoff;
-                if (snap) snapped_nodes.insert(node.Id());
+                KRATOS_ERROR_IF_NOT(std::isfinite(phi))
+                    << "Level-set distances must be finite." << std::endl;
+                raw_distances[vertices.size()] = phi;
+                double zero_tolerance = tolerance;
+                if (!UseContourZeroTolerance) {
+                    const double scale = std::max({std::abs(node.X()), std::abs(node.Y()), std::abs(phi), 1.0});
+                    zero_tolerance = 16.0*(std::nextafter(scale,std::numeric_limits<double>::infinity())-scale);
+                }
+                const bool snap = phi != 0.0 && std::abs(phi) <= zero_tolerance;
+                if (snap) {
+                    snapped_nodes.insert(node.Id());
+                    triangle_snapped = true;
+                }
                 vertices.push_back({{node.X(),node.Y()},snap ? 0.0 : phi});
             }
-            raw_area += Area(ClipLevelSet(raw, true));
             KRATOS_ERROR_IF(vertices[0].phi == 0.0 && vertices[1].phi == 0.0 && vertices[2].phi == 0.0)
-                << "Ambiguous zero-distance triangle " << element.Id() << std::endl;
-            Polygon whole{vertices[0].p,vertices[1].p,vertices[2].p};
-            KRATOS_ERROR_IF(Area(whole) == 0.0) << "Degenerate level-set triangle " << element.Id() << std::endl;
-            const auto water = ClipLevelSet(vertices, true), air = ClipLevelSet(vertices, false);
-            independent_area += Area(water);
-            double x0 = whole[0][0], x1 = x0, y0 = whole[0][1], y1 = y0;
-            for (const auto& p : whole) { x0=std::min(x0,p[0]); x1=std::max(x1,p[0]); y0=std::min(y0,p[1]); y1=std::max(y1,p[1]); }
-            KRATOS_ERROR_IF(x0 < xs.front()-Tolerance || x1 > xs.back()+Tolerance || y0 < ys.front()-Tolerance || y1 > ys.back()+Tolerance)
-                << "Level-set triangle " << element.Id() << " extends outside the fluid patch." << std::endl;
-            const auto first_x = std::max<std::ptrdiff_t>(0, std::upper_bound(xs.begin(),xs.end(),x0)-xs.begin()-1);
-            const auto last_x = std::min<std::ptrdiff_t>(xs.size()-2, std::lower_bound(xs.begin(),xs.end(),x1)-xs.begin());
-            const auto first_y = std::max<std::ptrdiff_t>(0, std::upper_bound(ys.begin(),ys.end(),y0)-ys.begin()-1);
-            const auto last_y = std::min<std::ptrdiff_t>(ys.size()-2, std::lower_bound(ys.begin(),ys.end(),y1)-ys.begin());
-            for (auto i=first_x; i<=last_x; ++i) for (auto j=first_y; j<=last_y; ++j) {
-                const Id id = grid.at({static_cast<std::size_t>(i),static_cast<std::size_t>(j)});
-                auto w=water, a=air, full=whole;
-                for (const auto& boundary : {std::tuple<int,double,bool>{0,xs[i],true}, {0,xs[i+1],false},
-                                              {1,ys[j],true}, {1,ys[j+1],false}}) {
-                    const auto [axis,value,greater]=boundary;
-                    w=ClipAxis(w,axis,value,greater); a=ClipAxis(a,axis,value,greater); full=ClipAxis(full,axis,value,greater);
+                << "Ambiguous zero-distance triangle " << element_id << std::endl;
+            const auto water = ClipLevelSet(vertices, true);
+            const auto air = ClipLevelSet(vertices, false);
+            const double area = Area(water);
+            independent_area += area;
+            if (triangle_snapped) {
+                for (std::size_t i = 0; i < vertices.size(); ++i) {
+                    vertices[i].phi = raw_distances[i];
                 }
+                raw_area += Area(ClipLevelSet(vertices, true));
+            } else {
+                raw_area += area;
+            }
+            if (pOppositePieces) {
+                opposite_area += Area(air);
+            }
+            for (const Id id : target_ids) {
+                const auto& r_cell = rTopology.Cells.at(id);
+                auto w = ClipToCell(water, r_cell);
+                auto a = ClipToCell(air, r_cell);
                 RemoveDuplicates(w);
-                const double full_area=Area(full), water_area=Area(w);
-                if (full_area>0.0) { covered[id]+=full_area; coverage_pieces[id].push_back(std::move(full)); }
-                if (water_area>0.0) pieces[id].push_back(std::move(w));
-                air_areas[id]+=Area(a);
-            }
-        }
-        std::map<Id,double> water_areas;
-        double sum_water = 0.0;
-        for (const auto& [id, polygons] : pieces) {
-            double water_area=0.0; for (const auto& polygon : polygons) water_area+=Area(polygon);
-            water_areas[id]=water_area; sum_water+=water_area;
-            const double area_tolerance=std::max(1e-12*areas.at(id),100*Tolerance*Tolerance);
-            const auto& full=coverage_pieces.at(id);
-            for (std::size_t i=0;i<full.size();++i) {
-                for (std::size_t j=i+1;j<full.size();++j) {
-                    KRATOS_ERROR_IF(Overlap(full[i],full[j])>area_tolerance)
-                        << "Overlapping level-set triangles in fluid cell " << id << std::endl;
+                const double water_area = Area(w);
+                if (water_area > 0.0) {
+                    water_areas.at(id) += water_area;
+                    pieces.at(id).push_back(std::move(w));
+                }
+                if (pOppositePieces) {
+                    // The opposite phase used the same clipping sequence in its own pass.
+                    RemoveDuplicates(a);
+                    const double air_area = Area(a);
+                    if (air_area > 0.0) {
+                        air_areas.at(id) += air_area;
+                        pOppositePieces->at(id).push_back(std::move(a));
+                    }
+                } else {
+                    air_areas.at(id) += Area(a);
                 }
             }
-            KRATOS_ERROR_IF(water_area>areas.at(id)+area_tolerance || std::abs(covered.at(id)-areas.at(id))>area_tolerance)
-                << "Level-set mesh does not cover fluid cell " << id << " exactly." << std::endl;
         }
-        const double tank_area=(xs.back()-xs.front())*(ys.back()-ys.front());
-        KRATOS_ERROR_IF(std::abs(sum_water-independent_area)>std::max(1e-12*tank_area,100*Tolerance*Tolerance))
-            << "Overlay does not cover the independent negative level-set area." << std::endl;
-        return {std::move(pieces),std::move(water_areas),std::move(air_areas),std::move(areas),
-                independent_area,tank_area,snapped_nodes.size(),independent_area-raw_area};
+        long double sum_water = 0.0L, sum_air = 0.0L;
+        for (const auto& [id, area] : water_areas) {
+            sum_water += area;
+            const double area_tolerance = std::max(1e-12*rTopology.CellAreas.at(id), 100*tolerance*tolerance);
+            const double expected_area = rTopology.PhysicalAreas.at(id);
+            KRATOS_ERROR_IF(area > expected_area+area_tolerance)
+                << "Level-set water area exceeds the physical area in cell " << id << "." << std::endl;
+            if (pOppositePieces) {
+                const double air_area = air_areas.at(id);
+                sum_air += air_area;
+                KRATOS_ERROR_IF(air_area > expected_area+area_tolerance)
+                    << "Level-set opposite phase area exceeds the physical area in cell " << id << "." << std::endl;
+            }
+        }
+        const double tank_area = rTopology.TankArea;
+        const double global_tolerance = std::max(1e-12*tank_area, 100*tolerance*tolerance);
+        KRATOS_ERROR_IF(std::abs(sum_water-independent_area)>global_tolerance)
+            << "Overlay does not cover the independent negative level-set area. "
+            << "Overlay area: " << static_cast<double>(sum_water) << ", independent area: "
+            << static_cast<double>(independent_area) << ", positive phase: " << PositivePhase << std::endl;
+        KRATOS_ERROR_IF(pOppositePieces && std::abs(sum_air-opposite_area)>global_tolerance)
+            << "Overlay does not cover the independent opposite level-set area." << std::endl;
+        return {std::move(pieces), std::move(water_areas), std::move(air_areas), rTopology.CellAreas,
+                static_cast<double>(independent_area), tank_area, snapped_nodes.size(),
+                static_cast<double>(independent_area-raw_area)};
     }
 
 private:
+    static Polygon ClipToCell(const Polygon& rPolygon, const MeshTopology::Cell& rCell)
+    {
+        auto clipped = ClipAxis(rPolygon, 0, rCell.xmin, true);
+        clipped = ClipAxis(clipped, 0, rCell.xmax, false);
+        clipped = ClipAxis(clipped, 1, rCell.ymin, true);
+        return ClipAxis(clipped, 1, rCell.ymax, false);
+    }
+
     struct Vertex { Point p; double phi; };
     static void RemoveDuplicates(Polygon& rPolygon)
     {

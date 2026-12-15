@@ -6,12 +6,12 @@
 #
 #   License: BSD License (kratos/license.txt)
 #
-"""Interface traces and narrow-band velocity for a 2D height contour."""
-import bisect
+"""Interface traces and velocity extension for general 2D contours."""
 import math
 
 import KratosMultiphysics as KM
 import KratosMultiphysics.FluidDynamicsApplication as CFD
+from KratosMultiphysics.FluidDynamicsApplication.two_fluid_level_set_geometry import contour_components
 
 
 def phase_densities(patches):
@@ -103,20 +103,22 @@ class InterfaceVelocityExtension:
     """Extend a selected interface trace over a finite band by closest segment.
 
     Away from the contour, blend linearly into the existing physical phase
-    velocity. This is a geometric extension for the existing height-function
-    implementation, not a velocity solve on the fluid model.
+    velocity. This geometric extension does not solve on the fluid model.
     """
 
-    def __init__(self, contour, sampler, strategy, densities, width, *, allow_general_contour=False):
-        if (len(contour) < 2 or not math.isfinite(width) or width <= 0.0 or
-                any(math.dist(a, b) == 0.0 for a, b in zip(contour, contour[1:])) or
-                (not allow_general_contour and any(b[0] <= a[0] for a, b in zip(contour, contour[1:])))):
+    def __init__(self, contour, sampler, strategy, densities, width):
+        components = contour_components(contour)
+        segments = [(a, b) for chain in components for a, b in zip(chain, chain[1:])]
+        if (not segments or any(len(chain) < 2 for chain in components) or
+                not math.isfinite(width) or width <= 0.0 or
+                any(math.dist(a, b) == 0.0 for a, b in segments)):
             raise ValueError("Expected a valid contour and positive finite extension width")
         if (strategy not in ("phase_specific", "density_weighted", "water_sided") or
                 len(densities) != 2 or any(not math.isfinite(value) or value <= 0.0 for value in densities)):
             raise ValueError("Expected a supported strategy and two positive finite densities")
-        self.contour = tuple(tuple(point) for point in contour)
-        self.xs = [point[0] for point in contour]
+        self.contours = tuple(tuple(tuple(point) for point in chain) for chain in components)
+        self.segments = tuple((a, b) for chain in self.contours for a, b in zip(chain, chain[1:]))
+        self._general_segment_index = _ContourSegmentIndex(list(self.segments))
         self.sampler, self.strategy, self.densities, self.width = sampler, strategy, densities, width
         self._diagnostic_node_values = {}
 
@@ -125,18 +127,8 @@ class InterfaceVelocityExtension:
         return water, air, select_interface_velocity(self.strategy, water, air, self.densities)
 
     def closest(self, x, y):
-        start = max(0, bisect.bisect_left(self.xs, x - self.width) - 1)
-        stop = min(len(self.contour) - 1, bisect.bisect_right(self.xs, x + self.width))
-        best = None
-        for i in range(start, stop):
-            a, b = self.contour[i:i + 2]
-            dx, dy = b[0] - a[0], b[1] - a[1]
-            fraction = max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)))
-            point = (a[0] + fraction * dx, a[1] + fraction * dy)
-            distance = math.hypot(x - point[0], y - point[1])
-            if best is None or distance < best[0]:
-                best = (distance, point)
-        return best if best is not None and best[0] < self.width else None
+        result = self._general_segment_index.closest(x, y)
+        return result if result[0] < self.width else None
 
     def __call__(self, x, y, phase):
         key = (x, y, phase)
@@ -174,7 +166,7 @@ class InterfaceVelocityExtension:
         locator.UpdateSearchDatabase()
         segments = []
         required_nodes = {}
-        for a, b in zip(self.contour, self.contour[1:]):
+        for a, b in self.segments:
             length = math.hypot(b[0] - a[0], b[1] - a[1])
             if length <= tolerance:
                 continue
@@ -245,14 +237,10 @@ class WaterNormalVelocityExtension(InterfaceVelocityExtension):
     to the air velocity over one additional local mesh length.
     """
 
-    def __init__(self, contour, sampler, densities, part, water_only=False, *, general_contour=False):
-        if general_contour and not water_only:
-            raise ValueError("General-contour normal extension currently requires water_only")
-        super().__init__(contour, sampler, "water_sided", densities, 1.0,
-                         allow_general_contour=general_contour)
+    def __init__(self, contour, sampler, densities, part, water_only=False):
+        super().__init__(contour, sampler, "water_sided", densities, 1.0)
         self.strategy = "water_normal_extension"
         self.water_only = water_only
-        self.segments = tuple(zip(self.contour, self.contour[1:]))
         cpp_sampler = getattr(sampler, "cpp_sampler", None)
         self._cpp_sampler = cpp_sampler
         self._cpp_index = None

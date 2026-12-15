@@ -10,6 +10,8 @@
 #include <tuple>
 #include <vector>
 
+#include "custom_utilities/fixed_solid_polygon_clipping.h"
+#include "custom_utilities/general_contour_overlay.h"
 #include "includes/element.h"
 #include "includes/model_part.h"
 
@@ -28,11 +30,30 @@ public:
     using Connector = std::tuple<ModelPart::IndexType, ModelPart::IndexType, Point, Point>;
     using Triangle = std::array<Point, 3>;
     using TriangleRecord = std::tuple<ModelPart::IndexType, Triangle>;
-    static constexpr double MaxParentExtension = 10.0;
+    static constexpr double MaxParentExtension = 20.0;
 
     static std::vector<TriangleRecord> PrepareGapTriangles(const ModelPart& rPhase,
         const std::vector<Piece>& rPieces, const std::vector<ModelPart::IndexType>& rParents,
         const std::map<ModelPart::IndexType, double>& rAirAreas, double Tolerance)
+    {
+        return PrepareGapTrianglesImpl(rPhase, rPieces, rParents, rAirAreas, Tolerance, nullptr);
+    }
+
+    /// Triangulate physical cut-cell pieces using explicitly eligible cut parents.
+    /// Complete cells remain bulk cells; eligible cut parents are never treated as bulk.
+    static std::vector<TriangleRecord> PrepareGapTrianglesWithCutParents(const ModelPart& rPhase,
+        const std::vector<Piece>& rPieces, const std::vector<ModelPart::IndexType>& rParents,
+        const std::map<ModelPart::IndexType, double>& rAirAreas, double Tolerance,
+        const std::set<ModelPart::IndexType>& rEligibleCutParents)
+    {
+        return PrepareGapTrianglesImpl(rPhase, rPieces, rParents, rAirAreas, Tolerance, &rEligibleCutParents);
+    }
+
+private:
+    static std::vector<TriangleRecord> PrepareGapTrianglesImpl(const ModelPart& rPhase,
+        const std::vector<Piece>& rPieces, const std::vector<ModelPart::IndexType>& rParents,
+        const std::map<ModelPart::IndexType, double>& rAirAreas, double Tolerance,
+        const std::set<ModelPart::IndexType>* pEligibleCutParents)
     {
         KRATOS_ERROR_IF(rPieces.size()!=rParents.size() || !std::isfinite(Tolerance) || Tolerance<=0.0)
             << "Invalid water gap triangulation input." << std::endl;
@@ -40,8 +61,13 @@ public:
         for (std::size_t i=0;i<rPieces.size();++i) {
             const auto cell_id=std::get<0>(rPieces[i]), parent_id=rParents[i];
             const auto cell_air=rAirAreas.find(cell_id), parent_air=rAirAreas.find(parent_id);
-            KRATOS_ERROR_IF(cell_air==rAirAreas.end() || parent_air==rAirAreas.end() || parent_air->second!=0.0 ||
+            KRATOS_ERROR_IF(cell_air==rAirAreas.end() || parent_air==rAirAreas.end() ||
                             !rPhase.HasElement(parent_id)) << "Water piece has no complete water parent." << std::endl;
+            KRATOS_ERROR_IF(parent_air->second != 0.0 && pEligibleCutParents == nullptr)
+                << "Water piece has no complete water parent." << std::endl;
+            KRATOS_ERROR_IF(parent_air->second != 0.0 && pEligibleCutParents != nullptr &&
+                pEligibleCutParents->count(parent_id) == 0)
+                << "Water piece has no complete or eligible cut water parent." << std::endl;
             if (cell_air->second==0.0) {
                 KRATOS_ERROR_IF(parent_id!=cell_id) << "Complete water cell must own its bulk pieces." << std::endl;
                 continue;
@@ -75,6 +101,7 @@ public:
         return result;
     }
 
+public:
     static std::vector<Connector> FindConnectors(const std::vector<Piece>& rPieces,
         const std::vector<ModelPart::IndexType>& rParents, const std::vector<Record>& rEdges,
         const std::set<ModelPart::IndexType>& rBulkCells, double Tolerance)
@@ -139,11 +166,18 @@ public:
         for (std::size_t s=1; s<rContour.size(); ++s) {
             const auto& a = rContour[s-1]; const auto& b = rContour[s];
             const double dx=b[0]-a[0], dy=b[1]-a[1], length=std::hypot(dx,dy);
-            KRATOS_ERROR_IF(length<=Tolerance) << "General physical interface contains a degenerate segment." << std::endl;
+            KRATOS_ERROR_IF(!std::isfinite(length))
+                << "General physical interface contains a non-finite segment." << std::endl;
+            // Avoid hiding substantial gaps or overlaps on a short edge.
+            const double segment_tolerance = length > 2.0*Tolerance ? Tolerance :
+                std::min(Tolerance, FixedSolidPolygonClipping::SegmentCoordinateRoundoff(a, b));
+            KRATOS_ERROR_IF(length <= segment_tolerance)
+                << "General physical interface contains a degenerate segment." << std::endl;
+            const double line_tolerance = segment_tolerance*length;
             std::vector<Interval> intervals;
             std::set<std::size_t> candidates;
-            for (long x=ix(std::min(a[0],b[0])-Tolerance);x<=ix(std::max(a[0],b[0])+Tolerance);++x) {
-                for (long y=iy(std::min(a[1],b[1])-Tolerance);y<=iy(std::max(a[1],b[1])+Tolerance);++y) {
+            for (long x=ix(std::min(a[0],b[0])-segment_tolerance);x<=ix(std::max(a[0],b[0])+segment_tolerance);++x) {
+                for (long y=iy(std::min(a[1],b[1])-segment_tolerance);y<=iy(std::max(a[1],b[1])+segment_tolerance);++y) {
                     const auto it=bins.find({x,y});
                     if (it!=bins.end()) candidates.insert(it->second.begin(),it->second.end());
                 }
@@ -152,12 +186,12 @@ public:
                 const auto& polygon=std::get<1>(rPieces[i]);
                 for (std::size_t k=0; k<polygon.size(); ++k) {
                     const auto& c=polygon[k]; const auto& d=polygon[(k+1)%polygon.size()];
-                    if (std::abs(dx*(c[1]-a[1])-dy*(c[0]-a[0]))>Tolerance*length ||
-                        std::abs(dx*(d[1]-a[1])-dy*(d[0]-a[0]))>Tolerance*length) continue;
+                    if (std::abs(dx*(c[1]-a[1])-dy*(c[0]-a[0]))>line_tolerance ||
+                        std::abs(dx*(d[1]-a[1])-dy*(d[0]-a[0]))>line_tolerance) continue;
                     const double tc=((c[0]-a[0])*dx+(c[1]-a[1])*dy)/(length*length);
                     const double td=((d[0]-a[0])*dx+(d[1]-a[1])*dy)/(length*length);
                     const double lo=std::max(0.0,std::min(tc,td)), hi=std::min(1.0,std::max(tc,td));
-                    if ((hi-lo)*length>Tolerance) intervals.emplace_back(lo,hi,rParents[i]);
+                    if ((hi-lo)*length>segment_tolerance) intervals.emplace_back(lo,hi,rParents[i]);
                 }
             }
             std::sort(intervals.begin(),intervals.end());
@@ -171,15 +205,16 @@ public:
             double covered=0.0;
             for (std::size_t k=0; k<merged.size(); ++k) {
                 double lo=std::get<0>(merged[k]), hi=std::get<1>(merged[k]);
-                KRATOS_ERROR_IF((lo-covered)*length>Tolerance) << "Uncovered physical water interface near (" << a[0] << ", " << a[1] << ")" << std::endl;
-                KRATOS_ERROR_IF((covered-lo)*length>Tolerance) << "Overlapping water support at physical interface near (" << a[0] << ", " << a[1] << ")" << std::endl;
+                KRATOS_ERROR_IF((lo-covered)*length>segment_tolerance) << "Uncovered physical water interface near (" << a[0] << ", " << a[1] << ")" << std::endl;
+                KRATOS_ERROR_IF((covered-lo)*length>segment_tolerance) << "Overlapping water support at physical interface near (" << a[0] << ", " << a[1] << ")" << std::endl;
                 lo=covered;
-                if (k+1==merged.size() && (1.0-hi)*length<=Tolerance) hi=1.0;
+                if (k+1==merged.size() && (1.0-hi)*length<=segment_tolerance) hi=1.0;
                 if (hi>lo) result.emplace_back(std::get<2>(merged[k]),
-                    Point{{a[0]+hi*dx,a[1]+hi*dy}},Point{{a[0]+lo*dx,a[1]+lo*dy}});
+                    hi == 1.0 ? b : Point{{a[0]+hi*dx,a[1]+hi*dy}},
+                    lo == 0.0 ? a : Point{{a[0]+lo*dx,a[1]+lo*dy}});
                 covered=std::max(covered,hi);
             }
-            KRATOS_ERROR_IF((1.0-covered)*length>Tolerance) << "Uncovered physical water interface near (" << b[0] << ", " << b[1] << ")" << std::endl;
+            KRATOS_ERROR_IF((1.0-covered)*length>segment_tolerance) << "Uncovered physical water interface near (" << b[0] << ", " << b[1] << ")" << std::endl;
         }
         return result;
     }
@@ -211,26 +246,42 @@ public:
             bounds[r_element.Id()] = {xmin, xmax, ymin, ymax};
             indices[r_element.Id()] = {static_cast<std::size_t>(ix), static_cast<std::size_t>(iy)};
         }
+        return FindSharedEdgesOnGrid(rPieces, Tolerance,
+            [&indices](Id id) -> const auto& {
+                const auto it = indices.find(id);
+                KRATOS_ERROR_IF(it == indices.end()) << "Overlay piece refers to an unknown fluid cell." << std::endl;
+                return it->second;
+            },
+            [&bounds](Id id) -> const auto& { return bounds.at(id); });
+    }
+
+private:
+    using Id = ModelPart::IndexType;
+
+    template<class TIndices, class TBounds>
+    static std::vector<Record> FindSharedEdgesOnGrid(
+        const std::vector<Piece>& rPieces, double Tolerance,
+        TIndices GetIndices, TBounds GetBounds)
+    {
         using GridKey = std::pair<long, long>;
         std::map<GridKey, std::vector<std::size_t>> bins;
         for (std::size_t i = 0; i < rPieces.size(); ++i) {
             const auto id = std::get<0>(rPieces[i]);
-            const auto it = indices.find(id);
-            KRATOS_ERROR_IF(it == indices.end()) << "Overlay piece refers to an unknown fluid cell." << std::endl;
-            bins[{static_cast<long>(it->second[0]), static_cast<long>(it->second[1])}].push_back(i);
+            const auto& r_grid = GetIndices(id);
+            bins[{static_cast<long>(r_grid[0]), static_cast<long>(r_grid[1])}].push_back(i);
         }
         std::vector<Record> result;
         for (std::size_t i = 0; i < rPieces.size(); ++i) {
             const auto id = std::get<0>(rPieces[i]);
-            const auto& r_grid = indices.at(id);
-            const auto& aabb = bounds.at(id);
+            const auto& r_grid = GetIndices(id);
+            const auto aabb = GetBounds(id);
             std::set<std::size_t> candidates;
             for (long di = -1; di <= 1; ++di) for (long dj = -1; dj <= 1; ++dj) {
                 const auto it = bins.find({static_cast<long>(r_grid[0])+di, static_cast<long>(r_grid[1])+dj});
                 if (it != bins.end()) for (auto j : it->second) if (j > i) candidates.insert(j);
             }
             for (const auto j : candidates) {
-                const auto& other = bounds.at(std::get<0>(rPieces[j]));
+                const auto other = GetBounds(std::get<0>(rPieces[j]));
                 if (aabb[1] < other[0]-Tolerance || other[1] < aabb[0]-Tolerance ||
                     aabb[3] < other[2]-Tolerance || other[3] < aabb[2]-Tolerance) continue;
                 const auto& first = std::get<1>(rPieces[i]);
@@ -260,15 +311,31 @@ public:
         return result;
     }
 
-    /// Assign a bounded complete water parent within the same connected region.
+public:
+    static std::vector<Record> FindSharedEdgesOnTopology(
+        const GeneralContourOverlay::MeshTopology& rTopology, const std::vector<Piece>& rPieces)
+    {
+        if (!rTopology.HasSameConnectivityAxes) {
+            return FindSharedEdges(rTopology.mrFluid, rPieces, rTopology.mTolerance);
+        }
+        return FindSharedEdgesOnGrid(rPieces, rTopology.mTolerance,
+            [&rTopology](Id id) -> const auto& { return rTopology.Cells.at(id).indices; },
+            [&rTopology](Id id) {
+                const auto& r_cell = rTopology.Cells.at(id);
+                return std::array<double, 4>{r_cell.xmin, r_cell.xmax, r_cell.ymin, r_cell.ymax};
+            });
+    }
+
+    /// Assign bounded complete parents, optionally allowing disconnected fallback.
     static std::vector<ModelPart::IndexType> AssignParents(
         const ModelPart& rPhase, const std::vector<Piece>& rPieces,
         const std::map<ModelPart::IndexType, double>& rAirAreas,
-        const std::vector<Record>& rEdges, double Tolerance)
+        const std::vector<Record>& rEdges, double Tolerance, bool AllowDisconnected = true,
+        bool RequireWallAdjacent = true)
     {
         KRATOS_ERROR_IF_NOT(std::isfinite(Tolerance) && Tolerance > 0.0)
             << "General-contour tolerance must be finite and positive." << std::endl;
-        struct Cell { double xmin, xmax, ymin, ymax, h; };
+        using Cell = GeneralContourOverlay::MeshTopology::Cell;
         std::map<ModelPart::IndexType, Cell> cells;
         double xmin = std::numeric_limits<double>::max(), xmax = std::numeric_limits<double>::lowest();
         double ymin = xmin, ymax = xmax;
@@ -279,7 +346,7 @@ public:
         for (const auto& element : rPhase.Elements()) {
             const auto& g = element.GetGeometry();
             KRATOS_ERROR_IF(g.size() != 4) << "Water parents must be Q1 cells." << std::endl;
-            Cell cell{g[0].X(), g[0].X(), g[0].Y(), g[0].Y(), 0.0};
+            Cell cell{g[0].X(), g[0].X(), g[0].Y(), g[0].Y(), 0.0, {}};
             for (const auto& n : g) {
                 cell.xmin = std::min(cell.xmin, n.X()); cell.xmax = std::max(cell.xmax, n.X());
                 cell.ymin = std::min(cell.ymin, n.Y()); cell.ymax = std::max(cell.ymax, n.Y());
@@ -287,6 +354,45 @@ public:
             cell.h = std::max(cell.xmax-cell.xmin, cell.ymax-cell.ymin);
             cells[element.Id()] = cell;
         }
+        return AssignParentsOnGrid(rPieces, rAirAreas, rEdges, Tolerance, AllowDisconnected,
+                                   RequireWallAdjacent, cells, {xmin, xmax, ymin, ymax});
+    }
+
+    /// Keep support and adjacency native until the complete water ownership is available.
+    static auto BuildWaterOwnership(const GeneralContourOverlay::MeshTopology& rTopology)
+    {
+        const double tolerance = rTopology.mTolerance;
+        auto [polygons, water_areas, air_areas, cell_areas, water_area, tank_area, snapped, area_change] =
+            GeneralContourOverlay::BuildOnTopology(rTopology);
+        std::vector<Piece> pieces;
+        std::set<Id> bulk_cells;
+        for (auto& [cell_id, r_polygons] : polygons) {
+            if (air_areas.at(cell_id) == 0.0) {
+                bulk_cells.insert(cell_id);
+            }
+            for (auto& r_polygon : r_polygons) {
+                pieces.emplace_back(cell_id, std::move(r_polygon));
+            }
+        }
+        auto edges = FindSharedEdgesOnTopology(rTopology, pieces);
+        auto parents = AssignParentsOnGrid(pieces, air_areas, edges, tolerance, true, true,
+                                           rTopology.Cells, rTopology.DomainBounds);
+        auto triangles = PrepareGapTriangles(rTopology.mrFluid, pieces, parents, air_areas, tolerance);
+        auto connectors = FindConnectors(pieces, parents, edges, bulk_cells, tolerance);
+        return std::make_tuple(std::move(pieces), std::move(parents), std::move(edges),
+            std::move(bulk_cells), std::move(triangles), std::move(connectors),
+            std::move(water_areas), std::move(air_areas), std::move(cell_areas),
+            water_area, tank_area, snapped, area_change);
+    }
+
+private:
+    static std::vector<Id> AssignParentsOnGrid(
+        const std::vector<Piece>& rPieces, const std::map<Id, double>& rAirAreas,
+        const std::vector<Record>& rEdges, double Tolerance, bool AllowDisconnected,
+        bool RequireWallAdjacent, const std::map<Id, GeneralContourOverlay::MeshTopology::Cell>& cells,
+        const std::array<double, 4>& rDomainBounds)
+    {
+        const auto& [xmin, xmax, ymin, ymax] = rDomainBounds;
         std::vector<std::size_t> representative(rPieces.size());
         for (std::size_t i = 0; i < representative.size(); ++i) representative[i] = i;
         const auto find = [&](std::size_t i) {
@@ -320,6 +426,14 @@ public:
         }
         std::vector<ModelPart::IndexType> owners;
         owners.reserve(rPieces.size());
+        struct DisconnectedFallback {
+            std::size_t count = 0;
+            double x = 0.0;
+            double y = 0.0;
+            ModelPart::IndexType parent = 0;
+            double max_ratio = 0.0;
+        };
+        std::map<std::size_t, DisconnectedFallback> disconnected_fallbacks;
         for (std::size_t i = 0; i < rPieces.size(); ++i) {
             const auto id = std::get<0>(rPieces[i]);
             if (rAirAreas.at(id) == 0.0) { owners.push_back(id); continue; }
@@ -337,6 +451,10 @@ public:
             double best_center = std::numeric_limits<double>::max();
             ModelPart::IndexType best_id = 0;
             const auto it = component_parents.find(find(i));
+            const bool disconnected = it == component_parents.end() || it->second.empty();
+            KRATOS_ERROR_IF(disconnected && !AllowDisconnected)
+                << "Water piece at (" << x << ", " << y
+                << ") has no complete parent in its connected water component." << std::endl;
             std::set<ModelPart::IndexType> local_candidates;
             // Any admissible piece vertex is within MaxParentExtension*h of
             // its parent; its centroid can be a further half diagonal from
@@ -348,11 +466,11 @@ public:
                     if (found!=parent_bins.end()) local_candidates.insert(found->second.begin(),found->second.end());
                 }
             }
-            if (it != component_parents.end()) for (const auto candidate : local_candidates) {
-                if (!it->second.count(candidate)) continue;
+            for (const auto candidate : local_candidates) {
+                if (!disconnected && !it->second.count(candidate)) continue;
                 const auto& c = cells.at(candidate);
-                if ((left && std::abs(c.xmin-xmin) > Tolerance) || (right && std::abs(c.xmax-xmax) > Tolerance) ||
-                    (bottom && std::abs(c.ymin-ymin) > Tolerance) || (top && std::abs(c.ymax-ymax) > Tolerance)) continue;
+                if (RequireWallAdjacent && ((left && std::abs(c.xmin-xmin) > Tolerance) || (right && std::abs(c.xmax-xmax) > Tolerance) ||
+                    (bottom && std::abs(c.ymin-ymin) > Tolerance) || (top && std::abs(c.ymax-ymax) > Tolerance))) continue;
                 double maximum_distance = 0.0;
                 for (const auto& p : polygon) {
                     const double dx = std::max({c.xmin-p[0], 0.0, p[0]-c.xmax});
@@ -371,16 +489,17 @@ public:
             if (best_id == 0) {
                 if (it == component_parents.end() || it->second.empty()) {
                     KRATOS_ERROR << "Water piece at (" << x << ", " << y
-                        << ") has no complete parent in its connected water component; "
-                        << "refine the mesh or use a cut-cell formulation with suitable stabilization." << std::endl;
+                        << ") has no complete parent in its connected water component and no wall-compatible "
+                        << "complete parent within " << MaxParentExtension << " cell widths; refine the mesh "
+                        << "or use a wall-compatible cut-cell formulation." << std::endl;
                 }
                 ModelPart::IndexType nearest_id = 0;
                 double nearest_ratio = std::numeric_limits<double>::max();
                 double nearest_distance = std::numeric_limits<double>::max();
                 for (const auto candidate : it->second) {
                     const auto& c = cells.at(candidate);
-                    if ((left && std::abs(c.xmin-xmin) > Tolerance) || (right && std::abs(c.xmax-xmax) > Tolerance) ||
-                        (bottom && std::abs(c.ymin-ymin) > Tolerance) || (top && std::abs(c.ymax-ymax) > Tolerance)) continue;
+                    if (RequireWallAdjacent && ((left && std::abs(c.xmin-xmin) > Tolerance) || (right && std::abs(c.xmax-xmax) > Tolerance) ||
+                        (bottom && std::abs(c.ymin-ymin) > Tolerance) || (top && std::abs(c.ymax-ymax) > Tolerance))) continue;
                     double distance = 0.0;
                     for (const auto& p : polygon) {
                         distance = std::max(distance, std::hypot(std::max({c.xmin-p[0], 0.0, p[0]-c.xmax}),
@@ -402,7 +521,33 @@ public:
                     << it->second.size() << " complete parents. Refine the mesh or use a cut-cell formulation "
                     << "with suitable stabilization; increasing the extrapolation limit requires a stability study." << std::endl;
             }
+            const double ratio = best / cells.at(best_id).h;
+            if (disconnected) {
+                auto& r_fallback = disconnected_fallbacks[find(i)];
+                if (r_fallback.count == 0) {
+                    r_fallback.x = x;
+                    r_fallback.y = y;
+                    r_fallback.parent = best_id;
+                }
+                ++r_fallback.count;
+                r_fallback.max_ratio = std::max(r_fallback.max_ratio, ratio);
+            } else if (ratio > 3.0) {
+                KRATOS_WARNING("GeneralContourConnectivity")
+                    << "Water piece at (" << x << ", " << y << ") uses parent " << best_id
+                    << " with maximum extrapolation " << ratio << " fluid-cell widths (limit "
+                    << MaxParentExtension << ")." << std::endl;
+            }
             owners.push_back(best_id);
+        }
+        for (const auto& r_item : disconnected_fallbacks) {
+            const auto& r_fallback = r_item.second;
+            KRATOS_WARNING("GeneralContourConnectivity")
+                << "Disconnected water component near (" << r_fallback.x << ", " << r_fallback.y
+                << ") has no complete parent; " << r_fallback.count
+                << " piece(s) use nearest wall-compatible parents from other water components "
+                << "(first parent " << r_fallback.parent << ", maximum extrapolation "
+                << r_fallback.max_ratio << " cell widths). This couples disconnected water regions numerically."
+                << std::endl;
         }
         return owners;
     }
