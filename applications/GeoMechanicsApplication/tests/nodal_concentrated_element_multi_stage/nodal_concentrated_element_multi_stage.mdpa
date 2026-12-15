@@ -12,7 +12,7 @@ Begin Nodes
 End Nodes
 
 
-Begin Elements TrussLinearElement3D2N
+Begin Elements LinearTrussElement2D2N
   1  1  1 2
 End Elements
 

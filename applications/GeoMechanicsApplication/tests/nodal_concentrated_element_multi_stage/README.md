@@ -5,7 +5,7 @@ This test checks whether a `NodalConcentratedElement2D1N` (a spring from the Str
 ## Setup
 
 The model consists of two nodes at x = 0.0 m and x = 1.0 m:
-- A `TrussLinearElement3D2N` connects node 1 and node 2. The truss is described by the `TrussConstitutiveLaw` with a Young's modulus of 1.0e10 N/m2 and a cross area of 1.0 m2.
+- A `LinearTrussElement2D2N` connects node 1 and node 2. The truss is described by the `TrussConstitutiveLaw` with a Young's modulus of 1.0e10 N/m2 and a cross area of 1.0 m2.
 - A `NodalConcentratedElement2D1N` is attached to node 2. The spring is described by the `LinearNodalSpringConstitutiveLaw` with a `NODAL_DISPLACEMENT_STIFFNESS` of 1.0e10 N/m in the x-direction.
 - The displacement of node 1 is fixed in all directions.
 - A point load is applied to node 2 in the x-direction.
