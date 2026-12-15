@@ -31,7 +31,9 @@ class KratosGeoMechanicsSoilStructureInteractionTests(KratosUnittest.TestCase):
         :return:
         """
         test_name = 'test_truss_between_soils'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(
+            os.path.join('soil_structure_interactions_tests', test_name + '.gid')
+        )
         simulation = test_helper.run_kratos(file_path)
 
         displacements = test_helper.get_displacement(simulation)
@@ -48,7 +50,9 @@ class KratosGeoMechanicsSoilStructureInteractionTests(KratosUnittest.TestCase):
         """
 
         test_name = 'test_cable_between_soils'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(
+            os.path.join('soil_structure_interactions_tests', test_name + '.gid')
+        )
         simulation = test_helper.run_kratos(file_path)
 
         displacements = test_helper.get_displacement(simulation)
