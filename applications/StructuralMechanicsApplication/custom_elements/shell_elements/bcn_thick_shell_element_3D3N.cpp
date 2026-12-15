@@ -350,6 +350,20 @@ void BCNThickShellElement3D3N<IS_COROTATIONAL>::CalculateJacobianInverse(
 /***********************************************************************************/
 
 template <bool IS_COROTATIONAL>
+double BCNThickShellElement3D3N<IS_COROTATIONAL>::GetNodalArea(const IndexType NodeIndex) const
+{
+    // NODAL_AREA may be registered as historical (CalculateNodalAreaProcess template flag)
+    // or non-historical; it is assembled and synced, hence shared by all incident elements.
+    const auto& r_node = this->GetGeometry()[NodeIndex];
+    if (r_node.SolutionStepsDataHas(NODAL_AREA)) {
+        return r_node.FastGetSolutionStepValue(NODAL_AREA);
+    } else if (r_node.Has(NODAL_AREA)) {
+        return r_node.GetValue(NODAL_AREA);
+    }
+    return 0.0;
+}
+
+template <bool IS_COROTATIONAL>
 void BCNThickShellElement3D3N<IS_COROTATIONAL>::InitializeEdgeBeamData(
     const std::array<array_3, 3>& rLocalCoords,
     const ProcessInfo& rProcessInfo,
@@ -368,9 +382,11 @@ void BCNThickShellElement3D3N<IS_COROTATIONAL>::InitializeEdgeBeamData(
         << "Invalid or missing THICKNESS in BCNThickShellElement3D3N #" << this->Id() << std::endl;
 
     double phi_numerator = 0.0; // 12 * D / (k_s * G * t)
+    double poisson_ratio = -1.0; // kept for the membrane Phi scale; < 0 => not available
     if (HasMaterialProperty(YOUNG_MODULUS, r_props) && HasMaterialProperty(POISSON_RATIO, r_props)) {
         const double E = GetMaterialProperty<double>(YOUNG_MODULUS, r_props);
         const double nu = GetMaterialProperty<double>(POISSON_RATIO, r_props);
+        poisson_ratio = nu;
         const double G = E / (2.0 * (1.0 + nu));
         const double D = E * t * t * t / (12.0 * (1.0 - nu * nu));
         const double shear_rigidity = DefaultShearCorrectionFactor * G * t;
@@ -401,6 +417,12 @@ void BCNThickShellElement3D3N<IS_COROTATIONAL>::InitializeEdgeBeamData(
         rData.DrillStiffness = DefaultDrillFactor * D_cl(2, 2);
     }
 
+    // Thickness-free scale factor for the membrane slenderness: E/(k_s*G) = 2(1+nu)/k_s.
+    // Falls back to DefaultMembranePhiScale for constitutive laws without explicit nu.
+    const double mem_phi_scale = (poisson_ratio >= 0.0)
+        ? 2.0 * (1.0 + poisson_ratio) / DefaultShearCorrectionFactor
+        : DefaultMembranePhiScale;
+
     rData.Cu_even.clear();
     rData.Cu_odd.clear();
     rData.Cv_even.clear();
@@ -411,6 +433,24 @@ void BCNThickShellElement3D3N<IS_COROTATIONAL>::InitializeEdgeBeamData(
     rData.Cx_bub.clear();
     rData.Cy_bub.clear();
     rData.Ns_edge.clear();
+
+    // Twice the reference-area |cross(x1-x0, x2-x0)|, used for the edge-altitude fallback
+    const double area2 = std::abs(
+        (rLocalCoords[1][0] - rLocalCoords[0][0]) * (rLocalCoords[2][1] - rLocalCoords[0][1]) -
+        (rLocalCoords[2][0] - rLocalCoords[0][0]) * (rLocalCoords[1][1] - rLocalCoords[0][1]));
+
+    // Reads NODAL_H (e.g. from FindNodalHProcess) whether it was registered as historical
+    // or non-historical; returns false when absent or not a usable positive size.
+    auto read_nodal_h = [](const Node& rNode, double& rH) -> bool {
+        if (rNode.SolutionStepsDataHas(NODAL_H)) {
+            rH = rNode.FastGetSolutionStepValue(NODAL_H);
+        } else if (rNode.Has(NODAL_H)) {
+            rH = rNode.GetValue(NODAL_H);
+        } else {
+            return false;
+        }
+        return rH > 0.0 && rH < 1.0e30;
+    };
 
     constexpr std::array<std::pair<IndexType, IndexType>, 3> edges = {{
         {0, 1}, {1, 2}, {2, 0}
@@ -437,15 +477,51 @@ void BCNThickShellElement3D3N<IS_COROTATIONAL>::InitializeEdgeBeamData(
         const double sk = dy / Lk;
         const double Phi_k = phi_numerator / (Lk * Lk);
 
+        // Membrane pseudo-height h_k, unique per edge. Preferred source: nodal NODAL_AREA
+        // (assembled and synced, hence shared): h_k = (A_i + A_j)/L_k is the mean altitude of
+        // the nodal-area diamond across the edge and is identical in every element sharing it.
+        // Secondary: nodal NODAL_H (FindNodalHProcess) averaged over the edge - also nodal,
+        // hence shared and unique. Last resort (no nodal data): this element's edge altitude.
+        double h_mem_k = 0.0;
+        const double area_i = GetNodalArea(i);
+        const double area_j = GetNodalArea(j);
+        if (area_i > 0.0 && area_j > 0.0) {
+            h_mem_k = (area_i + area_j) / Lk;
+        } else {
+            double h_i = 0.0;
+            double h_j = 0.0;
+            if (read_nodal_h(GetGeometry()[i], h_i) && read_nodal_h(GetGeometry()[j], h_j)) {
+                h_mem_k = 0.5 * (h_i + h_j);
+            }
+        }
+        if (h_mem_k <= 0.0) {
+            h_mem_k = area2 / Lk; // edge altitude of this element (not unique, last resort)
+        }
+        h_mem_k = std::max(h_mem_k, 1.0e-12);
+
+        // Membrane slenderness: Timoshenko Phi of an in-plane strip of depth h_k and length
+        // L_k: Phi_mem_k = E/(k_s*G) * (h_k/L_k)^2 = 2(1+nu)/k_s * (h_k/L_k)^2. Dimensionless,
+        // scale-invariant and edge-unique; clamped away from the pure-cubic (Phi -> 0) and
+        // CST (Phi -> inf) degeneracies.
+        const double h_ratio_k = h_mem_k / Lk;
+        const double Phi_mem_k = std::max(MinMembranePhi,
+            std::min(mem_phi_scale * h_ratio_k * h_ratio_k, MaxMembranePhi));
+
         rData.L_edge[k] = Lk;
         rData.cos_e[k]  = ck;
         rData.sin_e[k]  = sk;
         rData.Phi_e[k]  = Phi_k;
+        rData.h_mem[k]  = h_mem_k;
+        rData.Phi_mem[k] = Phi_mem_k;
+
+        KRATOS_WATCH(Phi_mem_k)
 
         // ---------------------------------------------------------------------
         // A. In-plane membrane edge beam: [u_ni, theta_zi, u_nj, theta_zj]
         //    t_k = [c_k, s_k]^T (linear axial bar Nu0 -> zero bubble),
-        //    n_k = [-s_k, c_k]^T (right-handed in-plane normal), Phi_mem -> inf
+        //    n_k = [-s_k, c_k]^T (right-handed in-plane normal),
+        //    finite Phi_mem_k from the edge pseudo-height h_k (activates the
+        //    cubic membrane bubbles instead of collapsing to the CST limit)
         // ---------------------------------------------------------------------
         Tm_b.clear();
         Tm_b(0, 6 * i + 0) = -sk;
@@ -455,9 +531,9 @@ void BCNThickShellElement3D3N<IS_COROTATIONAL>::InitializeEdgeBeamData(
         Tm_b(2, 6 * j + 1) =  ck;
         Tm_b(3, 6 * j + 5) =  1.0;
 
-        GetBeamShapeFunctionsValues(Nu_n0, Lk, 0.0, /*IsInfinitePhi=*/true, 0.0);
-        GetBeamFirstDerivativesValues(dNu_nds0, Lk, 0.0, /*IsInfinitePhi=*/true, 0.0);
-        GetBeamNThetaValues(Nthz_0, Lk, 0.0, /*IsInfinitePhi=*/true, 0.0);
+        GetBeamShapeFunctionsValues(Nu_n0, Lk, Phi_mem_k, /*IsInfinitePhi=*/false, 0.0);
+        GetBeamFirstDerivativesValues(dNu_nds0, Lk, Phi_mem_k, /*IsInfinitePhi=*/false, 0.0);
+        GetBeamNThetaValues(Nthz_0, Lk, Phi_mem_k, /*IsInfinitePhi=*/false, 0.0);
 
         cun_even_1d[0] = Nu_n0[0] - 0.5;
         cun_even_1d[1] = Nu_n0[1];

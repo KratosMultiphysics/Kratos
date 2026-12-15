@@ -36,7 +36,8 @@ namespace Kratos
  * @details Lifts the 1D equilibrium-informed Kratos Timoshenko beam kinematics along all three
  * triangle edges into the 2D interior via barycentric hierarchical bubbles:
  *   - Out-of-plane plate [w, theta_x, theta_y]: physical shear-slenderness Phi_k + Whitney 1-form covariant shear.
- *   - In-plane membrane [u, v, theta_z]: analytical thick limit (Phi_mem -> inf) + Hughes-Brezzi drilling.
+ *   - In-plane membrane [u, v, theta_z]: finite Phi_mem from an edge-unique pseudo-height h_k
+ *     (the analytical Phi_mem -> inf limit degenerates the membrane to the CST) + Hughes-Brezzi drilling.
  * Strictly C0-conforming with BCNThickShellElement3D4N across hybrid tri-quad shell interfaces.
  * Supports both linear and EICR co-rotational formulations under full Gauss quadrature.
  * @author Alejandro Cornejo
@@ -63,6 +64,12 @@ public:
     static constexpr bool is_corotational = IS_COROTATIONAL;
     static constexpr double DefaultShearCorrectionFactor = 5.0 / 6.0;
     static constexpr double DefaultDrillFactor = 0.1;
+    // Phi_mem = 2(1+nu)/k_s * (h_k/L_k)^2, i.e. the Timoshenko slenderness of a membrane strip of
+    // pseudo-height h_k along edge k. Default scale used when nu is not available from Properties.
+    static constexpr double DefaultMembranePhiScale = 3.0;
+    // Guards against degenerate (pure cubic / pure CST) membrane interpolation on pathological edges.
+    static constexpr double MinMembranePhi = 1.0e-6;
+    static constexpr double MaxMembranePhi = 1.0e6;
 
     /**
      * @brief Precomputed per-element 1D Timoshenko edge-beam hierarchical bubble operators
@@ -74,6 +81,10 @@ public:
         std::array<double, 3> cos_e{};
         std::array<double, 3> sin_e{};
         std::array<double, 3> Phi_e{};
+
+        // Membrane pseudo-height h_k and its slenderness Phi_mem_k per edge (unique per edge)
+        std::array<double, 3> h_mem{};
+        std::array<double, 3> Phi_mem{};
 
         // In-plane membrane hierarchical bubble vectors (3 edges x 18 DOFs)
         BoundedMatrix<double, 3, 18> Cu_even;
@@ -345,6 +356,8 @@ public:
         const std::array<array_3, 3>& rLocalCoords,
         bounded_2_matrix& rInvJ,
         double& rDetJ) const;
+
+    double GetNodalArea(const IndexType NodeIndex) const;
 
     void InitializeEdgeBeamData(
         const std::array<array_3, 3>& rLocalCoords,
