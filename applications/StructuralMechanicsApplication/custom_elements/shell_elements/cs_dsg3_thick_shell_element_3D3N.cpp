@@ -532,6 +532,12 @@ void CSDSG3ThickShellElement3D3N<IS_COROTATIONAL>::CalculateSmoothedBendingShear
             rB(row, c3) += w1 * (B1(row, c1) * one_third) + w2 * (B2(row, c1) * one_third + B2(row, c3)) + w3 * (B3(row, c1) * one_third + B3(row, c2));
         }
     }
+    //Change element shear ordering [XZ, YZ] to Kratos ordering [YZ,XZ]
+    for (IndexType j = 0; j < system_size; ++j) {
+    const double shear_xz = rB(6, j);
+    rB(6, j) = rB(7, j);
+    rB(7, j) = shear_xz;
+    }
 }
 
 /***********************************************************************************/
