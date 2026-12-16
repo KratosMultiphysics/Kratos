@@ -364,7 +364,7 @@ void TotalLagrangian::CalculateAxisymmetricB(Matrix& rB,
 
         rB(0, index + 0) = rF(0, 0) * rDN_DX(i, 0);
         rB(0, index + 1) = rF(1, 0) * rDN_DX(i, 0);
-        rB(1, index + 1) = rF(0, 1) * rDN_DX(i, 1);
+        rB(1, index + 0) = rF(0, 1) * rDN_DX(i, 1);
         rB(1, index + 1) = rF(1, 1) * rDN_DX(i, 1);
         rB(2, index + 0) = rN[i] / radius;
         rB(3, index + 0) = rF(0, 0) * rDN_DX(i, 1) + rF(0, 1) * rDN_DX(i, 0);
