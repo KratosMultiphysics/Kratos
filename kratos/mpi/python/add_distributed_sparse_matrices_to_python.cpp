@@ -29,6 +29,24 @@
 
 namespace Kratos::Python {
 
+namespace {
+
+/// Creates a zero-copy 1-D numpy array view over rSpan. The Python object wrapping
+/// rWrapper is passed as the array base so that it (and the memory it owns) stays
+/// alive as long as the returned array does.
+template <class TValueType, class TWrapperType>
+pybind11::array_t<TValueType> CreateNumpyView(
+    TWrapperType& rWrapper,
+    const Kratos::span<TValueType>& rSpan)
+{
+    return pybind11::array_t<TValueType>(
+        rSpan.size(),
+        rSpan.begin(),
+        pybind11::cast(rWrapper));
+}
+
+} // unnamed namespace
+
 void AddDistributedSparseMatricesToPython(pybind11::module& m)
 {
     namespace py = pybind11;
@@ -110,45 +128,31 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         .def("Has", &DistributedSystemVector<double,IndexType>::Has)
         .def("AssembleEntry", &DistributedSystemVector<double,IndexType>::AssembleEntry)
         .def("GetLocalData", [](DistributedSystemVector<double,IndexType>& self) {
-            return py::array_t<double>(
-                self.local_value_data().size(),
-                self.local_value_data().begin(),
-                py::cast(self)
-            );
+            // zero-copy view over the Local part [0, LocalSize()) of the values buffer
+            return CreateNumpyView(self, self.GetLocalData().as_span());
         }, py::return_value_policy::reference_internal)
         .def("CopyLocalDataAsVector", [](const DistributedSystemVector<double,IndexType>& self) {
             return self.GetLocalData().ToDenseVector();
         })
         .def_buffer([](DistributedSystemVector<double,IndexType>& self) -> py::buffer_info {
+            const auto& r_local_data = self.GetLocalData().as_span();
             return py::buffer_info(
-                self.local_value_data().data(),
+                r_local_data.data(),
                 sizeof(double),
                 py::format_descriptor<double>::format(),
                 1,
-                { self.LocalSize() },
+                { r_local_data.size() },
                 { sizeof(double) }
             );
         })
         .def("value_data", [](DistributedSystemVector<double,IndexType>& self) {
-            return py::array_t<double>(
-                self.value_data().size(),
-                self.value_data().begin(),
-                py::cast(self)
-            );
+            return CreateNumpyView(self, self.value_data());
         }, py::return_value_policy::reference_internal)
         .def("local_value_data", [](DistributedSystemVector<double,IndexType>& self) {
-            return py::array_t<double>(
-                self.local_value_data().size(),
-                self.local_value_data().begin(),
-                py::cast(self)
-            );
+            return CreateNumpyView(self, self.local_value_data());
         }, py::return_value_policy::reference_internal)
         .def("non_local_value_data", [](DistributedSystemVector<double,IndexType>& self) {
-            return py::array_t<double>(
-                self.non_local_value_data().size(),
-                self.non_local_value_data().begin(),
-                py::cast(self)
-            );
+            return CreateNumpyView(self, self.non_local_value_data());
         }, py::return_value_policy::reference_internal)
         .def("GetEquationIdVectorIndices", [](DistributedSystemVector<double,IndexType>& rV, const py::array_t<int>& rConnectivities) {
             return SparseAssemblyPythonUtils::GetEquationIdVectorIndices<int>(rV, rConnectivities);
@@ -329,32 +333,16 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         .def("non_local_nnz", &DistributedCsrMatrix<double,IndexType>::non_local_nnz)
         .def("total_cached_values_size", &DistributedCsrMatrix<double,IndexType>::total_cached_values_size)
         .def("raw_index1_data", [](DistributedCsrMatrix<double,IndexType>& self) {
-            return py::array_t<IndexType>(
-                self.raw_index1_data().size(),
-                self.raw_index1_data().begin(),
-                py::cast(self)
-            );
+            return CreateNumpyView(self, self.raw_index1_data());
         }, py::return_value_policy::reference_internal)
         .def("raw_index2_data", [](DistributedCsrMatrix<double,IndexType>& self) {
-            return py::array_t<IndexType>(
-                self.raw_index2_data().size(),
-                self.raw_index2_data().begin(),
-                py::cast(self)
-            );
+            return CreateNumpyView(self, self.raw_index2_data());
         }, py::return_value_policy::reference_internal)
         .def("value_data", [](DistributedCsrMatrix<double,IndexType>& self) {
-            return py::array_t<double>(
-                self.value_data().size(),
-                self.value_data().begin(),
-                py::cast(self)
-            );
+            return CreateNumpyView(self, self.value_data());
         }, py::return_value_policy::reference_internal)
         .def("non_local_value_data", [](DistributedCsrMatrix<double,IndexType>& self) {
-            return py::array_t<double>(
-                self.non_local_value_data().size(),
-                self.non_local_value_data().begin(),
-                py::cast(self)
-            );
+            return CreateNumpyView(self, self.non_local_value_data());
         }, py::return_value_policy::reference_internal)
         .def("GetEquationIdCsrIndices", [](const DistributedCsrMatrix<double,IndexType>& rA, const py::array_t<int>& rConnectivities) {
             return SparseAssemblyPythonUtils::GetEquationIdCsrIndices<int>(rA, rConnectivities);

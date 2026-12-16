@@ -415,11 +415,16 @@ public:
         return mValuesVector.size();
     }
 
+    /// Returns a non-owning span-like view over the Local entries [0, LocalSize())
+    /// of the contiguous [local | nonlocal] value buffer. The view shares memory with
+    /// value_data()/local_value_data(); it is invalidated if the buffer is reallocated
+    /// (e.g. when FinalizeNonLocalStructure() merges newly registered non-local entries).
     LocalVectorView& GetLocalData()
     {
         return mLocalDataView;
     }
 
+    /// Const overload of GetLocalData().
     const LocalVectorView& GetLocalData() const
     {
         return mLocalDataView;
@@ -436,6 +441,8 @@ public:
         return mValuesVector;
     }
 
+    /// Contiguous span over the Local slice [0, LocalSize()) of the master values buffer
+    /// (the same data as GetLocalData()).
     inline Kratos::span<TDataType>& local_value_data()
     {
         return mLocalDataView.as_span();

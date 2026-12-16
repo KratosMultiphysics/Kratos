@@ -146,13 +146,24 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
         self.assertAlmostEqual(buf[0], saved + 1.0, places=14)
         b[0] = saved
 
-        # 5. GetLocalData is a zero-copy NumPy view over the local slice
+        # 5. GetLocalData is a zero-copy NumPy view over the local slice:
+        #    1-D, contiguous, writeable, sharing memory with the master values buffer
         local_view = b.GetLocalData()
-        self.assertEqual(local_view.size, b.LocalSize())
+        self.assertIsInstance(local_view, np.ndarray)
+        self.assertEqual(local_view.shape, (b.LocalSize(),))
+        self.assertEqual(local_view.dtype, np.float64)
+        self.assertTrue(local_view.flags.writeable)
+        self.assertIs(local_view.base, b)
+        self.assertEqual(
+            local_view.__array_interface__["data"][0], b_master_addr)
+        self.assertEqual(
+            local_view.__array_interface__["data"][0],
+            b.local_value_data().__array_interface__["data"][0])
         saved = b[1]
         b[1] = saved + 2.0
         self.assertAlmostEqual(local_view[1], saved + 2.0, places=14)
-        b[1] = saved
+        local_view[1] = saved
+        self.assertAlmostEqual(b[1], saved, places=14)
 
         # 6. Has sanity on the assembled pattern: row 0 couples only to columns {0, 1}.
         # Row 0 is stored on rank 0 (its owner); interior ranks do not carry it, so the
