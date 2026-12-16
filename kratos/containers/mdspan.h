@@ -17,6 +17,9 @@
 #include <cstddef>
 
 // External includes
+#ifndef MDSPAN_IMPL_STANDARD_NAMESPACE
+  #define MDSPAN_IMPL_STANDARD_NAMESPACE Kratos
+#endif
 #include <mdspan.hpp>
 
 // Project includes

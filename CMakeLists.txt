@@ -413,6 +413,7 @@ endif(KRATOS_BUILD_BENCHMARK MATCHES ON)
 if(KRATOS_FUTURE_MDSPAN MATCHES ON)
   # Add the definitions if required
   ADD_DEFINITIONS(-DKRATOS_FUTURE_MDSPAN)
+  ADD_DEFINITIONS(-DMDSPAN_IMPL_STANDARD_NAMESPACE=Kratos)
   message(STATUS "Preparing to use MDSPAN as a future proof library for C++23")
   include_directories( ${KRATOS_SOURCE_DIR}/external_libraries/mdspan)
 endif()

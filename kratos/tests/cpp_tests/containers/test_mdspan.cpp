@@ -174,7 +174,7 @@ KRATOS_TEST_CASE_IN_SUITE(MdspanViewSlice, KratosCoreFastSuite)
     // Create a slice: view of the second column (index 1)
     // auto col_slice = Kratos::Future::mdspan_view(mds, Kratos::Future::full_extent, 1); // Alias template deduction only available with ‘-std=c++20’ or ‘-std=gnu++20’
     // In C++17, we explicitly state the resulting type instead of using 'auto'.
-    Kratos::Future::mdspan<double, Kratos::Future::extents<int, 3>> col_slice = Kratos::Future::submdspan(mds, Kratos::Future::full_extent, 1);
+    Kratos::Future::mdspan<double, Kratos::Future::extents<int, 3>, Kratos::Future::layout_stride> col_slice = Kratos::Future::submdspan(mds, Kratos::Future::full_extent, 1);
     KRATOS_EXPECT_EQ(col_slice.rank(), 1);
     KRATOS_EXPECT_EQ(col_slice.extent(0), 3);
     KRATOS_EXPECT_DOUBLE_EQ(col_slice(0), 2.0);

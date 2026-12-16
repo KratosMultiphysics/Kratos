@@ -17,7 +17,6 @@
 #include <array> 
 
 // External includes
-#include <mdarray.hpp>
 
 // Project includes
 #include "containers/mdspan.h" // To reuse aliases like layout_right, extents, etc.
