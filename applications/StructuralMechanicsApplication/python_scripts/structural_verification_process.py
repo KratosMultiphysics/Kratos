@@ -23,18 +23,27 @@ class StructuralVerificationProcess(KratosMultiphysics.Process):
         for definition in self.component_definitions.values():
             component = CreateStructuralComponent(self.model_part, definition)
             methods = [CreateVerificationMethod(name, settings) for name, settings in definition["analysis_methods"].items()]
+
+            evaluations = []
             for method in methods:
-                method.CheckCompatibility(component)
+                for target in component.GetVerificationTargets(method):
+                    method.CheckCompatibility(target)
+                    evaluations.append((method, target))
             component.Initialize()
-            self.evaluations.append((component, methods))
+            self.evaluations.append((component, evaluations))
 
     def ExecuteFinalizeSolutionStep(self):
         #LinearLoadCombinationStage: This function is called after each combination (can be used to collect data over loadcases)
         self.results = {}
-        for component, methods in self.evaluations:
+        for component, evaluations in self.evaluations:
             component.PrepareAnalysis()
-            for method in methods:
-                self.results[(component.name, method.name)] = method.Evaluate(component)
+            for method, target in evaluations:
+                if target is component:
+                    result_name = component.name
+                else:
+                    result_name = f"{component.name}.{target.name}"
+
+                self.results[(result_name, method.name)] = method.Evaluate(target)
 
     def ExecuteFinalize(self):
         #LinearLoadCombinationStage: This function is called after all combinations in that stage have been processed

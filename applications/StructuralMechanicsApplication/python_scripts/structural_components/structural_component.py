@@ -29,3 +29,7 @@ class StructuralComponent(ABC):
         """Extract data that methods need after FE solution.
         """
         pass
+
+    def GetVerificationTargets(self, method):
+        return [self]
+    
