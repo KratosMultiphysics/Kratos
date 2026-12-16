@@ -3,9 +3,10 @@
 ## Purpose
 
 This case models a two-dimensional levee cross-section in Kratos Multiphysics
-GeoMechanicsApplication. It initializes in-situ stresses, re-equilibrates the
-levee, adds a berm and clay cap, applies the WBN water-level condition, and
-provides a separate checkpoint-based cohesion/friction-angle reduction stage.
+GeoMechanicsApplication. Three branches initialize and re-equilibrate the levee,
+then apply the WBN water-level condition with different combinations of berm and
+clay cap. Each has a separate checkpoint-based cohesion/friction-angle
+reduction stage.
 
 The inputs originated from a PLAXIS levee model, but the current material
 conversion includes explicit modelling choices. This case is not a validated
@@ -16,13 +17,16 @@ establish convergence or a verified safety factor.
 
 | File | Purpose |
 | --- | --- |
-| [levee_cphi.mdpa](levee_cphi.mdpa) | Mesh, material regions and boundary SubModelParts. |
-| [ProjectParameters.json](ProjectParameters.json) | Sequential execution of stages 1-5 and stage-5 checkpoint configuration. |
-| [ProjectParameters-CPhi.json](ProjectParameters-CPhi.json) | Load the stage-5 checkpoint and execute stage 6 only. |
+| [common/levee_cphi.mdpa](common/levee_cphi.mdpa) | Shared mesh, material regions and boundary SubModelParts. |
+| [WBN/](WBN/) | WBN water level without berm or clay cap. |
+| [WBN berm/](<WBN berm/>) | WBN water level with berm, without clay cap. |
+| [WBN kap+berm/](<WBN kap+berm/>) | WBN water level with berm and clay cap. |
+| `ProjectParameters.json` in each branch | Preparation stages and branch-specific checkpoint configuration. |
+| `ProjectParameters-CPhi.json` in each branch | Load that branch's checkpoint and run the C-Phi stage. |
 | [MainKratos_orchestrator.py](MainKratos_orchestrator.py) | Launcher; accepts an optional project-settings filename and captures C-Phi progress. |
-| [MaterialParameters.json](MaterialParameters.json) | Material properties used in stages 2-6. |
-| [initial_materials.json](initial_materials.json) | Linear-elastic material properties and K0 data used in stage 1. |
-| [levee_cphi_phreatic.svg](levee_cphi_phreatic.svg) | Cross-section preview with initial and WBN reference lines. |
+| [common/MaterialParameters.json](common/MaterialParameters.json) | Shared material properties used in stages 2-6. |
+| [common/initial_materials.json](common/initial_materials.json) | Shared linear-elastic material properties and K0 data used in stage 1. |
+| [levee_cphi.svg](levee_cphi.svg) | Cross-section preview with initial and WBN reference lines. |
 
 ## Model and boundary conditions
 
@@ -55,23 +59,29 @@ intervals; they should not be interpreted as physical consolidation durations.
 | `2_Nul_stap` | 1-2 | Re-equilibrate using the Mohr-Coulomb material file and initial water levels. |
 | `3_Aanleg_berm` | 2-3 | Activate `Polygon_5_berm`. |
 | `4_Aanleg_kleikap` | 3-4 | Activate `Polygon_6_added_clay_cap`. |
-| `5_WBN_kap_berm` | 4-5 | Apply the WBN pore-pressure profile and surface water loads; save a checkpoint after successful completion. |
-| `6_CPhi_stage` | 5-6 | Restart from stage 5 and reduce cohesion and frictional strength. |
+| `5_WBN`, `5_WBN_berm`, or `5_WBN_kap_berm` | 4-5 | Apply the WBN pore-pressure profile and surface water loads; save the branch's checkpoint after successful completion. |
+| `6_CPhi_stage` | 5-6 | Restart from the branch's WBN checkpoint and reduce cohesion and frictional strength. |
 
-Stages 1-5 are selected in [ProjectParameters.json](ProjectParameters.json).
-Only stage 6 is selected in
-[ProjectParameters-CPhi.json](ProjectParameters-CPhi.json); its earlier stage
-definitions are not executed.
+| Branch | Preparation stages | C-Phi checkpoint |
+| --- | --- | --- |
+| [WBN](WBN/) | 1, 2, `5_WBN` | `checkpoints\5_WBN` |
+| [WBN berm](<WBN berm/>) | 1, 2, 3, `5_WBN_berm` | `checkpoints\5_WBN_berm` |
+| [WBN kap+berm](<WBN kap+berm/>) | 1, 2, 3, 4, `5_WBN_kap_berm` | `checkpoints\5_WBN_kap_berm` |
 
-The current settings use line search, a scaled sparse-LU linear solver, residual
-relative tolerance `0.01`, and absolute tolerance `1e-9`. Maximum nonlinear
-iterations are 150 except for stage 5, which allows 250. 
+Only stage 6 is selected in each branch's `ProjectParameters-CPhi.json`; its
+earlier stage definitions are not executed.
+
+The current settings use line search and a scaled sparse-LU linear solver. The
+residual relative tolerance is `0.01` except for the WBN preparation stages,
+which use `0.03`; the absolute tolerance is `1e-9`. Maximum nonlinear
+iterations are 350 in stage 2, 250 in the WBN preparation stages, and 150 in
+the other stages.
 
 ## Materials
 
-All eight entries in [initial_materials.json](initial_materials.json) use
+All eight entries in [initial_materials.json](common/initial_materials.json) use
 `GeoLinearElasticPlaneStrain2DLaw`. Their material variables match
-[MaterialParameters.json](MaterialParameters.json), with the addition of
+[MaterialParameters.json](common/MaterialParameters.json), with the addition of
 `K0_MAIN_DIRECTION` and `K0_NC` for initialization. Stages 2-6 use
 `GeoMohrCoulombLawPlaneStrain`.
 
@@ -88,15 +98,21 @@ All eight entries in [initial_materials.json](initial_materials.json) use
 
 ## Water-level profiles
 
-Stages 1-4 prescribe the following piecewise pore-pressure reference profile
-in metres:
+[![WBN kap+berm levee geometry and phreatic lines](levee_cphi.svg)](levee_cphi.svg)
+
+The figure shows the WBN kap+berm cross-section, including the soil regions,
+berm and added clay cap. The dashed blue line marks the initial phreatic
+reference line; the dashed purple line marks the WBN reference line.
+
+The initial and construction stages prescribe the following piecewise
+pore-pressure reference profile in metres:
 
 ```text
 Initial: (-36, 2), (-11, 2.33333333333333), (-4, 1),
          (14.8888888888889, 1), (23, -1), (104, -1)
 ```
 
-Stages 5-6 use:
+The WBN preparation and C-Phi stages use:
 
 ```text
 WBN:     (-36, 5), (-2, 5.33333333333333), (0, 3),
@@ -111,21 +127,22 @@ full-domain water-level illustration is wanted.
 
 ## Running the case
 
-Run the five preparation stages:
+From the example directory, enter a branch and run its preparation stages:
 
 ```powershell
-python MainKratos_orchestrator.py
+cd "WBN kap+berm"
+python ..\MainKratos_orchestrator.py
 ```
 
-After stage 5 completes successfully, its configured checkpoint is
-`checkpoints\5_WBN_kap_berm`. The current working-folder snapshot does not contain
-that checkpoint; create it by completing the preparation run or supply a
-compatible existing checkpoint.
+Use `WBN` or `WBN berm` instead to run another branch. Paths in the project
+settings are relative to the branch working directory. Each branch has its own
+outputs and checkpoint listed above; complete its preparation run or supply a
+compatible checkpoint there.
 
 Then run the separate reduction stage:
 
 ```powershell
-python MainKratos_orchestrator.py ProjectParameters-CPhi.json
+python ..\MainKratos_orchestrator.py ProjectParameters-CPhi.json
 ```
 
 The checkpoint contains the previous model state. Regenerate it when changes to
@@ -134,11 +151,13 @@ an older checkpoint represents newly edited inputs.
 
 ### C-Phi reduction and progress
 
-Reported final safety factor: **1.75824**.
+| Branch | Final safety factor |
+| --- | --- |
+| WBN |  1.29293 |
+| WBN berm |   1.65803 |
+| WBN kap+berm |  1.45125 |
 
-For reduction factor `r`, cohesion becomes `r*c` and
-`tan(phi_reduced) = r*tan(phi)`. The corresponding strength-reduction factor is
-`1/r`.
+The berm configuration shows the highest safety factor value again two other configurations. The pluasible reason is it adds support at the lower slope, potentially resisting movement. The clay cap adds weight higher on the slope, which can increase driving forces. Its friction angle is 20°, versus 30° for the berm; both have cohesion of 5 kPa
 
 The launcher creates a unique `cphi_run_*` directory containing:
 
