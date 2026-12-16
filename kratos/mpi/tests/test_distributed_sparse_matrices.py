@@ -171,7 +171,7 @@ class TestDistributedSparseMatrices(KratosUnittest.TestCase):
         local_mat = A.GetDiagonalBlock()
         local_output = KratosMultiphysics.Vector(local_mat.size1())
         local_output.fill(0.0)
-        local_mat.SpMV(b.CopyLocalDataAsVector(), local_output)
+        local_mat.SpMV(b.GetLocalData(), local_output)
 
         nonlocal_mat  = A.GetOffDiagonalBlock()
         importer = KratosMultiphysics.mpi.DistributedVectorImporter(kratos_comm,A.GetOffDiagonalGlobalIds(),A.GetColNumbering())

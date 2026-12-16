@@ -259,6 +259,99 @@ public:
         ValidateContiguousLayout();
     }
 
+    /**
+     * @brief Constructs the matrix from already-assembled diagonal and off-diagonal CSR blocks.
+     * @details The two blocks are copied into the unified contiguous master storage, so the
+     *          invariant that the diagonal/off-diagonal blocks are non-owning views over the
+     *          master buffers holds from construction. The non-local assembly cache and the
+     *          communication schedule are empty (such a matrix cannot be used for assembly);
+     *          the vector importer is mounted from the off-diagonal column ids.
+     */
+    DistributedCsrMatrix(
+        const DataCommunicator& rComm,
+        const DistributedNumbering<TIndexType>& rRowNumbering,
+        const DistributedNumbering<TIndexType>& rColNumbering,
+        const CsrMatrix<TDataType,TIndexType>& rDiagonalBlock,
+        const CsrMatrix<TDataType,TIndexType>& rOffDiagonalBlock,
+        const std::map<TIndexType,TIndexType>& rOffDiagonalLocalIds)
+        : mpComm(&rComm)
+    {
+        mpRowNumbering = Kratos::make_unique<DistributedNumbering<TIndexType>>(rRowNumbering);
+        mpColNumbering = Kratos::make_unique<DistributedNumbering<TIndexType>>(rColNumbering);
+
+        const TIndexType nlocal_rows = rDiagonalBlock.size1();
+        KRATOS_ERROR_IF(nlocal_rows != rOffDiagonalBlock.size1())
+            << "DistributedCsrMatrix: the diagonal and off-diagonal blocks must have the same number "
+            << "of rows (" << nlocal_rows << " vs " << rOffDiagonalBlock.size1() << ")" << std::endl;
+
+        // Off-diagonal column mappings: local column id -> off-diagonal global column id
+        mOffDiagonalLocalIds = rOffDiagonalLocalIds;
+        mOffDiagonalGlobalIds.resize(mOffDiagonalLocalIds.size(), false);
+        for (const auto& item : mOffDiagonalLocalIds) {
+            KRATOS_ERROR_IF(item.second >= mOffDiagonalLocalIds.size())
+                << "DistributedCsrMatrix: off-diagonal local column id " << item.second
+                << " is out of range [0, " << mOffDiagonalLocalIds.size() << ")" << std::endl;
+            mOffDiagonalGlobalIds[item.second] = item.first;
+        }
+        KRATOS_ERROR_IF(rOffDiagonalBlock.size2() != static_cast<TIndexType>(mOffDiagonalLocalIds.size()))
+            << "DistributedCsrMatrix: the off-diagonal block column count (" << rOffDiagonalBlock.size2()
+            << ") does not match the number of off-diagonal column ids (" << mOffDiagonalLocalIds.size() << ")" << std::endl;
+
+        mDiagNnz = rDiagonalBlock.nnz();
+        mOffDiagNnz = rOffDiagonalBlock.nnz();
+        mNonLocalNnz = 0;
+        mNonLocalRowGlobalIds.clear();
+
+        // Allocate the unified contiguous master buffers and bind the non-owning block views
+        const TIndexType total_row_indices_size = 2 * (nlocal_rows + 1) + 1;
+        const TIndexType total_values_size = mDiagNnz + mOffDiagNnz;
+        AllocateMasterBuffers(total_row_indices_size, total_values_size);
+        BindViews(nlocal_rows, rDiagonalBlock.size2(), nlocal_rows, rOffDiagonalBlock.size2(), 0);
+
+        // Copy the diagonal block into the diagonal slice of the master buffers
+        const auto& r_diag_src_index1 = rDiagonalBlock.index1_data();
+        auto& r_diag_index1 = GetDiagonalBlock().index1_data();
+        const std::size_t diag_row_ptr_count = std::min<std::size_t>(
+            static_cast<std::size_t>(r_diag_src_index1.size()),
+            static_cast<std::size_t>(r_diag_index1.size()));
+        for (std::size_t i = 0; i < diag_row_ptr_count; ++i) {
+            r_diag_index1[i] = r_diag_src_index1[i];
+        }
+        const auto& r_diag_src_index2 = rDiagonalBlock.index2_data();
+        const auto& r_diag_src_values = rDiagonalBlock.value_data();
+        auto& r_diag_index2 = GetDiagonalBlock().index2_data();
+        auto& r_diag_values = GetDiagonalBlock().value_data();
+        for (TIndexType i = 0; i < mDiagNnz; ++i) {
+            r_diag_index2[i] = r_diag_src_index2[i];
+            r_diag_values[i] = r_diag_src_values[i];
+        }
+
+        // Copy the off-diagonal block into the off-diagonal slice of the master buffers
+        const auto& r_offdiag_src_index1 = rOffDiagonalBlock.index1_data();
+        auto& r_offdiag_index1 = GetOffDiagonalBlock().index1_data();
+        const std::size_t offdiag_row_ptr_count = std::min<std::size_t>(
+            static_cast<std::size_t>(r_offdiag_src_index1.size()),
+            static_cast<std::size_t>(r_offdiag_index1.size()));
+        for (std::size_t i = 0; i < offdiag_row_ptr_count; ++i) {
+            r_offdiag_index1[i] = r_offdiag_src_index1[i];
+        }
+        const auto& r_offdiag_src_index2 = rOffDiagonalBlock.index2_data();
+        const auto& r_offdiag_src_values = rOffDiagonalBlock.value_data();
+        auto& r_offdiag_index2 = GetOffDiagonalBlock().index2_data();
+        auto& r_offdiag_values = GetOffDiagonalBlock().value_data();
+        for (TIndexType i = 0; i < mOffDiagNnz; ++i) {
+            r_offdiag_index2[i] = r_offdiag_src_index2[i];
+            r_offdiag_values[i] = r_offdiag_src_values[i];
+        }
+
+        // Mount importer for SpMV calculations
+        auto pimporter = Kratos::make_unique<DistributedVectorImporter<TDataType,TIndexType>>(
+            GetComm(), mOffDiagonalGlobalIds, GetColNumbering());
+        mpVectorImporter.swap(pimporter);
+
+        ValidateContiguousLayout();
+    }
+
     /// Copy constructor
     explicit DistributedCsrMatrix(const DistributedCsrMatrix& rOtherMatrix)
         : mpComm(rOtherMatrix.mpComm),
@@ -282,17 +375,6 @@ public:
               ? Kratos::make_unique<DistributedVectorImporter<TDataType,TIndexType>>(*rOtherMatrix.mpVectorImporter)
               : nullptr)
     {
-        // The contiguous master layout is an invariant: the source must already be bound.
-        // A never-numbered/cleared matrix (owner blocks with no data and no master buffer)
-        // is a valid empty contiguous state and can be copied as-is.
-        KRATOS_DEBUG_ERROR_IF(
-            (rOtherMatrix.GetDiagonalBlock().IsOwnerOfData() &&
-             (rOtherMatrix.GetDiagonalBlock().size1() > 0 || rOtherMatrix.GetDiagonalBlock().nnz() > 0)) ||
-            (rOtherMatrix.GetOffDiagonalBlock().IsOwnerOfData() &&
-             (rOtherMatrix.GetOffDiagonalBlock().size1() > 0 || rOtherMatrix.GetOffDiagonalBlock().nnz() > 0)))
-            << "DistributedCsrMatrix copy constructor requires a matrix with contiguous master storage. "
-            << "Call RebuildContiguousLayout() on the source matrix first." << std::endl;
-
         AllocateMasterBuffers(rOtherMatrix.mRowIndices.size(), rOtherMatrix.mValuesVector.size());
         IndexPartition<TIndexType>(mRowIndices.size()).for_each([&](TIndexType i) {
             mRowIndices[i] = rOtherMatrix.mRowIndices[i];
@@ -402,9 +484,6 @@ public:
     {
         ReleaseMasterBuffers();
 
-        if (mpDiagonalBlock != nullptr) mpDiagonalBlock->SetIsOwnerOfData(true);
-        if (mpOffDiagonalBlock != nullptr) mpOffDiagonalBlock->SetIsOwnerOfData(true);
-
         if (mpComm != nullptr) {
             mpRowNumbering = Kratos::make_unique<DistributedNumbering<TIndexType>>(GetComm(), static_cast<TIndexType>(0), GetComm().Size());
             mpColNumbering = Kratos::make_unique<DistributedNumbering<TIndexType>>(GetComm(), static_cast<TIndexType>(0), GetComm().Size());
@@ -429,90 +508,6 @@ public:
         mpVectorImporter.reset();
     }
 
-    /**
-     * @brief Consolidates DiagonalBlock and OffDiagonalBlock into unified contiguous master arrays
-     *        if the matrix was constructed externally via low-level block manipulation (e.g. SpMM).
-     */
-    void RebuildContiguousLayout()
-    {
-        // Idempotence guard: if both blocks are already non-owning views over the master
-        // buffers, the contiguous layout has been established and there is nothing to do
-        if (!GetDiagonalBlock().IsOwnerOfData() && !GetOffDiagonalBlock().IsOwnerOfData()) {
-            return;
-        }
-
-        const auto& r_diag = GetDiagonalBlock();
-        const auto& r_offdiag = GetOffDiagonalBlock();
-
-        const TIndexType n_rows_diag = r_diag.size1();
-        const TIndexType n_cols_diag = r_diag.size2();
-        const TIndexType n_rows_offdiag = r_offdiag.size1();
-        const TIndexType n_cols_offdiag = r_offdiag.size2();
-        KRATOS_ERROR_IF(n_rows_diag != n_rows_offdiag)
-            << "DiagonalBlock and OffDiagonalBlock row counts differ in RebuildContiguousLayout: "
-            << n_rows_diag << " vs " << n_rows_offdiag << std::endl;
-
-        mDiagNnz = r_diag.nnz();
-        mOffDiagNnz = r_offdiag.nnz();
-        mNonLocalNnz = 0;
-        mNonLocalRowGlobalIds.clear();
-        // Drop any stale communication schedule: the non-local segment is now empty
-        mfem_assemble_colors.clear();
-        mSendValueSlices.resize(0, 0, false);
-        mRecvValueSlices.resize(0, 0, false);
-        mRecvValueIndices.clear();
-        mRecvValueStaging.clear();
-
-        const TIndexType total_row_indices_size = 2 * (n_rows_diag + 1) + 1;
-        const TIndexType total_values_size = mDiagNnz + mOffDiagNnz;
-
-        TIndexType* p_new_rows = new TIndexType[total_row_indices_size];
-        TIndexType* p_new_cols = (total_values_size > 0) ? new TIndexType[total_values_size] : nullptr;
-        TDataType* p_new_vals = (total_values_size > 0) ? new TDataType[total_values_size] : nullptr;
-
-        // Copy diagonal row pointers, col indices, and values
-        for (TIndexType i = 0; i < r_diag.index1_data().size(); ++i) {
-            p_new_rows[i] = r_diag.index1_data()[i];
-        }
-        if (r_diag.index1_data().empty()) {
-            p_new_rows[0] = 0;
-        }
-        for (TIndexType i = 0; i < r_offdiag.index1_data().size(); ++i) {
-            p_new_rows[n_rows_diag + 1 + i] = r_offdiag.index1_data()[i];
-        }
-        if (r_offdiag.index1_data().empty()) {
-            p_new_rows[n_rows_diag + 1] = 0;
-        }
-        p_new_rows[2 * (n_rows_diag + 1)] = 0;
-
-        for (TIndexType i = 0; i < mDiagNnz; ++i) {
-            p_new_cols[i] = r_diag.index2_data()[i];
-            p_new_vals[i] = r_diag.value_data()[i];
-        }
-        for (TIndexType i = 0; i < mOffDiagNnz; ++i) {
-            p_new_cols[mDiagNnz + i] = r_offdiag.index2_data()[i];
-            p_new_vals[mDiagNnz + i] = r_offdiag.value_data()[i];
-        }
-
-        // Release old block-owned buffers and rebind as non-owning views
-        ReleaseMasterBuffers();
-        mIsOwnerOfData = true;
-        mpRowIndicesData = p_new_rows;
-        mpColIndicesData = p_new_cols;
-        mpValuesVectorData = p_new_vals;
-        mRowIndices = Kratos::span<TIndexType>(mpRowIndicesData, total_row_indices_size);
-        mColIndices = (total_values_size > 0)
-            ? Kratos::span<TIndexType>(mpColIndicesData, total_values_size)
-            : Kratos::span<TIndexType>();
-        mValuesVector = (total_values_size > 0)
-            ? Kratos::span<TDataType>(mpValuesVectorData, total_values_size)
-            : Kratos::span<TDataType>();
-
-        BindViews(n_rows_diag, n_cols_diag, n_rows_offdiag, n_cols_offdiag, 0);
-
-        ValidateContiguousLayout();
-    }
-
     inline const DistributedNumbering<TIndexType>& GetRowNumbering() const
     {
         return *mpRowNumbering;
@@ -521,21 +516,6 @@ public:
     inline const DistributedNumbering<TIndexType>& GetColNumbering() const
     {
         return *mpColNumbering;
-    }
-
-    inline typename DistributedNumbering<TIndexType>::UniquePointer& pGetRowNumbering()
-    {
-        return mpRowNumbering;
-    }
-
-    inline typename DistributedNumbering<TIndexType>::UniquePointer& pGetColNumbering()
-    {
-        return mpColNumbering;
-    }
-
-    inline typename DistributedVectorImporter<TDataType,TIndexType>::UniquePointer& pGetVectorImporter()
-    {
-        return mpVectorImporter;
     }
 
     void SetValue(const TDataType value)
@@ -641,16 +621,6 @@ public:
         return mpComm;
     }
 
-    inline typename CsrMatrix<TDataType,TIndexType>::UniquePointer& pGetDiagonalBlock()
-    {
-        return mpDiagonalBlock;
-    }
-
-    inline typename CsrMatrix<TDataType,TIndexType>::UniquePointer& pGetOffDiagonalBlock()
-    {
-        return mpOffDiagonalBlock;
-    }
-
     inline CsrMatrix<TDataType,TIndexType>& GetDiagonalBlock()
     {
         return *mpDiagonalBlock;
@@ -676,17 +646,7 @@ public:
         return mOffDiagonalLocalIds;
     }
 
-    std::map<TIndexType, TIndexType>& GetOffDiagonalLocalIds()
-    {
-        return mOffDiagonalLocalIds;
-    }
-
     const DenseVector<TIndexType>& GetOffDiagonalGlobalIds() const
-    {
-        return mOffDiagonalGlobalIds;
-    }
-
-    DenseVector<TIndexType>& GetOffDiagonalGlobalIds()
     {
         return mOffDiagonalGlobalIds;
     }
@@ -1328,6 +1288,14 @@ protected:
     ///@}
 
 private:
+    /// Creates an empty non-owning block view: the blocks are always views over the master buffers
+    static typename BlockMatrixType::UniquePointer CreateEmptyBlockView()
+    {
+        auto p_block = Kratos::make_unique<BlockMatrixType>();
+        p_block->SetIsOwnerOfData(false);
+        return p_block;
+    }
+
     ///@name Member Variables
     ///@{
     const DataCommunicator* mpComm = nullptr;
@@ -1356,8 +1324,8 @@ private:
     std::vector<TIndexType> mNonLocalRowGlobalIds;
 
     // Non-owning CsrMatrix views over the diagonal and off-diagonal slices of the master buffers
-    typename BlockMatrixType::UniquePointer mpDiagonalBlock = Kratos::make_unique<BlockMatrixType>();
-    typename BlockMatrixType::UniquePointer mpOffDiagonalBlock = Kratos::make_unique<BlockMatrixType>();
+    typename BlockMatrixType::UniquePointer mpDiagonalBlock = CreateEmptyBlockView();
+    typename BlockMatrixType::UniquePointer mpOffDiagonalBlock = CreateEmptyBlockView();
 
     // Off-diagonal global <-> local column ID mapping
     std::map<TIndexType, TIndexType> mOffDiagonalLocalIds;
@@ -1413,20 +1381,11 @@ private:
         const TIndexType OffDiagNCols,
         const TIndexType NonLocalNRows)
     {
-        if (mpDiagonalBlock == nullptr) {
-            mpDiagonalBlock = Kratos::make_unique<BlockMatrixType>();
-        }
-        if (mpOffDiagonalBlock == nullptr) {
-            mpOffDiagonalBlock = Kratos::make_unique<BlockMatrixType>();
-        }
-
         // A matrix without a master row-index buffer (e.g. a copied/loaded never-numbered
         // matrix) has no row pointers at all: bind empty spans instead of spans over nullptr
         const bool has_master_row_buffer = (mpRowIndicesData != nullptr);
 
-        // Release any previously owned block memory before switching to non-owning view mode
-        mpDiagonalBlock->Clear();
-        mpDiagonalBlock->SetIsOwnerOfData(false);
+        // The blocks are always non-owning views over the master buffers: rebind their slices
         if (has_master_row_buffer) {
             mpDiagonalBlock->AssignIndex1Data(mpRowIndicesData, DiagNRows + 1);
         } else {
@@ -1440,8 +1399,6 @@ private:
         const TIndexType offdiag_row_offset = DiagNRows + 1;
         const TIndexType offdiag_val_offset = mDiagNnz;
 
-        mpOffDiagonalBlock->Clear();
-        mpOffDiagonalBlock->SetIsOwnerOfData(false);
         if (has_master_row_buffer) {
             mpOffDiagonalBlock->AssignIndex1Data(mpRowIndicesData + offdiag_row_offset, OffDiagNRows + 1);
         } else {
@@ -1514,12 +1471,8 @@ private:
 
     void ReleaseMasterBuffers() noexcept
     {
-        if (mpDiagonalBlock != nullptr) {
-            mpDiagonalBlock->Clear();
-        }
-        if (mpOffDiagonalBlock != nullptr) {
-            mpOffDiagonalBlock->Clear();
-        }
+        mpDiagonalBlock->Clear();
+        mpOffDiagonalBlock->Clear();
 
         if (mIsOwnerOfData) {
             delete[] mpRowIndicesData;
@@ -1553,8 +1506,8 @@ private:
         mDiagNnz = 0;
         mOffDiagNnz = 0;
         mNonLocalNnz = 0;
-        mpDiagonalBlock = Kratos::make_unique<BlockMatrixType>();
-        mpOffDiagonalBlock = Kratos::make_unique<BlockMatrixType>();
+        mpDiagonalBlock = CreateEmptyBlockView();
+        mpOffDiagonalBlock = CreateEmptyBlockView();
     }
 
     ///@}

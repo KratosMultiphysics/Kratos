@@ -33,6 +33,47 @@ namespace Kratos::Python
 
 namespace py = pybind11;
 
+namespace {
+
+/// @brief Non-owning 1-D view over a contiguous float64 numpy array.
+/// @details Satisfies the interface required by the CsrMatrix SpMV / TransposeSpMV templates
+///          (size(), operator(), operator[]) so that they can operate directly on numpy
+///          buffers (e.g. the zero-copy DistributedSystemVector::GetLocalData() view)
+///          without copying into a Kratos::Vector.
+class ContiguousNumpyDoubleView
+{
+public:
+    ContiguousNumpyDoubleView(const py::array& rArray, const bool RequireWritable, const char* pName)
+    {
+        py::buffer_info info = rArray.request();
+        KRATOS_ERROR_IF(info.ndim != 1)
+            << pName << " must be a 1-D array, got ndim = " << info.ndim << std::endl;
+        KRATOS_ERROR_IF(info.itemsize != static_cast<py::ssize_t>(sizeof(double)) ||
+                        info.format != py::format_descriptor<double>::format())
+            << pName << " must have dtype float64" << std::endl;
+        KRATOS_ERROR_IF(info.shape[0] > 1 && info.strides[0] != static_cast<py::ssize_t>(sizeof(double)))
+            << pName << " must be contiguous" << std::endl;
+        KRATOS_ERROR_IF(RequireWritable && !rArray.writeable())
+            << pName << " must be writeable" << std::endl;
+
+        mpData = static_cast<double*>(info.ptr);
+        mSize = static_cast<std::size_t>(info.shape[0]);
+    }
+
+    std::size_t size() const noexcept { return mSize; }
+
+    double& operator()(const std::size_t i) noexcept { return mpData[i]; }
+    const double& operator()(const std::size_t i) const noexcept { return mpData[i]; }
+    double& operator[](const std::size_t i) noexcept { return mpData[i]; }
+    const double& operator[](const std::size_t i) const noexcept { return mpData[i]; }
+
+private:
+    double* mpData = nullptr;
+    std::size_t mSize = 0;
+};
+
+} // unnamed namespace
+
 void AddSparseMatricesToPython(pybind11::module& m)
 {
     namespace py = pybind11;
@@ -167,6 +208,19 @@ void AddSparseMatricesToPython(pybind11::module& m)
     })
     .def("SpMV", [](const CsrMatrixType& rA, const Vector& x, Vector& y){
         rA.SpMV(x,y);
+    })
+    .def("SpMV", [](const CsrMatrixType& rA, const py::array& x, Vector& y){
+        ContiguousNumpyDoubleView x_view(x, false, "SpMV input");
+        rA.SpMV(x_view, y);
+    })
+    .def("SpMV", [](const CsrMatrixType& rA, const Vector& x, const py::array& y){
+        ContiguousNumpyDoubleView y_view(y, true, "SpMV output");
+        rA.SpMV(x, y_view);
+    })
+    .def("SpMV", [](const CsrMatrixType& rA, const py::array& x, const py::array& y){
+        ContiguousNumpyDoubleView x_view(x, false, "SpMV input");
+        ContiguousNumpyDoubleView y_view(y, true, "SpMV output");
+        rA.SpMV(x_view, y_view);
     })
     .def("__matmul__", [](const CsrMatrixType& rA, const SystemVectorType& x){
         auto py_out = std::make_shared<SystemVectorType>(rA.size1());

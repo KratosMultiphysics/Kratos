@@ -431,6 +431,57 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
         self.assertTrue(v.IsStructureFinalized())
         self.assertEqual(len(v.value_data()), v.LocalSize() + v.NonLocalSize())
 
+    def test_numpy_add_at_assembly_with_communication(self):
+        """Verify the low-level NumPy workflow: BeginAssemble, np.add.at into the
+        zero-copy value_data() views, then FinalizeAssemble where the non-local
+        contributions are communicated."""
+        comm = KratosMultiphysics.Testing.GetDefaultDataCommunicator()
+        rank = comm.Rank()
+        local_size = 4
+
+        all_conn, owner_conn, total_dofs = self.BuildChainSetup(comm, local_size)
+
+        dist_graph = KratosMultiphysics.mpi.DistributedSparseGraph(local_size, comm)
+        for c in owner_conn:
+            dist_graph.AddEntries(c)
+        dist_graph.Finalize()
+
+        A = KratosMultiphysics.mpi.DistributedCsrMatrix(dist_graph)
+        b = KratosMultiphysics.mpi.DistributedSystemVector(dist_graph)
+
+        if len(owner_conn) > 0:
+            conn_np = np.asarray(owner_conn, dtype=np.int32)
+        else:
+            conn_np = np.zeros((0, 2), dtype=np.int32)
+
+        lhs_indices = A.GetEquationIdCsrIndices(conn_np)
+        rhs_indices = b.GetEquationIdVectorIndices(conn_np)
+        lhs_contrib, rhs_contrib = self.BuildContributions(owner_conn)
+
+        # 1 - BeginAssemble (resets the non-local staging slice and prepares the exporter)
+        A.SetValue(0.0)
+        b.SetValue(0.0)
+        A.BeginAssemble()
+        b.BeginAssemble()
+
+        # 2 - add the local element contributions directly into the zero-copy numpy views
+        if len(owner_conn) > 0:
+            np.add.at(A.value_data(), lhs_indices, lhs_contrib)
+            np.add.at(b.value_data(), rhs_indices, rhs_contrib)
+
+        # 3 - FinalizeAssemble (communications: the non-local contributions are sent to
+        #     their owner ranks and added to the local entries)
+        A.FinalizeAssemble()
+        b.FinalizeAssemble()
+
+        A_gathered = A.ToSerialCSR(0)
+        b_gathered = self.GatherVector(comm, b, total_dofs)
+        if rank == 0:
+            A_ser, b_ser = self.BuildSerialReference(all_conn, total_dofs)
+            np.testing.assert_allclose(
+                A_gathered.value_data(), A_ser.value_data(), rtol=1e-13, atol=1e-13)
+            self.assertVectorAlmostEqual(b_gathered, np.asarray(b_ser.value_data()), places=10)
+
 
 if __name__ == '__main__':
     KratosUnittest.main()
