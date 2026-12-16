@@ -17,6 +17,7 @@ class KratosRecipe(ConanFile):
 
     def build_requirements(self):
         self.tool_requires("cmake/3.31.12")
+        self.tool_requires("ninja/1.13.2")
 
     def build(self):
         cmake = CMake(self)
