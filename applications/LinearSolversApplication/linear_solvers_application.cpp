@@ -18,8 +18,12 @@
 
 #include "custom_solvers/eigen_sparse_cg_solver.h"
 #include "custom_solvers/eigen_sparse_lu_solver.h"
+#include "custom_solvers/eigen_sparse_ldlt_solver.h"
 #include "custom_solvers/eigen_sparse_qr_solver.h"
 #include "custom_solvers/eigen_direct_solver.h"
+#include "custom_solvers/eigen_cholmod_solver.hpp" // EigenCholmodSolver
+#include "custom_solvers/eigen_spqr_solver.hpp" // EigenSPQRSolver
+#include "custom_solvers/eigen_umfpack_solver.hpp" // EigenUmfPackSolver
 
 #if defined USE_EIGEN_MKL
 #include "custom_solvers/eigen_pardiso_lu_solver.h"
@@ -51,15 +55,6 @@ void KratosLinearSolversApplication::Register()
         Registry::AddItem<std::string>("libraries.eigen");
     }
 
-    #if defined USE_EIGEN_MKL
-    MKLVersion mkl_version;
-    mkl_get_version(&mkl_version);
-    KRATOS_INFO("") << "Using Intel MKL version "
-                    << mkl_version.MajorVersion << "." << mkl_version.MinorVersion << "." << mkl_version.UpdateVersion
-                    << " build " << mkl_version.Build << std::endl
-                    << "MKL processor: " << mkl_version.Processor << std::endl;
-    #endif
-
     RegisterDenseLinearSolvers();
 
     using complex = std::complex<double>;
@@ -74,6 +69,16 @@ void KratosLinearSolversApplication::Register()
     static auto ComplexSparseLUFactory = ComplexSparseLUType::Factory();
     KRATOS_REGISTER_COMPLEX_LINEAR_SOLVER("sparse_lu_complex", ComplexSparseLUFactory);
 
+    // Sparse LDLT Solver
+    using SparseLDLTType = EigenDirectSolver<EigenSparseLDLTSolver<double>>;
+    static auto SparseLDLTFactory = SparseLDLTType::Factory();
+    KRATOS_REGISTER_LINEAR_SOLVER("sparse_ldlt", SparseLDLTFactory);
+
+    // Complex Sparse LDLT Solver
+    using ComplexSparseLDLTType = EigenDirectSolver<EigenSparseLDLTSolver<complex>>;
+    static auto ComplexSparseLDLTFactory = ComplexSparseLDLTType::Factory();
+    KRATOS_REGISTER_COMPLEX_LINEAR_SOLVER("sparse_ldlt_complex", ComplexSparseLDLTFactory);
+
     // Sparse QR Solver
     using SparseQRType = EigenDirectSolver<EigenSparseQRSolver<double>>;
     static auto SparseQRFactory = SparseQRType::Factory();
@@ -84,7 +89,20 @@ void KratosLinearSolversApplication::Register()
     static auto SparseCGFactory = SparseCGType::Factory();
     KRATOS_REGISTER_LINEAR_SOLVER("sparse_cg", SparseCGFactory);
 
-#if defined USE_EIGEN_MKL
+#ifdef USE_EIGEN_MKL
+
+    {
+        MKLVersion mkl_version;
+        mkl_get_version(&mkl_version);
+        KRATOS_INFO("") << "Using Intel MKL version "
+                        << mkl_version.MajorVersion << "." << mkl_version.MinorVersion << "." << mkl_version.UpdateVersion
+                        << " build " << mkl_version.Build << std::endl
+                        << "MKL processor: " << mkl_version.Processor << std::endl;
+    }
+
+    if (!Registry::HasItem("libraries.mkl")) {
+        Registry::AddItem<std::string>("libraries.mkl");
+    }
 
     // Pardiso LU Solver
     using PardisoLUType = EigenDirectSolver<EigenPardisoLUSolver<double>>;
@@ -116,27 +134,55 @@ void KratosLinearSolversApplication::Register()
     static auto ComplexPardisoLLTFactory = ComplexPardisoLLTType::Factory();
     KRATOS_REGISTER_COMPLEX_LINEAR_SOLVER("pardiso_llt_complex", ComplexPardisoLLTFactory);
 
-    // ILU0 smoother.
+    // MKL ILU smoothers: registered against the default (backend-selected)
+    // space only — the linear-algebra backends are mutually exclusive.
     static auto mkl_ilu0_factory = StandardLinearSolverFactory<
-        TUblasSparseSpace<double>,
-        TUblasDenseSpace<double>,
-        MKLILU0Smoother<TUblasSparseSpace<double>,TUblasDenseSpace<double>>
+        TDefaultSparseSpace<double>,
+        TDefaultDenseSpace<double>,
+        MKLILU0Smoother<TDefaultSparseSpace<double>,TDefaultDenseSpace<double>>
     >();
-    KratosComponents<LinearSolverFactory<
-        TUblasSparseSpace<double>,
-        TUblasDenseSpace<double>>>::Add("mkl_ilu0", mkl_ilu0_factory);
+    KRATOS_REGISTER_LINEAR_SOLVER("mkl_ilu0", mkl_ilu0_factory);
 
-    // ILUT smoother.
     static auto mkl_ilut_factory = StandardLinearSolverFactory<
-        TUblasSparseSpace<double>,
-        TUblasDenseSpace<double>,
-        MKLILUTSmoother<TUblasSparseSpace<double>,TUblasDenseSpace<double>>
+        TDefaultSparseSpace<double>,
+        TDefaultDenseSpace<double>,
+        MKLILUTSmoother<TDefaultSparseSpace<double>,TDefaultDenseSpace<double>>
     >();
-    KratosComponents<LinearSolverFactory<
-        TUblasSparseSpace<double>,
-        TUblasDenseSpace<double>>>::Add("mkl_ilut", mkl_ilut_factory);
+    KRATOS_REGISTER_LINEAR_SOLVER("mkl_ilut", mkl_ilut_factory);
 
 #endif // defined USE_EIGEN_MKL
+
+#ifdef KRATOS_USE_EIGEN_SUITESPARSE
+    // Real CHOLMOD.
+    {
+        static auto factory = EigenDirectSolver<EigenCholmodSolver<double>>::Factory();
+        KRATOS_REGISTER_LINEAR_SOLVER("cholmod", factory);
+    }
+
+    // Real SPQR.
+    {
+        static auto factory = EigenDirectSolver<EigenSPQRSolver<double>>::Factory();
+        KRATOS_REGISTER_LINEAR_SOLVER("spqr", factory);
+    }
+
+    // Complex SPQR.
+    {
+        static auto factory = EigenDirectSolver<EigenSPQRSolver<complex>>::Factory();
+        KRATOS_REGISTER_COMPLEX_LINEAR_SOLVER("spqr_complex", factory);
+    }
+
+    // Real UMFPACK.
+    {
+        static auto factory = EigenDirectSolver<EigenUmfPackSolver<double>>::Factory();
+        KRATOS_REGISTER_LINEAR_SOLVER("umfpack", factory);
+    }
+
+    // Complex UMFPACK.
+    {
+        static auto factory = EigenDirectSolver<EigenUmfPackSolver<complex>>::Factory();
+        KRATOS_REGISTER_COMPLEX_LINEAR_SOLVER("umfpack_complex", factory);
+    }
+#endif // KRATOS_USE_EIGEN_SUITESPARSE
 }
 
 } // namespace Kratos

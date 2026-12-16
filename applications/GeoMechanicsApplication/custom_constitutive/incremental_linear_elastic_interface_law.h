@@ -13,24 +13,23 @@
 
 #pragma once
 
-#include "constitutive_law_dimension.h"
 #include "includes/constitutive_law.h"
 #include "includes/kratos_export_api.h"
 
 namespace Kratos
 {
 
+class ConstitutiveLawDimension;
+class Serializer;
+
 class KRATOS_API(GEO_MECHANICS_APPLICATION) GeoIncrementalLinearElasticInterfaceLaw : public ConstitutiveLaw
 {
 public:
     using BaseType = ConstitutiveLaw;
 
-    explicit GeoIncrementalLinearElasticInterfaceLaw(std::unique_ptr<ConstitutiveLawDimension> pConstitutiveLawDimension)
-        : mpConstitutiveLawDimension(std::move(pConstitutiveLawDimension))
-    {
-    }
+    explicit GeoIncrementalLinearElasticInterfaceLaw(std::unique_ptr<ConstitutiveLawDimension> pConstitutiveLawDimension);
 
-    ~GeoIncrementalLinearElasticInterfaceLaw() override = default;
+    ~GeoIncrementalLinearElasticInterfaceLaw() override;
     GeoIncrementalLinearElasticInterfaceLaw(const GeoIncrementalLinearElasticInterfaceLaw&) = delete;
     GeoIncrementalLinearElasticInterfaceLaw& operator=(const GeoIncrementalLinearElasticInterfaceLaw&) = delete;
     GeoIncrementalLinearElasticInterfaceLaw(GeoIncrementalLinearElasticInterfaceLaw&&) noexcept = default;
@@ -56,7 +55,7 @@ public:
 private:
     GeoIncrementalLinearElasticInterfaceLaw() = default;
 
-    friend class Serializer;
+    friend Serializer;
     void save(Serializer& rSerializer) const override;
     void load(Serializer& rSerializer) override;
 

@@ -152,8 +152,8 @@ protected:
             const SizeType StrainSize)
         {
             // Array allocation
-            BodyForce.resize(Dimension);
-            VolumetricStrainGradient.resize(Dimension);
+            BodyForce.resize(Dimension, false);
+            VolumetricStrainGradient.resize(Dimension, false);
 
             // Initialize the subscale acceleration to zero for the static case
             // Note that the zero value is only overwritten in the dynamic case
@@ -429,14 +429,26 @@ public:
     std::string Info() const override
     {
         std::stringstream buffer;
-        buffer << "Small Displacement Mixed Strain Element #" << Id() << "\nConstitutive law: " << mConstitutiveLawVector[0]->Info();
+        buffer << "Small Displacement Mixed Strain Element #" << Id();
+        if (!mConstitutiveLawVector.empty()
+            && mConstitutiveLawVector[0] != nullptr) {
+          buffer << "\nConstitutive law: " << mConstitutiveLawVector[0]->Info();
+        } else {
+          buffer << " (no constitutive law)";
+        }
         return buffer.str();
     }
 
     /// Print information about this object.
     void PrintInfo(std::ostream& rOStream) const override
     {
-        rOStream << "Small Displacement Mixed Strain Element #" << Id() << "\nConstitutive law: " << mConstitutiveLawVector[0]->Info();
+        rOStream << "Small Displacement Mixed Strain Element #" << Id();
+        if (!mConstitutiveLawVector.empty()
+            && mConstitutiveLawVector[0] != nullptr) {
+          rOStream << "\nConstitutive law: " << mConstitutiveLawVector[0]->Info();
+        } else {
+          rOStream << " (no constitutive law)";
+        }
     }
 
     /// Print object's data.

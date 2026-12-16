@@ -18,7 +18,7 @@
 
 // Project includes
 
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 #include "includes/node.h"
 #include "geometries/geometry.h"
 #include "includes/constitutive_law.h"
@@ -329,6 +329,18 @@ class KRATOS_API(STRUCTURAL_MECHANICS_APPLICATION) ConstitutiveLawUtilities
     * @param rValues: The CL parameters
     */
     static double CalculateShearModulus(const Properties& rProperties);
+
+    /**
+     * @brief This method computes the spin matrix of a rotation vector
+     */
+    static BoundedMatrix<double, 3, 3> CalculateSpinMatrix(
+        const array_1d<double, 3> &rRotationsVector);
+
+    /**
+     * @brief This method computes the rotation matrix from a rotation vector using the Rodrigues formula
+     */
+    static BoundedMatrix<double, 3, 3> CalculateRotationMatrixFromRotationVectorRodrigues(
+        const array_1d<double, 3> &rRotationsVector); // (theta_x, theta_y, theta_z)
 
 }; // class ConstitutiveLawUtilities
 } // namespace Kratos

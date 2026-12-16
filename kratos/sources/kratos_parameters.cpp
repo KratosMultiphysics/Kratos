@@ -573,6 +573,14 @@ bool Parameters::IsString() const
 /***********************************************************************************/
 /***********************************************************************************/
 
+bool Parameters::IsPath() const
+{
+    return IsString();
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
 bool Parameters::IsArray() const
 {
     return mpValue->is_array();
@@ -594,6 +602,15 @@ bool Parameters::IsStringArray() const
         }
         return true; // All entries are strings or Vector is empty
     }
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+
+bool Parameters::IsPathArray() const
+{
+    return IsStringArray();
 }
 
 /***********************************************************************************/
@@ -687,6 +704,14 @@ std::string Parameters::GetString() const
     return mpValue->get<std::string>();
 }
 
+/********************************************************************************* */
+/********************************************************************************* */
+
+std::filesystem::path Parameters::GetPath() const
+{
+    return std::filesystem::u8path(GetString());
+}
+
 /***********************************************************************************/
 /***********************************************************************************/
 
@@ -697,6 +722,20 @@ std::vector<std::string> Parameters::GetStringArray() const
     for (std::size_t i = 0; i < result.size(); ++i)
     {
         result[i] = this->GetArrayItem(i).GetString();
+    }
+    return result;
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+std::vector<std::filesystem::path> Parameters::GetPathArray() const
+{
+    KRATOS_ERROR_IF_NOT(this->IsStringArray()) << "Argument must be a string array" << std::endl;
+    std::vector<std::filesystem::path> result(this->size());
+    for (std::size_t i = 0; i < result.size(); ++i)
+    {
+        result[i] = this->GetArrayItem(i).GetPath();
     }
     return result;
 }
@@ -719,6 +758,45 @@ Vector Parameters::GetVector() const
 
     return aux_V;
 }
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+std::vector<Vector> Parameters::GetVectorArray() const
+{
+    KRATOS_ERROR_IF_NOT(mpValue->is_array()) << "Argument must be an array of arrays (a json list of lists)" << std::endl;
+
+    const SizeType n_vectors = mpValue->size();
+    if (n_vectors == 0) {
+        return {};
+    }
+
+    // Check the size of the first vector
+    const auto& first_row = (*mpValue)[0];
+    KRATOS_ERROR_IF_NOT(first_row.is_array()) << "Entry 0 is not an array!" << std::endl;
+    const SizeType n_components = first_row.size();
+
+    std::vector<Vector> aux_VA;
+    aux_VA.reserve(n_vectors);
+
+    for (IndexType i = 0; i < n_vectors; ++i) {
+        const auto& row = (*mpValue)[i];
+        KRATOS_ERROR_IF_NOT(row.is_array()) << "Entry " << i << " is not an array!" << std::endl;
+        KRATOS_ERROR_IF_NOT(row.size() == n_components)
+            << "All inner arrays must have the same size. Entry 0 has size " << n_components
+            << ", but entry " << i << " has size " << row.size() << std::endl;
+
+        Vector v(n_components);
+        for (IndexType j = 0; j < n_components; ++j) {
+            KRATOS_ERROR_IF_NOT(row[j].is_number()) << "Entry (" << i << "," << j << ") is not a number!" << std::endl;
+            v(j) = row[j].get<double>();
+        }
+        aux_VA.push_back(std::move(v));
+    }
+
+    return aux_VA;
+}
+
 
 /***********************************************************************************/
 /***********************************************************************************/
@@ -816,6 +894,15 @@ void Parameters::SetString(const std::string& rValue)
 /***********************************************************************************/
 /***********************************************************************************/
 
+void Parameters::SetPath(const std::filesystem::path& rValue)
+{
+    const auto utf8 = rValue.u8string();
+    SetString(std::string(utf8.begin(), utf8.end()));
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
 void Parameters::SetStringArray(const std::vector<std::string>& rValue)
 {
     const SizeType size = rValue.size();
@@ -825,6 +912,22 @@ void Parameters::SetStringArray(const std::vector<std::string>& rValue)
 
     for (IndexType i = 0; i < size; ++i) {
         (*mpValue)[i] = rValue[i];
+    }
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+void Parameters::SetPathArray(const std::vector<std::filesystem::path>& rValue)
+{
+    const SizeType size = rValue.size();
+
+    nlohmann::json j_array(0.0, size);
+    (*mpValue) = j_array;
+
+    for (IndexType i = 0; i < size; ++i) {
+        const auto utf8 = rValue[i].u8string();
+        (*mpValue)[i] = std::string(utf8.begin(), utf8.end());
     }
 }
 

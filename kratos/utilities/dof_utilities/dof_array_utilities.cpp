@@ -103,7 +103,6 @@ void DofArrayUtilities::SetUpEffectiveDofArray(
     const ModelPart &rModelPart,
     const DofsArrayType &rDofArray,
     DofsArrayType &rEffectiveDofArray,
-    SlaveToMasterDofsMap &rSlaveToMasterDofsMap,
     const unsigned int EchoLevel)
 {
     KRATOS_TRY;
@@ -114,8 +113,6 @@ void DofArrayUtilities::SetUpEffectiveDofArray(
     // Clear the provided containers
     KRATOS_WARNING_IF("Builder", !rEffectiveDofArray.empty()) << "Provided effective DOFs set is not empty. About to clear it." << std::endl;
     rEffectiveDofArray.clear();
-    KRATOS_WARNING_IF("Builder", !rSlaveToMasterDofsMap.empty()) << "Provided slave to master DOFs map is not empty. About to clear it." << std::endl;
-    rSlaveToMasterDofsMap.clear();
 
     //FIXME: In here we should check if there are ACTIVE constraints among all processes
     // Check if there are constraints to build the effective DOFs map and the corresponding arrays
@@ -126,16 +123,18 @@ void DofArrayUtilities::SetUpEffectiveDofArray(
 
         // Get the master / slave DOFs from the constraints
         KRATOS_INFO_IF("DofArrayUtilities", EchoLevel > 2 && rModelPart.GetCommunicator().MyPID() == 0) << "Getting master and slave DOFs from constraints." << std::endl;
+        std::unordered_map<Node::DofType::Pointer, ModelPart::DofsVectorType> slave_to_master_dofs_map;
         const auto it_const_begin = rModelPart.MasterSlaveConstraints().begin();
         for (IndexType i_const = 0; i_const < n_constraints; ++i_const) {
             // Get current constraint master and slave DOFs
             auto it_const = it_const_begin + i_const;
+            //FIXME: shouldn't we check here that the constraint is active?
             const auto& r_slave_dofs = it_const->GetSlaveDofsVector();
             const auto& r_master_dofs = it_const->GetMasterDofsVector();
 
             // Add the slave DOFs to the slave map
             for (auto& rp_slave : r_slave_dofs) {
-                rSlaveToMasterDofsMap.insert(std::make_pair(rp_slave, r_master_dofs));
+                slave_to_master_dofs_map.insert(std::make_pair(rp_slave, r_master_dofs));
             }
 
             // Add the master DOFs to the effective DOFs set
@@ -154,7 +153,7 @@ void DofArrayUtilities::SetUpEffectiveDofArray(
             // Check if current DOF is slave by checking the slaves DOFs map
             // If not present in the slaves DOFs map it should be considered in the resolution of the system
             // Note that this includes masters DOFs or and standard DOFs (those not involved in any constraint)
-            if (rSlaveToMasterDofsMap.find(p_dof) == rSlaveToMasterDofsMap.end()) {
+            if (slave_to_master_dofs_map.find(p_dof) == slave_to_master_dofs_map.end()) {
                 // Add current DOF to the effective DOFs set (note that the std::unordered_set guarantees uniqueness)
                 effective_dofs_set.insert(p_dof);
             }
@@ -169,37 +168,6 @@ void DofArrayUtilities::SetUpEffectiveDofArray(
     }
 
     KRATOS_CATCH("");
-}
-
-void DofArrayUtilities::SetDofEquationIds(const DofsArrayType &rDofArray)
-{
-    // Set up the DOFs equation global ids
-    IndexPartition<IndexType>(rDofArray.size()).for_each([&](IndexType Index) {
-        auto it_dof = rDofArray.begin() + Index;
-        it_dof->SetEquationId(Index);
-    });
-}
-
-void DofArrayUtilities::SetEffectiveDofEquationIds(
-    const DofsArrayType& rDofArray,
-    DofsArrayType& rEffectiveDofArray)
-{
-    // Check if the effective and "standard" containers are the same
-    // We do it with the addresses to avoid checking the content (i.e., each DOF one-by-one)
-    if (&rEffectiveDofArray == &rDofArray) {
-        // Set the DOFs' effective equation global ids to match the standard ones
-        IndexPartition<IndexType>(rEffectiveDofArray.size()).for_each([&](IndexType Index) {
-            auto it_dof = rEffectiveDofArray.begin() + Index;
-            it_dof->SetEffectiveEquationId(it_dof->EquationId());
-        });
-    } else {
-        // Set the effective DOFs equation ids
-        // Note that in here we assume the effective DOFs to be already sorted
-        IndexPartition<IndexType>(rEffectiveDofArray.size()).for_each([&](IndexType Index) {
-            auto it_dof = rEffectiveDofArray.begin() + Index;
-            it_dof->SetEffectiveEquationId(Index);
-        });
-    }
 }
 
 }  // namespace Kratos.

@@ -10,11 +10,12 @@
 //  Main authors:    Vahid Galavi
 //
 
-#include "custom_constitutive/small_strain_umat_2D_plane_strain_law.hpp"
+#include "custom_constitutive/small_strain_umat_2D_plane_strain_law.h"
 #include "constitutive_law_dimension.h"
 
 namespace Kratos
 {
+using namespace std::string_literals;
 
 SmallStrainUMAT2DPlaneStrainLaw::SmallStrainUMAT2DPlaneStrainLaw(std::unique_ptr<ConstitutiveLawDimension> pConstitutiveDimension)
     : SmallStrainUMATLaw<VOIGT_SIZE_3D>(std::move(pConstitutiveDimension))
@@ -96,7 +97,7 @@ Vector& SmallStrainUMAT2DPlaneStrainLaw::GetValue(const Variable<Vector>& rThisV
     if (rThisVariable == STATE_VARIABLES) {
         SmallStrainUMATLaw::GetValue(rThisVariable, rValue);
     } else if (rThisVariable == CAUCHY_STRESS_VECTOR) {
-        if (rValue.size() != VoigtSize) rValue.resize(VoigtSize);
+        if (rValue.size() != VoigtSize) rValue.resize(VoigtSize, false);
         for (unsigned int i = 0; i < VoigtSize; ++i) {
             rValue[i] = mStressVectorFinalized[i];
         }
@@ -115,4 +116,32 @@ void SmallStrainUMAT2DPlaneStrainLaw::SetValue(const Variable<Vector>& rVariable
     }
 }
 
+SizeType SmallStrainUMAT2DPlaneStrainLaw::WorkingSpaceDimension() { return Dimension; }
+
+SizeType SmallStrainUMAT2DPlaneStrainLaw::GetStrainSize() const { return VoigtSize; }
+
+ConstitutiveLaw::StrainMeasure SmallStrainUMAT2DPlaneStrainLaw::GetStrainMeasure()
+{
+    return StrainMeasure_Infinitesimal;
+}
+
+ConstitutiveLaw::StressMeasure SmallStrainUMAT2DPlaneStrainLaw::GetStressMeasure()
+{
+    return StressMeasure_Cauchy;
+}
+
+std::string SmallStrainUMAT2DPlaneStrainLaw::Info() const
+{
+    return "SmallStrainUMAT2DPlaneStrainLaw"s;
+}
+
+void SmallStrainUMAT2DPlaneStrainLaw::PrintInfo(std::ostream& rOStream) const
+{
+    rOStream << Info();
+}
+
+void SmallStrainUMAT2DPlaneStrainLaw::PrintData(std::ostream& rOStream) const
+{
+    rOStream << "SmallStrainUMAT2DPlaneStrainLaw Data";
+}
 } // namespace Kratos

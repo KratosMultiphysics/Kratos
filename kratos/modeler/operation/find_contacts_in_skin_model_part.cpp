@@ -95,8 +95,8 @@ void FindContactsInSkinModelPart::FindConditionContact(
     double min_distance = std::numeric_limits<double>::max();
     auto condition_center = rCondition.GetGeometry().Center();
     auto condition_normal  = rCondition.GetGeometry().UnitNormal(condition_center);
-    array_1d<std::size_t, 3> min_position(3,0);
-    array_1d<std::size_t, 3> max_position(3,0);
+    array_1d<std::size_t, 3> min_position = ZeroVector(3);
+    array_1d<std::size_t, 3> max_position = ZeroVector(3);
     std::vector<int> face_neigh_colors;
     face_neigh_colors.reserve(6);
     std::vector<int>  all_neigh_colors;
@@ -177,7 +177,7 @@ void FindContactsInSkinModelPart::GetClosestContactColorFromNeighbours(
         const int neigh_color = *(neighbor_colors_iterator++);
         array_1d<double,3> dist = cell_center - rConditionCenter;
         double dist_modulus = norm_2(dist);
-        array_1d<double,3> unit_dist;
+        array_1d<double,3> unit_dist = ZeroVector(3);
         if(dist_modulus > 1e-9) {
             unit_dist = dist/dist_modulus;
         }

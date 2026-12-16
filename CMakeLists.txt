@@ -1,7 +1,7 @@
 cmake_minimum_required (VERSION 3.15.0)
 
 project (KratosMultiphysics)
-set (CMAKE_CXX_STANDARD 17)
+set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
 set (CMAKE_CXX_EXTENSIONS OFF)
 
@@ -50,8 +50,8 @@ endif(POLICY CMP0167)
 
 # Set here the version number **** only update upon tagging a release!
 set (KratosMultiphysics_MAJOR_VERSION 10)
-set (KratosMultiphysics_MINOR_VERSION 3)
-set (KratosMultiphysics_PATCH_VERSION 0)
+set (KratosMultiphysics_MINOR_VERSION 4)
+set (KratosMultiphysics_PATCH_VERSION 2)
 
 # If KRATOS_SOURCE_DIR is not defined use the CMAKE_SOURCE_DIR
 if(NOT DEFINED KRATOS_SOURCE_DIR)
@@ -173,6 +173,11 @@ ELSE(CMAKE_VERSION VERSION_LESS "3.16.0")
     ENDIF(CMAKE_UNITY_BUILD MATCHES ON)
 ENDIF(CMAKE_VERSION VERSION_LESS "3.16.0")
 
+# Add /utf-8 as a source file encoding flag for MSVC
+if(MSVC)
+    add_compile_options("/utf-8")
+endif()
+
 # Get subversion data. This is done automagically by the cmakes
 include (GenerateExportHeader)
 
@@ -214,10 +219,13 @@ endif( ${CMAKE_BUILD_TYPE} MATCHES "Release" )
 
 # Set compiler flags
 if(${CMAKE_COMPILER_IS_GNUCXX})
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -funroll-loops -Wall -Wl,--no-as-needed -ldl -Wsuggest-override -Wno-template-id-cdtor")
-  if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 8.0)
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -funroll-loops -Wall -Wl,--no-as-needed -ldl -Wsuggest-override")
+  if(NOT CMAKE_CXX_COMPILER_VERSION VERSION_LESS 14.0)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-template-id-cdtor")
+  endif()
+  if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 10.0)
     message(STATUS "DEPRECATED: detected compiler as GCC " ${CMAKE_CXX_COMPILER_VERSION} )
-    message(FATAL_ERROR "Please use Version 8 or greater")
+    message(FATAL_ERROR "Please use Version 10 or greater for full C++17 support")
   endif()
   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -funroll-loops -Wall -Wl,--no-as-needed -ldl")
   set(CMAKE_SHARED_LINKER_FLAGS " -Wl,--no-undefined")
@@ -234,21 +242,32 @@ message(STATUS "CMAKE_CXX_COMPILER_ID = ${CMAKE_CXX_COMPILER_ID}")
 if(NOT ${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
   if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
       if(${CMAKE_CXX_COMPILER_ID} MATCHES Clang)
-        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}  -funroll-loops -Wall -Wno-unused-local-typedef -Wno-unknown-pragmas  ")
-        set(CMAKE_C_FLAGS   "${CMAKE_C_FLAGS} -funroll-loops -Wall -Wno-unknown-pragmas  ")
-        set(CMAKE_SHARED_LINKER_FLAGS "-Wl,--no-undefined")
-        message(STATUS "Additional default options were set for LLVM/Clang compiler")
+        if(CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
+          # clang-cl: Clang with MSVC-compatible frontend (uses lld-link, MSVC-style flags)
+          # Compiler warning flags and common flags are handled by the MSVC block below.
+          # Only add Clang-specific diagnostic suppressions not covered by /W1.
+          set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -funroll-loops -Wno-unused-local-typedef -Wno-unknown-pragmas")
+          set(CMAKE_C_FLAGS   "${CMAKE_C_FLAGS} -funroll-loops -Wno-unknown-pragmas")
+          # Do NOT set CMAKE_SHARED_LINKER_FLAGS here; preserve the MSVC defaults
+          # (lld-link.exe does not support GNU-ld style flags like --no-undefined)
+          message(STATUS "Additional default options were set for clang-cl compiler")
+        else()
+          # Native Clang on Windows targeting MinGW/MSYS2 (GNU-compatible linker)
+          set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -funroll-loops -Wall -Wno-unused-local-typedef -Wno-unknown-pragmas")
+          set(CMAKE_C_FLAGS   "${CMAKE_C_FLAGS} -funroll-loops -Wall -Wno-unknown-pragmas  ")
+          set(CMAKE_SHARED_LINKER_FLAGS "-Wl,--no-undefined")
+          message(STATUS "Additional default options were set for LLVM/Clang compiler")
+        endif()
       elseif(${CMAKE_CXX_COMPILER_ID} MATCHES Intel)
         if (CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM")
           # "IntelLLVM": Intel's NextGen LLVM compiler (icx)
           set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
-          set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
         else (CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM")
           # "Intel": Intel's Classic compiler (icc)
           message(FATAL_ERROR "Intel Classic compiler is not supported on Windows")
         endif()
         set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
-        set(CMAKE_SHARED_LINKER_FLAGS "-Wl,--no-undefined")
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
         message(STATUS "Additional default options were set for Intel Compiler")
       endif(${CMAKE_CXX_COMPILER_ID} MATCHES Clang)
   else(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
@@ -634,8 +653,11 @@ endif( FORCE_LOCAL_ZLIB_COMPILATION MATCHES OFF )
 if( FORCE_LOCAL_ZLIB_COMPILATION MATCHES ON )
   message(STATUS "Preparing local ZLIB compilation.")
   include_directories( ${KRATOS_SOURCE_DIR}/external_libraries/zlib )
-  # Compile our own
+  # Compile our own (zlib sources are not unity-build safe: they redefine the same types/macros)
+  set( KRATOS_ZLIB_PREVIOUS_UNITY_BUILD ${CMAKE_UNITY_BUILD} )
+  set( CMAKE_UNITY_BUILD OFF )
   add_subdirectory( ${KRATOS_SOURCE_DIR}/external_libraries/zlib )
+  set( CMAKE_UNITY_BUILD ${KRATOS_ZLIB_PREVIOUS_UNITY_BUILD} )
   # We have to add this for zconf
   include_directories( ${KRATOS_BINARY_DIR}/external_libraries/zlib )
   set( ZLIB_LIBRARIES zlib )
@@ -646,6 +668,13 @@ message("\n-- CMAKE_BUILD_TYPE ........ ${CMAKE_BUILD_TYPE}\n")
 
 # Include dir for external libraries
 include_directories( SYSTEM ${KRATOS_SOURCE_DIR}/external_libraries )
+
+# Eigen (header-only). Resolved from EIGEN3_ROOT, the OS install, or an
+# automatic download (see cmake_modules/KratosEigen.cmake). Added at top level
+# so both the core and any application can use it (e.g. as sparse
+# linear-algebra backend); EIGEN_MPL2_ONLY is set globally so every translation
+# unit agrees on the licensed subset.
+include(KratosEigen)
 
 # defines needed
 add_definitions( -DKRATOS_PYTHON )
@@ -733,12 +762,6 @@ endforeach()
 message("\n***********************************************************************\n")
 
 message("\nList of upcoming API-breaking and behavior changes:")
-message("\t Geometry 'Dimension' removed: https://github.com/KratosMultiphysics/Kratos/pull/10977")
-message("\t Geometry old projection methods deprecation: https://github.com/KratosMultiphysics/Kratos/pull/9024")
-message("\t Geometry old closest point methods deprecation: https://github.com/KratosMultiphysics/Kratos/pull/9243")
-message("\t Model 'CreateModelPart' behavior change (no error thrown if model part exists): https://github.com/KratosMultiphysics/Kratos/pull/9598")
-message("\t Make GetIntegrationMethod method of Condition const: https://github.com/KratosMultiphysics/Kratos/pull/9769")
-message("\t Behavior change of ModelPart.GetProperties (MeshIndex removed): https://github.com/KratosMultiphysics/Kratos/pull/9774")
 message("\t Behavior change of Testing. Please ensure you use KRATOS_EXPECT for testing instead of KRATOS_CHECK")
 message("\t Removal of misused EXTENDED_GAUSS integration rules and unification across geometries: https://github.com/KratosMultiphysics/Kratos/pull/13444")
 

@@ -14,8 +14,6 @@ class UPwUpdatedLagrangianFICElement
 class UPwUpdatedLagrangianElement
 
 class UPwSmallStrainInterfaceElement
-class TransientPwInterfaceElement
-class SteadyStatePwInterfaceElement
 
 Element <|-- UPwBaseElement
 UPwBaseElement <|-- UPwSmallStrainElement
@@ -36,8 +34,6 @@ UPwBaseElement <|-- SmallStrainUPwDiffOrderElement
 SmallStrainUPwDiffOrderElement <|-- UpdatedLagrangianUPwDiffOrderElement
 
 UPwBaseElement <|-- UPwSmallStrainInterfaceElement
-UPwSmallStrainInterfaceElement <|-- TransientPwInterfaceElement
-TransientPwInterfaceElement <|-- SteadyStatePwInterfaceElement
 
 class InterfaceElement
 Element <|-- InterfaceElement
@@ -52,15 +48,5 @@ Element <|-- GeoSteadyStatePwPipingElement
 ''Thermal
 class TransientThermalElement
 Element <|-- TransientThermalElement
-'
-'
-'Structural
-class CrBeamElement2D2N_Structural
-class CrBeamElementLinear2D2N_Structural
-class GeoCrBeamElementLinear2D2N
-
-Element <|-- CrBeamElement2D2N_Structural
-CrBeamElement2D2N_Structural <|-- CrBeamElementLinear2D2N_Structural
-CrBeamElementLinear2D2N_Structural <|-- GeoCrBeamElementLinear2D2N
 
 @enduml

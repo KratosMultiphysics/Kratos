@@ -13,9 +13,8 @@
 #include <algorithm>
 #include <type_traits>
 
-#include "custom_constitutive/constitutive_law_dimension.h"
 #include "custom_constitutive/small_strain_udsm_law.h"
-#include "custom_utilities/check_utilities.h"
+#include "custom_utilities/check_utilities.hpp"
 #include "custom_utilities/constitutive_law_utilities.h"
 
 #ifdef KRATOS_COMPILED_IN_WINDOWS
@@ -30,6 +29,7 @@ namespace
 {
 
 using namespace Kratos;
+using namespace std::string_literals;
 
 constexpr auto index_of_is_non_symmetric_flag    = 0;
 constexpr auto index_of_is_stress_dependent_flag = 1;
@@ -154,8 +154,6 @@ using f_UserMod          = void (*)(int*,
 
 using SizeType = std::size_t;
 
-SmallStrainUDSMLaw::~SmallStrainUDSMLaw() = default;
-
 SmallStrainUDSMLaw::SmallStrainUDSMLaw(std::unique_ptr<ConstitutiveLawDimension> pDimension)
     : mpDimension(std::move(pDimension))
 {
@@ -259,10 +257,10 @@ void SmallStrainUDSMLaw::ResetStateVariables(const Properties& rMaterialProperti
 
     // reset state variables
     int n_state_variables = std::max(GetNumberOfStateVariablesFromUDSM(rMaterialProperties), 1);
-    mStateVariables.resize(n_state_variables);
+    mStateVariables.resize(n_state_variables, false);
     noalias(mStateVariables) = ZeroVector(n_state_variables);
 
-    mStateVariablesFinalized.resize(n_state_variables);
+    mStateVariablesFinalized.resize(n_state_variables, false);
     noalias(mStateVariablesFinalized) = ZeroVector(n_state_variables);
 
     KRATOS_CATCH("")
@@ -877,10 +875,10 @@ Matrix& SmallStrainUDSMLaw::CalculateValue(Parameters& rParameterValues, const V
 Vector& SmallStrainUDSMLaw::GetValue(const Variable<Vector>& rVariable, Vector& rValue)
 {
     if (rVariable == STATE_VARIABLES) {
-        rValue.resize(mStateVariablesFinalized.size());
+        rValue.resize(mStateVariablesFinalized.size(), false);
         noalias(rValue) = mStateVariablesFinalized;
     } else if (rVariable == CAUCHY_STRESS_VECTOR) {
-        rValue.resize(GetStrainSize());
+        rValue.resize(GetStrainSize(), false);
         std::copy_n(mSig0.begin(), GetStrainSize(), rValue.begin());
     }
     return rValue;
@@ -888,7 +886,7 @@ Vector& SmallStrainUDSMLaw::GetValue(const Variable<Vector>& rVariable, Vector& 
 
 double& SmallStrainUDSMLaw::GetValue(const Variable<double>& rVariable, double& rValue)
 {
-    const int index = ConstitutiveLawUtilities::GetStateVariableIndex(rVariable);
+    const int index = GeoMechanicsConstitutiveLawUtilities::GetStateVariableIndex(rVariable);
 
     KRATOS_DEBUG_ERROR_IF(index < 0 || index > (static_cast<int>(mStateVariablesFinalized.size()) - 1))
         << "GetValue: Variable: " << rVariable
@@ -901,7 +899,7 @@ double& SmallStrainUDSMLaw::GetValue(const Variable<double>& rVariable, double& 
 
 void SmallStrainUDSMLaw::SetValue(const Variable<double>& rVariable, const double& rValue, const ProcessInfo& rCurrentProcessInfo)
 {
-    const int index = ConstitutiveLawUtilities::GetStateVariableIndex(rVariable);
+    const int index = GeoMechanicsConstitutiveLawUtilities::GetStateVariableIndex(rVariable);
 
     KRATOS_DEBUG_ERROR_IF(index < 0 || index > (static_cast<int>(mStateVariablesFinalized.size()) - 1))
         << "GetValue: Variable: " << rVariable
@@ -927,7 +925,7 @@ bool SmallStrainUDSMLaw::Has(const Variable<Vector>& rThisVariable)
     return rThisVariable == STATE_VARIABLES || rThisVariable == CAUCHY_STRESS_VECTOR;
 }
 
-std::string SmallStrainUDSMLaw::Info() const { return "SmallStrainUDSMLaw"; }
+std::string SmallStrainUDSMLaw::Info() const { return "SmallStrainUDSMLaw"s; }
 
 void SmallStrainUDSMLaw::PrintInfo(std::ostream& rOStream) const { rOStream << Info(); }
 

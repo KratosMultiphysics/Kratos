@@ -18,6 +18,7 @@
 
 // Project includes
 #include "custom_conditions/sbm_solid_condition.h"
+#include "includes/global_pointer_variables.h"
 
 namespace Kratos
 {
@@ -85,6 +86,8 @@ void SbmSolidCondition::InitializeMemberVariables()
         // Modify the penalty factor: p^2 * penalty / h (NITSCHE APPROACH)
         mPenalty = mBasisFunctionsOrder * mBasisFunctionsOrder * penalty / h;
     }
+
+    mBasisFunctionsOrder*=2; //use complete Talor expansion
     // Compute the normals
     mNormalParameterSpace = - r_geometry.Normal(0, GetIntegrationMethod());
     mNormalParameterSpace = mNormalParameterSpace / MathUtils<double>::Norm(mNormalParameterSpace);
@@ -132,6 +135,18 @@ void SbmSolidCondition::InitializeMemberVariables()
 void SbmSolidCondition::InitializeSbmMemberVariables()
 {
     const auto& r_geometry = this->GetGeometry();
+    if (this->Has(NEIGHBOUR_NODES) && !this->Has(NEIGHBOUR_CONDITIONS)) {
+        // Use the explicitly assigned projection node when available; older setups only provide
+        // the neighbouring skin condition, so retain that lookup as a fallback below.
+        auto& r_projection_nodes = this->GetValue(NEIGHBOUR_NODES);
+        KRATOS_ERROR_IF(r_projection_nodes.size() != 1)
+            << "Expected one projection node in condition #" << Id() << std::endl;
+        mpProjectionNode = &r_projection_nodes[0];
+        mDistanceVector.resize(3, false);
+        noalias(mDistanceVector) = mpProjectionNode->Coordinates() - r_geometry.Center().Coordinates();
+        return;
+    }
+
     // Retrieve projection
     Condition candidate_closest_skin_segment_1 = this->GetValue(NEIGHBOUR_CONDITIONS)[0] ;
     // Find the closest node in condition
@@ -150,7 +165,7 @@ void SbmSolidCondition::InitializeSbmMemberVariables()
     }
     mpProjectionNode = &candidate_closest_skin_segment_1.GetGeometry()[closestNodeId] ;
 
-    mDistanceVector.resize(3);
+    mDistanceVector.resize(3, false);
     noalias(mDistanceVector) = mpProjectionNode->Coordinates() - r_geometry.Center().Coordinates();
 }
 
@@ -164,11 +179,11 @@ void SbmSolidCondition::CalculateLocalSystem(
     const SizeType mat_size = GetGeometry().size() * 2;
 
     if (rRightHandSideVector.size() != mat_size)
-        rRightHandSideVector.resize(mat_size);
+        rRightHandSideVector.resize(mat_size, false);
     noalias(rRightHandSideVector) = ZeroVector(mat_size);
 
     if (rLeftHandSideMatrix.size1() != mat_size)
-        rLeftHandSideMatrix.resize(mat_size, mat_size);
+        rLeftHandSideMatrix.resize(mat_size, mat_size, false);
     noalias(rLeftHandSideMatrix) = ZeroMatrix(mat_size, mat_size);
 
     CalculateLeftHandSide(rLeftHandSideMatrix,rCurrentProcessInfo);
@@ -261,10 +276,10 @@ void SbmSolidCondition::CalculateLeftHandSide(
     ComputeTaylorExpansionContribution (H_sum_vec);
 
     // Assembly
-    if (this->Has(DIRECTION)){
+    if (mpProjectionNode->Has(DIRECTION)){
         // ASSIGN BC BY DIRECTION
         //--------------------------------------------------------------------------------------------
-        Vector direction = this->GetValue(DIRECTION);
+        Vector direction = mpProjectionNode->GetValue(DIRECTION);
 
         for (IndexType i = 0; i < number_of_control_points; i++) {
             for (IndexType j = 0; j < number_of_control_points; j++) {
@@ -435,12 +450,21 @@ void SbmSolidCondition::CalculateRightHandSide(
         old_displacement[1] += H_sum_vec(i) * old_displacement_coefficient_vector[2*i + 1];
     }
 
-    if (this->Has(DIRECTION)){
+    if (mpProjectionNode->Has(DIRECTION)){
         // ASSIGN BC BY DIRECTION
         //--------------------------------------------------------------------------------------------
-        Vector direction = this->GetValue(DIRECTION);
-        const Vector displacement = this->GetValue(DISPLACEMENT); //already direction
-        const double displacement_module = inner_prod(displacement, direction);
+        Vector direction = mpProjectionNode->GetValue(DIRECTION);
+        const Vector & r_displacement = mpProjectionNode->GetValue(DISPLACEMENT);
+
+        Vector orthogonal_direction = ZeroVector(3);
+        orthogonal_direction[0] = direction[1];
+        orthogonal_direction[1] = -direction[0];
+        if (norm_2(orthogonal_direction) < 1e-12)
+            orthogonal_direction[0] = 1; 
+        KRATOS_ERROR_IF(std::abs(inner_prod(orthogonal_direction, r_displacement)) > 1e-12)
+            << "::[SbmSolidCondition]:: Error: the projection node displacement is not aligned with the prescribed direction." << std::endl;
+
+        const double displacement_module = norm_2(r_displacement);
 
         const double old_displacement_direction = inner_prod(old_displacement, direction);
             
@@ -583,7 +607,7 @@ void SbmSolidCondition::CalculateRightHandSide(
         const SizeType mat_size = number_of_control_points * 2;
 
         if (rB.size1() != 3 || rB.size2() != mat_size)
-            rB.resize(3, mat_size);
+            rB.resize(3, mat_size, false);
         noalias(rB) = ZeroMatrix(3, mat_size);
 
         for (IndexType r = 0; r < mat_size; r++)

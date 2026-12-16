@@ -100,7 +100,7 @@ namespace Kratos
         // Prepare containers to hold all sub-points
         PointerVector<Node> nodes_list(number_of_nodes);
         IntegrationPointsArrayType ips(intersected_geometries.size());
-        Matrix N_matrix(intersected_geometries.size(), number_of_nodes, -1.0);
+        Matrix N_matrix = ScalarMatrix(intersected_geometries.size(), number_of_nodes, -1.0);
         DenseVector<Matrix> DN_De_vector(intersected_geometries.size());
 
         // Temporary local containers
@@ -564,7 +564,6 @@ namespace Kratos
         // Perform yz polygon intersection to determine depth and z-position of sub-point
         // local x = global y
         // local y = global z
-        array_1d<double, 2> sub_point_z_coord = ZeroVector(2);
         bool is_initialized = false;
         double min_z = 0.0;
         double max_z = 0.0;

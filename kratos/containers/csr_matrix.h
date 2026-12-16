@@ -133,6 +133,7 @@ public:
         mNrows = size1();
         ComputeColSize();
         ResizeValueData(mColIndices.size());
+        SetValue(0.0);
 
         // Assemble data from matrix map
         this->BeginAssemble();
@@ -257,7 +258,8 @@ public:
 
     IndexType size1() const
     {
-        return mRowIndices.size()-1;
+        //an empty span (default-constructed or cleared matrix) has no rows: report 0 instead of underflowing
+        return mRowIndices.size() == 0 ? 0 : mRowIndices.size()-1;
     }
 
     IndexType size2() const
@@ -396,29 +398,30 @@ public:
             KRATOS_ERROR << " max column index : " << max_col << " exceeds mNcols :" << mNcols << std::endl;
     }
 
-    TDataType& operator()(IndexType I, IndexType J)
+    IndexType FindValueIndex(IndexType I, IndexType J) const
     {
         const IndexType row_begin = index1_data()[I];
         const IndexType row_end = index1_data()[I+1];
-        IndexType k = BinarySearch(index2_data(), row_begin, row_end, J);
+        return BinarySearch(index2_data(), row_begin, row_end, J);
+    }
+
+    TDataType& operator()(IndexType I, IndexType J)
+    {
+        const IndexType k = FindValueIndex(I,J);
         KRATOS_DEBUG_ERROR_IF(k==std::numeric_limits<IndexType>::max()) << "local indices I,J : " << I << " " << J << " not found in matrix" << std::endl;
         return value_data()[k];
     }
 
     const TDataType& operator()(IndexType I, IndexType J) const
     {
-        const IndexType row_begin = index1_data()[I];
-        const IndexType row_end = index1_data()[I+1];
-        IndexType k = BinarySearch(index2_data(), row_begin, row_end, J);
+        const IndexType k = FindValueIndex(I,J);
         KRATOS_DEBUG_ERROR_IF(k==std::numeric_limits<IndexType>::max()) << "local indices I,J : " << I << " " << J << " not found in matrix" << std::endl;
         return value_data()[k];
     }
 
     bool Has(IndexType I, IndexType J) const
     {
-        const IndexType row_begin = index1_data()[I];
-        const IndexType row_end = index1_data()[I+1];
-        IndexType k = BinarySearch(index2_data(), row_begin, row_end, J);
+        const IndexType k = FindValueIndex(I,J);
         return k != std::numeric_limits<IndexType>::max();
     }
 
@@ -502,7 +505,7 @@ public:
             for(IndexType k = row_begin; k < row_end; ++k)
             {
                 IndexType j = index2_data()[k];
-                AtomicAdd(y(j), value_data()[k] * x(i) );
+                AtomicAdd(y(j), value_data()[k] * aux);
             }
         });
     }

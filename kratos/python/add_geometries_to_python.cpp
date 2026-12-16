@@ -50,9 +50,20 @@
 #include "geometries/nurbs_curve_geometry.h"
 #include "geometries/nurbs_curve_on_surface_geometry.h"
 #include "geometries/surface_in_nurbs_volume_geometry.h"
+#include "geometries/brep_surface.h"
+#include "geometries/brep_curve.h" 
+// Locally refined geometries
+#include "geometries/thb_surface_geometry.h"
+#include "geometries/thb_curve_geometry.h"
+#include "geometries/local_refined_brep_surface.h"
+#include "geometries/nurbs_shape_function_utilities/nurbs_surface_refinement_utilities.h"
 
 namespace Kratos::Python
 {
+
+/// Type tag to pass a geometry type to the generic binding lambdas below.
+template<class TType>
+struct THBCurveTypeTag { using type = TType; };
     using IndexType = std::size_t;
     using SizeType = std::size_t;
     using NodeType = Node;
@@ -62,6 +73,7 @@ namespace Kratos::Python
     using IntegrationPointsArrayType = typename GeometryType::IntegrationPointsArrayType;
     using GeometriesArrayType = typename GeometryType::GeometriesArrayType;
     using CoordinatesArrayType = typename Point::CoordinatesArrayType;
+    using PointVectorType = Kratos::PointerVector<Kratos::Point>;
 
     const PointerVector< Node >& ConstGetPoints( GeometryType& geom ) { return geom.Points(); }
     PointerVector< Node >& GetPoints( GeometryType& geom ) { return geom.Points(); }
@@ -142,6 +154,12 @@ void  AddGeometriesToPython(pybind11::module& m)
     .def("PointsNumber", &GeometryType::PointsNumber)
     .def("PointsNumberInDirection", &GeometryType::PointsNumberInDirection)
     .def("PolynomialDegree", &GeometryType::PolynomialDegree)
+    .def("SpansLocalSpace", [](GeometryType& self, IndexType LocalDirectionIndex)
+    {
+        std::vector<double> spans;
+        self.SpansLocalSpace(spans, LocalDirectionIndex);
+        return spans;
+    }, py::arg("local_direction_index") = 0)
     // Geometry data
     .def("GetDefaultIntegrationMethod", &GeometryType::GetDefaultIntegrationMethod)
     .def("GetGeometryFamily", &GeometryType::GetGeometryFamily)
@@ -212,6 +230,25 @@ void  AddGeometriesToPython(pybind11::module& m)
         {
         CoordinatesArrayType result = ZeroVector( 3 );
         return(self.GlobalCoordinates(result, LocalCoordinates)); })
+    .def("ProjectionPointGlobalToLocalSpace",[](const GeometryType& self,const CoordinatesArrayType& rPointGlobalCoordinates, const double Tolerance)
+        {
+            CoordinatesArrayType projected_point_local_coordinates;
+            projected_point_local_coordinates.clear();
+
+            const int projection_status =
+                self.ProjectionPointGlobalToLocalSpace(
+                    rPointGlobalCoordinates,
+                    projected_point_local_coordinates,
+                    Tolerance
+                );
+
+            return py::make_tuple(
+                projection_status,
+                projected_point_local_coordinates
+            );
+        },
+        py::arg("point_global_coordinates"),
+        py::arg("tolerance") = std::numeric_limits<double>::epsilon())
     // Geometrical
     .def("Center",&GeometryType::Center)
     .def("Length",&GeometryType::Length)
@@ -348,7 +385,7 @@ void  AddGeometriesToPython(pybind11::module& m)
         .def("Weights", &NurbsCurveGeometry<3, NodeContainerType>::Weights)
         ;
 
-    // NurbsCurveGeometry2D
+    // NurbsCurveGeometry2D (constructed with nodes)
     py::class_<NurbsCurveGeometry<2, NodeContainerType>, NurbsCurveGeometry<2, NodeContainerType>::Pointer, GeometryType >(m, "NurbsCurveGeometry2D")
         .def(py::init<const PointsArrayType&, const SizeType, const Vector>())
         .def(py::init<const PointsArrayType&, const SizeType, const Vector, const Vector>())
@@ -359,6 +396,39 @@ void  AddGeometriesToPython(pybind11::module& m)
         .def("IsRational", &NurbsCurveGeometry<2, NodeContainerType>::IsRational)
         .def("Weights", &NurbsCurveGeometry<2, NodeContainerType>::Weights)
         ;
+    
+    // NurbsCurveGeometry2D (constructed with points)
+    using NurbsCurveGeometry2DPointType = Kratos::NurbsCurveGeometry<2, PointVectorType>;
+    py::class_<NurbsCurveGeometry2DPointType,
+            NurbsCurveGeometry2DPointType::Pointer>(m, "NurbsCurveGeometry2DPoint")
+        .def(py::init([](const py::list& py_points, const SizeType degree, const Vector& knot_vector)
+        {
+            typename NurbsCurveGeometry2DPointType::PointsArrayType points;
+
+            for (std::size_t i = 0; i < py_points.size(); ++i) {
+                auto p_point = py::cast<std::shared_ptr<Kratos::Point>>(py_points[i]);
+                points.push_back(p_point);
+            }
+
+            return Kratos::make_shared<NurbsCurveGeometry2DPointType>(points, degree, knot_vector);
+        }))
+        .def(py::init([](const py::list& py_points, const SizeType degree, const Vector& knot_vector, const Vector& weights)
+        {
+            typename NurbsCurveGeometry2DPointType::PointsArrayType points;
+
+            for (std::size_t i = 0; i < py_points.size(); ++i) {
+                auto p_point = py::cast<std::shared_ptr<Kratos::Point>>(py_points[i]);
+                points.push_back(p_point);
+            }
+
+            return Kratos::make_shared<NurbsCurveGeometry2DPointType>(points, degree, knot_vector, weights);
+        }))
+        .def("PolynomialDegree", &NurbsCurveGeometry2DPointType::PolynomialDegree)
+        .def("Knots", &NurbsCurveGeometry2DPointType::Knots)
+        .def("NumberOfKnots", &NurbsCurveGeometry2DPointType::NumberOfKnots)
+        .def("NumberOfControlPoints", &NurbsCurveGeometry2DPointType::NumberOfNonzeroControlPoints)
+        .def("IsRational", &NurbsCurveGeometry2DPointType::IsRational)
+        .def("Weights", &NurbsCurveGeometry2DPointType::Weights);
 
     // NurbsCurveOnSurface3D
     using NurbsCurveOnSurfaceGeometry3DType = Kratos::NurbsCurveOnSurfaceGeometry<3, NodeContainerType, NodeContainerType>;
@@ -368,10 +438,389 @@ void  AddGeometriesToPython(pybind11::module& m)
             NurbsCurveOnSurfaceGeometry3DType::NurbsCurveType::Pointer>())
         ;
 
+    // BrepCurveOnSurface
+    using BrepSurfaceType = Kratos::BrepSurface<NodeContainerType, false, PointVectorType>;
+    using BrepCurveOnSurfaceType = typename BrepSurfaceType::BrepCurveOnSurfaceType;
+    py::class_<BrepCurveOnSurfaceType, typename BrepCurveOnSurfaceType::Pointer, GeometryType>(m, "BrepCurveOnSurface")
+        .def(py::init<
+            typename BrepCurveOnSurfaceType::NurbsSurfaceType::Pointer,
+            typename BrepCurveOnSurfaceType::NurbsCurveType::Pointer,
+            bool>(),
+            py::arg("surface"),
+            py::arg("curve"),
+            py::arg("same_curve_direction") = true
+        );
+
+    // BrepSurface
+    py::class_<BrepSurfaceType, typename BrepSurfaceType::Pointer, GeometryType>(m, "BrepSurface")
+        .def(py::init([](
+            typename BrepSurfaceType::NurbsSurfaceType::Pointer pSurface,
+            const py::list& py_outer_loops,
+            const py::list& py_inner_loops)
+        {
+            using CurvePointerType = typename BrepSurfaceType::BrepCurveOnSurfaceType::Pointer;
+            using LoopType = typename BrepSurfaceType::BrepCurveOnSurfaceLoopType;
+            using LoopArrayType = typename BrepSurfaceType::BrepCurveOnSurfaceLoopArrayType;
+
+            LoopArrayType outer_loops(py_outer_loops.size());
+            LoopArrayType inner_loops(py_inner_loops.size());
+
+            for (std::size_t k = 0; k < py_outer_loops.size(); ++k) {
+                py::list py_loop = py::cast<py::list>(py_outer_loops[k]);
+                LoopType loop(py_loop.size());
+
+                for (std::size_t i = 0; i < py_loop.size(); ++i) {
+                    loop[i] = py::cast<CurvePointerType>(py_loop[i]);
+                }
+
+                outer_loops[k] = loop;
+            }
+
+            for (std::size_t k = 0; k < py_inner_loops.size(); ++k) {
+                py::list py_loop = py::cast<py::list>(py_inner_loops[k]);
+                LoopType loop(py_loop.size());
+
+                for (std::size_t i = 0; i < py_loop.size(); ++i) {
+                    loop[i] = py::cast<CurvePointerType>(py_loop[i]);
+                }
+
+                inner_loops[k] = loop;
+            }
+
+            return Kratos::make_shared<BrepSurfaceType>(pSurface, outer_loops, inner_loops);
+        }))
+        .def("EvaluateShapeFunctionsAtLocalCoordinates",
+            [](const BrepSurfaceType& self, const CoordinatesArrayType& rLocal, const IndexType derivative_order)
+            {
+                std::vector<IndexType> cp_ids;
+                Vector shape_functions_values;
+                self.ShapeFunctionsValuesAndCPIndices(rLocal, cp_ids, shape_functions_values, derivative_order, nullptr);
+                return py::make_tuple(cp_ids, shape_functions_values);
+            },
+            py::arg("local_coordinates"),
+            py::arg("derivative_order") = 0
+        )
+        .def("WeightsByNodeId", [](const BrepSurfaceType& self)
+            {
+                // weight of each control point of the underlying NURBS surface (1 for non-rational surfaces)
+                const auto p_surface = std::dynamic_pointer_cast<typename BrepSurfaceType::NurbsSurfaceType>(
+                    self.pGetGeometryPart(GeometryType::BACKGROUND_GEOMETRY_INDEX));
+                KRATOS_ERROR_IF(p_surface == nullptr) << "BrepSurface: the background geometry is not a NURBS surface." << std::endl;
+                const Vector& r_weights = p_surface->Weights();
+                std::unordered_map<IndexType, double> result;
+                for (IndexType i = 0; i < p_surface->size(); ++i) {
+                    result[(*p_surface)[i].Id()] = r_weights.size() > 0 ? r_weights[i] : 1.0;
+                }
+                return result;
+            }
+        )
+        .def("KnotsU", [](const BrepSurfaceType& self)
+            {
+                return self.KnotsU();
+            }
+        )
+        .def("KnotsV", [](const BrepSurfaceType& self)
+        {
+            return self.KnotsV();
+        }
+        )
+        .def("ComputeSpanTriangulationLocalSpace",
+            [](const BrepSurfaceType& self,
+            const double u0,
+            const double u1,
+            const double v0,
+            const double v1)
+            {
+                std::vector<Matrix> triangles;
+
+                const bool is_trimmed =
+                    self.ComputeSpanTriangulationLocalSpace(u0, u1, v0, v1, triangles);
+
+                return py::make_tuple(is_trimmed, triangles);
+            },
+            py::arg("u0"),
+            py::arg("u1"),
+            py::arg("v0"),
+            py::arg("v1")
+        );
+
+    // BrepCurve
+    using ContainerNodeType = PointerVector<Node>;
+    using ContainerEmbeddedNodeType = PointerVector<Point>;
+    using BrepCurveType = BrepCurve<ContainerNodeType, ContainerEmbeddedNodeType>;
+    py::class_<BrepCurveType, typename BrepCurveType::Pointer, GeometryType>(m, "BrepCurve")
+        .def(
+            py::init<
+                typename BrepCurveType::NurbsCurveType::Pointer
+            >(),
+            py::arg("nurbs_curve")
+        )
+        .def(
+            "Knots",
+            [](const BrepCurveType& self)
+            {
+                return self.Knots();
+            }
+        )
+        .def(
+            "EvaluateShapeFunctionsAtLocalCoordinates",
+            [](const BrepCurveType& self,
+            const BrepCurveType::CoordinatesArrayType& rLocalCoordinates,
+            const BrepCurveType::IndexType DerivativeOrder)
+            {
+                std::vector<BrepCurveType::IndexType> control_point_ids;
+                Vector shape_function_values;
+
+                self.ShapeFunctionsValuesAndCPIndices(
+                    rLocalCoordinates,
+                    control_point_ids,
+                    shape_function_values,
+                    DerivativeOrder,
+                    nullptr);
+
+                return py::make_tuple(
+                    control_point_ids,
+                    shape_function_values);
+            },
+            py::arg("local_coordinates"),
+            py::arg("derivative_order") = 0
+        );
 
     py::class_<SurfaceInNurbsVolumeGeometry<3, NodeContainerType>, SurfaceInNurbsVolumeGeometry<3, NodeContainerType>::Pointer, GeometryType>(m, "SurfaceInNurbsVolumeGeometry")
         .def(py::init<NurbsVolumeGeometry<NodeContainerType>::Pointer, GeometryType::Pointer>())
         ;
+
+    // LocalRefinedBrepSurface (wraps BrepSurface + THBSurfaceGeometry)
+    using LocalRefinedBrepSurface3DType = LocalRefinedBrepSurface<NodeContainerType, THBSurfaceGeometry<3, NodeContainerType>, false, PointVectorType>;
+
+    py::class_<LocalRefinedBrepSurface3DType, LocalRefinedBrepSurface3DType::Pointer, GeometryType>(m, "LocalRefinedBrepSurface3D")
+        .def("GetLocalRefinedSurface", [](LocalRefinedBrepSurface3DType& self)
+                -> typename THBSurfaceGeometry<3, NodeContainerType>::Pointer {
+            return self.pGetLocalRefinedSurface();
+        })
+        .def("EvaluateShapeFunctionsAtLocalCoordinates",
+            [](const LocalRefinedBrepSurface3DType& self,
+               const CoordinatesArrayType& rLocal,
+               const IndexType derivative_order) {
+                std::vector<IndexType> cp_ids;
+                Vector shape_functions_values;
+                self.ShapeFunctionsValuesAndCPIndices(
+                    rLocal, cp_ids, shape_functions_values, derivative_order, nullptr);
+                return py::make_tuple(cp_ids, shape_functions_values);
+            },
+            py::arg("local_coordinates"),
+            py::arg("derivative_order") = 0
+        )
+        .def("KnotsU", [](const LocalRefinedBrepSurface3DType& self) {
+            return self.KnotsU();
+        })
+        .def("KnotsV", [](const LocalRefinedBrepSurface3DType& self) {
+            return self.KnotsV();
+        })
+        .def("GetActiveCells", [](const LocalRefinedBrepSurface3DType& self) {
+            auto cells = self.GetActiveCells();
+            py::list result;
+            for (const auto& c : cells)
+                result.append(py::make_tuple(c[0], c[1], c[2], c[3]));
+            return result;
+        })
+        .def("GetActiveCellsWithDegrees", [](const LocalRefinedBrepSurface3DType& self) {
+            // active cells (u0, u1, v0, v1) with the degrees (p, q) of their level
+            std::vector<std::array<double, 4>> cells;
+            std::vector<std::array<std::size_t, 2>> degrees;
+            self.pGetLocalRefinedSurface()->GetActiveCells(cells, degrees);
+            py::list result;
+            for (std::size_t i = 0; i < cells.size(); ++i)
+                result.append(py::make_tuple(py::make_tuple(cells[i][0], cells[i][1], cells[i][2], cells[i][3]),
+                                             py::make_tuple(degrees[i][0], degrees[i][1])));
+            return result;
+        })
+        .def("ComputeSpanTriangulationLocalSpace",
+            [](const LocalRefinedBrepSurface3DType& self,
+               const double u0, const double u1,
+               const double v0, const double v1) {
+                std::vector<Matrix> triangles;
+                const bool is_trimmed =
+                    self.ComputeSpanTriangulationLocalSpace(u0, u1, v0, v1, triangles);
+                return py::make_tuple(is_trimmed, triangles);
+            },
+            py::arg("u0"), py::arg("u1"), py::arg("v0"), py::arg("v1")
+        )
+        ;
+
+    // THB-Spline geometry
+    using THBSurfaceGeometry3DType = THBSurfaceGeometry<3, NodeContainerType>;
+
+    py::class_<THBSurfaceGeometry3DType::THBLevel>(m, "THBLevel")
+        .def_readonly("DegreeU", &THBSurfaceGeometry3DType::THBLevel::DegreeU)
+        .def_readonly("DegreeV", &THBSurfaceGeometry3DType::THBLevel::DegreeV)
+        .def_readonly("KnotsU",  &THBSurfaceGeometry3DType::THBLevel::KnotsU)
+        .def_readonly("KnotsV",  &THBSurfaceGeometry3DType::THBLevel::KnotsV)
+        .def_readonly("Weights", &THBSurfaceGeometry3DType::THBLevel::Weights)
+        ;
+
+    py::class_<THBSurfaceGeometry3DType::THBRefinementDomain>(m, "THBRefinementDomain")
+        .def_readonly("Level", &THBSurfaceGeometry3DType::THBRefinementDomain::Level)
+        .def_readonly("MinU",  &THBSurfaceGeometry3DType::THBRefinementDomain::MinU)
+        .def_readonly("MaxU",  &THBSurfaceGeometry3DType::THBRefinementDomain::MaxU)
+        .def_readonly("MinV",  &THBSurfaceGeometry3DType::THBRefinementDomain::MinV)
+        .def_readonly("MaxV",  &THBSurfaceGeometry3DType::THBRefinementDomain::MaxV)
+        ;
+
+    py::class_<THBSurfaceGeometry3DType, THBSurfaceGeometry3DType::Pointer, GeometryType>(m, "THBSurfaceGeometry3D")
+        .def(py::init<const PointsArrayType&, const SizeType, const SizeType, const Vector&, const Vector&>())
+        .def(py::init<const PointsArrayType&, const SizeType, const SizeType, const Vector&, const Vector&, const Vector&>())
+        .def("AddLevelByHRefinement",
+             py::overload_cast<const Vector&, const Vector&, const Vector&>(&THBSurfaceGeometry3DType::AddLevelByHRefinement),
+             py::arg("knots_u"), py::arg("knots_v"), py::arg("weights") = Vector())
+        .def("AddLevelByHRefinement",
+             py::overload_cast<const Vector&, const Vector&, ModelPart&, const Vector&>(&THBSurfaceGeometry3DType::AddLevelByHRefinement),
+             py::arg("knots_u"), py::arg("knots_v"), py::arg("model_part"), py::arg("weights") = Vector())
+        .def("AddLevelByHRefinement",
+             py::overload_cast<const SizeType>(&THBSurfaceGeometry3DType::AddLevelByHRefinement),
+             py::arg("n_levels"))
+        .def("AddLevelByHRefinement",
+             py::overload_cast<const SizeType, ModelPart&>(&THBSurfaceGeometry3DType::AddLevelByHRefinement),
+             py::arg("n_levels"), py::arg("model_part"))
+        .def("AddLevelByPRefinement",
+             py::overload_cast<>(&THBSurfaceGeometry3DType::AddLevelByPRefinement))
+        .def("AddLevelByPRefinement",
+             py::overload_cast<ModelPart&>(&THBSurfaceGeometry3DType::AddLevelByPRefinement),
+             py::arg("model_part"))
+        .def("AddLevelByPRefinement",
+             py::overload_cast<ModelPart&, IndexType>(&THBSurfaceGeometry3DType::AddLevelByPRefinement),
+             py::arg("model_part"), py::arg("starting_id"))
+        .def("AddRefinementDomain", &THBSurfaceGeometry3DType::AddRefinementDomain,
+             py::arg("level"),
+             py::arg("omega_min_u"), py::arg("omega_max_u"),
+             py::arg("omega_min_v"), py::arg("omega_max_v"))
+        .def("NumberOfLevels",      &THBSurfaceGeometry3DType::NumberOfLevels)
+        .def("PolynomialDegree",    &THBSurfaceGeometry3DType::PolynomialDegree)
+        .def("Levels", [](const THBSurfaceGeometry3DType& self) {
+            return self.Levels();   // returns std::vector<THBLevel> by value → Python list
+        })
+        .def("RefinementDomains", [](const THBSurfaceGeometry3DType& self) {
+            return self.RefinementDomains();
+        })
+        .def("GetActiveFunctions", [](const THBSurfaceGeometry3DType& self, SizeType level) {
+            const auto& flags = self.GetActiveFunctions(level);
+            return std::vector<bool>(flags.begin(), flags.end());
+        }, py::arg("level"))
+        .def("NumberOfActiveFunctions", &THBSurfaceGeometry3DType::NumberOfActiveFunctions,
+             py::arg("level"))
+        .def("EliminateInactiveFunctions", &THBSurfaceGeometry3DType::EliminateInactiveFunctions,
+             py::arg("model_part"))
+        .def("WeightsByNodeId", &THBSurfaceGeometry3DType::WeightsByNodeId)
+        .def("EvaluateShapeFunctions", &THBSurfaceGeometry3DType::EvaluateShapeFunctions,
+             py::arg("uv_values"))
+        .def("SetLevel0", &THBSurfaceGeometry3DType::SetLevel0,
+             py::arg("points"),
+             py::arg("degree_u"),
+             py::arg("degree_v"),
+             py::arg("knots_u"),
+             py::arg("knots_v"),
+             py::arg("weights") = Vector())
+        ;
+
+    // NurbsSurfaceRefinementUtilities: degree elevation helpers
+    using NurbsSurface3DType = NurbsSurfaceGeometry<3, NodeContainerType>;
+    py::class_<NurbsSurfaceRefinementUtilities>(m, "NurbsSurfaceRefinementUtilities")
+        .def_static("DegreeElevationU",
+            [](NurbsSurface3DType& rGeometry, SizeType t) {
+                PointerVector<NodeType> pts;
+                Vector knots, weights;
+                NurbsSurfaceRefinementUtilities::DegreeElevationU(rGeometry, t, pts, knots, weights);
+                return py::make_tuple(pts, knots, weights);
+            },
+            py::arg("geometry"), py::arg("times"),
+            "Elevate degree in U by `times`. Returns (points, knots_u, weights).")
+        .def_static("DegreeElevationV",
+            [](NurbsSurface3DType& rGeometry, SizeType t) {
+                PointerVector<NodeType> pts;
+                Vector knots, weights;
+                NurbsSurfaceRefinementUtilities::DegreeElevationV(rGeometry, t, pts, knots, weights);
+                return py::make_tuple(pts, knots, weights);
+            },
+            py::arg("geometry"), py::arg("times"),
+            "Elevate degree in V by `times`. Returns (points, knots_v, weights).")
+        ;
+
+    // THB-Spline curve geometries (2D and 3D)
+    // the level and refinement domain classes of the 2D curve get the suffix 2D, the 3D ones keep the plain name
+    const auto add_thb_curve_geometry = [&m](auto TypeTag, const std::string& rSuffix, const std::string& rSubtypeSuffix) {
+        using TCurveType = typename decltype(TypeTag)::type;
+
+        py::class_<typename TCurveType::THBLevel>(m, (std::string("THBCurveLevel") + rSubtypeSuffix).c_str())
+            .def_readonly("Degree",  &TCurveType::THBLevel::Degree)
+            .def_readonly("Knots",   &TCurveType::THBLevel::Knots)
+            .def_readonly("Weights", &TCurveType::THBLevel::Weights)
+            ;
+
+        py::class_<typename TCurveType::THBRefinementDomain>(m, (std::string("THBCurveRefinementDomain") + rSubtypeSuffix).c_str())
+            .def_readonly("Level", &TCurveType::THBRefinementDomain::Level)
+            .def_readonly("MinT",  &TCurveType::THBRefinementDomain::MinT)
+            .def_readonly("MaxT",  &TCurveType::THBRefinementDomain::MaxT)
+            ;
+
+        py::class_<TCurveType, typename TCurveType::Pointer, GeometryType>(m, (std::string("THBCurveGeometry") + rSuffix).c_str())
+            .def(py::init<const PointsArrayType&, const SizeType, const Vector&>())
+            .def(py::init<const PointsArrayType&, const SizeType, const Vector&, const Vector&>())
+            .def("AddLevelByHRefinement",
+                 py::overload_cast<const Vector&, const Vector&>(&TCurveType::AddLevelByHRefinement),
+                 py::arg("knots"), py::arg("weights") = Vector())
+            .def("AddLevelByHRefinement",
+                 py::overload_cast<const Vector&, ModelPart&, const Vector&>(&TCurveType::AddLevelByHRefinement),
+                 py::arg("knots"), py::arg("model_part"), py::arg("weights") = Vector())
+            .def("AddLevelByHRefinement",
+                 py::overload_cast<const SizeType>(&TCurveType::AddLevelByHRefinement),
+                 py::arg("n_levels"))
+            .def("AddLevelByHRefinement",
+                 py::overload_cast<const SizeType, ModelPart&>(&TCurveType::AddLevelByHRefinement),
+                 py::arg("n_levels"), py::arg("model_part"))
+            .def("AddLevelByDegreeElevation",
+                 py::overload_cast<>(&TCurveType::AddLevelByDegreeElevation))
+            .def("AddLevelByDegreeElevation",
+                 py::overload_cast<ModelPart&>(&TCurveType::AddLevelByDegreeElevation),
+                 py::arg("model_part"))
+            .def("AddLevelByDegreeElevation",
+                 py::overload_cast<ModelPart&, IndexType>(&TCurveType::AddLevelByDegreeElevation),
+                 py::arg("model_part"), py::arg("starting_id"))
+            .def("AddLevelByKRefinement",
+                 py::overload_cast<>(&TCurveType::AddLevelByKRefinement))
+            .def("AddLevelByKRefinement",
+                 py::overload_cast<ModelPart&>(&TCurveType::AddLevelByKRefinement),
+                 py::arg("model_part"))
+            .def("AddLevelByKRefinement",
+                 py::overload_cast<ModelPart&, IndexType>(&TCurveType::AddLevelByKRefinement),
+                 py::arg("model_part"), py::arg("starting_id"))
+            .def("AddRefinementDomain", &TCurveType::AddRefinementDomain,
+                 py::arg("level"), py::arg("min_t"), py::arg("max_t"))
+            .def("NumberOfLevels",      &TCurveType::NumberOfLevels)
+            .def("PolynomialDegree",    &TCurveType::PolynomialDegree)
+            .def("Levels", [](const TCurveType& self) {
+                return self.Levels();
+            })
+            .def("RefinementDomains", [](const TCurveType& self) {
+                return self.RefinementDomains();
+            })
+            .def("GetActiveFunctions", [](const TCurveType& self, SizeType level) {
+                const auto& flags = self.GetActiveFunctions(level);
+                return std::vector<bool>(flags.begin(), flags.end());
+            }, py::arg("level"))
+            .def("NumberOfActiveFunctions", &TCurveType::NumberOfActiveFunctions,
+                 py::arg("level"))
+            .def("IsTruncated", [](const TCurveType& self, SizeType level, SizeType flat_index) {
+                return !self.GetTruncationData(level, flat_index).empty();
+            }, py::arg("level"), py::arg("flat_index"))
+            .def("EliminateInactiveFunctions", &TCurveType::EliminateInactiveFunctions,
+                 py::arg("model_part"))
+            .def("GetDefaultIntegrationInfo", &TCurveType::GetDefaultIntegrationInfo)
+            .def("EvaluateShapeFunctions", &TCurveType::EvaluateShapeFunctions,
+                 py::arg("t_values"))
+            ;
+    };
+    add_thb_curve_geometry(THBCurveTypeTag<THBCurveGeometry<3, NodeContainerType>>{}, "3D", "");
+    add_thb_curve_geometry(THBCurveTypeTag<THBCurveGeometry<2, NodeContainerType>>{}, "2D", "2D");
 
 }
 

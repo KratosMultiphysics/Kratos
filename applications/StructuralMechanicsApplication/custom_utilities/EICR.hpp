@@ -261,7 +261,7 @@ public:
         const SizeType num_nodes = rNodes.size();
         const SizeType num_dofs = num_nodes * 6;
 
-        MatrixType S(num_dofs, 3, 0.0);
+        MatrixType S = CreateFilled<MatrixType>(num_dofs, 3, 0.0);
 
         for (SizeType i = 0; i < num_nodes; i++) {
             SizeType j = i * 6;
@@ -320,7 +320,7 @@ public:
             noalias(Hi) += eta * prod(omega, omega);
 
             range i_range(index + 3, index + 6);
-            project(H, i_range, i_range) = Hi;
+            noalias(project(H, i_range, i_range)) = Hi;
         }
 
         return H;
@@ -342,7 +342,7 @@ public:
         const SizeType num_dofs = rDisplacements.size();
         const SizeType num_nodes = num_dofs / 6;
 
-        MatrixType L(num_dofs, num_dofs, 0.0);
+        MatrixType L = CreateFilled<MatrixType>(num_dofs, num_dofs, 0.0);
 
         Vector3Type rotation_vector;
         Vector3Type moment_vector;
@@ -396,7 +396,7 @@ public:
 
             noalias(Li) = prod(LiTemp1, project(rH, i_range, i_range));
 
-            project(L, i_range, i_range) = Li;
+            noalias(project(L, i_range, i_range)) = Li;
         }
 
         return L;

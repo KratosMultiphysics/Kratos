@@ -212,13 +212,13 @@ struct ConstitutiveVariables
     ConstitutiveVariables(const SizeType StrainSize)
     {
         if (StrainVector.size() != StrainSize)
-            StrainVector.resize(StrainSize);
+            StrainVector.resize(StrainSize, false);
 
         if (StressVector.size() != StrainSize)
-            StressVector.resize(StrainSize);
+            StressVector.resize(StrainSize, false);
 
         if (D.size1() != StrainSize || D.size2() != StrainSize)
-            D.resize(StrainSize, StrainSize);
+            D.resize(StrainSize, StrainSize, false);
 
         noalias(StrainVector) = ZeroVector(StrainSize);
         noalias(StressVector) = ZeroVector(StrainSize);
@@ -277,7 +277,7 @@ void ApplyConstitutiveLaw(
  * 
  * @param grad_H_sum 
  */
-void ComputeGradientTaylorExpansionContribution(Matrix& grad_H_sum);
+void ComputeGradientTaylorExpansionContribution(const Vector& rDistanceVector, Matrix& grad_H_sum);
 
 /**
  * @brief compute the Taylor expansion for apply the Shifted Boundary Method in 2D

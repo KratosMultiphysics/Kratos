@@ -1000,7 +1000,7 @@ void IsotropicShellElement::CalculateOnIntegrationPoints(const Variable<Matrix >
         if(rVariable == CAUCHY_STRESS_TENSOR)
         {
             // rotate the local system to the material one for output purposes
-            Matrix LocalStressTensor(3, 3, 0.0);
+            Matrix LocalStressTensor = ZeroMatrix(3, 3);
             LocalStressTensor(0,0) = local_stress(0);
             LocalStressTensor(1,1) = local_stress(1);
             LocalStressTensor(0,1) = local_stress(2);
@@ -1008,7 +1008,7 @@ void IsotropicShellElement::CalculateOnIntegrationPoints(const Variable<Matrix >
 
             double cc = std::cos(mOrientationAngle);
             double ss = std::sin(mOrientationAngle);
-            Matrix R(3, 3, 0.0);
+            Matrix R = ZeroMatrix(3, 3);
             R(2,2) = 1.0;
             R(0,0) =  cc;
             R(0,1) = -ss;
@@ -1090,7 +1090,6 @@ void IsotropicShellElement::CalculateOnIntegrationPoints(const Variable<double >
 
         array_1d<double,9> local_disp;
         array_1d<double,3> local_stress, local_strain, membrane_stress;
-        array_1d<double,6> rotated_stress = ZeroVector(6);
 
         CalculatePureMembraneDisplacement(local_disp,v1,v2,v3);
 
