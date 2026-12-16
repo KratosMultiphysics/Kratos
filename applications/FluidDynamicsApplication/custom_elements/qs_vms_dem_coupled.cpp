@@ -156,7 +156,7 @@ void QSVMSDEMCoupled<TElementData>::CalculateOnIntegrationPoints(
 
     for (unsigned int g = 0; g < number_of_integration_points; g++ ) {
         data.UpdateGeometryValues(g, gauss_weights[g], row(shape_functions, g),shape_derivatives[g]);
-        array_1d<double,3> value(3,0.0);
+        array_1d<double,3> value = ZeroVector(3);
         if (rVariable == VELOCITY) {
             const auto& r_velocity = data.Velocity;
             value = this->GetAtCoordinate(r_velocity,data.N);
@@ -452,7 +452,7 @@ void QSVMSDEMCoupled<TElementData>::AlgebraicMomentumResidual(
     Vector sigma_U, grad_div_u, div_sym_grad_u;
 
     for (unsigned int i = 0; i < NumNodes; i++) {
-        const array_1d<double,Dim>& r_acceleration = rGeom[i].FastGetSolutionStepValue(ACCELERATION);
+        const array_1d<double,3>& r_acceleration = rGeom[i].FastGetSolutionStepValue(ACCELERATION);
         array_1d<double,Dim> sigma_U = ZeroVector(Dim);
         grad_div_u = ZeroVector(Dim);
         div_sym_grad_u = ZeroVector(Dim);

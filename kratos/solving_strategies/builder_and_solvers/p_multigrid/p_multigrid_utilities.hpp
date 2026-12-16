@@ -25,7 +25,7 @@
 #include "solving_strategies/builder_and_solvers/p_multigrid/sparse_utilities.hpp" // CSRHashMap, CSRHashSet
 #include "geometries/geometry_data.h" // GeometryData
 #include "geometries/geometry.h" // Geometry
-#include "spaces/ublas_space.h" // TUblasSparseSpace
+#include "spaces/default_spaces.h"
 #include "includes/lock_object.h" // LockObject
 
 // System includes
@@ -315,7 +315,7 @@ void MakePRestrictionOperator(
     ModelPart& rModelPart,
     const std::size_t FineSystemSize,
     const PointerVectorSet<Dof<double>>& rParentIndirectDofSet,
-    typename TUblasSparseSpace<TValue>::MatrixType& rRestrictionOperator,
+    typename TDefaultSparseSpace<TValue>::MatrixType& rRestrictionOperator,
     const VariablesList::Pointer& rpVariableList,
     std::vector<detail::DofData>& rDofSet,
     PointerVectorSet<Dof<double>>& rIndirectDofSet,
@@ -325,7 +325,7 @@ void MakePRestrictionOperator(
             "The current implementation requires geometries to be always reduced to their linear equivalents in a single step.");
 
         KRATOS_TRY
-            using GlobalIndex = typename TUblasSparseSpace<TValue>::MatrixType::size_type;
+            using GlobalIndex = typename TDefaultSparseSpace<TValue>::MatrixType::size_type;
             using LocalIndex = std::uint8_t;
 
             // Construct an extended representation of the restriction operator.
@@ -514,7 +514,7 @@ void MakePRestrictionOperator(
                 KRATOS_ERROR_IF_NOT(rows.size() == i_coarse_dof);
 
                 // Resize the restriction operator.
-                rRestrictionOperator = typename TUblasSparseSpace<TValue>::MatrixType(i_coarse_dof, FineSystemSize, entry_count);
+                rRestrictionOperator = typename TDefaultSparseSpace<TValue>::MatrixType(i_coarse_dof, FineSystemSize, entry_count);
             KRATOS_CATCH("")
 
             // todo
