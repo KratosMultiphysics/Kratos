@@ -1,4 +1,5 @@
-﻿import KratosMultiphysics
+import json
+import KratosMultiphysics
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 import os
 
@@ -19,30 +20,30 @@ class TestLinearSolvers(KratosUnittest.TestCase):
                 self._auxiliary_test_function(settings, matrix_name, rhs_scaling)
 
     def _auxiliary_test_function(self, settings, matrix_name="auxiliar_files_for_python_unittest/sparse_matrix_files/A.mm", rhs_scaling=1.0):
-        space = KratosMultiphysics.UblasSparseSpace()
+        space = KratosMultiphysics.SparseSpace()
 
         #read the matrices
-        A = KratosMultiphysics.CompressedMatrix()
+        A = KratosMultiphysics.SparseMatrix()
         file_read = KratosMultiphysics.ReadMatrixMarketMatrix(GetFilePath(matrix_name),A)
         self.assertTrue(file_read, msg="The MatrixFile could not be read")
 
-        Aoriginal = KratosMultiphysics.CompressedMatrix(A) #create a copy of A
+        Aoriginal = KratosMultiphysics.SparseMatrix(A) #create a copy of A
 
         n = A.Size1()
-        b = KratosMultiphysics.Vector(n)
+        b = KratosMultiphysics.SparseVector(n)
         space.SetToZeroVector(b)
 
-        for i in range(len(b)):
-            b[i] = rhs_scaling * i/len(b)
+        for i in range(n):
+            b[i] = (i/n) * rhs_scaling
 
-        x = KratosMultiphysics.Vector(n)
+        x = KratosMultiphysics.SparseVector(n)
         #KratosMultiphysics.ReadMatrixMarketVector("b.mm",b)
 
-        boriginal = KratosMultiphysics.Vector(b) #create a copy of b
+        boriginal = KratosMultiphysics.SparseVector(n) #create a copy of b
+        space.SetToZeroVector(boriginal)
+        space.UnaliasedAdd(boriginal, 1.0, b)
 
         space.SetToZeroVector(x)
-        #space.SetToZeroVector(boriginal)
-        #space.UnaliasedAdd(boriginal, 1.0, b) #boriginal=1*bs
 
         #construct the solver
         from KratosMultiphysics import python_linear_solver_factory as linear_solver_factory
@@ -52,12 +53,14 @@ class TestLinearSolvers(KratosUnittest.TestCase):
         linear_solver.Solve(A,x,b)
 
         #test the results
-        tmp = KratosMultiphysics.Vector(n)
-        tmp *= 0.0
+        tmp = KratosMultiphysics.SparseVector(n)
+        space.SetToZeroVector(tmp)
         space.Mult(Aoriginal,x,tmp)
 
-        check = KratosMultiphysics.Vector(n)
-        check = boriginal - tmp
+        check = KratosMultiphysics.SparseVector(n)
+        space.SetToZeroVector(check)
+        space.UnaliasedAdd(check, 1.0, boriginal)
+        space.UnaliasedAdd(check, -1.0, tmp)
 
         achieved_norm = space.TwoNorm(check)
 
@@ -256,6 +259,35 @@ class TestLinearSolvers(KratosUnittest.TestCase):
                 ]
             }
             """)
+
+    def test_amgcl_echo_level(self):
+        from KratosMultiphysics import python_linear_solver_factory
+
+        cases = (
+            ({}, False),
+            ({"echo_level": 0}, False),
+            ({"verbosity": 0}, False),
+            ({"echo_level": 1}, False),
+            ({"echo_level": 2}, True),
+            ({"verbosity": 2}, True),
+            ({"echo_level": 0, "verbosity": 2}, False),
+            ({"echo_level": 2, "verbosity": 0}, True),
+            ({"echo_level": 0, "direct_settings": {"solver": {"verbose": True}}}, True),
+        )
+        for settings, expected_verbose in cases:
+            with self.subTest(settings=settings):
+                parameters = KratosMultiphysics.Parameters(json.dumps({"solver_type": "amgcl", **settings}))
+                solver = python_linear_solver_factory.ConstructSolver(parameters)
+                self._assert_amgcl_verbose(solver, expected_verbose)
+
+    def test_amgcl_constructor_verbosity(self):
+        solver = KratosMultiphysics.AMGCLSolver("ilu0", "gmres", 1e-6, 100, verbosity=2)
+        self._assert_amgcl_verbose(solver, True)
+
+    def _assert_amgcl_verbose(self, solver, expected_verbose):
+        solver_data = str(solver)
+        settings = json.loads(solver_data[solver_data.index("{"):])
+        self.assertEqual(settings["solver"]["verbose"], str(expected_verbose).lower())
 
     def test_amgcl_unpreconditioned(self):
         self._RunParametrized("""
@@ -459,4 +491,5 @@ class TestLinearSolvers(KratosUnittest.TestCase):
             """)
 
 if __name__ == '__main__':
+    KratosMultiphysics.Logger.GetDefaultOutput().SetSeverity(KratosMultiphysics.Logger.Severity.WARNING)
     KratosUnittest.main()

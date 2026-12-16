@@ -238,7 +238,7 @@ Geo::PrincipalStresses StressStrainUtilities::TransformSigmaTauToPrincipalStress
 
 Geo::PQ StressStrainUtilities::TransformPrincipalStressesToPandQ(const Geo::PrincipalStresses& rPrincipalStresses)
 {
-    auto stress_vector = Vector(6, 0.0);
+    Vector stress_vector = ZeroVector(6);
     std::ranges::copy(rPrincipalStresses.Values(), stress_vector.begin());
     return Geo::PQ{CalculateMeanStress(stress_vector), CalculateVonMisesStress(stress_vector)};
 }
@@ -255,7 +255,7 @@ std::vector<Vector> StressStrainUtilities::CalculateStressVectorsFromStrainVecto
         auto law_parameters = ConstitutiveLaw::Parameters{};
         law_parameters.SetStrainVector(Strain);
         auto result = Vector{};
-        result.resize(rpLaw->GetStrainSize());
+        result.resize(rpLaw->GetStrainSize(), false);
         law_parameters.SetStressVector(result);
         law_parameters.SetMaterialProperties(rProperties);
         law_parameters.Set(ConstitutiveLaw::COMPUTE_STRESS);

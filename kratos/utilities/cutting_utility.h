@@ -28,13 +28,11 @@
 #include <boost/numeric/ublas/matrix.hpp>
 #include <boost/numeric/ublas/vector.hpp>
 #include <boost/numeric/ublas/banded.hpp>
-#include <boost/numeric/ublas/matrix_sparse.hpp>
 #include <boost/numeric/ublas/triangular.hpp>
 #include <boost/numeric/ublas/operation.hpp>
 #include <boost/numeric/ublas/lu.hpp>
 
 // Project includes
-#include "includes/define.h"
 #include "includes/model_part.h"
 #include "includes/node.h"
 #include "includes/dof.h"
@@ -49,6 +47,7 @@
 #include "geometries/tetrahedra_3d_4.h"
 #include "geometries/triangle_3d_3.h"
 #include "spatial_containers/spatial_containers.h"
+#include "includes/ublas_interface.h"
 
 namespace Kratos
 {
@@ -329,7 +328,7 @@ public:
     void CSR_Row_Matrix_Mod(ModelPart& this_model_part, boost::numeric::ublas::compressed_matrix<int>& Coord)
     {
         NodesArrayType& pNodes = this_model_part.Nodes();
-        Coord.resize(pNodes.size(), pNodes.size());
+        Coord.resize(pNodes.size(), pNodes.size(), false);
         NodesArrayType::iterator i_begin = pNodes.ptr_begin();
         NodesArrayType::iterator i_end = pNodes.ptr_end();
 
@@ -529,7 +528,7 @@ public:
         }
 
         ///* New Id de los Nodos
-        List_New_Nodes.resize(number_of_new_nodes);
+        List_New_Nodes.resize(number_of_new_nodes, false);
         //int total_node = pNodes.size();
         if (new_model_part.Nodes().size()!=0)  //it means this is not the first plane that has to be created
         {
@@ -556,7 +555,7 @@ public:
         }
 
         ///* setting edges -2 to the new id of the new node
-        Position_Node.resize(number_of_new_nodes);
+        Position_Node.resize(number_of_new_nodes, false);
         unsigned int index = 0;
         for (i1_t i1 = Coord.begin1(); i1 != Coord.end1(); ++i1)
         {
@@ -594,7 +593,7 @@ public:
         double dist_node_intersect;
         double weight;
         DenseVector< array_1d<double, 3 > > Coordinate_New_Node;
-        Coordinate_New_Node.resize(Position_Node.size());
+        Coordinate_New_Node.resize(Position_Node.size(), false);
         //unsigned int step_data_size = this_model_part.GetNodalSolutionStepDataSize();
         //Node ::DofsContainerType& reference_dofs = (this_model_part.NodesBegin())->GetDofs();
 

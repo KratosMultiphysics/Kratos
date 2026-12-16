@@ -142,34 +142,27 @@ public:
     /// @brief Default constructor
     explicit ImplicitScheme() = default;
 
+    /// @brief Constructor with model part only
+    /// @details Sets up the model part, leaving the settings at their default values.
+    /// This constructor is to be used by the parameterized constructors (of this class and of the derived ones),
+    /// which perform the validation of the parameters in the constructor body, so that it is carried out
+    /// against the default parameters of the most derived class.
+    /// @param rModelPart Reference to the model part
+    explicit ImplicitScheme(ModelPart& rModelPart)
+        : mpModelPart(&rModelPart)
+    {
+    }
+
     /// @brief Constructor with parameters
     /// @param rModelPart Reference to the model part
     /// @param ThisParameters Parameters object encapsulating the settings
     explicit ImplicitScheme(
         ModelPart& rModelPart,
         Parameters ThisParameters)
-        : mpModelPart(&rModelPart)
+        : ImplicitScheme(rModelPart)
     {
-        // Validate default parameters
-        ThisParameters = this->ValidateAndAssignParameters(ThisParameters, this->GetDefaultParameters());
-        this->AssignSettings(ThisParameters);
-
-        // Set up the assembly helper
-        Parameters build_settings = ThisParameters["build_settings"];
-        build_settings.AddInt("echo_level", ThisParameters["echo_level"].GetInt());
-        if (build_settings.Has("name")) {
-            const std::string builder_type = build_settings["name"].GetString();
-            if (builder_type == "block_builder") {
-                mpBuilder = Kratos::make_unique<BlockBuilderType>(rModelPart, build_settings); // TODO: Use the registry in here
-            } else if (builder_type == "elimination_builder") {
-                mpBuilder = Kratos::make_unique<EliminationBuilderType>(rModelPart, build_settings); // TODO: Use the registry in here
-            } else {
-                KRATOS_ERROR << "Wrong builder type \'" << builder_type << "\'. Available options are \'block_builder\' and \'elimination_builder\'." << std::endl;
-            }
-        } else {
-            KRATOS_WARNING("ImplicitScheme") << "Builder type not provided. Defaulting to \'block_builder\'." << std::endl;
-            mpBuilder = Kratos::make_unique<BlockBuilderType>(rModelPart, build_settings); // TODO: Use the registry in here
-        }
+        // Validate the parameters against the default ones and assign the settings
+        this->ValidateAndAssignSettings(ThisParameters);
     }
 
     /// @brief Copy constructor
@@ -223,11 +216,32 @@ public:
     {
         KRATOS_TRY
 
-        // Set up the system
-        InitializeLinearSystem(rImplicitStrategyData);
-
         // Initialize elements, conditions and constraints
         EntitiesUtilities::InitializeAllEntities(*mpModelPart);
+
+        KRATOS_CATCH("")
+    }
+
+    /**
+     * @brief Performing the prediction of the solution.
+     * @details Prepares the linear systems and the master-slave constraints, then delegates the
+     * scheme-specific prediction logic to the derived classes through PredictImpl.
+     * @param rImplicitStrategyData Auxiliary container with the linear system arrays
+     */
+    virtual void Predict(ImplicitStrategyData<TLinearAlgebra> &rImplicitStrategyData)
+    {
+        KRATOS_TRY
+
+        // Prepare the linear systems and master-slave constraints
+        this->PrepareLinearSystemAndConstraints(rImplicitStrategyData);
+
+        // Perform the scheme-specific prediction
+        this->PredictImpl(rImplicitStrategyData);
+
+        // If the prediction involves updating the mesh (i.e., modifying DISPLACEMENT), call the MoveMesh() method
+        if (this->GetMoveMesh()) {
+            this->MoveMesh();
+        }
 
         KRATOS_CATCH("")
     }
@@ -240,16 +254,6 @@ public:
     {
         // Initializes solution step for all of the elements, conditions and constraints
         EntitiesUtilities::InitializeSolutionStepAllEntities(*mpModelPart);
-    }
-
-    /**
-     * @brief Performing the prediction of the solution.
-     * @warning Must be defined in derived classes
-     * @param rImplicitStrategyData Auxiliary container with the linear system arrays
-     */
-    virtual void Predict(ImplicitStrategyData<TLinearAlgebra> &rImplicitStrategyData)
-    {
-        KRATOS_ERROR << "\'ImplicitScheme\' does not implement \'Predict\' method. Call derived class one." << std::endl;
     }
 
     /**
@@ -291,57 +295,6 @@ public:
 
         // Finalizes non-linear iteration for all of the elements, conditions and constraints
         EntitiesUtilities::FinalizeNonLinearIterationAllEntities(*mpModelPart);
-
-        KRATOS_CATCH("")
-    }
-
-    /**
-     * @brief Set the Up Dof Arrays
-     * This method sets the standard and effective DOF sets
-     * @param pDofSet Pointer to the standard DOF set
-     * @param pEffectiveDofSet Pointer to the effective DOF set
-     * @param rSlaveToMasterDofsMap The map containing the corresponding master(s) for each slave DOF
-     * @return std::pair<std::size_t, std::size_t> Sizes of the standard and effective DOF sets
-     */
-    virtual std::pair<std::size_t, std::size_t> SetUpDofArrays(
-        typename DofsArrayType::Pointer pDofSet,
-        typename DofsArrayType::Pointer pEffectiveDofSet)
-    {
-        // Call the external utility to set up the DOFs array
-        DofArrayUtilities::SetUpDofArray(*mpModelPart, *pDofSet, mEchoLevel);
-        KRATOS_INFO_IF("ImplicitScheme", mEchoLevel >= 2) << "Finished DOFs array set up." << std::endl;
-
-        // Call the external utility to set up the DOFs array
-        DofArrayUtilities::SetUpEffectiveDofArray(*mpModelPart, *pDofSet, *pEffectiveDofSet, mEchoLevel);
-        KRATOS_INFO_IF("ImplicitScheme", mEchoLevel >= 2) << "Finished effective DOFs array set up." << std::endl;
-
-        // Return the sizes of the two DOF sets
-        return std::make_pair(pDofSet->size(), pEffectiveDofSet->size());
-    }
-
-    /**
-     * @brief Set the Up System Ids
-     * This method sets the standard and effective DOF ids
-     * @param pDofSet Pointer to the standard DOF set
-     * @param pEffectiveDofSet Pointer to the effective DOF set
-     */
-    virtual void SetUpSystemIds(
-        typename DofsArrayType::Pointer pDofSet,
-        typename DofsArrayType::Pointer pEffectiveDofSet)
-    {
-        KRATOS_TRY
-
-        // Check if the provided DOF arrays have been already set
-        KRATOS_ERROR_IF(pDofSet->empty()) << "DOFs set is empty. Call the 'SetUpDofArray' first." << std::endl;
-        KRATOS_ERROR_IF(pEffectiveDofSet->empty()) << "Effective DOFs set is empty. Call the 'SetUpDofArray' first." << std::endl;
-
-        // Call the external utility to set up the DOF ids
-        DofArrayUtilities::SetDofEquationIds(*pDofSet);
-        KRATOS_INFO_IF("ImplicitScheme", mEchoLevel >= 2) << "Finished setting the DOF ids." << std::endl;
-
-        // Call the external utility to set up the effective DOF ids
-        DofArrayUtilities::SetEffectiveDofEquationIds(*pDofSet, *pEffectiveDofSet);
-        KRATOS_INFO_IF("ImplicitScheme", mEchoLevel >= 2) << "Finished setting the effective DOF ids." << std::endl;
 
         KRATOS_CATCH("")
     }
@@ -988,7 +941,7 @@ public:
             auto& r_dof_set = *(rImplicitStrategyData.pGetDofSet());
             IndexPartition<IndexType>(r_dof_set.size()).for_each([&](IndexType Index){
                 const auto p_dof = *(r_dof_set.ptr_begin() + Index);
-                const auto p_dof_find = r_eff_dof_set.find(*p_dof);
+                const auto p_dof_find = r_eff_dof_set.find(*p_dof); //FIXME: I think we can use the fact that the non-effecetive DOFs have max() EffectiveEquationId() and avoid the search
                 if (p_dof_find != r_eff_dof_set.end()) {
                     r_constraints_q[p_dof->EquationId()] = 0.0;
                     r_constraints_T(p_dof->EquationId(), p_dof_find->EffectiveEquationId()) = 1.0;
@@ -996,17 +949,18 @@ public:
             });
 
             // Setting inactive slave dofs in the T and C system
+            //FIXME: I think we can skip this if we check if the constraint is active/inactive when creating the effective DOF set
             //TODO: Can't this be parallel?
             for (auto eq_id : inactive_slave_dofs) {
                 r_constraints_q[eq_id] = 0.0;
                 r_constraints_T(eq_id, eq_id) = 1.0;
             }
 
-            KRATOS_INFO_IF("ImplicitScheme", mEchoLevel >= 1) << "Constraints build time: " << timer_constraints << std::endl;
+            KRATOS_INFO_IF("ImplicitScheme", mEchoLevel >= 1) << "Master-slave constraints build time: " << timer_constraints << std::endl;
 
             Timer::Stop("BuildConstraints");
         } else {
-            KRATOS_INFO_IF("ImplicitScheme", mEchoLevel >= 1) << "There are no constraints to build." << std::endl;
+            KRATOS_INFO_IF("ImplicitScheme", mEchoLevel >= 1) << "There are no master-slave constraints to build." << std::endl;
         }
     }
 
@@ -1023,6 +977,11 @@ public:
         // Build the master-slave constraints relation matrix and constant vector
         BuildMasterSlaveConstraints(rImplicitStrategyData);
 
+        // Set the linear system constraints matrices and vectors in the builder and solver
+        // Note that this method sets the effective linear system constraints matrices, which
+        // may include the Dirichlet constraints depending on the build type (i.e., elimination)
+        GetBuilder().SetLinearSystemConstraints(rImplicitStrategyData);
+
         KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Build linear system constraints time: " << build_linear_system_constraints_time << std::endl;
     }
 
@@ -1031,12 +990,15 @@ public:
      * This method applies the linear system constraints, that is the master-slave and the Dirichlet constraints
      * @param rEffectiveDofSet The effective DOFs array (i.e., those that are not slaves)
      * @param rImplicitStrategyData Auxiliary container with the linear system arrays
+     * @param RightHandSideOnly If true, the constraints are only applied to the residual vector (default: false)
      */
-    virtual void ApplyLinearSystemConstraints(ImplicitStrategyData<TLinearAlgebra> &rImplicitStrategyData)
+    virtual void ApplyLinearSystemConstraints(
+        ImplicitStrategyData<TLinearAlgebra> &rImplicitStrategyData,
+        const bool RightHandSideOnly = false)
     {
         BuiltinTimer apply_linear_system_constraints_time;
 
-        GetBuilder().ApplyLinearSystemConstraints(rImplicitStrategyData);
+        GetBuilder().ApplyLinearSystemConstraints(rImplicitStrategyData, RightHandSideOnly);
 
         KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Apply linear system constraints time: " << apply_linear_system_constraints_time << std::endl;
     }
@@ -1121,24 +1083,10 @@ public:
         DofsArrayType& rDofSet,
         DofsArrayType& rEffectiveDofSet)
     {
-        if (mpModelPart->NumberOfMasterSlaveConstraints() != 0) {
-            // Create a temporary std::unordered_set to make the search efficient
-            std::unordered_set<typename DofType::Pointer> aux_dof_set(rDofSet.GetContainer().begin(), rDofSet.GetContainer().end());
-
-            // Find the constraints only DOFs by comparing the standard DOF set to the effective one
-            // Those nodes appearing in the effective DOFs set but not in the standard one are constraints only DOFs
-            std::vector<typename DofType::Pointer> constr_only_dofs;
-            constr_only_dofs.reserve(rEffectiveDofSet.size());
-            for (unsigned int i = 0; i < rEffectiveDofSet.size(); ++i) {
-                auto p_eff_dof = rEffectiveDofSet.ptr_begin() + i;
-                if (aux_dof_set.find(*p_eff_dof) == aux_dof_set.end()) {
-                    constr_only_dofs.push_back(*p_eff_dof);
-                }
-            }
-
+        if (mpModelPart->NumberOfMasterSlaveConstraints() != 0) {           
             // Update the constraints only DOFs with the effective solution increment values
-            IndexPartition<IndexType>(constr_only_dofs.size()).for_each([&](IndexType Index){
-                auto p_constr_only_dof = constr_only_dofs[Index];
+            IndexPartition<IndexType>(mConstraintsOnlyDofs.size()).for_each([&](IndexType Index){
+                auto p_constr_only_dof = mConstraintsOnlyDofs[Index];
                 if (p_constr_only_dof->IsFree()) {
                     p_constr_only_dof->GetSolutionStepValue() += rEffectiveDx[p_constr_only_dof->EffectiveEquationId()];
                 }
@@ -1190,11 +1138,7 @@ public:
      */
     virtual int Check() const
     {
-        KRATOS_TRY
-
         return 0;
-
-        KRATOS_CATCH("");
     }
 
     /**
@@ -1209,7 +1153,8 @@ public:
             },
             "echo_level" : 0,
             "move_mesh" : false,
-            "reform_dofs_at_each_step" : false
+            "reform_dofs_at_each_step" : false,
+            "reform_effective_dofs_at_each_step" : false
         })");
 
         return default_parameters;
@@ -1244,6 +1189,15 @@ public:
     void SetReformDofsAtEachStep(const bool ReformDofsAtEachStep)
     {
         mReformDofsAtEachStep = ReformDofsAtEachStep;
+    }
+
+    /**
+     * @brief This method sets the value of mReformEffectiveDofsAtEachStep
+     * @param ReformEffectiveDofsAtEachStep If the flag must be set to true or false
+     */
+    void SetReformEffectiveDofsAtEachStep(const bool ReformEffectiveDofsAtEachStep)
+    {
+        mReformEffectiveDofsAtEachStep = ReformEffectiveDofsAtEachStep;
     }
 
     /**
@@ -1298,6 +1252,15 @@ public:
     }
 
     /**
+     * @brief This method returns if effective DOF sets have to be updated at each time step
+     * @return bool True if to be updated, false otherwise
+     */
+    bool GetReformEffectiveDofsAtEachStep() const
+    {
+        return mReformEffectiveDofsAtEachStep;
+    }
+
+    /**
      * @brief This method returns the echo level value (verbosity level)
      * @return int Echo level value
      */
@@ -1342,6 +1305,12 @@ protected:
     ///@name Protected member Variables
     ///@{
 
+    bool mLinearSystemIsInitialized = false;  /// Flag to indicate if the linear system has been initialized
+
+    bool mEffectiveLinearSystemIsInitialized = false;  /// Flag to indicate if the effective linear system has been initialized
+
+    std::vector<typename DofType::Pointer> mConstraintsOnlyDofs; // Create a vector to store the constraints only DOFs (i.e., those that are not associated to elements/conditions)
+
     ///@}
     ///@name Protected Operators
     ///@{
@@ -1351,12 +1320,58 @@ protected:
     ///@{
 
     /**
+     * @brief Scheme-specific prediction logic.
+     * @details Derived schemes must implement this method. The generic linear-system setup and
+     * master-slave constraint preparation are handled by Predict through PrepareLinearSystemAndConstraints.
+     * @param rImplicitStrategyData Auxiliary container with the linear system arrays
+     */
+    virtual void PredictImpl(ImplicitStrategyData<TLinearAlgebra>& rImplicitStrategyData)
+    {
+        KRATOS_ERROR << "'ImplicitScheme' does not implement 'PredictImpl'. Call a derived class one." << std::endl;
+    }
+
+    /**
+     * @brief Auxiliary function to prepare the linear system and constraints for the prediction
+     * @details This performs only the reusable setup operations shared by the schemes:
+     * 1) Initialize the primary linear system if needed
+     * 2) Initialize the effective linear system if needed
+     * 3) Build the master-slave constraints if any exist
+     * The scheme-specific prediction logic remains in the derived classes.
+     * @param rImplicitStrategyData Auxiliary container with the linear system arrays
+     * @return Whether master-slave constraints exist
+     */
+    bool PrepareLinearSystemAndConstraints(ImplicitStrategyData<TLinearAlgebra>& rImplicitStrategyData)
+    {
+        KRATOS_TRY
+
+        if (this->GetReformDofsAtEachStep() || !this->mLinearSystemIsInitialized) {
+            this->InitializeLinearSystem(rImplicitStrategyData);
+        }
+
+        if (this->GetReformEffectiveDofsAtEachStep() || !this->mEffectiveLinearSystemIsInitialized) {
+            this->InitializeEffectiveLinearSystem(rImplicitStrategyData);
+        }
+
+        const auto& r_model_part = this->GetModelPart();
+        const auto& r_comm = r_model_part.GetCommunicator().GetDataCommunicator();
+        const unsigned int n_constraints_loc = r_model_part.MasterSlaveConstraints().size();
+        const unsigned int n_constraints_glob = r_comm.SumAll(n_constraints_loc);
+
+        if (n_constraints_glob != 0) {
+            this->BuildMasterSlaveConstraints(rImplicitStrategyData);
+        }
+
+        return n_constraints_glob != 0;
+
+        KRATOS_CATCH("")
+    }
+
+    /**
      * @brief Auxiliary function to set up the implicit linear system of equations
      * The basic operations to be carried out in here are the following:
-     * 1) Set up the DOF arrays from the element and conditions DOFs and the corresponding effective ones accounting for the constraints
-     * 2) Set up the system ids (i.e., the DOFs equation ids), including the effective DOF ids, which may not match the "standard" ones
-     * 3) Allocate the memory for the linear system constraints arrays (note that the operations done in here may depend on the build type)
-     * 4) Allocate the memory for the system arrays (note that this implies building the sparse matrix graph)
+     * 1) Set up the DOF arrays from the element and conditions DOFs
+     * 2) Set up the system ids (i.e., the DOFs equation ids)
+     * 3) Allocate the memory for the system arrays (note that this implies building the sparse matrix graph)
      * @param rImplicitStrategyData Auxiliary container with the linear system arrays
      */
     void InitializeLinearSystem(ImplicitStrategyData<TLinearAlgebra>& rImplicitStrategyData)
@@ -1366,26 +1381,83 @@ protected:
         // Setting up the DOFs list
         BuiltinTimer setup_dofs_time;
         auto p_dof_set = rImplicitStrategyData.pGetDofSet();
-        auto p_eff_dof_set = rImplicitStrategyData.pGetEffectiveDofSet();
-        auto [eq_system_size, eff_eq_system_size] = this->SetUpDofArrays(p_dof_set, p_eff_dof_set);
-        KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Setup DOFs Time: " << setup_dofs_time << std::endl;
+        DofArrayUtilities::SetUpDofArray(*mpModelPart, *p_dof_set, mEchoLevel); // Call the external utility to set up the DOFs array
+        KRATOS_INFO_IF("ImplicitScheme", mEchoLevel >= 2) << "Finished DOFs array set up." << std::endl;
+        KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Set up DOFs time: " << setup_dofs_time << std::endl;
 
         // Set up the equation ids
         BuiltinTimer setup_system_ids_time;
-        this->SetUpSystemIds(p_dof_set, p_eff_dof_set);
-        KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Set up system time: " << setup_system_ids_time << std::endl;
-        KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Equation system size: " << eq_system_size << std::endl;
-        KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Effective equation system size: " << eff_eq_system_size << std::endl;
+        // KRATOS_ERROR_IF(p_dof_set->empty()) << "DOFs set is empty. Call the 'SetUpDofArray' first." << std::endl; // Check if the provided DOF arrays have been already set
+        // DofArrayUtilities::SetDofEquationIds(*p_dof_set); // Call the external utility to set up the DOF ids
+        // KRATOS_INFO_IF("ImplicitScheme", mEchoLevel >= 2) << "Finished setting the DOF ids." << std::endl;
+        this->GetBuilder().SetDofEquationIds(rImplicitStrategyData); // Call the external utility to set up the DOF ids
+        KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Set up DOFs equation ids time: " << setup_system_ids_time << std::endl;
+        KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Equation system size: " << p_dof_set->size() << std::endl;
+
+        // Call the builder to allocate and initialize the system vectors
+        BuiltinTimer linear_system_allocation_time;
+        (this->GetBuilder()).AllocateLinearSystem(rImplicitStrategyData);
+        KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Linear system allocation time: " << linear_system_allocation_time << std::endl;
+
+        // Set the flag to avoid reinitializing the linear system
+        mLinearSystemIsInitialized = true;
+
+        KRATOS_CATCH("")
+    }
+
+    /**
+     * @brief Initializes the effective linear system
+     * The operations to be carried out in here are the following:
+     * 1) Set up the effective DOF arrays based on the linear system constraints
+     * 2) Set up the effective system ids (i.e., the effective DOFs equation ids, which may not match the "standard" ones)
+     * 3) Allocate the memory for the linear system constraints arrays (note that the operations done in here may depend on the build type)
+     * 4) Allocate the memory for the effective system arrays
+     * @param rImplicitStrategyData
+     */
+    void InitializeEffectiveLinearSystem(ImplicitStrategyData<TLinearAlgebra>& rImplicitStrategyData)
+    {
+        KRATOS_TRY
+
+        // Setting up the effective DOFs list
+        BuiltinTimer setup_eff_dofs_time;
+        auto p_dof_set = rImplicitStrategyData.pGetDofSet();
+        auto p_eff_dof_set = rImplicitStrategyData.pGetEffectiveDofSet();
+        DofArrayUtilities::SetUpEffectiveDofArray(*mpModelPart, *p_dof_set, *p_eff_dof_set, mEchoLevel); // Call the external utility to set up the effective DOFs array
+        KRATOS_INFO_IF("ImplicitScheme", mEchoLevel >= 2) << "Finished effective DOFs array set up." << std::endl;
+        KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Set up effective DOFs time: " << setup_eff_dofs_time << std::endl;
+
+        // Create a temporary std::unordered_set to make the search efficient
+        std::unordered_set<typename DofType::Pointer> aux_dof_set((*p_dof_set).GetContainer().begin(), (*p_dof_set).GetContainer().end());
+
+        // Find the constraints only DOFs by comparing the standard DOF set to the effective one
+        // Those nodes appearing in the effective DOFs set but not in the standard one are constraints only DOFs
+        mConstraintsOnlyDofs.clear();
+        mConstraintsOnlyDofs.reserve((*p_eff_dof_set).size());
+        for (unsigned int i = 0; i < (*p_eff_dof_set).size(); ++i) {
+            auto p_eff_dof = (*p_eff_dof_set).ptr_begin() + i;
+            if (aux_dof_set.find(*p_eff_dof) == aux_dof_set.end()) {
+                mConstraintsOnlyDofs.push_back(*p_eff_dof);
+            }
+        }
+
+        // Set up the effective equation ids
+        BuiltinTimer setup_eff_system_ids_time;
+        this->GetBuilder().SetDofEffectiveEquationIds(rImplicitStrategyData); // Call the builder to set up the effective DOF ids
+        KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Set up effective equation ids time: " << setup_eff_system_ids_time << std::endl;
+        KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Effective equation system size: " << p_eff_dof_set->size() << std::endl;
 
         // Allocating the system constraints arrays
         BuiltinTimer constraints_allocation_time;
         (this->GetBuilder()).AllocateLinearSystemConstraints(rImplicitStrategyData);
         KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Linear system constraints allocation time: " << constraints_allocation_time << std::endl;
 
-        // Call the builder to allocate and initialize the system vectors
-        BuiltinTimer linear_system_allocation_time;
-        (this->GetBuilder()).AllocateLinearSystem(rImplicitStrategyData);
-        KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Linear system allocation time: " << linear_system_allocation_time << std::endl;
+        // Call the builder to allocate and initialize the effective system vectors
+        BuiltinTimer eff_lin_sys_allocation_time;
+        (this->GetBuilder()).AllocateEffectiveLinearSystem(rImplicitStrategyData);
+        KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Effective linear system allocation time: " << eff_lin_sys_allocation_time << std::endl;
+
+        // Set the flag to avoid reinitializing the effective linear system
+        mEffectiveLinearSystemIsInitialized = true;
 
         KRATOS_CATCH("")
     }
@@ -1534,6 +1606,24 @@ protected:
     }
 
     /**
+     * @brief This method validates the parameters against the default ones, assigns the settings and sets up the assembly helper
+     * @details This method is called from the parameterized constructors in the constructor body, so that the
+     * validation is carried out against the default parameters of the most derived class.
+     * @param ThisParameters The parameters to be validated and assigned
+     */
+    virtual void ValidateAndAssignSettings(Parameters ThisParameters)
+    {
+        // Validate the parameters against the default ones
+        ThisParameters = this->ValidateAndAssignParameters(ThisParameters, this->GetDefaultParameters());
+
+        // Assign the settings to the member variables
+        this->AssignSettings(ThisParameters);
+
+        // Set up the assembly helper according to the validated settings
+        this->SetUpBuilder(ThisParameters);
+    }
+
+    /**
      * @brief This method validate and assign default parameters
      * @param rParameters Parameters to be validated
      * @param DefaultParameters The default parameters
@@ -1556,6 +1646,31 @@ protected:
         mMoveMesh = ThisParameters["move_mesh"].GetBool();
         mEchoLevel = ThisParameters["echo_level"].GetInt();
         mReformDofsAtEachStep = ThisParameters["reform_dofs_at_each_step"].GetBool();
+        mReformEffectiveDofsAtEachStep = mReformDofsAtEachStep ? true : ThisParameters["reform_effective_dofs_at_each_step"].GetBool();
+    }
+
+    /**
+     * @brief This method sets up the assembly helper (builder) according to the given settings
+     * @param ThisParameters The validated parameters containing the build settings
+     */
+    void SetUpBuilder(const Parameters ThisParameters)
+    {
+        // Set up the assembly helper
+        Parameters build_settings = ThisParameters["build_settings"];
+        build_settings.AddInt("echo_level", ThisParameters["echo_level"].GetInt());
+        if (build_settings.Has("name")) {
+            const std::string builder_type = build_settings["name"].GetString();
+            if (builder_type == "block_builder") {
+                mpBuilder = Kratos::make_unique<BlockBuilderType>(this->GetModelPart(), build_settings); // TODO: Use the registry in here
+            } else if (builder_type == "elimination_builder") {
+                mpBuilder = Kratos::make_unique<EliminationBuilderType>(this->GetModelPart(), build_settings); // TODO: Use the registry in here
+            } else {
+                KRATOS_ERROR << "Wrong builder type \'" << builder_type << "\'. Available options are \'block_builder\' and \'elimination_builder\'." << std::endl;
+            }
+        } else {
+            KRATOS_WARNING("ImplicitScheme") << "Builder type not provided. Defaulting to \'block_builder\'." << std::endl;
+            mpBuilder = Kratos::make_unique<BlockBuilderType>(this->GetModelPart(), build_settings); // TODO: Use the registry in here
+        }
     }
 
     ///@}
@@ -1602,7 +1717,9 @@ private:
 
     bool mMoveMesh = false; /// Flag to activate the mesh motion from the DISPLACEMENT variable
 
-    bool mReformDofsAtEachStep = false; /// Flag to indicate if the DOF sets are required to be computed at each time step
+    bool mReformDofsAtEachStep = false; /// Flag to indicate if the DOF sets are required to be computed at each time step (e.g., remeshing)
+
+    bool mReformEffectiveDofsAtEachStep = false; /// Flag to indicate if the effective DOF sets are required to be computed at each time step (e.g., constraints changing)
 
     ModelPart* mpModelPart = nullptr; /// Pointer to the ModelPart the scheme refers to
 
