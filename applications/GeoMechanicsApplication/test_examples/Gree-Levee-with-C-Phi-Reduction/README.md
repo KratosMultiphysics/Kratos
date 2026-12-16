@@ -157,7 +157,7 @@ an older checkpoint represents newly edited inputs.
 | WBN berm |   1.65803 |
 | WBN kap+berm |  1.45125 |
 
-The berm configuration shows the highest safety factor value again two other configurations. The pluasible reason is it adds support at the lower slope, potentially resisting movement. The clay cap adds weight higher on the slope, which can increase driving forces. Its friction angle is 20°, versus 30° for the berm; both have cohesion of 5 kPa
+The berm configuration shows the highest safety factor value against two other configurations. The pluasible reason is it adds support at the lower slope, potentially resisting movement. The clay cap adds weight higher on the slope, which can increase driving forces. Its friction angle is 20°, versus 30° for the berm; both have cohesion of 5 kPa
 
 The launcher creates a unique `cphi_run_*` directory containing:
 
