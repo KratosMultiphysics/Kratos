@@ -306,7 +306,7 @@ void TransonicPerturbationPotentialFlowElement<TDim, TNumNodes>::CalculateOnInte
     }
     if (rVariable == VELOCITY)
     {
-        array_1d<double, 3> v(3, 0.0);
+        array_1d<double, 3> v = ZeroVector(3);
         array_1d<double, TDim> velocity = PotentialFlowUtilities::ComputePerturbedVelocity<TDim,TNumNodes>(*this, rCurrentProcessInfo);
         for (unsigned int k = 0; k < TDim; k++)
         {
@@ -316,7 +316,7 @@ void TransonicPerturbationPotentialFlowElement<TDim, TNumNodes>::CalculateOnInte
     }
     else if (rVariable == PERTURBATION_VELOCITY)
     {
-        array_1d<double, 3> v(3, 0.0);
+        array_1d<double, 3> v = ZeroVector(3);
         array_1d<double, TDim> vaux = PotentialFlowUtilities::ComputeVelocity<TDim,TNumNodes>(*this);
         for (unsigned int k = 0; k < TDim; k++)
         {
