@@ -21,5 +21,3 @@ class KratosRecipe(ConanFile):
         )
         cmake.configure(variables={"CMAKE_INSTALL_PREFIX": install_prefix})
         cmake.build()
-        # Build and install are separate steps, since unity builds do not work when one cmake command does both
-        cmake.install()
