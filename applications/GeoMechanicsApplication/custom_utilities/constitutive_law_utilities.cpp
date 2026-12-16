@@ -57,12 +57,12 @@ int GeoMechanicsConstitutiveLawUtilities::GetStateVariableIndex(const Variable<d
 }
 
 void GeoMechanicsConstitutiveLawUtilities::SetConstitutiveParameters(ConstitutiveLaw::Parameters& rConstitutiveParameters,
-                                                         Vector&       rStrainVector,
-                                                         Matrix&       rConstitutiveMatrix,
-                                                         const Vector& rN,
-                                                         const Matrix& rGradNpT,
-                                                         const Matrix& rF,
-                                                         double        detF)
+                                                                     Vector& rStrainVector,
+                                                                     Matrix& rConstitutiveMatrix,
+                                                                     const Vector& rN,
+                                                                     const Matrix& rGradNpT,
+                                                                     const Matrix& rF,
+                                                                     double        detF)
 {
     rConstitutiveParameters.SetStrainVector(rStrainVector);
     rConstitutiveParameters.SetConstitutiveMatrix(rConstitutiveMatrix);
@@ -147,10 +147,8 @@ double GeoMechanicsConstitutiveLawUtilities::GetFrictionAngleInRadians(const Pro
     return MathUtils<>::DegreesToRadians(GetFrictionAngleInDegrees(rProperties));
 }
 
-Matrix GeoMechanicsConstitutiveLawUtilities::MakeInterfaceElasticConstitutiveTensor(double      NormalStiffness,
-                                                                        double      ShearStiffness,
-                                                                        std::size_t TractionSize,
-                                                                        std::size_t NumberOfNormalComponents)
+Matrix GeoMechanicsConstitutiveLawUtilities::MakeInterfaceElasticConstitutiveTensor(
+    double NormalStiffness, double ShearStiffness, std::size_t TractionSize, std::size_t NumberOfNormalComponents)
 {
     auto result = Matrix{ZeroMatrix{TractionSize, TractionSize}};
     for (auto i = std::size_t{0}; i < NumberOfNormalComponents; ++i)
@@ -160,7 +158,9 @@ Matrix GeoMechanicsConstitutiveLawUtilities::MakeInterfaceElasticConstitutiveTen
     return result;
 }
 
-void GeoMechanicsConstitutiveLawUtilities::CheckStrainSize(const Properties& rProperties, std::size_t ExpectedSize, std::size_t ElementId)
+void GeoMechanicsConstitutiveLawUtilities::CheckStrainSize(const Properties& rProperties,
+                                                           std::size_t       ExpectedSize,
+                                                           std::size_t       ElementId)
 {
     const std::size_t strain_size = rProperties[CONSTITUTIVE_LAW]->GetStrainSize();
     KRATOS_ERROR_IF_NOT(strain_size == ExpectedSize)
@@ -168,7 +168,8 @@ void GeoMechanicsConstitutiveLawUtilities::CheckStrainSize(const Properties& rPr
         << ExpectedSize << " at element Id = " << ElementId << "." << std::endl;
 }
 
-void GeoMechanicsConstitutiveLawUtilities::CheckHasStrainMeasure_Infinitesimal(const Properties& rProperties, std::size_t ElementId)
+void GeoMechanicsConstitutiveLawUtilities::CheckHasStrainMeasure_Infinitesimal(const Properties& rProperties,
+                                                                               std::size_t ElementId)
 {
     ConstitutiveLaw::Features LawFeatures;
     rProperties[CONSTITUTIVE_LAW]->GetLawFeatures(LawFeatures);
@@ -188,7 +189,8 @@ double GeoMechanicsConstitutiveLawUtilities::CalculateK0NCFromFrictionAngleInRad
     return 1.0 - std::sin(FrictionAngleInRadians);
 }
 
-double GeoMechanicsConstitutiveLawUtilities::CalculateUndrainedYoungsModulus(const Properties& rProperties, double UndrainedPoissonsRatio)
+double GeoMechanicsConstitutiveLawUtilities::CalculateUndrainedYoungsModulus(const Properties& rProperties,
+                                                                             double UndrainedPoissonsRatio)
 {
     const auto denominator = 1.0 + rProperties[POISSON_RATIO];
     return rProperties[YOUNG_MODULUS] * (1.0 + UndrainedPoissonsRatio) / denominator;
@@ -251,10 +253,8 @@ std::pair<double, double> GeoMechanicsConstitutiveLawUtilities::GetOrCalculateEl
     return {rProperties[YOUNG_MODULUS], rProperties[POISSON_RATIO]};
 }
 
-Matrix GeoMechanicsConstitutiveLawUtilities::MakeContinuumElasticConstitutiveTensor(double      YoungsModulus,
-                                                                        double      PoissonsRatio,
-                                                                        std::size_t StrainSize,
-                                                                        std::size_t NumberOfNormalComponents)
+Matrix GeoMechanicsConstitutiveLawUtilities::MakeContinuumElasticConstitutiveTensor(
+    double YoungsModulus, double PoissonsRatio, std::size_t StrainSize, std::size_t NumberOfNormalComponents)
 {
     const auto denominator = (1.0 + PoissonsRatio) * (1.0 - 2.0 * PoissonsRatio);
     KRATOS_ERROR_IF(denominator <= std::numeric_limits<double>::epsilon())
@@ -326,7 +326,7 @@ void GeoMechanicsConstitutiveLawUtilities::ReplaceIgnoreUndrainedByDrainageType(
 }
 
 double GeoMechanicsConstitutiveLawUtilities::CalculateExcessPorePressureIncrement(const Properties& rProperties,
-                                                                      double VolumetricStrainIncrement)
+                                                                                  double VolumetricStrainIncrement)
 {
     const auto bulk_modulus_fluid = rProperties[BULK_MODULUS_FLUID];
     const auto bulk_modulus_solid = rProperties[BULK_MODULUS_SOLID];

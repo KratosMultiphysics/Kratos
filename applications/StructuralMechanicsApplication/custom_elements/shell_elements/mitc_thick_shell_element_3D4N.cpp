@@ -264,7 +264,7 @@ void MITCThickShellElement3D4N<TKinematics>::EASOperator::GaussPointComputation_
     EASOperatorStorage& storage)
 {
     // construct the interpolation matrix in natural coordinate system
-    Matrix E(3, 5, 0.0);
+    Matrix E = ZeroMatrix(3, 5);
     E(0, 0) = xi;
     E(1, 1) = eta;
     E(2, 2) = xi;
@@ -302,7 +302,7 @@ void MITCThickShellElement3D4N<TKinematics>::EASOperator::GaussPointComputation_
 
     // compute L: [G'*Dmm, G'*Dmb, G'*Dms]*[Bm; Bm; Bs]
     int num_stress = D.size2(); // it can be 6 for thin shells or 8 for thick  shells
-    Matrix GTD(5, num_stress, 0.0);
+    Matrix GTD = ZeroMatrix(5, num_stress);
     noalias(project(GTD, range::all(), range(0, 3))) = GTC;
     noalias(project(GTD, range::all(), range(3, 6))) = prod(trans(mG), project(D, range(0, 3), range(3, 6)));
     if (num_stress == 8)
@@ -558,11 +558,11 @@ void MITCThickShellElement3D4N<TKinematics>::InitializeSolutionStep(
         array_1d<double, 4> dArea;
 
         // Instantiate all strain-displacement matrices.
-        Matrix B(8, 24, 0.0);
-        Vector Bdrilling(24, 0.0);
+        Matrix B = ZeroMatrix(8, 24);
+        Vector Bdrilling = ZeroVector(24);
 
         // // Instantiate all section tangent matrices.
-        Matrix D(8, 8, 0.0);
+        Matrix D = ZeroMatrix(8, 8);
 
         // Instantiate strain and stress-resultant vectors
         Vector generalizedStrains(8);
@@ -668,11 +668,11 @@ void MITCThickShellElement3D4N<TKinematics>::FinalizeSolutionStep(
 
 
         // Instantiate all strain-displacement matrices.
-        Matrix B(8, 24, 0.0);
-        Vector Bdrilling(24, 0.0);
+        Matrix B = ZeroMatrix(8, 24);
+        Vector Bdrilling = ZeroVector(24);
 
         // // Instantiate all section tangent matrices.
-        Matrix D(8, 8, 0.0);
+        Matrix D = ZeroMatrix(8, 8);
 
         // Instantiate strain and stress-resultant vectors
         Vector generalizedStrains(8);
@@ -957,7 +957,7 @@ void MITCThickShellElement3D4N<TKinematics>::CalculateBMatrix(
 
     // Shear
     // MITC modified shape functions
-    Matrix MITCShapeFunctions(2, 4, 0.0);
+    Matrix MITCShapeFunctions = ZeroMatrix(2, 4);
     MITCShapeFunctions(1, 0) = 1.0 - xi;
     MITCShapeFunctions(0, 1) = 1.0 - eta;
     MITCShapeFunctions(1, 2) = 1.0 + xi;
@@ -1059,11 +1059,11 @@ void MITCThickShellElement3D4N<TKinematics>::CalculateAll(
 
     // Instantiate all strain-displacement matrices.
 
-    Matrix B(8, 24, 0.0);
-    Vector Bdrilling(24, 0.0);
+    Matrix B = ZeroMatrix(8, 24);
+    Vector Bdrilling = ZeroVector(24);
 
     // Instantiate all section tangent matrices.
-    Matrix D(8, 8, 0.0);
+    Matrix D = ZeroMatrix(8, 8);
 
     // Instantiate strain and stress-resultant vectors
     Vector generalizedStrains(8);
@@ -1291,7 +1291,7 @@ void MITCThickShellElement3D4N<TKinematics>::CalculateMassMatrix(
         const GeometryType::IntegrationPointsArrayType& r_integration_points = r_geometry.IntegrationPoints(this->mIntegrationMethod);
 
         // Setup matrix of shape functions
-        Matrix N = Matrix(6, 24, 0.0);
+        Matrix N = ZeroMatrix(6, 24);
 
         // Gauss loop
         for (SizeType gauss_point = 0; gauss_point < 4; gauss_point++) {

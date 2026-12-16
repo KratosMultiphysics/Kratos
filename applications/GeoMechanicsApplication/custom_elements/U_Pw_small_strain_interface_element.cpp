@@ -289,7 +289,7 @@ void UPwSmallStrainInterfaceElement<TDim, TNumNodes>::ModifyInactiveElementStres
 template <unsigned int TDim, unsigned int TNumNodes>
 Vector UPwSmallStrainInterfaceElement<TDim, TNumNodes>::SetFullStressVector(const Vector& rStressVector) const
 {
-    Vector full_stress_vector(6, 0);
+    Vector full_stress_vector = ZeroVector(6);
 
     if constexpr (TDim == 2) {
         full_stress_vector[2] = rStressVector[1];
@@ -1025,9 +1025,9 @@ void UPwSmallStrainInterfaceElement<TDim, TNumNodes>::CalculateMaterialStiffness
     InterfaceElementVariables Variables;
     this->InitializeElementVariables(Variables, r_geometry, r_properties, CurrentProcessInfo);
 
-    GeoMechanicsConstitutiveLawUtilities::SetConstitutiveParameters(ConstitutiveParameters, Variables.StrainVector,
-                                                        Variables.ConstitutiveMatrix, Variables.Np,
-                                                        Variables.GradNpT, Variables.F, Variables.detF);
+    GeoMechanicsConstitutiveLawUtilities::SetConstitutiveParameters(
+        ConstitutiveParameters, Variables.StrainVector, Variables.ConstitutiveMatrix, Variables.Np,
+        Variables.GradNpT, Variables.F, Variables.detF);
 
     // Auxiliary variables
     const double&          MinimumJointWidth = r_properties[MINIMUM_JOINT_WIDTH];
@@ -1100,9 +1100,9 @@ void UPwSmallStrainInterfaceElement<TDim, TNumNodes>::CalculateAll(MatrixType& r
     InterfaceElementVariables Variables;
     this->InitializeElementVariables(Variables, r_geometry, r_properties, CurrentProcessInfo);
 
-    GeoMechanicsConstitutiveLawUtilities::SetConstitutiveParameters(ConstitutiveParameters, Variables.StrainVector,
-                                                        Variables.ConstitutiveMatrix, Variables.Np,
-                                                        Variables.GradNpT, Variables.F, Variables.detF);
+    GeoMechanicsConstitutiveLawUtilities::SetConstitutiveParameters(
+        ConstitutiveParameters, Variables.StrainVector, Variables.ConstitutiveMatrix, Variables.Np,
+        Variables.GradNpT, Variables.F, Variables.detF);
 
     // Auxiliary variables
     const double&          MinimumJointWidth       = r_properties[MINIMUM_JOINT_WIDTH];
@@ -1174,7 +1174,8 @@ void UPwSmallStrainInterfaceElement<TDim, TNumNodes>::InitializeElementVariables
     KRATOS_TRY
 
     // Properties variables
-    rVariables.IsConstantWaterPressure = GeoMechanicsConstitutiveLawUtilities::IsConstantWaterPressure(rProperties);
+    rVariables.IsConstantWaterPressure =
+        GeoMechanicsConstitutiveLawUtilities::IsConstantWaterPressure(rProperties);
     rVariables.DynamicViscosityInverse = 1.0 / rProperties[DYNAMIC_VISCOSITY];
 
     // ProcessInfo variables

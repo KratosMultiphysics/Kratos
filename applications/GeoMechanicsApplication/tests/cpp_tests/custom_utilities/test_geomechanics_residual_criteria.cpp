@@ -41,7 +41,7 @@ public:
     using GeoMechanicsResidualCriteriaType::ComputeActiveDofs;
     using GeoMechanicsResidualCriteriaType::GeoMechanicsResidualCriteriaType;
 
-    const std::vector<int>& GetActiveDofs() const { return this->mActiveDofs; }
+    [[nodiscard]] const std::vector<int>& GetActiveDofs() const { return this->mActiveDofs; }
 };
 
 KRATOS_TEST_CASE_IN_SUITE(GeoMechanicsResidualCriteria_MasksActiveConstraintDofs, KratosGeoMechanicsFastSuite)
@@ -119,7 +119,7 @@ KRATOS_TEST_CASE_IN_SUITE(GeoMechanicsResidualCriteria_ConvergesForRawTiedDofRes
     rb[1] = -1.0;
 
     criterion.InitializeSolutionStep(r_model_part, dof_set, A, dx, rb);
-    KRATOS_EXPECT_TRUE(criterion.PostCriteria(r_model_part, dof_set, A, dx, rb));
+    KRATOS_EXPECT_TRUE(criterion.PostCriteria(r_model_part, dof_set, A, dx, rb))
 }
 
 KRATOS_TEST_CASE_IN_SUITE(GeoMechanicsResidualCriteria_RetainsMasterResidualWhenEnabled, KratosGeoMechanicsFastSuite)
@@ -150,7 +150,7 @@ KRATOS_TEST_CASE_IN_SUITE(GeoMechanicsResidualCriteria_RetainsMasterResidualWhen
     rb[1] = 0.0;
 
     criterion.InitializeSolutionStep(r_model_part, dof_set, A, dx, rb);
-    KRATOS_EXPECT_FALSE(criterion.PostCriteria(r_model_part, dof_set, A, dx, rb));
+    KRATOS_EXPECT_FALSE(criterion.PostCriteria(r_model_part, dof_set, A, dx, rb))
 }
 
 } // namespace Kratos::Testing

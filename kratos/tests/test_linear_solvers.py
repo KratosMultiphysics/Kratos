@@ -1,3 +1,4 @@
+import json
 import KratosMultiphysics
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 import os
@@ -258,6 +259,35 @@ class TestLinearSolvers(KratosUnittest.TestCase):
                 ]
             }
             """)
+
+    def test_amgcl_echo_level(self):
+        from KratosMultiphysics import python_linear_solver_factory
+
+        cases = (
+            ({}, False),
+            ({"echo_level": 0}, False),
+            ({"verbosity": 0}, False),
+            ({"echo_level": 1}, False),
+            ({"echo_level": 2}, True),
+            ({"verbosity": 2}, True),
+            ({"echo_level": 0, "verbosity": 2}, False),
+            ({"echo_level": 2, "verbosity": 0}, True),
+            ({"echo_level": 0, "direct_settings": {"solver": {"verbose": True}}}, True),
+        )
+        for settings, expected_verbose in cases:
+            with self.subTest(settings=settings):
+                parameters = KratosMultiphysics.Parameters(json.dumps({"solver_type": "amgcl", **settings}))
+                solver = python_linear_solver_factory.ConstructSolver(parameters)
+                self._assert_amgcl_verbose(solver, expected_verbose)
+
+    def test_amgcl_constructor_verbosity(self):
+        solver = KratosMultiphysics.AMGCLSolver("ilu0", "gmres", 1e-6, 100, verbosity=2)
+        self._assert_amgcl_verbose(solver, True)
+
+    def _assert_amgcl_verbose(self, solver, expected_verbose):
+        solver_data = str(solver)
+        settings = json.loads(solver_data[solver_data.index("{"):])
+        self.assertEqual(settings["solver"]["verbose"], str(expected_verbose).lower())
 
     def test_amgcl_unpreconditioned(self):
         self._RunParametrized("""
