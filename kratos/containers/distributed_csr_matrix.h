@@ -282,8 +282,14 @@ public:
               ? Kratos::make_unique<DistributedVectorImporter<TDataType,TIndexType>>(*rOtherMatrix.mpVectorImporter)
               : nullptr)
     {
-        // The contiguous master layout is an invariant: the source must already be bound
-        KRATOS_DEBUG_ERROR_IF(rOtherMatrix.GetDiagonalBlock().IsOwnerOfData())
+        // The contiguous master layout is an invariant: the source must already be bound.
+        // A never-numbered/cleared matrix (owner blocks with no data and no master buffer)
+        // is a valid empty contiguous state and can be copied as-is.
+        KRATOS_DEBUG_ERROR_IF(
+            (rOtherMatrix.GetDiagonalBlock().IsOwnerOfData() &&
+             (rOtherMatrix.GetDiagonalBlock().size1() > 0 || rOtherMatrix.GetDiagonalBlock().nnz() > 0)) ||
+            (rOtherMatrix.GetOffDiagonalBlock().IsOwnerOfData() &&
+             (rOtherMatrix.GetOffDiagonalBlock().size1() > 0 || rOtherMatrix.GetOffDiagonalBlock().nnz() > 0)))
             << "DistributedCsrMatrix copy constructor requires a matrix with contiguous master storage. "
             << "Call RebuildContiguousLayout() on the source matrix first." << std::endl;
 
@@ -429,9 +435,9 @@ public:
      */
     void RebuildContiguousLayout()
     {
-        // Idempotence guard: if the blocks are already non-owning views over the master
+        // Idempotence guard: if both blocks are already non-owning views over the master
         // buffers, the contiguous layout has been established and there is nothing to do
-        if (!GetDiagonalBlock().IsOwnerOfData()) {
+        if (!GetDiagonalBlock().IsOwnerOfData() && !GetOffDiagonalBlock().IsOwnerOfData()) {
             return;
         }
 
@@ -450,6 +456,12 @@ public:
         mOffDiagNnz = r_offdiag.nnz();
         mNonLocalNnz = 0;
         mNonLocalRowGlobalIds.clear();
+        // Drop any stale communication schedule: the non-local segment is now empty
+        mfem_assemble_colors.clear();
+        mSendValueSlices.resize(0, 0, false);
+        mRecvValueSlices.resize(0, 0, false);
+        mRecvValueIndices.clear();
+        mRecvValueStaging.clear();
 
         const TIndexType total_row_indices_size = 2 * (n_rows_diag + 1) + 1;
         const TIndexType total_values_size = mDiagNnz + mOffDiagNnz;
@@ -1260,6 +1272,14 @@ protected:
         // flat receive-index array mRecvValueIndices to scatter the received values into.
         mSendValueSlices.resize(num_ranks, 2, false);
         mRecvValueSlices.resize(num_ranks, 2, false);
+        // Rows for ranks without an entry in the communication schedule are not visited below;
+        // initialize them so that all rows are deterministic (uBLAS resize does not zero-init)
+        for (unsigned int r = 0; r < num_ranks; ++r) {
+            mSendValueSlices(r, 0) = 0;
+            mSendValueSlices(r, 1) = 0;
+            mRecvValueSlices(r, 0) = 0;
+            mRecvValueSlices(r, 1) = 0;
+        }
         mRecvValueIndices.clear();
 
         for (auto color : mfem_assemble_colors) {
@@ -1400,10 +1420,18 @@ private:
             mpOffDiagonalBlock = Kratos::make_unique<BlockMatrixType>();
         }
 
+        // A matrix without a master row-index buffer (e.g. a copied/loaded never-numbered
+        // matrix) has no row pointers at all: bind empty spans instead of spans over nullptr
+        const bool has_master_row_buffer = (mpRowIndicesData != nullptr);
+
         // Release any previously owned block memory before switching to non-owning view mode
         mpDiagonalBlock->Clear();
         mpDiagonalBlock->SetIsOwnerOfData(false);
-        mpDiagonalBlock->AssignIndex1Data(mpRowIndicesData, DiagNRows + 1);
+        if (has_master_row_buffer) {
+            mpDiagonalBlock->AssignIndex1Data(mpRowIndicesData, DiagNRows + 1);
+        } else {
+            mpDiagonalBlock->AssignIndex1Data(nullptr, 0);
+        }
         mpDiagonalBlock->AssignIndex2Data(mDiagNnz > 0 ? mpColIndicesData : nullptr, mDiagNnz);
         mpDiagonalBlock->AssignValueData(mDiagNnz > 0 ? mpValuesVectorData : nullptr, mDiagNnz);
         mpDiagonalBlock->SetRowSize(DiagNRows);
@@ -1414,7 +1442,11 @@ private:
 
         mpOffDiagonalBlock->Clear();
         mpOffDiagonalBlock->SetIsOwnerOfData(false);
-        mpOffDiagonalBlock->AssignIndex1Data(mpRowIndicesData + offdiag_row_offset, OffDiagNRows + 1);
+        if (has_master_row_buffer) {
+            mpOffDiagonalBlock->AssignIndex1Data(mpRowIndicesData + offdiag_row_offset, OffDiagNRows + 1);
+        } else {
+            mpOffDiagonalBlock->AssignIndex1Data(nullptr, 0);
+        }
         mpOffDiagonalBlock->AssignIndex2Data(mOffDiagNnz > 0 ? (mpColIndicesData + offdiag_val_offset) : nullptr, mOffDiagNnz);
         mpOffDiagonalBlock->AssignValueData(mOffDiagNnz > 0 ? (mpValuesVectorData + offdiag_val_offset) : nullptr, mOffDiagNnz);
         mpOffDiagonalBlock->SetRowSize(OffDiagNRows);
@@ -1423,7 +1455,11 @@ private:
         const TIndexType nl_row_offset = offdiag_row_offset + OffDiagNRows + 1;
         const TIndexType nl_val_offset = mDiagNnz + mOffDiagNnz;
 
-        mNonLocalRowIndices = Kratos::span<TIndexType>(mpRowIndicesData + nl_row_offset, NonLocalNRows + 1);
+        if (has_master_row_buffer) {
+            mNonLocalRowIndices = Kratos::span<TIndexType>(mpRowIndicesData + nl_row_offset, NonLocalNRows + 1);
+        } else {
+            mNonLocalRowIndices = Kratos::span<TIndexType>();
+        }
         if (mNonLocalNnz > 0) {
             mNonLocalColIndices = Kratos::span<TIndexType>(mpColIndicesData + nl_val_offset, mNonLocalNnz);
             mNonLocalValues = Kratos::span<TDataType>(mpValuesVectorData + nl_val_offset, mNonLocalNnz);
@@ -1451,12 +1487,18 @@ private:
         KRATOS_DEBUG_ERROR_IF(mColIndices.size() != mValuesVector.size())
             << "Master column-index size (" << mColIndices.size() << ") != master values size (" << mValuesVector.size() << ")." << std::endl;
 
-        // Row-pointer aliasing (the master row-index buffer is always allocated)
+        // Row-pointer aliasing. A matrix without a master row-index buffer (never-numbered
+        // empty matrix) must expose empty row-pointer views on both blocks
         const TIndexType* p_master_rows = mRowIndices.data();
-        KRATOS_DEBUG_ERROR_IF(r_diag.index1_data().data() != p_master_rows)
-            << "Diagonal block row pointers do not alias the master row-index buffer." << std::endl;
-        KRATOS_DEBUG_ERROR_IF(r_offdiag.index1_data().data() != p_master_rows + r_diag.size1() + 1)
-            << "Off-diagonal block row pointers do not alias the master row-index buffer at offset nrows+1." << std::endl;
+        if (p_master_rows != nullptr) {
+            KRATOS_DEBUG_ERROR_IF(r_diag.index1_data().data() != p_master_rows)
+                << "Diagonal block row pointers do not alias the master row-index buffer." << std::endl;
+            KRATOS_DEBUG_ERROR_IF(r_offdiag.index1_data().data() != p_master_rows + r_diag.size1() + 1)
+                << "Off-diagonal block row pointers do not alias the master row-index buffer at offset nrows+1." << std::endl;
+        } else {
+            KRATOS_DEBUG_ERROR_IF(!r_diag.index1_data().empty() || !r_offdiag.index1_data().empty())
+                << "Blocks of a matrix without master row-index buffer must have empty row-pointer views." << std::endl;
+        }
 
         // Value-pointer aliasing (only meaningful for non-empty segments)
         if (mDiagNnz > 0) {

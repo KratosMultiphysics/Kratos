@@ -1066,4 +1066,24 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixClear, KratosMPICoreFastSuite)
     KRATOS_EXPECT_NEAR(A.NormFrobenius(), 0.0, 1e-14);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixEmptyCopyBindsEmptyViews, KratosMPICoreFastSuite)
+{
+    //Copying a freshly constructed (never numbered) matrix must leave the block views empty
+    //rather than binding size-1 row-pointer spans over the null master buffer.
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+
+    DistributedCsrMatrix<double, IndexType> empty(r_comm);
+    DistributedCsrMatrix<double, IndexType> copy(empty);
+
+    KRATOS_EXPECT_EQ(copy.raw_index1_data().size(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(copy.raw_index2_data().size(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(copy.GetDiagonalBlock().index1_data().size(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(copy.GetOffDiagonalBlock().index1_data().size(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(copy.GetDiagonalBlock().size1(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(copy.GetOffDiagonalBlock().size1(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_FALSE(copy.GetDiagonalBlock().IsOwnerOfData());
+    KRATOS_EXPECT_FALSE(copy.GetOffDiagonalBlock().IsOwnerOfData());
+}
+
 } // namespace Kratos::Testing

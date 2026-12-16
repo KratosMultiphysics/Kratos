@@ -100,6 +100,11 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
             {return self.LocalSize();})
         .def("NonLocalSize", &DistributedSystemVector<double,IndexType>::NonLocalSize)
         .def("TotalBufferSize", &DistributedSystemVector<double,IndexType>::TotalBufferSize)
+        .def("IsStructureFinalized", &DistributedSystemVector<double,IndexType>::IsStructureFinalized)
+        .def("AddEntry", &DistributedSystemVector<double,IndexType>::AddEntry)
+        .def("AddEntries", [](DistributedSystemVector<double,IndexType>& self, const std::vector<IndexType>& rIndices) {
+            self.AddEntries(rIndices.begin(), rIndices.end());
+        })
         .def("FinalizeNonLocalStructure", &DistributedSystemVector<double,IndexType>::FinalizeNonLocalStructure)
         .def("FindValueIndex", &DistributedSystemVector<double,IndexType>::FindValueIndex)
         .def("Has", &DistributedSystemVector<double,IndexType>::Has)

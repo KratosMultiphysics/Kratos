@@ -378,6 +378,48 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
                 A_gathered.value_data(), A_ser.value_data(), rtol=1e-13, atol=1e-13)
             self.assertVectorAlmostEqual(b_gathered, np.asarray(b_ser.value_data()), places=10)
 
+    def test_vector_dynamic_non_local_registration(self):
+        comm = KratosMultiphysics.Testing.GetDefaultDataCommunicator()
+        rank = comm.Rank()
+        nranks = comm.Size()
+        local_size = 2
+
+        numbering = KratosMultiphysics.mpi.DistributedNumbering(comm, local_size * nranks, nranks)
+        v = KratosMultiphysics.mpi.DistributedSystemVector(numbering)
+        v.SetValue(0.0)
+
+        # before any AddEntry the buffer holds only the local slice
+        self.assertEqual(len(v.value_data()), v.LocalSize())
+        self.assertEqual(v.NonLocalSize(), 0)
+        self.assertTrue(v.IsStructureFinalized())
+
+        if nranks > 1:
+            bounds = numbering.GetCpuBounds()
+            if rank + 1 < nranks:
+                remote_id = bounds[rank + 1]  # first DOF of the next rank
+            else:
+                remote_id = bounds[rank] - 1  # last DOF of the previous rank
+
+            v.AddEntry(remote_id)
+            self.assertFalse(v.IsStructureFinalized())
+            # pending entries are not part of the contiguous buffer until finalized
+            self.assertEqual(v.NonLocalSize(), 0)
+            self.assertEqual(len(v.value_data()), v.LocalSize())
+
+            v.FinalizeNonLocalStructure()
+            self.assertTrue(v.IsStructureFinalized())
+            self.assertEqual(v.NonLocalSize(), 1)
+            self.assertEqual(len(v.non_local_value_data()), 1)
+            self.assertEqual(len(v.value_data()), v.LocalSize() + 1)
+            self.assertEqual(v.TotalBufferSize(), v.LocalSize() + 1)
+            self.assertEqual(v.FindValueIndex(remote_id), v.LocalSize())
+
+        # registering an id that is local on this rank is ignored (no structure change)
+        bounds = numbering.GetCpuBounds()
+        v.AddEntries([bounds[rank]])
+        self.assertTrue(v.IsStructureFinalized())
+        self.assertEqual(len(v.value_data()), v.LocalSize() + v.NonLocalSize())
+
 
 if __name__ == '__main__':
     KratosUnittest.main()

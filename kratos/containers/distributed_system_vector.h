@@ -402,9 +402,12 @@ public:
         return mpNumbering->LocalSize();
     }
 
+    ///@brief Number of finalized non-local entries currently stored in the contiguous buffer.
+    ///@details Entries registered via AddEntry/AddEntries are not counted until
+    ///         FinalizeNonLocalStructure() (or BeginAssemble()) merges them into the buffer.
     inline IndexType NonLocalSize() const
     {
-        return mNonLocalGlobalIds.size() + mPendingNonLocalIds.size();
+        return mNonLocalGlobalIds.size();
     }
 
     inline IndexType TotalBufferSize() const
