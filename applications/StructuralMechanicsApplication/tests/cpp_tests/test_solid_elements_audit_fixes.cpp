@@ -32,7 +32,7 @@ namespace Kratos::Testing
 KRATOS_TEST_CASE_IN_SUITE(AxisymTotalLagrangian_CalculateB_OffDiagonalCoupling, KratosStructuralMechanicsFastSuite)
 {
     Model current_model;
-    auto& r_model_part = current_model.CreateModelPart("ModelPart", 1);
+    auto& r_model_part = current_model.CreateModelPart("ModelPart", 2);
     r_model_part.GetProcessInfo().SetValue(DOMAIN_SIZE, 2);
     r_model_part.AddNodalSolutionStepVariable(DISPLACEMENT);
 
@@ -156,7 +156,7 @@ KRATOS_TEST_CASE_IN_SUITE(TotalLagrangianQ1P0Mixed_2DAndAxisym, KratosStructural
 {
     for (const std::string cl_name : {"LinearElasticPlaneStrain2DLaw", "LinearElasticAxisym2DLaw"}) {
         Model current_model;
-        auto& r_model_part = current_model.CreateModelPart("ModelPart", 1);
+        auto& r_model_part = current_model.CreateModelPart("ModelPart", 2);
         r_model_part.GetProcessInfo().SetValue(DOMAIN_SIZE, 2);
         r_model_part.AddNodalSolutionStepVariable(DISPLACEMENT);
 
