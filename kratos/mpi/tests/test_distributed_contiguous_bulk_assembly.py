@@ -482,6 +482,114 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
                 A_gathered.value_data(), A_ser.value_data(), rtol=1e-13, atol=1e-13)
             self.assertVectorAlmostEqual(b_gathered, np.asarray(b_ser.value_data()), places=10)
 
+    def test_numpy_add_at_assembly_with_python_communication(self):
+        """Same workflow as test_numpy_add_at_assembly_with_communication
+        (BeginAssemble -> np.add.at into the zero-copy value_data() views ->
+        FinalizeAssemble), but the whole communication phase is performed on the
+        Python layer through the mpi4py interface, using the communication
+        schemes exposed by the matrix and the vector. This is the workflow
+        intended to be usable with cupy arrays in the future."""
+        try:
+            from mpi4py import MPI
+        except ImportError:
+            self.skipTest("mpi4py is not available")
+
+        comm = KratosMultiphysics.Testing.GetDefaultDataCommunicator()
+        rank = comm.Rank()
+        local_size = 4
+        mpi_comm = MPI.COMM_WORLD
+
+        all_conn, owner_conn, total_dofs = self.BuildChainSetup(comm, local_size)
+
+        dist_graph = KratosMultiphysics.mpi.DistributedSparseGraph(local_size, comm)
+        for c in owner_conn:
+            dist_graph.AddEntries(c)
+        dist_graph.Finalize()
+
+        A = KratosMultiphysics.mpi.DistributedCsrMatrix(dist_graph)
+        b = KratosMultiphysics.mpi.DistributedSystemVector(dist_graph)
+
+        if len(owner_conn) > 0:
+            conn_np = np.asarray(owner_conn, dtype=np.int32)
+        else:
+            conn_np = np.zeros((0, 2), dtype=np.int32)
+
+        lhs_indices = A.GetEquationIdCsrIndices(conn_np)
+        rhs_indices = b.GetEquationIdVectorIndices(conn_np)
+        lhs_contrib, rhs_contrib = self.BuildContributions(owner_conn)
+
+        # 1 - BeginAssemble (resets the non-local staging slices; builds the vector exporter)
+        A.SetValue(0.0)
+        b.SetValue(0.0)
+        A.BeginAssemble()
+        b.BeginAssemble()
+
+        # 2 - add the local element contributions directly into the zero-copy numpy views
+        if len(owner_conn) > 0:
+            np.add.at(A.value_data(), lhs_indices, lhs_contrib)
+            np.add.at(b.value_data(), rhs_indices, rhs_contrib)
+
+        # 3 - communication phase entirely on the Python layer (mpi4py)
+
+        # 3a - matrix: exchange the non-local cached contributions using the exposed
+        #      communication scheme and scatter-add the received values into the owners
+        A_values = A.value_data()
+        A_scheme = A.GetAssembleCommunicationScheme()
+        A_send_slices = A_scheme["send_slices"]
+        A_recv_slices = A_scheme["recv_slices"]
+        A_recv_value_indices = A_scheme["recv_value_indices"]
+        for partner in A_scheme["colors"].tolist():
+            if partner < 0:
+                continue
+            send_offset, send_count = int(A_send_slices[partner, 0]), int(A_send_slices[partner, 1])
+            recv_offset, recv_count = int(A_recv_slices[partner, 0]), int(A_recv_slices[partner, 1])
+            recv_buffer = np.empty(recv_count, dtype=np.float64)
+            mpi_comm.Sendrecv(
+                sendbuf=[A_values[send_offset:send_offset + send_count], send_count, MPI.DOUBLE],
+                dest=partner, sendtag=0,
+                recvbuf=[recv_buffer, recv_count, MPI.DOUBLE],
+                source=partner, recvtag=0)
+            if recv_count > 0:
+                np.add.at(A_values, A_recv_value_indices[recv_offset:recv_offset + recv_count], recv_buffer)
+
+        # 3b - vector: exchange the staged non-local contributions using the exposed
+        #      communication scheme and add the received values to the local entries
+        b_values = b.value_data()
+        b_scheme = b.GetAssembleCommunicationScheme()
+        b_send_slices = b_scheme["send_slices"]
+        b_send_indices = b_scheme["send_indices"]
+        b_recv_slices = b_scheme["recv_slices"]
+        b_recv_indices = b_scheme["recv_indices"]
+        for partner in b_scheme["colors"].tolist():
+            if partner < 0:
+                continue
+            send_offset, send_count = int(b_send_slices[partner, 0]), int(b_send_slices[partner, 1])
+            recv_offset, recv_count = int(b_recv_slices[partner, 0]), int(b_recv_slices[partner, 1])
+            recv_buffer = np.empty(recv_count, dtype=np.float64)
+            mpi_comm.Sendrecv(
+                sendbuf=[b_values[b_send_indices[send_offset:send_offset + send_count]], send_count, MPI.DOUBLE],
+                dest=partner, sendtag=0,
+                recvbuf=[recv_buffer, recv_count, MPI.DOUBLE],
+                source=partner, recvtag=0)
+            if recv_count > 0:
+                np.add.at(b_values, b_recv_indices[recv_offset:recv_offset + recv_count], recv_buffer)
+        # local contributions (entries of the non-local cache owned by this rank; usually none)
+        send_offset, send_count = int(b_send_slices[rank, 0]), int(b_send_slices[rank, 1])
+        recv_offset, recv_count = int(b_recv_slices[rank, 0]), int(b_recv_slices[rank, 1])
+        if recv_count > 0:
+            np.add.at(
+                b_values,
+                b_recv_indices[recv_offset:recv_offset + recv_count],
+                b_values[b_send_indices[send_offset:send_offset + send_count]])
+
+        A_gathered = A.ToSerialCSR(0)
+        b_gathered = self.GatherVector(comm, b, total_dofs)
+        if rank == 0:
+            A_ser, b_ser = self.BuildSerialReference(all_conn, total_dofs)
+            np.testing.assert_allclose(
+                A_gathered.value_data(), A_ser.value_data(), rtol=1e-13, atol=1e-13)
+            self.assertVectorAlmostEqual(b_gathered, np.asarray(b_ser.value_data()), places=10)
+
 
 if __name__ == '__main__':
     KratosUnittest.main()

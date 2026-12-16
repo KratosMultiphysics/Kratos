@@ -16,6 +16,8 @@
 #include <string>
 #include <iostream>
 #include <functional>
+#include <unordered_map>
+#include <vector>
 
 // External includes
 
@@ -186,6 +188,24 @@ public:
 
     const DataCommunicator& GetComm() const{
         return mrComm;
+    }
+
+    /// Partner rank for each communication color/epoch (-1 = idle epoch).
+    const std::vector<int>& GetCommunicationColors() const noexcept
+    {
+        return mVectorCommColors;
+    }
+
+    /// For each rank r: positions in the source (non-local) data to send to rank r.
+    const std::unordered_map<int, std::vector<IndexType>>& GetPositionWithinData() const noexcept
+    {
+        return mPositionWithinData;
+    }
+
+    /// For each rank r: local destination indices that receive from rank r.
+    const std::unordered_map<int, std::vector<IndexType>>& GetToRecvLocalId() const noexcept
+    {
+        return mToRecvLocalId;
     }
 
     ///@}

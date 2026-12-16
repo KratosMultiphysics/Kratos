@@ -611,6 +611,38 @@ public:
         return mNonLocalValues;
     }
 
+    ///@name Communication graph access (for external/scripted assembly phases)
+    ///@{
+
+    /// Partner rank for each communication epoch of the assembly exchange (-1 = idle epoch).
+    const std::vector<int>& GetAssembleCommunicationColors() const noexcept
+    {
+        return mfem_assemble_colors;
+    }
+
+    /// Per-rank send slices: row r = [offset, count] into value_data() of the contiguous
+    /// block of non-local cached values cached for rows owned by rank r.
+    const DenseMatrix<TIndexType>& GetAssembleSendSlices() const noexcept
+    {
+        return mSendValueSlices;
+    }
+
+    /// Per-rank receive slices: row r = [offset, count] into the flat receive
+    /// scatter-index array returned by GetAssembleRecvValueIndices().
+    const DenseMatrix<TIndexType>& GetAssembleRecvSlices() const noexcept
+    {
+        return mRecvValueSlices;
+    }
+
+    /// Flat array of scatter-add target indices into value_data() for the received
+    /// contributions (per-rank slices defined by GetAssembleRecvSlices()).
+    const std::vector<TIndexType>& GetAssembleRecvValueIndices() const noexcept
+    {
+        return mRecvValueIndices;
+    }
+
+    ///@}
+
     const DataCommunicator& GetComm() const
     {
         return *mpComm;
