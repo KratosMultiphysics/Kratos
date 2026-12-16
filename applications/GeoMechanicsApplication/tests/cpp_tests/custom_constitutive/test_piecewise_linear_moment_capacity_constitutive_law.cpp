@@ -47,8 +47,8 @@ double CalculateMomentForCurvature(PiecewiseLinearMomentCapacityPlaneStrainConst
     auto strain_vector = UblasUtilities::CreateVector({0.0, Curvature, 0.0});
     parameters.SetStrainVector(strain_vector);
 
-    const auto cl_strain_size  = rLaw.GetStrainSize();
-    Vector     stress_vector   = ZeroVector(cl_strain_size);
+    const auto cl_strain_size = rLaw.GetStrainSize();
+    Vector     stress_vector  = ZeroVector(cl_strain_size);
     parameters.SetStressVector(stress_vector);
 
     Matrix constitutive_matrix = ZeroMatrix(cl_strain_size, cl_strain_size);
@@ -86,8 +86,8 @@ void FinalizeForCurvature(PiecewiseLinearMomentCapacityPlaneStrainConstitutiveLa
     auto strain_vector = UblasUtilities::CreateVector({0.0, Curvature, 0.0});
     parameters.SetStrainVector(strain_vector);
 
-    const auto cl_strain_size  = rLaw.GetStrainSize();
-    Vector     stress_vector   = ZeroVector(cl_strain_size);
+    const auto cl_strain_size = rLaw.GetStrainSize();
+    Vector     stress_vector  = ZeroVector(cl_strain_size);
     parameters.SetStressVector(stress_vector);
 
     Matrix constitutive_matrix = ZeroMatrix(cl_strain_size, cl_strain_size);
@@ -320,8 +320,8 @@ KRATOS_TEST_CASE_IN_SUITE(PiecewiseLinearMomentCapacityConstitutiveLaw_ComputeCo
     Vector     dummy_vector;
     law.InitializeMaterial(properties, geometry, dummy_vector);
 
-    auto parameters            = ConstitutiveLaw::Parameters{};
-    auto strain_vector         = UblasUtilities::CreateVector({0.01, 0.04, 0.03});
+    auto   parameters          = ConstitutiveLaw::Parameters{};
+    auto   strain_vector       = UblasUtilities::CreateVector({0.01, 0.04, 0.03});
     Vector stress_vector       = ZeroVector(3);
     Matrix constitutive_matrix = ZeroMatrix(1, 1);
     parameters.SetStrainVector(strain_vector);

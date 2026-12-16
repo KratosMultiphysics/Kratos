@@ -738,7 +738,7 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_LeftHandSideContainsMaterialCo
         CreateExpectedStiffnessMatrixForHorizontal2Plus2NodedElement(normal_stiffness, shear_stiffness);
     const Matrix expected_up_block_matrix = ZeroMatrix(number_of_u_dofs, number_of_pw_dofs);
     const Matrix expected_pu_block_matrix = ZeroMatrix(number_of_pw_dofs, number_of_u_dofs);
-    const auto expected_pp_block_matrix   =
+    const auto   expected_pp_block_matrix =
         CreateExpectedPermeabilityMatrixForHorizontal2Plus2NodedElement(0.0125);
     AssertLHSMatrixBlocksAreNear(actual_left_hand_side, expected_uu_block_matrix,
                                  expected_up_block_matrix, expected_pu_block_matrix,
@@ -1368,9 +1368,9 @@ KRATOS_TEST_CASE_IN_SUITE(UPwTriangleInterfaceElement_RightHandSideEqualsMinusIn
     element.CalculateRightHandSide(actual_right_hand_side, ProcessInfo{});
 
     // Assert
-    constexpr auto number_of_u_dofs      = std::size_t{6 * 3};
-    constexpr auto number_of_pw_dofs     = std::size_t{6};
-    const auto expected_u_block_vector   = ExpectedStiffnessForceOfLinearTriangularInterfaceElement();
+    constexpr auto number_of_u_dofs    = std::size_t{6 * 3};
+    constexpr auto number_of_pw_dofs   = std::size_t{6};
+    const auto expected_u_block_vector = ExpectedStiffnessForceOfLinearTriangularInterfaceElement();
     const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
@@ -1402,7 +1402,7 @@ KRATOS_TEST_CASE_IN_SUITE(UPwTriangleInterfaceElement_RightHandSideEqualsMinusIn
     constexpr auto number_of_pw_dofs = std::size_t{6};
     ASSERT_EQ(actual_right_hand_side.size(), number_of_u_dofs + number_of_pw_dofs);
 
-    const auto expected_u_block_vector   = UblasUtilities::CreateVector(
+    const auto expected_u_block_vector = UblasUtilities::CreateVector(
         {5.0 / 3.0, 10.0 / 3.0, 10, 5.0 / 3.0, 10.0 / 3.0, 10, 5.0 / 3.0, 10.0 / 3.0, 10.0, -5.0 / 3.0,
          -10.0 / 3.0, -10.0, -5.0 / 3.0, -10.0 / 3.0, -10, -5.0 / 3.0, -10.0 / 3.0, -10.0});
     const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
@@ -1491,7 +1491,7 @@ KRATOS_TEST_CASE_IN_SUITE(UPwTriangleInterfaceElement_ReturnsExpectedLeftAndRigh
                                  expected_up_block_matrix, expected_pu_block_matrix,
                                  expected_pp_block_matrix, number_of_u_dofs, number_of_pw_dofs);
 
-    const auto expected_u_block_vector   = ExpectedStiffnessForceOfLinearTriangularInterfaceElement();
+    const auto expected_u_block_vector = ExpectedStiffnessForceOfLinearTriangularInterfaceElement();
     const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
@@ -2447,7 +2447,7 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_VerticalInterfaceFluidBodyFlow
     constexpr auto number_of_pw_dofs       = std::size_t{4};
     const Vector   expected_u_block_vector = ZeroVector(number_of_u_dofs);
     // The fluid body flow of a vertical interface subjected to vertical gravity should be zero
-    const Vector expected_p_block_vector   = ZeroVector(number_of_pw_dofs);
+    const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
@@ -2589,7 +2589,7 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_Horizontal3D8plus8DiffOrderInt
     constexpr auto number_of_pw_dofs       = std::size_t{8};
     const Vector   expected_u_block_vector = ZeroVector(number_of_u_dofs);
     // The fluid body flow of a horizontal interface subjected to vertical gravity should be zero
-    const Vector   expected_p_block_vector = ZeroVector(number_of_pw_dofs);
+    const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
@@ -2670,7 +2670,7 @@ KRATOS_TEST_CASE_IN_SUITE(UPwLineInterfaceElement_Vertical3D8plus8DiffOrderInter
     constexpr auto number_of_pw_dofs       = std::size_t{8};
     const Vector   expected_u_block_vector = ZeroVector(number_of_u_dofs);
     // The fluid body flow of a vertical interface subjected to vertical gravity should be zero
-    const Vector   expected_p_block_vector = ZeroVector(number_of_pw_dofs);
+    const Vector expected_p_block_vector = ZeroVector(number_of_pw_dofs);
     AssertRHSVectorBlocksAreNear(actual_right_hand_side, expected_u_block_vector,
                                  expected_p_block_vector, number_of_u_dofs, number_of_pw_dofs);
 }
