@@ -55,19 +55,6 @@
 namespace Kratos {
 
 
-// "Hey compiler trust me, my arrays are aligned so try vectorizing my loops over them."
-// Note: Intel LLVM (icx-cl) defines __clang__ but __builtin_assume_aligned triggers an ICE
-// in its clang frontend, so we exclude it via __INTEL_LLVM_COMPILER.
-#if (defined(__GNUC__) || defined(__clang__)) && !defined(__INTEL_LLVM_COMPILER)
-#define KRATOS_GET_ALIGNED_INDEX_ARRAY(POINTER_TYPE, POINTER_NAME, POINTER_VALUE)                                                   \
-    POINTER_TYPE __restrict POINTER_NAME = (POINTER_TYPE) __builtin_assume_aligned(POINTER_VALUE, CHAR_BIT * sizeof(POINTER_TYPE));
-#else
-// Someone can figure out how to encourage AVX on MSVC/Intel LLVM, I won't.
-#define KRATOS_GET_ALIGNED_INDEX_ARRAY(POINTER_TYPE, POINTER_NAME, POINTER_VALUE)   \
-    POINTER_TYPE POINTER_NAME = POINTER_VALUE;
-#endif
-
-
 /** @brief Computes \f$ A += c * B \f$.
  *  @tparam TValue Value type of the operand matrices.
  *  @param rLeft Left hand side matrix to add the scaled right hand matrix to.
@@ -694,55 +681,55 @@ void BalancedProduct(const typename TLHSSparse::MatrixType& rLhs,
     partition.back() = rLhs.nnz();
 
     // Compute matrix-vector product.
-    #define KRATOS_BALANCED_MATRIX_VECTOR_PRODUCT(OPERATOR)                                                                                 \
-        IndexPartition<typename TLHSSparse::IndexType>(thread_count).for_each(                                                              \
-        [&rLhs, &rRhs, &rOutput, &partition, Coefficient](const typename TLHSSparse::IndexType i_chunk){                                    \
-            (void)Coefficient; /*<== suppress unused capture warnings*/                                                                     \
-            /* Define the entry range to compute on. */                                                                                     \
-            const auto i_chunk_begin = partition[i_chunk];                                                                                  \
-            const auto i_chunk_end = partition[i_chunk + 1];                                                                                \
-                                                                                                                                            \
-            /* Find the initial row's index. */                                                                                             \
-            const auto it_initial_row = std::lower_bound(rLhs.index1_data().begin(),                                                        \
-                                                         rLhs.index1_data().end(),                                                          \
-                                                         static_cast<typename TLHSSparse::IndexType>(i_chunk_begin));                       \
-            typename TLHSSparse::IndexType i_row = std::distance(rLhs.index1_data().begin(), it_initial_row);                               \
-            if (rLhs.index1_data()[i_row] != i_chunk_begin) --i_row;                                                                        \
-                                                                                                                                            \
-            do {                                                                                                                            \
-                const auto i_row_begin = rLhs.index1_data()[i_row];                                                                         \
-                const auto i_row_end = rLhs.index1_data()[i_row + 1];                                                                       \
-                                                                                                                                            \
-                const auto i_begin = std::max(i_row_begin, i_chunk_begin);                                                                  \
-                const auto i_end = std::min(i_row_end, i_chunk_end);                                                                        \
-                const typename TLHSSparse::IndexType chunk_size = i_end - i_begin;                                                          \
-                                                                                                                                            \
-                auto contribution = static_cast<typename TOutputSparse::DataType>(0);                                                       \
-                                                                                                                                            \
-                KRATOS_GET_ALIGNED_INDEX_ARRAY(const typename TLHSSparse::IndexType*, it_column, &*(rLhs.index2_data().begin() + i_begin)); \
-                KRATOS_GET_ALIGNED_INDEX_ARRAY(const typename TLHSSparse::DataType*, it_entry, &*(rLhs.value_data().begin() + i_begin));    \
-                KRATOS_GET_ALIGNED_INDEX_ARRAY(const typename TRHSSparse::DataType*, it_rhs, &*rRhs.begin());                               \
-                                                                                                                                            \
-                for (typename TLHSSparse::IndexType i=0; i<chunk_size; ++i) {                                                               \
-                    const auto i_column = it_column[i];                                                                                     \
-                    const auto entry = it_entry[i];                                                                                         \
-                    contribution += entry * it_rhs[i_column];                                                                               \
-                } /* for i_entry in range(i_begin, i_end) */                                                                                \
-                                                                                                                                            \
-                if constexpr (std::is_same_v<OPERATOR,std::plus<typename TOutputSparse::DataType>>) {                                       \
-                    AtomicAdd(rOutput[i_row], contribution);                                                                                \
-                } else if constexpr (std::is_same_v<OPERATOR,std::minus<typename TOutputSparse::DataType>>) {                               \
-                    AtomicSub(rOutput[i_row], contribution);                                                                                \
-                } else if constexpr (std::is_same_v<OPERATOR,std::multiplies<typename TOutputSparse::DataType>>) {                          \
-                    AtomicAdd(rOutput[i_row], Coefficient * contribution);                                                                  \
-                } else {                                                                                                                    \
-                    static_assert(std::is_same_v<OPERATOR,void>, "unsupported operator");                                                   \
-                }                                                                                                                           \
-                                                                                                                                            \
-                ++i_row;                                                                                                                    \
-                if (i_end == i_chunk_end)                                                                                                   \
-                    break;                                                                                                                  \
-            } while (true);                                                                                                                 \
+    #define KRATOS_BALANCED_MATRIX_VECTOR_PRODUCT(OPERATOR)                                                           \
+        IndexPartition<typename TLHSSparse::IndexType>(thread_count).for_each(                                        \
+        [&rLhs, &rRhs, &rOutput, &partition, Coefficient](const typename TLHSSparse::IndexType i_chunk){              \
+            (void)Coefficient; /*<== suppress unused capture warnings*/                                               \
+            /* Define the entry range to compute on. */                                                               \
+            const auto i_chunk_begin = partition[i_chunk];                                                            \
+            const auto i_chunk_end = partition[i_chunk + 1];                                                          \
+                                                                                                                      \
+            /* Find the initial row's index. */                                                                       \
+            const auto it_initial_row = std::lower_bound(rLhs.index1_data().begin(),                                  \
+                                                         rLhs.index1_data().end(),                                    \
+                                                         static_cast<typename TLHSSparse::IndexType>(i_chunk_begin)); \
+            typename TLHSSparse::IndexType i_row = std::distance(rLhs.index1_data().begin(), it_initial_row);         \
+            if (rLhs.index1_data()[i_row] != i_chunk_begin) --i_row;                                                  \
+                                                                                                                      \
+            do {                                                                                                      \
+                const auto i_row_begin = rLhs.index1_data()[i_row];                                                   \
+                const auto i_row_end = rLhs.index1_data()[i_row + 1];                                                 \
+                                                                                                                      \
+                const auto i_begin = std::max(i_row_begin, i_chunk_begin);                                            \
+                const auto i_end = std::min(i_row_end, i_chunk_end);                                                  \
+                const typename TLHSSparse::IndexType chunk_size = i_end - i_begin;                                    \
+                                                                                                                      \
+                auto contribution = static_cast<typename TOutputSparse::DataType>(0);                                 \
+                                                                                                                      \
+                const typename TLHSSparse::IndexType* it_column = &*(rLhs.index2_data().begin() + i_begin);           \
+                const typename TLHSSparse::DataType* it_entry = &*(rLhs.value_data().begin() + i_begin);              \
+                const typename TRHSSparse::DataType* it_rhs = &*rRhs.begin();                                         \
+                                                                                                                      \
+                for (typename TLHSSparse::IndexType i=0; i<chunk_size; ++i) {                                         \
+                    const auto i_column = it_column[i];                                                               \
+                    const auto entry = it_entry[i];                                                                   \
+                    contribution += entry * it_rhs[i_column];                                                         \
+                } /* for i_entry in range(i_begin, i_end) */                                                          \
+                                                                                                                      \
+                if constexpr (std::is_same_v<OPERATOR,std::plus<typename TOutputSparse::DataType>>) {                 \
+                    AtomicAdd(rOutput[i_row], contribution);                                                          \
+                } else if constexpr (std::is_same_v<OPERATOR,std::minus<typename TOutputSparse::DataType>>) {         \
+                    AtomicSub(rOutput[i_row], contribution);                                                          \
+                } else if constexpr (std::is_same_v<OPERATOR,std::multiplies<typename TOutputSparse::DataType>>) {    \
+                    AtomicAdd(rOutput[i_row], Coefficient * contribution);                                            \
+                } else {                                                                                              \
+                    static_assert(std::is_same_v<OPERATOR,void>, "unsupported operator");                             \
+                }                                                                                                     \
+                                                                                                                      \
+                ++i_row;                                                                                              \
+                if (i_end == i_chunk_end)                                                                             \
+                    break;                                                                                            \
+            } while (true);                                                                                           \
         }) /* for i_chunk in range(thread_count) */
 
     if (Coefficient == static_cast<typename TOutputSparse::DataType>(1)) {
