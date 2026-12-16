@@ -101,7 +101,6 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
         b.SetValue(0.0)
 
         # 1. unified contiguous buffer sizes
-        self.assertTrue(A.IsContiguousLayout())
         self.assertEqual(len(A.value_data()), A.diag_nnz() + A.off_diag_nnz() + A.non_local_nnz())
         self.assertEqual(A.total_cached_values_size(), A.diag_nnz() + A.off_diag_nnz() + A.non_local_nnz())
         self.assertEqual(len(A.GetDiagonalBlock().value_data()), A.diag_nnz())

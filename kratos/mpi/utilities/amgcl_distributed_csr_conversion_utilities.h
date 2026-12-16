@@ -137,6 +137,11 @@ public:
         // mOffDiagonalGlobalIds
         // mfem_assemble_colors
 
+        // The matrix was filled through low-level block manipulation, so consolidate the
+        // diagonal/off-diagonal blocks into the contiguous master storage (the amgcl remote
+        // block has the same row count as the local one, as RebuildContiguousLayout requires)
+        pAconverted->RebuildContiguousLayout();
+
         return pAconverted;
     }
 

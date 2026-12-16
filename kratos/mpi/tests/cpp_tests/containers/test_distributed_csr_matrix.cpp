@@ -119,9 +119,9 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixConstruction, KratosMPICoreFastSui
 
 KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixCopyReconstructsAccessPointers, KratosMPICoreFastSuite)
 {
-    //A copy of a DistributedCsrMatrix does not copy its direct-access (send/recv) communication
-    //pointers: they are rebuilt from the IJ index lists in ReconstructDirectAccessVectors().
-    //Those pointers are only consumed by FinalizeAssemble(), so we check that a copied matrix
+    //A copy of a DistributedCsrMatrix duplicates the contiguous master storage together with
+    //the rank-indexed communication metadata (send slices, recv slices, recv scatter indices).
+    //The metadata is only consumed by FinalizeAssemble(), so we check that a copied matrix
     //communicates exactly like the original one in a subsequent assembly cycle.
     using IndexType = DistributedSparseContainersTestUtilities::IndexType;
     const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
@@ -156,7 +156,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixCopyReconstructsAccessPointers, Kr
         KRATOS_EXPECT_NEAR(A.GetLocalDataByGlobalId(global_i, global_j), item.second, 1e-14);
     }
 
-    //Copy ctor triggers ReconstructDirectAccessVectors()
+    //Copy ctor duplicates the master storage and the communication metadata
     DistributedCsrMatrix<double, IndexType> B(A);
 
     //Right after copying, B must hold the same values as A
@@ -167,7 +167,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixCopyReconstructsAccessPointers, Kr
     }
 
     //Second identical assembly pass on both matrices. On B this exercises the communication
-    //pointers rebuilt by the copy: if they are wrong, B silently loses the neighbor contributions.
+    //metadata copied by the copy ctor: if it is wrong, B silently loses the neighbor contributions.
     A.BeginAssemble();
     B.BeginAssemble();
     for(const auto& c : connectivities) {

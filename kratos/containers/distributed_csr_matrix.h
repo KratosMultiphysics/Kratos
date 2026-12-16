@@ -17,7 +17,6 @@
 #include <memory>
 #include <vector>
 #include <map>
-#include <unordered_map>
 #include <algorithm>
 #include <limits>
 #include <cmath>
@@ -132,23 +131,21 @@ public:
         // 2. Count non-local cached entries (ordered by owner rank 0..CommSize-1, then ascending GlobalI)
         const auto& nonlocal_graphs = rSparseGraph.GetNonLocalGraphs();
         const std::size_t num_ranks = nonlocal_graphs.size();
-        std::vector<TIndexType> rank_nl_row_begin(num_ranks, 0);
-        std::vector<TIndexType> rank_nl_row_end(num_ranks, 0);
-        std::vector<TIndexType> rank_nl_val_offset(num_ranks, 0);
-        std::vector<TIndexType> rank_nl_val_size(num_ranks, 0);
+        // Per-rank non-local info: [nl_row_begin, nl_row_end, nl_val_offset, nl_val_size]
+        DenseMatrix<TIndexType> rank_nl_info(num_ranks, 4);
 
         TIndexType num_nonlocal_rows = 0;
         mNonLocalNnz = 0;
         for (std::size_t rank = 0; rank < num_ranks; ++rank) {
-            rank_nl_row_begin[rank] = num_nonlocal_rows;
-            rank_nl_val_offset[rank] = mNonLocalNnz;
+            rank_nl_info(rank, 0) = num_nonlocal_rows;
+            rank_nl_info(rank, 2) = mNonLocalNnz;
             const auto& r_nl_graph = nonlocal_graphs[rank];
             for (auto row_it = r_nl_graph.begin(); row_it != r_nl_graph.end(); ++row_it) {
                 num_nonlocal_rows += 1;
                 mNonLocalNnz += (*row_it).size();
             }
-            rank_nl_row_end[rank] = num_nonlocal_rows;
-            rank_nl_val_size[rank] = mNonLocalNnz - rank_nl_val_offset[rank];
+            rank_nl_info(rank, 1) = num_nonlocal_rows;
+            rank_nl_info(rank, 3) = mNonLocalNnz - rank_nl_info(rank, 2);
         }
 
         // 3. Allocate unified contiguous master buffers and bind non-owning block views
@@ -252,17 +249,14 @@ public:
         }
 
         // 7. Set up MPI assembly schedule over the contiguous non-local send slices
-        PrepareNonLocalCommunications(
-            rSparseGraph,
-            rank_nl_row_begin,
-            rank_nl_row_end,
-            rank_nl_val_offset,
-            rank_nl_val_size);
+        PrepareNonLocalCommunications(rSparseGraph, rank_nl_info);
 
         // 8. Mount importer for SpMV calculations
         auto pimporter = Kratos::make_unique<DistributedVectorImporter<TDataType,TIndexType>>(
             GetComm(), mOffDiagonalGlobalIds, GetColNumbering());
         mpVectorImporter.swap(pimporter);
+
+        ValidateContiguousLayout();
     }
 
     /// Copy constructor
@@ -282,34 +276,36 @@ public:
           mOffDiagonalGlobalIds(rOtherMatrix.mOffDiagonalGlobalIds),
           mfem_assemble_colors(rOtherMatrix.mfem_assemble_colors),
           mSendValueSlices(rOtherMatrix.mSendValueSlices),
+          mRecvValueSlices(rOtherMatrix.mRecvValueSlices),
           mRecvValueIndices(rOtherMatrix.mRecvValueIndices),
           mpVectorImporter(rOtherMatrix.mpVectorImporter
               ? Kratos::make_unique<DistributedVectorImporter<TDataType,TIndexType>>(*rOtherMatrix.mpVectorImporter)
               : nullptr)
     {
-        if (rOtherMatrix.mIsContiguousLayout) {
-            AllocateMasterBuffers(rOtherMatrix.mRowIndices.size(), rOtherMatrix.mValuesVector.size());
-            IndexPartition<TIndexType>(mRowIndices.size()).for_each([&](TIndexType i) {
-                mRowIndices[i] = rOtherMatrix.mRowIndices[i];
-            });
-            IndexPartition<TIndexType>(mColIndices.size()).for_each([&](TIndexType i) {
-                mColIndices[i] = rOtherMatrix.mColIndices[i];
-            });
-            IndexPartition<TIndexType>(mValuesVector.size()).for_each([&](TIndexType i) {
-                mValuesVector[i] = rOtherMatrix.mValuesVector[i];
-            });
+        // The contiguous master layout is an invariant: the source must already be bound
+        KRATOS_DEBUG_ERROR_IF(rOtherMatrix.GetDiagonalBlock().IsOwnerOfData())
+            << "DistributedCsrMatrix copy constructor requires a matrix with contiguous master storage. "
+            << "Call RebuildContiguousLayout() on the source matrix first." << std::endl;
 
-            BindViews(
-                rOtherMatrix.GetDiagonalBlock().size1(),
-                rOtherMatrix.GetDiagonalBlock().size2(),
-                rOtherMatrix.GetOffDiagonalBlock().size1(),
-                rOtherMatrix.GetOffDiagonalBlock().size2(),
-                mNonLocalRowGlobalIds.size());
-        } else {
-            // Fallback for low-level externally populated block matrices
-            mpDiagonalBlock = Kratos::make_unique<BlockMatrixType>(rOtherMatrix.GetDiagonalBlock());
-            mpOffDiagonalBlock = Kratos::make_unique<BlockMatrixType>(rOtherMatrix.GetOffDiagonalBlock());
-        }
+        AllocateMasterBuffers(rOtherMatrix.mRowIndices.size(), rOtherMatrix.mValuesVector.size());
+        IndexPartition<TIndexType>(mRowIndices.size()).for_each([&](TIndexType i) {
+            mRowIndices[i] = rOtherMatrix.mRowIndices[i];
+        });
+        IndexPartition<TIndexType>(mColIndices.size()).for_each([&](TIndexType i) {
+            mColIndices[i] = rOtherMatrix.mColIndices[i];
+        });
+        IndexPartition<TIndexType>(mValuesVector.size()).for_each([&](TIndexType i) {
+            mValuesVector[i] = rOtherMatrix.mValuesVector[i];
+        });
+
+        BindViews(
+            rOtherMatrix.GetDiagonalBlock().size1(),
+            rOtherMatrix.GetDiagonalBlock().size2(),
+            rOtherMatrix.GetOffDiagonalBlock().size1(),
+            rOtherMatrix.GetOffDiagonalBlock().size2(),
+            mNonLocalRowGlobalIds.size());
+
+        ValidateContiguousLayout();
     }
 
     /// Move constructor
@@ -318,7 +314,6 @@ public:
           mpRowNumbering(std::move(rOtherMatrix.mpRowNumbering)),
           mpColNumbering(std::move(rOtherMatrix.mpColNumbering)),
           mIsOwnerOfData(rOtherMatrix.mIsOwnerOfData),
-          mIsContiguousLayout(rOtherMatrix.mIsContiguousLayout),
           mpRowIndicesData(rOtherMatrix.mpRowIndicesData),
           mpColIndicesData(rOtherMatrix.mpColIndicesData),
           mpValuesVectorData(rOtherMatrix.mpValuesVectorData),
@@ -338,7 +333,9 @@ public:
           mOffDiagonalGlobalIds(std::move(rOtherMatrix.mOffDiagonalGlobalIds)),
           mfem_assemble_colors(std::move(rOtherMatrix.mfem_assemble_colors)),
           mSendValueSlices(std::move(rOtherMatrix.mSendValueSlices)),
+          mRecvValueSlices(std::move(rOtherMatrix.mRecvValueSlices)),
           mRecvValueIndices(std::move(rOtherMatrix.mRecvValueIndices)),
+          mRecvValueStaging(std::move(rOtherMatrix.mRecvValueStaging)),
           mpVectorImporter(std::move(rOtherMatrix.mpVectorImporter))
     {
         rOtherMatrix.ResetMovedFromState();
@@ -354,7 +351,6 @@ public:
             mpRowNumbering = std::move(rOtherMatrix.mpRowNumbering);
             mpColNumbering = std::move(rOtherMatrix.mpColNumbering);
             mIsOwnerOfData = rOtherMatrix.mIsOwnerOfData;
-            mIsContiguousLayout = rOtherMatrix.mIsContiguousLayout;
             mpRowIndicesData = rOtherMatrix.mpRowIndicesData;
             mpColIndicesData = rOtherMatrix.mpColIndicesData;
             mpValuesVectorData = rOtherMatrix.mpValuesVectorData;
@@ -374,7 +370,9 @@ public:
             mOffDiagonalGlobalIds = std::move(rOtherMatrix.mOffDiagonalGlobalIds);
             mfem_assemble_colors = std::move(rOtherMatrix.mfem_assemble_colors);
             mSendValueSlices = std::move(rOtherMatrix.mSendValueSlices);
+            mRecvValueSlices = std::move(rOtherMatrix.mRecvValueSlices);
             mRecvValueIndices = std::move(rOtherMatrix.mRecvValueIndices);
+            mRecvValueStaging = std::move(rOtherMatrix.mRecvValueStaging);
             mpVectorImporter = std::move(rOtherMatrix.mpVectorImporter);
 
             rOtherMatrix.ResetMovedFromState();
@@ -417,8 +415,10 @@ public:
         mOffDiagonalGlobalIds.resize(0, false);
 
         mfem_assemble_colors.clear();
-        mSendValueSlices.clear();
+        mSendValueSlices.resize(0, 0, false);
+        mRecvValueSlices.resize(0, 0, false);
         mRecvValueIndices.clear();
+        mRecvValueStaging.clear();
 
         mpVectorImporter.reset();
     }
@@ -429,7 +429,9 @@ public:
      */
     void RebuildContiguousLayout()
     {
-        if (mIsContiguousLayout) {
+        // Idempotence guard: if the blocks are already non-owning views over the master
+        // buffers, the contiguous layout has been established and there is nothing to do
+        if (!GetDiagonalBlock().IsOwnerOfData()) {
             return;
         }
 
@@ -483,7 +485,6 @@ public:
         // Release old block-owned buffers and rebind as non-owning views
         ReleaseMasterBuffers();
         mIsOwnerOfData = true;
-        mIsContiguousLayout = true;
         mpRowIndicesData = p_new_rows;
         mpColIndicesData = p_new_cols;
         mpValuesVectorData = p_new_vals;
@@ -496,11 +497,8 @@ public:
             : Kratos::span<TDataType>();
 
         BindViews(n_rows_diag, n_cols_diag, n_rows_offdiag, n_cols_offdiag, 0);
-    }
 
-    inline bool IsContiguousLayout() const noexcept
-    {
-        return mIsContiguousLayout;
+        ValidateContiguousLayout();
     }
 
     inline const DistributedNumbering<TIndexType>& GetRowNumbering() const
@@ -712,9 +710,6 @@ public:
      */
     TIndexType FindValueIndex(const TIndexType GlobalI, const TIndexType GlobalJ) const
     {
-        KRATOS_DEBUG_ERROR_IF(!mIsContiguousLayout)
-            << "FindValueIndex requires contiguous master storage. Call RebuildContiguousLayout() first." << std::endl;
-
         if (GetRowNumbering().IsLocal(GlobalI)) {
             const TIndexType local_i = GetRowNumbering().LocalId(GlobalI);
             if (GetColNumbering().IsLocal(GlobalJ)) {
@@ -764,19 +759,7 @@ public:
 
     bool Has(const TIndexType GlobalI, const TIndexType GlobalJ) const
     {
-        if (mIsContiguousLayout) {
-            return FindValueIndex(GlobalI, GlobalJ) != std::numeric_limits<TIndexType>::max();
-        }
-        if (GetRowNumbering().IsLocal(GlobalI)) {
-            const TIndexType local_i = GetRowNumbering().LocalId(GlobalI);
-            if (GetColNumbering().IsLocal(GlobalJ)) {
-                return GetDiagonalBlock().Has(local_i, GetColNumbering().LocalId(GlobalJ));
-            }
-            const auto it = mOffDiagonalLocalIds.find(GlobalJ);
-            if (it == mOffDiagonalLocalIds.end()) return false;
-            return GetOffDiagonalBlock().Has(local_i, it->second);
-        }
-        return false;
+        return FindValueIndex(GlobalI, GlobalJ) != std::numeric_limits<TIndexType>::max();
     }
 
     TDataType& GetLocalDataByGlobalId(TIndexType GlobalI, TIndexType GlobalJ)
@@ -970,28 +953,27 @@ public:
     {
         auto& rComm = GetComm();
 
-        std::vector<TDataType> send_data;
-        std::vector<TDataType> recv_data;
-
         for (auto color : mfem_assemble_colors) {
             if (color >= 0) {
-                const auto& r_send_slice = mSendValueSlices.at(static_cast<unsigned int>(color));
-                const auto& r_recv_indices = mRecvValueIndices.at(static_cast<unsigned int>(color));
+                const auto ucolor = static_cast<unsigned int>(color);
 
-                const TIndexType send_offset = r_send_slice.first;
-                const TIndexType send_count = r_send_slice.second;
+                const TIndexType send_offset = mSendValueSlices(ucolor, 0);
+                const TIndexType send_count = mSendValueSlices(ucolor, 1);
+                const TIndexType recv_offset = mRecvValueSlices(ucolor, 0);
+                const TIndexType recv_count = mRecvValueSlices(ucolor, 1);
 
-                // Contiguous block copy directly from the master values buffer
-                send_data.assign(
-                    mValuesVector.begin() + send_offset,
-                    mValuesVector.begin() + send_offset + send_count);
-                recv_data.resize(r_recv_indices.size());
+                // Zero-copy send: the contiguous slice of master values (entries cached for rows owned
+                // by rank 'color') is communicated directly from its master storage. The scatter-add
+                // targets below are rows owned by this rank, hence the communicated segments are disjoint
+                mRecvValueStaging.resize(recv_count);
 
-                rComm.SendRecv(send_data, color, 0, recv_data, color, 0);
+                rComm.SendRecv(
+                    mValuesVector.data() + send_offset, static_cast<int>(send_count), color, 0,
+                    mRecvValueStaging.data(), static_cast<int>(recv_count), color, 0);
 
                 // All (I, J) entries received within a single color are pairwise distinct, allowing parallel scatter-add
-                IndexPartition<TIndexType>(recv_data.size()).for_each([&](TIndexType i) {
-                    mValuesVector[r_recv_indices[i]] += recv_data[i];
+                IndexPartition<TIndexType>(recv_count).for_each([&](TIndexType i) {
+                    mValuesVector[mRecvValueIndices[recv_offset + i]] += mRecvValueStaging[i];
                 });
             }
         }
@@ -1007,39 +989,24 @@ public:
         KRATOS_DEBUG_ERROR_IF(rMatrixInput.size2() != EquationId.size())
             << "sizes of matrix and equation id do not match in Assemble" << std::endl;
 
-        if (mIsContiguousLayout) {
-            for (unsigned int i = 0; i < EquationId.size(); ++i) {
-                const TIndexType global_i = EquationId[i];
-                for (unsigned int j = 0; j < EquationId.size(); ++j) {
-                    const TIndexType global_j = EquationId[j];
-                    const TIndexType flat_idx = FindValueIndex(global_i, global_j);
-                    KRATOS_DEBUG_ERROR_IF(flat_idx == std::numeric_limits<TIndexType>::max())
-                        << "Entry (" << global_i << ", " << global_j << ") not found in DistributedCsrMatrix::Assemble" << std::endl;
-                    AtomicAdd(mValuesVector[flat_idx], rMatrixInput(i, j));
-                }
-            }
-        } else {
-            for (unsigned int i = 0; i < EquationId.size(); ++i) {
-                const TIndexType global_i = EquationId[i];
-                for (unsigned int j = 0; j < EquationId.size(); ++j) {
-                    TDataType& value = GetLocalDataByGlobalId(global_i, EquationId[j]);
-                    AtomicAdd(value, rMatrixInput(i, j));
-                }
+        for (unsigned int i = 0; i < EquationId.size(); ++i) {
+            const TIndexType global_i = EquationId[i];
+            for (unsigned int j = 0; j < EquationId.size(); ++j) {
+                const TIndexType global_j = EquationId[j];
+                const TIndexType flat_idx = FindValueIndex(global_i, global_j);
+                KRATOS_DEBUG_ERROR_IF(flat_idx == std::numeric_limits<TIndexType>::max())
+                    << "Entry (" << global_i << ", " << global_j << ") not found in DistributedCsrMatrix::Assemble" << std::endl;
+                AtomicAdd(mValuesVector[flat_idx], rMatrixInput(i, j));
             }
         }
     }
 
     void AssembleEntry(const TDataType Value, const TIndexType GlobalI, const TIndexType GlobalJ)
     {
-        if (mIsContiguousLayout) {
-            const TIndexType flat_idx = FindValueIndex(GlobalI, GlobalJ);
-            KRATOS_DEBUG_ERROR_IF(flat_idx == std::numeric_limits<TIndexType>::max())
-                << "Entry (" << GlobalI << ", " << GlobalJ << ") not found in DistributedCsrMatrix::AssembleEntry" << std::endl;
-            AtomicAdd(mValuesVector[flat_idx], Value);
-        } else {
-            TDataType& v = GetLocalDataByGlobalId(GlobalI, GlobalJ);
-            AtomicAdd(v, Value);
-        }
+        const TIndexType flat_idx = FindValueIndex(GlobalI, GlobalJ);
+        KRATOS_DEBUG_ERROR_IF(flat_idx == std::numeric_limits<TIndexType>::max())
+            << "Entry (" << GlobalI << ", " << GlobalJ << ") not found in DistributedCsrMatrix::AssembleEntry" << std::endl;
+        AtomicAdd(mValuesVector[flat_idx], Value);
     }
 
     template<class TMatrixType, class TIndexVectorType>
@@ -1053,24 +1020,14 @@ public:
         KRATOS_DEBUG_ERROR_IF(rMatrixInput.size2() != ColEquationId.size())
             << "sizes of matrix and equation id do not match in Assemble" << std::endl;
 
-        if (mIsContiguousLayout) {
-            for (unsigned int i = 0; i < RowEquationId.size(); ++i) {
-                const TIndexType global_i = RowEquationId[i];
-                for (unsigned int j = 0; j < ColEquationId.size(); ++j) {
-                    const TIndexType global_j = ColEquationId[j];
-                    const TIndexType flat_idx = FindValueIndex(global_i, global_j);
-                    KRATOS_DEBUG_ERROR_IF(flat_idx == std::numeric_limits<TIndexType>::max())
-                        << "Entry (" << global_i << ", " << global_j << ") not found in DistributedCsrMatrix::Assemble" << std::endl;
-                    AtomicAdd(mValuesVector[flat_idx], rMatrixInput(i, j));
-                }
-            }
-        } else {
-            for (unsigned int i = 0; i < RowEquationId.size(); ++i) {
-                const TIndexType global_i = RowEquationId[i];
-                for (unsigned int j = 0; j < ColEquationId.size(); ++j) {
-                    TDataType& value = GetLocalDataByGlobalId(global_i, ColEquationId[j]);
-                    AtomicAdd(value, rMatrixInput(i, j));
-                }
+        for (unsigned int i = 0; i < RowEquationId.size(); ++i) {
+            const TIndexType global_i = RowEquationId[i];
+            for (unsigned int j = 0; j < ColEquationId.size(); ++j) {
+                const TIndexType global_j = ColEquationId[j];
+                const TIndexType flat_idx = FindValueIndex(global_i, global_j);
+                KRATOS_DEBUG_ERROR_IF(flat_idx == std::numeric_limits<TIndexType>::max())
+                    << "Entry (" << global_i << ", " << global_j << ") not found in DistributedCsrMatrix::Assemble" << std::endl;
+                AtomicAdd(mValuesVector[flat_idx], rMatrixInput(i, j));
             }
         }
     }
@@ -1281,10 +1238,7 @@ protected:
     ///@{
     void PrepareNonLocalCommunications(
         const DistributedSparseGraph<TIndexType>& rSparseGraph,
-        const std::vector<TIndexType>& rRankNlRowBegin,
-        const std::vector<TIndexType>& rRankNlRowEnd,
-        const std::vector<TIndexType>& rRankNlValOffset,
-        const std::vector<TIndexType>& rRankNlValSize)
+        const DenseMatrix<TIndexType>& rRankNlInfo)
     {
         auto& rComm = GetComm();
         const auto& nonlocal_graphs = rSparseGraph.GetNonLocalGraphs();
@@ -1298,18 +1252,28 @@ protected:
         mfem_assemble_colors = MPIColoringUtilities::ComputeCommunicationScheduling(send_list, rComm);
 
         const TIndexType nl_base_offset = mDiagNnz + mOffDiagNnz;
+        const auto num_ranks = static_cast<unsigned int>(nonlocal_graphs.size());
+
+        // Rank-indexed communication metadata (keys are dense owner ranks, so a contiguous
+        // matrix replaces the previous unordered_maps): for each owner rank, the contiguous
+        // [offset, count] slice of master values to send, and the [offset, count] slice of the
+        // flat receive-index array mRecvValueIndices to scatter the received values into.
+        mSendValueSlices.resize(num_ranks, 2, false);
+        mRecvValueSlices.resize(num_ranks, 2, false);
+        mRecvValueIndices.clear();
 
         for (auto color : mfem_assemble_colors) {
             if (color >= 0) {
                 const unsigned int ucolor = static_cast<unsigned int>(color);
-                const TIndexType send_offset = nl_base_offset + rRankNlValOffset[ucolor];
-                const TIndexType send_count = rRankNlValSize[ucolor];
-                mSendValueSlices[ucolor] = std::make_pair(send_offset, send_count);
+                const TIndexType send_offset = nl_base_offset + rRankNlInfo(ucolor, 2);
+                const TIndexType send_count = rRankNlInfo(ucolor, 3);
+                mSendValueSlices(ucolor, 0) = send_offset;
+                mSendValueSlices(ucolor, 1) = send_count;
 
                 // Build (GlobalI, GlobalJ) pairs in the exact contiguous order of mValuesVector[send_offset .. send_offset + send_count)
                 std::vector<TIndexType> send_ij;
                 send_ij.reserve(2 * send_count);
-                for (TIndexType nl_row = rRankNlRowBegin[ucolor]; nl_row < rRankNlRowEnd[ucolor]; ++nl_row) {
+                for (TIndexType nl_row = rRankNlInfo(ucolor, 0); nl_row < rRankNlInfo(ucolor, 1); ++nl_row) {
                     const TIndexType remote_global_I = mNonLocalRowGlobalIds[nl_row];
                     const TIndexType row_begin = mNonLocalRowIndices[nl_row];
                     const TIndexType row_end = mNonLocalRowIndices[nl_row + 1];
@@ -1321,8 +1285,12 @@ protected:
 
                 const auto recv_ij = rComm.SendRecv(send_ij, color, color);
 
-                auto& r_recv_indices = mRecvValueIndices[ucolor];
-                r_recv_indices.resize(recv_ij.size() / 2);
+                // Append this owner rank's receive scatter targets to the flat index array
+                const TIndexType recv_offset = static_cast<TIndexType>(mRecvValueIndices.size());
+                const TIndexType recv_count = static_cast<TIndexType>(recv_ij.size()) / 2;
+                mRecvValueIndices.resize(recv_offset + recv_count);
+                mRecvValueSlices(ucolor, 0) = recv_offset;
+                mRecvValueSlices(ucolor, 1) = recv_count;
 
                 for (TIndexType k = 0; k < recv_ij.size(); k += 2) {
                     const TIndexType I = recv_ij[k];
@@ -1331,7 +1299,7 @@ protected:
                     KRATOS_ERROR_IF(target_idx == std::numeric_limits<TIndexType>::max())
                         << "Received non-local entry (" << I << ", " << J
                         << ") not found in local sparsity pattern. Ensure DistributedSparseGraph::Finalize() was called." << std::endl;
-                    r_recv_indices[k / 2] = target_idx;
+                    mRecvValueIndices[recv_offset + k / 2] = target_idx;
                 }
             }
         }
@@ -1349,7 +1317,6 @@ private:
 
     // Master contiguous allocations backing DiagonalBlock, OffDiagonalBlock, and NonLocal send cache
     bool mIsOwnerOfData = true;
-    bool mIsContiguousLayout = false;
     TIndexType* mpRowIndicesData = nullptr;
     TIndexType* mpColIndicesData = nullptr;
     TDataType* mpValuesVectorData = nullptr;
@@ -1376,10 +1343,17 @@ private:
     std::map<TIndexType, TIndexType> mOffDiagonalLocalIds;
     DenseVector<TIndexType> mOffDiagonalGlobalIds;
 
-    // MPI assembly communication schedule (contiguous send slices & flat target indices into mValuesVector)
+    // MPI assembly communication schedule. Keys are dense owner ranks, so the per-rank
+    // metadata is stored in contiguous rank-indexed matrices rather than hash maps:
+    //   mSendValueSlices[r] = [offset, count] into the master values buffer to send to rank r
+    //   mRecvValueSlices[r] = [offset, count] into the flat mRecvValueIndices array for rank r
+    //   mRecvValueIndices   = flat concatenation of the per-rank scatter target indices
+    //   mRecvValueStaging   = persistent receive buffer reused across communication colors
     std::vector<int> mfem_assemble_colors;
-    std::unordered_map<unsigned int, std::pair<TIndexType, TIndexType>> mSendValueSlices;
-    std::unordered_map<unsigned int, std::vector<TIndexType>> mRecvValueIndices;
+    DenseMatrix<TIndexType> mSendValueSlices;
+    DenseMatrix<TIndexType> mRecvValueSlices;
+    std::vector<TIndexType> mRecvValueIndices;
+    std::vector<TDataType> mRecvValueStaging;
 
     std::unique_ptr<DistributedVectorImporter<TDataType,TIndexType>> mpVectorImporter;
 
@@ -1391,7 +1365,6 @@ private:
     {
         ReleaseMasterBuffers();
         mIsOwnerOfData = true;
-        mIsContiguousLayout = true;
 
         if (TotalRowIndicesSize > 0) {
             mpRowIndicesData = new TIndexType[TotalRowIndicesSize];
@@ -1460,6 +1433,43 @@ private:
         }
     }
 
+    /// Debug-only O(1) consistency check of the contiguous master-storage invariant:
+    /// the diagonal/off-diagonal blocks must be non-owning views aliasing the master
+    /// buffers, and the master buffer sizes must match the segment non-zero counts.
+    void ValidateContiguousLayout() const
+    {
+#ifdef KRATOS_DEBUG
+        const auto& r_diag = GetDiagonalBlock();
+        const auto& r_offdiag = GetOffDiagonalBlock();
+
+        KRATOS_DEBUG_ERROR_IF(r_diag.IsOwnerOfData() || r_offdiag.IsOwnerOfData())
+            << "Diagonal/Off-diagonal blocks must be non-owning views over the master buffers in a contiguous layout." << std::endl;
+
+        const std::size_t expected_values = static_cast<std::size_t>(mDiagNnz) + mOffDiagNnz + mNonLocalNnz;
+        KRATOS_DEBUG_ERROR_IF(mValuesVector.size() != expected_values)
+            << "Master values size (" << mValuesVector.size() << ") != diag+offdiag+nonlocal nnz (" << expected_values << ")." << std::endl;
+        KRATOS_DEBUG_ERROR_IF(mColIndices.size() != mValuesVector.size())
+            << "Master column-index size (" << mColIndices.size() << ") != master values size (" << mValuesVector.size() << ")." << std::endl;
+
+        // Row-pointer aliasing (the master row-index buffer is always allocated)
+        const TIndexType* p_master_rows = mRowIndices.data();
+        KRATOS_DEBUG_ERROR_IF(r_diag.index1_data().data() != p_master_rows)
+            << "Diagonal block row pointers do not alias the master row-index buffer." << std::endl;
+        KRATOS_DEBUG_ERROR_IF(r_offdiag.index1_data().data() != p_master_rows + r_diag.size1() + 1)
+            << "Off-diagonal block row pointers do not alias the master row-index buffer at offset nrows+1." << std::endl;
+
+        // Value-pointer aliasing (only meaningful for non-empty segments)
+        if (mDiagNnz > 0) {
+            KRATOS_DEBUG_ERROR_IF(r_diag.value_data().data() != mValuesVector.data())
+                << "Diagonal block values do not alias the master values buffer." << std::endl;
+        }
+        if (mOffDiagNnz > 0) {
+            KRATOS_DEBUG_ERROR_IF(r_offdiag.value_data().data() != mValuesVector.data() + mDiagNnz)
+                << "Off-diagonal block values do not alias the master values buffer at offset diag_nnz." << std::endl;
+        }
+#endif
+    }
+
     void ReleaseMasterBuffers() noexcept
     {
         if (mpDiagonalBlock != nullptr) {
@@ -1484,13 +1494,11 @@ private:
         mNonLocalRowIndices = Kratos::span<TIndexType>();
         mNonLocalColIndices = Kratos::span<TIndexType>();
         mNonLocalValues = Kratos::span<TDataType>();
-        mIsContiguousLayout = false;
     }
 
     void ResetMovedFromState()
     {
         mIsOwnerOfData = false;
-        mIsContiguousLayout = false;
         mpRowIndicesData = nullptr;
         mpColIndicesData = nullptr;
         mpValuesVectorData = nullptr;
@@ -1515,9 +1523,15 @@ private:
     void save(Serializer& rSerializer) const
     {
         rSerializer.save("CommunicatorName", ParallelEnvironment::RetrieveRegisteredName(*mpComm));
-        rSerializer.save("RowNumbering", mpRowNumbering);
-        rSerializer.save("ColNumbering", mpColNumbering);
-        rSerializer.save("IsContiguousLayout", mIsContiguousLayout);
+
+        // DistributedNumbering and DistributedVectorImporter are not serializable: the
+        // numberings are saved as their CPU bounds (an empty vector means no numbering),
+        // and the importer is flagged here and reconstructed on load from the communicator,
+        // the off-diagonal global ids, and the column numbering.
+        rSerializer.save("RowNumberingCpuBounds",
+            mpRowNumbering ? mpRowNumbering->GetCpuBounds() : std::vector<TIndexType>());
+        rSerializer.save("ColNumberingCpuBounds",
+            mpColNumbering ? mpColNumbering->GetCpuBounds() : std::vector<TIndexType>());
 
         rSerializer.save("DiagNnz", mDiagNnz);
         rSerializer.save("OffDiagNnz", mOffDiagNnz);
@@ -1528,12 +1542,13 @@ private:
         rSerializer.save("OffDiagNRows", GetOffDiagonalBlock().size1());
         rSerializer.save("OffDiagNCols", GetOffDiagonalBlock().size2());
 
+        // Both size fields are saved adjacently, before the element data: the load side
+        // needs both sizes up front to allocate the master buffers before reading elements.
         rSerializer.save("RowIndicesSize", mRowIndices.size());
+        rSerializer.save("ValuesSize", mValuesVector.size());
         for (TIndexType i = 0; i < mRowIndices.size(); ++i) {
             rSerializer.save("ri", mRowIndices[i]);
         }
-
-        rSerializer.save("ValuesSize", mValuesVector.size());
         for (TIndexType i = 0; i < mValuesVector.size(); ++i) {
             rSerializer.save("ci", mColIndices[i]);
             rSerializer.save("v", mValuesVector[i]);
@@ -1543,14 +1558,21 @@ private:
         rSerializer.save("mOffDiagonalLocalIds", mOffDiagonalLocalIds);
         rSerializer.save("mOffDiagonalGlobalIds", mOffDiagonalGlobalIds);
         rSerializer.save("mfem_assemble_colors", mfem_assemble_colors);
-        rSerializer.save("mSendValueSlices", mSendValueSlices);
-        rSerializer.save("mRecvValueIndices", mRecvValueIndices);
-        rSerializer.save("mpVectorImporter", mpVectorImporter);
 
-        if (!mIsContiguousLayout) {
-            rSerializer.save("mpDiagonalBlock", mpDiagonalBlock);
-            rSerializer.save("mpOffDiagonalBlock", mpOffDiagonalBlock);
+        // Rank-indexed communication metadata, saved element-wise through repeated tags
+        // (the serializer replays saves/loads in order): per rank, the send slice
+        // [offset, count] into the master values buffer and the receive slice
+        // [offset, count] into the flat mRecvValueIndices array.
+        const TIndexType comm_num_ranks = static_cast<TIndexType>(mSendValueSlices.size1());
+        rSerializer.save("CommMetadataNumRanks", comm_num_ranks);
+        for (TIndexType r = 0; r < comm_num_ranks; ++r) {
+            rSerializer.save("send_slice", mSendValueSlices(r, 0));
+            rSerializer.save("send_slice", mSendValueSlices(r, 1));
+            rSerializer.save("recv_slice", mRecvValueSlices(r, 0));
+            rSerializer.save("recv_slice", mRecvValueSlices(r, 1));
         }
+        rSerializer.save("mRecvValueIndices", mRecvValueIndices);
+        rSerializer.save("HasVectorImporter", mpVectorImporter != nullptr);
     }
 
     void load(Serializer& rSerializer)
@@ -1558,11 +1580,22 @@ private:
         std::string comm_name;
         rSerializer.load("CommunicatorName", comm_name);
         mpComm = &ParallelEnvironment::GetDataCommunicator(comm_name);
-        rSerializer.load("RowNumbering", mpRowNumbering);
-        rSerializer.load("ColNumbering", mpColNumbering);
 
-        bool is_contiguous = false;
-        rSerializer.load("IsContiguousLayout", is_contiguous);
+        // Reconstruct the numberings from the serialized CPU bounds (empty vector = no numbering)
+        std::vector<TIndexType> row_numbering_bounds;
+        rSerializer.load("RowNumberingCpuBounds", row_numbering_bounds);
+        if (!row_numbering_bounds.empty()) {
+            mpRowNumbering = Kratos::make_unique<DistributedNumbering<TIndexType>>(*mpComm, row_numbering_bounds);
+        } else {
+            mpRowNumbering.reset();
+        }
+        std::vector<TIndexType> col_numbering_bounds;
+        rSerializer.load("ColNumberingCpuBounds", col_numbering_bounds);
+        if (!col_numbering_bounds.empty()) {
+            mpColNumbering = Kratos::make_unique<DistributedNumbering<TIndexType>>(*mpComm, col_numbering_bounds);
+        } else {
+            mpColNumbering.reset();
+        }
 
         rSerializer.load("DiagNnz", mDiagNnz);
         rSerializer.load("OffDiagNnz", mOffDiagNnz);
@@ -1580,31 +1613,46 @@ private:
         TIndexType values_size = 0;
         rSerializer.load("ValuesSize", values_size);
 
-        if (is_contiguous) {
-            AllocateMasterBuffers(row_indices_size, values_size);
-            for (TIndexType i = 0; i < row_indices_size; ++i) {
-                rSerializer.load("ri", mRowIndices[i]);
-            }
-            for (TIndexType i = 0; i < values_size; ++i) {
-                rSerializer.load("ci", mColIndices[i]);
-                rSerializer.load("v", mValuesVector[i]);
-            }
+        // The contiguous master layout is an invariant: always rebuild the master
+        // buffers and bind the block views over them.
+        AllocateMasterBuffers(row_indices_size, values_size);
+        for (TIndexType i = 0; i < row_indices_size; ++i) {
+            rSerializer.load("ri", mRowIndices[i]);
+        }
+        for (TIndexType i = 0; i < values_size; ++i) {
+            rSerializer.load("ci", mColIndices[i]);
+            rSerializer.load("v", mValuesVector[i]);
         }
 
         rSerializer.load("mNonLocalRowGlobalIds", mNonLocalRowGlobalIds);
         rSerializer.load("mOffDiagonalLocalIds", mOffDiagonalLocalIds);
         rSerializer.load("mOffDiagonalGlobalIds", mOffDiagonalGlobalIds);
         rSerializer.load("mfem_assemble_colors", mfem_assemble_colors);
-        rSerializer.load("mSendValueSlices", mSendValueSlices);
-        rSerializer.load("mRecvValueIndices", mRecvValueIndices);
-        rSerializer.load("mpVectorImporter", mpVectorImporter);
 
-        if (is_contiguous) {
-            BindViews(diag_nrows, diag_ncols, offdiag_nrows, offdiag_ncols, mNonLocalRowGlobalIds.size());
-        } else {
-            rSerializer.load("mpDiagonalBlock", mpDiagonalBlock);
-            rSerializer.load("mpOffDiagonalBlock", mpOffDiagonalBlock);
+        TIndexType comm_num_ranks = 0;
+        rSerializer.load("CommMetadataNumRanks", comm_num_ranks);
+        mSendValueSlices.resize(static_cast<unsigned int>(comm_num_ranks), 2, false);
+        mRecvValueSlices.resize(static_cast<unsigned int>(comm_num_ranks), 2, false);
+        for (TIndexType r = 0; r < comm_num_ranks; ++r) {
+            rSerializer.load("send_slice", mSendValueSlices(r, 0));
+            rSerializer.load("send_slice", mSendValueSlices(r, 1));
+            rSerializer.load("recv_slice", mRecvValueSlices(r, 0));
+            rSerializer.load("recv_slice", mRecvValueSlices(r, 1));
         }
+        rSerializer.load("mRecvValueIndices", mRecvValueIndices);
+
+        // Reconstruct the vector importer (needs the communicator, the column numbering,
+        // and the off-diagonal global ids, all loaded above)
+        bool has_vector_importer = false;
+        rSerializer.load("HasVectorImporter", has_vector_importer);
+        if (has_vector_importer) {
+            mpVectorImporter = Kratos::make_unique<DistributedVectorImporter<TDataType,TIndexType>>(
+                *mpComm, mOffDiagonalGlobalIds, GetColNumbering());
+        } else {
+            mpVectorImporter.reset();
+        }
+
+        BindViews(diag_nrows, diag_ncols, offdiag_nrows, offdiag_ncols, mNonLocalRowGlobalIds.size());
     }
 
     ///@}

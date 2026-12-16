@@ -88,6 +88,10 @@ void SendRecvImpl(                                                              
 void SendRecvImpl(                                                                                  \
     const std::vector<__VA_ARGS__>& rSendValues, const int SendDestination, const int SendTag,      \
     std::vector<__VA_ARGS__>& rRecvValues, const int RecvSource, const int RecvTag) const override; \
+void SendRecvImpl(                                                                                  \
+    const __VA_ARGS__* pSendValues, const int SendCount, const int SendDestination,                 \
+    const int SendTag, __VA_ARGS__* pRecvValues, const int RecvCount,                               \
+    const int RecvSource, const int RecvTag) const override;                                        \
 void SendImpl(const __VA_ARGS__& rSendValues,                                                       \
     const int SendDestination, const int SendTag = 0) const override;                               \
 void SendImpl(const std::vector<__VA_ARGS__>& rSendValues,                                          \
@@ -469,6 +473,10 @@ class KRATOS_API(KRATOS_MPI_CORE) MPIDataCommunicator: public DataCommunicator
         const std::vector<TDataType>& rSendMessage,
         const int SendDestination, const int SendTag,
         const int RecvSource, const int RecvTag) const;
+
+    template<class TDataType> void SendRecvRawDetail(
+        const TDataType* pSendValues, const int SendCount, const int SendDestination, const int SendTag,
+        TDataType* pRecvValues, const int RecvCount, const int RecvSource, const int RecvTag) const;
 
     template<class TDataType> void SendDetail(
         const TDataType& rSendValues, const int SendDestination, const int SendTag) const;

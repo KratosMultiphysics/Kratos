@@ -170,6 +170,13 @@ void MPIDataCommunicator::SendRecvImpl(                                         
     __VA_ARGS__& rRecvValue, const int RecvSource, const int RecvTag) const {                   \
     SendRecvDetail(SendValue,SendDestination,SendTag,rRecvValue,RecvSource,RecvTag);            \
 }                                                                                               \
+void MPIDataCommunicator::SendRecvImpl(                                                         \
+    const __VA_ARGS__* pSendValues, const int SendCount, const int SendDestination,             \
+    const int SendTag, __VA_ARGS__* pRecvValues, const int RecvCount,                           \
+    const int RecvSource, const int RecvTag) const {                                            \
+    SendRecvRawDetail(pSendValues, SendCount, SendDestination, SendTag,                         \
+        pRecvValues, RecvCount, RecvSource, RecvTag);                                           \
+}                                                                                               \
 void MPIDataCommunicator::SendImpl(const __VA_ARGS__& rSendValues,                              \
     const int SendDestination, const int SendTag) const {                                       \
     std::vector<__VA_ARGS__> send{rSendValues};                                                 \
@@ -865,6 +872,22 @@ template<class TDataType> std::vector<TDataType> MPIDataCommunicator::SendRecvDe
     std::vector<TDataType> recv_values(recv_size, recv_temp);
     SendRecvDetail(rSendMessage,SendDestination, SendTag, recv_values, RecvSource, RecvTag);
     return recv_values;
+}
+
+template<class TDataType> void MPIDataCommunicator::SendRecvRawDetail(
+    const TDataType* pSendValues, const int SendCount, const int SendDestination, const int SendTag,
+    TDataType* pRecvValues, const int RecvCount, const int RecvSource, const int RecvTag) const
+{
+    // Raw-buffer (zero-copy) variant: the caller-provided buffers are communicated directly,
+    // without any intermediate copy. TDataType is assumed to be contiguous in memory.
+    const MPI_Datatype datatype =
+        Internals::MPIDataType<typename DataTypeTraits<TDataType>::PrimitiveType>::DataType();
+
+    const int ierr = MPI_Sendrecv(
+        pSendValues, SendCount, datatype, SendDestination, SendTag,
+        pRecvValues, RecvCount, datatype, RecvSource, RecvTag,
+        mComm, MPI_STATUS_IGNORE);
+    CheckMPIErrorCode(ierr, "MPI_Sendrecv");
 }
 
 template<class TDataType> void MPIDataCommunicator::SendDetail(
