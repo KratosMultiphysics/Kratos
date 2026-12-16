@@ -124,10 +124,21 @@ public:
 
     /**
      * @brief This function is designed to be called as few times as possible.
-     * @details It creates the data structures that only depend on the connectivity of the matrix (and not on its coefficients) so that the memory can be allocated once and expensive operations can be done only when strictly needed
+     * @details It creates the data structures that only depend on the connectivity of the matrix (and not on its coefficients) 
+     * so that the memory can be allocated once and expensive operations can be done only when strictly needed
      * @param rLinearSystem The linear system to be solved
      */
-    virtual void Initialize(LinearSystemType& rLinearSystem)
+    virtual void SymbolicSetUp(LinearSystemType& rLinearSystem)
+    {
+    }
+
+    /**
+     * @brief This function is designed to leverage the additional data (i.e., model part and DOF set) used by the solver.
+     * @details This function is designed to be called after the SymbolicSetUp function and before the solution of the system.
+     * Note that the additional data is assumed to be already contained within the linear system container (@see LinearSystem)
+     * @param rLinearSystem The linear system to be solved.
+     */
+    virtual void PrepareAdditionalData(LinearSystemType& rLinearSystem)
     {
     }
 
@@ -136,16 +147,16 @@ public:
      * @details For example if we are implementing a direct solver, this is the place to do the factorization so that then the backward substitution can be performed effectively more than once
      * @param rLinearSystem The linear system to be solved
      */
-    virtual void InitializeSolutionStep(LinearSystemType& rLinearSystem)
+    virtual void InitializeSolution(LinearSystemType& rLinearSystem)
     {
     }
 
     /**
-     * @brief This function actually performs the solution work, eventually taking advantage of what was done before in the Initialize and InitializeSolutionStep functions.
+     * @brief This function actually performs the solution work, eventually taking advantage of what was done before in the PrepareAdditionalData and InitializeSolution functions.
      * @param rLinearSystem The linear system to be solved.
      * @return @p true if the provided system was solved successfully satisfying the given requirements, @p false otherwise.
      */
-    virtual bool PerformSolutionStep(LinearSystemType& rLinearSystem)
+    virtual bool PerformSolution(LinearSystemType& rLinearSystem)
     {
         KRATOS_ERROR << "Calling linear solver base class." << std::endl;
         return false;
@@ -156,7 +167,7 @@ public:
      * @details for example this is the place to remove any data that we do not want to save for later
      * @param rLinearSystem The linear system to be solved.
      */
-    virtual void FinalizeSolutionStep(LinearSystemType& rLinearSystem)
+    virtual void FinalizeSolution(LinearSystemType& rLinearSystem)
     {
     }
 
@@ -165,16 +176,6 @@ public:
      * @details Clear is designed to leave the solver object as if newly created. After a clear a new Initialize is needed
      */
     virtual void Clear()
-    {
-    }
-
-    /**
-     * @brief This function is designed to prepare the additional data needed by the solver.
-     * @details This function is designed to be called after the Initialize function and before the PerformSolutionStep function.
-     * Note that the additional data is assumed to be already contained within the linear system container (@see LinearSystem)
-     * @param rLinearSystem The linear system to be solved.
-     */
-    virtual void PrepareAdditionalData(LinearSystemType& rLinearSystem)
     {
     }
 
