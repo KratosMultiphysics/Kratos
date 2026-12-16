@@ -10,6 +10,12 @@ class KratosRecipe(ConanFile):
     def layout(self):
         cmake_layout(self)
 
+    def requirements(self):
+        self.requires("eigen/5.0.1")
+        self.requires("zlib/1.4")
+        self.requires("boost/1.87.0")
+        self.requires("gtest/1.18.0")
+
     def build_requirements(self):
         self.tool_requires("cmake/3.31.12")
 
