@@ -1,11 +1,10 @@
 from conan import ConanFile
-from conan.tools.cmake import CMake, cmake_layout
+from conan.tools.cmake import CMakeToolchain, CMake, cmake_layout, CMakeDeps
 import os
 
 
 class KratosRecipe(ConanFile):
     settings = "os", "compiler", "build_type", "arch"
-    generators = "CMakeDeps", "CMakeToolchain"
 
     def layout(self):
         cmake_layout(self)
@@ -18,11 +17,8 @@ class KratosRecipe(ConanFile):
     def build_requirements(self):
         self.tool_requires("cmake/3.31.12")
 
-    def build(self):
-        cmake = CMake(self)
-
-        install_prefix = os.path.join(
-            self.source_folder, "bin", str(self.settings.build_type)
-        )
-        cmake.configure(variables={"CMAKE_INSTALL_PREFIX": install_prefix})
-        cmake.build()
+    def generate(self):
+        deps = CMakeDeps(self)
+        deps.generate()
+        tc = CMakeToolchain(self)
+        tc.generate()
