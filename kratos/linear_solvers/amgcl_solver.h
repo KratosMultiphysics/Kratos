@@ -192,7 +192,7 @@ public:
             "max_iteration"                  : 100,
             "provide_coordinates"            : false,
             "gmres_krylov_space_dimension"   : 100,
-            "verbosity"                      : 1,
+            "echo_level"                     : 1,
             "tolerance"                      : 1e-6,
             "scaling"                        : false,
             "block_size"                     : "auto",
