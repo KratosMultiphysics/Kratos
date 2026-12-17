@@ -629,7 +629,7 @@ private:
     std::vector<double> mEulerAngles; /// The Euler angle of rotation of each layer w.r.t the local axes of the shell
     std::vector<double> mThicknesses; /// The thickness of each layer
     std::vector<double> mShearReductionFactors = std::vector<double>(2, 1.0); /// The shear reduction factors for the shear components of the constitutive matrix, initialized to 1.0 (no reduction)
-
+    Matrix mEffectiveShearStiffness; // Effective shear stiffness in shell axes, ordered as [YZ, XZ].
     ///@}
     ///@name Private Operators
     ///@{
@@ -657,6 +657,7 @@ private:
         rSerializer.save("EulerAngles", mEulerAngles);
         rSerializer.save("Thicknesses", mThicknesses);
         rSerializer.save("ShearReductionFactors", mShearReductionFactors);
+        rSerializer.save("EffectiveShearStiffness", mEffectiveShearStiffness);
     }
 
     void load(Serializer& rSerializer) override
@@ -667,6 +668,7 @@ private:
         rSerializer.load("EulerAngles", mEulerAngles);
         rSerializer.load("Thicknesses", mThicknesses);
         rSerializer.load("ShearReductionFactors", mShearReductionFactors);
+        rSerializer.load("EffectiveShearStiffness", mEffectiveShearStiffness);
     }
 
 

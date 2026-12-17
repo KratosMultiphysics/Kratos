@@ -66,7 +66,8 @@ ThicknessIntegratedCompositeConstitutiveLaw::ThicknessIntegratedCompositeConstit
       mConstitutiveLaws(rOther.mConstitutiveLaws),
       mZCoordinates(rOther.mZCoordinates),
       mEulerAngles(rOther.mEulerAngles),
-      mThicknesses(rOther.mThicknesses)
+      mThicknesses(rOther.mThicknesses),
+      mEffectiveShearStiffness(rOther.mEffectiveShearStiffness)
 {
 }
 
@@ -332,9 +333,6 @@ void ThicknessIntegratedCompositeConstitutiveLaw::InitializeShearReductionFactor
     const auto subprop_strain_size = mConstitutiveLaws[0]->GetStrainSize(); // 3
     const auto subprop_dimension = mConstitutiveLaws[0]->WorkingSpaceDimension(); // 2
 
-    Vector Dp1(number_of_laws, 0.0);
-    Vector Dp2(number_of_laws, 0.0);
-
     ConstitutiveLaw::Parameters parameters;
     parameters.SetMaterialProperties(rMaterialProperties);
 
@@ -367,19 +365,17 @@ void ThicknessIntegratedCompositeConstitutiveLaw::InitializeShearReductionFactor
     BoundedMatrix<double, 2, 2> T;
     BoundedMatrix<double, 3, 3> Tvoigt;
 
-    double thickness_integral_11 = 0.0;
-    double thickness_integral_22 = 0.0;
-
     std::array<double, 3> gauss_w({5.0 / 9.0, 8.0 / 9.0, 5.0 / 9.0});
     std::array<double, 3> gauss_xi({-std::sqrt(3.0 / 5.0), 0.0, std::sqrt(3.0 / 5.0)});
 
     const auto it_prop_begin = rMaterialProperties.GetSubProperties().begin();
 
+   // Layer's matrices
+    std::vector<Matrix> plane_stiffness_layers(number_of_laws);
+    std::vector<Matrix> shear_stiffness_layers(number_of_laws); 
+
     // We perform the integration through the thickness
     for (IndexType i_layer = 0; i_layer < number_of_laws; ++i_layer) {
-
-        double Q_bottom_1 = 0.0;
-        double Q_bottom_2 = 0.0;
 
         const double half_thickness = 0.5 * mThicknesses[i_layer];
 
@@ -435,42 +431,73 @@ void ThicknessIntegratedCompositeConstitutiveLaw::InitializeShearReductionFactor
         generalized_constitutive_matrix(4, 2) = generalized_constitutive_matrix(2, 4);
         generalized_constitutive_matrix(5, 2) = generalized_constitutive_matrix(2, 5);
 
-        generalized_constitutive_matrix(6, 6) += weight * Gyz;
-        generalized_constitutive_matrix(7, 7) += weight * Gxz;
+        // Transverse shear stiffness in the material axes, ordered as [23, 13]
+        BoundedMatrix<double, 2, 2> G_layer;
+        G_layer.clear();
+        G_layer(0, 0) = Gyz;
+        G_layer(1, 1) = Gxz;
+        // Rotate the stiffness to the shell axes, ordered as [YZ, XZ]
+        BoundedMatrix<double, 2, 2> auxiliary;
+        BoundedMatrix<double, 2, 2> G_shell;
+        noalias(auxiliary) = prod(G_layer, trans(T)); //T is defined for an [XZ, YZ] order, G_shell= T*G_layer*trans(T)
+        noalias(G_shell) = prod(T, auxiliary);
+        // Add this layer's contribution to the laminate shear stiffness
+        generalized_constitutive_matrix(6, 6) += weight * G_shell(0, 0);
+        generalized_constitutive_matrix(6, 7) += weight * G_shell(0, 1);
+        generalized_constitutive_matrix(7, 6) += weight * G_shell(1, 0);
+        generalized_constitutive_matrix(7, 7) += weight * G_shell(1, 1);
 
         // Let's compute the shear reduction factor required integrals
-        Dp1[i_layer] = constitutive_matrix(0, 0);
-        Dp2[i_layer] = constitutive_matrix(1, 1);
-
-        for (IndexType i = 0; i < i_layer; ++i) { // We integrate the contribution of the layers below the current one
-            const double z_inf_i = mZCoordinates[i] - 0.5 * mThicknesses[i];
-            const double z_sup_i = mZCoordinates[i] + 0.5 * mThicknesses[i];
-            const double factor = 0.5 * (std::pow(z_sup_i, 2) - std::pow(z_inf_i, 2));
-            Q_bottom_1 += factor * Dp1[i]; // x
-            Q_bottom_2 += factor * Dp2[i]; // y
-        }
-
-        double layer_int_11 = 0.0;
-        double layer_int_22 = 0.0;
-
-        for (IndexType gauss_ip = 0; gauss_ip < gauss_w.size(); ++gauss_ip) {
-            const double z_gauss = mZCoordinates[i_layer] + half_thickness * gauss_xi[gauss_ip];
-            const double aux_inner_factor = 0.5 * (z_gauss * z_gauss - z_inf_layer * z_inf_layer);
-            const double Qz1 = Q_bottom_1 + constitutive_matrix(0, 0) * aux_inner_factor;
-            const double Qz2 = Q_bottom_2 + constitutive_matrix(1, 1) * aux_inner_factor;
-
-            layer_int_11 += (Qz1 * Qz1 / Gxz) * gauss_w[gauss_ip];
-            layer_int_22 += (Qz2 * Qz2 / Gyz) * gauss_w[gauss_ip];
-        }
-
-        thickness_integral_11 += layer_int_11 * half_thickness;
-        thickness_integral_22 += layer_int_22 * half_thickness;
+        //Store each layer's stiffness matrices in the shell axes
+        plane_stiffness_layers[i_layer] = constitutive_matrix;
+        shear_stiffness_layers[i_layer] = G_shell;
 
     } // for each layer
 
-     // We calculate the shear reduction factors
-    mShearReductionFactors[0] = std::pow(generalized_constitutive_matrix(4, 4), 2) / (thickness_integral_22 * generalized_constitutive_matrix(6, 6)); // YZ shear
-    mShearReductionFactors[1] = std::pow(generalized_constitutive_matrix(3, 3), 2) / (thickness_integral_11 * generalized_constitutive_matrix(7, 7)); // XZ shear
+    // Recover the shear stress profiles using the bending stiffness of the full laminate.
+    const Matrix bending = project(generalized_constitutive_matrix, range(3, 6), range(3, 6));
+    Matrix inverse_bending(3, 3);
+    double determinant = 0.0;
+    MathUtils<double>::InvertMatrix(bending, inverse_bending, determinant);
+
+    Matrix shear_flexibility = ZeroMatrix(2, 2);
+    Matrix profile_bottom = ZeroMatrix(2, 2);
+
+    for (IndexType i_layer = 0; i_layer < number_of_laws; ++i_layer) {
+        const Matrix R = prod(plane_stiffness_layers[i_layer], inverse_bending);
+
+        Matrix layer_shear_compliance(2, 2);
+        MathUtils<double>::InvertMatrix(
+            shear_stiffness_layers[i_layer], layer_shear_compliance, determinant);
+
+        // Eq. 7.31, with transverse shear components ordered as [YZ, XZ].
+        Matrix profile_coefficient(2, 2);
+        profile_coefficient(0, 0) = 0.5 * (R(1, 1) + R(2, 2));
+        profile_coefficient(0, 1) = 0.5 * (R(2, 0) + R(1, 2));
+        profile_coefficient(1, 0) = 0.5 * (R(0, 2) + R(2, 1));
+        profile_coefficient(1, 1) = 0.5 * (R(0, 0) + R(2, 2));
+
+        const double half_thickness = 0.5 * mThicknesses[i_layer];
+        const double z_mid = mZCoordinates[i_layer];
+        const double z_bottom = z_mid - half_thickness;
+        const double z_top = z_mid + half_thickness;
+
+        for (IndexType gp = 0; gp < gauss_w.size(); ++gp) {
+            const double z = z_mid + half_thickness * gauss_xi[gp];
+            const double z_integral = 0.5 * (z * z - z_bottom * z_bottom);
+            const Matrix profile = profile_bottom - z_integral * profile_coefficient;
+
+            const Matrix compliance_times_profile = prod(layer_shear_compliance, profile);
+            shear_flexibility += half_thickness * gauss_w[gp] * prod(trans(profile), compliance_times_profile);
+        }
+
+        // The top of this layer is the bottom of the next one.
+        const double layer_integral = 0.5 * (z_top * z_top - z_bottom * z_bottom);
+        profile_bottom -= layer_integral * profile_coefficient;
+    }
+
+    MathUtils<double>::InvertMatrix(
+    shear_flexibility, mEffectiveShearStiffness, determinant);
 }
 /***********************************************************************************/
 /***********************************************************************************/
@@ -589,9 +616,6 @@ void ThicknessIntegratedCompositeConstitutiveLaw::CalculateMaterialResponseCauch
         const double t_square = thickness * thickness;
         const double stenberg_stabilization = t_square / (t_square + alpha * h_max * h_max);
 
-        double Gyz = 0.0;
-        double Gxz = 0.0;
-
         const auto it_prop_begin = r_material_properties.GetSubProperties().begin();
 
         // Rotation and strain-rotation matrices
@@ -607,9 +631,7 @@ void ThicknessIntegratedCompositeConstitutiveLaw::CalculateMaterialResponseCauch
             // Assign subprops of the layer
             Properties &r_subprop = *(it_prop_begin + i_layer);
             rValues.SetMaterialProperties(r_subprop);
-
-            CalculateShearModulus(Gyz, Gxz, rValues);
-
+ 
             // We retrieve the layer info
             weight = mThicknesses[i_layer];
             z_coord = mZCoordinates[i_layer];
@@ -647,9 +669,6 @@ void ThicknessIntegratedCompositeConstitutiveLaw::CalculateMaterialResponseCauch
                 generalized_stress_vector[4] += r_stress_vector[1] * aux_weight; // bending yy
                 generalized_stress_vector[5] += r_stress_vector[2] * aux_weight; // bending xy
                 
-                // Elastic behaviour in shear
-                generalized_stress_vector[6] += Gyz * (generalized_strain_vector[6]) * weight * stenberg_stabilization * mShearReductionFactors[0]; // shear YZ
-                generalized_stress_vector[7] += Gxz * (generalized_strain_vector[7]) * weight * stenberg_stabilization * mShearReductionFactors[1]; // shear XZ
             }
 
             if (flag_compute_constitutive_tensor) {
@@ -676,11 +695,18 @@ void ThicknessIntegratedCompositeConstitutiveLaw::CalculateMaterialResponseCauch
                 generalized_constitutive_matrix(4, 2) = generalized_constitutive_matrix(2, 4);
                 generalized_constitutive_matrix(5, 2) = generalized_constitutive_matrix(2, 5);
     
-                generalized_constitutive_matrix(6, 6) += weight * Gyz * stenberg_stabilization * mShearReductionFactors[0];
-                generalized_constitutive_matrix(7, 7) += weight * Gxz * stenberg_stabilization * mShearReductionFactors[1];
             }
         } // layer loop
 
+        // Apply the effective shear stiffness of the full laminate in [YZ, XZ] order.
+        if (flag_compute_stress) {
+            const Vector shear_strain = project(generalized_strain_vector, range(6, 8));
+            noalias(project(generalized_stress_vector, range(6, 8))) = stenberg_stabilization * prod(mEffectiveShearStiffness, shear_strain);
+        }
+
+        if (flag_compute_constitutive_tensor) {
+            noalias(project(generalized_constitutive_matrix, range(6, 8), range(6, 8))) = stenberg_stabilization * mEffectiveShearStiffness;
+        }
         // Reset some values
         rValues.SetMaterialProperties(r_material_properties);
         r_strain_vector.resize(VoigtSize, false);
