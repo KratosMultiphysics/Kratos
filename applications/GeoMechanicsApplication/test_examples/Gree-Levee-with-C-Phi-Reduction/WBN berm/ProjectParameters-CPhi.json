@@ -1056,8 +1056,8 @@
                 "analysis_stage": "Stages.KratosMultiphysics.GeoMechanicsApplication.GeoMechanicsAnalysis",
                 "problem_data": {
                     "problem_name": "levee_cphi_5_WBN_kap_berm",
-                    "start_time": 4.0,
-                    "end_time": 5.0,
+                    "start_time": 3.0,
+                    "end_time": 4.0,
                     "echo_level": 1,
                     "parallel_type": "OpenMP",
                     "number_of_threads": 1
@@ -1385,8 +1385,8 @@
                 "analysis_stage": "Stages.KratosMultiphysics.GeoMechanicsApplication.GeoMechanicsAnalysis",
                 "problem_data": {
                     "problem_name": "levee_cphi_6_CPhi_stage",
-                    "start_time": 5.0,
-                    "end_time": 6.0,
+                    "start_time": 4.0,
+                    "end_time": 5.0,
                     "echo_level": 1,
                     "parallel_type": "OpenMP",
                     "number_of_threads": 1
