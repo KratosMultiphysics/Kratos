@@ -813,7 +813,7 @@ void MITCThickShellElement3D4N<TKinematics>::CalculateOnIntegrationPoints(
         // In these cases we need to rotate the gen. stress tensor to the global coordinate system
         MatrixType rotation_matrix;
         const auto LCS = this->mpCoordinateTransformation->CreateLocalCoordinateSystem();
-        LCS.ComputeTotalRotationMatrix(rotation_matrix);
+        LCS.Orientation(rotation_matrix);
         for (IndexType i = 0; i < number_of_integration_points; ++i) {
             RotateTensorToGlobal<MatrixType>(rOutput[i], rotation_matrix);
         }
