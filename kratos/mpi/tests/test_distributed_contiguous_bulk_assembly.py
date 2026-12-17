@@ -590,6 +590,133 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
                 A_gathered.value_data(), A_ser.value_data(), rtol=1e-13, atol=1e-13)
             self.assertVectorAlmostEqual(b_gathered, np.asarray(b_ser.value_data()), places=10)
 
+    def test_numpy_add_at_assembly_with_async_python_communication(self):
+        """Same workflow as test_numpy_add_at_assembly_with_python_communication,
+        but the Python-layer communication is non-blocking (mpi4py Isend/Irecv):
+        all partner requests are posted up front so that the matrix exchange
+        overlaps with the local assembly of the vector, the received matrix
+        values are scattered while the vector exchange is still in flight, and
+        the local (self-rank) vector contributions are added while waiting."""
+        try:
+            from mpi4py import MPI
+        except ImportError:
+            self.skipTest("mpi4py is not available")
+
+        comm = KratosMultiphysics.Testing.GetDefaultDataCommunicator()
+        rank = comm.Rank()
+        local_size = 4
+        mpi_comm = MPI.COMM_WORLD
+
+        all_conn, owner_conn, total_dofs = self.BuildChainSetup(comm, local_size)
+
+        dist_graph = KratosMultiphysics.mpi.DistributedSparseGraph(local_size, comm)
+        for c in owner_conn:
+            dist_graph.AddEntries(c)
+        dist_graph.Finalize()
+
+        A = KratosMultiphysics.mpi.DistributedCsrMatrix(dist_graph)
+        b = KratosMultiphysics.mpi.DistributedSystemVector(dist_graph)
+
+        if len(owner_conn) > 0:
+            conn_np = np.asarray(owner_conn, dtype=np.int32)
+        else:
+            conn_np = np.zeros((0, 2), dtype=np.int32)
+
+        lhs_indices = A.GetEquationIdCsrIndices(conn_np)
+        rhs_indices = b.GetEquationIdVectorIndices(conn_np)
+        lhs_contrib, rhs_contrib = self.BuildContributions(owner_conn)
+
+        # 1 - BeginAssemble (resets the non-local staging slices; builds the vector exporter)
+        A.SetValue(0.0)
+        b.SetValue(0.0)
+        A.BeginAssemble()
+        b.BeginAssemble()
+
+        # 2 - assemble the matrix locally, then immediately post its non-blocking exchange
+        A_values = A.value_data()
+        if len(owner_conn) > 0:
+            np.add.at(A_values, lhs_indices, lhs_contrib)
+
+        A_scheme = A.GetAssembleCommunicationScheme()
+        A_send_slices = A_scheme["send_slices"]
+        A_recv_slices = A_scheme["recv_slices"]
+        A_recv_value_indices = A_scheme["recv_value_indices"]
+        A_partners = [int(p) for p in A_scheme["colors"].tolist() if int(p) >= 0]
+        A_recv_buffers = {}
+        A_send_buffers = []
+        A_requests = []
+        for partner in A_partners:
+            recv_offset, recv_count = int(A_recv_slices[partner, 0]), int(A_recv_slices[partner, 1])
+            recv_buffer = np.empty(recv_count, dtype=np.float64)
+            A_recv_buffers[partner] = (recv_offset, recv_count, recv_buffer)
+            A_requests.append(mpi_comm.Irecv(
+                [recv_buffer, recv_count, MPI.DOUBLE], source=partner, tag=0))
+        for partner in A_partners:
+            send_offset, send_count = int(A_send_slices[partner, 0]), int(A_send_slices[partner, 1])
+            send_buffer = A_values[send_offset:send_offset + send_count]
+            A_send_buffers.append(send_buffer)
+            A_requests.append(mpi_comm.Isend(
+                [send_buffer, send_count, MPI.DOUBLE], dest=partner, tag=0))
+
+        # 3 - overlap: assemble the vector locally while the matrix exchange is in flight
+        b_values = b.value_data()
+        if len(owner_conn) > 0:
+            np.add.at(b_values, rhs_indices, rhs_contrib)
+
+        # post the vector's non-blocking exchange
+        b_scheme = b.GetAssembleCommunicationScheme()
+        b_send_slices = b_scheme["send_slices"]
+        b_send_indices = b_scheme["send_indices"]
+        b_recv_slices = b_scheme["recv_slices"]
+        b_recv_indices = b_scheme["recv_indices"]
+        b_partners = [int(p) for p in b_scheme["colors"].tolist() if int(p) >= 0]
+        b_recv_buffers = {}
+        b_send_buffers = []
+        b_requests = []
+        for partner in b_partners:
+            recv_offset, recv_count = int(b_recv_slices[partner, 0]), int(b_recv_slices[partner, 1])
+            recv_buffer = np.empty(recv_count, dtype=np.float64)
+            b_recv_buffers[partner] = (recv_offset, recv_count, recv_buffer)
+            b_requests.append(mpi_comm.Irecv(
+                [recv_buffer, recv_count, MPI.DOUBLE], source=partner, tag=0))
+        for partner in b_partners:
+            send_offset, send_count = int(b_send_slices[partner, 0]), int(b_send_slices[partner, 1])
+            send_buffer = b_values[b_send_indices[send_offset:send_offset + send_count]]
+            b_send_buffers.append(send_buffer)
+            b_requests.append(mpi_comm.Isend(
+                [send_buffer, send_count, MPI.DOUBLE], dest=partner, tag=0))
+
+        # local (self-rank) vector contributions while both exchanges are in flight
+        send_offset, send_count = int(b_send_slices[rank, 0]), int(b_send_slices[rank, 1])
+        recv_offset, recv_count = int(b_recv_slices[rank, 0]), int(b_recv_slices[rank, 1])
+        if recv_count > 0:
+            np.add.at(
+                b_values,
+                b_recv_indices[recv_offset:recv_offset + recv_count],
+                b_values[b_send_indices[send_offset:send_offset + send_count]])
+
+        # 4 - complete the matrix exchange and scatter-add while the vector exchange is still in flight
+        MPI.Request.Waitall(A_requests)
+        for partner in A_partners:
+            recv_offset, recv_count, recv_buffer = A_recv_buffers[partner]
+            if recv_count > 0:
+                np.add.at(A_values, A_recv_value_indices[recv_offset:recv_offset + recv_count], recv_buffer)
+
+        # complete the vector exchange and add the received values to the local entries
+        MPI.Request.Waitall(b_requests)
+        for partner in b_partners:
+            recv_offset, recv_count, recv_buffer = b_recv_buffers[partner]
+            if recv_count > 0:
+                np.add.at(b_values, b_recv_indices[recv_offset:recv_offset + recv_count], recv_buffer)
+
+        A_gathered = A.ToSerialCSR(0)
+        b_gathered = self.GatherVector(comm, b, total_dofs)
+        if rank == 0:
+            A_ser, b_ser = self.BuildSerialReference(all_conn, total_dofs)
+            np.testing.assert_allclose(
+                A_gathered.value_data(), A_ser.value_data(), rtol=1e-13, atol=1e-13)
+            self.assertVectorAlmostEqual(b_gathered, np.asarray(b_ser.value_data()), places=10)
+
 
 if __name__ == '__main__':
     KratosUnittest.main()
