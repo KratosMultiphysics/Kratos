@@ -844,7 +844,7 @@ protected:
     ///@{
 
     /* Finalize and Initialize label*/
-    bool mFinalizedStep;
+    bool mFinalizedStep = false;
 
     /* Auxiliary vector of matrices container used for different pourposes in TL and UL */
     std::vector< Matrix > mAuxContainer; /// Container for historical total Jacobians for Total Lagrangian

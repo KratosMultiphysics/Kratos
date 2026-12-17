@@ -853,8 +853,8 @@ KRATOS_TEST_CASE_IN_SUITE(MohrCoulombWithTensionCutOff_DoesNotCalculateStressWhe
     const auto dummy_shape_function_values = Vector{};
     law.InitializeMaterial(properties, dummy_element_geometry, dummy_shape_function_values);
 
-    auto cauchy_stress_vector = Vector{4, 0.0};
-    auto strain_vector        = Vector{4, 1.0};
+    Vector cauchy_stress_vector = ZeroVector(4);
+    Vector strain_vector        = ScalarVector(4, 1.0);
     parameters.SetStrainVector(strain_vector);
     parameters.SetStressVector(cauchy_stress_vector);
 
@@ -864,7 +864,7 @@ KRATOS_TEST_CASE_IN_SUITE(MohrCoulombWithTensionCutOff_DoesNotCalculateStressWhe
     law.GetValue(GEO_PLASTICITY_STATUS, plasticity_status);
 
     // Assert
-    const auto expected_cauchy_stress_vector = Vector{4, 0.0};
+    const Vector expected_cauchy_stress_vector = ZeroVector(4);
     KRATOS_EXPECT_VECTOR_NEAR(parameters.GetStressVector(), expected_cauchy_stress_vector,
                               Defaults::absolute_tolerance);
     KRATOS_EXPECT_EQ(plasticity_status, static_cast<int>(PlasticityStatus::ELASTIC));
@@ -1024,7 +1024,7 @@ KRATOS_TEST_CASE_IN_SUITE(MohrCoulombWithTensionCutOff_CalculateMaterialResponse
     // Arrange, data are taken from C-Phi reduction test for GPoint 0 of Element 8
     constexpr auto cohesion                = 900.0;
     constexpr auto friction_angle          = 27.457076095938259;
-    auto           strain_vector_finalized = Vector(4, 0.0);
+    Vector         strain_vector_finalized = ZeroVector(4);
     auto           stress_vector_finalized = UblasUtilities::CreateVector(
         {-5.1687704591168895e+03, -1.2121212099273185e+04, -5.1687704591168895e+03, 0.0000000000000000e+00});
     auto strain_vector = UblasUtilities::CreateVector({2.0849072892302034e-04, -5.2137806109330782e-05,
@@ -1045,7 +1045,7 @@ KRATOS_TEST_CASE_IN_SUITE(MohrCoulombWithTensionCutOff_CalculateMaterialResponse
     // Arrange, data are taken from C-Phi reduction test for GPoint 1 of Element 8
     constexpr auto cohesion                = 900.0;
     constexpr auto friction_angle          = 27.457076095938259;
-    auto           strain_vector_finalized = Vector(4, 0.0);
+    Vector         strain_vector_finalized = ZeroVector(4);
     auto           stress_vector_finalized = UblasUtilities::CreateVector(
         {-1.2921926147786228e+03, -3.0303030248168902e+03, -1.2921926147786228e+03, 0.0000000000000000e+00});
     auto strain_vector = UblasUtilities::CreateVector({2.1223519849231651e-04, -5.3061831008594524e-05,
@@ -1066,7 +1066,7 @@ KRATOS_TEST_CASE_IN_SUITE(MohrCoulombWithTensionCutOff_CalculateMaterialResponse
     // Arrange, data are taken from C-Phi reduction test for GPoint 2 of Element 8
     constexpr auto cohesion                = 900.0;
     constexpr auto friction_angle          = 27.457076095938259;
-    auto           strain_vector_finalized = Vector(4, 0.0);
+    Vector         strain_vector_finalized = ZeroVector(4);
     auto           stress_vector_finalized = UblasUtilities::CreateVector(
         {-1.2921926147789015e+03, -3.0303030248175442e+03, -1.2921926147789015e+03, 0.0000000000000000e+00});
     auto strain_vector = UblasUtilities::CreateVector({2.1221334908075760e-04, -5.3056189639024483e-05,

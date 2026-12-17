@@ -39,6 +39,11 @@ conditions)
 
 - Loading User Materials (UMAT) dll/so, written in ABAQUS forrmat
 
+### Residual convergence with master-slave constraints
+
+See [residual convergence with master-slave constraints](custom_utilities/README.md#residual-convergence-with-master-slave-constraints)
+for the strategy-dependent handling of master and slave residuals.
+
 ### How to compile Geo-Mechanics Application
 
 Make sure that the following lines are properly set in the configuration file:
@@ -61,6 +66,5 @@ add_app ${KRATOS_APP_DIR}/GeoMechanicsApplication;
 - MPI has not been tested and does not work.
 
 - The UMAT/UDSM constitutive models are not included in this repository. Some practical constitutive models can be found at https://soilmodels.com for instance.
-
 
 
