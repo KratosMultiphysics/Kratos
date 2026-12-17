@@ -535,6 +535,14 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
         #      communication scheme and scatter-add the received values into the owners
         A_values = A.value_data()
         A_scheme = A.GetAssembleCommunicationScheme()
+        # the scheme is a set of zero-copy read-only views over the container storage:
+        # their base keeps the container alive; the contents are valid until the next
+        # BeginAssemble()/Clear() on the container
+        self.assertIs(A_scheme["colors"].base, A)
+        self.assertIs(A_scheme["send_slices"].base, A)
+        self.assertIs(A_scheme["recv_slices"].base, A)
+        self.assertIs(A_scheme["recv_value_indices"].base, A)
+        self.assertFalse(A_scheme["send_slices"].flags.writeable)
         A_send_slices = A_scheme["send_slices"]
         A_recv_slices = A_scheme["recv_slices"]
         A_recv_value_indices = A_scheme["recv_value_indices"]
@@ -554,13 +562,6 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
 
         # 3b - vector: exchange the staged non-local contributions using the exposed
         #      communication scheme and add the received values to the local entries
-        # the communication schemes are zero-copy read-only views over the container storage
-        self.assertIs(A_scheme["colors"].base, A)
-        self.assertIs(A_scheme["send_slices"].base, A)
-        self.assertIs(A_scheme["recv_slices"].base, A)
-        self.assertIs(A_scheme["recv_value_indices"].base, A)
-        self.assertFalse(A_scheme["send_slices"].flags.writeable)
-
         b_values = b.value_data()
         b_scheme = b.GetAssembleCommunicationScheme()
         self.assertIs(b_scheme["colors"].base, b)

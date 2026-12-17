@@ -169,10 +169,13 @@ virtual void SendRecvImpl(                                                      
     __VA_ARGS__* pRecvValues, const int RecvCount, const int RecvSource, const int RecvTag) const {                 \
     KRATOS_ERROR_IF( (Rank() != SendDestination) || (Rank() != RecvSource))                                         \
     << "Communication between different ranks is not possible with a serial DataCommunicator." << std::endl;        \
-    KRATOS_ERROR_IF(SendCount != RecvCount)                                                                          \
+    /* MPI_Sendrecv allows different send/receive counts (a self-exchange transfers only the overlapping            \
+    prefix), so the count check is debug-only, consistently with the buffer overloads above. */                     \
+    KRATOS_DEBUG_ERROR_IF(SendCount != RecvCount)                                                                    \
     << "Input error in call to DataCommunicator::SendRecv with raw buffers: the send count (" << SendCount          \
     << ") and the receive count (" << RecvCount << ") do not match." << std::endl;                                   \
-    for (int i = 0; i < SendCount; ++i) {                                                                            \
+    const int copy_count = (SendCount < RecvCount) ? SendCount : RecvCount;                                         \
+    for (int i = 0; i < copy_count; ++i) {                                                                           \
         pRecvValues[i] = pSendValues[i];                                                                             \
     }                                                                                                                \
 }                                                                                                                   \

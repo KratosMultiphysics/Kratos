@@ -33,6 +33,7 @@
 #include "utilities/parallel_utilities.h"
 #include "utilities/atomic_utilities.h"
 #include "utilities/reduction_utilities.h"
+#include "utilities/sorted_range_utilities.h"
 
 namespace Kratos
 {
@@ -471,9 +472,11 @@ public:
         return mNonLocalGlobalIds;
     }
 
+    /// The exporter built by BeginAssemble() (or copied from another vector).
+    /// BeginAssemble() must have been called on this vector (or on the source of a copy) first.
     const DistributedVectorExporter<TIndexType>& GetExporter() const
     {
-        KRATOS_DEBUG_ERROR_IF(mpexporter == nullptr) << "mpexporter was not initialized, GetExporter() cannot be used" << std::endl;
+        KRATOS_ERROR_IF(mpexporter == nullptr) << "mpexporter was not initialized, GetExporter() cannot be used" << std::endl;
         return *mpexporter;
     }
 
@@ -559,9 +562,12 @@ public:
             return GetNumbering().LocalId(GlobalI);
         }
 
-        const auto it = std::lower_bound(mNonLocalGlobalIds.begin(), mNonLocalGlobalIds.end(), GlobalI);
-        if (it != mNonLocalGlobalIds.end() && *it == GlobalI) {
-            return mLocalSize + static_cast<IndexType>(it - mNonLocalGlobalIds.begin());
+        const IndexType offset = FindInSortedRange(
+            mNonLocalGlobalIds.data(),
+            mNonLocalGlobalIds.data() + mNonLocalGlobalIds.size(),
+            GlobalI);
+        if (offset != std::numeric_limits<IndexType>::max()) {
+            return mLocalSize + offset;
         }
         return std::numeric_limits<IndexType>::max();
     }

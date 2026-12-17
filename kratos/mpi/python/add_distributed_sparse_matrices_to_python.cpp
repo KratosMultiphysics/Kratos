@@ -166,7 +166,7 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         .def("GetLocalData", [](DistributedSystemVector<double,IndexType>& self) {
             // zero-copy view over the Local part [0, LocalSize()) of the values buffer
             return CreateNumpyView(self, self.GetLocalData().as_span());
-        }, py::return_value_policy::reference_internal)
+        })
         .def("CopyLocalDataAsVector", [](const DistributedSystemVector<double,IndexType>& self) {
             return self.GetLocalData().ToDenseVector();
         })
@@ -183,13 +183,13 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         })
         .def("value_data", [](DistributedSystemVector<double,IndexType>& self) {
             return CreateNumpyView(self, self.value_data());
-        }, py::return_value_policy::reference_internal)
+        })
         .def("local_value_data", [](DistributedSystemVector<double,IndexType>& self) {
             return CreateNumpyView(self, self.local_value_data());
-        }, py::return_value_policy::reference_internal)
+        })
         .def("non_local_value_data", [](DistributedSystemVector<double,IndexType>& self) {
             return CreateNumpyView(self, self.non_local_value_data());
-        }, py::return_value_policy::reference_internal)
+        })
         .def("GetAssembleCommunicationScheme", [](DistributedSystemVector<double,IndexType>& self) {
             // Communication graph of FinalizeAssemble() as zero-copy (read-only) numpy views,
             // so the exchange can be performed externally (e.g. Python with mpi4py, or cupy):
@@ -198,9 +198,15 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
             //                  block of non-local values to send to each owner rank
             //   recv_slices:   (num_ranks, 2) [offset, count] into recv_indices
             //   recv_indices:  positions within value_data() to which the received values are added
+            //                  (counterpart of the matrix's recv_value_indices: the vector scatters
+            //                  by position into the flat value array)
+            // The views keep the container alive, but their contents are only valid until the
+            // next BeginAssemble()/Clear() rebuilds the vector's exporter.
             const auto& r_exporter = self.GetExporter();
             KRATOS_ERROR_IF(!r_exporter.IsSourceCanonical())
-                << "GetAssembleCommunicationScheme: the non-local send blocks are not contiguous in value_data()" << std::endl;
+                << "GetAssembleCommunicationScheme: the source entries are not in the canonical "
+                << "per-rank block order, so the send slices cannot view contiguous blocks of "
+                << "value_data()" << std::endl;
             const std::size_t num_ranks = static_cast<std::size_t>(self.GetComm().Size());
             py::dict scheme;
             scheme["colors"] = CreateNumpyViewFromVector(self, r_exporter.GetCommunicationColors());
@@ -389,16 +395,16 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         .def("total_cached_values_size", &DistributedCsrMatrix<double,IndexType>::total_cached_values_size)
         .def("raw_index1_data", [](DistributedCsrMatrix<double,IndexType>& self) {
             return CreateNumpyView(self, self.raw_index1_data());
-        }, py::return_value_policy::reference_internal)
+        })
         .def("raw_index2_data", [](DistributedCsrMatrix<double,IndexType>& self) {
             return CreateNumpyView(self, self.raw_index2_data());
-        }, py::return_value_policy::reference_internal)
+        })
         .def("value_data", [](DistributedCsrMatrix<double,IndexType>& self) {
             return CreateNumpyView(self, self.value_data());
-        }, py::return_value_policy::reference_internal)
+        })
         .def("non_local_value_data", [](DistributedCsrMatrix<double,IndexType>& self) {
             return CreateNumpyView(self, self.non_local_value_data());
-        }, py::return_value_policy::reference_internal)
+        })
         .def("GetAssembleCommunicationScheme", [](DistributedCsrMatrix<double,IndexType>& self) {
             // Communication graph of FinalizeAssemble() as zero-copy (read-only) numpy views,
             // so the exchange can be performed externally (e.g. Python with mpi4py, or cupy):
@@ -406,6 +412,8 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
             //   send_slices:         (num_ranks, 2) [offset, count] into value_data()
             //   recv_slices:         (num_ranks, 2) [offset, count] into recv_value_indices
             //   recv_value_indices:  scatter-add target positions into value_data()
+            // The views keep the container alive, but their contents are only valid until
+            // Clear() releases the communication metadata.
             const std::size_t num_ranks = static_cast<std::size_t>(self.GetComm().Size());
             py::dict scheme;
             scheme["colors"] = CreateNumpyViewFromVector(self, self.GetAssembleCommunicationColors());

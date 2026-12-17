@@ -153,21 +153,21 @@ void AddSparseMatricesToPython(pybind11::module& m)
                 self.index1_data().begin(),
                 py::cast(self) //this is fundamental to avoid copying
             );
-    }, py::return_value_policy::reference_internal)
+    })
     .def("index2_data", [](CsrMatrixType& self){
             return py::array_t<IndexType>(
                 self.index2_data().size(),
                 self.index2_data().begin(),
                 py::cast(self) //this is fundamental to avoid copying
             );
-    }, py::return_value_policy::reference_internal)
+    })
     .def("value_data", [](CsrMatrixType& self){
             return py::array_t<double>(
                 self.value_data().size(),
                 self.value_data().begin(),
                 py::cast(self) //this is fundamental to avoid copying
             );
-    }, py::return_value_policy::reference_internal)
+    })
     .def_property_readonly("shape", [](const CsrMatrixType& self){
             return py::make_tuple(self.size1(), self.size2());
     })
@@ -323,7 +323,7 @@ void AddSparseMatricesToPython(pybind11::module& m)
             ptr,
             py::cast(self)
         );
-    }, py::return_value_policy::reference_internal)
+    })
     .def("SetData", [](SystemVectorType& self, const DenseVector<double>& other_data) { noalias(self.data()) = other_data; })
     .def("Assign", [](SystemVectorType& self, const SystemVectorType& other_vec){self = other_vec; } )
     .def_buffer([](SystemVectorType& self) -> py::buffer_info {

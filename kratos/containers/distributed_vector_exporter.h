@@ -22,8 +22,9 @@
 
 // Project includes
 #include "includes/define.h"
-#include "utilities/parallel_utilities.h"
-#include "utilities/atomic_utilities.h"
+#include "includes/data_communicator.h"
+#include "containers/distributed_numbering.h"
+#include "utilities/communication_coloring_utilities.h"
 
 namespace Kratos
 {
@@ -67,6 +68,15 @@ public:
     ///@{
 
     /// Default constructor.
+    /// Builds the export plan for the entries described by rGlobalIndices, whose values are
+    /// located at SourceOffset + i in the source data array. The entries are grouped into
+    /// per-rank blocks in canonical rank order (rank 0, rank 1, ...); SourceOffset is added
+    /// to every source position, so use LocalSize() when the source array is laid out as
+    /// [local entries | send blocks] (as for DistributedSystemVector::value_data()) and the
+    /// send slices shall point directly at the blocks to send.
+    /// If the source positions already follow this canonical layout, GetSendSlices() indexes
+    /// the source data directly (zero-copy send, IsSourceCanonical() == true); otherwise the
+    /// values are locally reordered into contiguous send blocks before communication.
     template< class TGlobalIndicesVectorType>
     DistributedVectorExporter(
         const DataCommunicator& rComm,
@@ -175,7 +185,10 @@ public:
     {
     }
 
-    ///this function "returns" (writes onto rDestinationVector) a local array containing the values identified by the rGlobalIndices list passed in the constructor
+    /// Accumulates into rDestinationVector the values of rLocalDataVector identified by the
+    /// rGlobalIndices list passed in the constructor: the values owned by other ranks are sent
+    /// to their owner ranks and added at the communicated destination positions. Entries owned
+    /// by the calling rank are added directly to the destination without any communication.
     template< class TDistributedVectorType, class TLocalVectorType, class TApplyFunctorType=std::plus<typename TLocalVectorType::value_type>>
     void Apply(TDistributedVectorType& rDestinationVector, 
                const TLocalVectorType& rLocalDataVector
@@ -284,6 +297,8 @@ public:
 
     /// Flat list of positions within the destination local array that receive values from
     /// each partner (per-rank slices defined by GetRecvSlices()).
+    /// Counterpart of DistributedCsrMatrix::GetAssembleRecvValueIndices(), which expresses
+    /// the same scatter-add targets as indices into the matrix's flat value array.
     const std::vector<IndexType>& GetRecvLocalIndices() const noexcept
     {
         return mRecvLocalIds;

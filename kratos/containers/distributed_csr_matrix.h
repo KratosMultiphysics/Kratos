@@ -33,6 +33,7 @@
 #include "containers/distributed_vector_exporter.h"
 #include "includes/key_hash.h"
 #include "utilities/atomic_utilities.h"
+#include "utilities/sorted_range_utilities.h"
 
 namespace Kratos
 {
@@ -131,21 +132,20 @@ public:
         // 2. Count non-local cached entries (ordered by owner rank 0..CommSize-1, then ascending GlobalI)
         const auto& nonlocal_graphs = rSparseGraph.GetNonLocalGraphs();
         const std::size_t num_ranks = nonlocal_graphs.size();
-        // Per-rank non-local info: [nl_row_begin, nl_row_end, nl_val_offset, nl_val_size]
-        DenseMatrix<TIndexType> rank_nl_info(num_ranks, 4);
+        std::vector<RankNonLocalInfo> rank_nl_info(num_ranks);
 
         TIndexType num_nonlocal_rows = 0;
         mNonLocalNnz = 0;
         for (std::size_t rank = 0; rank < num_ranks; ++rank) {
-            rank_nl_info(rank, 0) = num_nonlocal_rows;
-            rank_nl_info(rank, 2) = mNonLocalNnz;
+            rank_nl_info[rank].NonLocalRowBegin = num_nonlocal_rows;
+            rank_nl_info[rank].ValueOffset = mNonLocalNnz;
             const auto& r_nl_graph = nonlocal_graphs[rank];
             for (auto row_it = r_nl_graph.begin(); row_it != r_nl_graph.end(); ++row_it) {
                 num_nonlocal_rows += 1;
                 mNonLocalNnz += (*row_it).size();
             }
-            rank_nl_info(rank, 1) = num_nonlocal_rows;
-            rank_nl_info(rank, 3) = mNonLocalNnz - rank_nl_info(rank, 2);
+            rank_nl_info[rank].NonLocalRowEnd = num_nonlocal_rows;
+            rank_nl_info[rank].ValueCount = mNonLocalNnz - rank_nl_info[rank].ValueOffset;
         }
 
         // 3. Allocate unified contiguous master buffers and bind non-owning block views
@@ -293,6 +293,11 @@ public:
                 << " is out of range [0, " << mOffDiagonalLocalIds.size() << ")" << std::endl;
             mOffDiagonalGlobalIds[item.second] = item.first;
         }
+        // GetOffDiagonalBlockLocalId() and FindValueIndex() binary-search mOffDiagonalGlobalIds,
+        // so the global ids must be ascending in local-id order.
+        KRATOS_DEBUG_ERROR_IF(!std::is_sorted(mOffDiagonalGlobalIds.begin(), mOffDiagonalGlobalIds.end()))
+            << "DistributedCsrMatrix: the off-diagonal global column ids must be sorted in ascending "
+            << "order (the local ids must be monotonic in global-id order)." << std::endl;
         KRATOS_ERROR_IF(rOffDiagonalBlock.size2() != static_cast<TIndexType>(mOffDiagonalLocalIds.size()))
             << "DistributedCsrMatrix: the off-diagonal block column count (" << rOffDiagonalBlock.size2()
             << ") does not match the number of off-diagonal column ids (" << mOffDiagonalLocalIds.size() << ")" << std::endl;
@@ -636,6 +641,8 @@ public:
 
     /// Flat array of scatter-add target indices into value_data() for the received
     /// contributions (per-rank slices defined by GetAssembleRecvSlices()).
+    /// Counterpart of DistributedVectorExporter::GetRecvLocalIndices(), which expresses
+    /// the same scatter-add targets as positions within a vector's local array.
     const std::vector<TIndexType>& GetAssembleRecvValueIndices() const noexcept
     {
         return mRecvValueIndices;
@@ -1220,29 +1227,22 @@ protected:
     ///@name Protected Operators
     ///@{
 
-    // Half-open binary search over [pBegin, pEnd). Returns relative offset in [0, pEnd - pBegin)
-    // if Target is found, otherwise std::numeric_limits<TIndexType>::max().
-    static inline TIndexType FindInSortedRange(
-        const TIndexType* pBegin,
-        const TIndexType* pEnd,
-        const TIndexType Target) noexcept
-    {
-        if (pBegin >= pEnd) {
-            return std::numeric_limits<TIndexType>::max();
-        }
-        const TIndexType* pIt = std::lower_bound(pBegin, pEnd, Target);
-        if (pIt != pEnd && *pIt == Target) {
-            return static_cast<TIndexType>(pIt - pBegin);
-        }
-        return std::numeric_limits<TIndexType>::max();
-    }
+    /// Per-rank bookkeeping of the non-local cached data built from the sparse graph:
+    /// the non-local rows of rank r occupy [NonLocalRowBegin, NonLocalRowEnd) in the master
+    /// index arrays, and their cached values start at ValueOffset and number ValueCount.
+    struct RankNonLocalInfo {
+        TIndexType NonLocalRowBegin;
+        TIndexType NonLocalRowEnd;
+        TIndexType ValueOffset;
+        TIndexType ValueCount;
+    };
 
     ///@}
     ///@name Protected Operations
     ///@{
     void PrepareNonLocalCommunications(
         const DistributedSparseGraph<TIndexType>& rSparseGraph,
-        const DenseMatrix<TIndexType>& rRankNlInfo)
+        const std::vector<RankNonLocalInfo>& rRankNlInfo)
     {
         auto& rComm = GetComm();
         const auto& nonlocal_graphs = rSparseGraph.GetNonLocalGraphs();
@@ -1269,15 +1269,15 @@ protected:
         for (auto color : mfem_assemble_colors) {
             if (color >= 0) {
                 const unsigned int ucolor = static_cast<unsigned int>(color);
-                const TIndexType send_offset = nl_base_offset + rRankNlInfo(ucolor, 2);
-                const TIndexType send_count = rRankNlInfo(ucolor, 3);
+                const TIndexType send_offset = nl_base_offset + rRankNlInfo[ucolor].ValueOffset;
+                const TIndexType send_count = rRankNlInfo[ucolor].ValueCount;
                 mSendValueSlices[2 * ucolor] = send_offset;
                 mSendValueSlices[2 * ucolor + 1] = send_count;
 
                 // Build (GlobalI, GlobalJ) pairs in the exact contiguous order of mValuesVector[send_offset .. send_offset + send_count)
                 std::vector<TIndexType> send_ij;
                 send_ij.reserve(2 * send_count);
-                for (TIndexType nl_row = rRankNlInfo(ucolor, 0); nl_row < rRankNlInfo(ucolor, 1); ++nl_row) {
+                for (TIndexType nl_row = rRankNlInfo[ucolor].NonLocalRowBegin; nl_row < rRankNlInfo[ucolor].NonLocalRowEnd; ++nl_row) {
                     const TIndexType remote_global_I = mNonLocalRowGlobalIds[nl_row];
                     const TIndexType row_begin = mNonLocalRowIndices[nl_row];
                     const TIndexType row_end = mNonLocalRowIndices[nl_row + 1];
