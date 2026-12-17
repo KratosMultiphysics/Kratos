@@ -57,7 +57,7 @@ namespace Kratos {
  *                                                  information.
  */
 template <class TSparse, class TDense>
-class PGrid {
+class KRATOS_API(KRATOS_CORE) PGrid {
 public:
     using LinearSolverType = LinearSolver<TSparse,TDense,Reorderer<TSparse,TDense>>;
 
@@ -108,7 +108,7 @@ public:
         const typename TParentSparse::VectorType& rParentRhs);
 
     template <class TParentSparse>
-    bool ApplyCoarseCorrection(
+    bool KRATOS_API(KRATOS_CORE) ApplyCoarseCorrection(
         typename TParentSparse::VectorType& rParentSolution,
         const typename TParentSparse::VectorType& rParentResidual,
         const ConstraintAssembler<TParentSparse,TDense>& rParentConstraintAssembler,

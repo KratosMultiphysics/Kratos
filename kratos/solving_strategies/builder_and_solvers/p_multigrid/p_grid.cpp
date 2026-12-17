@@ -798,48 +798,48 @@ const typename TSparse::VectorType& PGrid<TSparse,TDense>::GetSolution() const {
 }
 
 
-#define KRATOS_INSTANTIATE_PGRID_MEMBERS(TSparse, TDense, TParentSparse)                                                        \
-    template void PGrid<TSparse,TDense>::MakeLhsTopology<TParentSparse>(ModelPart&,                                             \
-                                                                        const typename TParentSparse::MatrixType&,              \
-                                                                        const ConstraintAssembler<TParentSparse,TDense>&,       \
-                                                                        const PointerVectorSet<Dof<double>>&);                  \
-    template void PGrid<TSparse,TDense>::Assemble<false,false,TParentSparse>(ModelPart&,                                        \
-                                                                             const typename TParentSparse::MatrixType*,         \
-                                                                             const typename TParentSparse::VectorType*,         \
-                                                                             const ConstraintAssembler<TParentSparse,TDense>&,  \
-                                                                             PointerVectorSet<Dof<double>>&);                   \
-    template void PGrid<TSparse,TDense>::Assemble<true,false,TParentSparse>(ModelPart&,                                         \
-                                                                            const typename TParentSparse::MatrixType*,          \
-                                                                            const typename TParentSparse::VectorType*,          \
-                                                                            const ConstraintAssembler<TParentSparse,TDense>&,   \
-                                                                            PointerVectorSet<Dof<double>>&);                    \
-    template void PGrid<TSparse,TDense>::Assemble<false,true,TParentSparse>(ModelPart&,                                         \
-                                                                            const typename TParentSparse::MatrixType*,          \
-                                                                            const typename TParentSparse::VectorType*,          \
-                                                                            const ConstraintAssembler<TParentSparse,TDense>&,   \
-                                                                            PointerVectorSet<Dof<double>>&);                    \
-    template void PGrid<TSparse,TDense>::Assemble<true,true,TParentSparse>(ModelPart&,                                          \
-                                                                           const typename TParentSparse::MatrixType*,           \
-                                                                           const typename TParentSparse::VectorType*,           \
-                                                                           const ConstraintAssembler<TParentSparse,TDense>&,    \
-                                                                           PointerVectorSet<Dof<double>>&);                     \
-    template void PGrid<TSparse,TDense>::Initialize<TParentSparse>(ModelPart&,                                                  \
-                                                                   const TParentSparse::MatrixType&,                            \
-                                                                   const TParentSparse::VectorType&,                            \
-                                                                   const TParentSparse::VectorType&);                           \
-    template bool PGrid<TSparse,TDense>::ApplyCoarseCorrection<TParentSparse>(TParentSparse::VectorType&,                       \
-                                                                              const TParentSparse::VectorType&,                 \
-                                                                              const ConstraintAssembler<TParentSparse,TDense>&, \
-                                                                              PMGStatusStream&);                                \
-    template void PGrid<TSparse,TDense>::Finalize<TParentSparse>(ModelPart&,                                                    \
-                                                                 const TParentSparse::MatrixType&,                              \
-                                                                 const TParentSparse::VectorType&,                              \
-                                                                 const TParentSparse::VectorType&);                             \
-    template void PGrid<TSparse,TDense>::Restrict<TParentSparse>(typename TSparse::VectorType&,                                 \
-                                                                 const typename TParentSparse::VectorType&,                     \
-                                                                 const ConstraintAssembler<TParentSparse,TDense>&) const;       \
-    template void PGrid<TSparse,TDense>::Prolong<TParentSparse>(typename TParentSparse::VectorType&,                            \
-                                                                const typename TSparse::VectorType&,                            \
+#define KRATOS_INSTANTIATE_PGRID_MEMBERS(TSparse, TDense, TParentSparse)                                                            \
+    template KRATOS_API(KRATOS_CORE) void PGrid<TSparse,TDense>::MakeLhsTopology<TParentSparse>(ModelPart&,                         \
+                                                                        const typename TParentSparse::MatrixType&,                  \
+                                                                        const ConstraintAssembler<TParentSparse,TDense>&,           \
+                                                                        const PointerVectorSet<Dof<double>>&);                      \
+    template KRATOS_API(KRATOS_CORE) void PGrid<TSparse,TDense>::Assemble<false,false,TParentSparse>(ModelPart&,                    \
+                                                                             const typename TParentSparse::MatrixType*,             \
+                                                                             const typename TParentSparse::VectorType*,             \
+                                                                             const ConstraintAssembler<TParentSparse,TDense>&,      \
+                                                                             PointerVectorSet<Dof<double>>&);                       \
+    template KRATOS_API(KRATOS_CORE) void PGrid<TSparse,TDense>::Assemble<true,false,TParentSparse>(ModelPart&,                     \
+                                                                            const typename TParentSparse::MatrixType*,              \
+                                                                            const typename TParentSparse::VectorType*,              \
+                                                                            const ConstraintAssembler<TParentSparse,TDense>&,       \
+                                                                            PointerVectorSet<Dof<double>>&);                        \
+    template KRATOS_API(KRATOS_CORE) void PGrid<TSparse,TDense>::Assemble<false,true,TParentSparse>(ModelPart&,                     \
+                                                                            const typename TParentSparse::MatrixType*,              \
+                                                                            const typename TParentSparse::VectorType*,              \
+                                                                            const ConstraintAssembler<TParentSparse,TDense>&,       \
+                                                                            PointerVectorSet<Dof<double>>&);                        \
+    template KRATOS_API(KRATOS_CORE) void PGrid<TSparse,TDense>::Assemble<true,true,TParentSparse>(ModelPart&,                      \
+                                                                           const typename TParentSparse::MatrixType*,               \
+                                                                           const typename TParentSparse::VectorType*,               \
+                                                                           const ConstraintAssembler<TParentSparse,TDense>&,        \
+                                                                           PointerVectorSet<Dof<double>>&);                         \
+    template KRATOS_API(KRATOS_CORE) void PGrid<TSparse,TDense>::Initialize<TParentSparse>(ModelPart&,                              \
+                                                                   const TParentSparse::MatrixType&,                                \
+                                                                   const TParentSparse::VectorType&,                                \
+                                                                   const TParentSparse::VectorType&);                               \
+    template KRATOS_API(KRATOS_CORE) bool PGrid<TSparse,TDense>::ApplyCoarseCorrection<TParentSparse>(TParentSparse::VectorType&,   \
+                                                                              const TParentSparse::VectorType&,                     \
+                                                                              const ConstraintAssembler<TParentSparse,TDense>&,     \
+                                                                              PMGStatusStream&);                                    \
+    template KRATOS_API(KRATOS_CORE) void PGrid<TSparse,TDense>::Finalize<TParentSparse>(ModelPart&,                                \
+                                                                 const TParentSparse::MatrixType&,                                  \
+                                                                 const TParentSparse::VectorType&,                                  \
+                                                                 const TParentSparse::VectorType&);                                 \
+    template KRATOS_API(KRATOS_CORE) void PGrid<TSparse,TDense>::Restrict<TParentSparse>(typename TSparse::VectorType&,             \
+                                                                 const typename TParentSparse::VectorType&,                         \
+                                                                 const ConstraintAssembler<TParentSparse,TDense>&) const;           \
+    template KRATOS_API(KRATOS_CORE) void PGrid<TSparse,TDense>::Prolong<TParentSparse>(typename TParentSparse::VectorType&,        \
+                                                                const typename TSparse::VectorType&,                                \
                                                                 const ConstraintAssembler<TParentSparse,TDense>&) const
 
 #define KRATOS_INSTANTIATE_PGRID(TSparse, TDense)                                   \
