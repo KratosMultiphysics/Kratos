@@ -158,7 +158,7 @@ public:
     std::string Info() const override
     {
         std::stringstream buffer;
-        buffer << "Updated Lagrangian Solid Element #" << Id();
+        buffer << "Total Lagrangian Solid Element #" << Id();
         if (!BaseType::mConstitutiveLawVector.empty()
             && BaseType::mConstitutiveLawVector[0] != nullptr) {
           buffer << "\nConstitutive law: " << BaseType::mConstitutiveLawVector[0]->Info();
@@ -166,13 +166,12 @@ public:
           buffer << " (no constitutive law)";
         }
         return buffer.str();
-        return buffer.str();
     }
 
     /// Print information about this object.
     void PrintInfo(std::ostream& rOStream) const override
     {
-        rOStream << "Updated Lagrangian Solid Element #" << Id();
+        rOStream << "Total Lagrangian Solid Element #" << Id();
         if (!BaseType::mConstitutiveLawVector.empty()
             && BaseType::mConstitutiveLawVector[0] != nullptr) {
           rOStream << "\nConstitutive law: " << BaseType::mConstitutiveLawVector[0]->Info();
