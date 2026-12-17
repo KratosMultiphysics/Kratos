@@ -45,41 +45,40 @@ pybind11::array_t<TValueType> CreateNumpyView(
         pybind11::cast(rWrapper));
 }
 
-/// Copies a flat vector into a newly allocated 1-D numpy array
-template <class TDataType>
-pybind11::array_t<TDataType> CopyVectorToNumpy(const std::vector<TDataType>& rData)
+/// Creates a zero-copy 1-D numpy view over rData, keeping rWrapper alive as the array base.
+/// The view is marked read-only so that the internal communication metadata cannot be altered.
+template <class TDataType, class TWrapperType>
+pybind11::array_t<TDataType> CreateNumpyViewFromVector(
+    TWrapperType& rWrapper,
+    const std::vector<TDataType>& rData)
 {
-    auto array = AllocateNumpyArray<TDataType>(rData.size(), {});
-    std::copy(rData.begin(), rData.end(), array.mutable_data());
-    return array;
+    auto view = pybind11::array_t<TDataType>(
+        static_cast<pybind11::ssize_t>(rData.size()),
+        rData.data(),
+        pybind11::cast(rWrapper));
+    view.attr("setflags")(false);
+    return view;
 }
 
-/// Copies a flat row-major buffer into a newly allocated 2-D numpy array (Rows x Cols)
-template <class TDataType>
-pybind11::array_t<TDataType> CopyFlatToNumpy2D(
+/// Creates a zero-copy 2-D (Rows x Cols) numpy view over a row-major flat vector.
+template <class TDataType, class TWrapperType>
+pybind11::array_t<TDataType> CreateNumpyView2DFromVector(
+    TWrapperType& rWrapper,
     const std::vector<TDataType>& rData,
     const std::size_t Rows,
     const std::size_t Cols)
 {
-    auto array = AllocateNumpyArray<TDataType>(Rows, {Cols});
-    std::copy(rData.begin(), rData.end(), array.mutable_data());
-    return array;
-}
-
-/// Copies a rank-indexed matrix of index slices into a newly allocated 2-D numpy array
-template <class TDataType>
-pybind11::array_t<TDataType> CopyMatrixToNumpy(const DenseMatrix<TDataType>& rMatrix)
-{
-    const std::size_t nrows = static_cast<std::size_t>(rMatrix.size1());
-    const std::size_t ncols = static_cast<std::size_t>(rMatrix.size2());
-    auto array = AllocateNumpyArray<TDataType>(nrows, {ncols});
-    TDataType* p_data = array.mutable_data();
-    for (std::size_t i = 0; i < nrows; ++i) {
-        for (std::size_t j = 0; j < ncols; ++j) {
-            p_data[i * ncols + j] = rMatrix(i, j);
-        }
-    }
-    return array;
+    auto view = pybind11::array_t<TDataType>(
+        pybind11::array::ShapeContainer{
+            static_cast<pybind11::ssize_t>(Rows),
+            static_cast<pybind11::ssize_t>(Cols)},
+        pybind11::array::ShapeContainer{
+            static_cast<pybind11::ssize_t>(Cols * sizeof(TDataType)),
+            static_cast<pybind11::ssize_t>(sizeof(TDataType))},
+        rData.data(),
+        pybind11::cast(rWrapper));
+    view.attr("setflags")(false);
+    return view;
 }
 
 } // unnamed namespace
@@ -191,53 +190,25 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         .def("non_local_value_data", [](DistributedSystemVector<double,IndexType>& self) {
             return CreateNumpyView(self, self.non_local_value_data());
         }, py::return_value_policy::reference_internal)
-        .def("GetAssembleCommunicationScheme", [](const DistributedSystemVector<double,IndexType>& self) {
-            // Communication graph of FinalizeAssemble() as plain numpy arrays, so the exchange can
-            // be performed externally (e.g. Python with mpi4py, or cupy in the future):
+        .def("GetAssembleCommunicationScheme", [](DistributedSystemVector<double,IndexType>& self) {
+            // Communication graph of FinalizeAssemble() as zero-copy (read-only) numpy views,
+            // so the exchange can be performed externally (e.g. Python with mpi4py, or cupy):
             //   colors:        partner rank for each communication epoch (-1 = idle)
-            //   send_slices:   (num_ranks, 2) [offset, count] into send_indices
-            //   send_indices:  indices into value_data() of the non-local values to send
+            //   send_slices:   (num_ranks, 2) [offset, count] into value_data() of the contiguous
+            //                  block of non-local values to send to each owner rank
             //   recv_slices:   (num_ranks, 2) [offset, count] into recv_indices
-            //   recv_indices:  indices into value_data() to which the received values are added
+            //   recv_indices:  positions within value_data() to which the received values are added
             const auto& r_exporter = self.GetExporter();
+            KRATOS_ERROR_IF(!r_exporter.IsSendSourceContiguous())
+                << "GetAssembleCommunicationScheme: the non-local send blocks are not contiguous in value_data()" << std::endl;
             const std::size_t num_ranks = static_cast<std::size_t>(self.GetComm().Size());
-            const IndexType local_size = self.LocalSize();
-
-            std::vector<IndexType> send_indices;
-            std::vector<IndexType> recv_indices;
-            std::vector<IndexType> send_slices(num_ranks * 2, 0);
-            std::vector<IndexType> recv_slices(num_ranks * 2, 0);
-
-            const auto& r_positions = r_exporter.GetPositionWithinData();
-            const auto& r_recv_local_ids = r_exporter.GetToRecvLocalId();
-            for (std::size_t r = 0; r < num_ranks; ++r) {
-                const int partner = static_cast<int>(r);
-                const auto it_pos = r_positions.find(partner);
-                if (it_pos != r_positions.end()) {
-                    send_slices[2*r] = static_cast<IndexType>(send_indices.size());
-                    send_slices[2*r + 1] = static_cast<IndexType>(it_pos->second.size());
-                    for (const auto pos : it_pos->second) {
-                        send_indices.push_back(local_size + pos);
-                    }
-                }
-                const auto it_recv = r_recv_local_ids.find(partner);
-                if (it_recv != r_recv_local_ids.end()) {
-                    recv_slices[2*r] = static_cast<IndexType>(recv_indices.size());
-                    recv_slices[2*r + 1] = static_cast<IndexType>(it_recv->second.size());
-                    for (const auto id : it_recv->second) {
-                        recv_indices.push_back(id);
-                    }
-                }
-            }
-
             py::dict scheme;
-            scheme["colors"] = CopyVectorToNumpy(r_exporter.GetCommunicationColors());
-            scheme["send_slices"] = CopyFlatToNumpy2D(send_slices, num_ranks, 2);
-            scheme["send_indices"] = CopyVectorToNumpy(send_indices);
-            scheme["recv_slices"] = CopyFlatToNumpy2D(recv_slices, num_ranks, 2);
-            scheme["recv_indices"] = CopyVectorToNumpy(recv_indices);
+            scheme["colors"] = CreateNumpyViewFromVector(self, r_exporter.GetCommunicationColors());
+            scheme["send_slices"] = CreateNumpyView2DFromVector(self, r_exporter.GetSendSlices(), num_ranks, 2);
+            scheme["recv_slices"] = CreateNumpyView2DFromVector(self, r_exporter.GetRecvSlices(), num_ranks, 2);
+            scheme["recv_indices"] = CreateNumpyViewFromVector(self, r_exporter.GetRecvLocalIndices());
             return scheme;
-        }, "Returns the assembly communication scheme of the vector as numpy arrays")
+        }, "Returns the assembly communication scheme of the vector as read-only numpy views")
         .def("GetEquationIdVectorIndices", [](DistributedSystemVector<double,IndexType>& rV, const py::array_t<int>& rConnectivities) {
             return SparseAssemblyPythonUtils::GetEquationIdVectorIndices<int>(rV, rConnectivities);
         }, py::return_value_policy::move)
@@ -428,20 +399,21 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         .def("non_local_value_data", [](DistributedCsrMatrix<double,IndexType>& self) {
             return CreateNumpyView(self, self.non_local_value_data());
         }, py::return_value_policy::reference_internal)
-        .def("GetAssembleCommunicationScheme", [](const DistributedCsrMatrix<double,IndexType>& self) {
-            // Communication graph of FinalizeAssemble() as plain numpy arrays, so the exchange can
-            // be performed externally (e.g. Python with mpi4py, or cupy in the future):
+        .def("GetAssembleCommunicationScheme", [](DistributedCsrMatrix<double,IndexType>& self) {
+            // Communication graph of FinalizeAssemble() as zero-copy (read-only) numpy views,
+            // so the exchange can be performed externally (e.g. Python with mpi4py, or cupy):
             //   colors:              partner rank for each communication epoch (-1 = idle)
             //   send_slices:         (num_ranks, 2) [offset, count] into value_data()
             //   recv_slices:         (num_ranks, 2) [offset, count] into recv_value_indices
-            //   recv_value_indices:  scatter-add target indices into value_data()
+            //   recv_value_indices:  scatter-add target positions into value_data()
+            const std::size_t num_ranks = static_cast<std::size_t>(self.GetComm().Size());
             py::dict scheme;
-            scheme["colors"] = CopyVectorToNumpy(self.GetAssembleCommunicationColors());
-            scheme["send_slices"] = CopyMatrixToNumpy(self.GetAssembleSendSlices());
-            scheme["recv_slices"] = CopyMatrixToNumpy(self.GetAssembleRecvSlices());
-            scheme["recv_value_indices"] = CopyVectorToNumpy(self.GetAssembleRecvValueIndices());
+            scheme["colors"] = CreateNumpyViewFromVector(self, self.GetAssembleCommunicationColors());
+            scheme["send_slices"] = CreateNumpyView2DFromVector(self, self.GetAssembleSendSlices(), num_ranks, 2);
+            scheme["recv_slices"] = CreateNumpyView2DFromVector(self, self.GetAssembleRecvSlices(), num_ranks, 2);
+            scheme["recv_value_indices"] = CreateNumpyViewFromVector(self, self.GetAssembleRecvValueIndices());
             return scheme;
-        }, "Returns the assembly communication scheme of the matrix as numpy arrays")
+        }, "Returns the assembly communication scheme of the matrix as read-only numpy views")
         .def("GetEquationIdCsrIndices", [](const DistributedCsrMatrix<double,IndexType>& rA, const py::array_t<int>& rConnectivities) {
             return SparseAssemblyPythonUtils::GetEquationIdCsrIndices<int>(rA, rConnectivities);
         }, py::return_value_policy::move)

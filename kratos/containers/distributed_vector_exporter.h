@@ -16,7 +16,6 @@
 #include <string>
 #include <iostream>
 #include <functional>
-#include <unordered_map>
 #include <vector>
 
 // External includes
@@ -72,56 +71,98 @@ public:
     DistributedVectorExporter(
         const DataCommunicator& rComm,
         const TGlobalIndicesVectorType& rGlobalIndices,
-        const DistributedNumbering<IndexType>& rNumbering)
+        const DistributedNumbering<IndexType>& rNumbering,
+        const IndexType SourceOffset = 0)
         :
         mrComm(rComm)
     {
         mpNumbering = Kratos::make_unique< DistributedNumbering<IndexType> >(rNumbering);
-        std::unordered_map<int, std::vector<IndexType>> to_send_remote_local_id; //do not need to store this
-        for(unsigned int local_i=0; local_i<rGlobalIndices.size(); ++local_i)
-        {
-            IndexType global_i = rGlobalIndices[local_i];
-            MpiIndexType owner_rank = mpNumbering->OwnerRank(global_i);
-            IndexType remote_local_i = mpNumbering->RemoteLocalId(global_i, owner_rank);
-            mPositionWithinData[owner_rank].push_back(local_i);
-            to_send_remote_local_id[owner_rank].push_back(remote_local_i);
+
+        const std::size_t num_ranks = static_cast<std::size_t>(rComm.Size());
+        const std::size_t own_rank = static_cast<std::size_t>(rComm.Rank());
+
+        // Group the source entries by owner rank. Rank-indexed vectors are used both here
+        // and in the stored metadata so that no hash maps are needed during assembly.
+        std::vector<std::vector<IndexType>> send_positions(num_ranks); // positions in the source data
+        std::vector<std::vector<IndexType>> to_send_remote_local_ids(num_ranks); // positions in the owner's local array
+        for (std::size_t local_i = 0; local_i < static_cast<std::size_t>(rGlobalIndices.size()); ++local_i) {
+            const IndexType global_i = rGlobalIndices[local_i];
+            const MpiIndexType owner_rank = mpNumbering->OwnerRank(global_i);
+            const IndexType remote_local_i = mpNumbering->RemoteLocalId(global_i, owner_rank);
+            send_positions[owner_rank].push_back(SourceOffset + static_cast<IndexType>(local_i));
+            to_send_remote_local_ids[owner_rank].push_back(remote_local_i);
         }
-        mToRecvLocalId[GetComm().Rank()] = std::move(to_send_remote_local_id[GetComm().Rank()]); //for the current rank do a memcopy
 
-        
-
-        //compute communication plan
+        // Compute the communication plan
         std::vector<MpiIndexType> send_list;
-        for(const auto& item : to_send_remote_local_id)
-        {
-            MpiIndexType cpu_id = item.first;
-            if(cpu_id != GetComm().Rank())
-                send_list.push_back(cpu_id);
+        for (std::size_t r = 0; r < num_ranks; ++r) {
+            if (r != own_rank && !to_send_remote_local_ids[r].empty()) {
+                send_list.push_back(static_cast<MpiIndexType>(r));
+            }
         }
         mVectorCommColors = MPIColoringUtilities::ComputeCommunicationScheduling(send_list, rComm);
 
-        //communicate the remote_local_id so that the other node knows what to send
-        for(auto color : mVectorCommColors)
-        {
-            if(color >= 0) //-1 would imply no communication
-            {
-                //NOTE: this can be made nonblocking 
-                mToRecvLocalId[color] = rComm.SendRecv(to_send_remote_local_id[color], color, color); //TODO, we know all the sizes, we shall use that!
+        // Pack the source positions into per-rank slices. If the positions of each rank are
+        // contiguous (true whenever rGlobalIndices is sorted by global id, as for the cached
+        // non-local entries of DistributedSystemVector), the slices point directly into the
+        // source data and allow zero-copy sends. Otherwise fall back to a flat position list.
+        mSendSlices.assign(2 * num_ranks, 0);
+        mSendPositions.clear();
+        mSendPositionsContiguous = true;
+        for (std::size_t r = 0; r < num_ranks; ++r) {
+            const auto& r_positions = send_positions[r];
+            for (std::size_t k = 1; k < r_positions.size(); ++k) {
+                if (r_positions[k] != r_positions[0] + static_cast<IndexType>(k)) {
+                    mSendPositionsContiguous = false;
+                    break;
+                }
+            }
+            if (!mSendPositionsContiguous) {
+                break;
+            }
+        }
+        if (mSendPositionsContiguous) {
+            for (std::size_t r = 0; r < num_ranks; ++r) {
+                if (!send_positions[r].empty()) {
+                    mSendSlices[2 * r] = send_positions[r][0];
+                    mSendSlices[2 * r + 1] = static_cast<IndexType>(send_positions[r].size());
+                }
+            }
+        } else {
+            for (std::size_t r = 0; r < num_ranks; ++r) {
+                mSendSlices[2 * r] = static_cast<IndexType>(mSendPositions.size());
+                mSendSlices[2 * r + 1] = static_cast<IndexType>(send_positions[r].size());
+                mSendPositions.insert(
+                    mSendPositions.end(),
+                    send_positions[r].begin(),
+                    send_positions[r].end());
             }
         }
 
-        //ensure that entries exist for each color involved
-        for(auto color : mVectorCommColors)
-        {
-            if(color >= 0)
-            {
-                //create if they do not exist
-                mToRecvLocalId[color]; 
-                mPositionWithinData[color];
+        // Communicate the remote local ids so that every rank knows the positions within its
+        // destination array that receive values from each partner (positions, not pointers).
+        std::vector<std::vector<IndexType>> recv_local_ids(num_ranks);
+        recv_local_ids[own_rank] = to_send_remote_local_ids[own_rank]; // local part: no communication needed
+        for (auto color : mVectorCommColors) {
+            if (color >= 0) { // -1 would imply no communication
+                const std::size_t partner = static_cast<std::size_t>(color);
+                recv_local_ids[partner] = rComm.SendRecv(
+                    to_send_remote_local_ids[partner],
+                    static_cast<int>(partner),
+                    static_cast<int>(partner));
             }
         }
-        mToRecvLocalId[GetComm().Rank()]; //create if it does not exist
-        mPositionWithinData[GetComm().Rank()]; //create if it does not exist
+
+        mRecvSlices.assign(2 * num_ranks, 0);
+        mRecvLocalIds.clear();
+        for (std::size_t r = 0; r < num_ranks; ++r) {
+            mRecvSlices[2 * r] = static_cast<IndexType>(mRecvLocalIds.size());
+            mRecvSlices[2 * r + 1] = static_cast<IndexType>(recv_local_ids[r].size());
+            mRecvLocalIds.insert(
+                mRecvLocalIds.end(),
+                recv_local_ids[r].begin(),
+                recv_local_ids[r].end());
+        }
     }
 
     /// Copy constructor.
@@ -129,9 +170,12 @@ public:
         : 
         mrComm(rOther.mrComm),
         mpNumbering(Kratos::make_unique<DistributedNumbering<TIndexType>>(*rOther.mpNumbering)),
-        mToRecvLocalId(rOther.mToRecvLocalId),
-        mPositionWithinData(rOther.mPositionWithinData),
-        mVectorCommColors(rOther.mVectorCommColors)
+        mVectorCommColors(rOther.mVectorCommColors),
+        mSendSlices(rOther.mSendSlices),
+        mRecvSlices(rOther.mRecvSlices),
+        mRecvLocalIds(rOther.mRecvLocalIds),
+        mSendPositions(rOther.mSendPositions),
+        mSendPositionsContiguous(rOther.mSendPositionsContiguous)
     {
     }
 
@@ -141,34 +185,62 @@ public:
                const TLocalVectorType& rLocalDataVector
                ) const
     {
-        std::vector<typename TLocalVectorType::value_type> send_buffer;
-        std::vector<typename TLocalVectorType::value_type> recv_buffer;
-        for(auto color : mVectorCommColors)
-        {
-            if(color >= 0) //-1 would imply no communication
-            {
-                const auto& local_ids = mToRecvLocalId.find(color)->second;
-                const auto& position_within_data = mPositionWithinData.find(color)->second;
-                recv_buffer.resize(local_ids.size());
-                send_buffer.resize(0);
-                for(IndexType i=0; i<position_within_data.size(); ++i)
-                    send_buffer.push_back(rLocalDataVector[position_within_data[i]]);
+        using ValueType = typename TLocalVectorType::value_type;
+        std::vector<ValueType> send_buffer;
+        std::vector<ValueType> recv_buffer;
+        ValueType dummy_send = ValueType();
+        ValueType dummy_recv = ValueType();
 
-                //NOTE: this can be made nonblocking
-                GetComm().SendRecv(send_buffer, color, 0, recv_buffer, color, 0); 
+        for (auto color : mVectorCommColors) {
+            if (color < 0) { // -1 would imply no communication
+                continue;
+            }
+            const std::size_t partner = static_cast<std::size_t>(color);
+            const IndexType send_offset = mSendSlices[2 * partner];
+            const IndexType send_count = mSendSlices[2 * partner + 1];
+            const IndexType recv_offset = mRecvSlices[2 * partner];
+            const IndexType recv_count = mRecvSlices[2 * partner + 1];
 
-                //Apply the remotely received data
-                for(IndexType i=0; i<recv_buffer.size(); ++i)
-                {
-                    rDestinationVector[local_ids[i]] = TApplyFunctorType()(rDestinationVector[local_ids[i]],recv_buffer[i]);
+            const ValueType* p_send = &dummy_send;
+            if (send_count > 0) {
+                if (mSendPositionsContiguous) {
+                    // zero-copy send directly from the contiguous source block
+                    p_send = &rLocalDataVector[send_offset];
+                } else {
+                    send_buffer.resize(send_count);
+                    for (IndexType i = 0; i < send_count; ++i) {
+                        send_buffer[i] = rLocalDataVector[mSendPositions[send_offset + i]];
+                    }
+                    p_send = send_buffer.data();
                 }
             }
+
+            recv_buffer.resize(recv_count);
+            ValueType* p_recv = (recv_count > 0) ? recv_buffer.data() : &dummy_recv;
+
+            GetComm().SendRecv(
+                p_send, static_cast<int>(send_count), static_cast<int>(partner), 0,
+                p_recv, static_cast<int>(recv_count), static_cast<int>(partner), 0);
+
+            // Apply the remotely received data to the positions within the destination array
+            for (IndexType i = 0; i < recv_count; ++i) {
+                const IndexType dest_idx = mRecvLocalIds[recv_offset + i];
+                rDestinationVector[dest_idx] = TApplyFunctorType()(rDestinationVector[dest_idx], recv_buffer[i]);
+            }
         }
-        //treat local datas (no communication is needed)
-        const auto& local_ids = mToRecvLocalId.find(GetComm().Rank())->second;
-        const auto& position_within_data = mPositionWithinData.find(GetComm().Rank())->second;
-        for(IndexType i=0; i<position_within_data.size(); ++i)
-            rDestinationVector[local_ids[i]] = TApplyFunctorType()( rDestinationVector[local_ids[i]], rLocalDataVector[position_within_data[i]] );
+
+        // Treat local data (no communication is needed)
+        const std::size_t own_rank = static_cast<std::size_t>(GetComm().Rank());
+        const IndexType self_send_offset = mSendSlices[2 * own_rank];
+        const IndexType self_recv_offset = mRecvSlices[2 * own_rank];
+        const IndexType self_recv_count = mRecvSlices[2 * own_rank + 1];
+        for (IndexType i = 0; i < self_recv_count; ++i) {
+            const IndexType dest_idx = mRecvLocalIds[self_recv_offset + i];
+            const IndexType src_idx = mSendPositionsContiguous
+                ? (self_send_offset + i)
+                : mSendPositions[self_send_offset + i];
+            rDestinationVector[dest_idx] = TApplyFunctorType()(rDestinationVector[dest_idx], rLocalDataVector[src_idx]);
+        }
     }
 
     /// Destructor.
@@ -196,16 +268,32 @@ public:
         return mVectorCommColors;
     }
 
-    /// For each rank r: positions in the source (non-local) data to send to rank r.
-    const std::unordered_map<int, std::vector<IndexType>>& GetPositionWithinData() const noexcept
+    /// Rank-indexed send slices (row r = [offset, count]): when IsSendSourceContiguous()
+    /// is true the offset is relative to the source data array, otherwise it indexes the
+    /// flat source-position list.
+    const std::vector<IndexType>& GetSendSlices() const noexcept
     {
-        return mPositionWithinData;
+        return mSendSlices;
     }
 
-    /// For each rank r: local destination indices that receive from rank r.
-    const std::unordered_map<int, std::vector<IndexType>>& GetToRecvLocalId() const noexcept
+    /// Rank-indexed receive slices (row r = [offset, count]) into GetRecvLocalIndices().
+    const std::vector<IndexType>& GetRecvSlices() const noexcept
     {
-        return mToRecvLocalId;
+        return mRecvSlices;
+    }
+
+    /// Flat list of positions within the destination local array that receive values from
+    /// each partner (per-rank slices defined by GetRecvSlices()).
+    const std::vector<IndexType>& GetRecvLocalIndices() const noexcept
+    {
+        return mRecvLocalIds;
+    }
+
+    /// True if the source positions of each rank form contiguous blocks, in which case
+    /// GetSendSlices() points directly into the source data (zero-copy send).
+    bool IsSendSourceContiguous() const noexcept
+    {
+        return mSendPositionsContiguous;
     }
 
     ///@}
@@ -285,9 +373,12 @@ private:
     ///@{
     const DataCommunicator& mrComm;
     typename DistributedNumbering<IndexType>::UniquePointer mpNumbering;
-    std::unordered_map<int, std::vector<IndexType>> mToRecvLocalId;
-    std::unordered_map<int, std::vector<IndexType>> mPositionWithinData;
     std::vector<int> mVectorCommColors;
+    std::vector<IndexType> mSendSlices;
+    std::vector<IndexType> mRecvSlices;
+    std::vector<IndexType> mRecvLocalIds;
+    std::vector<IndexType> mSendPositions; // only populated when the source positions are not contiguous
+    bool mSendPositionsContiguous = true;
 
     ///@}
     ///@name Private Operators
@@ -357,5 +448,3 @@ inline std::ostream& operator << (std::ostream& rOStream,
 }  // namespace Kratos.
 
 #endif // KRATOS_DISTRIBUTED_VECTOR_EXPORTER_H_INCLUDED  defined
-
-

@@ -554,10 +554,22 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
 
         # 3b - vector: exchange the staged non-local contributions using the exposed
         #      communication scheme and add the received values to the local entries
+        # the communication schemes are zero-copy read-only views over the container storage
+        self.assertIs(A_scheme["colors"].base, A)
+        self.assertIs(A_scheme["send_slices"].base, A)
+        self.assertIs(A_scheme["recv_slices"].base, A)
+        self.assertIs(A_scheme["recv_value_indices"].base, A)
+        self.assertFalse(A_scheme["send_slices"].flags.writeable)
+
         b_values = b.value_data()
         b_scheme = b.GetAssembleCommunicationScheme()
+        self.assertIs(b_scheme["colors"].base, b)
+        self.assertIs(b_scheme["send_slices"].base, b)
+        self.assertIs(b_scheme["recv_slices"].base, b)
+        self.assertIs(b_scheme["recv_indices"].base, b)
+        self.assertFalse(b_scheme["send_slices"].flags.writeable)
+
         b_send_slices = b_scheme["send_slices"]
-        b_send_indices = b_scheme["send_indices"]
         b_recv_slices = b_scheme["recv_slices"]
         b_recv_indices = b_scheme["recv_indices"]
         for partner in b_scheme["colors"].tolist():
@@ -565,9 +577,13 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
                 continue
             send_offset, send_count = int(b_send_slices[partner, 0]), int(b_send_slices[partner, 1])
             recv_offset, recv_count = int(b_recv_slices[partner, 0]), int(b_recv_slices[partner, 1])
+            if send_count > 0:
+                # non-local values to be sent are grouped in contiguous blocks at the end of value_data()
+                self.assertGreaterEqual(send_offset, local_size)
+                self.assertLessEqual(send_offset + send_count, len(b_values))
             recv_buffer = np.empty(recv_count, dtype=np.float64)
             mpi_comm.Sendrecv(
-                sendbuf=[b_values[b_send_indices[send_offset:send_offset + send_count]], send_count, MPI.DOUBLE],
+                sendbuf=[b_values[send_offset:send_offset + send_count], send_count, MPI.DOUBLE],
                 dest=partner, sendtag=0,
                 recvbuf=[recv_buffer, recv_count, MPI.DOUBLE],
                 source=partner, recvtag=0)
@@ -580,7 +596,7 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
             np.add.at(
                 b_values,
                 b_recv_indices[recv_offset:recv_offset + recv_count],
-                b_values[b_send_indices[send_offset:send_offset + send_count]])
+                b_values[send_offset:send_offset + send_count])
 
         A_gathered = A.ToSerialCSR(0)
         b_gathered = self.GatherVector(comm, b, total_dofs)
@@ -666,7 +682,6 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
         # post the vector's non-blocking exchange
         b_scheme = b.GetAssembleCommunicationScheme()
         b_send_slices = b_scheme["send_slices"]
-        b_send_indices = b_scheme["send_indices"]
         b_recv_slices = b_scheme["recv_slices"]
         b_recv_indices = b_scheme["recv_indices"]
         b_partners = [int(p) for p in b_scheme["colors"].tolist() if int(p) >= 0]
@@ -681,7 +696,7 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
                 [recv_buffer, recv_count, MPI.DOUBLE], source=partner, tag=0))
         for partner in b_partners:
             send_offset, send_count = int(b_send_slices[partner, 0]), int(b_send_slices[partner, 1])
-            send_buffer = b_values[b_send_indices[send_offset:send_offset + send_count]]
+            send_buffer = b_values[send_offset:send_offset + send_count]
             b_send_buffers.append(send_buffer)
             b_requests.append(mpi_comm.Isend(
                 [send_buffer, send_count, MPI.DOUBLE], dest=partner, tag=0))
@@ -693,7 +708,7 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
             np.add.at(
                 b_values,
                 b_recv_indices[recv_offset:recv_offset + recv_count],
-                b_values[b_send_indices[send_offset:send_offset + send_count]])
+                b_values[send_offset:send_offset + send_count])
 
         # 4 - complete the matrix exchange and scatter-add while the vector exchange is still in flight
         MPI.Request.Waitall(A_requests)

@@ -500,8 +500,8 @@ public:
         mOffDiagonalGlobalIds.resize(0, false);
 
         mfem_assemble_colors.clear();
-        mSendValueSlices.resize(0, 0, false);
-        mRecvValueSlices.resize(0, 0, false);
+        mSendValueSlices.clear();
+        mRecvValueSlices.clear();
         mRecvValueIndices.clear();
         mRecvValueStaging.clear();
 
@@ -622,14 +622,14 @@ public:
 
     /// Per-rank send slices: row r = [offset, count] into value_data() of the contiguous
     /// block of non-local cached values cached for rows owned by rank r.
-    const DenseMatrix<TIndexType>& GetAssembleSendSlices() const noexcept
+    const std::vector<TIndexType>& GetAssembleSendSlices() const noexcept
     {
         return mSendValueSlices;
     }
 
     /// Per-rank receive slices: row r = [offset, count] into the flat receive
     /// scatter-index array returned by GetAssembleRecvValueIndices().
-    const DenseMatrix<TIndexType>& GetAssembleRecvSlices() const noexcept
+    const std::vector<TIndexType>& GetAssembleRecvSlices() const noexcept
     {
         return mRecvValueSlices;
     }
@@ -961,10 +961,10 @@ public:
             if (color >= 0) {
                 const auto ucolor = static_cast<unsigned int>(color);
 
-                const TIndexType send_offset = mSendValueSlices(ucolor, 0);
-                const TIndexType send_count = mSendValueSlices(ucolor, 1);
-                const TIndexType recv_offset = mRecvValueSlices(ucolor, 0);
-                const TIndexType recv_count = mRecvValueSlices(ucolor, 1);
+                const TIndexType send_offset = mSendValueSlices[2 * ucolor];
+                const TIndexType send_count = mSendValueSlices[2 * ucolor + 1];
+                const TIndexType recv_offset = mRecvValueSlices[2 * ucolor];
+                const TIndexType recv_count = mRecvValueSlices[2 * ucolor + 1];
 
                 // Zero-copy send: the contiguous slice of master values (entries cached for rows owned
                 // by rank 'color') is communicated directly from its master storage. The scatter-add
@@ -1262,16 +1262,8 @@ protected:
         // matrix replaces the previous unordered_maps): for each owner rank, the contiguous
         // [offset, count] slice of master values to send, and the [offset, count] slice of the
         // flat receive-index array mRecvValueIndices to scatter the received values into.
-        mSendValueSlices.resize(num_ranks, 2, false);
-        mRecvValueSlices.resize(num_ranks, 2, false);
-        // Rows for ranks without an entry in the communication schedule are not visited below;
-        // initialize them so that all rows are deterministic (uBLAS resize does not zero-init)
-        for (unsigned int r = 0; r < num_ranks; ++r) {
-            mSendValueSlices(r, 0) = 0;
-            mSendValueSlices(r, 1) = 0;
-            mRecvValueSlices(r, 0) = 0;
-            mRecvValueSlices(r, 1) = 0;
-        }
+        mSendValueSlices.assign(2 * num_ranks, 0);
+        mRecvValueSlices.assign(2 * num_ranks, 0);
         mRecvValueIndices.clear();
 
         for (auto color : mfem_assemble_colors) {
@@ -1279,8 +1271,8 @@ protected:
                 const unsigned int ucolor = static_cast<unsigned int>(color);
                 const TIndexType send_offset = nl_base_offset + rRankNlInfo(ucolor, 2);
                 const TIndexType send_count = rRankNlInfo(ucolor, 3);
-                mSendValueSlices(ucolor, 0) = send_offset;
-                mSendValueSlices(ucolor, 1) = send_count;
+                mSendValueSlices[2 * ucolor] = send_offset;
+                mSendValueSlices[2 * ucolor + 1] = send_count;
 
                 // Build (GlobalI, GlobalJ) pairs in the exact contiguous order of mValuesVector[send_offset .. send_offset + send_count)
                 std::vector<TIndexType> send_ij;
@@ -1301,8 +1293,8 @@ protected:
                 const TIndexType recv_offset = static_cast<TIndexType>(mRecvValueIndices.size());
                 const TIndexType recv_count = static_cast<TIndexType>(recv_ij.size()) / 2;
                 mRecvValueIndices.resize(recv_offset + recv_count);
-                mRecvValueSlices(ucolor, 0) = recv_offset;
-                mRecvValueSlices(ucolor, 1) = recv_count;
+                mRecvValueSlices[2 * ucolor] = recv_offset;
+                mRecvValueSlices[2 * ucolor + 1] = recv_count;
 
                 for (TIndexType k = 0; k < recv_ij.size(); k += 2) {
                     const TIndexType I = recv_ij[k];
@@ -1365,13 +1357,13 @@ private:
 
     // MPI assembly communication schedule. Keys are dense owner ranks, so the per-rank
     // metadata is stored in contiguous rank-indexed matrices rather than hash maps:
-    //   mSendValueSlices[r] = [offset, count] into the master values buffer to send to rank r
-    //   mRecvValueSlices[r] = [offset, count] into the flat mRecvValueIndices array for rank r
+    //   mSendValueSlices[2*r], [2*r+1] = [offset, count] into the master values buffer to send to rank r
+    //   mRecvValueSlices[2*r], [2*r+1] = [offset, count] into the flat mRecvValueIndices array for rank r
     //   mRecvValueIndices   = flat concatenation of the per-rank scatter target indices
     //   mRecvValueStaging   = persistent receive buffer reused across communication colors
     std::vector<int> mfem_assemble_colors;
-    DenseMatrix<TIndexType> mSendValueSlices;
-    DenseMatrix<TIndexType> mRecvValueSlices;
+    std::vector<TIndexType> mSendValueSlices;
+    std::vector<TIndexType> mRecvValueSlices;
     std::vector<TIndexType> mRecvValueIndices;
     std::vector<TDataType> mRecvValueStaging;
 
@@ -1590,13 +1582,13 @@ private:
         // (the serializer replays saves/loads in order): per rank, the send slice
         // [offset, count] into the master values buffer and the receive slice
         // [offset, count] into the flat mRecvValueIndices array.
-        const TIndexType comm_num_ranks = static_cast<TIndexType>(mSendValueSlices.size1());
+        const TIndexType comm_num_ranks = static_cast<TIndexType>(mSendValueSlices.size() / 2);
         rSerializer.save("CommMetadataNumRanks", comm_num_ranks);
         for (TIndexType r = 0; r < comm_num_ranks; ++r) {
-            rSerializer.save("send_slice", mSendValueSlices(r, 0));
-            rSerializer.save("send_slice", mSendValueSlices(r, 1));
-            rSerializer.save("recv_slice", mRecvValueSlices(r, 0));
-            rSerializer.save("recv_slice", mRecvValueSlices(r, 1));
+            rSerializer.save("send_slice", mSendValueSlices[2 * r]);
+            rSerializer.save("send_slice", mSendValueSlices[2 * r + 1]);
+            rSerializer.save("recv_slice", mRecvValueSlices[2 * r]);
+            rSerializer.save("recv_slice", mRecvValueSlices[2 * r + 1]);
         }
         rSerializer.save("mRecvValueIndices", mRecvValueIndices);
         rSerializer.save("HasVectorImporter", mpVectorImporter != nullptr);
@@ -1658,13 +1650,13 @@ private:
 
         TIndexType comm_num_ranks = 0;
         rSerializer.load("CommMetadataNumRanks", comm_num_ranks);
-        mSendValueSlices.resize(static_cast<unsigned int>(comm_num_ranks), 2, false);
-        mRecvValueSlices.resize(static_cast<unsigned int>(comm_num_ranks), 2, false);
+        mSendValueSlices.assign(2 * static_cast<std::size_t>(comm_num_ranks), 0);
+        mRecvValueSlices.assign(2 * static_cast<std::size_t>(comm_num_ranks), 0);
         for (TIndexType r = 0; r < comm_num_ranks; ++r) {
-            rSerializer.load("send_slice", mSendValueSlices(r, 0));
-            rSerializer.load("send_slice", mSendValueSlices(r, 1));
-            rSerializer.load("recv_slice", mRecvValueSlices(r, 0));
-            rSerializer.load("recv_slice", mRecvValueSlices(r, 1));
+            rSerializer.load("send_slice", mSendValueSlices[2 * r]);
+            rSerializer.load("send_slice", mSendValueSlices[2 * r + 1]);
+            rSerializer.load("recv_slice", mRecvValueSlices[2 * r]);
+            rSerializer.load("recv_slice", mRecvValueSlices[2 * r + 1]);
         }
         rSerializer.load("mRecvValueIndices", mRecvValueIndices);
 

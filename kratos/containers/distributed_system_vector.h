@@ -50,6 +50,9 @@ namespace Kratos
  *          [LocalSize(), LocalSize() + NonLocalSize()) in a single contiguous memory buffer
  *          so that bulk index-based assembly (GetEquationIdVectorIndices / AssembleWithVectorIndices)
  *          can write to both local and non-local DOFs via flat array offsets without branching.
+ *          Because the non-local global IDs are kept sorted and the DistributedNumbering partition
+ *          is contiguous per rank, the values to be sent are stored at the end of the buffer as one
+ *          contiguous block per owner rank, allowing zero-copy sends during FinalizeAssemble().
  */
 template<class TDataType=double, class TIndexType=std::size_t>
 class DistributedSystemVector final
@@ -669,21 +672,24 @@ public:
             mNonLocalValues[i] = TDataType();
         });
 
-        // Build or reuse cached MPI exporter (avoids repeating collective setup when sparsity is unchanged)
+        // Build or reuse cached MPI exporter (avoids repeating collective setup when sparsity is unchanged).
+        // The source offset is LocalSize() so that the rank-indexed send slices of the exporter point
+        // directly into the contiguous blocks at the end of value_data() ([local | send blocks]).
         if (mpexporter == nullptr || mExporterNeedsRebuild) {
             auto ptmp = Kratos::make_unique<DistributedVectorExporter<TIndexType>>(
-                GetComm(), mNonLocalGlobalIds, GetNumbering());
+                GetComm(), mNonLocalGlobalIds, GetNumbering(), LocalSize());
             mpexporter.swap(ptmp);
             mExporterNeedsRebuild = false;
         }
     }
 
-    // Communicate cached non-local slice directly to owner ranks to finalize assembly
+    // Communicate the cached values stored in the blocks at the end of value_data() directly
+    // to their owner ranks (zero-copy send from those contiguous blocks) to finalize assembly
     void FinalizeAssemble()
     {
         KRATOS_ERROR_IF(mpexporter == nullptr)
             << "FinalizeAssemble() called before BeginAssemble() on DistributedSystemVector" << std::endl;
-        mpexporter->Apply(*this, mNonLocalValues);
+        mpexporter->Apply(*this, mValuesVector);
     }
 
     template<class TVectorType, class TIndexVectorType>
@@ -751,7 +757,7 @@ private:
     bool mIsOwnerOfData = true;
     IndexType mLocalSize = 0;
     TDataType* mpValuesData = nullptr;
-    Kratos::span<TDataType> mValuesVector;   // Full contiguous buffer: [local (0..mLocalSize) | nonlocal]
+    Kratos::span<TDataType> mValuesVector;   // Full contiguous buffer: [local (0..mLocalSize) | non-local send blocks grouped by owner rank]
     LocalVectorView mLocalDataView;          // Non-owning view over [0, mLocalSize)
     Kratos::span<TDataType> mNonLocalValues; // Non-owning view over [mLocalSize, mLocalSize + mNonLocalGlobalIds.size())
 
