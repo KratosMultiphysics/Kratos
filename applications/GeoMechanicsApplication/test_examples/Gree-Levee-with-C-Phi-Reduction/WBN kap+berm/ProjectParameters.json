@@ -372,10 +372,13 @@
                                         "nodal_results": [
                                             "DISPLACEMENT",
                                             "TOTAL_DISPLACEMENT",
+                                            "INCREMENTAL_DISPLACEMENT",
                                             "WATER_PRESSURE",
                                             "REACTION"
                                         ],
                                         "gauss_point_results": [
+                                            "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
                                         ]
@@ -699,10 +702,13 @@
                                         "nodal_results": [
                                             "DISPLACEMENT",
                                             "TOTAL_DISPLACEMENT",
+                                            "INCREMENTAL_DISPLACEMENT",
                                             "WATER_PRESSURE",
                                             "REACTION"
                                         ],
                                         "gauss_point_results": [
+                                            "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
                                         ]
@@ -1042,10 +1048,13 @@
                                         "nodal_results": [
                                             "DISPLACEMENT",
                                             "TOTAL_DISPLACEMENT",
+                                            "INCREMENTAL_DISPLACEMENT",
                                             "WATER_PRESSURE",
                                             "REACTION"
                                         ],
                                         "gauss_point_results": [
+                                            "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
                                         ]
@@ -1086,7 +1095,7 @@
                     "model_part_name": "PorousDomain",
                     "solution_type": "static",
                     "convergence_criterion": "residual_criterion",
-                    "max_iterations": 150,
+                    "max_iterations": 250,
                     "time_stepping": {
                         "time_step": 1.0,
                         "minimum_allowable_value": 0.0001,
@@ -1385,10 +1394,13 @@
                                         "nodal_results": [
                                             "DISPLACEMENT",
                                             "TOTAL_DISPLACEMENT",
+                                            "INCREMENTAL_DISPLACEMENT",
                                             "WATER_PRESSURE",
                                             "REACTION"
                                         ],
                                         "gauss_point_results": [
+                                            "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
                                         ]
@@ -1714,10 +1726,13 @@
                                         "nodal_results": [
                                             "DISPLACEMENT",
                                             "TOTAL_DISPLACEMENT",
+                                            "INCREMENTAL_DISPLACEMENT",
                                             "WATER_PRESSURE",
                                             "REACTION"
                                         ],
                                         "gauss_point_results": [
+                                            "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
                                         ]

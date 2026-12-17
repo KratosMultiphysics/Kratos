@@ -365,10 +365,13 @@
                                         "nodal_results": [
                                             "DISPLACEMENT",
                                             "TOTAL_DISPLACEMENT",
+                                            "INCREMENTAL_DISPLACEMENT",
                                             "WATER_PRESSURE",
                                             "REACTION"
                                         ],
                                         "gauss_point_results": [
+                                            "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
                                         ]
@@ -692,10 +695,13 @@
                                         "nodal_results": [
                                             "DISPLACEMENT",
                                             "TOTAL_DISPLACEMENT",
+                                            "INCREMENTAL_DISPLACEMENT",
                                             "WATER_PRESSURE",
                                             "REACTION"
                                         ],
                                         "gauss_point_results": [
+                                            "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
                                         ]
@@ -1035,10 +1041,13 @@
                                         "nodal_results": [
                                             "DISPLACEMENT",
                                             "TOTAL_DISPLACEMENT",
+                                            "INCREMENTAL_DISPLACEMENT",
                                             "WATER_PRESSURE",
                                             "REACTION"
                                         ],
                                         "gauss_point_results": [
+                                            "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
                                         ]
@@ -1364,10 +1373,13 @@
                                         "nodal_results": [
                                             "DISPLACEMENT",
                                             "TOTAL_DISPLACEMENT",
+                                            "INCREMENTAL_DISPLACEMENT",
                                             "WATER_PRESSURE",
                                             "REACTION"
                                         ],
                                         "gauss_point_results": [
+                                            "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
                                         ]
@@ -1701,10 +1713,13 @@
                                         "nodal_results": [
                                             "DISPLACEMENT",
                                             "TOTAL_DISPLACEMENT",
+                                            "INCREMENTAL_DISPLACEMENT",
                                             "WATER_PRESSURE",
                                             "REACTION"
                                         ],
                                         "gauss_point_results": [
+                                            "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
                                         ]
