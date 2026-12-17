@@ -233,7 +233,8 @@ public:
             rp_linear_solver->PrepareAdditionalData(*p_eff_lin_sys);
         }
         rp_linear_solver->InitializeSolution(*p_eff_lin_sys);
-        rp_linear_solver->PerformSolution(*p_eff_lin_sys);
+        const bool is_converged_lin_sol = rp_linear_solver->PerformSolution(*p_eff_lin_sys);
+        KRATOS_WARNING_IF("LinearStrategy", !is_converged_lin_sol) << "Linear solver did not converge." << std::endl;
         rp_linear_solver->FinalizeSolution(*p_eff_lin_sys);
 
         // Debugging info
