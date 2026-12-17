@@ -81,6 +81,24 @@ pybind11::array_t<TDataType> CreateNumpyView2DFromVector(
     return view;
 }
 
+/// Returns an owning numpy array holding a copy of rGlobalIds. The C++ index accessors
+/// (e.g. DistributedCsrMatrix::GetDiagonalIndex2DataInGlobalNumbering) compute a fresh
+/// container and return it by value on every call, so a zero-copy view over that data
+/// would dangle as soon as the temporary is destroyed. Copying into an owning array
+/// keeps the data alive for as long as the returned numpy array.
+template <class TGlobalIdsType>
+pybind11::array_t<typename TGlobalIdsType::value_type> CreateOwningNumpyCopy(const TGlobalIdsType& rGlobalIds)
+{
+    const auto n = rGlobalIds.size();
+    pybind11::array_t<typename TGlobalIdsType::value_type> result(
+        static_cast<pybind11::ssize_t>(n));
+    auto* p_result = result.mutable_data();
+    for (std::size_t i = 0; i < n; ++i) {
+        p_result[i] = rGlobalIds[i];
+    }
+    return result;
+}
+
 } // unnamed namespace
 
 void AddDistributedSparseMatricesToPython(pybind11::module& m)
@@ -328,16 +346,10 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
             const IndexType j){
             return self.GetLocalDataByGlobalId(i,j);} )
         .def("GetDiagonalIndex2DataInGlobalNumbering", [](DistributedCsrMatrix<double,IndexType>& self) {
-            return py::array_t<IndexType>(
-                self.GetDiagonalIndex2DataInGlobalNumbering().size(),
-                self.GetDiagonalIndex2DataInGlobalNumbering().data().begin()
-            );
+            return CreateOwningNumpyCopy(self.GetDiagonalIndex2DataInGlobalNumbering());
         } )
         .def("GetOffDiagonalIndex2DataInGlobalNumbering", [](DistributedCsrMatrix<double,IndexType>& self) {
-            return py::array_t<IndexType>(
-                self.GetOffDiagonalIndex2DataInGlobalNumbering().size(),
-                self.GetOffDiagonalIndex2DataInGlobalNumbering().data().begin()
-            );
+            return CreateOwningNumpyCopy(self.GetOffDiagonalIndex2DataInGlobalNumbering());
         } )
         .def("SpMV", [](DistributedCsrMatrix<double,IndexType>& rA,
                         DistributedSystemVector<double,IndexType>& x,
