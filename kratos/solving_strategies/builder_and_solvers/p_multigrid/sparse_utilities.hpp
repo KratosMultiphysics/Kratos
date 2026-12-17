@@ -497,8 +497,10 @@ void ApplyDirichletConditions(typename TSparse::MatrixType& rLhs,
                         // - Otherwise it's impossible to solve the system,
                         //   so throw an exception.
                         KRATOS_ERROR_IF(rRhs[i_dof] != static_cast<typename TSparse::DataType>(0))
-                            << std::format("explicit zero on the main diagonal of row {} related to dof {} of node {}, but the related entry on the right hand side does not vanish ({:.3E})",
-                                i_dof, r_dof.GetVariable().Name(), r_dof.Id(), rRhs[i_dof]);
+                            << "explicit zero on the main diagonal of row " << i_dof << " "
+                            << "related to dof " << r_dof.GetVariable().Name() << " "
+                            << "of node " << r_dof.Id() << " "
+                            << ", but the related entry on the right hand side does not vanish " << rRhs[i_dof];
                         rLhs.value_data()[i_entry] = DiagonalScaleFactor;
                     }
                 } /*if i_column == i_dof*/ else if (it_column_dof->IsFixed()) {
