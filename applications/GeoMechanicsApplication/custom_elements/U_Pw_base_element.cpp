@@ -163,22 +163,20 @@ void UPwBaseElement::GetDofList(DofsVectorType& rElementalDofList, const Process
 
 GeometryData::IntegrationMethod UPwBaseElement::GetIntegrationMethod() const
 {
-    // A 2x2(x2) Gauss rule under-integrates the 9-noded quadrilateral and the 27-noded hexahedron.
-    // Their spurious zero-energy modes propagate through a mesh and make the global stiffness
-    // matrix singular (e.g. with the diagonal-only stiffness used by the K0 procedure).
-    if (const auto geometry_type = this->GetGeometry().GetGeometryType();
-        geometry_type == GeometryData::KratosGeometryType::Kratos_Quadrilateral2D9 ||
-        geometry_type == GeometryData::KratosGeometryType::Kratos_Hexahedra3D27) {
-        return GeometryData::IntegrationMethod::GI_GAUSS_3;
-    }
-
-    switch (this->GetGeometry().GetGeometryOrderType()) {
-        using enum GeometryData::KratosGeometryOrderType;
+    switch (this->GetGeometry().GetGeometryType()) {
+        using enum GeometryData::KratosGeometryType;
         using enum GeometryData::IntegrationMethod;
-    case Kratos_Cubic_Order:
+    case Kratos_Quadrilateral2D9:
+    case Kratos_Hexahedra3D27:
+        return GI_GAUSS_3;
+    case Kratos_Line2D4:
+    case Kratos_Triangle2D10:
         return GI_GAUSS_4;
-    case Kratos_Quartic_Order:
+    case Kratos_Line2D5:
+    case Kratos_Triangle2D15:
         return GI_GAUSS_5;
+    // Other point, line, triangle, quadrilateral, tetrahedra, prism, pyramid,
+    // hexahedra, and specialized geometry types use GI_GAUSS_2.
     default:
         return GI_GAUSS_2;
     }
