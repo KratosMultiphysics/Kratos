@@ -260,44 +260,36 @@ public:
             p_scheme->InitializeNonLinIteration(r_strategy_data_container);
             p_conv_crit->InitializeNonLinearIteration(r_strategy_data_container);
 
-            // Build the system
-            if (iteration_number == 1 && mUseOldStiffnessInFirstIteration) {
-                // Initialize values
-                r_dx.SetValue(0.0);
-
-                // Linearize the system on the previous step's converged configuration and apply the constraints
-                this->BuildLinearizedOnPreviousIteration();
-                p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container);
-
-            } else if (!(this->GetStiffnessMatrixIsBuilt())) {
-                // Initialize values
+            // Initialize values
+            r_dx.SetValue(0.0);
+            r_rhs.SetValue(0.0);
+            if (mUpdateStiffnessAtEachIteration) {
                 r_lhs.SetValue(0.0);
-                r_rhs.SetValue(0.0);
-                r_dx.SetValue(0.0);
-
-                // Build the local system and apply the constraints
-                p_scheme->Build(r_lhs, r_rhs);
-                p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container);
-
-                // Mark the stiffness matrix as built so that it is not rebuilt at the next iteration
-                this->SetStiffnessMatrixIsBuilt(true);
-
-            } else {
-                // Initialize values
-                r_rhs.SetValue(0.0);
-                r_dx.SetValue(0.0);
-
-                // Build the residual and apply the constraints
-                // Note that the LHS is kept from the previous iteration (constant stiffness)
-                p_scheme->Build(r_rhs);
-                p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container, true); // The true flag skips the LHS application
-
             }
 
-            // Get the effective linear system to solve the system
+            // Linear system build and constraints application
+            if (iteration_number == 1 && mUseOldStiffnessInFirstIteration) {
+                // Linearize the system on the previous step's converged configuration and apply the constraints
+                // Note that when the stiffness matrix is not updated at each iteration, the matrix built at the
+                // first iteration (i.e., on the previous step's converged state) is kept for the rest of the iterations
+                this->BuildLinearizedOnPreviousIteration();
+                p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container);
+                this->SetStiffnessMatrixIsBuilt(true); // Mark the stiffness matrix as built
+            } else if (this->GetStiffnessMatrixIsBuilt()) {
+                // Build the only residual and apply the constraints to it
+                // The LHS is kept from the previous iteration (constant stiffness)
+                // Note that this previous iteration LHS already includes the constraints, so we only need to apply the constraints to the residual vector
+                p_scheme->Build(r_rhs);
+                p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container, true); // The true flag skips the LHS application
+            } else {
+                // Build the complete system and apply the constraints
+                p_scheme->Build(r_lhs, r_rhs);
+                p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container);
+                this->SetStiffnessMatrixIsBuilt(true); // Mark the stiffness matrix as built
+            }
+            
+            // Solve the effective linear system
             auto p_eff_lin_sys = r_strategy_data_container.pGetEffectiveLinearSystem();
-
-            // Solve the system
             const auto& rp_linear_solver = this->pGetLinearSolver();
             if (rp_linear_solver->RequiresAdditionalData()) {
                 rp_linear_solver->PrepareAdditionalData(*p_eff_lin_sys);
@@ -314,7 +306,12 @@ public:
             // Debugging info
             this->EchoInfo();
 
-            // Finalize current (unique) non linear iteration
+            // Finalize current nonlinear iteration
+            if (mUpdateStiffnessAtEachIteration) { // Reset the stiffness matrix built flag according to the user setting
+                this->SetStiffnessMatrixIsBuilt(false);
+            } else {
+                this->SetStiffnessMatrixIsBuilt(true);
+            }
             p_scheme->FinalizeNonLinIteration(r_strategy_data_container);
             p_conv_crit->FinalizeNonLinearIteration(r_strategy_data_container);
 
@@ -324,17 +321,7 @@ public:
                 p_scheme->Build(r_rhs);
                 p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container, true); // The true flag skips the LHS application
             }
-            is_converged = p_conv_crit->IsConverged(r_strategy_data_container);
-
-            // Set the stiffness matrix built flag
-            // Note that when the stiffness matrix is not updated at each iteration, the matrix
-            // built at the first iteration (i.e., on the previous step's converged state when the
-            // old-stiffness option is enabled) is kept for the rest of the solution step
-            if (mUpdateStiffnessAtEachIteration) {
-                this->SetStiffnessMatrixIsBuilt(false);
-            } else {
-                this->SetStiffnessMatrixIsBuilt(true);
-            }
+            is_converged = p_conv_crit->IsConverged(r_strategy_data_container);           
         }
 
         // Plots a warning if the maximum number of iterations is exceeded
