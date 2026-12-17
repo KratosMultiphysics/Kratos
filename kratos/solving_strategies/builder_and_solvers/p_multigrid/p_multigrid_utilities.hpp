@@ -596,8 +596,8 @@ void MakePRestrictionOperator(
 
                     rDofSet.back().second = Dof<double>(
                         &rDofSet.back().first,
-                        *it_variable->second,
-                        *it_reaction->second);
+                        *it_variable->second
+                        /*,it_reaction->second*/);
                     rDofSet.back().second.SetEquationId(i_dof++);
 
                     if (rp_dof->IsFixed()) {
