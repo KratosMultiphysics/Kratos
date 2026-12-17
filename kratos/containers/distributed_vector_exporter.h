@@ -102,36 +102,31 @@ public:
         }
         mVectorCommColors = MPIColoringUtilities::ComputeCommunicationScheduling(send_list, rComm);
 
-        // Pack the source positions into per-rank slices. If the positions of each rank are
-        // contiguous (true whenever rGlobalIndices is sorted by global id, as for the cached
-        // non-local entries of DistributedSystemVector), the slices point directly into the
-        // source data and allow zero-copy sends. Otherwise fall back to a flat position list.
+        // Canonical send order: blocks of source entries grouped by owner rank. If the
+        // source positions already appear in this order (true whenever rGlobalIndices is
+        // sorted by global id, as for the cached non-local entries of DistributedSystemVector),
+        // the canonical blocks are contiguous slices of the source data and can be sent zero-copy.
+        // Otherwise the source values are reordered locally before communication into a
+        // contiguous send buffer, and the destination positions are communicated in the same
+        // canonical order so the output is written where required.
+        mSourceOffset = SourceOffset;
         mSendSlices.assign(2 * num_ranks, 0);
         mSendPositions.clear();
-        mSendPositionsContiguous = true;
+        mSourceIsCanonical = true;
+        IndexType canonical_offset = SourceOffset;
         for (std::size_t r = 0; r < num_ranks; ++r) {
-            const auto& r_positions = send_positions[r];
-            for (std::size_t k = 1; k < r_positions.size(); ++k) {
-                if (r_positions[k] != r_positions[0] + static_cast<IndexType>(k)) {
-                    mSendPositionsContiguous = false;
-                    break;
+            mSendSlices[2 * r] = canonical_offset;
+            mSendSlices[2 * r + 1] = static_cast<IndexType>(send_positions[r].size());
+            for (std::size_t k = 0; k < send_positions[r].size(); ++k) {
+                if (send_positions[r][k] != canonical_offset + static_cast<IndexType>(k)) {
+                    mSourceIsCanonical = false;
                 }
             }
-            if (!mSendPositionsContiguous) {
-                break;
-            }
+            canonical_offset += static_cast<IndexType>(send_positions[r].size());
         }
-        if (mSendPositionsContiguous) {
+        if (!mSourceIsCanonical) {
+            mSendPositions.reserve(canonical_offset - SourceOffset);
             for (std::size_t r = 0; r < num_ranks; ++r) {
-                if (!send_positions[r].empty()) {
-                    mSendSlices[2 * r] = send_positions[r][0];
-                    mSendSlices[2 * r + 1] = static_cast<IndexType>(send_positions[r].size());
-                }
-            }
-        } else {
-            for (std::size_t r = 0; r < num_ranks; ++r) {
-                mSendSlices[2 * r] = static_cast<IndexType>(mSendPositions.size());
-                mSendSlices[2 * r + 1] = static_cast<IndexType>(send_positions[r].size());
                 mSendPositions.insert(
                     mSendPositions.end(),
                     send_positions[r].begin(),
@@ -175,7 +170,8 @@ public:
         mRecvSlices(rOther.mRecvSlices),
         mRecvLocalIds(rOther.mRecvLocalIds),
         mSendPositions(rOther.mSendPositions),
-        mSendPositionsContiguous(rOther.mSendPositionsContiguous)
+        mSourceIsCanonical(rOther.mSourceIsCanonical),
+        mSourceOffset(rOther.mSourceOffset)
     {
     }
 
@@ -203,13 +199,16 @@ public:
 
             const ValueType* p_send = &dummy_send;
             if (send_count > 0) {
-                if (mSendPositionsContiguous) {
+                if (mSourceIsCanonical) {
                     // zero-copy send directly from the contiguous source block
                     p_send = &rLocalDataVector[send_offset];
                 } else {
+                    // local reorder before communication: gather this rank's values
+                    // into a contiguous send block in the canonical order
+                    const IndexType position_offset = send_offset - mSourceOffset;
                     send_buffer.resize(send_count);
                     for (IndexType i = 0; i < send_count; ++i) {
-                        send_buffer[i] = rLocalDataVector[mSendPositions[send_offset + i]];
+                        send_buffer[i] = rLocalDataVector[mSendPositions[position_offset + i]];
                     }
                     p_send = send_buffer.data();
                 }
@@ -236,9 +235,9 @@ public:
         const IndexType self_recv_count = mRecvSlices[2 * own_rank + 1];
         for (IndexType i = 0; i < self_recv_count; ++i) {
             const IndexType dest_idx = mRecvLocalIds[self_recv_offset + i];
-            const IndexType src_idx = mSendPositionsContiguous
+            const IndexType src_idx = mSourceIsCanonical
                 ? (self_send_offset + i)
-                : mSendPositions[self_send_offset + i];
+                : mSendPositions[self_send_offset - mSourceOffset + i];
             rDestinationVector[dest_idx] = TApplyFunctorType()(rDestinationVector[dest_idx], rLocalDataVector[src_idx]);
         }
     }
@@ -268,9 +267,10 @@ public:
         return mVectorCommColors;
     }
 
-    /// Rank-indexed send slices (row r = [offset, count]): when IsSendSourceContiguous()
-    /// is true the offset is relative to the source data array, otherwise it indexes the
-    /// flat source-position list.
+    /// Rank-indexed send slices (row r = [offset, count]) into the canonical per-rank
+    /// block layout. When IsSourceCanonical() is true the offset indexes the source data
+    /// array directly (zero-copy send); otherwise the source is locally reordered using
+    /// the internal permutation before communication.
     const std::vector<IndexType>& GetSendSlices() const noexcept
     {
         return mSendSlices;
@@ -289,11 +289,11 @@ public:
         return mRecvLocalIds;
     }
 
-    /// True if the source positions of each rank form contiguous blocks, in which case
-    /// GetSendSlices() points directly into the source data (zero-copy send).
-    bool IsSendSourceContiguous() const noexcept
+    /// True if the source data is already in the canonical per-rank block order, in which
+    /// case GetSendSlices() points directly into the source data (zero-copy send).
+    bool IsSourceCanonical() const noexcept
     {
-        return mSendPositionsContiguous;
+        return mSourceIsCanonical;
     }
 
     ///@}
@@ -377,8 +377,9 @@ private:
     std::vector<IndexType> mSendSlices;
     std::vector<IndexType> mRecvSlices;
     std::vector<IndexType> mRecvLocalIds;
-    std::vector<IndexType> mSendPositions; // only populated when the source positions are not contiguous
-    bool mSendPositionsContiguous = true;
+    std::vector<IndexType> mSendPositions; // local reorder permutation (only populated if the source is not canonical)
+    bool mSourceIsCanonical = true;
+    IndexType mSourceOffset = 0;
 
     ///@}
     ///@name Private Operators

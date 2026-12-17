@@ -199,7 +199,7 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
             //   recv_slices:   (num_ranks, 2) [offset, count] into recv_indices
             //   recv_indices:  positions within value_data() to which the received values are added
             const auto& r_exporter = self.GetExporter();
-            KRATOS_ERROR_IF(!r_exporter.IsSendSourceContiguous())
+            KRATOS_ERROR_IF(!r_exporter.IsSourceCanonical())
                 << "GetAssembleCommunicationScheme: the non-local send blocks are not contiguous in value_data()" << std::endl;
             const std::size_t num_ranks = static_cast<std::size_t>(self.GetComm().Size());
             py::dict scheme;
