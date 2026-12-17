@@ -29,6 +29,7 @@
 #include "filter_function.h"
 #include "explicit_damping.h"
 #include "filter_utils.h"
+#include "explicit_neighbor_search.h"
 
 namespace Kratos {
 
@@ -71,7 +72,8 @@ public:
         const IndexType MaxLeafSize = 10,
         const IndexType EchoLevel = 0,
         const bool NodeCloudMesh = false,
-        const bool StoreFilterMatrix = false);
+        const bool StoreFilterMatrix = false,
+        const std::string& rNeighborSearchStrategy = "euclidean");
 
     ///@}
     ///@name Public operations
@@ -162,9 +164,9 @@ private:
 
     IndexType mEchoLevel;
 
-    std::unique_ptr<PositionAdapter> mpAdapter;
+    std::unique_ptr<ExplicitNeighborSearch<TContainerType>> mpNeighborSearch;
 
-    std::unique_ptr<KDTreeIndexType> mpKDTreeIndex;
+    std::string mNeighborSearchStrategy;
 
     bool mNodeCloudMesh;
 

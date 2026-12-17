@@ -21,6 +21,7 @@ class ExplicitFilter(Filter):
             "max_items_in_bucket"       : 10,
             "echo_level"                : 0,
             "store_filter_matrix"       : false,
+            "neighbor_search_strategy"  : "euclidean",
             "filter_radius_settings":{
                 "filter_radius_type": "constant",
                 "filter_radius"     : 0.2
@@ -70,16 +71,19 @@ class ExplicitFilter(Filter):
         echo_level = self.parameters["echo_level"].GetInt()
         node_cloud_mesh = self.parameters["node_cloud_mesh"].GetBool()
         store_filter_matrix = self.parameters["store_filter_matrix"].GetBool()
+        neighbor_search_strategy = self.parameters["neighbor_search_strategy"].GetString()
+        if neighbor_search_strategy not in ["euclidean", "topological"]:
+            raise RuntimeError(f"Unsupported neighbor_search_strategy = \"{neighbor_search_strategy}\". Supported strategies are \"euclidean\" and \"topological\".")
         if self.data_location in [Kratos.Globals.DataLocation.NodeHistorical, Kratos.Globals.DataLocation.NodeNonHistorical]:
-            self.filter_utils = KratosOA.NodeExplicitFilterUtils(self.model_part, filter_function_type, max_items_in_bucket, echo_level, node_cloud_mesh, store_filter_matrix)
+            self.filter_utils = KratosOA.NodeExplicitFilterUtils(self.model_part, filter_function_type, max_items_in_bucket, echo_level, node_cloud_mesh, store_filter_matrix, neighbor_search_strategy)
         elif self.data_location == Kratos.Globals.DataLocation.Condition:
             if node_cloud_mesh:
                 raise RuntimeError("\"node_cloud_mesh\" flag can be only used for filtering meshes with nodes.")
-            self.filter_utils = KratosOA.ConditionExplicitFilterUtils(self.model_part, filter_function_type, max_items_in_bucket, echo_level, store_filter_matrix=store_filter_matrix)
+            self.filter_utils = KratosOA.ConditionExplicitFilterUtils(self.model_part, filter_function_type, max_items_in_bucket, echo_level, store_filter_matrix=store_filter_matrix, neighbor_search_strategy=neighbor_search_strategy)
         elif self.data_location == Kratos.Globals.DataLocation.Element:
             if node_cloud_mesh:
                 raise RuntimeError("\"node_cloud_mesh\" flag can be only used for filtering meshes with nodes.")
-            self.filter_utils = KratosOA.ElementExplicitFilterUtils(self.model_part, filter_function_type, max_items_in_bucket, echo_level, store_filter_matrix=store_filter_matrix)
+            self.filter_utils = KratosOA.ElementExplicitFilterUtils(self.model_part, filter_function_type, max_items_in_bucket, echo_level, store_filter_matrix=store_filter_matrix, neighbor_search_strategy=neighbor_search_strategy)
 
         self.Update()
 

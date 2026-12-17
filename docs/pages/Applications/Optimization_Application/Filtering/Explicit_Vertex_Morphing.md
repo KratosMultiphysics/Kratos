@@ -118,6 +118,13 @@ This vertex morphing and damping are used to compute vertex morphed and constrai
 2. In the case physical field is in the ```Kratos::ConditionsContainerType```, then it uses conditions' underlying geometry's center as the vertices.
 3. In the case physical field is in the ```Kratos::ElementsContainerType```, then it uses elements' underlying geometry's center as the vertices.
 
+## Neighbor search strategies
+
+The explicit filter supports two neighbor search strategies selected with the `neighbor_search_strategy` setting:
+
+- `"euclidean"` (default): searches for all vertices within the filter radius using a KD-tree. This is a purely geometric search and can couple vertices on separate surfaces that are close in space.
+- `"topological"`: searches through the mesh topology. The filter traverses the elements/conditions incident to the query vertex and only includes vertices that are connected through the mesh and within the filter radius. This prevents filtering information from leaking across disconnected faces or gaps. It requires a mesh with elements or conditions and cannot be used with `node_cloud_mesh = true`.
+
 ## Damping methodology
 
 Damping factors (i.e. $$\beta_{i, damp}$$) are computed for each $$i^{th}$$ vertex in the damping regions as follows. First neighbours of each vertex in the damping region is found using a KDTree search.

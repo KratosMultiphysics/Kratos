@@ -130,41 +130,38 @@ struct MeshDependentType
 
 template <class TMeshDependencyType, class TContainerType>
 double ComputeWeights(
-    std::vector<std::vector<double>>& rListOfDampedWeights,
-    typename ExplicitFilterUtils<TContainerType>::ResultVectorType& rNeighbourNodeIndicesAndSquaredDistances,
-    std::vector<double>& rListOfWeights,
-    typename ExplicitFilterUtils<TContainerType>::PointerVectorType& rListOfNeighbourEntityPointers,
+    const ExplicitNeighborSearch<TContainerType>& rNeighborSearch,
     const FilterFunction& rFilterFunction,
-    const typename ExplicitFilterUtils<TContainerType>::PositionAdapter& rAdapter,
-    const typename ExplicitFilterUtils<TContainerType>::KDTreeIndexType& rKDTreeIndex,
     const ExplicitDamping<TContainerType>& rDamping,
     const double Radius,
-    const array_1d<double, 3>& rPoint,
     const IndexType Index,
     const std::vector<double>& rNodalDomainSizes,
-    const ModelPart::NodesContainerType& rNodes)
+    const ModelPart::NodesContainerType& rNodes,
+    typename ExplicitFilterUtils<TContainerType>::KDTreeThreadLocalStorage& rTLS)
 {
     KRATOS_TRY
 
     // search for entities within radius
-    rKDTreeIndex.radiusSearch(&rPoint[0], Radius * Radius, rNeighbourNodeIndicesAndSquaredDistances, nanoflann::SearchParameters());
+    rNeighborSearch.Search(Index, Radius, rTLS);
 
-    // update the neighbour entities from found indices
-    const IndexType number_of_neighbors = rNeighbourNodeIndicesAndSquaredDistances.size();
-    rAdapter.GetResultingEntityPointersVector(rListOfNeighbourEntityPointers, rNeighbourNodeIndicesAndSquaredDistances);
+    const auto& r_neighbour_indices_and_distances = rTLS.mNeighbourIndicesAndSquaredDistances;
+    const auto& r_neighbour_entity_pointers = rTLS.mNeighbourEntityPoints;
+    auto& r_list_of_weights = rTLS.mListOfWeights;
+
+    const IndexType number_of_neighbors = r_neighbour_indices_and_distances.size();
+    r_list_of_weights.resize(number_of_neighbors);
 
     double sum_of_weights = 0.0;
-    rListOfWeights.resize(rNeighbourNodeIndicesAndSquaredDistances.size());
 
-    for (IndexType i = 0; i < rNeighbourNodeIndicesAndSquaredDistances.size(); ++i) {
-        const auto& r_neighbour_info = rNeighbourNodeIndicesAndSquaredDistances[i];
-        const double domain_size = TMeshDependencyType::GetDomainSize(*rListOfNeighbourEntityPointers[i], rNodalDomainSizes, rNodes);
+    for (IndexType i = 0; i < number_of_neighbors; ++i) {
+        const auto& r_neighbour_info = r_neighbour_indices_and_distances[i];
+        const double domain_size = TMeshDependencyType::GetDomainSize(*r_neighbour_entity_pointers[i], rNodalDomainSizes, rNodes);
         const double filter_weight = rFilterFunction.ComputeWeight(Radius, std::sqrt(r_neighbour_info.second)) * domain_size;
-        rListOfWeights[i] = filter_weight;
+        r_list_of_weights[i] = filter_weight;
         sum_of_weights += filter_weight;
     }
 
-    rDamping.Apply(rListOfDampedWeights, rListOfWeights, Index, number_of_neighbors, rListOfNeighbourEntityPointers);
+    rDamping.Apply(rTLS.mListOfDampedWeights, r_list_of_weights, Index, number_of_neighbors, r_neighbour_entity_pointers);
 
     return sum_of_weights;
 
@@ -180,14 +177,32 @@ ExplicitFilterUtils<TContainerType>::ExplicitFilterUtils(
     const IndexType MaxLeafSize,
     const IndexType EchoLevel,
     const bool NodeCloudMesh,
-    const bool StoreFilteringMatrix)
+    const bool StoreFilteringMatrix,
+    const std::string& rNeighborSearchStrategy)
     : mrModelPart(rModelPart),
       mLeafMaxSize(MaxLeafSize),
       mEchoLevel(EchoLevel),
+      mNeighborSearchStrategy(rNeighborSearchStrategy),
       mNodeCloudMesh(NodeCloudMesh),
       mStoreFilteringMatrix(StoreFilteringMatrix)
 {
+    KRATOS_TRY
+
     mpKernelFunction = Kratos::make_unique<FilterFunction>(rKernelFunctionType);
+
+    if (rNeighborSearchStrategy == "euclidean") {
+        mpNeighborSearch = Kratos::make_unique<EuclideanNeighborSearch<TContainerType>>(mLeafMaxSize);
+    } else if (rNeighborSearchStrategy == "topological") {
+        KRATOS_ERROR_IF(NodeCloudMesh)
+            << "Topological neighbor search cannot be used together with node_cloud_mesh = true. "
+            << "Please use neighbor_search_strategy = \"euclidean\" for node clouds.\n";
+        mpNeighborSearch = Kratos::make_unique<TopologicalNeighborSearch<TContainerType>>();
+    } else {
+        KRATOS_ERROR << "Unsupported neighbor search strategy = \"" << rNeighborSearchStrategy
+                     << "\". Supported strategies are \"euclidean\" and \"topological\".\n";
+    }
+
+    KRATOS_CATCH("");
 }
 
 template<class TContainerType>
@@ -248,20 +263,7 @@ void ExplicitFilterUtils<TContainerType>::ExplicitFilterUtils::Update()
 
     const auto& r_container = ModelPartUtils::GetContainer<TContainerType>(mrModelPart);
 
-    mpAdapter = Kratos::make_unique<PositionAdapter>(&r_container);
-
-    #if defined(_WIN32) || defined(_WIN64)
-        // The MSVC compiler does not support std::unique_lock<std::mutex> lock(mutex);
-        // in the case the mutex is passed by reference. [See https://stackoverflow.com/questions/78598141/first-stdmutexlock-crashes-in-application-built-with-latest-visual-studio ]
-        const unsigned int number_of_threads = 1;
-        KRATOS_WARNING("ExplicitFilterUtils") << "The nanoflann will construct the KD tree in serial mode in Windows.";
-    #else
-        const unsigned int number_of_threads = 0;
-    #endif
-
-    mpKDTreeIndex = Kratos::make_unique<KDTreeIndexType>(
-        3, *mpAdapter,
-        nanoflann::KDTreeSingleIndexAdaptorParams(mLeafMaxSize, nanoflann::KDTreeSingleIndexAdaptorFlags::None, number_of_threads));
+    mpNeighborSearch->Update(mrModelPart, r_container);
 
     if constexpr(std::is_same_v<TContainerType, ModelPart::NodesContainerType>) {
         if (!mNodeCloudMesh) {
@@ -290,9 +292,8 @@ void ExplicitFilterUtils<TContainerType>::ExplicitFilterUtils::Update()
             ComputeForwardFilteringMatrix<ExplicitFilterUtilsHelperUtilities::MeshIndependentType>();
         }
 
-        // release the memory of the kd trees.
-        mpKDTreeIndex.reset();
-        mpAdapter.reset();
+        // release the memory of the neighbor search structure.
+        mpNeighborSearch->Release();
     }
 
     KRATOS_INFO_IF("ExplicitFilterUtils", mEchoLevel > 0) << "Updated filter in: " << timer.ElapsedSeconds() << " s" << std::endl;
@@ -357,11 +358,7 @@ void ExplicitFilterUtils<TContainerType>::ComputeForwardFilteringMatrix()
 
     // Pass 1 (parallel): count neighbours per entity to build row_ptr offsets.
     IndexPartition<IndexType>(n_entities).for_each(KDTreeThreadLocalStorage(), [&](const IndexType Index, auto& rTLS){
-        mpKDTreeIndex->radiusSearch(
-            &OptimizationUtils::GetEntityPosition(*(r_container.begin() + Index))[0],
-            r_filter_radius_data_view[Index] * r_filter_radius_data_view[Index],
-            rTLS.mNeighbourIndicesAndSquaredDistances,
-            nanoflann::SearchParameters());
+        mpNeighborSearch->Search(Index, r_filter_radius_data_view[Index], rTLS);
         mFilteringMatrix.row_ptr[Index + 1] = static_cast<IndexType>(rTLS.mNeighbourIndicesAndSquaredDistances.size());
     });
 
@@ -377,11 +374,8 @@ void ExplicitFilterUtils<TContainerType>::ComputeForwardFilteringMatrix()
     // Pass 2 (parallel): compute weights and fill col_idx and values.
     IndexPartition<IndexType>(n_entities).for_each(KDTreeThreadLocalStorage(), [&](const IndexType Index, auto& rTLS){
         const double sum_of_weights = ExplicitFilterUtilsHelperUtilities::ComputeWeights<TMeshDependencyType, TContainerType>(
-                rTLS.mListOfDampedWeights, rTLS.mNeighbourIndicesAndSquaredDistances,
-                rTLS.mListOfWeights, rTLS.mNeighbourEntityPoints,
-                *mpKernelFunction, *mpAdapter, *mpKDTreeIndex, *mpDamping, r_filter_radius_data_view[Index],
-                OptimizationUtils::GetEntityPosition(*(r_container.begin() + Index)),
-                Index, this->mNodalDomainSizes, this->mrModelPart.Nodes());
+                *mpNeighborSearch, *mpKernelFunction, *mpDamping, r_filter_radius_data_view[Index],
+                Index, this->mNodalDomainSizes, this->mrModelPart.Nodes(), rTLS);
 
         const IndexType row_begin = mFilteringMatrix.row_ptr[Index];
         const IndexType num_neighbours = mFilteringMatrix.row_ptr[Index + 1] - row_begin;
@@ -424,11 +418,8 @@ TensorAdaptor<double>::Pointer ExplicitFilterUtils<TContainerType>::GenericForwa
     IndexPartition<IndexType>(r_container.size()).for_each(KDTreeThreadLocalStorage(), [&](const IndexType Index, auto& rTLS){
         if constexpr(!TUseFilterMatrix) {
             const double sum_of_weights = ExplicitFilterUtilsHelperUtilities::ComputeWeights<TMeshDependencyType, TContainerType>(
-                    rTLS.mListOfDampedWeights, rTLS.mNeighbourIndicesAndSquaredDistances,
-                    rTLS.mListOfWeights, rTLS.mNeighbourEntityPoints,
-                    *mpKernelFunction, *mpAdapter, *mpKDTreeIndex, *mpDamping, r_filter_radius_data_view[Index],
-                    OptimizationUtils::GetEntityPosition(*(r_container.begin() + Index)),
-                    Index, this->mNodalDomainSizes, this->mrModelPart.Nodes());
+                    *mpNeighborSearch, *mpKernelFunction, *mpDamping, r_filter_radius_data_view[Index],
+                    Index, this->mNodalDomainSizes, this->mrModelPart.Nodes(), rTLS);
             for (IndexType j = 0; j < stride; ++j) {
                 const auto& r_damped_weights = rTLS.mListOfDampedWeights[j];
                 double& current_index_value = result_data_view[Index * stride + j];
@@ -492,11 +483,8 @@ TensorAdaptor<double>::Pointer ExplicitFilterUtils<TContainerType>::GenericBackw
 
         if constexpr(!TUseFilterMatrix) {
             const double sum_of_weights = ExplicitFilterUtilsHelperUtilities::ComputeWeights<TMeshDependencyType, TContainerType>(
-                    rTLS.mListOfDampedWeights, rTLS.mNeighbourIndicesAndSquaredDistances,
-                    rTLS.mListOfWeights, rTLS.mNeighbourEntityPoints,
-                    *mpKernelFunction, *mpAdapter, *mpKDTreeIndex, *mpDamping, r_filter_radius_data_view[Index],
-                    OptimizationUtils::GetEntityPosition(*(r_container.begin() + Index)),
-                    Index, this->mNodalDomainSizes, this->mrModelPart.Nodes());
+                    *mpNeighborSearch, *mpKernelFunction, *mpDamping, r_filter_radius_data_view[Index],
+                    Index, this->mNodalDomainSizes, this->mrModelPart.Nodes(), rTLS);
 
             for (IndexType j = 0; j < stride; ++j) {
                 const auto& r_damped_weights = rTLS.mListOfDampedWeights[j];
@@ -630,7 +618,8 @@ std::string ExplicitFilterUtils<TContainerType>::Info() const
         msg << "Element";
     }
 
-    msg << "Container in " <<  mrModelPart.FullName();
+    msg << "Container in " <<  mrModelPart.FullName()
+        << " with neighbor search strategy = \"" << mNeighborSearchStrategy << "\"";
     return msg.str();
 }
 
@@ -653,11 +642,8 @@ void ExplicitFilterUtils<TContainerType>::CalculateMatrix(Matrix& rOutput) const
 
     IndexPartition<IndexType>(number_of_entities).for_each(KDTreeThreadLocalStorage(), [&](const auto Index, auto& rTLS) {
         const double sum_of_weights = ExplicitFilterUtilsHelperUtilities::ComputeWeights<ExplicitFilterUtilsHelperUtilities::MeshIndependentType, TContainerType>(
-                rTLS.mListOfDampedWeights, rTLS.mNeighbourIndicesAndSquaredDistances,
-                rTLS.mListOfWeights, rTLS.mNeighbourEntityPoints,
-                *mpKernelFunction, *mpAdapter, *mpKDTreeIndex, *mpDamping, r_filter_radius_data_view[Index],
-                OptimizationUtils::GetEntityPosition(*(r_container.begin() + Index)),
-                Index, this->mNodalDomainSizes, this->mrModelPart.Nodes());
+                *mpNeighborSearch, *mpKernelFunction, *mpDamping, r_filter_radius_data_view[Index],
+                Index, this->mNodalDomainSizes, this->mrModelPart.Nodes(), rTLS);
 
         double* data_begin = (rOutput.data().begin() + Index * number_of_entities);
 

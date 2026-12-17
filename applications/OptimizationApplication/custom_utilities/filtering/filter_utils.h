@@ -208,6 +208,15 @@ struct NanoFlannKDTreeThreadLocalStorage
 
     // used to store the list of weights in each component due to damping.
     std::vector<std::vector<double>> mListOfDampedWeights;
+
+    // used by topology based neighbor search as per-thread scratch storage.
+    std::vector<IndexType> mVisitedNodeStamps;
+
+    std::vector<IndexType> mVisitedEntityStamps;
+
+    std::vector<IndexType> mNodeQueue;
+
+    IndexType mVisitStamp = 0;
 };
 
 ///@}

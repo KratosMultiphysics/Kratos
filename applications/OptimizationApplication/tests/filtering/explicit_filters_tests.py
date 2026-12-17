@@ -47,6 +47,16 @@ class TestExplicitFilterConsistency(kratos_unittest.TestCase):
         vm_filter = KratosOA.NodeExplicitFilterUtils(model_part, "linear", 1000, 0, store_filter_matrix=True)
         self.__RunConsistencyTest(vm_filter, model_part.Nodes, model_part)
 
+    def test_NodalExplicitTopologicalFilterConditionConsistency(self):
+        model_part = self.model_part.GetSubModelPart("design")
+        vm_filter = KratosOA.NodeExplicitFilterUtils(model_part, "linear", 1000, 0, neighbor_search_strategy="topological")
+        self.__RunConsistencyTest(vm_filter, model_part.Nodes, model_part)
+
+    def test_NodalExplicitTopologicalMatrixBasedFilterElementConsistency(self):
+        model_part = self.model_part.GetSubModelPart("structure")
+        vm_filter = KratosOA.NodeExplicitFilterUtils(model_part, "linear", 1000, 0, store_filter_matrix=True, neighbor_search_strategy="topological")
+        self.__RunConsistencyTest(vm_filter, model_part.Nodes, model_part)
+
     def test_ConditionExplicitFilterConsistency(self):
         vm_filter = KratosOA.ConditionExplicitFilterUtils(self.model_part, "linear", 1000, 0)
         self.__RunConsistencyTest(vm_filter, self.model_part.Conditions, self.model_part)
@@ -62,6 +72,87 @@ class TestExplicitFilterConsistency(kratos_unittest.TestCase):
     def test_ElementExplicitMatrixBasedFilterConsistency(self):
         vm_filter = KratosOA.ElementExplicitFilterUtils(self.model_part, "linear", 1000, 0, store_filter_matrix=True)
         self.__RunConsistencyTest(vm_filter, self.model_part.Elements, self.model_part)
+
+    def test_ConditionExplicitTopologicalFilterConsistency(self):
+        vm_filter = KratosOA.ConditionExplicitFilterUtils(self.model_part, "linear", 1000, 0, neighbor_search_strategy="topological")
+        self.__RunConsistencyTest(vm_filter, self.model_part.Conditions, self.model_part)
+
+    def test_ElementExplicitTopologicalFilterConsistency(self):
+        vm_filter = KratosOA.ElementExplicitFilterUtils(self.model_part, "linear", 1000, 0, neighbor_search_strategy="topological")
+        self.__RunConsistencyTest(vm_filter, self.model_part.Elements, self.model_part)
+
+    def test_TopologicalSearchDoesNotCrossDisconnectedFaces(self):
+        model = Kratos.Model()
+        model_part = model.CreateModelPart("disconnected")
+        model_part.ProcessInfo[Kratos.DOMAIN_SIZE] = 3
+
+        coords = [
+            (0.0, 0.0, 0.0),
+            (1.0, 0.0, 0.0),
+            (0.0, 1.0, 0.0),
+            (0.0, 0.0, 0.1),
+            (1.0, 0.0, 0.1),
+            (0.0, 1.0, 0.1)
+        ]
+        for i, coord in enumerate(coords):
+            model_part.CreateNewNode(i + 1, *coord)
+
+        properties = model_part.CreateNewProperties(0)
+        model_part.CreateNewCondition("SurfaceCondition3D3N", 1, [1, 2, 3], properties)
+        model_part.CreateNewCondition("SurfaceCondition3D3N", 2, [4, 5, 6], properties)
+
+        radius = Kratos.TensorAdaptors.DoubleTensorAdaptor(model_part.Nodes, Kratos.DoubleNDData([len(model_part.Nodes)], 2.0), copy=False)
+
+        def calculate_filtering_matrix(strategy: str):
+            vm_filter = KratosOA.NodeExplicitFilterUtils(model_part, "linear", 10, 0, neighbor_search_strategy=strategy)
+            vm_filter.SetRadius(radius)
+            damping = KratosOA.NearestNodeExplicitDamping(model, Kratos.Parameters("""{"damping_function_type": "cosine"}"""), 1)
+            damping.SetRadius(radius)
+            damping.Update()
+            vm_filter.SetDamping(damping)
+            vm_filter.Update()
+            matrix = Kratos.Matrix()
+            vm_filter.CalculateMatrix(matrix)
+            return numpy.array(matrix)
+
+        topology_matrix = calculate_filtering_matrix("topological")
+        euclidean_matrix = calculate_filtering_matrix("euclidean")
+
+        self.assertAlmostEqual(topology_matrix[0, 3], 0.0)
+        self.assertGreater(topology_matrix[0, 1], 0.0)
+        self.assertGreater(euclidean_matrix[0, 3], 0.0)
+
+    def test_TopologicalSearchWithQuadraticTet(self):
+        model = Kratos.Model()
+        model_part = model.CreateModelPart("quadratic_tet")
+        model_part.ProcessInfo[Kratos.DOMAIN_SIZE] = 3
+
+        coords = [
+            (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0),
+            (0.5, 0.0, 0.0), (0.5, 0.5, 0.0), (0.0, 0.5, 0.0),
+            (0.0, 0.0, 0.5), (0.5, 0.0, 0.5), (0.0, 0.5, 0.5)
+        ]
+        for i, coord in enumerate(coords):
+            model_part.CreateNewNode(i + 1, *coord)
+
+        properties = model_part.CreateNewProperties(0)
+        model_part.CreateNewElement("Element3D10N", 1, list(range(1, 11)), properties)
+
+        radius = Kratos.TensorAdaptors.DoubleTensorAdaptor(model_part.Nodes, Kratos.DoubleNDData([len(model_part.Nodes)], 2.0), copy=False)
+        vm_filter = KratosOA.NodeExplicitFilterUtils(model_part, "linear", 10, 0, neighbor_search_strategy="topological")
+        vm_filter.SetRadius(radius)
+        damping = KratosOA.NearestNodeExplicitDamping(model, Kratos.Parameters("""{"damping_function_type": "cosine"}"""), 1)
+        damping.SetRadius(radius)
+        damping.Update()
+        vm_filter.SetDamping(damping)
+        vm_filter.Update()
+
+        matrix = Kratos.Matrix()
+        vm_filter.CalculateMatrix(matrix)
+        matrix = numpy.array(matrix)
+
+        self.assertGreater(matrix[0, 4], 0.0)
+        self.assertGreater(matrix[0, 9], 0.0)
 
     def test_NearestEntityDamping(self):
         damping = KratosOA.NearestNodeExplicitDamping(self.model, Kratos.Parameters("""{"damping_function_type": "cosine", "damped_model_part_settings": { "test.fixed": [true] }}"""), 1)
