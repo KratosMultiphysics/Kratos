@@ -31,9 +31,9 @@ class PatienceConvCriterion(ConvergenceCriterion):
         return Kratos.Parameters("""{
             "component_name": "algorithm",
             "value_name"    : "std_obj_value",
-            "minimum_itr"   : 100,
-            "patience_itr"  : 50,
-            "tolerance"     : 1e-6
+            "minimum_itr"   : 200,
+            "patience_itr"  : 100,
+            "tolerance"     : 1e-2
         }""")
 
     def __init__(self, parameters: Kratos.Parameters, optimization_problem: OptimizationProblem):
@@ -70,18 +70,17 @@ class PatienceConvCriterion(ConvergenceCriterion):
 
     @time_decorator()
     def IsConverged(self) -> bool:
-        step = self.__optimization_problem.GetStep()
+        step = self.__optimization_problem.GetStep() - self.__start_step
         value = GetComponentValueByFullName(self.__component_data_view, self.__value_name)
 
         if not isinstance(value, float) and not isinstance(value, int):
             raise RuntimeError(f"The value represented by {self.__value_name} is not a floating or int value.")
 
         if self.__best_value is None:
-            self.__init_value = value
             self.__best_value = value
 
         if step >= self.__minimum_itr:
-            if self.__best_value > value + self.__tolerance * self.__init_value:
+            if self.__best_value > value + self.__tolerance * abs(self.__best_value):
                 self.__best_value = value
                 self.__patience_step = 0
             else:

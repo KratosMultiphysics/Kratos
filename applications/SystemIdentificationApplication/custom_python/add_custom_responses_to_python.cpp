@@ -21,6 +21,8 @@
 #include "custom_responses/measurement_residual_response_function.h"
 #include "custom_responses/sensor_coverage_response_utils.h"
 #include "custom_responses/sensor_localization_response_utils.h"
+#include "custom_responses/crowd_discounted_sensor_localization_response_utils.h"
+#include "custom_responses/inverse_distance_discounted_sensor_localization_response_utils.h"
 #include "custom_responses/sensor_isolation_response_utils.h"
 #include "custom_responses/sensor_inverse_distance_summation_response_utils.h"
 #include "custom_responses/sensor_resolution_matrix_response_utils.h"
@@ -60,9 +62,54 @@ void AddCustomResponsesToPython(pybind11::module& m)
         .def("GetClusterSizes", &SensorLocalizationResponseUtils::GetClusterSizes)
         ;
 
+    py::class_<CrowdDiscountedSensorLocalizationResponseUtils, CrowdDiscountedSensorLocalizationResponseUtils::Pointer>(responses_module, "CrowdDiscountedSensorLocalizationResponseUtils")
+        .def(py::init<SensorMaskStatus::Pointer, const DistanceMatrix&, const double, const double, const double, const double, const std::string&, const double, const IndexType>(),
+            py::arg("sensor_mask_status"),
+            py::arg("distance_matrix"),
+            py::arg("boltzmann_beta"),
+            py::arg("required_number_of_sensors"),
+            py::arg("crowding_radius"),
+            py::arg("crowding_factor") = 1.0,
+            py::arg("kernel_function_type") = "linear",
+            py::arg("epsilon") = 0.02,
+            py::arg("echo_level") = 0,
+            "Initializes binary-mask localization utility with crowd-discounted sensor weights.")
+        .def("CalculateValue", &CrowdDiscountedSensorLocalizationResponseUtils::CalculateValue, py::arg("alpha"),
+            "Evaluates crowd-discounted localization response value and updates sensitivities.")
+        .def("CalculateGradient", &CrowdDiscountedSensorLocalizationResponseUtils::CalculateGradient, py::arg("alpha"),
+            "Returns sensor status gradient tensor adaptor from the latest evaluation.")
+        .def("GetClusterSizes", &CrowdDiscountedSensorLocalizationResponseUtils::GetClusterSizes,
+            "Returns element/condition cluster size ratios from the latest evaluation.")
+        .def("GetEffectiveSensorWeights", &CrowdDiscountedSensorLocalizationResponseUtils::GetEffectiveSensorWeights,
+            "Returns crowd-discounted effective sensor weights from the latest evaluation.")
+        ;
+
+    py::class_<InverseDistanceDiscountedSensorLocalizationResponseUtils, InverseDistanceDiscountedSensorLocalizationResponseUtils::Pointer>(responses_module, "InverseDistanceDiscountedSensorLocalizationResponseUtils")
+        .def(py::init<SensorMaskStatus::Pointer, const DistanceMatrix&, const double, const double, const double, const double, const double, const IndexType>(),
+            py::arg("sensor_mask_status"),
+            py::arg("distance_matrix"),
+            py::arg("boltzmann_beta"),
+            py::arg("required_number_of_sensors"),
+            py::arg("crowding_factor") = 1.0,
+            py::arg("decay_exponent") = 2.0,
+            py::arg("epsilon") = 0.02,
+            py::arg("echo_level") = 0,
+            "Initializes binary-mask localization utility with normalized inverse-distance discounting.")
+        .def("CalculateValue", &InverseDistanceDiscountedSensorLocalizationResponseUtils::CalculateValue, py::arg("alpha"),
+            "Evaluates inverse-distance discounted localization response value and updates sensitivities.")
+        .def("CalculateGradient", &InverseDistanceDiscountedSensorLocalizationResponseUtils::CalculateGradient, py::arg("alpha"),
+            "Returns sensor status gradient tensor adaptor from the latest evaluation.")
+        .def("GetClusterSizes", &InverseDistanceDiscountedSensorLocalizationResponseUtils::GetClusterSizes,
+            "Returns element/condition cluster size ratios from the latest evaluation.")
+        .def("GetEffectiveSensorWeights", &InverseDistanceDiscountedSensorLocalizationResponseUtils::GetEffectiveSensorWeights,
+            "Returns discounted effective sensor weights from the latest evaluation.")
+        .def("GetMaxDistance", &InverseDistanceDiscountedSensorLocalizationResponseUtils::GetMaxDistance,
+            "Returns maximum pairwise sensor distance used for normalization.")
+        ;
+
     responses_module.def_submodule("SensorIsolationResponseUtils")
-        .def("CalculateValue", &SensorIsolationResponseUtils::CalculateValue, py::arg("model_part"), py::arg("radius"), py::arg("distance_matrix"))
-        .def("CalculateGradient", &SensorIsolationResponseUtils::CalculateGradient, py::arg("model_part"), py::arg("radius"), py::arg("distance_matrix"))
+        .def("CalculateValue", &SensorIsolationResponseUtils::CalculateValue, py::arg("model_part"), py::arg("radius"), py::arg("distance_matrix"), py::arg("penalty_factor") = 1.0)
+        .def("CalculateGradient", &SensorIsolationResponseUtils::CalculateGradient, py::arg("model_part"), py::arg("radius"), py::arg("distance_matrix"), py::arg("penalty_factor") = 1.0)
         ;
 
     responses_module.def_submodule("SensorInverseDistanceSummationResponseUtils")

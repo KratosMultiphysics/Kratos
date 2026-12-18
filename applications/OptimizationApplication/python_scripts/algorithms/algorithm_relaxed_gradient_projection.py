@@ -145,7 +145,7 @@ class AlgorithmRelaxedGradientProjection(AlgorithmGradientProjection):
 
             lagrangian_multiplier = ntn_inverse * self._CollectiveListCollectiveProduct(scaled_constr_grad, scaled_obj_grad)
             for i in range(number_of_active_constraints):
-                if lagrangian_multiplier[i] > 0.0:
+                if not active_constraints_list[i].IsEqualityType() and lagrangian_multiplier[i] > 0.0:
                     lagrangian_multiplier[i] = 0.0
                 else:
                     lagrangian_multiplier[i] *= w_r[i]
@@ -160,12 +160,15 @@ class AlgorithmRelaxedGradientProjection(AlgorithmGradientProjection):
         active_constraints_list = self.GetActiveConstraintsList()
         number_of_active_constraints = len(active_constraints_list)
         if number_of_active_constraints == 0:
+            self.__w_list = []
             return Kratos.Vector(), Kratos.Vector()
         else:
+            self.__w_list = [0.0] * number_of_active_constraints
             w_r = Kratos.Vector(number_of_active_constraints)
             w_c = Kratos.Vector(number_of_active_constraints)
             for i, active_constraint in enumerate(active_constraints_list):
                 w = active_constraint.ComputeW()
+                self.__w_list[i] = w
                 w_r[i] = active_constraint.Compute_W_relax(w)
                 w_c[i] = active_constraint.Compute_W_correction(w)
                 print(f"RGP Constraint {active_constraint.GetResponseName()}:: w_r = {w_r[i]}, w_c = {w_c[i]}")
@@ -183,15 +186,22 @@ class AlgorithmRelaxedGradientProjection(AlgorithmGradientProjection):
     def CheckLinearizedConstraints(self, active_constr_grad: 'list[Kratos.TensorAdaptors.DoubleCombinedTensorAdaptor]', update: Kratos.TensorAdaptors.DoubleCombinedTensorAdaptor, w_r, w_c) -> bool:
         all_feasible = True
         active_constraints_list = self.GetActiveConstraintsList()
+        if not hasattr(self, "_AlgorithmRelaxedGradientProjection__w_list") or len(self.__w_list) != len(active_constraints_list):
+            self.__w_list = [constraint.ComputeW() for constraint in active_constraints_list]
         for i, constraint in enumerate(active_constraints_list):
-            predicted_value = constraint.GetStandardizedValue() + numpy.dot(active_constr_grad[i].data.ravel(), update.data.ravel())
+            current_value = constraint.GetStandardizedValue()
+            # Undo CalculateStandardizedGradient's sign flip for negative equality violations.
+            grad_sign = -1.0 if (constraint.IsEqualityType() and current_value <= 0.0) else 1.0
+            predicted_value = current_value + grad_sign * numpy.dot(active_constr_grad[i].data.ravel(), update.data.ravel())
             print(f"RGP Constraint {constraint.GetResponseName()}:: predicted g_i {predicted_value}")
             if not constraint.IsSatisfied(predicted_value):
                 all_feasible = False
-                w = constraint.ComputeW()
-                w += self.buffer_coeff_update_factor
-                w_r[i] = constraint.Compute_W_relax(w)
-                w_c[i] = constraint.Compute_W_correction(w)
+                if constraint.IsEqualityType() and current_value * predicted_value < 0.0:
+                    self.__w_list[i] = max(1.0, self.__w_list[i] - self.buffer_coeff_update_factor)
+                else:
+                    self.__w_list[i] += self.buffer_coeff_update_factor
+                w_r[i] = constraint.Compute_W_relax(self.__w_list[i])
+                w_c[i] = constraint.Compute_W_correction(self.__w_list[i])
                 print(f"RGP Constraint {constraint.GetResponseName()}:: Corrected w_r = {w_r[i]}, w_c = {w_c[i]}")
             else:
                 print(f"RGP Constraint {constraint.GetResponseName()}:: no correction for w_r, w_c ")

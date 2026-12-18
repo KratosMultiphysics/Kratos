@@ -68,6 +68,7 @@ class SensorIsolationResponse(ResponseFunction):
         default_settings = Kratos.Parameters("""{
             "sensor_group_name"        : "",
             "isolation_radius"         : 0.0,
+            "penalty_factor"           : 1.0,
             "isolation_method_settings": {
                 "isolation_method" : "position_based"
             }
@@ -85,6 +86,10 @@ class SensorIsolationResponse(ResponseFunction):
         self.isolation_radius = parameters["isolation_radius"].GetDouble()
         if self.isolation_radius <= 0.0:
             raise RuntimeError(f"The isolation radius should be positive value [ isolation_radius = {self.isolation_radius} ].")
+
+        self.penalty_factor = parameters["penalty_factor"].GetDouble()
+        if self.penalty_factor < 1.0:
+            raise RuntimeError(f"The penalty factor should be >= 1.0 [ penalty_factor = {self.penalty_factor} ].")
 
         isolation_methods_dict = {
             "position_based": SensorPositionBasedIsolationMethod,
@@ -122,7 +127,7 @@ class SensorIsolationResponse(ResponseFunction):
         return self.model_part
 
     def CalculateValue(self) -> float:
-        return KratosSI.Responses.SensorIsolationResponseUtils.CalculateValue(self.model_part, self.isolation_radius, self.distance_matrix)
+        return KratosSI.Responses.SensorIsolationResponseUtils.CalculateValue(self.model_part, self.isolation_radius, self.distance_matrix, self.penalty_factor)
 
     def CalculateGradient(self, physical_variable_combined_tensor_adaptor: 'dict[SupportedSensitivityFieldVariableTypes, Kratos.TensorAdaptors.DoubleCombinedTensorAdaptor]') -> None:
         # make everything zeros
@@ -136,7 +141,7 @@ class SensorIsolationResponse(ResponseFunction):
             if combined_ta.GetTensorAdaptors()[0].GetContainer() != self.model_part.Nodes:
                 raise RuntimeError("Tensor adaptor container and mask status container mismatch.")
 
-            combined_ta.GetTensorAdaptors()[0].data[:] = KratosSI.Responses.SensorIsolationResponseUtils.CalculateGradient(self.model_part, self.isolation_radius, self.distance_matrix).data
+            combined_ta.GetTensorAdaptors()[0].data[:] = KratosSI.Responses.SensorIsolationResponseUtils.CalculateGradient(self.model_part, self.isolation_radius, self.distance_matrix, self.penalty_factor).data
             Kratos.TensorAdaptors.DoubleCombinedTensorAdaptor(combined_ta, perform_collect_data_recursively=False, copy=False).CollectData()
 
     def __str__(self) -> str:

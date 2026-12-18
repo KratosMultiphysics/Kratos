@@ -142,5 +142,97 @@ class TestSensorIsolationResponse(UnitTest.TestCase):
             node.SetValue(KratosSI.SENSOR_STATUS, node.GetValue(KratosSI.SENSOR_STATUS) - delta)
             self.assertAlmostEqual(fd_sensitivity, analytical_gradient.data[i])
 
+    def test_CalculateValueWithPenaltyFactor(self):
+        for p in (2.0, 3.0):
+            params = Kratos.Parameters(f"""{{
+                "sensor_group_name": "sensors",
+                "isolation_radius" : 10.0,
+                "penalty_factor"   : {p}
+            }}""")
+            response = SensorIsolationResponse(f"test_p_{int(p)}", self.model, params, self.optimization_problem)
+            response.Initialize()
+
+            expected = 0.0
+            for node_i in self.sensor_model_part.Nodes:
+                for node_j in self.sensor_model_part.Nodes:
+                    if node_i.Id != node_j.Id:
+                        dist = ((node_i.X - node_j.X) ** 2 + (node_i.Y - node_j.Y) ** 2 + (node_i.Z - node_j.Z) ** 2) ** 0.5
+                        if dist <= 10.0:
+                            x = 1.0 - dist / 10.0
+                            w = x * x * (3.0 - 2.0 * x)
+                            expected += (node_i.GetValue(KratosSI.SENSOR_STATUS) ** p) * (node_j.GetValue(KratosSI.SENSOR_STATUS) ** p) * w
+            self.assertAlmostEqual(response.CalculateValue(), expected * 0.5)
+
+        # Diffuse uniform field scales by s**(2*(p-1)) relative to p=1.0.
+        orig_statuses = [node.GetValue(KratosSI.SENSOR_STATUS) for node in self.sensor_model_part.Nodes]
+        try:
+            s_diffuse = 0.003
+            for node in self.sensor_model_part.Nodes:
+                node.SetValue(KratosSI.SENSOR_STATUS, s_diffuse)
+            val_p1 = self.response.CalculateValue()
+            for p in (2.0, 3.0):
+                params = Kratos.Parameters(f"""{{
+                    "sensor_group_name": "sensors",
+                    "isolation_radius" : 10.0,
+                    "penalty_factor"   : {p}
+                }}""")
+                response = SensorIsolationResponse(f"test_diffuse_{int(p)}", self.model, params, self.optimization_problem)
+                response.Initialize()
+                self.assertAlmostEqual(response.CalculateValue(), val_p1 * (s_diffuse ** (2.0 * (p - 1.0))), places=12)
+        finally:
+            for node, status in zip(self.sensor_model_part.Nodes, orig_statuses):
+                node.SetValue(KratosSI.SENSOR_STATUS, status)
+
+    def test_CalculateGradientWithPenaltyFactor(self):
+        for p in (2.0, 3.0):
+            params = Kratos.Parameters(f"""{{
+                "sensor_group_name": "sensors",
+                "isolation_radius" : 10.0,
+                "penalty_factor"   : {p}
+            }}""")
+            response = SensorIsolationResponse(f"test_grad_p_{int(p)}", self.model, params, self.optimization_problem)
+            response.Initialize()
+
+            analytical_gradient = Kratos.TensorAdaptors.VariableTensorAdaptor(self.sensor_model_part.Nodes, Kratos.PRESSURE)
+            cta = Kratos.TensorAdaptors.DoubleCombinedTensorAdaptor([analytical_gradient], copy=False)
+            response.CalculateGradient({KratosSI.SENSOR_STATUS: cta})
+
+            delta = 1e-6
+            for i, node in enumerate(self.sensor_model_part.Nodes):
+                s0 = node.GetValue(KratosSI.SENSOR_STATUS)
+                if s0 == 0.0:
+                    fd_delta = 1e-8
+                    node.SetValue(KratosSI.SENSOR_STATUS, fd_delta)
+                    f_plus = response.CalculateValue()
+                    node.SetValue(KratosSI.SENSOR_STATUS, s0)
+                    fd_sensitivity = (f_plus - response.CalculateValue()) / fd_delta
+                else:
+                    node.SetValue(KratosSI.SENSOR_STATUS, s0 + delta)
+                    f_plus = response.CalculateValue()
+                    node.SetValue(KratosSI.SENSOR_STATUS, s0 - delta)
+                    f_minus = response.CalculateValue()
+                    node.SetValue(KratosSI.SENSOR_STATUS, s0)
+                    fd_sensitivity = (f_plus - f_minus) / (2.0 * delta)
+                self.assertAlmostEqual(fd_sensitivity, analytical_gradient.data[i], places=6)
+
+    def test_InvalidPenaltyFactor(self):
+        for invalid_p in (0.5, 0.0):
+            params = Kratos.Parameters(f"""{{
+                "sensor_group_name": "sensors",
+                "isolation_radius" : 10.0,
+                "penalty_factor"   : {invalid_p}
+            }}""")
+            with self.assertRaises(RuntimeError):
+                SensorIsolationResponse("invalid", self.model, params, self.optimization_problem)
+
+        with self.assertRaises(RuntimeError):
+            KratosSI.Responses.SensorIsolationResponseUtils.CalculateValue(
+                self.sensor_model_part, 10.0, self.response.distance_matrix, 0.5
+            )
+        with self.assertRaises(RuntimeError):
+            KratosSI.Responses.SensorIsolationResponseUtils.CalculateGradient(
+                self.sensor_model_part, 10.0, self.response.distance_matrix, 0.5
+            )
+
 if __name__ == '__main__':
     UnitTest.main()

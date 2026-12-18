@@ -43,12 +43,14 @@ public:
     static double CalculateValue(
         ModelPart& rModelPart,
         const double Radius,
-        const DistanceMatrix& rDistanceMatrix);
+        const DistanceMatrix& rDistanceMatrix,
+        const double PenaltyFactor = 1.0);
 
     static TensorAdaptor<double>::Pointer CalculateGradient(
         ModelPart& rModelPart,
         const double Radius,
-        const DistanceMatrix& rDistanceMatrix);
+        const DistanceMatrix& rDistanceMatrix,
+        const double PenaltyFactor = 1.0);
 
     ///@}
 };

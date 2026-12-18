@@ -104,13 +104,13 @@ class StandardizedRGPConstraint(ResponseRoutine):
 
     def ComputeW(self) -> float:
         if self.IsEqualityType():
-            return max(abs(self.GetStandardizedValue() - (self.CBV - self.BS)), 0.0) / self.BS
+            return (abs(self.GetStandardizedValue() - self.CBV) + self.BS) / self.BS
         else:
             return max(self.GetStandardizedValue() - (self.CBV - self.BS), 0.0) / self.BS
 
     def PredictW(self, value):
         if self.IsEqualityType():
-            return max(abs(value - (self.CBV - self.BS)), 0.0) / self.BS
+            return (abs(value - self.CBV) + self.BS) / self.BS
         else:
             return max(value - (self.CBV - self.BS), 0.0) / self.BS
 
@@ -180,7 +180,7 @@ class StandardizedRGPConstraint(ResponseRoutine):
         return self.ComputeW() > 0.0
 
     def IsSatisfied(self, value=None):
-        if not value:
+        if value is None:
             value = abs(self.GetStandardizedValue()) if self.IsEqualityType() else self.GetStandardizedValue()
         if self.IsEqualityType():
             if abs(value) <= self.tolerance: return True
