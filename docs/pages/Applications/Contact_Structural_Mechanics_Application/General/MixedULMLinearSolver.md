@@ -262,6 +262,10 @@ system is:
 `FillBlockMatrices`.) On the first call (and after every `Clear()`)
 `AllocateBlocks()` sizes the sparse blocks and the two dense-shaped operators;
 subsequent calls (`FillBlockMatrices(false, ...)`) only refill the values.
+The actual picking of the entries is delegated to the core
+`CsrBlockExtractionUtility` (`kratos/utilities/csr_block_extraction_utility.h`):
+all marked blocks are obtained with one counting + one filling pass over the
+original CSR storage, parallelized over the rows.
 
 The condensation itself (thesis eqs. 4.38–4.39):
 
