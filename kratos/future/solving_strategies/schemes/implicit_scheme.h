@@ -233,7 +233,10 @@ public:
         KRATOS_TRY
 
         // Prepare the linear systems and master-slave constraints
-        this->PrepareLinearSystemAndConstraints(rImplicitStrategyData);
+        this->PrepareDofsAndLinearSystem(rImplicitStrategyData);
+
+        // Build the linear system constraints (note that this includes the master-slave constraints)
+        this->BuildLinearSystemConstraints(rImplicitStrategyData);
 
         // Perform the scheme-specific prediction
         this->PredictImpl(rImplicitStrategyData);
@@ -267,6 +270,14 @@ public:
 
         // Finalizes solution step for all of the elements, conditions and constraints
         EntitiesUtilities::FinalizeSolutionStepAllEntities(*mpModelPart);
+
+        // Reset the linear system initialization flags according to DOFs reform
+        mLinearSystemIsInitialized = this->GetReformDofsAtEachStep() ? false : true;
+        mEffectiveLinearSystemIsInitialized = this->GetReformEffectiveDofsAtEachStep() ? false : true;
+
+        // Reset the linear system constraints build flag
+        // Note that this is done at every time step as BCs and constraints are assumed to potentially change at each step
+        mLinearSystemConstraintsAreBuilt = false;
 
         KRATOS_CATCH("")
     }
@@ -982,6 +993,9 @@ public:
         // may include the Dirichlet constraints depending on the build type (i.e., elimination)
         GetBuilder().SetLinearSystemConstraints(rImplicitStrategyData);
 
+        // Set the linear system constraints build flag to true
+        mLinearSystemConstraintsAreBuilt = true;
+
         KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Build linear system constraints time: " << build_linear_system_constraints_time << std::endl;
     }
 
@@ -1261,6 +1275,18 @@ public:
     }
 
     /**
+     * @brief This method returns if the linear system constraints have been built
+     * Note that linear system constraints include the master-slave constraints and the 
+     * Dirichlet ones (if the builder and solver is of elimination type)
+     * @return true Linear system constraints have been built
+     * @return false Linear system constraints have not been built
+     */
+    bool GetLinearSystemConstraintsAreBuilt() const
+    {
+        return mLinearSystemConstraintsAreBuilt;
+    }
+
+    /**
      * @brief This method returns the echo level value (verbosity level)
      * @return int Echo level value
      */
@@ -1309,6 +1335,8 @@ protected:
 
     bool mEffectiveLinearSystemIsInitialized = false;  /// Flag to indicate if the effective linear system has been initialized
 
+    bool mLinearSystemConstraintsAreBuilt = false;  /// Flag to indicate if the linear system constraints have been built
+
     std::vector<typename DofType::Pointer> mConstraintsOnlyDofs; // Create a vector to store the constraints only DOFs (i.e., those that are not associated to elements/conditions)
 
     ///@}
@@ -1322,7 +1350,7 @@ protected:
     /**
      * @brief Scheme-specific prediction logic.
      * @details Derived schemes must implement this method. The generic linear-system setup and
-     * master-slave constraint preparation are handled by Predict through PrepareLinearSystemAndConstraints.
+     * master-slave constraint preparation are handled by Predict through PrepareDofsAndLinearSystem.
      * @param rImplicitStrategyData Auxiliary container with the linear system arrays
      */
     virtual void PredictImpl(ImplicitStrategyData<TLinearAlgebra>& rImplicitStrategyData)
@@ -1335,12 +1363,10 @@ protected:
      * @details This performs only the reusable setup operations shared by the schemes:
      * 1) Initialize the primary linear system if needed
      * 2) Initialize the effective linear system if needed
-     * 3) Build the master-slave constraints if any exist
      * The scheme-specific prediction logic remains in the derived classes.
      * @param rImplicitStrategyData Auxiliary container with the linear system arrays
-     * @return Whether master-slave constraints exist
      */
-    bool PrepareLinearSystemAndConstraints(ImplicitStrategyData<TLinearAlgebra>& rImplicitStrategyData)
+    void PrepareDofsAndLinearSystem(ImplicitStrategyData<TLinearAlgebra>& rImplicitStrategyData)
     {
         KRATOS_TRY
 
@@ -1351,17 +1377,6 @@ protected:
         if (this->GetReformEffectiveDofsAtEachStep() || !this->mEffectiveLinearSystemIsInitialized) {
             this->InitializeEffectiveLinearSystem(rImplicitStrategyData);
         }
-
-        const auto& r_model_part = this->GetModelPart();
-        const auto& r_comm = r_model_part.GetCommunicator().GetDataCommunicator();
-        const unsigned int n_constraints_loc = r_model_part.MasterSlaveConstraints().size();
-        const unsigned int n_constraints_glob = r_comm.SumAll(n_constraints_loc);
-
-        if (n_constraints_glob != 0) {
-            this->BuildMasterSlaveConstraints(rImplicitStrategyData);
-        }
-
-        return n_constraints_glob != 0;
 
         KRATOS_CATCH("")
     }
@@ -1399,8 +1414,9 @@ protected:
         (this->GetBuilder()).AllocateLinearSystem(rImplicitStrategyData);
         KRATOS_INFO_IF("ImplicitScheme", this->GetEchoLevel() > 0) << "Linear system allocation time: " << linear_system_allocation_time << std::endl;
 
-        // Set the flag to avoid reinitializing the linear system
-        mLinearSystemIsInitialized = true;
+        // Set the flags
+        mLinearSystemIsInitialized = true; // Set the linear system initialization flag to avoid reinitializing it in the next step
+        mEffectiveLinearSystemIsInitialized = false; // Reset the effective linear system initialization flag as the effective system depends on the standard one and must be reinitialized after it
 
         KRATOS_CATCH("")
     }

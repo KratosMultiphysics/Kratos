@@ -210,18 +210,14 @@ public:
         // Note that this calls the InitializeSolutionStep of the scheme
         BaseType::InitializeSolutionStep();
 
-        //FIXME: I think we should build the constraints here (once if the effective dof set doesn't change or at every time step)
-        //FIXME: Indeed, I think we are building the constraints twice (one in the predict and then here)
-
         // If required by the convergence criteria, perform a build of the residual vector
-        // Note that the linear system constraints are not built again as they are not expected to change during the solution step
+        // Note that the linear system constraints are not built again as they are built in the prediction
         auto p_scheme = this->pGetScheme();
         auto& r_strategy_data_container = this->GetImplicitStrategyData();
         if (this->pGetConvergenceCriteria()->RequiresBuild()) {
             auto p_rhs = r_strategy_data_container.pGetLinearSystem()->pGetVector(DenseVectorTag::RHS);
             p_rhs->SetValue(0.0);
             p_scheme->Build(*p_rhs);
-            p_scheme->BuildLinearSystemConstraints(r_strategy_data_container); //TODO: Indicate if the constraints are built in here
             p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container, true); // The true flag skips the LHS application
         }
 
@@ -244,10 +240,6 @@ public:
         auto& r_dx = *(p_linear_system->pGetVector(DenseVectorTag::Dx));
         auto& r_lhs = *(p_linear_system->pGetMatrix(SparseMatrixTag::LHS));
         auto& r_rhs = *(p_linear_system->pGetVector(DenseVectorTag::RHS));
-
-        // Build the linear system constraints
-        // Note that the constraints are built once as they are not expected to change during the solution step
-        p_scheme->BuildLinearSystemConstraints(r_strategy_data_container); //TODO: this can be skipped if the constraints have been already built in the InitializeSolutionStep (see the convergence build). Create a mBuildConstraints internal flag
 
         // Newton-Raphson cycle
         bool is_converged = false;
@@ -300,11 +292,11 @@ public:
                 << "Linear solver did not converge at nonlinear iteration: " << iteration_number << "/" << mMaxIteration << "." << std::endl;
             rp_linear_solver->FinalizeSolution(*p_eff_lin_sys);
 
-            // Update results (note that this also updates the mesh if needed)
-            p_scheme->Update(r_strategy_data_container);
-
             // Debugging info
             this->EchoInfo();
+
+            // Update results (note that this also updates the mesh if needed)
+            p_scheme->Update(r_strategy_data_container);
 
             // Finalize current nonlinear iteration
             if (mUpdateStiffnessAtEachIteration) { // Reset the stiffness matrix built flag according to the user setting
@@ -337,8 +329,6 @@ public:
         if (this->GetComputeReactions()) {
             p_scheme->CalculateReactions(r_dof_set, r_rhs);
         }
-
-        //FIXME: Free the effective arrays memory if p_lhs != p_eff_lhs
 
         return is_converged;
     }

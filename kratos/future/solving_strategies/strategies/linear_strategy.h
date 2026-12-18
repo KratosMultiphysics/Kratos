@@ -190,44 +190,34 @@ public:
         auto& r_dx = *(p_linear_system->pGetVector(DenseVectorTag::Dx));
         auto& r_lhs = *(p_linear_system->pGetMatrix(SparseMatrixTag::LHS));
         auto& r_rhs = *(p_linear_system->pGetVector(DenseVectorTag::RHS));
-        auto p_constraints_T = r_strategy_data_container.pGetConstraintsT();
-        auto p_constraints_q = r_strategy_data_container.pGetConstraintsQ();
 
-        // Initialize non-linear iteration (once as this is a linear strategy)
+        // Initialize nonlinear iteration (once as this is a linear strategy)
         p_scheme->InitializeNonLinIteration(r_strategy_data_container);
 
-        if (!(this->GetStiffnessMatrixIsBuilt())) {
-            // Initialize values
+        // Initialize values
+        // Note that the LHS is only initialized if it is not to be kept from the previous iteration
+        r_dx.SetValue(0.0);
+        r_rhs.SetValue(0.0);
+        if (!this->GetStiffnessMatrixIsBuilt()) {
             r_lhs.SetValue(0.0);
-            r_rhs.SetValue(0.0);
-            r_dx.SetValue(0.0);
-
-            // Build the local system and apply the Dirichlet conditions
-            p_scheme->Build(r_lhs, r_rhs);
-            p_scheme->BuildLinearSystemConstraints(r_strategy_data_container);
-            p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container);
-            this->SetStiffnessMatrixIsBuilt(true);
-        } else {
-            //FIXME: Do the RHS-only one!!!!
-
-            // // Initialize values
-            // p_rhs->SetValue(0.0);
-            // p_dx->SetValue(0.0);
-
-            // // Build the RHS and apply the Dirichlet conditions
-            // p_scheme->Build(*p_rhs);
-            // p_scheme->ApplyMasterSlaveConstraints(p_rhs, p_eff_rhs, p_dx, p_eff_dx, r_T, r_b);
-            // p_scheme->ApplyDirichletConditions(r_eff_dof_set, r_eff_dof_map, *p_eff_rhs);
         }
 
-        // Get the effective arrays to solve the system
-        auto p_eff_lin_sys = r_strategy_data_container.pGetEffectiveLinearSystem();
-        auto p_eff_dx = p_eff_lin_sys->pGetVector(DenseVectorTag::Dx);
-        auto p_eff_lhs = p_eff_lin_sys->pGetMatrix(SparseMatrixTag::LHS);
-        auto p_eff_rhs = p_eff_lin_sys->pGetVector(DenseVectorTag::RHS);
-        auto p_eff_lhs_lin_op = Kratos::make_shared<SparseMatrixLinearOperator<TLinearAlgebra>>(p_eff_lhs);
+        // Linear system build and constraints application
+        if (this->GetStiffnessMatrixIsBuilt()) {
+            // Build the only residual and apply the constraints to it
+            // The LHS is kept from a previous call of the SolveSolutionStep (constant stiffness)
+            // Note that the previous LHS already includes the constraints, so constraints are applied to the residual vector only
+            p_scheme->Build(r_rhs);
+            p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container, true); // The true flag skips the LHS application
+        } else {
+            // Build the complete system and apply the constraints
+            p_scheme->Build(r_lhs, r_rhs);
+            p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container);
+            this->SetStiffnessMatrixIsBuilt(true); // Mark the stiffness matrix as built
+        }
 
-        // Solve the system
+        // Solve the effective linear system
+        auto p_eff_lin_sys = r_strategy_data_container.pGetEffectiveLinearSystem();
         const auto& rp_linear_solver = this->pGetLinearSolver();
         if (rp_linear_solver->RequiresAdditionalData()) {
             rp_linear_solver->PrepareAdditionalData(*p_eff_lin_sys);
@@ -243,15 +233,13 @@ public:
         // Update results (note that this also updates the mesh if needed)
         p_scheme->Update(r_strategy_data_container);
 
-        // Finalize current (unique) non linear iteration
+        // Finalize current nonlinear iteration (once as this is a linear strategy)
         p_scheme->FinalizeNonLinIteration(r_strategy_data_container);
 
         // Calculate reactions if required //TODO: Think on the constraints in here!!!
         if (this->GetComputeReactions()) {
             p_scheme->CalculateReactions(r_dof_set, r_rhs);
         }
-
-        //FIXME: Free the effective arrays memory if p_lhs != p_eff_lhs
 
         return true;
     }
