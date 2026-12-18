@@ -23,7 +23,7 @@
                     "VAN_GENUCHTEN_GN": 1.377,
                     "VAN_GENUCHTEN_GL": 1.25,
                     "BIOT_COEFFICIENT": 1.0,
-                    "BULK_MODULUS_SOLID": 2.0e+10,
+                    "BULK_MODULUS_SOLID": 2.0e+05,
                     "BULK_MODULUS_FLUID": 2.2e+09
                 }
             }
@@ -51,7 +51,7 @@
                     "VAN_GENUCHTEN_GN": 1.377,
                     "VAN_GENUCHTEN_GL": 1.25,
                     "BIOT_COEFFICIENT": 1.0,
-                    "BULK_MODULUS_SOLID": 2.0e+10,
+                    "BULK_MODULUS_SOLID": 2.0e+05,
                     "BULK_MODULUS_FLUID": 2.2e+09
                 }
             }
@@ -82,7 +82,7 @@
                     "VAN_GENUCHTEN_GN": 1.377,
                     "VAN_GENUCHTEN_GL": 1.25,
                     "BIOT_COEFFICIENT": 1.0,
-                    "BULK_MODULUS_SOLID": 2.0e+10,
+                    "BULK_MODULUS_SOLID": 2.0e+05,
                     "BULK_MODULUS_FLUID": 2.2e+09
                 }
             }
@@ -113,7 +113,7 @@
                     "VAN_GENUCHTEN_GN": 1.377,
                     "VAN_GENUCHTEN_GL": 1.25,
                     "BIOT_COEFFICIENT": 1.0,
-                    "BULK_MODULUS_SOLID": 2.0e+10,
+                    "BULK_MODULUS_SOLID": 2.0e+05,
                     "BULK_MODULUS_FLUID": 2.2e+09
                 }
             }
