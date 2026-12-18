@@ -149,6 +149,13 @@ public:
 
         inline void FinalizeNonLinearIteration(const Vector& displacementVector);
 
+        void RecoverEnhancedStrainsForOutput(const Vector& rLocalDisplacements)
+        {
+            // A modal increment uses the condensed tangent only. The last solver residual does not belong to the mode.
+            const array_1d<double, 5> increment = prod(L, rLocalDisplacements - displ);
+            noalias(alpha) -= prod(Hinv, increment);
+        }
+
     private:
         array_1d<double, 5> alpha;           // (trial) vector containing the 5 enhanced strain parameters
         array_1d<double, 5> alpha_converged; // (converged) vector containing the 5 enhanced strain parameters
@@ -419,9 +426,6 @@ public:
         Vector iN(shapeFunctions.size2());
 
         // Compute the local coordinate system.
-        ShellQ4_LocalCoordinateSystem localCoordinateSystem(
-            this->mpCoordinateTransformation->CreateLocalCoordinateSystem());
-
         ShellQ4_LocalCoordinateSystem referenceCoordinateSystem(
             this->mpCoordinateTransformation->CreateReferenceCoordinateSystem());
 
@@ -449,27 +453,29 @@ public:
         Vector generalizedStrains(8);
         Vector generalizedStresses(8);
 
-        // Get the current displacements in global coordinate system
+        Vector localDisplacements;
+        if constexpr (TKinematics == ShellKinematics::NONLINEAR_COROTATIONAL) {
+            const auto local_system = this->mpCoordinateTransformation->CreateLocalCoordinateSystemForOutput();
+            localDisplacements = this->mpCoordinateTransformation->CalculateLocalDisplacementsForOutput(local_system);
+        } else {
+            Vector globalDisplacements(24);
+            this->GetValuesVector(globalDisplacements, 0);
+            localDisplacements = this->mpCoordinateTransformation->CalculateLocalDisplacements(referenceCoordinateSystem, globalDisplacements);
+        }
 
-        Vector globalDisplacements(24);
-        this->GetValuesVector(globalDisplacements, 0);
+        // The EAS operator clears its work matrices, so keep the assembled state intact for subsequent modes.
+        auto output_storage = mEASStorage;
+        output_storage.RecoverEnhancedStrainsForOutput(localDisplacements);
+        EASOperator EASOp(referenceCoordinateSystem, output_storage);
 
-        // Get the current displacements in local coordinate system
-        Vector localDisplacements(this->mpCoordinateTransformation->CalculateLocalDisplacements(localCoordinateSystem, globalDisplacements));
-
-        // Instantiate the EAS Operator.
-        // This will apply the Enhanced Assumed Strain Method for the calculation
-        // of the membrane contribution.
-        EASOperator EASOp(referenceCoordinateSystem, mEASStorage);
-
-        // Initialize parameters for the cross section calculation
-        ShellCrossSection::SectionParameters parameters(r_geom, r_props, rCurrentProcessInfo);
-        parameters.SetGeneralizedStrainVector(generalizedStrains);
-        parameters.SetGeneralizedStressVector(generalizedStresses);
-        parameters.SetConstitutiveMatrix(D);
-        Flags& r_options = parameters.GetOptions();
+        ConstitutiveLaw::Parameters cl_values(r_geom, r_props, rCurrentProcessInfo);
+        cl_values.SetStrainVector(generalizedStrains);
+        cl_values.SetStressVector(generalizedStresses);
+        cl_values.SetConstitutiveMatrix(D);
+        auto& r_options = cl_values.GetOptions();
         r_options.Set(ConstitutiveLaw::COMPUTE_STRESS, true);
         r_options.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, false);
+        r_options.Set(ConstitutiveLaw::USE_ELEMENT_PROVIDED_STRAIN, true);
 
         // Gauss Loop.
         for (SizeType integration_point = 0; integration_point < 4; integration_point++) {
@@ -489,17 +495,22 @@ public:
             noalias(generalizedStrains) = prod(B, localDisplacements);
 
             // Apply the EAS method to modify the membrane part of the strains computed above.
-            EASOp.GaussPointComputation_Step1(ip.X(), ip.Y(), jacOp, generalizedStrains, mEASStorage);
-
-            // Calculate the response of the Cross Section
-            parameters.SetShapeFunctionsValues(iN);
-            parameters.SetShapeFunctionsDerivatives(jacOp.XYDerivatives());
+            EASOp.GaussPointComputation_Step1(ip.X(), ip.Y(), jacOp, generalizedStrains, output_storage);
 
             ConstitutiveLaw::Parameters cl_values(r_geom, r_props, rCurrentProcessInfo);
+
+            auto &r_cl_options = cl_values.GetOptions();
+            r_cl_options.Set(ConstitutiveLaw::COMPUTE_STRESS, true);
+            r_cl_options.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, false);
+            r_cl_options.Set(ConstitutiveLaw::USE_ELEMENT_PROVIDED_STRAIN, true);
+
             cl_values.SetStrainVector(generalizedStrains);
             cl_values.SetStressVector(generalizedStresses);
             cl_values.SetConstitutiveMatrix(D);
 
+
+            cl_values.SetShapeFunctionsValues(iN);
+            cl_values.SetShapeFunctionsDerivatives(jacOp.XYDerivatives());
             mConstitutiveLawVector[integration_point]->CalculateValue(cl_values, rVariable, rOutput[integration_point]);
         }
     }
