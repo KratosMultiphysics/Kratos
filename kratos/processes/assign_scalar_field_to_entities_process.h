@@ -141,6 +141,58 @@ public:
      */
     const Parameters GetDefaultParameters() const override;
 
+    /**
+     * @brief Returns the JSON schema of the inner 'Parameters' block accepted by this process.
+     * @details It does NOT describe the outer process wrapper ('python_module', 'process_name',
+     * 'Parameters'), which is added by the process factory schema generator.
+     */
+    static std::string GetSchemaString()
+    {
+        return R"schema({
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
+            "title": "AssignScalarFieldToEntitiesProcess",
+            "description": "Schema for the inner 'Parameters' block of the analytic scalar field assignment process.",
+            "type": "object",
+            "properties": {
+                "model_part_name": {
+                    "type": "string",
+                    "description": "Name of the target model part (use '.' to separate sub model parts)."
+                },
+                "variable_name": {
+                    "type": "string",
+                    "description": "Name of a registered Variable (double or Vector)."
+                },
+                "interval": {
+                    "type": "array",
+                    "description": "Start and end of the activation interval. The end may be a number or a string (e.g. 'End').",
+                    "prefixItems": [
+                        {"type": "number"},
+                        {"type": ["number", "string"]}
+                    ],
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "default": [0.0, 1e30]
+                },
+                "value": {
+                    "type": "string",
+                    "description": "Analytic expression in terms of x, y, z, t (and x0, y0, z0).",
+                    "default": "please give an expression in terms of the variable x, y, z, t"
+                },
+                "local_axes": {
+                    "type": "object",
+                    "description": "Mapping from global directions to coefficients of the local system ('X','Y','Z').",
+                    "default": {}
+                }
+            },
+            "required": ["model_part_name", "variable_name", "value"]
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
+    }
+
     ///@}
     ///@name Input and output
     ///@{

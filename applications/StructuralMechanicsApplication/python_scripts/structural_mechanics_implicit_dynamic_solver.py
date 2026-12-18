@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 
 # Import applications
@@ -37,6 +39,50 @@ class ImplicitMechanicalSolver(MechanicalSolver):
         }""")
         this_defaults.AddMissingParameters(super().GetDefaultParameters())
         return this_defaults
+
+    @classmethod
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchemaString())
+        defaults["description"] = "Settings for the ImplicitMechanicalSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "enum": ["dynamic", "Dynamic"],
+                "description": "Type of the solver (used by the solver factory)."
+            },
+            "time_integration_method": {
+                "type": "string",
+                "default": "implicit",
+                "description": "Time integration method."
+            },
+            "scheme_type": {
+                "type": "string",
+                "default": "bossak",
+                "description": "Type of the solution scheme."
+            },
+            "damp_factor_m": {
+                "type": "number",
+                "default": -0.3,
+                "description": "Damping factor for the mass matrix (Newmark family)."
+            },
+            "newmark_beta": {
+                "type": "number",
+                "default": 0.25,
+                "description": "Newmark beta parameter."
+            },
+            "rayleigh_alpha": {
+                "type": "number",
+                "default": 0.0,
+                "description": "Rayleigh damping alpha coefficient."
+            },
+            "rayleigh_beta": {
+                "type": "number",
+                "default": 0.0,
+                "description": "Rayleigh damping beta coefficient."
+            }
+        })
+        return json.dumps(defaults)
 
     def GetMinimumBufferSize(self):
         base_min_buffer_size = super().GetMinimumBufferSize()

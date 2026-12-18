@@ -66,6 +66,28 @@ public:
     /// Destructor.
     ~DirectSolver() override {}
 
+    /**
+     * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
+     * @details Base class for direct solvers: takes no settings (the Parameters constructor
+     * ignores its argument). Concrete direct solvers define their own GetSchemaString().
+     */
+    static std::string GetSchemaString()
+    {
+        return R"schema({
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
+            "title": "DirectSolver",
+            "description": "Base schema for direct solvers. This class takes no settings.",
+            "type": "object",
+            "properties": {},
+            "required": []
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
+    }
+
     /// Copy constructor.
     DirectSolver(const DirectSolver& Other) {}
 

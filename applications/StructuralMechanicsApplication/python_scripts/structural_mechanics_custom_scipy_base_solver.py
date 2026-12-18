@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 
 # Import applications
@@ -37,6 +39,21 @@ class CustomScipyBaseSolver(MechanicalSolver):
         }""")
         this_defaults.AddMissingParameters(super().GetDefaultParameters())
         return this_defaults
+
+    @classmethod
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchemaString())
+        defaults["description"] = "Base settings for custom scipy-based solvers of structural mechanics."
+        defaults["properties"].update({
+            "scheme_type": {
+                "type": "string",
+                "default": "dynamic",
+                "description": "Type of the solution scheme."
+            }
+        })
+        return json.dumps(defaults)
 
     #### Private functions ####
     def _CreateScheme(self):

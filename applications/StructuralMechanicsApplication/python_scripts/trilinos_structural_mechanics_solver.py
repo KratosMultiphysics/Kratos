@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 
 # Importing MPI extensions to Kratos
@@ -38,6 +40,26 @@ class TrilinosMechanicalSolver(MechanicalSolver):
         }""")
         this_defaults.AddMissingParameters(super().GetDefaultParameters())
         return this_defaults
+
+    @classmethod
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchemaString())
+        defaults["description"] = "Base settings for the Trilinos-based structural mechanics solvers."
+        defaults["properties"].update({
+            "multi_point_constraints_used": {
+                "type": "boolean",
+                "default": False,
+                "description": "Enable the use of multi-point constraints."
+            },
+            "linear_solver_settings": {
+                "allOf": [{"$ref": "linear_solvers.json"}],
+                "default": {"solver_type": "amesos", "amesos_solver_type": "Amesos_Klu"},
+                "description": "Block passed to the linear-solver factory (defaults to an Amesos solver)."
+            }
+        })
+        return json.dumps(defaults)
 
     def AddVariables(self):
         super().AddVariables()

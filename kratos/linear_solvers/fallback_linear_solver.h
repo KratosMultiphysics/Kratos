@@ -158,6 +158,43 @@ public:
         CommonSettingsFromParameters();
     }
 
+    /**
+     * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
+     */
+    static std::string GetSchemaString()
+    {
+        return R"schema({
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
+            "title": "FallbackLinearSolver",
+            "description": "Schema for the settings of the fallback solver ('fallback_linear_solver'), which tries its solvers in order until one converges.",
+            "type": "object",
+            "properties": {
+                "solver_type": {
+                    "const": "fallback_linear_solver"
+                },
+                "solvers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "description": "List of linear_solver_settings blocks, tried in order. An empty list throws at construction.",
+                    "items": {
+                        "$ref": "linear_solvers.json"
+                    }
+                },
+                "reset_solver_each_try": {
+                    "type": "boolean",
+                    "description": "Re-initialize each solver before it is tried.",
+                    "default": false
+                }
+            },
+            "required": ["solver_type", "solvers"]
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
+    }
+
     /// Copy constructor.
     FallbackLinearSolver(const FallbackLinearSolver& rOther) = delete;
 

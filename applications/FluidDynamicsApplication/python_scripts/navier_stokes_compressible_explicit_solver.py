@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 import KratosMultiphysics.FluidDynamicsApplication as KratosFluid
 
@@ -73,6 +75,122 @@ class NavierStokesCompressibleExplicitSolver(FluidSolver):
 
         default_settings.AddMissingParameters(super().GetDefaultParameters())
         return default_settings
+
+    @classmethod
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchemaString())
+        defaults["description"] = "Settings for the NavierStokesCompressibleExplicitSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "enum": ["Compressible", "CompressibleExplicit"],
+                "description": "Type of the solver (used by the solver factory)."
+            },
+            "model_part_name": {
+                "type": "string",
+                "default": "FluidModelPart",
+                "description": "Name of the main model part."
+            },
+            "domain_size": {
+                "type": "integer",
+                "default": -1,
+                "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file."
+            },
+            "model_import_settings": {
+                "type": "object",
+                "default": {"input_type": "mdpa", "input_filename": "", "reorder": False},
+                "description": "Settings describing how the model is imported.",
+                "properties": {
+                    "input_type": {"type": "string", "default": "mdpa", "description": "Source of the model to import."},
+                    "input_filename": {"type": "string", "default": "", "description": "Base name of the input .mdpa file."},
+                    "reorder": {"type": "boolean", "default": False, "description": "Reorder the global Dofs number."}
+                }
+            },
+            "enforce_element_and_conditions_replacement": {
+                "type": "boolean",
+                "default": True,
+                "description": "Replace all the elements and conditions of the fluid model part with the ones created from the materials file."
+            },
+            "material_import_settings": {
+                "type": "object",
+                "default": {"materials_filename": "FluidMaterials.json"},
+                "description": "Settings describing how materials are imported.",
+                "properties": {
+                    "materials_filename": {"type": "string", "default": "FluidMaterials.json", "description": "Name of the .json file containing the material data."}
+                }
+            },
+            "echo_level": {
+                "type": "integer",
+                "default": 1,
+                "minimum": 0,
+                "description": "Amount of output printed by the solver."
+            },
+            "time_order": {
+                "type": "integer",
+                "default": 2,
+                "description": "Order of the time integration scheme."
+            },
+            "time_scheme": {
+                "type": "string",
+                "default": "RK4",
+                "description": "Explicit time integration scheme."
+            },
+            "move_mesh_flag": {
+                "type": "boolean",
+                "default": False,
+                "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step."
+            },
+            "shock_capturing_settings": {
+                "type": "object",
+                "default": {},
+                "description": "Settings of the shock capturing (limiting) procedure."
+            },
+            "compute_reactions": {
+                "type": "boolean",
+                "default": False,
+                "description": "Compute the reactions after the solution."
+            },
+            "reform_dofs_at_each_step": {
+                "type": "boolean",
+                "default": False,
+                "description": "Reform the DOFs at each load step."
+            },
+            "assign_neighbour_elements_to_conditions": {
+                "type": "boolean",
+                "default": True,
+                "description": "Enable the assignation of neighbouring elements to conditions."
+            },
+            "volume_model_part_name": {
+                "type": "string",
+                "default": "volume_model_part",
+                "description": "Name of the volume model part (used by MPI)."
+            },
+            "skin_parts": {
+                "type": "array",
+                "items": {"type": "string"},
+                "default": [""],
+                "description": "Names of the model parts containing the conditions (used by MPI)."
+            },
+            "no_skin_parts": {
+                "type": "array",
+                "items": {"type": "string"},
+                "default": [""],
+                "description": "Names of the model parts that are not supposed to contain conditions (used by MPI)."
+            },
+            "time_stepping": {
+                "type": "object",
+                "default": {"automatic_time_step": True, "CFL_number": 1.0, "minimum_delta_time": 1e-8, "maximum_delta_time": 1e-2},
+                "description": "Time-stepping settings, validated by the time stepping object created by the analysis."
+            },
+            "use_oss": {
+                "type": "boolean",
+                "default": True,
+                "description": "Enable the orthogonal subscales (OSS) formulation."
+            }
+        })
+        defaults["required"] = ["solver_type", "model_part_name"]
+        return json.dumps(defaults)
 
     def AddVariables(self):
         # Add DOF variables (formulation written in conservative form) and reactions
