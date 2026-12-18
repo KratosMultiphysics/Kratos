@@ -38,7 +38,8 @@
 // The most basic scheme (static)
 #include "solving_strategies/schemes/residualbased_incrementalupdate_static_scheme.h"
 
-// The most extended criteria (residual criteria)
+// Convergence criteria
+#include "solving_strategies/convergencecriterias/energy_criteria.h"
 #include "solving_strategies/convergencecriterias/residual_criteria.h"
 
 // The most builder and solver (the block builder and solver)
@@ -227,6 +228,30 @@ namespace Kratos
             }
         }
 
+
+        KRATOS_TEST_CASE_IN_SUITE(EnergyCriteriaNewtonRaphsonStrategy, KratosCoreFastSuite)
+        {
+            Model model;
+            auto& r_model_part = model.CreateModelPart("Main");
+            BasicTestStrategyDisplacement(r_model_part, ResidualType::NON_LINEAR);
+            r_model_part.CloneTimeStep(1.0);
+            auto& r_displacement = r_model_part.GetNode(1).FastGetSolutionStepValue(DISPLACEMENT);
+            r_displacement = ScalarVector(3, 0.5);
+
+            auto p_scheme = Kratos::make_shared<ResidualBasedIncrementalUpdateStaticSchemeType>();
+            auto p_solver = Kratos::make_shared<SkylineLUFactorizationSolverType>();
+            auto p_builder = Kratos::make_shared<ResidualBasedBlockBuilderAndSolverType>(p_solver);
+            auto p_criterion = Kratos::make_shared<EnergyCriteria<SparseSpaceType, LocalSpaceType>>(1.0e-4);
+            ResidualBasedNewtonRaphsonStrategyType strategy(r_model_part, p_scheme, p_criterion, p_builder, 10);
+            strategy.SetEchoLevel(0);
+            strategy.Solve();
+
+            // For x^2 = 1 starting at 0.5, the work ratio drops from 2.22e-3
+            // to 3.30e-7 on the fourth correction.
+            KRATOS_EXPECT_EQ(r_model_part.GetProcessInfo()[NL_ITERATION_NUMBER], 4);
+            KRATOS_EXPECT_NEAR(r_model_part.GetProcessInfo()[CONVERGENCE_RATIO], 3.304911e-7, 1.0e-12);
+            KRATOS_EXPECT_VECTOR_NEAR(r_displacement, ScalarVector(3, 1.0), 1.0e-7);
+        }
 
         /**
          * Checks if the Nonconvereged solutions of the Newton Rapshon strategy performs correctly
