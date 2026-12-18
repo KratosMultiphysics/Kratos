@@ -230,7 +230,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
 
 
     def test_levee_seepage_transient(self):
-        file_path = test_helper.get_file_path(Path('test_levee_seepage') / 'time-dependent_head')
+        file_path = test_helper.get_file_path(Path('test_levee_seepage') / 'time-dependent_river_head')
         with KratosUnittest.WorkFolderScope(file_path, __file__):
             with open("ProjectParameters.json", "r") as f:
                 project_parameters = Kratos.Parameters(f.read())
