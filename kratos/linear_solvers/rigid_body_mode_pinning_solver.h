@@ -39,7 +39,7 @@ namespace Kratos
  *            - PerformSolutionStep     -> inner solve + rigid body projection of rX
  *          Modes are accepted only if ||A z|| <= residual_tolerance * scale * ||z||, and the
  *          detection is recomputed at every solution step.
- * @note The rows of A are modified in place (as ScalingSolver does): the matrix must be
+ * @note The rows of A are modified in place. The matrix must be
  *       re-assembled before the next call to InitializeSolutionStep.
  * @tparam TSparseSpaceType The sparse space definition
  * @tparam TDenseSpaceType The dense space definition
