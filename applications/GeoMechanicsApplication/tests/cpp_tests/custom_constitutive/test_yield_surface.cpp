@@ -203,27 +203,62 @@ KRATOS_TEST_CASE_IN_SUITE(CoulombYieldSurface_Check, KratosGeoMechanicsFastSuite
         CoulombYieldSurface{properties},
         "GEO_COHESION_FUNCTION_COEFFICIENTS does not exist in the property with Id 3.")
     properties.SetValue(GEO_COHESION_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({-1.0}));
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
-        CoulombYieldSurface{properties},
-        "Error: Entry 0 in GEO_COHESION_FUNCTION_COEFFICIENTS out of range. Value: -1")
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(CoulombYieldSurface{properties},
+                                      "Error: Entry 1 in GEO_COHESION_FUNCTION_COEFFICIENTS out of "
+                                      "range. Actual value: -1 (material 3).")
     properties.SetValue(GEO_COHESION_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({1.0}));
 
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         CoulombYieldSurface{properties},
         "GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS does not exist in the property with Id 3.")
     properties.SetValue(GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({-1.0}));
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
-        CoulombYieldSurface{properties},
-        "Error: Entry 0 in GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS out of range. Value: -1")
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(CoulombYieldSurface{properties},
+                                      "Error: Entry 1 in GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS "
+                                      "out of range. Actual value: -1 (material 3).")
     properties.SetValue(GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({1.0}));
 
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         CoulombYieldSurface{properties},
         "GEO_DILATANCY_ANGLE_FUNCTION_COEFFICIENTS does not exist in the property with Id 3.")
     properties.SetValue(GEO_DILATANCY_ANGLE_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({-1.0}));
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(CoulombYieldSurface{properties},
+                                      "Error: Entry 1 in GEO_DILATANCY_ANGLE_FUNCTION_COEFFICIENTS "
+                                      "out of range. Actual value: -1 (material 3).")
+
+    properties.SetValue(GEO_COULOMB_HARDENING_TYPE, "Cubic");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(CoulombYieldSurface{properties},
+                                      "Unknown Coulomb hardening type 'cubic' for material 3");
+    properties.SetValue(GEO_COULOMB_HARDENING_TYPE, "Exponential");
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         CoulombYieldSurface{properties},
-        "Error: Entry 0 in GEO_DILATANCY_ANGLE_FUNCTION_COEFFICIENTS out of range. Value: -1")
+        "GEO_COHESION_FUNCTION_COEFFICIENTS must contain exactly 2 coefficient(s) "
+        "for Coulomb hardening type 'exponential'. Actual size: 1 (material 3)");
+    properties.SetValue(GEO_COHESION_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({-2.0, 1.0}));
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(CoulombYieldSurface{properties},
+                                      "Entry 1 in GEO_COHESION_FUNCTION_COEFFICIENTS out of range. "
+                                      "Actual value: -2 (material 3)");
+    properties.SetValue(GEO_COHESION_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({2.0, 1.0}));
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        CoulombYieldSurface{properties},
+        "GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS must contain exactly 2 coefficient(s) "
+        "for Coulomb hardening type 'exponential'. Actual size: 1 (material 3)");
+    properties.SetValue(GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({-2.0, 1.0}));
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        CoulombYieldSurface{properties},
+        "Entry 1 in GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS out of range. "
+        "Actual value: -2 (material 3)");
+    properties.SetValue(GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({2.0, 1.0}));
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        CoulombYieldSurface{properties},
+        "GEO_DILATANCY_ANGLE_FUNCTION_COEFFICIENTS must contain exactly 2 coefficient(s) "
+        "for Coulomb hardening type 'exponential'. Actual size: 1 (material 3)");
+    properties.SetValue(GEO_DILATANCY_ANGLE_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({-2.0, 1.0}));
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        CoulombYieldSurface{properties},
+        "Entry 1 in GEO_DILATANCY_ANGLE_FUNCTION_COEFFICIENTS out of range. "
+        "Actual value: -2 (material 3)");
+    properties.SetValue(GEO_DILATANCY_ANGLE_FUNCTION_COEFFICIENTS, UblasUtilities::CreateVector({2.0, 1.0}));
+    EXPECT_NO_THROW(CoulombYieldSurface{properties});
 }
 
 KRATOS_TEST_CASE_IN_SUITE(TestCompressionCapYieldSurface, KratosGeoMechanicsFastSuiteWithoutKernel)
