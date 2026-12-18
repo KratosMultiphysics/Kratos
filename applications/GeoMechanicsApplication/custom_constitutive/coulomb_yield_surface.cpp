@@ -303,8 +303,10 @@ void CoulombYieldSurface::CheckHardeningTypeAndCoefficients(const Variable<Vecto
         << " coefficient(s) for Coulomb hardening type '" << hardening_type
         << "'. Actual size: " << coefficients.size() << " (material " << mMaterialProperties.Id() << ").";
     for (auto i = std::size_t{0}; i < coefficients.size(); ++i) {
-        KRATOS_ERROR_IF(coefficients[i] < 0.0) << "Entry " << i << " in " << rCoefficientsVariable.Name()
-                                               << " out of range. Value: " << coefficients[i];
+        KRATOS_ERROR_IF(coefficients[i] < 0.0)
+            << "Entry " << i + 1 << " in " << rCoefficientsVariable.Name()
+            << " out of range. Actual value: " << coefficients[i] << " (material "
+            << mMaterialProperties.Id() << ").";
     }
 }
 
