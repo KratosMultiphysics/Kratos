@@ -229,10 +229,10 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                 self.assertAlmostEqual(actual, expected, delta=self.SATURATION_TOLERANCE)
 
 
-    def test_levee_seepage_transient(self):
-        file_path = test_helper.get_file_path(Path('test_levee_seepage') / 'time-dependent_river_head')
+    def test_time_dependent_river_head_kx_eq_1_ky_eq_1(self):
+        file_path = test_helper.get_file_path(Path('test_levee_seepage') / 'time-dependent_river_head' / 'kx_eq_1_ky_eq_1')
         with KratosUnittest.WorkFolderScope(file_path, __file__):
-            with open("ProjectParameters.json", "r") as f:
+            with open(Path("..") / "common" / "ProjectParameters.json", "r") as f:
                 project_parameters = Kratos.Parameters(f.read())
 
             project = Project(project_parameters)
