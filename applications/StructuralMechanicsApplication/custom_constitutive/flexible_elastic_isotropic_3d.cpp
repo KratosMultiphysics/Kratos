@@ -223,7 +223,7 @@ Vector& FlexibleElasticIsotropic3D::CalculateValue(
         AddInitialStrainVectorContribution<StrainVectorType>(r_strain_vector);
 
         if (rValue.size() != GetStrainSize()) {
-            rValue.resize(GetStrainSize());
+            rValue.resize(GetStrainSize(), false);
         }
         noalias(rValue) = r_strain_vector;
 
@@ -244,7 +244,7 @@ Vector& FlexibleElasticIsotropic3D::CalculateValue(
 
         this->CalculateMaterialResponsePK2(rParameterValues);
         if (rValue.size() != GetStrainSize()) {
-            rValue.resize(GetStrainSize());
+            rValue.resize(GetStrainSize(), false);
         }
         noalias(rValue) = rParameterValues.GetStressVector();
 
@@ -256,7 +256,7 @@ Vector& FlexibleElasticIsotropic3D::CalculateValue(
     } else if (rThisVariable == INITIAL_STRAIN_VECTOR) {
         if (this->HasInitialState()) {
 	    if (rValue.size() != GetStrainSize()) {
-	        rValue.resize(GetStrainSize());
+	        rValue.resize(GetStrainSize(), false);
 	    }
 	    noalias(rValue) = GetInitialState().GetInitialStrainVector();
         } else {
@@ -315,7 +315,7 @@ int FlexibleElasticIsotropic3D::Check(
     const ProcessInfo& rCurrentProcessInfo
     ) const
 {
-    Vector N(rElementGeometry.size(), 1.0/rElementGeometry.size());
+    Vector N = ScalarVector(rElementGeometry.size(), 1.0/rElementGeometry.size());
     double E = rMaterialProperties.GetValue(YOUNG_MODULUS, rElementGeometry, N, rCurrentProcessInfo);
     KRATOS_ERROR_IF(E < 0.0) << "YOUNG_MODULUS is negative." << std::endl;
 

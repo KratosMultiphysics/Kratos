@@ -362,6 +362,7 @@ class GeoMechanicalSolver(PythonSolver):
         self.main_model_part.AddNodalSolutionStepVariable(GeoMechanicsApplication.NORMAL_FLUID_FLUX)
         # Add variables for the water conditions
         self.main_model_part.AddNodalSolutionStepVariable(GeoMechanicsApplication.HYDRAULIC_DISCHARGE)
+        self.main_model_part.AddNodalSolutionStepVariable(GeoMechanicsApplication.NODAL_WATER_FLOW_RATE)
 
         # Add integration \ gauss point values that will likely need extrapolating to node
         self.main_model_part.AddNodalSolutionStepVariable(GeoMechanicsApplication.HYDRAULIC_HEAD)
@@ -518,6 +519,17 @@ class GeoMechanicalSolver(PythonSolver):
                                                                                                        reform_step_dofs,
                                                                                                        move_mesh_flag)
 
+        elif strategy_type.lower() == "newton_raphson_with_seepage":
+            solving_strategy = GeoMechanicsApplication.GeoMechanicsNewtonRaphsonStrategyWithSeepage(self.computing_model_part,
+                                                                                                    self.scheme,
+                                                                                                    self.convergence_criterion,
+                                                                                                    builder_and_solver,
+                                                                                                    self.settings,
+                                                                                                    max_iterations,
+                                                                                                    compute_reactions,
+                                                                                                    reform_step_dofs,
+                                                                                                    move_mesh_flag)
+
         elif strategy_type.lower() == "line_search":
             self.strategy_params = KratosMultiphysics.Parameters("{}")
             self.strategy_params.AddValue("max_iteration",              self.settings["max_iterations"])
@@ -553,10 +565,7 @@ class GeoMechanicalSolver(PythonSolver):
         return solving_strategy
 
     def _MakeResidualCriterion(self):
-        relative_tolerance = self.settings["residual_relative_tolerance"].GetDouble()
-        absolute_tolerance = self.settings["residual_absolute_tolerance"].GetDouble()
-
-        residual_criterion = KratosMultiphysics.ResidualCriteria(relative_tolerance, absolute_tolerance)
+        residual_criterion = GeoMechanicsApplication.CreateGeoMechanicsResidualCriterion(self.settings)
         residual_criterion.SetEchoLevel(self.settings["echo_level"].GetInt())
 
         return residual_criterion

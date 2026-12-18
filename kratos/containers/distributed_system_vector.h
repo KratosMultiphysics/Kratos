@@ -143,7 +143,15 @@ public:
 
     void Clear()
     {
-        mLocalData.clear();
+        //release local and nonlocal data (note: resize(0) and not clear(): on some backends clear() keeps the size)
+        mLocalData.resize(0, false);
+        mNonLocalData.clear();
+
+        //drop the exporter: if one was mounted it refers to the nonlocal structure we just destroyed
+        mpexporter = nullptr;
+
+        //reset the numbering so that Size()/LocalSize() report zero, consistently with the (now empty) local data
+        mpNumbering = Kratos::make_unique< DistributedNumbering<IndexType> >(*mpComm, static_cast<IndexType>(0), mpComm->Size());
     }
 
     void SetValue(const TDataType value)
@@ -208,7 +216,10 @@ public:
 
     TDataType Norm() const
     {
-        TDataType norm_squared = mLocalData.Norm();
+        //note: DenseVector has no Norm() member on all backends, so we reduce manually (same idiom as Dot)
+        TDataType norm_squared = IndexPartition<IndexType>(mLocalData.size()).template for_each<SumReduction<TDataType>>([&](IndexType i){
+                return mLocalData[i]*mLocalData[i];
+            });
         norm_squared = GetComm().SumAll(norm_squared);
         return std::sqrt(norm_squared);
     }

@@ -1515,7 +1515,7 @@ void SmallDisplacementMixedVolumetricStrainElement::CalculateOnIntegrationPoints
                     for (IndexType k = 0;  k < strain_size; ++k) {
                         B_i(k,d) = kinematic_variables.B(k, i * dim + d);
                     }
-                    disp_i[d] = kinematic_variables.Displacements(i*n_nodes + d);
+                    disp_i[d] = kinematic_variables.Displacements(i * dim + d);
                 }
                 noalias(psi_i) = prod(trans(voigt_identity), Matrix(prod(mAnisotropyTensor, B_i)));
                 const double eps_vol_i = kinematic_variables.N[i] * kinematic_variables.VolumetricNodalStrains[i];
@@ -1640,19 +1640,15 @@ void SmallDisplacementMixedVolumetricStrainElement::CalculateOnIntegrationPoints
         r_cons_law_options.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, true);
 
         // Calculate the Gauss points displacement subscale values
-        Vector m_T;
-        Vector voigt_identity;
-        if (mIsDynamic) {
-            voigt_identity =  ZeroVector(strain_size);
-            for (IndexType d = 0; d < dim; ++d) {
-                voigt_identity[d] = 1.0;
-            }
-            m_T = prod(voigt_identity, mAnisotropyTensor);
+        Vector voigt_identity = ZeroVector(strain_size);
+        for (IndexType d = 0; d < dim; ++d) {
+            voigt_identity[d] = 1.0;
         }
+        const Vector m_T = prod(voigt_identity, mAnisotropyTensor);
 
         Vector aux_u_s(dim);
         Vector grad_eps(dim);
-        array_1d<double, 3> body_force;
+        Vector body_force(dim);
         array_1d<double, 3> u_proj_gauss;
         for (IndexType i_gauss = 0; i_gauss < mConstitutiveLawVector.size(); ++i_gauss) {
             // Recompute the kinematics
@@ -1752,7 +1748,7 @@ void SmallDisplacementMixedVolumetricStrainElement::save(Serializer& rSerializer
     rSerializer.save("AnisotropyTensor", mAnisotropyTensor);
     rSerializer.save("InverseAnisotropyTensor", mInverseAnisotropyTensor);
     rSerializer.save("DisplacementSubscale1", mDisplacementSubscale1);
-    rSerializer.save("DisplacementSubscale1", mDisplacementSubscale2);
+    rSerializer.save("DisplacementSubscale2", mDisplacementSubscale2);
 }
 
 /***********************************************************************************/
@@ -1769,7 +1765,7 @@ void SmallDisplacementMixedVolumetricStrainElement::load(Serializer& rSerializer
     rSerializer.load("AnisotropyTensor", mAnisotropyTensor);
     rSerializer.load("InverseAnisotropyTensor", mInverseAnisotropyTensor);
     rSerializer.load("DisplacementSubscale1", mDisplacementSubscale1);
-    rSerializer.load("DisplacementSubscale1", mDisplacementSubscale2);
+    rSerializer.load("DisplacementSubscale2", mDisplacementSubscale2);
 }
 
 } // Namespace Kratos

@@ -158,7 +158,7 @@ KRATOS_TEST_CASE_IN_SUITE(DataValueContainerEmplace, KratosCoreFastSuite) {
     const double viscosity_2 = 2e-3;
     const array_1d<double, 3> velocity{0.1, 0.2, 0.3};
 
-    const Vector vec_1 = Vector(5, 0.1);
+    const Vector vec_1 = ScalarVector(5, 0.1);
 
     container.SetValue(DENSITY, density);
     container.SetValue(VISCOSITY, viscosity_1);
@@ -191,7 +191,7 @@ KRATOS_TEST_CASE_IN_SUITE(DataValueContainerEmplace, KratosCoreFastSuite) {
     KRATOS_EXPECT_TRUE(container.Has(CONSTRAINT_LABELS))
 
     container.Emplace(CONSTRAINT_LABELS)[2] = 0.2;
-    Vector vec_2 = Vector(5, 0.1);
+    Vector vec_2 = ScalarVector(5, 0.1);
     vec_2[2] = 0.2;
     KRATOS_EXPECT_VECTOR_EQ(container.GetValue(CONSTRAINT_LABELS), vec_2);
 }

@@ -306,7 +306,12 @@ public:
         if(mOptions.IsNot(IS_INITIALIZED))
             this->Initialize(rA,rX,rB);
 
-        mpSolverDispBlock->InitializeSolutionStep(mKDispModified, mDisp, mResidualDisp);
+        // NOTE: mpSolverDispBlock is NOT initialized here on purpose. The block solver is driven
+        // with a complete Solve() pipeline in PerformSolutionStep (Initialize -> Perform ->
+        // Finalize -> Clear). Forwarding InitializeSolutionStep here as well would initialize the
+        // block solver twice per iteration, which breaks stateful wrappers such as the rigid-body
+        // mode pinning solver (modes would be pinned against a stale RHS and then pinned a second
+        // time against the already-pinned matrix).
     }
 
     /// @copydoc LinearSolver::PerformSolutionStep
@@ -375,7 +380,9 @@ public:
         VectorType& rB
         ) override
     {
-        mpSolverDispBlock->FinalizeSolutionStep(mKDispModified, mDisp, mResidualDisp);
+        // NOTE: mpSolverDispBlock is NOT finalized here on purpose: its complete Solve() pipeline
+        // in PerformSolutionStep already finalizes (and clears) it. Finalizing again would touch
+        // stateful wrappers after they have been cleared. See InitializeSolutionStep.
     }
 
     /**
@@ -746,9 +753,32 @@ public:
         KRATOS_DEBUG_ERROR_IF(lm_inactive_counter != n_lm_inactive_dofs) << "The number of inactive LM dofs counter : " << lm_inactive_counter << "is higher than the expected: " << n_lm_inactive_dofs << std::endl;
         KRATOS_DEBUG_ERROR_IF(other_counter != n_other_dofs) << "The number of other dofs counter : " << other_counter << "is higher than the expected: " << n_other_dofs << std::endl;
 
+        // The displacement-block solver below is driven with the condensed (statically eliminated)
+        // system, so it must be provided with the reduced matrix rather than the full U-LM system
+        // while being handed only the reduced DoF set. Build the blocks (and the condensed
+        // mKDispModified) before collecting the displacement DoFs below (FillBlockMatrices ->
+        // AllocateBlocks clears them); they are filled again with the same values in
+        // InitializeSolutionStep.
+        if (mOptions.IsNot(BLOCKS_ARE_ALLOCATED)) {
+            FillBlockMatrices (true, rA, rX, rB);
+            mOptions.Set(BLOCKS_ARE_ALLOCATED, true);
+        } else {
+            FillBlockMatrices (false, rA, rX, rB);
+        }
+
         // Refactor mDisplacementDofs with the new indices
         // Ordering of the dofs is important
         const auto it_dof_begin = rDofSet.begin();
+        // Clear previously collected DoFs: this Provide may run more than once per solve and the
+        // FillBlockMatrices(false) path above (unlike FillBlockMatrices(true) -> AllocateBlocks)
+        // does not clear them, so without this the list would grow on every call.
+        {
+            auto& r_data_dofs = mDisplacementDofs.GetContainer();
+            for (auto* p_dof : r_data_dofs) {
+                delete p_dof;
+            }
+            r_data_dofs.clear();
+        }
         mDisplacementDofs.reserve(mOtherIndices.size() + mMasterIndices.size() + mSlaveActiveIndices.size() + mSlaveInactiveIndices.size() + mLMInactiveIndices.size() + mLMActiveIndices.size());
 
         // Copy dofs
@@ -782,9 +812,11 @@ public:
             ++counter;
         }
 
-        // Provide physical data as needed in the displacement solver
+        // Provide physical data as needed in the displacement solver. Note that the reduced matrix
+        // and vectors are forwarded (not rA, rX, rB): solvers which inspect the matrix together
+        // with the DoF set (e.g. the rigid body mode pinning solver) must see consistent sizes.
         if(mpSolverDispBlock->AdditionalPhysicalDataIsNeeded() ) {
-            mpSolverDispBlock->ProvideAdditionalData(rA, rX, rB, mDisplacementDofs, rModelPart);
+            mpSolverDispBlock->ProvideAdditionalData(mKDispModified, mDisp, mResidualDisp, mDisplacementDofs, rModelPart);
         }
     }
 
@@ -931,8 +963,12 @@ protected:
             AllocateBlocks();
 
         // Get access to A data
-        const IndexType* index1 = rA.index1_data().begin();
-        const IndexType* index2 = rA.index2_data().begin();
+        // The CSR storage index type differs between the backends (std::size_t
+        // for uBLAS, signed for the Eigen wrapper); name it from the matrix's
+        // own array typedefs instead of hardcoding one or the other.
+        using MatrixIndexType = typename SparseMatrixType::index_array_type::value_type;
+        const MatrixIndexType* index1 = rA.index1_data().begin();
+        const MatrixIndexType* index2 = rA.index2_data().begin();
         const double* values = rA.value_data().begin();
 
         // Allocate the auxiliary blocks by push_back
@@ -1965,8 +2001,12 @@ private:
     double CheckMatrix (const SparseMatrixType& rA)
     {
         // Get access to A data
-        const std::size_t* index1 = rA.index1_data().begin();
-        const std::size_t* index2 = rA.index2_data().begin();
+        // The CSR storage index type differs between the backends (std::size_t
+        // for uBLAS, signed for the Eigen wrapper); name it from the matrix's
+        // own array typedefs instead of hardcoding one or the other.
+        using MatrixIndexType = typename SparseMatrixType::index_array_type::value_type;
+        const MatrixIndexType* index1 = rA.index1_data().begin();
+        const MatrixIndexType* index2 = rA.index2_data().begin();
         const double* values = rA.value_data().begin();
         double norm = 0.0;
         for (std::size_t i=0; i<rA.size1(); ++i) {
@@ -2077,8 +2117,12 @@ private:
         const std::size_t size_A = rA.size1();
 
         // Get access to A data
-        const std::size_t* index1 = rA.index1_data().begin();
-        const std::size_t* index2 = rA.index2_data().begin();
+        // The CSR storage index type differs between the backends (std::size_t
+        // for uBLAS, signed for the Eigen wrapper); name it from the matrix's
+        // own array typedefs instead of hardcoding one or the other.
+        using MatrixIndexType = typename SparseMatrixType::index_array_type::value_type;
+        const MatrixIndexType* index1 = rA.index1_data().begin();
+        const MatrixIndexType* index2 = rA.index2_data().begin();
         const double* values = rA.value_data().begin();
 
         IndexType* ptr = new IndexType[size_A + 1];
@@ -2089,7 +2133,9 @@ private:
         // The scale of the block, used to tell a structurally empty row from a populated one
         const double max_row_sum = IndexPartition<std::size_t>(size_A).for_each<MaxReduction<double>>([&](std::size_t i) {
             double row_sum = 0.0;
-            for (std::size_t j = index1[i]; j < index1[i+1]; ++j) {
+            const std::size_t row_begin = index1[i];
+            const std::size_t row_end = index1[i+1];
+            for (std::size_t j = row_begin; j < row_end; ++j) {
                 row_sum += std::abs(values[j]);
             }
             return row_sum;
@@ -2109,7 +2155,9 @@ private:
             double diagonal_value = 0.0;
             double row_sum = 0.0;
             double off_node_sum = 0.0;
-            for (std::size_t j = index1[i]; j < index1[i+1]; ++j) {
+            const std::size_t row_begin = index1[i];
+            const std::size_t row_end = index1[i+1];
+            for (std::size_t j = row_begin; j < row_end; ++j) {
                 const std::size_t column = index2[j];
                 const double abs_value = std::abs(values[j]);
                 row_sum += abs_value;

@@ -18,7 +18,7 @@
 // External includes
 
 // Project includes
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 #include "integration/integration_point.h"
 #include "geometries/geometry_dimension.h"
 #include "geometries/geometry_shape_function_container.h"
@@ -145,6 +145,7 @@ public:
         Kratos_Brep_Volume,
         Kratos_Brep_Curve_On_Surface,
         Kratos_Brep_Surface_On_Volume,
+        Kratos_Local_Refined_Brep_Surface,
         Kratos_Quadrature_Point_Geometry,
         Kratos_Coupling_Geometry,
         Kratos_Quadrature_Point_Curve_Geometry,

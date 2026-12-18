@@ -24,6 +24,7 @@
 #include "future/containers/define_linear_algebra_serial.h"
 #include "future/python/add_strategies_to_python.h"
 #include "future/solving_strategies/builders/builder.h"
+#include "future/solving_strategies/schemes/bdf_scheme.h"
 #include "future/solving_strategies/schemes/implicit_scheme.h"
 #include "future/solving_strategies/schemes/static_scheme.h"
 #include "future/solving_strategies/strategies/strategy.h"
@@ -60,24 +61,32 @@ void AddStrategiesToPython(py::module& m)
     ;
 
     using BuilderType = Future::Builder<Future::SerialLinearAlgebraTraits>;
+    using VectorType = typename BuilderType::VectorType;
+    using MatrixType = typename BuilderType::MatrixType;
+    using DofsArrayType = typename BuilderType::DofsArrayType;
     py::class_<BuilderType, typename BuilderType::Pointer>(m, "Builder")
         .def(py::init<ModelPart &, Parameters>())
         .def("AllocateLinearSystem", py::overload_cast<ImplicitStrategyDataType&>(&BuilderType::AllocateLinearSystem))
         .def("AllocateLinearSystem", py::overload_cast<const Future::SerialLinearAlgebraTraits::SparseGraphType&, ImplicitStrategyDataType&>(&BuilderType::AllocateLinearSystem))
+        .def("AllocateEffectiveLinearSystem", &BuilderType::AllocateEffectiveLinearSystem)
         .def("AllocateLinearSystemConstraints", &BuilderType::AllocateLinearSystemConstraints)
+        .def("SetDofEquationIds", &BuilderType::SetDofEquationIds)
+        .def("SetDofEffectiveEquationIds", &BuilderType::SetDofEffectiveEquationIds)
         .def("SetUpSparseMatrixGraph", &BuilderType::SetUpSparseMatrixGraph)
         .def("SetUpMasterSlaveConstraintsGraph", &BuilderType::SetUpMasterSlaveConstraintsGraph)
-        .def("ApplyLinearSystemConstraints", &BuilderType::ApplyLinearSystemConstraints)
-        .def("CalculateSolutionVector", &BuilderType::CalculateSolutionVector)
+        .def("ApplyLinearSystemConstraints", &BuilderType::ApplyLinearSystemConstraints, py::arg("implicit_strategy_data"), py::arg("right_hand_side_only") = false)
+        .def("ApplyConstraintsToSolution", py::overload_cast<const VectorType&, const MatrixType&, const VectorType&, VectorType&>(&BuilderType::ApplyConstraintsToSolution, py::const_))
+        .def("ApplyConstraintsToSolution", py::overload_cast<const DofsArrayType&, const MatrixType&, const VectorType&, VectorType&>(&BuilderType::ApplyConstraintsToSolution, py::const_))
         .def("Clear", &BuilderType::Clear)
         .def("GetModelPart", [&](const BuilderType &rThis) -> const ModelPart& { return rThis.GetModelPart(); }, py::return_value_policy::reference_internal)
         .def("GetEchoLevel", &BuilderType::GetEchoLevel)
+        .def("GetProblemSize", &BuilderType::GetProblemSize)
         ;
 
     using BlockBuilderType = Future::BlockBuilder<Future::SerialLinearAlgebraTraits>;
     py::class_<BlockBuilderType, typename BlockBuilderType::Pointer>(m, "BlockBuilder")
-    .def(py::init<ModelPart &, Parameters>())
-    ;
+        .def(py::init<ModelPart &, Parameters>())
+        ;
 
     using EliminationBuilderType = Future::EliminationBuilder<Future::SerialLinearAlgebraTraits>;
     py::class_<EliminationBuilderType, typename EliminationBuilderType::Pointer>(m, "EliminationBuilder")
@@ -93,15 +102,13 @@ void AddStrategiesToPython(py::module& m)
         .def("FinalizeSolutionStep", &ImplicitSchemeType::FinalizeSolutionStep)
         .def("InitializeNonLinIteration", &ImplicitSchemeType::InitializeNonLinIteration)
         .def("FinalizeNonLinIteration", &ImplicitSchemeType::FinalizeNonLinIteration)
-        .def("SetUpDofArrays", &ImplicitSchemeType::SetUpDofArrays)
-        .def("SetUpSystemIds", &ImplicitSchemeType::SetUpSystemIds)
         .def("Build", py::overload_cast<CsrMatrix<>&, SystemVector<>&>(&ImplicitSchemeType::Build)) //TODO: To be activated once we decide the parallelism
         .def("Build", py::overload_cast<CsrMatrix<>&>(&ImplicitSchemeType::Build)) //TODO: To be activated once we decide the parallelism
         .def("Build", py::overload_cast<SystemVector<>&>(&ImplicitSchemeType::Build)) //TODO: To be activated once we decide the parallelism
         .def("BuildMassMatrix", &ImplicitSchemeType::BuildMassMatrix)
         .def("BuildMasterSlaveConstraints", &ImplicitSchemeType::BuildMasterSlaveConstraints)
         .def("BuildLinearSystemConstraints", &ImplicitSchemeType::BuildLinearSystemConstraints)
-        .def("ApplyLinearSystemConstraints", &ImplicitSchemeType::ApplyLinearSystemConstraints)
+        .def("ApplyLinearSystemConstraints", &ImplicitSchemeType::ApplyLinearSystemConstraints, py::arg("implicit_strategy_data"), py::arg("right_hand_side_only") = false)
         .def("CalculateReactions", &ImplicitSchemeType::CalculateReactions)
         .def("Update", &ImplicitSchemeType::Update)
         .def("UpdateConstraintsOnlyDofs", &ImplicitSchemeType::UpdateConstraintsOnlyDofs)
@@ -118,6 +125,13 @@ void AddStrategiesToPython(py::module& m)
     using StaticSchemeType = Future::StaticScheme<Future::SerialLinearAlgebraTraits>;
     py::class_<StaticSchemeType, typename StaticSchemeType::Pointer, ImplicitSchemeType>(m, "StaticScheme")
         .def(py::init<ModelPart&, Parameters>())
+    ;
+
+    using BDFSchemeType = Future::BDFScheme<Future::SerialLinearAlgebraTraits>;
+    py::class_<BDFSchemeType, typename BDFSchemeType::Pointer, ImplicitSchemeType>(m, "BDFScheme")
+        .def(py::init<ModelPart&, Parameters>())
+        .def("GetOrder", &BDFSchemeType::GetOrder)
+        .def("GetBDFCoefficients", &BDFSchemeType::GetBDFCoefficients)
     ;
 
     py::class_<Strategy, typename Strategy::Pointer>(m, "Strategy")

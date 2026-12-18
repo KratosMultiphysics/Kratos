@@ -14,6 +14,7 @@
 
 #include "custom_geometries/interface_geometry.hpp"
 #include "custom_retention/retention_law_factory.h"
+#include "custom_utilities/check_utilities.hpp"
 #include "custom_utilities/constitutive_law_utilities.h"
 #include "custom_utilities/dof_utilities.hpp"
 #include "custom_utilities/element_utilities.hpp"
@@ -102,10 +103,12 @@ UPwInterfaceElement::UPwInterfaceElement(IndexType                          NewI
                                          const Properties::Pointer&         rpProperties,
                                          std::unique_ptr<StressStatePolicy> pStressStatePolicy,
                                          IsDiffOrderElement                 IsDiffOrder,
-                                         const std::vector<CalculationContribution>& rContributions)
+                                         const std::vector<CalculationContribution>& rContributions,
+                                         std::unique_ptr<IntegrationCoefficientModifier> pIntegrationCoefficientModifier)
     : Element(NewId, rpGeometry, rpProperties),
       mpStressStatePolicy(std::move(pStressStatePolicy)),
-      mContributions(rContributions)
+      mContributions(rContributions),
+      mIntegrationCoefficientsCalculator(std::move(pIntegrationCoefficientModifier))
 {
     MakeIntegrationScheme();
     InitializeRotationMatrixCalculator();
@@ -116,9 +119,15 @@ UPwInterfaceElement::UPwInterfaceElement(IndexType                          NewI
                                          const GeometryType::Pointer&       rpGeometry,
                                          std::unique_ptr<StressStatePolicy> pStressStatePolicy,
                                          IsDiffOrderElement                 IsDiffOrder,
-                                         const std::vector<CalculationContribution>& rContributions)
-    : UPwInterfaceElement(
-          NewId, rpGeometry, nullptr /* no properties */, std::move(pStressStatePolicy), IsDiffOrder, rContributions)
+                                         const std::vector<CalculationContribution>& rContributions,
+                                         std::unique_ptr<IntegrationCoefficientModifier> pIntegrationCoefficientModifier)
+    : UPwInterfaceElement(NewId,
+                          rpGeometry,
+                          nullptr /* no properties */,
+                          std::move(pStressStatePolicy),
+                          IsDiffOrder,
+                          rContributions,
+                          std::move(pIntegrationCoefficientModifier))
 {
 }
 
@@ -146,8 +155,9 @@ Element::Pointer UPwInterfaceElement::Create(IndexType               NewId,
                                              PropertiesType::Pointer pProperties) const
 {
     const auto is_diff_order = mpOptionalPressureGeometry ? IsDiffOrderElement::Yes : IsDiffOrderElement::No;
-    return make_intrusive<UPwInterfaceElement>(
-        NewId, pGeometry, pProperties, mpStressStatePolicy->Clone(), is_diff_order, mContributions);
+    return make_intrusive<UPwInterfaceElement>(NewId, pGeometry, pProperties,
+                                               mpStressStatePolicy->Clone(), is_diff_order, mContributions,
+                                               mIntegrationCoefficientsCalculator.CloneModifier());
 }
 
 void UPwInterfaceElement::EquationIdVector(EquationIdVectorType& rResult, const ProcessInfo&) const
@@ -158,7 +168,8 @@ void UPwInterfaceElement::EquationIdVector(EquationIdVectorType& rResult, const 
 void UPwInterfaceElement::CalculateLeftHandSide(MatrixType& rLeftHandSideMatrix, const ProcessInfo& rProcessInfo)
 {
     const auto number_of_dofs = GetDofs().size();
-    const auto is_constant_pw_field = ConstitutiveLawUtilities::IsConstantWaterPressure(GetProperties());
+    const auto is_constant_pw_field =
+        GeoMechanicsConstitutiveLawUtilities::IsConstantWaterPressure(GetProperties());
     rLeftHandSideMatrix = ZeroMatrix{number_of_dofs, number_of_dofs};
 
     for (auto contribution : mContributions) {
@@ -266,7 +277,8 @@ void UPwInterfaceElement::CalculateAndAssignPermeabilityMatrix(Element::MatrixTy
 void UPwInterfaceElement::CalculateRightHandSide(Element::VectorType& rRightHandSideVector,
                                                  const ProcessInfo&   rProcessInfo)
 {
-    const auto is_constant_pw_field = ConstitutiveLawUtilities::IsConstantWaterPressure(GetProperties());
+    const auto is_constant_pw_field =
+        GeoMechanicsConstitutiveLawUtilities::IsConstantWaterPressure(GetProperties());
     rRightHandSideVector = ZeroVector{GetDofs().size()};
 
     for (auto contribution : mContributions) {
@@ -447,7 +459,7 @@ void UPwInterfaceElement::Calculate(const Variable<Vector>& rVariable, Vector& r
                          local_b_matrices, tractions, integration_coefficients));
         // Todo: Extend with permeability flow and other p parts
     } else if (rVariable == EXTERNAL_FORCES_VECTOR) {
-        GeoElementUtilities::AssignUBlockVector(rOutput, Vector{NumberOfUDofs(), 0.0});
+        GeoElementUtilities::AssignUBlockVector(rOutput, ZeroVector(NumberOfUDofs()));
         // Todo: Extend with p parts
     }
 }
@@ -467,7 +479,7 @@ void UPwInterfaceElement::Initialize(const ProcessInfo& rCurrentProcessInfo)
 {
     Element::Initialize(rCurrentProcessInfo);
     // IGNORE_UNDRAINED is deprecated
-    ConstitutiveLawUtilities::ReplaceIgnoreUndrainedByDrainageType(GetProperties());
+    GeoMechanicsConstitutiveLawUtilities::ReplaceIgnoreUndrainedByDrainageType(GetProperties());
 
     mConstitutiveLaws.clear();
     mRetentionLaws.clear();
@@ -512,7 +524,20 @@ int UPwInterfaceElement::Check(const ProcessInfo& rCurrentProcessInfo) const
 
         const auto r_properties  = GetProperties();
         const auto expected_size = mpStressStatePolicy->GetVoigtSize();
-        ConstitutiveLawUtilities::CheckStrainSize(r_properties, expected_size, Id());
+        GeoMechanicsConstitutiveLawUtilities::CheckStrainSize(r_properties, expected_size, Id());
+
+        const auto is_surface_interface = GetDisplacementGeometry().GetGeometryFamily() !=
+                                          GeometryData::KratosGeometryFamily::Kratos_Linear;
+        KRATOS_ERROR_IF(is_surface_interface && r_properties.Has(GEO_CONTACT_SURFACE_PERIMETER))
+            << "GEO_CONTACT_SURFACE_PERIMETER is not supported for surface interface elements, "
+               "but it is defined for element "
+            << Id() << ".\n";
+
+        if (r_properties.Has(GEO_CONTACT_SURFACE_PERIMETER)) {
+            const CheckProperties check_properties(r_properties, "properties", Id(),
+                                                   CheckProperties::Bounds::AllExclusive);
+            check_properties.Check(GEO_CONTACT_SURFACE_PERIMETER);
+        }
 
         error = r_properties[CONSTITUTIVE_LAW]->Check(r_properties, GetDisplacementGeometry(), rCurrentProcessInfo);
         return error;
@@ -600,7 +625,7 @@ Matrix UPwInterfaceElement::CalculatePwBMatrix(const Geo::IntegrationPointType& 
     shape_functions_local_gradient /= r_water_pressure_mid_geometry.DeterminantOfJacobian(rIntegrationPoint);
 
     const auto dim    = r_water_pressure_mid_geometry.WorkingSpaceDimension();
-    auto       result = Matrix{GetWaterPressureGeometry().size(), dim, 0.0};
+    Matrix     result = ZeroMatrix(GetWaterPressureGeometry().size(), dim);
 
     auto number_of_pw_dofs_per_side = result.size1() / 2;
     for (auto i = size_t{0}; i < number_of_pw_dofs_per_side; ++i) {
@@ -697,8 +722,8 @@ void UPwInterfaceElement::InterpolateNodalStressesToInitialTractions(
 Vector UPwInterfaceElement::InterpolateNodalStressToIntegrationPoints(const Geo::IntegrationPointType& rIntegrationPoint,
                                                                       const std::vector<Vector>& rNodalStresses) const
 {
-    auto result                                  = Vector(rNodalStresses[0].size(), 0.0);
-    auto integration_point_shape_function_values = Vector{};
+    Vector result                                  = ZeroVector(rNodalStresses[0].size());
+    auto   integration_point_shape_function_values = Vector{};
     GetDisplacementMidGeometry().ShapeFunctionsValues(integration_point_shape_function_values, rIntegrationPoint);
     for (auto i = std::size_t{0}; i < GetDisplacementMidGeometry().PointsNumber(); ++i) {
         result += integration_point_shape_function_values[i] * rNodalStresses[i];
@@ -773,7 +798,7 @@ std::vector<Vector> UPwInterfaceElement::CalculateProjectedGravity() const
         const auto& r_shape_function_values = shape_function_values_at_integration_points[i];
         const auto  body_acceleration =
             std::inner_product(r_shape_function_values.begin(), r_shape_function_values.end(),
-                               mid_volume_accelerations.begin(), array_1d<double, 3>(3, 0.0));
+                               mid_volume_accelerations.begin(), array_1d<double, 3>(ZeroVector(3)));
         const auto global_to_geometry_rotation =
             mfpCalculateRotationMatrix(r_pw_mid_geometry, r_integration_points[i]);
         const auto global_to_material_rotation =
@@ -876,7 +901,7 @@ Matrix UPwInterfaceElement::GetNpContainer() const
     const auto total_number_of_nodes    = GetWaterPressureGeometry().size();
     const auto number_of_pressure_nodes = GetWaterPressureMidGeometry().PointsNumber();
     Matrix n_container{mpIntegrationScheme->GetIntegrationPoints().size(), total_number_of_nodes};
-    auto   shape_function_values_interface = Vector(total_number_of_nodes, 0.0);
+    Vector shape_function_values_interface = ZeroVector(total_number_of_nodes);
 
     auto integration_point_index = std::size_t{0};
     for (auto& r_integration_point : mpIntegrationScheme->GetIntegrationPoints()) {
