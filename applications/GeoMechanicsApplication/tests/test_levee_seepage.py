@@ -276,7 +276,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                     (x, self._phreatic_elevation(
                         self._section_profile(model_part, nodal_values, x), x
                     ))
-                    for x in range(-3, 16)
+                    for x in range(-3, 20)
                 ]
                 flux_profile = [
                     (y, values[1:4])
@@ -342,7 +342,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                             (x, self._phreatic_elevation(
                                 self._section_profile(model_part, nodal_values, x), x
                             ))
-                            for x in range(-3, 16)
+                            for x in range(-3, 20)
                         ]
                         flux_profile = [
                             (y, values[1:4])
