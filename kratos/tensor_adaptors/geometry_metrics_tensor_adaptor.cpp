@@ -33,6 +33,11 @@ DenseVector<unsigned int> GetShape(
     switch (CurrentMetric) {
         case GeometryMetricsTensorAdaptor::Metric::DomainSize:
             return DenseVector<unsigned int>(1, NumberOfEntities);
+        case GeometryMetricsTensorAdaptor::Metric::Centroid:
+            DenseVector<unsigned int> shape(2);
+            shape[0] = NumberOfEntities;
+            shape[1] = 3;
+            return shape;
     }
 
     return DenseVector<unsigned int>(0);
@@ -59,6 +64,17 @@ void FillDomainSize(
 }
 
 template<class TContainerType>
+void FillCenteroids(
+    Kratos::span<double> DataSpan,
+    const TContainerType& rContainer)
+{
+    IndexPartition<IndexType>(rContainer.size()).for_each([&rContainer, &DataSpan](const auto Index) {
+        const auto& centeroid = GetGeometry(*(rContainer.begin() + Index)).Center();
+        std::copy(&centeroid[0], &centeroid[0] + 3, DataSpan.begin() + Index * 3);
+    });
+}
+
+template<class TContainerType>
 void FillData(
     Kratos::span<double> DataSpan,
     const GeometryMetricsTensorAdaptor::Metric CurrentMetric,
@@ -67,6 +83,9 @@ void FillData(
     switch (CurrentMetric) {
         case GeometryMetricsTensorAdaptor::Metric::DomainSize:
             FillDomainSize(DataSpan, rContainer);
+            break;
+        case GeometryMetricsTensorAdaptor::Metric::Centroid:
+            FillCenteroids(DataSpan, rContainer);
             break;
     }
 }
@@ -80,7 +99,7 @@ GeometryMetricsTensorAdaptor::GeometryMetricsTensorAdaptor(
     : mMetric(CurrentMetric)
 {
     this->mpContainer = pContainer;
-    this->mpStorage = Kratos::make_shared<Storage>(DenseVector<unsigned int>(1, pContainer->size()));
+    this->mpStorage = Kratos::make_shared<Storage>(GeometryMetricsTensorAdaptorHelperUtils::GetShape(pContainer->size(), mMetric));
 }
 
 GeometryMetricsTensorAdaptor::GeometryMetricsTensorAdaptor(
@@ -146,6 +165,7 @@ std::string GeometryMetricsTensorAdaptor::Info() const
     info << " Metric = ";
     switch (mMetric) {
         case Metric::DomainSize: info << "DomainSize"; break;
+        case Metric::Centroid  : info << "Centroid"; break;
     }
     info << ", " << BaseType::Info();
     return info.str();

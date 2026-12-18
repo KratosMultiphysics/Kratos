@@ -755,6 +755,18 @@ class TestTensorAdaptors(KratosUnittest.TestCase):
         for i, element in enumerate(self.model_part.Elements):
             self.assertEqual(ta.data[i], element.GetGeometry().DomainSize())
 
+    def testGeometryMetricsTensorAdaptorCentroidCondition(self):
+        ta = Kratos.TensorAdaptors.GeometryMetricsTensorAdaptor(self.model_part.Conditions, Kratos.TensorAdaptors.GeometryMetricsTensorAdaptor.Centroid)
+        ta.CollectData()
+        for i, condition in enumerate(self.model_part.Conditions):
+            self.assertVectorAlmostEqual(ta.data[i, :], condition.GetGeometry().Center())
+
+    def testGeometryMetricsTensorAdaptorCentroidElement(self):
+        ta = Kratos.TensorAdaptors.GeometryMetricsTensorAdaptor(self.model_part.Elements, Kratos.TensorAdaptors.GeometryMetricsTensorAdaptor.Centroid)
+        ta.CollectData()
+        for i, element in enumerate(self.model_part.Elements):
+            self.assertVectorAlmostEqual(ta.data[i, :], element.GetGeometry().Center())
+
     def testGeometryMetricsTensorAdaptorDomainSizeCondition_Empty(self):
         model = Kratos.Model()
         model_part = model.CreateModelPart("test")
