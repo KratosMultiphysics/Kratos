@@ -117,5 +117,52 @@ KRATOS_TEST_CASE_IN_SUITE(VariablesKeyConstexpr, KratosCoreFastSuite) {
     KRATOS_EXPECT_EQ(func_variable_data(TEMPERATURE), 3);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(VariablesAdjoint, KratosCoreFastSuite) {
+    // Scalar link
+    KRATOS_EXPECT_TRUE(PRESSURE.HasAdjoint());
+    KRATOS_EXPECT_EQ(PRESSURE.GetAdjoint(), ADJOINT_PRESSURE);
+    KRATOS_EXPECT_TRUE(TEMPERATURE.HasAdjoint());
+    KRATOS_EXPECT_EQ(TEMPERATURE.GetAdjoint(), ADJOINT_TEMPERATURE);
+
+    // The link is primal to adjoint only
+    KRATOS_EXPECT_FALSE(ADJOINT_PRESSURE.HasAdjoint());
+    KRATOS_EXPECT_FALSE(ADJOINT_DISPLACEMENT.HasAdjoint());
+
+    // Array variable and automatic linking of the components
+    KRATOS_EXPECT_EQ(DISPLACEMENT.GetAdjoint(), ADJOINT_DISPLACEMENT);
+    KRATOS_EXPECT_EQ(DISPLACEMENT_X.GetAdjoint(), ADJOINT_DISPLACEMENT_X);
+    KRATOS_EXPECT_EQ(DISPLACEMENT_Y.GetAdjoint(), ADJOINT_DISPLACEMENT_Y);
+    KRATOS_EXPECT_EQ(DISPLACEMENT_Z.GetAdjoint(), ADJOINT_DISPLACEMENT_Z);
+    KRATOS_EXPECT_EQ(VELOCITY_X.GetAdjoint(), ADJOINT_VELOCITY_X);
+    KRATOS_EXPECT_EQ(ROTATION_Z.GetAdjoint(), ADJOINT_ROTATION_Z);
+    KRATOS_EXPECT_EQ(ANGULAR_VELOCITY.GetAdjoint(), ADJOINT_ANGULAR_VELOCITY);
+
+    // The time derivative chain is kept for primal and adjoint variables
+    KRATOS_EXPECT_EQ(DISPLACEMENT.GetTimeDerivative(), VELOCITY);
+    KRATOS_EXPECT_EQ(DISPLACEMENT_X.GetTimeDerivative(), VELOCITY_X);
+    KRATOS_EXPECT_EQ(ADJOINT_DISPLACEMENT.GetTimeDerivative(), ADJOINT_VELOCITY);
+    KRATOS_EXPECT_EQ(ADJOINT_VELOCITY.GetTimeDerivative(), ADJOINT_ACCELERATION);
+    KRATOS_EXPECT_EQ(ADJOINT_VELOCITY_Y.GetTimeDerivative(), ADJOINT_ACCELERATION_Y);
+    KRATOS_EXPECT_EQ(VELOCITY.GetTimeDerivative(), ACCELERATION);
+
+    // Variables without adjoint
+    KRATOS_EXPECT_TRUE(ACCELERATION.HasAdjoint());
+    KRATOS_EXPECT_FALSE(DENSITY.HasAdjoint());
+    KRATOS_EXPECT_TRUE(ACCELERATION_X.HasAdjoint());
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        DENSITY.GetAdjoint(),
+        "Adjoint variable for Variable \"DENSITY\" was not assigned");
+
+    // Both getters are usable in constant expressions
+    static_assert(&DISPLACEMENT.GetAdjoint() == &ADJOINT_DISPLACEMENT);
+    static_assert(&DISPLACEMENT_X.GetAdjoint() == &ADJOINT_DISPLACEMENT_X);
+    static_assert(&DISPLACEMENT.GetTimeDerivative() == &VELOCITY);
+    static_assert(&ADJOINT_VELOCITY.GetTimeDerivative() == &ADJOINT_ACCELERATION);
+
+    // Copy keeps the link
+    const Variable<double> copy_pressure(PRESSURE);
+    KRATOS_EXPECT_EQ(copy_pressure.GetAdjoint(), ADJOINT_PRESSURE);
+}
+
 }
 } // namespace Kratos.
