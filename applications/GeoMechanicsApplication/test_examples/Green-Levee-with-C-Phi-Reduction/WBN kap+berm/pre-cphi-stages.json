@@ -254,6 +254,7 @@
                                         ],
                                         "gauss_point_results": [
                                             "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_STRAIN_TENSOR",
                                             "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
@@ -462,6 +463,7 @@
                                         ],
                                         "gauss_point_results": [
                                             "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_STRAIN_TENSOR",
                                             "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
@@ -680,6 +682,7 @@
                                         ],
                                         "gauss_point_results": [
                                             "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_STRAIN_TENSOR",
                                             "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
@@ -898,6 +901,7 @@
                                         ],
                                         "gauss_point_results": [
                                             "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_STRAIN_TENSOR",
                                             "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
@@ -1108,6 +1112,7 @@
                                         ],
                                         "gauss_point_results": [
                                             "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_STRAIN_TENSOR",
                                             "ENGINEERING_VON_MISES_STRAIN",
                                             "CAUCHY_STRESS_TENSOR",
                                             "HYDRAULIC_HEAD"
