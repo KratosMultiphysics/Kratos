@@ -346,6 +346,18 @@ public:
         std::vector<Vector>& rOutput,
         const ProcessInfo& rCurrentProcessInfo) override;
 
+    /**
+     * @brief Retrieve stored matrix values from the integration-point constitutive laws.
+     * @throws Exception if the element is uninitialized or a law does not provide the requested matrix.
+     * @param rVariable The matrix variable to retrieve.
+     * @param rOutput The matrices in integration-point order.
+     * @param rCurrentProcessInfo The current process info.
+     */
+    void CalculateOnIntegrationPoints(
+        const Variable<Matrix>& rVariable,
+        std::vector<Matrix>& rOutput,
+        const ProcessInfo& rCurrentProcessInfo) override;
+
     ///@}
     ///@name Access
     ///@{

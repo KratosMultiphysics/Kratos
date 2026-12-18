@@ -399,18 +399,43 @@ Matrix& ParallelRuleOfMixturesLaw<TDim>::GetValue(
     Matrix& rValue
     )
 {
-    // We combine the values of the layers
-    rValue.clear();
-    for (IndexType i_layer = 0; i_layer < mCombinationFactors.size(); ++i_layer) {
-        const double factor = mCombinationFactors[i_layer];
-        ConstitutiveLaw::Pointer p_law = mConstitutiveLaws[i_layer];
+    KRATOS_TRY
 
-        Matrix aux_value;
-        p_law->GetValue(rThisVariable, aux_value);
-        rValue += aux_value * factor;
+    KRATOS_ERROR_IF(mCombinationFactors.size() > mConstitutiveLaws.size())
+        << "ParallelRuleOfMixturesLaw has more combination factors than initialized layers.";
+
+    Matrix weighted_value;
+    bool has_value = false;
+    for (IndexType i_layer = 0; i_layer < mCombinationFactors.size(); ++i_layer) {
+        const auto& p_law = mConstitutiveLaws[i_layer];
+        if (!p_law->Has(rThisVariable)) {
+            continue;
+        }
+
+        Matrix layer_value;
+        p_law->GetValue(rThisVariable, layer_value);
+        const double factor = mCombinationFactors[i_layer];
+        if (!has_value) {
+            weighted_value = layer_value * factor;
+            has_value = true;
+        } else {
+            KRATOS_ERROR_IF(weighted_value.size1() != layer_value.size1() ||
+                weighted_value.size2() != layer_value.size2())
+                << "Inconsistent dimensions for matrix variable " << rThisVariable.Name()
+                << " in layer " << i_layer + 1 << " of ParallelRuleOfMixturesLaw.";
+            noalias(weighted_value) += layer_value * factor;
+        }
+    }
+
+    if (has_value) {
+        rValue.swap(weighted_value);
+    } else {
+        rValue.clear();
     }
 
     return rValue;
+
+    KRATOS_CATCH("")
 }
 
 /***********************************************************************************/
