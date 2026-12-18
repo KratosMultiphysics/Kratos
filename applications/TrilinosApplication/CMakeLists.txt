@@ -50,7 +50,7 @@ elseif(NOT HAVE_AMESOS2)
     message("**** WARNING: Amesos2-Solver could not be found and will be disabled ****")
 endif(${TRILINOS_EXCLUDE_AMESOS2_SOLVER} MATCHES ON)
 
-# Including the amgcl, which is header only
+# Including the AMGCL, which is header only
 include_directories("../../external_libraries")
 
 # CHecking MPI is included
