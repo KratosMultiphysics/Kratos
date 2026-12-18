@@ -108,6 +108,82 @@ def _host_scalars(xp, *scalars):
     return [float(v) for v in asnumpy(stacked)]
 
 
+_CG_KERNELS = {}
+
+
+def _get_cg_kernels():
+    """
+    Lazily build the fused mixed-precision Conjugate-Gradient GPU kernels.
+
+    All internal arithmetic is carried out in float64; results are rounded back
+    to the storage dtype exactly once. For float32 storage, the product of two
+    float32 values is exact in float64 (24 + 24 <= 53 significand bits), so the
+    dot reductions lose only the float64 accumulation rounding instead of the
+    float32 product rounding.
+    """
+    if not _CG_KERNELS:
+        import cupy as cp
+
+        _CG_KERNELS["p_update"] = cp.ElementwiseKernel(
+            "T p, raw T z, S beta",
+            "raw T po",
+            "po[i] = (T)((double)z[i] + (double)beta * (double)p);",
+            "cg_p_update")
+
+        _CG_KERNELS["xr_update"] = cp.ElementwiseKernel(
+            "T p, raw T x, raw T r, raw T q, S alpha",
+            "raw T xo, raw T ro",
+            "double ap = (double)alpha * (double)p;"
+            "double aq = (double)alpha * (double)q[i];"
+            "xo[i] = (T)((double)x[i] + ap);"
+            "ro[i] = (T)((double)r[i] - aq);",
+            "cg_xr_update")
+
+        _CG_KERNELS["dot_exact"] = cp.ReductionKernel(
+            "T x, T y",
+            "float64 o",
+            "(double)x * (double)y",
+            "a + b",
+            "o = a",
+            "0.0",
+            "cg_dot_exact")
+
+    return _CG_KERNELS
+
+
+def _cg_dot(xp, a, b):
+    """
+    Real-valued dot product with exact FP64 products and FP64 accumulation.
+
+    For float32 storage, casting both operands to float64 before the
+    multiplication yields the exact product (no intermediate float32 rounding);
+    the sum is accumulated in float64.
+    """
+    if xp is np:
+        return xp.sum(a.astype(xp.float64) * b.astype(xp.float64))
+    return _get_cg_kernels()["dot_exact"](a, b)
+
+
+def _cg_p_update(xp, p, z, beta):
+    """In-place p <- z + beta*p: float64 arithmetic, one rounding to p.dtype."""
+    if xp is np:
+        p[...] = (z.astype(xp.float64) + xp.float64(beta) * p.astype(xp.float64)).astype(p.dtype)
+    else:
+        _get_cg_kernels()["p_update"](p, z, xp.asarray(beta), p)
+
+
+def _cg_xr_update(xp, x, r, p, q, alpha):
+    """
+    In-place x <- x + alpha*p and r <- r - alpha*q fused into one pass:
+    float64 arithmetic, one rounding to the storage dtype per update.
+    """
+    if xp is np:
+        x[...] = (x.astype(xp.float64) + xp.float64(alpha) * p.astype(xp.float64)).astype(x.dtype)
+        r[...] = (r.astype(xp.float64) - xp.float64(alpha) * q.astype(xp.float64)).astype(r.dtype)
+    else:
+        _get_cg_kernels()["xr_update"](p, x, r, q, xp.asarray(alpha), x, r)
+
+
 def _require_contiguous(*arrays):
     """
     Validate that arrays can be indexed as packed C buffers by a RawKernel.
@@ -517,6 +593,640 @@ extern "C" __global__ void elemental_mean(
     n_threads = n_elem * n_dim
     _ELEMENTAL_MEAN_KERNELS[key](((n_threads + 255) // 256,), (256,),
                                  (x, out, x.dtype.type(inv_n_node), n_elem))
+
+
+_GPU_KERNEL_CACHE = {}
+
+
+def _get_gpu_kernel(kernel_name, source, dtype_name, **constants):
+    """Compile and cache a RawKernel for the given dtype and compile-time shape."""
+    key = (kernel_name, dtype_name, tuple(sorted(constants.items())))
+    kernel = _GPU_KERNEL_CACHE.get(key)
+    if kernel is None:
+        import cupy as cp
+        source = source.replace("DTYPE", dtype_name)
+        for placeholder, value in constants.items():
+            source = source.replace(placeholder, str(value))
+        kernel = cp.RawKernel(source, kernel_name)
+        _GPU_KERNEL_CACHE[key] = kernel
+    return kernel
+
+
+def _dtype_name(dtype):
+    return "float" if dtype.itemsize == 4 else "double"
+
+
+def _compute_spectral_radius_gpu(v, connectivity, dn, out):
+    """Fused GPU convective spectral radius (gather + mean + projection + max)."""
+    _require_contiguous(v, connectivity, dn, out)
+    n_elem, n_node, n_dim = dn.shape
+    if v.ndim != 2 or v.shape[1] != n_dim:
+        raise ValueError("v must have shape (n_nodes, n_dim) matching DN.")
+    if connectivity.shape != (n_elem, n_node):
+        raise ValueError("connectivity must have shape (n_elem, n_node) matching DN.")
+    if out.shape != (n_elem,):
+        raise ValueError("out must have shape (n_elem,).")
+    if v.dtype != dn.dtype or out.dtype != dn.dtype:
+        raise ValueError("v, DN and out must share the same dtype.")
+    dtype_name = _dtype_name(v.dtype)
+    conn_type = "int" if connectivity.dtype.itemsize == 4 else "long long"
+    kernel = _get_gpu_kernel("spectral_radius_fused", r"""
+extern "C" __global__ void spectral_radius_fused(
+    const DTYPE* __restrict__ v,
+    const CONN_TYPE* __restrict__ conn,
+    const DTYPE* __restrict__ DN,
+    DTYPE* __restrict__ out,
+    int n_elem)
+{
+    const int e = blockIdx.x * blockDim.x + threadIdx.x;
+    if (e >= n_elem) return;
+    DTYPE mean[N_DIM];
+    #pragma unroll
+    for (int k = 0; k < N_DIM; ++k) mean[k] = 0;
+    #pragma unroll
+    for (int j = 0; j < N_NODE; ++j) {
+        const int node = conn[e * N_NODE + j];
+        const DTYPE* vj = v + node * N_DIM;
+        #pragma unroll
+        for (int k = 0; k < N_DIM; ++k) mean[k] += vj[k];
+    }
+    const DTYPE inv = (DTYPE)(1.0 / N_NODE);
+    #pragma unroll
+    for (int k = 0; k < N_DIM; ++k) mean[k] *= inv;
+    DTYPE maxval = 0;
+    const DTYPE* dnb = DN + e * N_NODE * N_DIM;
+    #pragma unroll
+    for (int i = 0; i < N_NODE; ++i) {
+        DTYPE dot = 0;
+        #pragma unroll
+        for (int k = 0; k < N_DIM; ++k) {
+            dot += dnb[i * N_DIM + k] * mean[k];
+        }
+        const DTYPE a = dot < 0 ? -dot : dot;
+        if (a != a || a > maxval) maxval = a;
+    }
+    out[e] = maxval;
+}
+""", dtype_name, N_NODE=n_node, N_DIM=n_dim, CONN_TYPE=conn_type)
+    kernel(((n_elem + 255) // 256,), (256,),
+           (v, connectivity, dn, out, n_elem))
+
+
+def _reduce_max_argmax_min_gpu(values):
+    """Return (max, first argmax index, min) for a 1D device array as float64 host values."""
+    _require_contiguous(values)
+    if values.ndim != 1:
+        raise ValueError("values must be a 1D array.")
+    n = int(values.size)
+    if n == 0:
+        raise ValueError("values must not be empty.")
+    import cupy as cp
+    n_blocks = min(256, (n + 255) // 256)
+    dtype_name = _dtype_name(values.dtype)
+    source_stage1 = r"""
+__device__ inline bool max_better(DTYPE val, int idx, DTYPE cur, int cur_idx) {
+    const bool val_nan = val != val;
+    const bool cur_nan = cur != cur;
+    if (val_nan) return !cur_nan || idx < cur_idx;
+    if (cur_nan) return false;
+    return val > cur || (val == cur && idx < cur_idx);
+}
+extern "C" __global__ void reduce_max_argmax_min_stage1(
+    const DTYPE* __restrict__ x,
+    DTYPE* __restrict__ out_max,
+    int* __restrict__ out_idx,
+    DTYPE* __restrict__ out_min,
+    DTYPE neg_inf,
+    DTYPE pos_inf,
+    int n)
+{
+    extern __shared__ char smem_raw[];
+    DTYPE* smax = (DTYPE*)smem_raw;
+    int* sidx = (int*)(smax + blockDim.x);
+    DTYPE* smin = (DTYPE*)(sidx + blockDim.x);
+    const int tid = threadIdx.x;
+    const int idx = blockIdx.x * blockDim.x + tid;
+    const int stride = blockDim.x * gridDim.x;
+    DTYPE mx = neg_inf;
+    int mi = 0x7fffffff;
+    DTYPE mn = pos_inf;
+    for (int i = idx; i < n; i += stride) {
+        const DTYPE val = x[i];
+        if (max_better(val, i, mx, mi)) { mx = val; mi = i; }
+        if (val < mn) mn = val;
+    }
+    smax[tid] = mx;
+    sidx[tid] = mi;
+    smin[tid] = mn;
+    __syncthreads();
+    for (int s = blockDim.x / 2; s > 0; s >>= 1) {
+        if (tid < s) {
+            const int o = tid + s;
+            if (max_better(smax[o], sidx[o], smax[tid], sidx[tid])) {
+                smax[tid] = smax[o];
+                sidx[tid] = sidx[o];
+            }
+            if (smin[o] < smin[tid]) smin[tid] = smin[o];
+        }
+        __syncthreads();
+    }
+    if (tid == 0) {
+        out_max[blockIdx.x] = smax[0];
+        out_idx[blockIdx.x] = sidx[0];
+        out_min[blockIdx.x] = smin[0];
+    }
+}
+"""
+    source_stage2 = r"""
+__device__ inline bool max_better(DTYPE val, int idx, DTYPE cur, int cur_idx) {
+    const bool val_nan = val != val;
+    const bool cur_nan = cur != cur;
+    if (val_nan) return !cur_nan || idx < cur_idx;
+    if (cur_nan) return false;
+    return val > cur || (val == cur && idx < cur_idx);
+}
+extern "C" __global__ void reduce_max_argmax_min_stage2(
+    const DTYPE* __restrict__ bmax,
+    const int* __restrict__ bidx,
+    const DTYPE* __restrict__ bmin,
+    DTYPE neg_inf,
+    DTYPE pos_inf,
+    double* __restrict__ out,
+    int nb)
+{
+    extern __shared__ char smem_raw[];
+    DTYPE* smax = (DTYPE*)smem_raw;
+    int* sidx = (int*)(smax + blockDim.x);
+    DTYPE* smin = (DTYPE*)(sidx + blockDim.x);
+    const int tid = threadIdx.x;
+    DTYPE mx = neg_inf;
+    int mi = 0x7fffffff;
+    DTYPE mn = pos_inf;
+    if (tid < nb) {
+        mx = bmax[tid];
+        mi = bidx[tid];
+        mn = bmin[tid];
+    }
+    smax[tid] = mx;
+    sidx[tid] = mi;
+    smin[tid] = mn;
+    __syncthreads();
+    for (int s = blockDim.x / 2; s > 0; s >>= 1) {
+        if (tid < s) {
+            const int o = tid + s;
+            if (max_better(smax[o], sidx[o], smax[tid], sidx[tid])) {
+                smax[tid] = smax[o];
+                sidx[tid] = sidx[o];
+            }
+            if (smin[o] < smin[tid]) smin[tid] = smin[o];
+        }
+        __syncthreads();
+    }
+    if (tid == 0) {
+        out[0] = (double)smax[0];
+        out[1] = (double)sidx[0];
+        out[2] = (double)smin[0];
+    }
+}
+"""
+    k1 = _get_gpu_kernel("reduce_max_argmax_min_stage1", source_stage1, dtype_name)
+    k2 = _get_gpu_kernel("reduce_max_argmax_min_stage2", source_stage2, dtype_name)
+    bmax = cp.empty(n_blocks, dtype=values.dtype)
+    bmin = cp.empty(n_blocks, dtype=values.dtype)
+    bidx = cp.empty(n_blocks, dtype=cp.int32)
+    out = cp.empty(3, dtype=cp.float64)
+    shared_mem = 256 * (2 * values.dtype.itemsize + 4)
+    neg_inf = values.dtype.type(-np.inf)
+    pos_inf = values.dtype.type(np.inf)
+    k1((n_blocks,), (256,),
+       (values, bmax, bidx, bmin, neg_inf, pos_inf, n),
+       shared_mem=shared_mem)
+    k2((1,), (256,),
+       (bmax, bidx, bmin, neg_inf, pos_inf, out, n_blocks),
+       shared_mem=shared_mem)
+    return asnumpy(out)
+
+
+def _apply_body_force_contribution_scaled_gpu(b_elemental, mass_matrix, scale, out):
+    """Fused out = scale * (M @ b_elemental)."""
+    _require_contiguous(b_elemental, mass_matrix, out)
+    if b_elemental.ndim != 3 or out.shape != b_elemental.shape:
+        raise ValueError("Body force kernel expects matching 3D input and output arrays.")
+    n_elem, n_node, n_comp = b_elemental.shape
+    if mass_matrix.shape != (n_node, n_node):
+        raise ValueError("mass_matrix must have shape (n_node, n_node).")
+    if b_elemental.dtype != mass_matrix.dtype or out.dtype != b_elemental.dtype:
+        raise ValueError("Body force kernel requires matching floating-point dtypes.")
+    dtype_name = _dtype_name(b_elemental.dtype)
+    kernel = _get_gpu_kernel("body_force_scaled", r"""
+extern "C" __global__ void body_force_scaled(
+    const DTYPE* __restrict__ x,
+    const DTYPE* __restrict__ M,
+    DTYPE scale,
+    DTYPE* __restrict__ out,
+    int n_elem)
+{
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    const int l = idx % N_COMP;
+    const int rest = idx / N_COMP;
+    const int i = rest % N_NODE;
+    const int e = rest / N_NODE;
+    if (e >= n_elem) return;
+    DTYPE value = 0;
+    #pragma unroll
+    for (int j = 0; j < N_NODE; ++j) {
+        value += M[i * N_NODE + j] * x[(e * N_NODE + j) * N_COMP + l];
+    }
+    out[(e * N_NODE + i) * N_COMP + l] = value * scale;
+}
+""", dtype_name, N_NODE=n_node, N_COMP=n_comp)
+    n_threads = n_elem * n_node * n_comp
+    kernel(((n_threads + 255) // 256,), (256,),
+           (b_elemental, mass_matrix, b_elemental.dtype.type(scale), out, n_elem))
+
+
+def _apply_convective_contribution_scaled_acc_gpu(a_elemental, mass_matrix, scale, out):
+    """Fused out -= scale * (M @ a_elemental)."""
+    _require_contiguous(a_elemental, mass_matrix, out)
+    if a_elemental.ndim not in (2, 3) or out.shape != a_elemental.shape:
+        raise ValueError("out must have the same shape as a_elemental.")
+    n_elem, n_node = a_elemental.shape[0], a_elemental.shape[1]
+    n_comp = 1 if a_elemental.ndim == 2 else a_elemental.shape[2]
+    if mass_matrix.shape != (n_node, n_node):
+        raise ValueError("mass_matrix must have shape (n_node, n_node).")
+    if a_elemental.dtype != mass_matrix.dtype or out.dtype != a_elemental.dtype:
+        raise ValueError("Convective kernel requires matching dtypes.")
+    dtype_name = _dtype_name(a_elemental.dtype)
+    kernel = _get_gpu_kernel("convective_contribution_scaled_acc", r"""
+extern "C" __global__ void convective_contribution_scaled_acc(
+    const DTYPE* __restrict__ a,
+    const DTYPE* __restrict__ M,
+    DTYPE scale,
+    DTYPE* __restrict__ out,
+    int n_elem)
+{
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    const int l = idx % N_COMP;
+    const int rest = idx / N_COMP;
+    const int i = rest % N_NODE;
+    const int e = rest / N_NODE;
+    if (e >= n_elem) return;
+    DTYPE value = 0;
+    #pragma unroll
+    for (int j = 0; j < N_NODE; ++j) {
+        value += M[i * N_NODE + j] * a[(e * N_NODE + j) * N_COMP + l];
+    }
+    const int p = (e * N_NODE + i) * N_COMP + l;
+    out[p] = out[p] - value * scale;
+}
+""", dtype_name, N_NODE=n_node, N_COMP=n_comp)
+    n_threads = n_elem * n_node * n_comp
+    kernel(((n_threads + 255) // 256,), (256,),
+           (a_elemental, mass_matrix, a_elemental.dtype.type(scale), out, n_elem))
+
+
+def _apply_momentum_stabilization_scaled_acc_gpu(dn, a_elemental, conv_elemental,
+                                                pi_elemental, mass_matrix, tau1,
+                                                scale, out):
+    """Fused out -= tau1 * scale * momentum_stabilization(...)."""
+    _require_contiguous(dn, a_elemental, conv_elemental, pi_elemental,
+                        mass_matrix, tau1, out)
+    if dn.ndim != 3 or conv_elemental.ndim != 3 or dn.shape != conv_elemental.shape:
+        raise ValueError("Momentum stabilization requires matching 3D DN/conv shapes.")
+    n_elem, n_node, n_dim = conv_elemental.shape
+    if a_elemental.shape != conv_elemental.shape or pi_elemental.shape != conv_elemental.shape or out.shape != conv_elemental.shape:
+        raise ValueError("Momentum stabilization arrays must share the 3D element shape.")
+    if mass_matrix.shape != (n_node, n_node) or tau1.shape != (n_elem,):
+        raise ValueError("Invalid mass matrix or tau1 shape for momentum stabilization.")
+    if (dn.dtype != conv_elemental.dtype or a_elemental.dtype != conv_elemental.dtype or
+        pi_elemental.dtype != conv_elemental.dtype or mass_matrix.dtype != conv_elemental.dtype or
+        tau1.dtype != conv_elemental.dtype or out.dtype != conv_elemental.dtype):
+        raise ValueError("Momentum stabilization kernel requires matching dtypes.")
+    dtype_name = _dtype_name(conv_elemental.dtype)
+    kernel = _get_gpu_kernel("momentum_stabilization_scaled_acc", r"""
+extern "C" __global__ void momentum_stabilization_scaled_acc(
+    const DTYPE* __restrict__ DN,
+    const DTYPE* __restrict__ a,
+    const DTYPE* __restrict__ conv,
+    const DTYPE* __restrict__ pi,
+    const DTYPE* __restrict__ M,
+    const DTYPE* __restrict__ tau1,
+    DTYPE scale,
+    DTYPE* __restrict__ out,
+    int n_elem)
+{
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    const int l = idx % N_DIM;
+    const int rest = idx / N_DIM;
+    const int i = rest % N_NODE;
+    const int e = rest / N_NODE;
+    if (e >= n_elem) return;
+    DTYPE value = 0;
+    #pragma unroll
+    for (int k = 0; k < N_DIM; ++k) {
+        DTYPE s = 0;
+        #pragma unroll
+        for (int j = 0; j < N_NODE; ++j) {
+            DTYPE t = 0;
+            #pragma unroll
+            for (int m = 0; m < N_NODE; ++m) {
+                t += M[j * N_NODE + m] *
+                     (conv[(e * N_NODE + m) * N_DIM + l] - pi[(e * N_NODE + m) * N_DIM + l]);
+            }
+            s += a[(e * N_NODE + j) * N_DIM + k] * t;
+        }
+        value += DN[(e * N_NODE + i) * N_DIM + k] * s;
+    }
+    DTYPE contrib = value * scale;
+    contrib = contrib * tau1[e];
+    const int p = (e * N_NODE + i) * N_DIM + l;
+    out[p] = out[p] - contrib;
+}
+""", dtype_name, N_NODE=n_node, N_DIM=n_dim)
+    n_threads = n_elem * n_node * n_dim
+    kernel(((n_threads + 255) // 256,), (256,),
+           (dn, a_elemental, conv_elemental, pi_elemental, mass_matrix, tau1,
+            conv_elemental.dtype.type(scale), out, n_elem))
+
+
+def _apply_laplacian_scaled_acc_gpu(dn, field, scale, out):
+    """Fused out -= scale * Laplacian(dn, field)."""
+    _require_contiguous(dn, field, out)
+    if dn.ndim != 3 or field.ndim not in (2, 3) or out.shape != field.shape:
+        raise ValueError("Laplacian kernel requires matching field/out shapes and 3D DN.")
+    n_elem, n_node, n_dim = dn.shape
+    if field.shape[:2] != (n_elem, n_node):
+        raise ValueError("field must match the element shape of DN.")
+    n_comp = 1 if field.ndim == 2 else field.shape[2]
+    if field.dtype != dn.dtype or out.dtype != dn.dtype:
+        raise ValueError("Laplacian kernel requires matching dtypes.")
+    dtype_name = _dtype_name(field.dtype)
+    kernel = _get_gpu_kernel("laplacian_scaled_acc", r"""
+extern "C" __global__ void laplacian_scaled_acc(
+    const DTYPE* __restrict__ DN,
+    const DTYPE* __restrict__ field,
+    DTYPE scale,
+    DTYPE* __restrict__ out,
+    int n_elem)
+{
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    const int l = idx % N_COMP;
+    const int rest = idx / N_COMP;
+    const int i = rest % N_NODE;
+    const int e = rest / N_NODE;
+    if (e >= n_elem) return;
+    DTYPE value = 0;
+    const DTYPE* dn_i = DN + (e * N_NODE + i) * N_DIM;
+    #pragma unroll
+    for (int j = 0; j < N_NODE; ++j) {
+        const DTYPE* dn_j = DN + (e * N_NODE + j) * N_DIM;
+        DTYPE s = 0;
+        #pragma unroll
+        for (int k = 0; k < N_DIM; ++k) s += dn_i[k] * dn_j[k];
+        value += field[(e * N_NODE + j) * N_COMP + l] * s;
+    }
+    value = value * scale;
+    const int p = (e * N_NODE + i) * N_COMP + l;
+    out[p] = out[p] - value;
+}
+""", dtype_name, N_NODE=n_node, N_DIM=n_dim, N_COMP=n_comp)
+    n_threads = n_elem * n_node * n_comp
+    kernel(((n_threads + 255) // 256,), (256,),
+           (dn, field, field.dtype.type(scale), out, n_elem))
+
+
+def _apply_dnn_acc_gpu(shape_functions, dn, pel, out):
+    """Fused out += ComputeDNN(N, DN, pel)."""
+    _require_contiguous(shape_functions, dn, pel, out)
+    if dn.ndim != 3 or pel.shape != dn.shape[:2] or out.shape != dn.shape:
+        raise ValueError("DNN kernel requires DN (n_elem,n_node,dim), pel (n_elem,n_node) and matching out.")
+    n_elem, n_node, n_dim = dn.shape
+    if shape_functions.shape != (n_node,):
+        raise ValueError("shape_functions must have shape (n_node,).")
+    if (shape_functions.dtype != dn.dtype or pel.dtype != dn.dtype or out.dtype != dn.dtype):
+        raise ValueError("DNN kernel requires matching dtypes.")
+    dtype_name = _dtype_name(dn.dtype)
+    kernel = _get_gpu_kernel("dnn_scaled_acc", r"""
+extern "C" __global__ void dnn_scaled_acc(
+    const DTYPE* __restrict__ N,
+    const DTYPE* __restrict__ DN,
+    const DTYPE* __restrict__ pel,
+    DTYPE* __restrict__ out,
+    int n_elem)
+{
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    const int k = idx % N_DIM;
+    const int rest = idx / N_DIM;
+    const int I = rest % N_NODE;
+    const int e = rest / N_NODE;
+    if (e >= n_elem) return;
+    DTYPE s = 0;
+    #pragma unroll
+    for (int J = 0; J < N_NODE; ++J) {
+        s += pel[e * N_NODE + J] * N[J];
+    }
+    const int p = (e * N_NODE + I) * N_DIM + k;
+    out[p] = out[p] + DN[p] * s;
+}
+""", dtype_name, N_NODE=n_node, N_DIM=n_dim)
+    n_threads = n_elem * n_node * n_dim
+    kernel(((n_threads + 255) // 256,), (256,),
+           (shape_functions, dn, pel, out, n_elem))
+
+
+def _assemble_vector_scaled_gpu(connectivity, vals, volumes, out):
+    """Fused atomic assembly of values pre-scaled by elemental volumes."""
+    _require_contiguous(connectivity, vals, volumes, out)
+    if connectivity.ndim != 2 or vals.ndim not in (2, 3) or vals.shape[:2] != connectivity.shape:
+        raise ValueError("Assembly requires connectivity (n_elem,n_node) and matching vals.")
+    n_elem, n_node = connectivity.shape
+    n_comp = 1 if vals.ndim == 2 else vals.shape[2]
+    if out.ndim != 2 or out.shape[1] != n_comp or out.dtype != vals.dtype:
+        raise ValueError("out must be 2D with matching component count and dtype.")
+    if volumes.shape != (n_elem,) or volumes.dtype.kind != "f" or vals.dtype.kind != "f":
+        raise ValueError("volumes must be a floating 1D array with one entry per element.")
+    dtype_name = _dtype_name(vals.dtype)
+    conn_type = "int" if connectivity.dtype.itemsize == 4 else "long long"
+    vol_type = _dtype_name(volumes.dtype)
+    kernel = _get_gpu_kernel("assemble_vector_scaled", r"""
+extern "C" __global__ void assemble_vector_scaled(
+    const CONN_TYPE* __restrict__ conn,
+    const DTYPE* __restrict__ vals,
+    const VOL_TYPE* __restrict__ vol,
+    DTYPE* __restrict__ out,
+    int n_elem)
+{
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    const int l = idx % N_COMP;
+    const int rest = idx / N_COMP;
+    const int i = rest % N_NODE;
+    const int e = rest / N_NODE;
+    if (e >= n_elem) return;
+    const int node = conn[e * N_NODE + i];
+    const DTYPE value = (DTYPE)((double)vals[idx] * (double)vol[e]);
+    atomicAdd(&out[node * N_COMP + l], value);
+}
+""", dtype_name, N_NODE=n_node, N_COMP=n_comp, CONN_TYPE=conn_type,
+       VOL_TYPE=vol_type)
+    n_threads = n_elem * n_node * n_comp
+    kernel(((n_threads + 255) // 256,), (256,),
+           (connectivity, vals, volumes, out, n_elem))
+
+
+def _apply_velocity_gradient_and_convective_operator_gpu(dn, v_elemental, out):
+    """Fused velocity gradient + convective operator for one element per thread."""
+    _require_contiguous(dn, v_elemental, out)
+    n_elem, n_node, n_dim = dn.shape
+    if v_elemental.ndim != 3 or out.shape != v_elemental.shape:
+        raise ValueError("Fused velocity operator expects 3D arrays of matching shape.")
+    n_comp = v_elemental.shape[2]
+    if n_comp != n_dim:
+        raise ValueError("Fused velocity operator requires n_comp == n_dim.")
+    if v_elemental.dtype != dn.dtype or out.dtype != dn.dtype:
+        raise ValueError("Fused velocity operator requires matching dtypes.")
+    dtype_name = _dtype_name(v_elemental.dtype)
+    kernel = _get_gpu_kernel("velocity_gradient_and_convective_operator", r"""
+extern "C" __global__ void velocity_gradient_and_convective_operator(
+    const DTYPE* __restrict__ DN,
+    const DTYPE* __restrict__ v,
+    DTYPE* __restrict__ out,
+    int n_elem)
+{
+    const int e = blockIdx.x * blockDim.x + threadIdx.x;
+    if (e >= n_elem) return;
+    DTYPE grad[N_COMP][N_DIM];
+    #pragma unroll
+    for (int c = 0; c < N_COMP; ++c) {
+        #pragma unroll
+        for (int k = 0; k < N_DIM; ++k) {
+            DTYPE g = 0;
+            #pragma unroll
+            for (int i = 0; i < N_NODE; ++i) {
+                g += v[(e * N_NODE + i) * N_COMP + c] * DN[(e * N_NODE + i) * N_DIM + k];
+            }
+            grad[c][k] = g;
+        }
+    }
+    #pragma unroll
+    for (int i = 0; i < N_NODE; ++i) {
+        #pragma unroll
+        for (int j = 0; j < N_COMP; ++j) {
+            DTYPE value = 0;
+            #pragma unroll
+            for (int m = 0; m < N_DIM; ++m) {
+                value += v[(e * N_NODE + i) * N_COMP + m] * grad[j][m];
+            }
+            out[(e * N_NODE + i) * N_COMP + j] = value;
+        }
+    }
+}
+""", dtype_name, N_NODE=n_node, N_DIM=n_dim, N_COMP=n_comp)
+    kernel(((n_elem + 255) // 256,), (256,),
+           (dn, v_elemental, out, n_elem))
+
+
+def _apply_velocity_projection_gpu(a_elemental, mass_matrix, volumes, connectivity, out):
+    """Fused mass application + volume scaling + atomic velocity projection assembly."""
+    _require_contiguous(a_elemental, mass_matrix, volumes, connectivity, out)
+    if a_elemental.ndim not in (2, 3):
+        raise ValueError("a_elemental must be 2D or 3D.")
+    n_elem, n_node = a_elemental.shape[0], a_elemental.shape[1]
+    n_comp = 1 if a_elemental.ndim == 2 else a_elemental.shape[2]
+    if connectivity.shape != (n_elem, n_node) or volumes.shape != (n_elem,):
+        raise ValueError("connectivity/volumes shapes must match a_elemental.")
+    if mass_matrix.shape != (n_node, n_node):
+        raise ValueError("mass_matrix must have shape (n_node, n_node).")
+    if (a_elemental.dtype != mass_matrix.dtype or out.dtype != a_elemental.dtype or
+        volumes.dtype.kind != "f"):
+        raise ValueError("Velocity projection kernel requires matching floating dtypes.")
+    if out.ndim != 2 or out.shape[1] != n_comp:
+        raise ValueError("out must be 2D with one component per velocity component.")
+    dtype_name = _dtype_name(a_elemental.dtype)
+    conn_type = "int" if connectivity.dtype.itemsize == 4 else "long long"
+    vol_type = _dtype_name(volumes.dtype)
+    kernel = _get_gpu_kernel("velocity_projection_assemble", r"""
+extern "C" __global__ void velocity_projection_assemble(
+    const DTYPE* __restrict__ a,
+    const DTYPE* __restrict__ M,
+    const VOL_TYPE* __restrict__ vol,
+    const CONN_TYPE* __restrict__ conn,
+    DTYPE* __restrict__ out,
+    int n_elem)
+{
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    const int e = idx / N_COMP;
+    if (e >= n_elem) return;
+    const int l = idx - e * N_COMP;
+    #pragma unroll
+    for (int i = 0; i < N_NODE; ++i) {
+        DTYPE value = 0;
+        #pragma unroll
+        for (int j = 0; j < N_NODE; ++j) {
+            value += M[i * N_NODE + j] * a[(e * N_NODE + j) * N_COMP + l];
+        }
+        const DTYPE scaled = (DTYPE)((double)value * (double)vol[e]);
+        const int node = conn[e * N_NODE + i];
+        atomicAdd(&out[node * N_COMP + l], scaled);
+    }
+}
+""", dtype_name, N_NODE=n_node, N_COMP=n_comp, CONN_TYPE=conn_type,
+       VOL_TYPE=vol_type)
+    n_threads = n_elem * n_comp
+    kernel(((n_threads + 255) // 256,), (256,),
+           (a_elemental, mass_matrix, volumes, connectivity, out, n_elem))
+
+
+def _apply_divergence_projection_gpu(dn, v_elemental, shape_functions, volumes,
+                                     connectivity, out):
+    """Fused nodal divergence + shape weighting + volume scaling + atomic assembly."""
+    _require_contiguous(dn, v_elemental, shape_functions, volumes, connectivity, out)
+    if dn.ndim != 3 or v_elemental.shape != dn.shape:
+        raise ValueError("DN and v_elemental must be matching 3D arrays.")
+    n_elem, n_node, n_dim = dn.shape
+    if shape_functions.shape != (n_node,) or volumes.shape != (n_elem,):
+        raise ValueError("shape_functions/volumes shapes must match DN.")
+    if connectivity.shape != (n_elem, n_node):
+        raise ValueError("connectivity must have shape (n_elem, n_node).")
+    if out.ndim != 1 or out.dtype != dn.dtype or v_elemental.dtype != dn.dtype:
+        raise ValueError("Divergence projection requires matching dtypes and 1D out.")
+    if shape_functions.dtype != dn.dtype or volumes.dtype.kind != "f":
+        raise ValueError("Divergence projection requires matching floating dtypes.")
+    dtype_name = _dtype_name(dn.dtype)
+    conn_type = "int" if connectivity.dtype.itemsize == 4 else "long long"
+    vol_type = _dtype_name(volumes.dtype)
+    kernel = _get_gpu_kernel("divergence_projection_assemble", r"""
+extern "C" __global__ void divergence_projection_assemble(
+    const DTYPE* __restrict__ DN,
+    const DTYPE* __restrict__ uel,
+    const DTYPE* __restrict__ N,
+    const VOL_TYPE* __restrict__ vol,
+    const CONN_TYPE* __restrict__ conn,
+    DTYPE* __restrict__ out,
+    int n_elem)
+{
+    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    const int I = idx % N_NODE;
+    const int e = idx / N_NODE;
+    if (e >= n_elem) return;
+    DTYPE div = 0;
+    #pragma unroll
+    for (int j = 0; j < N_NODE; ++j) {
+        #pragma unroll
+        for (int k = 0; k < N_DIM; ++k) {
+            const int p = (e * N_NODE + j) * N_DIM + k;
+            div += DN[p] * uel[p];
+        }
+    }
+    DTYPE value = N[I] * div;
+    value = (DTYPE)((double)value * (double)vol[e]);
+    const int node = conn[e * N_NODE + I];
+    atomicAdd(&out[node], value);
+}
+""", dtype_name, N_NODE=n_node, N_DIM=n_dim, CONN_TYPE=conn_type,
+       VOL_TYPE=vol_type)
+    n_threads = n_elem * n_node
+    kernel(((n_threads + 255) // 256,), (256,),
+           (dn, v_elemental, shape_functions, volumes, connectivity, out, n_elem))
 
 
 class CFDUtils:
@@ -1785,8 +2495,9 @@ class CFDUtils:
             choice because replacing r disturbs the strict recurrence.
 
         use_mixed_reductions:
-            If True, use FP32 products/squares with FP64 accumulation for dot/norm.
-            If False, use xp.vdot and xp.linalg.norm.
+            If True, use exact FP64 products/squares with FP64 accumulation for
+            dot/norm (for float32 storage the product of two values is exact in
+            float64). If False, use xp.vdot and xp.linalg.norm.
 
         return_info_dict:
             If False, return SciPy/CuPy-style info integer:
@@ -1801,18 +2512,18 @@ class CFDUtils:
 
         def dot_mixed(xp, a, b):
             """
-            Dot product for real-valued vectors with FP32 product and FP64 accumulation.
+            Dot product for real-valued vectors with exact FP64 products and FP64 accumulation.
 
             For complex vectors, replace this with an xp.vdot-based implementation.
             """
-            return xp.sum(a * b, dtype=xp.float64)
+            return _cg_dot(xp, a, b)
 
 
         def norm_mixed(xp, a):
             """
-            Euclidean norm with FP32 square and FP64 accumulation.
+            Euclidean norm with exact FP64 squares and FP64 accumulation.
             """
-            return xp.sqrt(xp.sum(a * a, dtype=xp.float64))
+            return xp.sqrt(_cg_dot(xp, a, a))
 
 
         def dot_default(xp, a, b):
@@ -1961,11 +2672,11 @@ class CFDUtils:
                 restart_p = False
             else:
                 beta = rho / rho1
-                # In-place update: bit-identical to 'p = z + beta * p' (same elementwise multiply
-                # then add), but avoids one vector allocation + copy per iteration.
+                # In-place fused update: float64 arithmetic with a single rounding to the
+                # storage dtype (avoids one vector allocation + copy per iteration and the
+                # extra rounding of the intermediate fp32 product).
                 # p = z + beta * p
-                p *= beta
-                p += z
+                _cg_p_update(xp, p, z, beta)
 
             q = matvec(p)
             denom = dot(xp, p, q)
@@ -2000,13 +2711,11 @@ class CFDUtils:
                 reason = "non-finite alpha"
                 break
 
-            # In-place updates: bit-identical to 'x = x + alpha*p' / 'r = r - alpha*q'
-            # (same elementwise multiply then add/sub), but avoid two vector allocations
-            # + copies per iteration (x/r are owned locally, safe to mutate).
-            # x = x + alpha * p
-            # r = r - alpha * q
-            x += alpha * p
-            r -= alpha * q
+            # In-place fused update: 'x = x + alpha*p' and 'r = r - alpha*q' in a single pass
+            # with float64 arithmetic and one rounding per update. x/r are owned locally, so
+            # mutating them in place is safe; the fusion avoids temporary arrays and extra
+            # kernel launches.
+            _cg_xr_update(xp, x, r, p, q, alpha)
 
             iters += 1
 
