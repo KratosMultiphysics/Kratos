@@ -53,6 +53,14 @@ public:
         return success;
     }
 
+    /// Numeric factorization only. The matrix must have the sparsity pattern of the matrix last given to Compute.
+    bool Factorize(Eigen::Map<const SparseMatrix> a)
+    {
+        m_solver.factorize(a);
+
+        return m_solver.info() == Eigen::Success;
+    }
+
     bool Solve(Eigen::Ref<const Vector> b, Eigen::Ref<Vector> x) const
     {
         x = m_solver.solve(b);
