@@ -18,7 +18,7 @@
                     {
                         "name": "Modelers.KratosMultiphysics.ImportMDPAModeler",
                         "Parameters": {
-                            "input_filename": "mesh_refined",
+                            "input_filename": "common/mesh_refined",
                             "model_part_name": "PorousDomain"
                         }
                     }
