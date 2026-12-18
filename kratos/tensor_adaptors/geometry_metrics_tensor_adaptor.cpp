@@ -32,6 +32,7 @@ DenseVector<unsigned int> GetShape(
 {
     switch (CurrentMetric) {
         case GeometryMetricsTensorAdaptor::Metric::DomainSize:
+        case GeometryMetricsTensorAdaptor::Metric::Length:
             return DenseVector<unsigned int>(1, NumberOfEntities);
         case GeometryMetricsTensorAdaptor::Metric::Centroid:
             DenseVector<unsigned int> shape(2);
@@ -64,6 +65,16 @@ void FillDomainSize(
 }
 
 template<class TContainerType>
+void FillLength(
+    Kratos::span<double> DataSpan,
+    const TContainerType& rContainer)
+{
+    IndexPartition<IndexType>(rContainer.size()).for_each([&rContainer, &DataSpan](const auto Index) {
+        DataSpan[Index] = GetGeometry(*(rContainer.begin() + Index)).Length();
+    });
+}
+
+template<class TContainerType>
 void FillCenteroids(
     Kratos::span<double> DataSpan,
     const TContainerType& rContainer)
@@ -83,6 +94,9 @@ void FillData(
     switch (CurrentMetric) {
         case GeometryMetricsTensorAdaptor::Metric::DomainSize:
             FillDomainSize(DataSpan, rContainer);
+            break;
+        case GeometryMetricsTensorAdaptor::Metric::Length:
+            FillLength(DataSpan, rContainer);
             break;
         case GeometryMetricsTensorAdaptor::Metric::Centroid:
             FillCenteroids(DataSpan, rContainer);
@@ -166,6 +180,7 @@ std::string GeometryMetricsTensorAdaptor::Info() const
     switch (mMetric) {
         case Metric::DomainSize: info << "DomainSize"; break;
         case Metric::Centroid  : info << "Centroid"; break;
+        case Metric::Length    : info << "Length"; break;
     }
     info << ", " << BaseType::Info();
     return info.str();

@@ -322,6 +322,7 @@ void AddTensorAdaptorsToPython(pybind11::module& m)
      py::enum_<GeometryMetricsTensorAdaptor::Metric>(geometric_tensor_adaptor,"Metric")
           .value("DomainSize", GeometryMetricsTensorAdaptor::Metric::DomainSize)
           .value("Centroid", GeometryMetricsTensorAdaptor::Metric::Centroid)
+          .value("Length", GeometryMetricsTensorAdaptor::Metric::Length)
           .export_values();
 
      geometric_tensor_adaptor

@@ -52,7 +52,8 @@ public:
     enum class Metric
     {
         DomainSize,
-        Centroid
+        Centroid,
+        Length
     };
 
     ///@}
