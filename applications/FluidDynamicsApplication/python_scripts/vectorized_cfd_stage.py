@@ -230,45 +230,40 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
 
         if cfd_utils.USE_CUPY:
             cfd_utils._compute_spectral_radius_gpu(v, self.connectivity, self.DN, out)
-            return out
+        else:
+            # Get the average velocity at each element
+            v_elemental = self.ElemData(v, self.connectivity, out=self.v_el) # shape (num_elements, num_nodes_per_element, dim)
+            # The mean is accumulated directly into a persistent scratch, avoiding the
+            # (nelem, dim) temporary that the original one-liner allocated on every call.
+            v_el_mean = self.v_el_mean_scratch
+            self.cfd_utils.ComputeElementalMean(v_elemental, out=v_el_mean)
 
-        # Get the average velocity at each element
-        v_elemental = self.ElemData(v, self.connectivity, out=self.v_el) # shape (num_elements, num_nodes_per_element, dim)
-        # The mean is accumulated directly into a persistent scratch, avoiding the
-        # (nelem, dim) temporary that the original one-liner allocated on every call.
-        v_el_mean = self.v_el_mean_scratch
-        self.cfd_utils.ComputeElementalMean(v_elemental, out=v_el_mean)
+            advective_proj = self.pool.Get(0,(nelem, nnode)) #self.tmp_n_in_el
 
-        nelem, nnode = self.DN.shape[0], self.DN.shape[1]
-        if out is None:
-            out = xp.empty(nelem, dtype=v_el_mean.dtype)
+            # Calculate the advective projection v · ∇N_i for each node in each element representing the discrete convective operator
+            # For linear (P1) elements, shape function gradients are constant inside the element and scale like 1/h (i.e., |∇N_i| ~ 1/h_i)
+            # In consequence, this term scales like |v|/h_i
+            # Replace einsum('ek, enk -> en') with matmul: (nelem, 1, dim) @ (nelem, dim, nnode) -> (nelem, 1, nnode)
+            xp.matmul(self.DN, v_el_mean[:, :, xp.newaxis], out=advective_proj[:, :, xp.newaxis])
 
-        advective_proj = self.pool.Get(0,(nelem, nnode)) #self.tmp_n_in_el
+            # # Get the convective spectral radius (inverse time scale) as the average of the values in each direction
+            # # Note that this is an approximation of the elemental convective operator spectral radius
+            # return xp.sum(xp.abs(out), axis=1) / self.n_in_el
 
-        # Calculate the advective projection v · ∇N_i for each node in each element representing the discrete convective operator
-        # For linear (P1) elements, shape function gradients are constant inside the element and scale like 1/h (i.e., |∇N_i| ~ 1/h_i)
-        # In consequence, this term scales like |v|/h_i
-        # Replace einsum('ek, enk -> en') with matmul: (nelem, 1, dim) @ (nelem, dim, nnode) -> (nelem, 1, nnode)
-        xp.matmul(self.DN, v_el_mean[:, :, xp.newaxis], out=advective_proj[:, :, xp.newaxis])
+            # # Get the convective operator row-sum as an upper bound of its spectral radius (inverse time scale)
+            # # Note that using this as an approximation of the spectral radius results in a conservative estimation of the time increment when computing the CFL
+            # # On the contrary, when using it in the subscale stabilization factor calculation (tau_1) results in a smaller contribution of the subscales
+            # return xp.sum(xp.abs(out), axis=1)
 
-        # # Get the convective spectral radius (inverse time scale) as the average of the values in each direction
-        # # Note that this is an approximation of the elemental convective operator spectral radius
-        # return xp.sum(xp.abs(out), axis=1) / self.n_in_el
+            # Get the convective spectral radius (inverse time scale) as the maximum value in each nodal direction
+            # This is equivalent to get the maximum eigenvalue of the elemental convective operator
+            # In-place absolute value (No allocation)
+            xp.abs(advective_proj, out=advective_proj)
 
-        # # Get the convective operator row-sum as an upper bound of its spectral radius (inverse time scale)
-        # # Note that using this as an approximation of the spectral radius results in a conservative estimation of the time increment when computing the CFL
-        # # On the contrary, when using it in the subscale stabilization factor calculation (tau_1) results in a smaller contribution of the subscales
-        # return xp.sum(xp.abs(out), axis=1)
-
-        # Get the convective spectral radius (inverse time scale) as the maximum value in each nodal direction
-        # This is equivalent to get the maximum eigenvalue of the elemental convective operator
-        # In-place absolute value (No allocation)
-        xp.abs(advective_proj, out=advective_proj)
-
-        # Max reduction into a pre-allocated result array
-        # result_max = xp.empty(out.shape[0])
-        xp.max(advective_proj, axis=1, out=out)
-        self.pool.Release(advective_proj)
+            # Max reduction into a pre-allocated result array
+            # result_max = xp.empty(out.shape[0])
+            xp.max(advective_proj, axis=1, out=out)
+            self.pool.Release(advective_proj)
         return out
 
     def _PrepareModelPart(self):
@@ -701,27 +696,26 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
                 self.elemental_volumes, self.connectivity, pi_conv)
             self.pool.Release(a_grad)
             pi_conv *= self.Minv[:, None]
-            return pi_conv.reshape((self.nnodes, self.dim))
+        else:
+            # Solve (w,pi) = (w,a·∇u)
+            # Compute convective contribution at integration points (w,a·∇u)
 
-        # Solve (w,pi) = (w,a·∇u)
-        # Compute convective contribution at integration points (w,a·∇u)
+            grad_v_elemental = self.cfd_utils.ComputeElementalGradient(self.DN, v_elemental, out=self.pool.Get(0,(self.DN.shape[0], self.dim, self.dim))) # Calculate the velocity gradient at each element (assumed constant within the element)
+            a_grad_elemental = self.cfd_utils.ComputeElementalConvectiveOperator(v_elemental, grad_v_elemental, out=self.pool.Get(1,self.DN.shape)) # Calculate the convective operator at each node
+            self.pool.Release(grad_v_elemental)
 
-        grad_v_elemental = self.cfd_utils.ComputeElementalGradient(self.DN, v_elemental, out=self.pool.Get(0,(self.DN.shape[0], self.dim, self.dim))) # Calculate the velocity gradient at each element (assumed constant within the element)
-        a_grad_elemental = self.cfd_utils.ComputeElementalConvectiveOperator(v_elemental, grad_v_elemental, out=self.pool.Get(1,self.DN.shape)) # Calculate the convective operator at each node
-        self.pool.Release(grad_v_elemental)
+            convective = self.cfd_utils.ComputeConvectiveContribution(a_grad_elemental, out=self.pool.Get(2,self.DN.shape)) # Calculate the elemental convective contributions (note that density should be applied outside)
+            self.pool.Release(a_grad_elemental)
 
-        convective = self.cfd_utils.ComputeConvectiveContribution(a_grad_elemental, out=self.pool.Get(2,self.DN.shape)) # Calculate the elemental convective contributions (note that density should be applied outside)
-        self.pool.Release(a_grad_elemental)
+            convective *= self.elemental_volumes[:, None, None] # Apply Jacobian determinant to the entire residual
 
-        convective *= self.elemental_volumes[:, None, None] # Apply Jacobian determinant to the entire residual
+            # Do the nodal assembly of the projection elemental contributions
+            pi_conv.fill(0.0)
+            self.cfd_utils.AssembleVector(self.connectivity, convective, pi_conv)
+            self.pool.Release(convective)
 
-        # Do the nodal assembly of the projection elemental contributions
-        pi_conv.fill(0.0)
-        self.cfd_utils.AssembleVector(self.connectivity, convective, pi_conv)
-        self.pool.Release(convective)
-
-        # Solve with the lumped mass matrix to get the nodal values of the projection
-        pi_conv *= self.Minv[:, None]   # broadcast over the dim axis (same values as the tiled Minv)
+            # Solve with the lumped mass matrix to get the nodal values of the projection
+            pi_conv *= self.Minv[:, None]   # broadcast over the dim axis (same values as the tiled Minv)
 
         # Return the projection as a nodal data array (nnodes*dim)
         return pi_conv.reshape((self.nnodes, self.dim))
@@ -739,20 +733,19 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
                 self.DN, v_elemental, self.N, self.elemental_volumes,
                 self.connectivity, pi_div)
             pi_div *= self.Minv
-            return pi_div
+        else:
+            # Solve (q,pi) = (q,∇·v)
+            # Calculate the divergence term at the elemental level
+            aux_scalar = self.cfd_utils.ComputeElementwiseNodalDivergence(self.N, self.DN, v_elemental, out=self.pool.Get(1,self.p_el.shape)) # shape (num_elements, num_nodes_per_element)
+            aux_scalar *= self.elemental_volumes[:,xp.newaxis]
 
-        # Solve (q,pi) = (q,∇·v)
-        # Calculate the divergence term at the elemental level
-        aux_scalar = self.cfd_utils.ComputeElementwiseNodalDivergence(self.N, self.DN, v_elemental, out=self.pool.Get(1,self.p_el.shape)) # shape (num_elements, num_nodes_per_element)
-        aux_scalar *= self.elemental_volumes[:,xp.newaxis]
+            # Do the nodal assembly of the projection elemental contributions
+            pi_div.fill(0.0) # = xp.zeros((self.nnodes), dtype=cfd_utils.PRECISION) #TODO: can we allocate this once and reuse it?
+            self.cfd_utils.AssembleVector(self.connectivity, aux_scalar, pi_div)
+            self.pool.Release(aux_scalar)
 
-        # Do the nodal assembly of the projection elemental contributions
-        pi_div.fill(0.0) # = xp.zeros((self.nnodes), dtype=cfd_utils.PRECISION) #TODO: can we allocate this once and reuse it?
-        self.cfd_utils.AssembleVector(self.connectivity, aux_scalar, pi_div)
-        self.pool.Release(aux_scalar)
-
-        # Solve with the lumped mass matrix to get the nodal values of the projection
-        pi_div *= self.Minv               # Minv is nodal now, no strided extraction needed
+            # Solve with the lumped mass matrix to get the nodal values of the projection
+            pi_div *= self.Minv               # Minv is nodal now, no strided extraction needed
         return pi_div
 
     def ComputePressureProjection(self, p_elemental, out=None):
@@ -1364,67 +1357,66 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
             cfd_utils._assemble_vector_scaled_gpu(
                 self.connectivity, res, self.elemental_volumes, res_assembled)
             self.pool.Release(res)
-            return
-
-        #(w,b)
-        t0 = time.perf_counter()
-        res = self.cfd_utils.ComputeBodyForceContribution(b_elemental, out=self.pool.Get(0,v_elemental.shape))
-        res *= self.rho
-
-        t0 = time.perf_counter()
-        grad_v = self.cfd_utils.ComputeElementalGradient(DN, v_elemental, out=self.pool.Get(1,(v_elemental.shape[0], self.dim, self.dim)))
-        a_grad_elemental = self.cfd_utils.ComputeElementalConvectiveOperator(v_elemental, grad_v, out=self.pool.Get(2,v_elemental.shape))
-        self.pool.Release(grad_v)
-
-        t0 = time.perf_counter()
-        # -(w,rho·a·∇u)
-        convective = self.cfd_utils.ComputeConvectiveContribution(a_grad_elemental, out=self.pool.Get(1,v_elemental.shape)) #a_grad_elemental is actually still tmp_elem here
-        convective *= self.rho
-        res -= convective #assemble convective contribution
-        self.pool.Release(convective)
-
-        # -(rho·a·∇w,tau_1·rho·a·∇u) + (rho·a·∇w,tau_1·rho·Pi_conv)
-        convective_stab = self.cfd_utils.ComputeMomentumStabilization(DN, v_elemental, a_grad_elemental, proj_elemental, out=self.pool.Get(1,v_elemental.shape)) #a_grad_elemental is actually still tmp_elem here
-        convective_stab *= self.rho * self.rho
-        convective_stab *= self.tau_1[:, None, None]
-        res -= convective_stab #assemble convective stabilization contribution
-        self.pool.Release(convective_stab)
-        self.pool.Release(a_grad_elemental)
-
-        #-(∇w,∇u)
-        t0 = time.perf_counter()
-        visc_lap = self.cfd_utils.ApplyLaplacian(DN, v_elemental, out=self.pool.Get(1,v_elemental.shape))
-        visc_lap *= self.dyn_visc
-        res -= visc_lap
-        self.pool.ReleaseByIndex(1)
-
-        #+(∇·w,gamma·p_gauss)
-        if gamma == 1:
+        else:
+            #(w,b)
             t0 = time.perf_counter()
-            res += self.cfd_utils.ComputeDNN(self.N, DN, p_elemental, out=self.pool.Get(1,v_elemental.shape))
+            res = self.cfd_utils.ComputeBodyForceContribution(b_elemental, out=self.pool.Get(0,v_elemental.shape))
+            res *= self.rho
+
+            t0 = time.perf_counter()
+            grad_v = self.cfd_utils.ComputeElementalGradient(DN, v_elemental, out=self.pool.Get(1,(v_elemental.shape[0], self.dim, self.dim)))
+            a_grad_elemental = self.cfd_utils.ComputeElementalConvectiveOperator(v_elemental, grad_v, out=self.pool.Get(2,v_elemental.shape))
+            self.pool.Release(grad_v)
+
+            t0 = time.perf_counter()
+            # -(w,rho·a·∇u)
+            convective = self.cfd_utils.ComputeConvectiveContribution(a_grad_elemental, out=self.pool.Get(1,v_elemental.shape)) #a_grad_elemental is actually still tmp_elem here
+            convective *= self.rho
+            res -= convective #assemble convective contribution
+            self.pool.Release(convective)
+
+            # -(rho·a·∇w,tau_1·rho·a·∇u) + (rho·a·∇w,tau_1·rho·Pi_conv)
+            convective_stab = self.cfd_utils.ComputeMomentumStabilization(DN, v_elemental, a_grad_elemental, proj_elemental, out=self.pool.Get(1,v_elemental.shape)) #a_grad_elemental is actually still tmp_elem here
+            convective_stab *= self.rho * self.rho
+            convective_stab *= self.tau_1[:, None, None]
+            res -= convective_stab #assemble convective stabilization contribution
+            self.pool.Release(convective_stab)
+            self.pool.Release(a_grad_elemental)
+
+            #-(∇w,∇u)
+            t0 = time.perf_counter()
+            visc_lap = self.cfd_utils.ApplyLaplacian(DN, v_elemental, out=self.pool.Get(1,v_elemental.shape))
+            visc_lap *= self.dyn_visc
+            res -= visc_lap
             self.pool.ReleaseByIndex(1)
 
-        #-(∇·w,tau_2·∇·v) + (∇·w,tau_2·Pi_div)
-        # NOTE: commented out (NOT deleted) because tau_2 is identically zero (see ComputeTau):
-        # the whole div-div stabilization contribution vanishes, so evaluating and assembling
-        # it here only burns a kernel chain plus a pool buffer per residual evaluation. Keep the
-        # pool Get/Release pair commented together with the kernels so the pool protocol and the
-        # exact results are unchanged. To re-enable: uncomment these three lines and the
-        # tau_2 definition in ComputeTau (and re-enable 'div_proj_el' preparation upstream).
-        # t0 = time.perf_counter()
-        # div_div_stab = self.cfd_utils.ComputeDivDivStabilization(self.N, DN, v_elemental, proj_div_el, out=self.pool.Get(1,v_elemental.shape))
-        # res -= div_div_stab * self.tau_2[:,np.newaxis,np.newaxis]
-        # self.pool.Release(div_div_stab)
+            #+(∇·w,gamma·p_gauss)
+            if gamma == 1:
+                t0 = time.perf_counter()
+                res += self.cfd_utils.ComputeDNN(self.N, DN, p_elemental, out=self.pool.Get(1,v_elemental.shape))
+                self.pool.ReleaseByIndex(1)
 
-        # Multiply by volume
-        t0 = time.perf_counter()
-        res *= self.elemental_volumes[:,xp.newaxis,xp.newaxis]
+            #-(∇·w,tau_2·∇·v) + (∇·w,tau_2·Pi_div)
+            # NOTE: commented out (NOT deleted) because tau_2 is identically zero (see ComputeTau):
+            # the whole div-div stabilization contribution vanishes, so evaluating and assembling
+            # it here only burns a kernel chain plus a pool buffer per residual evaluation. Keep the
+            # pool Get/Release pair commented together with the kernels so the pool protocol and the
+            # exact results are unchanged. To re-enable: uncomment these three lines and the
+            # tau_2 definition in ComputeTau (and re-enable 'div_proj_el' preparation upstream).
+            # t0 = time.perf_counter()
+            # div_div_stab = self.cfd_utils.ComputeDivDivStabilization(self.N, DN, v_elemental, proj_div_el, out=self.pool.Get(1,v_elemental.shape))
+            # res -= div_div_stab * self.tau_2[:,np.newaxis,np.newaxis]
+            # self.pool.Release(div_div_stab)
 
-        # Vectorized assembly of the elemental contributions into the nodal residual
-        t0 = time.perf_counter()
-        res_assembled.fill(0.0)
-        self.cfd_utils.AssembleVector(self.connectivity, res, res_assembled)
-        self.pool.Release(res)
+            # Multiply by volume
+            t0 = time.perf_counter()
+            res *= self.elemental_volumes[:,xp.newaxis,xp.newaxis]
+
+            # Vectorized assembly of the elemental contributions into the nodal residual
+            t0 = time.perf_counter()
+            res_assembled.fill(0.0)
+            self.cfd_utils.AssembleVector(self.connectivity, res, res_assembled)
+            self.pool.Release(res)
 
 
     # def ComputeVelocityResidualWall(self, v_elemental_wall, out=None):
@@ -1553,30 +1545,32 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
                 if self.is_startup:
                     dt_cfl *= 0.5
 
-            return max_idx + 1, float(min(min(float(dt_cfl), self.dt_fourier), self.dt))
+            dt = float(min(min(float(dt_cfl), self.dt_fourier), self.dt))
+        else:
+            if xp.any(rho_conv < 0):
+                raise ValueError("rho_conv contains negative values; spectral radius must be non-negative.")
 
-        if xp.any(rho_conv < 0):
-            raise ValueError("rho_conv contains negative values; spectral radius must be non-negative.")
+            # Compute CFL-limited time step with numerical safeguard against division by zero
+            # Use machine epsilon relative to the data type for robustness
+            eps = xp.finfo(rho_conv.dtype).eps
 
-        # Compute CFL-limited time step with numerical safeguard against division by zero
-        # Use machine epsilon relative to the data type for robustness
-        eps = xp.finfo(rho_conv.dtype).eps
+            # Reuse preallocated scratch array (self.tmp_n_elem) to avoid temporary allocation
+            # This 1D array has shape (nelem,) matching rho_conv, eliminating the intermediate array
+            # that would otherwise be created by self.max_cfl / (rho_conv + eps)
+            # xp.divide(self.max_cfl, (rho_conv + eps), out=self.tmp_n_elem)
+            # dt_cfl = xp.min(self.tmp_n_elem)
 
-        # Reuse preallocated scratch array (self.tmp_n_elem) to avoid temporary allocation
-        # This 1D array has shape (nelem,) matching rho_conv, eliminating the intermediate array
-        # that would otherwise be created by self.max_cfl / (rho_conv + eps)
-        # xp.divide(self.max_cfl, (rho_conv + eps), out=self.tmp_n_elem)
-        # dt_cfl = xp.min(self.tmp_n_elem)
+            #much better version avoiding vector divisions and mostly working with scalars
+            max_idx = xp.argmax(rho_conv)
+            dt_cfl = self.cfl / (rho_conv[max_idx] + eps)
 
-        #much better version avoiding vector divisions and mostly working with scalars
-        max_idx = xp.argmax(rho_conv)
-        dt_cfl = self.cfl / (rho_conv[max_idx] + eps)
+            if self.is_startup:
+                dt_cfl *= 0.5 #much larger safety factor during the startup phase
 
-        if self.is_startup:
-            dt_cfl *= 0.5 #much larger safety factor during the startup phase
+            dt = float(min(min(dt_cfl, self.dt_fourier), self.dt))
 
         # Return the id of the element with maximum CFL and the most restrictive time step from all conditions
-        return max_idx + 1, float(min(min(dt_cfl, self.dt_fourier), self.dt))
+        return max_idx + 1, dt
 
     def _SolvePressure(self, rhs, previous_p):
         if USE_CUPY:
