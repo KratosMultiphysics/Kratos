@@ -195,7 +195,7 @@ public:
         p_scheme->InitializeNonLinIteration(r_strategy_data_container);
 
         // Initialize values
-        // Note that the LHS is only initialized if it is not to be kept from the previous iteration
+        // Note that the LHS is only initialized if it is not kept from a previous call
         r_dx.SetValue(0.0);
         r_rhs.SetValue(0.0);
         if (!this->GetStiffnessMatrixIsBuilt()) {

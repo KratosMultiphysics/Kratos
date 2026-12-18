@@ -255,7 +255,7 @@ public:
             // Initialize values
             r_dx.SetValue(0.0);
             r_rhs.SetValue(0.0);
-            if (mUpdateStiffnessAtEachIteration) {
+            if (!this->GetStiffnessMatrixIsBuilt()) {
                 r_lhs.SetValue(0.0);
             }
 
@@ -279,7 +279,7 @@ public:
                 p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container);
                 this->SetStiffnessMatrixIsBuilt(true); // Mark the stiffness matrix as built
             }
-            
+
             // Solve the effective linear system
             auto p_eff_lin_sys = r_strategy_data_container.pGetEffectiveLinearSystem();
             const auto& rp_linear_solver = this->pGetLinearSolver();
@@ -288,7 +288,7 @@ public:
             }
             rp_linear_solver->InitializeSolution(*p_eff_lin_sys);
             const bool is_converged_lin_sol = rp_linear_solver->PerformSolution(*p_eff_lin_sys);
-            KRATOS_WARNING_IF("NewtonRaphsonStrategy", !is_converged_lin_sol) 
+            KRATOS_WARNING_IF("NewtonRaphsonStrategy", !is_converged_lin_sol)
                 << "Linear solver did not converge at nonlinear iteration: " << iteration_number << "/" << mMaxIteration << "." << std::endl;
             rp_linear_solver->FinalizeSolution(*p_eff_lin_sys);
 
@@ -313,7 +313,7 @@ public:
                 p_scheme->Build(r_rhs);
                 p_scheme->ApplyLinearSystemConstraints(r_strategy_data_container, true); // The true flag skips the LHS application
             }
-            is_converged = p_conv_crit->IsConverged(r_strategy_data_container);           
+            is_converged = p_conv_crit->IsConverged(r_strategy_data_container);
         }
 
         // Plots a warning if the maximum number of iterations is exceeded
@@ -634,4 +634,3 @@ private:
 
 ///@}
 } // namespace Kratos::Future
-

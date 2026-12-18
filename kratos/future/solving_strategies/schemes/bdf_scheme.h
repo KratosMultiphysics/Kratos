@@ -875,7 +875,7 @@ private:
     /**
      * @brief Performs the BDF prediction of the solution
      * @details The generic implicit-scheme setup (initializing the linear systems and building the
-     * master-slave constraints) is carried out by the base Predict.This method performs the scheme-
+     * master-slave constraints) is carried out by the base Predict. This method performs the scheme-
      * specific BDF prediction:
      *  - The BDF coefficients are computed for the current time step.
      *  - Fixed first or second derivative DOFs are transferred to the corresponding solution DOF.

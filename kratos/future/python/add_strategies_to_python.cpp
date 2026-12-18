@@ -159,7 +159,7 @@ void AddStrategiesToPython(py::module& m)
     using ResidualCriteriaType = Future::ResidualCriteria<Future::SerialLinearAlgebraTraits>;
     py::class_<ResidualCriteriaType, typename ResidualCriteriaType::Pointer, ConvergenceCriteriaType>(m, "ResidualCriteria")
         .def(py::init<ModelPart&, Parameters>())
-    ;        
+    ;
 
     py::class_<Strategy, typename Strategy::Pointer>(m, "Strategy")
         .def("GetModelPart", [&](const Strategy& rThis) -> const ModelPart& {return rThis.GetModelPart();}, py::return_value_policy::reference_internal)

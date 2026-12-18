@@ -414,4 +414,3 @@ private:
 
 }; /// Class ConvergenceCriteria
 } // namespace Kratos::Future.
-

@@ -1568,4 +1568,3 @@ KRATOS_TEST_CASE_IN_SUITE(NewtonRaphsonStrategyNameAndDefaultParameters, KratosC
 }
 
 }  // namespace Kratos::Testing.
-

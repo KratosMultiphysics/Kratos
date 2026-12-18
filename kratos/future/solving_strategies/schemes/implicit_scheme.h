@@ -1276,7 +1276,7 @@ public:
 
     /**
      * @brief This method returns if the linear system constraints have been built
-     * Note that linear system constraints include the master-slave constraints and the 
+     * Note that linear system constraints include the master-slave constraints and the
      * Dirichlet ones (if the builder and solver is of elimination type)
      * @return true Linear system constraints have been built
      * @return false Linear system constraints have not been built
