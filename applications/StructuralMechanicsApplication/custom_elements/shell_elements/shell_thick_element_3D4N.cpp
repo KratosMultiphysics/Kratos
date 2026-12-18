@@ -247,7 +247,7 @@ void ShellThickElement3D4N<TKinematics>::EASOperator::GaussPointComputation_Step
         EASOperatorStorage& storage)
 {
     // construct the interpolation matrix in natural coordinate system
-    Matrix E(3, 5, 0.0);
+    Matrix E = ZeroMatrix(3, 5);
     E(0,0) = xi;
     E(1,1) = eta;
     E(2,2) = xi;
@@ -281,7 +281,7 @@ void ShellThickElement3D4N<TKinematics>::EASOperator::GaussPointComputation_Step
 
     // compute L: [G'*Dmm, G'*Dmb, G'*Dms]*[Bm; Bm; Bs]
     int num_stress = D.size2(); // it can be 6 for thin shells or 8 for thick  shells
-    Matrix GTD(5, num_stress, 0.0);
+    Matrix GTD = ZeroMatrix(5, num_stress);
     noalias(project(GTD, range::all(), range(0,3))) = GTC;
     noalias(project(GTD, range::all(), range(3,6))) = prod(trans(mG), project(D, range(0,3), range(3,6)));
     if (num_stress == 8) {
@@ -297,10 +297,13 @@ void ShellThickElement3D4N<TKinematics>::EASOperator::ComputeModfiedTangentAndRe
 {
     // invert H (the ublas LU machinery works on ublas dynamic matrices, so
     // the inverse is computed on a local copy and assigned back)
-    Matrix Hcopy(storage.Hinv);
-    permutation_matrix<Matrix::size_type> pm(5);
+    DenseMatrix<double> Hcopy(5, 5);
+    for (std::size_t i = 0; i < 5; ++i)
+        for (std::size_t j = 0; j < 5; ++j)
+            Hcopy(i, j) = storage.Hinv(i, j);
+    permutation_matrix<DenseMatrix<double>::size_type> pm(5);
     lu_factorize(Hcopy, pm);
-    Matrix h_inverse = IdentityMatrix(5);
+    DenseMatrix<double> h_inverse = IdentityMatrix(5);
     lu_substitute(Hcopy, pm, h_inverse);
     noalias(storage.Hinv) = h_inverse;
 
@@ -453,11 +456,11 @@ void ShellThickElement3D4N<TKinematics>::CalculateOnIntegrationPoints(const Vari
         ShellUtilities::JacobianOperator jacOp;
 
         // Instantiate all strain-displacement matrices.
-        Matrix B(8, 24, 0.0);
-        Vector Bdrilling(24, 0.0);
+        Matrix B = ZeroMatrix(8, 24);
+        Vector Bdrilling = ZeroVector(24);
 
         // Instantiate all section tangent matrices.
-        Matrix D(8, 8, 0.0);
+        Matrix D = ZeroMatrix(8, 8);
 
         // Instantiate strain and stress-resultant vectors
         Vector generalizedStrains(8);
@@ -557,11 +560,11 @@ void ShellThickElement3D4N<TKinematics>::CalculateOnIntegrationPoints(const Vari
         ShellUtilities::JacobianOperator jacOp;
 
         // Instantiate all strain-displacement matrices.
-        Matrix B(8, 24, 0.0);
-        Vector Bdrilling(24, 0.0);
+        Matrix B = ZeroMatrix(8, 24);
+        Vector Bdrilling = ZeroVector(24);
 
         // Instantiate all section tangent matrices.
-        Matrix D(8, 8, 0.0);
+        Matrix D = ZeroMatrix(8, 8);
 
         // Instantiate strain and stress-resultant vectors
         Vector generalizedStrains(8);
@@ -767,7 +770,7 @@ void ShellThickElement3D4N<TKinematics>::CalculateLaminaStrains(ShellCrossSectio
     double kap_xy = generalizedStrains[5];	//this is still engineering
 
     // Get ply thicknesses
-    Vector ply_thicknesses = Vector(section->NumberOfPlies(), 0.0);
+    Vector ply_thicknesses = ZeroVector(section->NumberOfPlies());
     section->GetPlyThicknesses(GetProperties(), ply_thicknesses);
 
     // Resize output vector. 2 Surfaces for each ply
@@ -860,13 +863,13 @@ double ShellThickElement3D4N<TKinematics>::CalculateTsaiWuPlaneStress(const std:
     bool disable_in_plane_interaction = false;
 
     // First, F_i
-    Vector F_i = Vector(3, 0.0);
+    Vector F_i = ZeroVector(3);
     F_i[0] = 1.0 / rLamina_Strengths(0, 0) - 1.0 / rLamina_Strengths(0, 1);
     F_i[1] = 1.0 / rLamina_Strengths(0, 2) - 1.0 / rLamina_Strengths(1, 0);
     F_i[2] = 0.0;
 
     // Second, F_ij
-    Matrix F_ij = Matrix(5, 5, 0.0);
+    Matrix F_ij = ZeroMatrix(5, 5);
     F_ij.clear();
     F_ij(0, 0) = 1.0 / rLamina_Strengths(0, 0) / rLamina_Strengths(0, 1);	// 11
     F_ij(1, 1) = 1.0 / rLamina_Strengths(0, 2) / rLamina_Strengths(1, 0);	// 22
@@ -1102,7 +1105,7 @@ void ShellThickElement3D4N<TKinematics>::CalculateBMatrix(double xi, double eta,
     // shear ***************************************************************************************************
 
     // MITC modified shape functions
-    Matrix MITCShapeFunctions(2, 4, 0.0);
+    Matrix MITCShapeFunctions = ZeroMatrix(2, 4);
     MITCShapeFunctions(1, 0) = 1.0 - xi;
     MITCShapeFunctions(0, 1) = 1.0 - eta;
     MITCShapeFunctions(1, 2) = 1.0 + xi;
@@ -1132,7 +1135,19 @@ void ShellThickElement3D4N<TKinematics>::CalculateBMatrix(double xi, double eta,
     // transform the strain-displacement matrix from natural
     // to local coordinate system taking into account the element distortion
 
+#ifdef KRATOS_USE_EIGEN_BACKEND
+    // Same "virtual row swap" as the uBLAS slice(7, -1, 2) projection below:
+    // row 0 of the product goes to row 7 of B and row 1 to row 6.
+    {
+        const Matrix transformed_BN = prod(mitc_params.Transformation, BN);
+        for (std::size_t j = 0; j < transformed_BN.size2(); ++j) {
+            B(7, j) = transformed_BN(0, j);
+            B(6, j) = transformed_BN(1, j);
+        }
+    }
+#else
     project(B, slice(7, -1, 2), slice::all()) = prod(mitc_params.Transformation, BN);
+#endif
 
     // Explanation of the 'slice':
     // The MITC4Params class and the first part of this method were coded
@@ -1196,12 +1211,12 @@ void ShellThickElement3D4N<TKinematics>::CalculateAll(MatrixType& rLeftHandSideM
 
     // Instantiate all strain-displacement matrices.
 
-    Matrix B(8, 24, 0.0);
-    Vector Bdrilling(24, 0.0);
+    Matrix B = ZeroMatrix(8, 24);
+    Vector Bdrilling = ZeroVector(24);
 
     // Instantiate all section tangent matrices.
 
-    Matrix D(8, 8, 0.0);
+    Matrix D = ZeroMatrix(8, 8);
     double Ddrilling(0.0);
 
     // Instantiate strain and stress-resultant vectors
@@ -1421,12 +1436,12 @@ bool ShellThickElement3D4N<TKinematics>::TryCalculateOnIntegrationPoints_General
 
     // Instantiate all strain-displacement matrices.
 
-    Matrix B(8, 24, 0.0);
-    Vector Bdrilling(24, 0.0);
+    Matrix B = ZeroMatrix(8, 24);
+    Vector Bdrilling = ZeroVector(24);
 
     // Instantiate all section tangent matrices.
 
-    Matrix D(8, 8, 0.0);
+    Matrix D = ZeroMatrix(8, 8);
 
     // Instantiate strain and stress-resultant vectors
 

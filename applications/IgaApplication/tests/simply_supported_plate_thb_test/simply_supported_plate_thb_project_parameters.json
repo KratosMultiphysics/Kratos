@@ -1,0 +1,95 @@
+{
+    "problem_data": {
+        "problem_name": "simply_supported_plate_thb_test",
+        "echo_level": 0,
+        "parallel_type": "OpenMP",
+        "start_time": 0,
+        "end_time": 0.1
+    },
+    "solver_settings": {
+        "model_part_name": "IgaModelPart",
+        "domain_size": 3,
+        "echo_level": 0,
+        "buffer_size": 2,
+        "analysis_type": "linear",
+        "model_import_settings": {
+            "input_type": "use_input_model_part"
+        },
+        "material_import_settings": {
+            "materials_filename": "simply_supported_plate_thb_test/simply_supported_plate_thb_materials.json"
+        },
+        "time_stepping": {
+            "time_step": 0.1
+        },
+        "rotation_dofs": false,
+        "reform_dofs_at_each_step": false,
+        "compute_reactions": true,
+        "solver_type": "static",
+        "linear_solver_settings": {
+            "solver_type": "LinearSolversApplication.sparse_lu"
+        }
+    },
+    "modelers": [
+        {
+            "modeler_name": "CadIoModeler",
+            "Parameters": {
+                "cad_model_part_name": "IgaModelPart",
+                "geometry_file_name": "simply_supported_plate_thb_test/simply_supported_plate_thb_geometry.cad.json"
+            }
+        },
+        {
+            "modeler_name": "IgaModeler",
+            "Parameters": {
+                "cad_model_part_name": "IgaModelPart",
+                "analysis_model_part_name": "IgaModelPart",
+                "physics_file_name": "simply_supported_plate_thb_test/simply_supported_plate_thb_physics.iga.json"
+            }
+        }
+    ],
+    "processes": {
+        "dirichlet_process_list": [
+            {
+                "python_module": "assign_vector_variable_to_conditions_process",
+                "kratos_module": "KratosMultiphysics",
+                "Parameters": {
+                    "model_part_name": "IgaModelPart.Support",
+                    "variable_name": "DISPLACEMENT",
+                    "value": [0.0, 0.0, 0.0],
+                    "interval": [0.0, "End"]
+                }
+            },
+            {
+                "python_module": "assign_vector_variable_and_constraints_to_conditions_process",
+                "kratos_module": "IgaApplication",
+                "Parameters": {
+                    "model_part_name": "IgaModelPart.Coupling",
+                    "variable_name": "DISPLACEMENT",
+                    "value": [0.0, 0.0, 0.0],
+                    "interval": [0.0, "End"]
+                }
+            },
+            {
+                "python_module": "assign_vector_variable_and_constraints_to_conditions_process",
+                "kratos_module": "IgaApplication",
+                "Parameters": {
+                    "model_part_name": "IgaModelPart.Coupling",
+                    "variable_name": "ROTATION",
+                    "value": [0.0, 0.0, 0.0],
+                    "interval": [0.0, "End"]
+                }
+            }
+        ],
+        "neumann_process_list": [
+            {
+                "python_module": "assign_vector_variable_to_conditions_process",
+                "kratos_module": "KratosMultiphysics",
+                "Parameters": {
+                    "model_part_name": "IgaModelPart.Load",
+                    "variable_name": "SURFACE_LOAD",
+                    "value": [0.0, 0.0, -1.0],
+                    "interval": [0.0, "End"]
+                }
+            }
+        ]
+    }
+}

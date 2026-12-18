@@ -3,8 +3,8 @@
 namespace Kratos
 {
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::Initialize(const ProcessInfo& rCurrentProcessInfo)
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::Initialize(const ProcessInfo& rCurrentProcessInfo)
 {
     KRATOS_TRY
 
@@ -13,8 +13,8 @@ void SmallDisplacementParticle<TKernelType>::Initialize(const ProcessInfo& rCurr
     KRATOS_CATCH("")
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::InitializeMaterial()
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::InitializeMaterial()
 {
     KRATOS_TRY
 
@@ -32,15 +32,21 @@ void SmallDisplacementParticle<TKernelType>::InitializeMaterial()
     KRATOS_CATCH("")
 }
 
-template<class TKernelType>
-Element::Pointer SmallDisplacementParticle<TKernelType>::Clone( 
+template<class TKernelType, std::size_t TDim>
+bool SmallDisplacementParticle<TKernelType, TDim>::UseElementProvidedStrain() const
+{
+    return true;
+}
+
+template<class TKernelType, std::size_t TDim>
+Element::Pointer SmallDisplacementParticle<TKernelType, TDim>::Clone( 
     IndexType NewId, 
     NodesArrayType const& rThisNodes
     ) const
 {
     KRATOS_TRY
 
-    SmallDisplacementParticle<TKernelType>::Pointer p_new_elem = Kratos::make_intrusive<SmallDisplacementParticle<TKernelType>>
+    SmallDisplacementParticle<TKernelType, TDim>::Pointer p_new_elem = Kratos::make_intrusive<SmallDisplacementParticle<TKernelType, TDim>>
         (NewId, GetGeometry().Create(rThisNodes), pGetProperties());
     p_new_elem->SetData(this->GetData());
     p_new_elem->Set(Flags(*this));
@@ -52,16 +58,15 @@ Element::Pointer SmallDisplacementParticle<TKernelType>::Clone(
     KRATOS_CATCH("");
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::GetNodalValuesVector(VectorType& rNodalValues) const
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::GetNodalValuesVector(VectorType& rNodalValues) const
 {
-    const SizeType dimension = GetGeometry().WorkingSpaceDimension();
 
     const auto& r_neighbours = GetValue(NEIGHBOURS);
     const SizeType number_of_neighbours = r_neighbours.size();
 
-    if (rNodalValues.size() != dimension * number_of_neighbours){
-        rNodalValues.resize(dimension * number_of_neighbours, false);
+    if (rNodalValues.size() != TDim * number_of_neighbours){
+        rNodalValues.resize(TDim * number_of_neighbours, false);
     }
 
     IndexType index = 0;
@@ -72,28 +77,26 @@ void SmallDisplacementParticle<TKernelType>::GetNodalValuesVector(VectorType& rN
         const auto& r_displ = r_geom[0].FastGetSolutionStepValue(DISPLACEMENT);
         rNodalValues[index++] = r_displ[0];
         rNodalValues[index++] = r_displ[1];
-        if (dimension == 3){
+        if constexpr (TDim == 3){
             rNodalValues[index++] = r_displ[2];
         }
     }
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::EquationIdVector(
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::EquationIdVector(
     EquationIdVectorType& rResult,
     const ProcessInfo& rCurrentProcessInfo
     ) const
 {
     KRATOS_TRY
-    const SizeType dimension = GetGeometry().WorkingSpaceDimension();
-
     const auto& r_neighbours = GetValue(NEIGHBOURS);
     const SizeType number_of_neighbours = r_neighbours.size();
 
     IndexType local_index = 0;
 
-    if (rResult.size() != dimension * number_of_neighbours)
-        rResult.resize(dimension * number_of_neighbours, false);
+    if (rResult.size() != TDim * number_of_neighbours)
+        rResult.resize(TDim * number_of_neighbours, false);
 
     for (IndexType i = 0; i < number_of_neighbours; ++i){
         const auto& r_geom = r_neighbours[i]->GetGeometry();
@@ -102,50 +105,48 @@ void SmallDisplacementParticle<TKernelType>::EquationIdVector(
         
         rResult[local_index++] = r_geom[0].GetDof(DISPLACEMENT_X, xpos).EquationId();
         rResult[local_index++] = r_geom[0].GetDof(DISPLACEMENT_Y, xpos + 1).EquationId();
-        if (dimension == 3){
+        if constexpr (TDim == 3){
             rResult[local_index++] = r_geom[0].GetDof(DISPLACEMENT_Z, xpos + 2).EquationId();
         }
     }
     KRATOS_CATCH("")
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::GetDofList(
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::GetDofList(
     DofsVectorType& rElementalDofList,
     const ProcessInfo& rCurrentProcessInfo
     ) const
 {
     KRATOS_TRY
-    const SizeType dimension = this->GetGeometry().WorkingSpaceDimension();
 
-    const auto& r_neighbours = this->GetValue(NEIGHBOURS);
+    const auto& r_neighbours = GetValue(NEIGHBOURS);
     const SizeType number_of_neighbours = r_neighbours.size();
 
     IndexType index = 0;
 
-    if(rElementalDofList.size() != dimension * number_of_neighbours)
-        rElementalDofList.resize(dimension * number_of_neighbours);
+    if(rElementalDofList.size() != TDim * number_of_neighbours)
+        rElementalDofList.resize(TDim * number_of_neighbours);
 
     for (IndexType i = 0; i < number_of_neighbours; ++i){
         const auto& r_geom = r_neighbours[i]->GetGeometry();
 
         rElementalDofList[index++] = r_geom[0].pGetDof(DISPLACEMENT_X);
         rElementalDofList[index++] = r_geom[0].pGetDof(DISPLACEMENT_Y);
-        if (dimension == 3){
+        if constexpr (TDim == 3){
             rElementalDofList[index++] = r_geom[0].pGetDof(DISPLACEMENT_Z);
         }
     }
     KRATOS_CATCH("")
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::GetValuesVector(VectorType& rValues, int step) const
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::GetValuesVector(VectorType& rValues, int step) const
 {
     KRATOS_TRY
     const auto& r_neighbours = GetValue(NEIGHBOURS);
     const SizeType number_of_neighbours = r_neighbours.size();
-    const SizeType dimension = GetGeometry().WorkingSpaceDimension();
-    const SizeType mat_size = dimension * number_of_neighbours;
+    const SizeType mat_size = TDim * number_of_neighbours;
 
     if (rValues.size() != mat_size) rValues.resize(mat_size, false);
 
@@ -154,8 +155,8 @@ void SmallDisplacementParticle<TKernelType>::GetValuesVector(VectorType& rValues
         const auto& r_geom = r_neighbours[i]->GetGeometry();
 
         const array_1d<double, 3>& displacement = r_geom[0].FastGetSolutionStepValue(DISPLACEMENT, step);
-        const SizeType index = i * dimension;
-        for (unsigned int k = 0; k < dimension; ++k){
+        const SizeType index = i * TDim;
+        for (unsigned int k = 0; k < TDim; ++k){
             rValues[index + k] = displacement[k];
         }
     }
@@ -163,14 +164,13 @@ void SmallDisplacementParticle<TKernelType>::GetValuesVector(VectorType& rValues
 }
     
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::GetFirstDerivativesVector(VectorType& rValues, int step) const
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::GetFirstDerivativesVector(VectorType& rValues, int step) const
 {
     KRATOS_TRY
     const auto& r_neighbours = GetValue(NEIGHBOURS);
     const SizeType number_of_neighbours = r_neighbours.size();
-    const SizeType dimension = GetGeometry().WorkingSpaceDimension();
-    const SizeType mat_size = dimension * number_of_neighbours;
+    const SizeType mat_size = TDim * number_of_neighbours;
 
     if (rValues.size() != mat_size) rValues.resize(mat_size, false);
 
@@ -179,22 +179,21 @@ void SmallDisplacementParticle<TKernelType>::GetFirstDerivativesVector(VectorTyp
         const auto& r_geom = r_neighbours[i]->GetGeometry();
 
         const array_1d<double, 3>& velocity = r_geom[0].FastGetSolutionStepValue(VELOCITY, step);
-        const SizeType index = i * dimension;
-        for (unsigned int k = 0; k < dimension; ++k){
+        const SizeType index = i * TDim;
+        for (unsigned int k = 0; k < TDim; ++k){
             rValues[index + k] = velocity[k];
         }
     }
     KRATOS_CATCH("")
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::GetSecondDerivativesVector(VectorType& rValues, int step) const
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::GetSecondDerivativesVector(VectorType& rValues, int step) const
 {
     KRATOS_TRY
     const auto& r_neighbours = GetValue(NEIGHBOURS);
     const SizeType number_of_neighbours = r_neighbours.size();
-    const SizeType dimension = GetGeometry().WorkingSpaceDimension();
-    const SizeType mat_size = dimension * number_of_neighbours;
+    const SizeType mat_size = TDim * number_of_neighbours;
 
     if (rValues.size() != mat_size) rValues.resize(mat_size, false);
 
@@ -203,16 +202,16 @@ void SmallDisplacementParticle<TKernelType>::GetSecondDerivativesVector(VectorTy
         const auto& r_geom = r_neighbours[i]->GetGeometry();
 
         const array_1d<double, 3>& acceleration = r_geom[0].FastGetSolutionStepValue(ACCELERATION, step);
-        const SizeType index = i * dimension;
-        for (unsigned int k = 0; k < dimension; ++k){
+        const SizeType index = i * TDim;
+        for (unsigned int k = 0; k < TDim; ++k){
             rValues[index + k] = acceleration[k];
         }
     }
     KRATOS_CATCH("")
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::CalculateLocalSystem(
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::CalculateLocalSystem(
     MatrixType& rLHS,
     VectorType& rRHS,
     const ProcessInfo& rProcessInfo
@@ -227,8 +226,8 @@ void SmallDisplacementParticle<TKernelType>::CalculateLocalSystem(
     KRATOS_CATCH("")
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::CalculateLeftHandSide(
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::CalculateLeftHandSide(
     MatrixType& rLHS,
     const ProcessInfo& rProcessInfo
 )
@@ -244,8 +243,8 @@ void SmallDisplacementParticle<TKernelType>::CalculateLeftHandSide(
     KRATOS_CATCH("")
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::CalculateRightHandSide(
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::CalculateRightHandSide(
     VectorType& rRHS,
     const ProcessInfo& rProcessInfo
 )
@@ -260,8 +259,8 @@ void SmallDisplacementParticle<TKernelType>::CalculateRightHandSide(
     KRATOS_CATCH("")
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::CalculateAll(
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::CalculateAll(
     MatrixType& rLHS, 
     VectorType& rRHS,
     const ProcessInfo& rProcessInfo,
@@ -272,16 +271,15 @@ void SmallDisplacementParticle<TKernelType>::CalculateAll(
     KRATOS_TRY
     const auto&  r_geom = GetGeometry();
     const auto& r_props = GetProperties();
-    const SizeType domain_size = r_geom.WorkingSpaceDimension();
     const SizeType strain_size = mThisConstitutiveLaw->GetStrainSize();
     const double h = rProcessInfo.GetValue(SMOOTHING_LENGTH);
 
     // The neighbours of the particle are like the nodes belonging to the element in standard FEM
     const auto& r_neighbours = GetValue(NEIGHBOURS);
     const SizeType number_of_neigh = r_neighbours.size();
-    const SizeType mat_size = domain_size * number_of_neigh;
+    const SizeType mat_size = TDim * number_of_neigh;
 
-    KinematicVariables this_kinematic_variables(strain_size, domain_size, number_of_neigh);
+    KinematicVariables this_kinematic_variables(strain_size, TDim, number_of_neigh);
     ConstitutiveVariables this_constitutive_variables(strain_size);
     
     if (CalculateStiffnessMatrixFlag){
@@ -294,14 +292,12 @@ void SmallDisplacementParticle<TKernelType>::CalculateAll(
         noalias(rRHS) = ZeroVector(mat_size);
     }
 
-    VectorType nodal_values(mat_size), dkernel(domain_size), X_AB_target(domain_size), body_force(domain_size);
-    double kernel;
-    GetNodalValuesVector(nodal_values);
+    VectorType body_force(TDim);
 
     // Constitutive law 
     ConstitutiveLaw::Parameters cl_values(r_geom, r_props, rProcessInfo);
     auto& r_cl_options = cl_values.GetOptions();
-    r_cl_options.Set(ConstitutiveLaw::USE_ELEMENT_PROVIDED_STRAIN, true); //To compute the strain outside the CL
+    r_cl_options.Set(ConstitutiveLaw::USE_ELEMENT_PROVIDED_STRAIN, UseElementProvidedStrain());
     r_cl_options.Set(ConstitutiveLaw::COMPUTE_STRESS, true);
     if (CalculateStiffnessMatrixFlag){
         r_cl_options.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, true);
@@ -310,15 +306,14 @@ void SmallDisplacementParticle<TKernelType>::CalculateAll(
     }
     cl_values.SetStrainVector(this_constitutive_variables.StrainVector);
 
-    double gauss_weight = r_geom[0].GetValue(VOLUME);
+    double gauss_weight = r_geom[0].GetValue(INTEGRATION_WEIGHT);
     SPHElementUtilities::GetLocalBodyForces(*this, body_force);
 
-    CalculateKineamaticVariables(this_kinematic_variables, rProcessInfo);
+    CalculateKinematicVariables(this_kinematic_variables, rProcessInfo);
     CalculateConstitutiveVariables(this_constitutive_variables, this_kinematic_variables, cl_values, ConstitutiveLaw::StressMeasure_Cauchy);
 
     if (CalculateStiffnessMatrixFlag){
-        MatrixType temp = prod(this_constitutive_variables.C, this_kinematic_variables.B);
-        noalias(rLHS) = gauss_weight * prod(trans(this_kinematic_variables.B), temp);
+        noalias(rLHS) = gauss_weight * prod(trans(this_kinematic_variables.B), Matrix(prod(this_constitutive_variables.C, this_kinematic_variables.B)));
     }
 
     if (CalculateResidualVectorFlag){
@@ -329,8 +324,9 @@ void SmallDisplacementParticle<TKernelType>::CalculateAll(
     KRATOS_CATCH("")
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::CalculateKineamaticVariables(KinematicVariables& rThisKinematicVariables, const ProcessInfo& rProcessInfo)
+
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::CalculateKinematicVariables(KinematicVariables& rThisKinematicVariables, const ProcessInfo& rProcessInfo, int Step)
 {
     KRATOS_TRY
     auto& rW = rThisKinematicVariables.W;
@@ -338,81 +334,45 @@ void SmallDisplacementParticle<TKernelType>::CalculateKineamaticVariables(Kinema
 
     // Initialization of variables
     const auto& r_neighbours = this->GetValue(NEIGHBOURS);
+    const SizeType number_of_neigh = r_neighbours.size();
     const double h = rProcessInfo.GetValue(SMOOTHING_LENGTH);
 
-    const int domain_size = GetGeometry().WorkingSpaceDimension();
     const auto& IPcoords = GetGeometry()[0].GetInitialPosition();
 
     // Initialization of variables
     double kernel;
-    VectorType dkernel(domain_size), X_AB_target(domain_size);
+    VectorType dkernel(TDim), X_AB_target(TDim);
 
     for (IndexType i = 0; i < r_neighbours.size(); ++i){
         const auto& JPcoords = r_neighbours[i]->GetGeometry()[0].GetInitialPosition();
-        const double weight = r_neighbours[i]->GetGeometry()[0].GetValue(VOLUME);
+        const double volume = r_neighbours[i]->GetGeometry()[0].GetValue(VOLUME);
 
-        for (IndexType d = 0; d < domain_size; d++) X_AB_target[d] = IPcoords[d] - JPcoords[d];
+        for (IndexType d = 0; d < TDim; d++) X_AB_target[d] = IPcoords[d] - JPcoords[d];
 
         TKernelType::ComputeKernelValue(kernel, h, X_AB_target);
         TKernelType::ComputeKernelGradientValue(dkernel, h, X_AB_target);
         ComputeKernelCorrectionUtilities::ApplyKernelGradientCorrection(*this, kernel, dkernel);
 
-        rW[i] = weight * kernel;
-        for (IndexType d = 0; d < domain_size; d++){ 
-            rDW_DX(i, d) = weight * dkernel[d];
+        //rW[i] = weight * kernel;
+        for (IndexType d = 0; d < TDim; d++){ 
+            rDW_DX(i, d) = volume * dkernel[d];
         }
     }
 
-    if (GetGeometry().WorkingSpaceDimension() == 2){
-        Calculate2DB(rThisKinematicVariables.B, rThisKinematicVariables.DW_DX);
+    const int self_index = GetNeighbourPosition(r_neighbours);
+    rW[self_index] = 1.0; 
+
+    if constexpr (TDim == 2){
+        SPHElementUtilities::Calculate2DB(rThisKinematicVariables.B, IdentityMatrix(TDim), rThisKinematicVariables.DW_DX, number_of_neigh);
     } else {
-        Calculate3DB(rThisKinematicVariables.B, rThisKinematicVariables.DW_DX);
+        SPHElementUtilities::Calculate3DB(rThisKinematicVariables.B, IdentityMatrix(TDim), rThisKinematicVariables.DW_DX, number_of_neigh);
     }
 
     KRATOS_CATCH("")
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::Calculate2DB(MatrixType& rB, const MatrixType& rDW_DX)
-{
-    const SizeType number_of_neigh = GetValue(NEIGHBOURS).size();
-    const SizeType domain_size = GetGeometry().WorkingSpaceDimension();
-
-    rB.clear();
-
-    for (IndexType i =0; i < number_of_neigh; ++i){
-        const IndexType index = i * domain_size;
-        rB(0, index + 0) = rDW_DX(i, 0);
-        rB(1, index + 1) = rDW_DX(i, 1);
-        rB(2, index + 0) = rDW_DX(i, 1);
-        rB(2, index + 1) = rDW_DX(i, 0);
-    }
-}
-
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::Calculate3DB(MatrixType& rB, const MatrixType& rDW_DX)
-{
-    const SizeType number_of_neigh = GetValue(NEIGHBOURS).size();
-    const SizeType domain_size = GetGeometry().WorkingSpaceDimension();
-
-    rB.clear();
-
-    for (IndexType i =0; i < number_of_neigh; ++i){
-        const IndexType index = i * domain_size;
-        rB(0, index + 0) = rDW_DX(i, 0);
-        rB(1, index + 1) = rDW_DX(i, 1);
-        rB(2, index + 2) = rDW_DX(i, 2);
-        rB(3,index+0) = rDW_DX(i, 1);
-        rB(3,index+1) = rDW_DX(i, 0);
-        rB(4,index+1) = rDW_DX(i, 2);
-        rB(4,index+2) = rDW_DX(i, 1);
-        rB(5,index+0) = rDW_DX(i, 2);
-        rB(5,index+2) = rDW_DX(i, 0);
-    }
-}
-
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::CalculateAndAddExternalForcesContribution(
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::CalculateAndAddExternalForcesContribution(
     const VectorType& rW,
     const ProcessInfo& rProcessInfo,
     const VectorType& rBodyForce,
@@ -421,19 +381,18 @@ void SmallDisplacementParticle<TKernelType>::CalculateAndAddExternalForcesContri
 ) const 
 {
     const SizeType number_of_neigh = GetValue(NEIGHBOURS).size();
-    const SizeType domain_size = GetGeometry().WorkingSpaceDimension();
 
     for (IndexType i = 0; i < number_of_neigh; ++i){
-        const SizeType index = i * domain_size;
+        const SizeType index = i * TDim;
 
-        for (IndexType d = 0; d < domain_size; ++d){
+        for (IndexType d = 0; d < TDim; ++d){
             rRHS[index + d] += weight * rW[i] * rBodyForce[d];
         }
     }
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::CalculateConstitutiveVariables(
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::CalculateConstitutiveVariables(
     ConstitutiveVariables& rThisConstitutiveVariables,
     KinematicVariables& rThisKinematicVariables,
     ConstitutiveLaw::Parameters& rValues,
@@ -441,44 +400,52 @@ void SmallDisplacementParticle<TKernelType>::CalculateConstitutiveVariables(
 )
 {
     const SizeType number_of_neigh = GetValue(NEIGHBOURS).size();
-    const SizeType domain_size = GetGeometry().WorkingSpaceDimension();
-    const SizeType strain_size = mThisConstitutiveLaw->GetStrainSize();
-
     GetNodalValuesVector(rThisKinematicVariables.Displacement);
 
-    rValues.SetDeterminantF(1.0); 
-    rValues.SetDeformationGradientF(IdentityMatrix(domain_size));
-    rValues.SetConstitutiveMatrix(rThisConstitutiveVariables.C);
-    rValues.SetStressVector(rThisConstitutiveVariables.StressVector);
-
-    if (GetGeometry().WorkingSpaceDimension() == 2){
+    SetConstitutiveVariables(rThisKinematicVariables, rThisConstitutiveVariables, rValues);
+    
+    if constexpr (TDim == 2){
         for (IndexType i = 0; i < number_of_neigh; ++i){
-            rThisConstitutiveVariables.StrainVector[0] += rThisKinematicVariables.Displacement[domain_size * i] * rThisKinematicVariables.DW_DX(i, 0);
-            rThisConstitutiveVariables.StrainVector[1] += rThisKinematicVariables.Displacement[domain_size * i + 1] * rThisKinematicVariables.DW_DX(i, 1);
-            rThisConstitutiveVariables.StrainVector[2] += rThisKinematicVariables.Displacement[domain_size * i] * rThisKinematicVariables.DW_DX(i, 1) 
-                + rThisKinematicVariables.Displacement[domain_size * i + 1] * rThisKinematicVariables.DW_DX(i, 0);
+            rThisConstitutiveVariables.StrainVector[0] += rThisKinematicVariables.Displacement[TDim * i] * rThisKinematicVariables.DW_DX(i, 0);
+            rThisConstitutiveVariables.StrainVector[1] += rThisKinematicVariables.Displacement[TDim * i + 1] * rThisKinematicVariables.DW_DX(i, 1);
+            rThisConstitutiveVariables.StrainVector[2] += rThisKinematicVariables.Displacement[TDim * i] * rThisKinematicVariables.DW_DX(i, 1) 
+                + rThisKinematicVariables.Displacement[TDim * i + 1] * rThisKinematicVariables.DW_DX(i, 0);
         }
     } else {
         for (IndexType i = 0; i < number_of_neigh; ++i){
-            rThisConstitutiveVariables.StrainVector[0] += rThisKinematicVariables.Displacement[domain_size * i] * rThisKinematicVariables.DW_DX(i, 0);
-            rThisConstitutiveVariables.StrainVector[1] += rThisKinematicVariables.Displacement[domain_size * i + 1] * rThisKinematicVariables.DW_DX(i, 1);
-            rThisConstitutiveVariables.StrainVector[2] += rThisKinematicVariables.Displacement[domain_size * i + 2] * rThisKinematicVariables.DW_DX(i, 2);
-            rThisConstitutiveVariables.StrainVector[3] += rThisKinematicVariables.Displacement[domain_size * i] * rThisKinematicVariables.DW_DX(i, 1)
-                + rThisKinematicVariables.Displacement[domain_size * i + 1] * rThisKinematicVariables.DW_DX(i, 0);
-            rThisConstitutiveVariables.StrainVector[4] += rThisKinematicVariables.Displacement[domain_size * i + 1] * rThisKinematicVariables.DW_DX(i, 2)
-                + rThisKinematicVariables.Displacement[domain_size * i + 2] * rThisKinematicVariables.DW_DX(i, 1);
-            rThisConstitutiveVariables.StrainVector[5] += rThisKinematicVariables.Displacement[domain_size * i] * rThisKinematicVariables.DW_DX(i, 2)
-                + rThisKinematicVariables.Displacement[domain_size * i + 2] * rThisKinematicVariables.DW_DX(i, 0);
+            rThisConstitutiveVariables.StrainVector[0] += rThisKinematicVariables.Displacement[TDim * i] * rThisKinematicVariables.DW_DX(i, 0);
+            rThisConstitutiveVariables.StrainVector[1] += rThisKinematicVariables.Displacement[TDim * i + 1] * rThisKinematicVariables.DW_DX(i, 1);
+            rThisConstitutiveVariables.StrainVector[2] += rThisKinematicVariables.Displacement[TDim * i + 2] * rThisKinematicVariables.DW_DX(i, 2);
+            rThisConstitutiveVariables.StrainVector[3] += rThisKinematicVariables.Displacement[TDim * i] * rThisKinematicVariables.DW_DX(i, 1)
+                + rThisKinematicVariables.Displacement[TDim * i + 1] * rThisKinematicVariables.DW_DX(i, 0);
+            rThisConstitutiveVariables.StrainVector[4] += rThisKinematicVariables.Displacement[TDim * i + 1] * rThisKinematicVariables.DW_DX(i, 2)
+                + rThisKinematicVariables.Displacement[TDim * i + 2] * rThisKinematicVariables.DW_DX(i, 1);
+            rThisConstitutiveVariables.StrainVector[5] += rThisKinematicVariables.Displacement[TDim * i] * rThisKinematicVariables.DW_DX(i, 2)
+                + rThisKinematicVariables.Displacement[TDim * i + 2] * rThisKinematicVariables.DW_DX(i, 0);
         }
-    }
-
-    
+    } 
     
     mThisConstitutiveLaw->CalculateMaterialResponse(rValues, ThisStressMeasure);
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::CalculateMassMatrix(MatrixType& rMassMatrix, const ProcessInfo& rProcessInfo)
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::SetConstitutiveVariables(
+    KinematicVariables& rThisKinematicVariables,
+    ConstitutiveVariables& rThisConstitutiveVariables,
+    ConstitutiveLaw::Parameters& rValues
+)
+{
+    // Essential input parameters for the constitutive law
+    rValues.SetDeterminantF(1.0);
+    rValues.SetDeformationGradientF(IdentityMatrix(TDim));
+
+    // Space in which the resulta shall be saved
+    rValues.SetConstitutiveMatrix(rThisConstitutiveVariables.C);
+    rValues.SetStressVector(rThisConstitutiveVariables.StressVector);
+}
+
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::CalculateMassMatrix(MatrixType& rMassMatrix, const ProcessInfo& rProcessInfo)
 {
     KRATOS_TRY
     const auto& r_geom = GetGeometry();
@@ -486,8 +453,7 @@ void SmallDisplacementParticle<TKernelType>::CalculateMassMatrix(MatrixType& rMa
     const auto& r_neighbours = GetValue(NEIGHBOURS);
     const SizeType number_of_neigh = r_neighbours.size();
     
-    const SizeType dimension = r_geom.WorkingSpaceDimension();
-    const SizeType mat_size = dimension * number_of_neigh;
+    const SizeType mat_size = TDim * number_of_neigh;
     const double h = rProcessInfo.GetValue(SMOOTHING_LENGTH);
 
     if (rMassMatrix.size1() != mat_size || rMassMatrix.size2() != mat_size) rMassMatrix.resize(mat_size, mat_size, false);
@@ -496,9 +462,12 @@ void SmallDisplacementParticle<TKernelType>::CalculateMassMatrix(MatrixType& rMa
     KRATOS_ERROR_IF_NOT(r_prop.Has(DENSITY)) << "DENSITY has to be provided for the calculation of the Mass Matrix"<<std::endl;
     
     const double density = r_prop[DENSITY];
-    const double thickness = (dimension == 2 && r_prop.Has(THICKNESS)) ? r_prop[THICKNESS] : 1.0;
+    double thickness = 1.0;
+    if constexpr (TDim == 2) {
+        thickness = r_prop.Has(THICKNESS) ? r_prop[THICKNESS] : 1.0;
+    }
     const auto& GPcoords = r_geom[0].GetInitialPosition();
-    const double gauss_weight = r_geom[0].GetValue(VOLUME);
+    const double gauss_weight = r_geom[0].GetValue(INTEGRATION_WEIGHT);
 
     double factor = gauss_weight * density * thickness;
     bool compute_lumped_mass_matrix = SPHElementUtilities::ComputeLumpedMassMatrix(r_prop, rProcessInfo);
@@ -507,18 +476,18 @@ void SmallDisplacementParticle<TKernelType>::CalculateMassMatrix(MatrixType& rMa
         int this_id = this->Id();
         for (IndexType i = 0; i < number_of_neigh; ++i){
             if (this_id == r_neighbours[i]->Id()){
-                for (IndexType d = 0; d < dimension; ++d){
-                    rMassMatrix(dimension * i + d, dimension * i + d) = factor;
+                for (IndexType d = 0; d < TDim; ++d){
+                    rMassMatrix(TDim * i + d, TDim * i + d) = factor;
                 }
                 break;
             }
         }
     } else { // Consistent mass matrix
         
-        MatrixType MassMatrix(mat_size, dimension);
-        noalias(MassMatrix) = ZeroMatrix(mat_size, dimension);
+        MatrixType MassMatrix(mat_size, TDim);
+        noalias(MassMatrix) = ZeroMatrix(mat_size, TDim);
         
-        VectorType X_AB_target(dimension);
+        VectorType X_AB_target(TDim);
         double kernel, temp;
 
         for (IndexType i = 0; i < number_of_neigh; ++i){
@@ -526,17 +495,17 @@ void SmallDisplacementParticle<TKernelType>::CalculateMassMatrix(MatrixType& rMa
             const auto& IPcoords = r_neighbours[i]->GetGeometry()[0].GetInitialPosition();
             const double volume = r_neighbours[i]->GetGeometry()[0].GetValue(VOLUME);
 
-            for (IndexType d = 0; d < dimension; ++d){
+            for (IndexType d = 0; d < TDim; ++d){
                 X_AB_target[d] = GPcoords[d] - IPcoords[d];
             }
 
             TKernelType::ComputeKernelValue(kernel, h, X_AB_target);
             ComputeKernelCorrectionUtilities::ApplyKernelCorrection(*this, kernel);
 
-            MassMatrix(dimension * i, 0) = kernel * volume;
-            MassMatrix(dimension * i + 1, 1) = kernel * volume;
-            if (dimension == 3){
-                MassMatrix(dimension * i + 2, 2) = kernel * volume;
+            MassMatrix(TDim * i, 0) = kernel * volume;
+            MassMatrix(TDim * i + 1, 1) = kernel * volume;
+            if constexpr (TDim == 3){
+                MassMatrix(TDim * i + 2, 2) = kernel * volume;
             }
         }
 
@@ -547,23 +516,22 @@ void SmallDisplacementParticle<TKernelType>::CalculateMassMatrix(MatrixType& rMa
     KRATOS_CATCH("")
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::CalculateDampingMatrix(MatrixType& rDampingMatrix, const ProcessInfo& rProcessInfo)
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::CalculateDampingMatrix(MatrixType& rDampingMatrix, const ProcessInfo& rProcessInfo)
 {
     const auto& r_neighbours = GetValue(NEIGHBOURS);
-    const SizeType mat_size = GetGeometry().WorkingSpaceDimension() * r_neighbours.size();
+    const SizeType mat_size = TDim * r_neighbours.size();
 
     StructuralMechanicsElementUtilities::CalculateRayleighDampingMatrix(*this, rDampingMatrix, rProcessInfo, mat_size);
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::CalculateOnIntegrationPoints(const Variable<Vector>& rVariable, std::vector<Vector>& rOutput, const ProcessInfo& rProcessInfo)
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::CalculateOnIntegrationPoints(const Variable<Vector>& rVariable, std::vector<Vector>& rOutput, const ProcessInfo& rProcessInfo)
 {
-    if (rVariable == SPH_KERNEL_GRADIENT){
+    if (rVariable == SPH_KERNEL_GRADIENT){ // This variable is specific to SPH
         const auto& r_neighbours = this->GetValue(NEIGHBOURS);
         const double h = rProcessInfo.GetValue(SMOOTHING_LENGTH);
 
-        const int domain_size = GetGeometry().WorkingSpaceDimension();
         const auto& IPcoords = GetGeometry()[0].GetInitialPosition();
 
         IndexType index = 0;
@@ -572,59 +540,101 @@ void SmallDisplacementParticle<TKernelType>::CalculateOnIntegrationPoints(const 
         for (auto& JP : r_neighbours){
             const auto& JPcoords = JP->GetGeometry()[0].GetInitialPosition();
 
-            VectorType X_AB_target(domain_size);
-            for (IndexType d = 0; d < domain_size; d++){
+            VectorType X_AB_target(TDim);
+            for (IndexType d = 0; d < TDim; d++){
                 X_AB_target[d] = IPcoords[d] - JPcoords[d];
             }
 
-            VectorType dkernel(domain_size);
+            VectorType dkernel(TDim);
             TKernelType::ComputeKernelGradientValue(dkernel, h, X_AB_target);
             rOutput[index] = dkernel;
             ++index;
         }
-    } else if (mThisConstitutiveLaw->Has(rVariable)){  // At the moment this funtion is never called because the Point2D/Point3D geometries does not have an integration point
-        const SizeType strain_size = mThisConstitutiveLaw->GetStrainSize();
-        rOutput.resize(1, ZeroVector(strain_size));
-        mThisConstitutiveLaw->GetValue(rVariable, rOutput[0]);
+    } else if (mThisConstitutiveLaw->Has(rVariable)){
+        GetValueOnConstitutiveLaw(rVariable, rOutput);
+    } else {
+        CalculateOnConstitutiveLaw(rVariable, rOutput, rProcessInfo);
     }
 }
 
-template<class TKernelType>
-void SmallDisplacementParticle<TKernelType>::CalculateOnIntegrationPoints(const Variable<double>& rVariable, std::vector<double>& rOutput, const ProcessInfo& rProcessInfo)
+template<class TKernelType, std::size_t TDim>
+void SmallDisplacementParticle<TKernelType, TDim>::CalculateOnIntegrationPoints(const Variable<double>& rVariable, std::vector<double>& rOutput, const ProcessInfo& rProcessInfo)
 {
-    if (rVariable == SPH_KERNEL){
-        const auto& r_neighbours = this->GetValue(NEIGHBOURS);
+    const auto& r_geom = GetGeometry();
+    const auto& r_props = GetProperties();
+    const SizeType dimension = r_geom.WorkingSpaceDimension();
+
+    const auto& r_neighbours = this->GetValue(NEIGHBOURS);
+    const SizeType number_of_neigh = r_neighbours.size();
+
+    rOutput.resize(1);
+
+    if (rVariable == SPH_KERNEL){  // This variable is specific to SPH
         const double h = rProcessInfo.GetValue(SMOOTHING_LENGTH);
+        const auto& IPcoords = r_geom[0].GetInitialPosition();
 
-        const int domain_size = GetGeometry().WorkingSpaceDimension();
-        const auto& IPcoords = GetGeometry()[0].GetInitialPosition();
+        VectorType X_AB_target(TDim); 
+        double kernel;
+        rOutput.resize(number_of_neigh);
 
-        IndexType index = 0;
-        rOutput.resize(r_neighbours.size());
+        for (IndexType i = 0; i < number_of_neigh; ++i){
+            const auto& JPcoords = r_neighbours[i]->GetGeometry()[0].GetInitialPosition();
+            
+            for (IndexType d = 0; d < TDim; d++) X_AB_target[d] = IPcoords[d] - JPcoords[d];
 
-        for (auto& JP : r_neighbours){
-            const auto& JPcoords = JP->GetGeometry()[0].GetInitialPosition();
-
-            VectorType X_AB_target(domain_size);
-            for (IndexType d = 0; d < domain_size; d++){
-                X_AB_target[d] = IPcoords[d] - JPcoords[d];
-            }
-
-            double kernel;
             TKernelType::ComputeKernelValue(kernel, h, X_AB_target);
-            rOutput[index] = kernel;
-            ++index;
+            rOutput[i] = kernel;
         }
+    } else if (rVariable == STRAIN_ENERGY){
+        const SizeType strain_size = mThisConstitutiveLaw->GetStrainSize();
+        KinematicVariables this_kinematic_variables(strain_size, dimension, number_of_neigh);
+        ConstitutiveVariables this_constitutive_variables(strain_size);
+
+        ConstitutiveLaw::Parameters cl_values(r_geom, r_props, rProcessInfo);
+
+        // Set constitutive law flags:
+        Flags& r_cl_options = cl_values.GetOptions();
+        r_cl_options.Set(ConstitutiveLaw::USE_ELEMENT_PROVIDED_STRAIN, UseElementProvidedStrain());
+        r_cl_options.Set(ConstitutiveLaw::COMPUTE_STRESS, true);
+        r_cl_options.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, false);
+
+        // If strain has to be computed inside of the constitutive law with PK2
+        cl_values.SetStrainVector(this_constitutive_variables.StrainVector);
+            
+        this->CalculateKinematicVariables(this_kinematic_variables, rProcessInfo);
+        this->SetConstitutiveVariables(this_kinematic_variables, this_constitutive_variables, cl_values);
+
+        MatrixType F_3d = ZeroMatrix(3,3);
+        for (int i = 0; i < dimension; ++i){
+            for (int j = 0; j < dimension; ++j){
+                F_3d(i,j) = this_kinematic_variables.F(i,j);
+            }
+        }
+        F_3d(2,2) = 1.0;
+
+        cl_values.SetDeterminantF(MathUtils<double>::Det(F_3d));
+        cl_values.SetDeformationGradientF(F_3d);
+
+        double StrainEnergy = 0.0;
+        mThisConstitutiveLaw->CalculateValue(cl_values, STRAIN_ENERGY, StrainEnergy);
+        rOutput[0] = StrainEnergy;
+    } else if (mThisConstitutiveLaw->Has(rVariable)){
+        GetValueOnConstitutiveLaw(rVariable, rOutput);
+    } else {
+        CalculateOnConstitutiveLaw(rVariable, rOutput, rProcessInfo);
     }
 }
 
-template<class TKernelType>
-int SmallDisplacementParticle<TKernelType>::Check(const ProcessInfo& rCurrentProcessInfo) const 
+template<class TKernelType, std::size_t TDim>
+int SmallDisplacementParticle<TKernelType, TDim>::Check(const ProcessInfo& rCurrentProcessInfo) const
 {
     KRATOS_TRY
 
     KRATOS_ERROR_IF(this->Id() < 1)<<"Particle element with invalid Id"<< this->Id() << std::endl;
-    KRATOS_ERROR_IF(this->GetGeometry().size() != 1) << "Particle element" << this->Id() << "must have exactly 1 node, found " << this->GetGeometry().size() << std::endl;
+    KRATOS_ERROR_IF(GetGeometry().size() != 1) << "Particle element" << this->Id() << "must have exactly 1 node, found " << GetGeometry().size() << std::endl;
+    KRATOS_ERROR_IF(GetGeometry().WorkingSpaceDimension() != TDim)
+        << "Particle element " << this->Id() << " was instantiated for " << TDim
+        << "D but received a " << GetGeometry().WorkingSpaceDimension() << "D geometry." << std::endl;
 
     const auto& r_prop = GetProperties();
 
@@ -637,7 +647,7 @@ int SmallDisplacementParticle<TKernelType>::Check(const ProcessInfo& rCurrentPro
     KRATOS_ERROR_IF_NOT(this->Has(NEIGHBOURS)) 
         << "NEIGHBOURS variable is not defined for element with ID: " << this->Id() << std::endl;
 
-    const auto& r_neighbours = this->GetValue(NEIGHBOURS);
+    const auto& r_neighbours = GetValue(NEIGHBOURS);
     
     KRATOS_ERROR_IF(r_neighbours.size() == 0) 
         << "Element with ID " << this->Id() << " has no neighbours assigned." << std::endl;
@@ -651,12 +661,7 @@ int SmallDisplacementParticle<TKernelType>::Check(const ProcessInfo& rCurrentPro
     KRATOS_CATCH("")
 }
 
-template class SmallDisplacementParticle<CubicKernel2D>;
-template class SmallDisplacementParticle<CubicKernel3D>;
+template class SmallDisplacementParticle<CubicKernel2D, 2>;
+template class SmallDisplacementParticle<CubicKernel3D, 3>;
 
 }
-
-
-
-
-

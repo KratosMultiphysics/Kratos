@@ -19,6 +19,8 @@ ResidualBasedBlockBuilderAndSolverWithMassAndDamping = (
 FindNeighbourElementsOfConditionsProcess = (
     KratosGeo.FindNeighbourElementsOfConditionsProcess
 )
+CreateGeoMechanicsResidualCriterion = KratosGeo.CreateGeoMechanicsResidualCriterion
+GeoMechanicsResidualCriteria = KratosGeo.GeoMechanicsResidualCriteria
 
 # Schemes
 BackwardEulerQuasistaticPwScheme = KratosGeo.BackwardEulerQuasistaticPwScheme
@@ -38,6 +40,7 @@ GeoMechanicsNewtonRaphsonErosionProcessStrategy = (
     KratosGeo.GeoMechanicsNewtonRaphsonErosionProcessStrategy
 )
 GeoMechanicsQuasiNewtonStrategy = KratosGeo.GeoMechanicsQuasiNewtonStrategy
+GeoMechanicsNewtonRaphsonStrategyWithSeepage = KratosGeo.GeoMechanicsNewtonRaphsonStrategyWithSeepage
 
 # Processes
 ApplyCPhiReductionProcess = KratosGeo.ApplyCPhiReductionProcess
@@ -49,6 +52,7 @@ ApplyInitialUniformStressField = KratosGeo.ApplyInitialUniformStressField
 ApplyK0ProcedureProcess = KratosGeo.ApplyK0ProcedureProcess
 ApplyNormalLoadTableProcess = KratosGeo.ApplyNormalLoadTableProcess
 ApplyScalarConstraintTableProcess = KratosGeo.ApplyScalarConstraintTableProcess
+ApplySeepageBoundaryProcess = KratosGeo.ApplySeepageBoundaryProcess
 ApplyVectorConstraintTableProcess = KratosGeo.ApplyVectorConstraintTableProcess
 CalculateIncrementalMotionProcess = KratosGeo.CalculateIncrementalMotionProcess
 CalculateTotalMotionProcess = KratosGeo.CalculateTotalMotionProcess
@@ -92,6 +96,7 @@ GEO_PLASTICITY_STATUS = KratosGeo.GEO_PLASTICITY_STATUS
 HYDRAULIC_DISCHARGE = KratosGeo.HYDRAULIC_DISCHARGE
 HYDRAULIC_HEAD = KratosGeo.HYDRAULIC_HEAD
 LOCAL_STRESS_VECTOR = KratosGeo.LOCAL_STRESS_VECTOR
+NODAL_WATER_FLOW_RATE = KratosGeo.NODAL_WATER_FLOW_RATE
 NORMAL_FLUID_FLUX = KratosGeo.NORMAL_FLUID_FLUX
 NORMAL_HEAT_FLUX = KratosGeo.NORMAL_HEAT_FLUX
 PERMEABILITY_MATRIX = KratosGeo.PERMEABILITY_MATRIX
@@ -105,6 +110,7 @@ TOTAL_DISPLACEMENT_Y = KratosGeo.TOTAL_DISPLACEMENT_Y
 UMAT_PARAMETERS = KratosGeo.UMAT_PARAMETERS
 WIND_SPEED = KratosGeo.WIND_SPEED
 RETENTION_LAW = KratosGeo.RETENTION_LAW
+OCR = KratosGeo.OCR
 
 # Try to import component variables from the base C++ module
 _component_vars = [

@@ -308,15 +308,22 @@ class NavierStokesTwoFluidsHydraulicFractionalSolver(FluidSolver):
             water_volume_after_transport = KratosCFD.FluidAuxiliaryUtilities.CalculateFluidNegativeVolume(self.GetComputingModelPart())
             water_cut_volume_after_transport = KratosCFD.FluidAuxiliaryUtilities.CalculateFluidCutElementsNegativeVolume(self.GetComputingModelPart())
             absolute_water_volume_error = water_volume_after_transport -  self.__initial_water_system_volume
-            water_cut_element_error = absolute_water_volume_error /water_cut_volume_after_transport
             air_cut_volume_after_transport = KratosCFD.FluidAuxiliaryUtilities.CalculateFluidCutElementsPositiveVolume(self.GetComputingModelPart())
-            air_cut_element_error = absolute_water_volume_error / air_cut_volume_after_transport
+            # If there are no cut elements there is no interface to apply the mass source to.
+            # The accumulated error is kept and corrected once the interface is present again.
+            if water_cut_volume_after_transport > 0.0 and air_cut_volume_after_transport > 0.0:
+                water_cut_element_error = absolute_water_volume_error / water_cut_volume_after_transport
+                air_cut_element_error = absolute_water_volume_error / air_cut_volume_after_transport
+            else:
+                water_cut_element_error = 0.0
+                air_cut_element_error = 0.0
+                KratosMultiphysics.Logger.PrintWarning(self.__class__.__name__, "No mass source is being applied since no cut elements are found.")
         else:
             water_cut_element_error = 0.0
             air_cut_element_error =0.0
 
         self.main_model_part.ProcessInfo.SetValue(KratosCFD.WATER_VOLUME_ERROR, water_cut_element_error)
-        self.main_model_part.ProcessInfo.SetValue(KratosCFD.AIR_VOLUME_ERROR, air_cut_element_error)
+        self.main_model_part.ProcessInfo.SetValue(KratosCFD.AIR_VOLUME_ERROR, -air_cut_element_error)
 
     def __CalculateArtificialViscosity(self):
         properties_1 = self.main_model_part.Properties[1]

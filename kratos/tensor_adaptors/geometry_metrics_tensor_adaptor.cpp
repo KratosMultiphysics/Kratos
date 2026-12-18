@@ -32,7 +32,7 @@ DenseVector<unsigned int> GetShape(
 {
     switch (CurrentMetric) {
         case GeometryMetricsTensorAdaptor::Metric::DomainSize:
-            return DenseVector<unsigned int>(1, NumberOfEntities);
+            return CreateFilled<DenseVector<unsigned int>>(1, NumberOfEntities);
     }
 
     return DenseVector<unsigned int>(0);
@@ -149,6 +149,20 @@ std::string GeometryMetricsTensorAdaptor::Info() const
     }
     info << ", " << BaseType::Info();
     return info.str();
+}
+
+void GeometryMetricsTensorAdaptor::save(Serializer& rSerializer) const
+{
+    KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, BaseType);
+    rSerializer.save("Metric", static_cast<int>(mMetric));
+}
+
+void GeometryMetricsTensorAdaptor::load(Serializer& rSerializer)
+{
+    KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, BaseType);
+    int metric;
+    rSerializer.load("Metric", metric);
+    mMetric = static_cast<Metric>(metric);
 }
 
 template KRATOS_API(KRATOS_CORE) GeometryMetricsTensorAdaptor::GeometryMetricsTensorAdaptor(ModelPart::GeometryContainerType::Pointer, GeometryMetricsTensorAdaptor::Metric);

@@ -19,20 +19,22 @@ namespace Kratos
 
 using SizeType = std::size_t;
 
-template<class TKernelType>
-class KRATOS_API(SPH_APPLICATION) TotalLagrangianDisplacementParticle: public SmallDisplacementParticle<TKernelType>
+template<class TKernelType, std::size_t TDim>
+class KRATOS_API(SPH_APPLICATION) TotalLagrangianDisplacementParticle: public SmallDisplacementParticle<TKernelType, TDim>
 {
+
 public: 
 
-    using BaseType = SmallDisplacementParticle<TKernelType>;
+    using BaseType = SmallDisplacementParticle<TKernelType, TDim>;
 
     using GeometryType = typename BaseType::GeometryType;
     using PropertiesType = typename BaseType::PropertiesType;
     using IndexType = typename BaseType::IndexType;
     using MatrixType = typename BaseType::MatrixType;
     using VectorType = typename BaseType::VectorType;
-    using SizeType = typename BaseType::SizeType;
     using NodesArrayType = typename BaseType::NodesArrayType;
+    using EquationIdVectorType = typename BaseType::EquationIdVectorType;
+    using DofsVectorType = typename BaseType::DofsVectorType;
     
     using KinematicVariables = typename BaseType::KinematicVariables;
     using ConstitutiveVariables = typename BaseType::ConstitutiveVariables;
@@ -93,16 +95,9 @@ public:
     void FinalizeSolutionStep(const ProcessInfo& rCurrentProcessInfo) override;
 
     /**
-     * @brief This function tells the position of the particle in the list of neighbours
+     * @brief This method returns if the element provides the strain
      */
-    int GetNeighbourPosition(const std::vector<Element::Pointer>& rNeighbours) const
-    {
-        int i = 0; 
-        
-        while (i<rNeighbours.size() && this->Id() != rNeighbours[i]->Id()) i++;
-
-        return i;
-    }
+    virtual bool UseElementProvidedStrain() const;
 
     /**
      * @brief This functions calculates both the RHS and the LHS
@@ -125,7 +120,8 @@ public:
      */
     virtual void CalculateKinematicVariables(
         KinematicVariables& rThisKinematicVariables, 
-        const ProcessInfo& rCurrentProcessInfo
+        const ProcessInfo& rCurrentProcessInfo,
+        int Step = 0
     );
 
     /**
@@ -142,24 +138,6 @@ public:
     );
 
     /**
-     * @brief This function computes the deformation matrix B for 2D simulations
-     */
-    void Calculate2DB(
-        MatrixType& rB,
-        const MatrixType& rF,
-        const MatrixType& rDW_DX
-    );
-
-    /**
-     * @brief This function computes the deformation matrix B for 3D simulations 
-     */
-    void Calculate3DB(
-        MatrixType& rB,
-        const MatrixType& rF,
-        const MatrixType& rDW_DX
-    );
-
-    /**
      * @brief This function is called to initialize the constitutive variables
      */
     virtual void CalculateConstitutiveVariables(
@@ -172,9 +150,9 @@ public:
     /**
      * @brief This function is called to set the variables for the constitutive law
      */
-    virtual void SetConstitutiveLawVariables(
-        ConstitutiveVariables& rThisConstitutiveVariables,
+    virtual void SetConstitutiveVariables(
         KinematicVariables& rThisKinematicVariables,
+        ConstitutiveVariables& rThisConstitutiveVariables,
         ConstitutiveLaw::Parameters& rValues
     );
     
