@@ -183,13 +183,18 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         .def("AssembleEntry", &DistributedSystemVector<double,IndexType>::AssembleEntry)
         .def("GetLocalData", [](DistributedSystemVector<double,IndexType>& self) {
             // zero-copy view over the Local part [0, LocalSize()) of the values buffer
-            return CreateNumpyView(self, self.GetLocalData().as_span());
+            return CreateNumpyView(self, self.GetLocalData());
         })
         .def("CopyLocalDataAsVector", [](const DistributedSystemVector<double,IndexType>& self) {
-            return self.GetLocalData().ToDenseVector();
+            const auto r_local_data = self.GetLocalData();
+            DenseVector<double> local_data(r_local_data.size(), false);
+            for (IndexType i = 0; i < r_local_data.size(); ++i) {
+                local_data[i] = r_local_data[i];
+            }
+            return local_data;
         })
         .def_buffer([](DistributedSystemVector<double,IndexType>& self) -> py::buffer_info {
-            const auto& r_local_data = self.GetLocalData().as_span();
+            const auto& r_local_data = self.GetLocalData();
             return py::buffer_info(
                 r_local_data.data(),
                 sizeof(double),
@@ -279,7 +284,14 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         .def("__isub__", [](DistributedSystemVector<double,IndexType>& self, const DistributedSystemVector<double,IndexType>& other_vec) -> DistributedSystemVector<double,IndexType>& {self -= other_vec;  return self;}, py::is_operator() )
         .def("__imul__", [](DistributedSystemVector<double,IndexType>& self, const double& value) -> DistributedSystemVector<double,IndexType>& { self*=value; return self;}, py::is_operator() )
         .def("__itruediv__", [](DistributedSystemVector<double,IndexType>& self, const double& value) -> DistributedSystemVector<double,IndexType>& { self/=value; return self;} , py::is_operator())
-        .def("SetLocalData", [](DistributedSystemVector<double,IndexType>& self, const DenseVector<double>& data) { self.GetLocalData() = data; })
+        .def("SetLocalData", [](DistributedSystemVector<double,IndexType>& self, const DenseVector<double>& data) {
+            auto& r_local_data = self.GetLocalData();
+            KRATOS_ERROR_IF(r_local_data.size() != data.size())
+                << "Size mismatch in SetLocalData: " << r_local_data.size() << " vs " << data.size() << std::endl;
+            for (IndexType i = 0; i < r_local_data.size(); ++i) {
+                r_local_data[i] = data[i];
+            }
+        })
         .def("Assign", [](DistributedSystemVector<double,IndexType>& self, const DistributedSystemVector<double,IndexType>& other_vec){self = other_vec; } )
         .def("Add", [](DistributedSystemVector<double,IndexType>& self, const DistributedSystemVector<double,IndexType>& other_vec){self += other_vec; } )
         .def("Sub", [](DistributedSystemVector<double,IndexType>& self, const DistributedSystemVector<double,IndexType>& other_vec){self -= other_vec;  } )
@@ -329,7 +341,7 @@ void AddDistributedSparseMatricesToPython(pybind11::module& m)
         .def("GetOffDiagonalBlock", [](DistributedCsrMatrix<double,IndexType>& self) -> CsrMatrix<double,IndexType>&
              {return self.GetOffDiagonalBlock();}, py::return_value_policy::reference_internal)
         .def("GetOffDiagonalLocalIds", [](DistributedCsrMatrix<double,IndexType>& self)
-             {return self.GetOffDiagonalLocalIds();}, py::return_value_policy::reference_internal)
+             {return self.GetOffDiagonalLocalIds();})
         .def("GetOffDiagonalGlobalIds", [](DistributedCsrMatrix<double,IndexType>& self)
             {
                 return std::vector<IndexType>(self.GetOffDiagonalGlobalIds().begin(), self.GetOffDiagonalGlobalIds().end());

@@ -43,15 +43,15 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
             owner_conn = [c for idx, c in enumerate(all_conn) if (idx % nranks) == rank]
         return all_conn, owner_conn, total_dofs
 
-    def BuildContributions(self, connectivities):
+    def BuildContributions(self, connectivities, xp=np):
         """Deterministic asymmetric elemental contributions and RHS values."""
         n = len(connectivities)
-        lhs = np.zeros((n, 2, 2), dtype=np.float64)
-        rhs = np.zeros((n, 2), dtype=np.float64)
+        lhs = xp.zeros((n, 2, 2), dtype=xp.float64)
+        rhs = xp.zeros((n, 2), dtype=xp.float64)
         for e_idx, c in enumerate(connectivities):
             seed = float(c[0] + 1)
-            lhs[e_idx] = [[4.0 * seed, -1.2 * seed], [-1.1 * seed, 3.5 * seed]]
-            rhs[e_idx] = [2.0 * seed, -0.5 * seed]
+            lhs[e_idx] = xp.array([[4.0 * seed, -1.2 * seed], [-1.1 * seed, 3.5 * seed]])
+            rhs[e_idx] = xp.array([2.0 * seed, -0.5 * seed])
         return lhs, rhs
 
     def BuildSerialReference(self, all_conn, total_dofs):
@@ -74,8 +74,9 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
         return A_ser, b_ser
 
     def GatherVector(self, comm, dist_vector, total_dofs):
-        """Import the full distributed vector onto every rank (uniform participation
-        is required by the point-to-point importer)."""
+        """Return the full vector (all global entries) on every rank so that tests can
+        compare it against the serial reference. Every rank requests all global IDs
+        from their owner ranks, so all ranks take part in the point-to-point exchange."""
         all_ids = list(range(total_dofs))
         importer = KratosMultiphysics.mpi.DistributedVectorImporter(
             comm, all_ids, dist_vector.GetNumbering())
@@ -173,6 +174,16 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
             self.assertFalse(A.Has(0, 2))
 
     def test_bulk_assembly_indices_and_serial_equivalence(self):
+        self._run_bulk_assembly_indices_and_serial_equivalence(np)
+
+    def test_bulk_assembly_indices_and_serial_equivalence_cupy(self):
+        try:
+            import cupy as xp
+        except ImportError:
+            self.skipTest("cupy is not available")
+        self._run_bulk_assembly_indices_and_serial_equivalence(xp)
+
+    def _run_bulk_assembly_indices_and_serial_equivalence(self, xp):
         comm = KratosMultiphysics.Testing.GetDefaultDataCommunicator()
         rank = comm.Rank()
         nranks = comm.Size()
@@ -188,9 +199,10 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
         A = KratosMultiphysics.mpi.DistributedCsrMatrix(dist_graph)
         b = KratosMultiphysics.mpi.DistributedSystemVector(dist_graph)
 
-        # 1. bulk index lookup from the NumPy connectivities (empty on ranks without owned elements)
+        # 1. bulk index lookup from the connectivities (empty on ranks without owned elements)
+        # the Kratos bindings consume NumPy arrays, so convert the xp array to host NumPy
         if len(owner_conn) > 0:
-            conn_np = np.asarray(owner_conn, dtype=np.int32)
+            conn_np = np.asarray(xp.asarray(owner_conn, dtype=xp.int32))
         else:
             conn_np = np.zeros((0, 2), dtype=np.int32)
 
@@ -240,27 +252,29 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
 
         # 2. assemble twice: SetValue/BeginAssemble must zero the non-local staging
         # buffers so stale contributions never accumulate across cycles
-        lhs_contrib, rhs_contrib = self.BuildContributions(owner_conn)
+        lhs_contrib, rhs_contrib = self.BuildContributions(owner_conn, xp)
+        lhs_contrib_np = np.asarray(lhs_contrib)
+        rhs_contrib_np = np.asarray(rhs_contrib)
 
         def AssembleOnce():
             A.SetValue(0.0)
             b.SetValue(0.0)
             A.BeginAssemble()
             b.BeginAssemble()
-            A.AssembleWithCsrIndices(lhs_contrib, lhs_indices)
-            b.AssembleWithVectorIndices(rhs_contrib, rhs_indices)
+            A.AssembleWithCsrIndices(lhs_contrib_np, lhs_indices)
+            b.AssembleWithVectorIndices(rhs_contrib_np, rhs_indices)
             A.FinalizeAssemble()
             b.FinalizeAssemble()
 
         AssembleOnce()
-        A_after_cycle_1 = np.array(A.value_data())
-        b_after_cycle_1 = np.array(b.value_data())
+        A_after_cycle_1 = xp.array(A.value_data())
+        b_after_cycle_1 = xp.array(b.value_data())
 
         AssembleOnce()
-        np.testing.assert_allclose(
-            np.array(A.value_data()), A_after_cycle_1, rtol=1e-14, atol=1e-14)
-        np.testing.assert_allclose(
-            np.array(b.value_data()), b_after_cycle_1, rtol=1e-14, atol=1e-14)
+        xp.testing.assert_allclose(
+            xp.array(A.value_data()), A_after_cycle_1, rtol=1e-14, atol=1e-14)
+        xp.testing.assert_allclose(
+            xp.array(b.value_data()), b_after_cycle_1, rtol=1e-14, atol=1e-14)
 
         # 3. numerical equivalence against the serial reference assembled on rank 0
         # NOTE: all collective calls (ToSerialCSR, the importer, TransposeSpMV) must run
@@ -298,8 +312,8 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
         if rank == 0:
             A_ser, b_ser = self.BuildSerialReference(all_conn, total_dofs)
 
-            np.testing.assert_allclose(
-                A_gathered.value_data(), A_ser.value_data(), rtol=1e-13, atol=1e-13)
+            xp.testing.assert_allclose(
+                xp.asarray(A_gathered.value_data()), xp.asarray(A_ser.value_data()), rtol=1e-13, atol=1e-13)
             self.assertVectorAlmostEqual(b_gathered, np.asarray(b_ser.value_data()), places=10)
 
             y_ser = KratosMultiphysics.SystemVector(total_dofs)
@@ -320,8 +334,8 @@ class TestDistributedContiguousBulkAssembly(KratosUnittest.TestCase):
             rhs_ser = b_ser.copy()
             A_ser.ApplyHomogeneousDirichlet(free_ser, diag_value, rhs_ser)
 
-            np.testing.assert_allclose(
-                A_dist_dirichlet.value_data(), A_ser.value_data(), rtol=1e-13, atol=1e-13)
+            xp.testing.assert_allclose(
+                xp.asarray(A_dist_dirichlet.value_data()), xp.asarray(A_ser.value_data()), rtol=1e-13, atol=1e-13)
             self.assertVectorAlmostEqual(rhs_gathered, np.asarray(rhs_ser.value_data()), places=10)
 
     def test_empty_container_safety_on_interior_ranks(self):

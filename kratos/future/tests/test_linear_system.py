@@ -71,12 +71,10 @@ class TestLinearSystem(KratosUnittest.TestCase):
 
         # Create vectors
         b = KratosMultiphysics.SystemVector(2)
-        b.SetValue(0.0)
         b.BeginAssemble()
         b.Assemble([1.0,1.0], [0,1])
         b.FinalizeAssemble()
         x = KratosMultiphysics.SystemVector(2)
-        x.SetValue(0.0)
 
         # Create a matrix-based linear operator
         csr_lin_op = KratosMultiphysics.Future.SparseMatrixLinearOperator(A)

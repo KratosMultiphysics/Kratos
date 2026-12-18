@@ -33,7 +33,6 @@
 #include "utilities/parallel_utilities.h"
 #include "utilities/atomic_utilities.h"
 #include "utilities/reduction_utilities.h"
-#include "utilities/sorted_range_utilities.h"
 
 namespace Kratos
 {
@@ -64,148 +63,6 @@ public:
     typedef TDataType value_type;
     typedef TIndexType IndexType;
     typedef int MpiIndexType;
-
-    /**
-     * @brief Lightweight non-owning view over the local portion [0, LocalSize()) of the contiguous buffer.
-     * @details Compatible across both uBLAS and AMatrix backends, and satisfies all vector concepts required
-     *          by CsrMatrix::SpMV, CsrMatrix::TransposeSpMV, CsrMatrix::ApplyHomogeneousDirichlet,
-     *          Python buffer protocol, and implicit conversion to DenseVector<TDataType>.
-     */
-    class LocalVectorView
-    {
-    public:
-        using value_type = TDataType;
-        using size_type = IndexType;
-        using iterator = TDataType*;
-        using const_iterator = const TDataType*;
-
-        LocalVectorView() = default;
-
-        LocalVectorView(TDataType* pData, const IndexType Size)
-            : mSpan(Size != 0 ? Kratos::span<TDataType>(pData, Size) : Kratos::span<TDataType>())
-        {}
-
-        LocalVectorView(const LocalVectorView&) = default;
-
-        void Bind(TDataType* pData, const IndexType Size) noexcept
-        {
-            if (Size != 0 && pData != nullptr) {
-                mSpan = Kratos::span<TDataType>(pData, Size);
-            } else {
-                mSpan = Kratos::span<TDataType>();
-            }
-        }
-
-        inline IndexType size() const noexcept { return mSpan.size(); }
-        inline bool empty() const noexcept { return mSpan.empty(); }
-
-        inline TDataType* data() noexcept { return mSpan.data(); }
-        inline const TDataType* data() const noexcept { return mSpan.data(); }
-
-        inline iterator begin() noexcept { return mSpan.begin(); }
-        inline iterator end() noexcept { return mSpan.end(); }
-        inline const_iterator begin() const noexcept { return mSpan.begin(); }
-        inline const_iterator end() const noexcept { return mSpan.end(); }
-        inline const_iterator cbegin() const noexcept { return mSpan.begin(); }
-        inline const_iterator cend() const noexcept { return mSpan.end(); }
-
-        inline TDataType& operator[](const IndexType i) { return mSpan[i]; }
-        inline const TDataType& operator[](const IndexType i) const { return mSpan[i]; }
-
-        inline TDataType& operator()(const IndexType i) { return mSpan[i]; }
-        inline const TDataType& operator()(const IndexType i) const { return mSpan[i]; }
-
-        inline Kratos::span<TDataType>& as_span() noexcept { return mSpan; }
-        inline const Kratos::span<TDataType>& as_span() const noexcept { return mSpan; }
-
-        LocalVectorView& operator=(const LocalVectorView& rOther)
-        {
-            KRATOS_ERROR_IF(size() != rOther.size())
-                << "Size mismatch in LocalVectorView assignment: " << size() << " vs " << rOther.size() << std::endl;
-            if (this != &rOther) {
-                IndexPartition<IndexType>(size()).for_each([&](IndexType i) {
-                    mSpan[i] = rOther[i];
-                });
-            }
-            return *this;
-        }
-
-        LocalVectorView& operator=(const DenseVector<TDataType>& rOther)
-        {
-            KRATOS_ERROR_IF(size() != rOther.size())
-                << "Size mismatch in LocalVectorView assignment from DenseVector: " << size() << " vs " << rOther.size() << std::endl;
-            IndexPartition<IndexType>(size()).for_each([&](IndexType i) {
-                mSpan[i] = rOther[i];
-            });
-            return *this;
-        }
-
-        LocalVectorView& operator*=(const TDataType& rFactor)
-        {
-            IndexPartition<IndexType>(size()).for_each([&](IndexType i) {
-                mSpan[i] *= rFactor;
-            });
-            return *this;
-        }
-
-        LocalVectorView& operator/=(const TDataType& rFactor)
-        {
-            IndexPartition<IndexType>(size()).for_each([&](IndexType i) {
-                mSpan[i] /= rFactor;
-            });
-            return *this;
-        }
-
-        template<class TVectorType>
-        LocalVectorView& operator+=(const TVectorType& rOther)
-        {
-            KRATOS_ERROR_IF(size() != rOther.size())
-                << "Size mismatch in LocalVectorView += : " << size() << " vs " << rOther.size() << std::endl;
-            IndexPartition<IndexType>(size()).for_each([&](IndexType i) {
-                mSpan[i] += rOther[i];
-            });
-            return *this;
-        }
-
-        template<class TVectorType>
-        LocalVectorView& operator-=(const TVectorType& rOther)
-        {
-            KRATOS_ERROR_IF(size() != rOther.size())
-                << "Size mismatch in LocalVectorView -= : " << size() << " vs " << rOther.size() << std::endl;
-            IndexPartition<IndexType>(size()).for_each([&](IndexType i) {
-                mSpan[i] -= rOther[i];
-            });
-            return *this;
-        }
-
-        DenseVector<TDataType> ToDenseVector() const
-        {
-            DenseVector<TDataType> out(size(), false);
-            IndexPartition<IndexType>(size()).for_each([&](IndexType i) {
-                out[i] = mSpan[i];
-            });
-            return out;
-        }
-
-        operator DenseVector<TDataType>() const
-        {
-            return ToDenseVector();
-        }
-
-        friend std::ostream& operator<<(std::ostream& rOStream, const LocalVectorView& rView)
-        {
-            rOStream << "[" << rView.size() << "](";
-            for (IndexType i = 0; i < rView.size(); ++i) {
-                if (i > 0) rOStream << ",";
-                rOStream << rView[i];
-            }
-            rOStream << ")";
-            return rOStream;
-        }
-
-    private:
-        Kratos::span<TDataType> mSpan;
-    };
 
     /// Pointer definition of DistributedSystemVector
     KRATOS_CLASS_POINTER_DEFINITION(DistributedSystemVector);
@@ -406,9 +263,7 @@ public:
         return mpNumbering->LocalSize();
     }
 
-    ///@brief Number of finalized non-local entries currently stored in the contiguous buffer.
-    ///@details Entries registered via AddEntry/AddEntries are not counted until
-    ///         FinalizeNonLocalStructure() (or BeginAssemble()) merges them into the buffer.
+    ///@brief Number of non-local entries stored in the contiguous buffer.
     inline IndexType NonLocalSize() const
     {
         return mNonLocalGlobalIds.size();
@@ -419,17 +274,16 @@ public:
         return mValuesVector.size();
     }
 
-    /// Returns a non-owning span-like view over the Local entries [0, LocalSize())
-    /// of the contiguous [local | nonlocal] value buffer. The view shares memory with
-    /// value_data()/local_value_data(); it is invalidated if the buffer is reallocated
-    /// (e.g. when FinalizeNonLocalStructure() merges newly registered non-local entries).
-    LocalVectorView& GetLocalData()
+    /// Returns a non-owning span over the Local entries [0, LocalSize())
+    /// of the contiguous [local | nonlocal] value buffer. The span shares memory with
+    /// value_data()/local_value_data().
+    Kratos::span<TDataType>& GetLocalData()
     {
         return mLocalDataView;
     }
 
     /// Const overload of GetLocalData().
-    const LocalVectorView& GetLocalData() const
+    const Kratos::span<TDataType>& GetLocalData() const
     {
         return mLocalDataView;
     }
@@ -449,12 +303,12 @@ public:
     /// (the same data as GetLocalData()).
     inline Kratos::span<TDataType>& local_value_data()
     {
-        return mLocalDataView.as_span();
+        return mLocalDataView;
     }
 
     inline const Kratos::span<TDataType>& local_value_data() const
     {
-        return mLocalDataView.as_span();
+        return mLocalDataView;
     }
 
     inline Kratos::span<TDataType>& non_local_value_data()
@@ -481,6 +335,8 @@ public:
     }
 
     // Registers a non-local global index prior to FinalizeNonLocalStructure / BeginAssemble.
+    // This is relevant when the vector is constructed from a DistributedNumbering (no graph
+    // precomputed structure), see e.g. DistributedSystemVectorAddEntriesManualAssemble.
     // WARNING: NOT THREADSAFE!
     void AddEntry(TIndexType GlobalI)
     {
@@ -721,7 +577,9 @@ public:
         KRATOS_DEBUG_ERROR_IF(flat_idx == std::numeric_limits<IndexType>::max())
             << "global_i = " << GlobalI
             << " not registered in DistributedSystemVector::AssembleEntry." << std::endl;
-        AtomicAdd(mValuesVector[flat_idx], Value);
+        if (flat_idx != std::numeric_limits<IndexType>::max()) { // skip missing entries in release builds
+            AtomicAdd(mValuesVector[flat_idx], Value);
+        }
     }
 
     ///@}
@@ -749,7 +607,14 @@ public:
         rOStream << "Local Size = " << LocalSize() << " Total Size = " << GetNumbering().Size() << std::endl;
         rOStream << "Numbering begins with " << GetNumbering().GetCpuBounds()[k]
                  << " ends at " << GetNumbering().GetCpuBounds()[k + 1] << std::endl;
-        rOStream << mLocalDataView << std::endl;
+        rOStream << "[" << mLocalDataView.size() << "](";
+        for (IndexType i = 0; i < mLocalDataView.size(); ++i) {
+            if (i > 0) {
+                rOStream << ",";
+            }
+            rOStream << mLocalDataView[i];
+        }
+        rOStream << ")" << std::endl;
     }
 
     ///@}
@@ -764,7 +629,7 @@ private:
     IndexType mLocalSize = 0;
     TDataType* mpValuesData = nullptr;
     Kratos::span<TDataType> mValuesVector;   // Full contiguous buffer: [local (0..mLocalSize) | non-local send blocks grouped by owner rank]
-    LocalVectorView mLocalDataView;          // Non-owning view over [0, mLocalSize)
+    Kratos::span<TDataType> mLocalDataView;  // Non-owning span over [0, mLocalSize)
     Kratos::span<TDataType> mNonLocalValues; // Non-owning view over [mLocalSize, mLocalSize + mNonLocalGlobalIds.size())
 
     std::vector<IndexType> mNonLocalGlobalIds;        // Sorted unique non-local global IDs
@@ -804,7 +669,11 @@ private:
             mValuesVector = Kratos::span<TDataType>();
         }
 
-        mLocalDataView.Bind(mpValuesData, mLocalSize);
+        if (mLocalSize > 0 && mpValuesData != nullptr) {
+            mLocalDataView = Kratos::span<TDataType>(mpValuesData, mLocalSize);
+        } else {
+            mLocalDataView = Kratos::span<TDataType>();
+        }
 
         const IndexType non_local_count = (TotalSize > mLocalSize) ? (TotalSize - mLocalSize) : 0;
         if (non_local_count > 0 && mpValuesData != nullptr) {
@@ -812,6 +681,24 @@ private:
         } else {
             mNonLocalValues = Kratos::span<TDataType>();
         }
+    }
+
+    /// Half-open binary search over the ascending-sorted range [pBegin, pEnd).
+    /// Returns the relative offset in [0, pEnd - pBegin) if Target is found,
+    /// otherwise std::numeric_limits<IndexType>::max().
+    static inline IndexType FindInSortedRange(
+        const IndexType* pBegin,
+        const IndexType* pEnd,
+        const IndexType Target) noexcept
+    {
+        if (pBegin >= pEnd) {
+            return std::numeric_limits<IndexType>::max();
+        }
+        const IndexType* pIt = std::lower_bound(pBegin, pEnd, Target);
+        if (pIt != pEnd && *pIt == Target) {
+            return static_cast<IndexType>(pIt - pBegin);
+        }
+        return std::numeric_limits<IndexType>::max();
     }
 
     void ReleaseBuffers() noexcept

@@ -33,7 +33,6 @@
 #include "containers/distributed_vector_exporter.h"
 #include "includes/key_hash.h"
 #include "utilities/atomic_utilities.h"
-#include "utilities/sorted_range_utilities.h"
 
 namespace Kratos
 {
@@ -98,36 +97,37 @@ public:
             mpColNumbering = Kratos::make_unique<DistributedNumbering<TIndexType>>(*mpComm, tot_col_size, mpComm->Size());
         }
 
-        mOffDiagonalLocalIds.clear();
-
         // 1. Count entries in diagonal and off-diagonal blocks
         const auto& local_graph = rSparseGraph.GetLocalGraph();
         const TIndexType nlocal_rows = local_graph.Size();
 
         mDiagNnz = 0;
         mOffDiagNnz = 0;
+        std::vector<TIndexType> off_diagonal_global_ids;
         for (const auto& entries : local_graph) {
             for (const auto& global_j : entries) {
                 if (GetColNumbering().IsLocal(global_j)) {
                     mDiagNnz += 1;
                 } else {
                     mOffDiagNnz += 1;
-                    mOffDiagonalLocalIds[global_j] = 0;
+                    off_diagonal_global_ids.push_back(global_j);
                 }
             }
         }
 
-        // Compute local IDs and sorted global IDs for the off-diagonal block
-        TIndexType counter = 0;
-        for (auto& item : mOffDiagonalLocalIds) {
-            item.second = counter++;
+        // Flat ordered array of the unique off-diagonal global column IDs; the position in the
+        // array is the local column ID (ascending global ID order maps to ascending local IDs)
+        std::sort(off_diagonal_global_ids.begin(), off_diagonal_global_ids.end());
+        off_diagonal_global_ids.erase(
+            std::unique(off_diagonal_global_ids.begin(), off_diagonal_global_ids.end()),
+            off_diagonal_global_ids.end());
+
+        mOffDiagonalGlobalIds.resize(off_diagonal_global_ids.size(), false);
+        for (TIndexType i = 0; i < off_diagonal_global_ids.size(); ++i) {
+            mOffDiagonalGlobalIds[i] = off_diagonal_global_ids[i];
         }
 
-        mOffDiagonalGlobalIds.resize(mOffDiagonalLocalIds.size(), false);
-        counter = 0;
-        for (const auto& item : mOffDiagonalLocalIds) {
-            mOffDiagonalGlobalIds[counter++] = item.first;
-        }
+        TIndexType counter = 0;
 
         // 2. Count non-local cached entries (ordered by owner rank 0..CommSize-1, then ascending GlobalI)
         const auto& nonlocal_graphs = rSparseGraph.GetNonLocalGraphs();
@@ -157,7 +157,7 @@ public:
             nlocal_rows,
             GetColNumbering().LocalSize(),
             nlocal_rows,
-            mOffDiagonalLocalIds.size(),
+            mOffDiagonalGlobalIds.size(),
             num_nonlocal_rows);
 
         // 4. Populate Diagonal Block CSR arrays (in-place within master buffers)
@@ -285,12 +285,11 @@ public:
             << "of rows (" << nlocal_rows << " vs " << rOffDiagonalBlock.size1() << ")" << std::endl;
 
         // Off-diagonal column mappings: local column id -> off-diagonal global column id
-        mOffDiagonalLocalIds = rOffDiagonalLocalIds;
-        mOffDiagonalGlobalIds.resize(mOffDiagonalLocalIds.size(), false);
-        for (const auto& item : mOffDiagonalLocalIds) {
-            KRATOS_ERROR_IF(item.second >= mOffDiagonalLocalIds.size())
+        mOffDiagonalGlobalIds.resize(rOffDiagonalLocalIds.size(), false);
+        for (const auto& item : rOffDiagonalLocalIds) {
+            KRATOS_ERROR_IF(item.second >= rOffDiagonalLocalIds.size())
                 << "DistributedCsrMatrix: off-diagonal local column id " << item.second
-                << " is out of range [0, " << mOffDiagonalLocalIds.size() << ")" << std::endl;
+                << " is out of range [0, " << rOffDiagonalLocalIds.size() << ")" << std::endl;
             mOffDiagonalGlobalIds[item.second] = item.first;
         }
         // GetOffDiagonalBlockLocalId() and FindValueIndex() binary-search mOffDiagonalGlobalIds,
@@ -298,9 +297,9 @@ public:
         KRATOS_DEBUG_ERROR_IF(!std::is_sorted(mOffDiagonalGlobalIds.begin(), mOffDiagonalGlobalIds.end()))
             << "DistributedCsrMatrix: the off-diagonal global column ids must be sorted in ascending "
             << "order (the local ids must be monotonic in global-id order)." << std::endl;
-        KRATOS_ERROR_IF(rOffDiagonalBlock.size2() != static_cast<TIndexType>(mOffDiagonalLocalIds.size()))
+        KRATOS_ERROR_IF(rOffDiagonalBlock.size2() != static_cast<TIndexType>(rOffDiagonalLocalIds.size()))
             << "DistributedCsrMatrix: the off-diagonal block column count (" << rOffDiagonalBlock.size2()
-            << ") does not match the number of off-diagonal column ids (" << mOffDiagonalLocalIds.size() << ")" << std::endl;
+            << ") does not match the number of off-diagonal column ids (" << rOffDiagonalLocalIds.size() << ")" << std::endl;
 
         mDiagNnz = rDiagonalBlock.nnz();
         mOffDiagNnz = rOffDiagonalBlock.nnz();
@@ -370,7 +369,6 @@ public:
           mOffDiagNnz(rOtherMatrix.mOffDiagNnz),
           mNonLocalNnz(rOtherMatrix.mNonLocalNnz),
           mNonLocalRowGlobalIds(rOtherMatrix.mNonLocalRowGlobalIds),
-          mOffDiagonalLocalIds(rOtherMatrix.mOffDiagonalLocalIds),
           mOffDiagonalGlobalIds(rOtherMatrix.mOffDiagonalGlobalIds),
           mfem_assemble_colors(rOtherMatrix.mfem_assemble_colors),
           mSendValueSlices(rOtherMatrix.mSendValueSlices),
@@ -422,7 +420,6 @@ public:
           mNonLocalRowGlobalIds(std::move(rOtherMatrix.mNonLocalRowGlobalIds)),
           mpDiagonalBlock(std::move(rOtherMatrix.mpDiagonalBlock)),
           mpOffDiagonalBlock(std::move(rOtherMatrix.mpOffDiagonalBlock)),
-          mOffDiagonalLocalIds(std::move(rOtherMatrix.mOffDiagonalLocalIds)),
           mOffDiagonalGlobalIds(std::move(rOtherMatrix.mOffDiagonalGlobalIds)),
           mfem_assemble_colors(std::move(rOtherMatrix.mfem_assemble_colors)),
           mSendValueSlices(std::move(rOtherMatrix.mSendValueSlices)),
@@ -459,7 +456,6 @@ public:
             mNonLocalRowGlobalIds = std::move(rOtherMatrix.mNonLocalRowGlobalIds);
             mpDiagonalBlock = std::move(rOtherMatrix.mpDiagonalBlock);
             mpOffDiagonalBlock = std::move(rOtherMatrix.mpOffDiagonalBlock);
-            mOffDiagonalLocalIds = std::move(rOtherMatrix.mOffDiagonalLocalIds);
             mOffDiagonalGlobalIds = std::move(rOtherMatrix.mOffDiagonalGlobalIds);
             mfem_assemble_colors = std::move(rOtherMatrix.mfem_assemble_colors);
             mSendValueSlices = std::move(rOtherMatrix.mSendValueSlices);
@@ -501,7 +497,6 @@ public:
         mOffDiagNnz = 0;
         mNonLocalNnz = 0;
         mNonLocalRowGlobalIds.clear();
-        mOffDiagonalLocalIds.clear();
         mOffDiagonalGlobalIds.resize(0, false);
 
         mfem_assemble_colors.clear();
@@ -680,9 +675,15 @@ public:
         return *mpOffDiagonalBlock;
     }
 
-    const std::map<TIndexType, TIndexType>& GetOffDiagonalLocalIds() const
+    /// Returns the off-diagonal global -> local column ID mapping, built from the flat ordered
+    /// array of off-diagonal global IDs (position = local column ID).
+    std::map<TIndexType, TIndexType> GetOffDiagonalLocalIds() const
     {
-        return mOffDiagonalLocalIds;
+        std::map<TIndexType, TIndexType> local_ids;
+        for (TIndexType local_j = 0; local_j < mOffDiagonalGlobalIds.size(); ++local_j) {
+            local_ids[mOffDiagonalGlobalIds[local_j]] = local_j;
+        }
+        return local_ids;
     }
 
     const DenseVector<TIndexType>& GetOffDiagonalGlobalIds() const
@@ -692,18 +693,15 @@ public:
 
     TIndexType GetOffDiagonalBlockLocalId(TIndexType GlobalJ) const
     {
-        if (mOffDiagonalGlobalIds.size() > 0) {
-            const TIndexType pos = FindInSortedRange(
+        const TIndexType pos = (mOffDiagonalGlobalIds.size() > 0)
+            ? FindInSortedRange(
                 &mOffDiagonalGlobalIds[0],
                 &mOffDiagonalGlobalIds[0] + mOffDiagonalGlobalIds.size(),
-                GlobalJ);
-            if (pos != std::numeric_limits<TIndexType>::max()) {
-                return pos;
-            }
-        }
-        auto it = mOffDiagonalLocalIds.find(GlobalJ);
-        KRATOS_DEBUG_ERROR_IF(it == mOffDiagonalLocalIds.end()) << "GlobalJ is not in the nonlocal list" << std::endl;
-        return it->second;
+                GlobalJ)
+            : std::numeric_limits<TIndexType>::max();
+        KRATOS_DEBUG_ERROR_IF(pos == std::numeric_limits<TIndexType>::max())
+            << "GlobalJ is not in the nonlocal list" << std::endl;
+        return pos;
     }
 
     TIndexType GetOffDiaGlobalId(TIndexType LocalJ) const
@@ -1017,7 +1015,9 @@ public:
         const TIndexType flat_idx = FindValueIndex(GlobalI, GlobalJ);
         KRATOS_DEBUG_ERROR_IF(flat_idx == std::numeric_limits<TIndexType>::max())
             << "Entry (" << GlobalI << ", " << GlobalJ << ") not found in DistributedCsrMatrix::AssembleEntry" << std::endl;
-        AtomicAdd(mValuesVector[flat_idx], Value);
+        if (flat_idx != std::numeric_limits<TIndexType>::max()) { // skip entries not present in the sparsity pattern
+            AtomicAdd(mValuesVector[flat_idx], Value);
+        }
     }
 
     template<class TMatrixType, class TIndexVectorType>
@@ -1351,8 +1351,7 @@ private:
     typename BlockMatrixType::UniquePointer mpDiagonalBlock = CreateEmptyBlockView();
     typename BlockMatrixType::UniquePointer mpOffDiagonalBlock = CreateEmptyBlockView();
 
-    // Off-diagonal global <-> local column ID mapping
-    std::map<TIndexType, TIndexType> mOffDiagonalLocalIds;
+    // Flat ordered array of off-diagonal global column IDs (position = off-diagonal local column ID)
     DenseVector<TIndexType> mOffDiagonalGlobalIds;
 
     // MPI assembly communication schedule. Keys are dense owner ranks, so the per-rank
@@ -1372,6 +1371,24 @@ private:
     ///@}
     ///@name Private Operations
     ///@{
+
+    /// Half-open binary search over the ascending-sorted range [pBegin, pEnd).
+    /// Returns the relative offset in [0, pEnd - pBegin) if Target is found,
+    /// otherwise std::numeric_limits<TIndexType>::max().
+    static inline TIndexType FindInSortedRange(
+        const TIndexType* pBegin,
+        const TIndexType* pEnd,
+        const TIndexType Target) noexcept
+    {
+        if (pBegin >= pEnd) {
+            return std::numeric_limits<TIndexType>::max();
+        }
+        const TIndexType* pIt = std::lower_bound(pBegin, pEnd, Target);
+        if (pIt != pEnd && *pIt == Target) {
+            return static_cast<TIndexType>(pIt - pBegin);
+        }
+        return std::numeric_limits<TIndexType>::max();
+    }
 
     void AllocateMasterBuffers(const TIndexType TotalRowIndicesSize, const TIndexType TotalValuesSize)
     {
@@ -1574,7 +1591,6 @@ private:
         }
 
         rSerializer.save("mNonLocalRowGlobalIds", mNonLocalRowGlobalIds);
-        rSerializer.save("mOffDiagonalLocalIds", mOffDiagonalLocalIds);
         rSerializer.save("mOffDiagonalGlobalIds", mOffDiagonalGlobalIds);
         rSerializer.save("mfem_assemble_colors", mfem_assemble_colors);
 
@@ -1644,7 +1660,6 @@ private:
         }
 
         rSerializer.load("mNonLocalRowGlobalIds", mNonLocalRowGlobalIds);
-        rSerializer.load("mOffDiagonalLocalIds", mOffDiagonalLocalIds);
         rSerializer.load("mOffDiagonalGlobalIds", mOffDiagonalGlobalIds);
         rSerializer.load("mfem_assemble_colors", mfem_assemble_colors);
 

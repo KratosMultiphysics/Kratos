@@ -455,7 +455,7 @@ public:
                 for(IndexType k = row_begin; k < row_end; ++k)
                 {
                     IndexType col = index2_data()[k];
-                    y(i) += value_data()[k] * x(col);
+                    y[i] += value_data()[k] * x[col];
                 }
             });
         }
@@ -478,9 +478,9 @@ public:
             for(IndexType k = row_begin; k < row_end; ++k)
             {
                 IndexType col = index2_data()[k];
-                aux += value_data()[k] * x(col);
+                aux += value_data()[k] * x[col];
             }
-            y(i) = beta*y(i) + alpha*aux;
+            y[i] = beta*y[i] + alpha*aux;
         });
     }
 
@@ -497,7 +497,7 @@ public:
             for(IndexType k = row_begin; k < row_end; ++k)
             {
                 IndexType j = index2_data()[k];
-                AtomicAdd(y(j), value_data()[k] * x(i) );
+                AtomicAdd(y[j], value_data()[k] * x[i] );
             }
         });
     }
@@ -511,16 +511,18 @@ public:
     {
         KRATOS_ERROR_IF(size2() != y.size() ) << "TransposeSpMV: mismatch between transpose matrix sizes : " << size2() << " " <<size1() << " and destination vector size " << y.size() << std::endl;
         KRATOS_ERROR_IF(size1() != x.size() ) << "TransposeSpMV: mismatch between transpose matrix sizes : " << size2() << " " <<size1() << " and input vector size " << x.size() << std::endl;
-        y *= beta;
+        IndexPartition<IndexType>(y.size()).for_each( [&](IndexType j) {
+            y[j] *= beta;
+        });
         IndexPartition<IndexType>(size1()).for_each( [&](IndexType i)
         {
             IndexType row_begin = index1_data()[i];
             IndexType row_end   = index1_data()[i+1];
-            TDataType aux = alpha*x(i);
+            TDataType aux = alpha*x[i];
             for(IndexType k = row_begin; k < row_end; ++k)
             {
                 IndexType j = index2_data()[k];
-                AtomicAdd(y(j), value_data()[k] * aux);
+                AtomicAdd(y[j], value_data()[k] * aux);
             }
         });
     }
@@ -716,10 +718,12 @@ public:
 
     void AssembleEntry(const TDataType Value, const IndexType GlobalI, const IndexType GlobalJ)
     {
-        IndexType k = BinarySearch(index2_data(), index1_data()[GlobalI], index1_data()[GlobalI+1], GlobalJ);
+        const IndexType k = BinarySearch(index2_data(), index1_data()[GlobalI], index1_data()[GlobalI+1], GlobalJ);
         KRATOS_DEBUG_ERROR_IF(k == std::numeric_limits<IndexType>::max())
             << "Entry (" << GlobalI << ", " << GlobalJ << ") not found in CsrMatrix::AssembleEntry" << std::endl;
-        AtomicAdd(value_data()[k], Value);
+        if (k != std::numeric_limits<IndexType>::max()) { // skip entries not present in the sparsity pattern
+            AtomicAdd(value_data()[k], Value);
+        }
     }
 
     //TODO
