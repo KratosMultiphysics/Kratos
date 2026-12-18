@@ -19,6 +19,7 @@
 #include "includes/model_part_io.h"
 #include "includes/kratos_filesystem.h"
 #include "input_output/logger.h"
+#include "input_output/zlib_file_stream.h"
 #include "utilities/compare_elements_and_conditions_utility.h"
 #include "utilities/openmp_utils.h"
 #include "utilities/quaternion.h"
@@ -35,7 +36,6 @@ ModelPartIO::ModelPartIO(std::filesystem::path const& Filename, const Flags Opti
     , mBaseFilename(Filename)
     , mOptions(Options)
 {
-    Kratos::shared_ptr<std::fstream> pFile = Kratos::make_shared<std::fstream>();
     std::fstream::openmode OpenMode;
 
     // Set the mode
@@ -51,17 +51,24 @@ ModelPartIO::ModelPartIO(std::filesystem::path const& Filename, const Flags Opti
         OpenMode = std::fstream::in;
     }
 
-    std::filesystem::path mdpa_file_name(Filename);
-    mdpa_file_name += ".mdpa";
-    std::filesystem::path time_file_name(Filename);
+    if (Filename.extension() == ".zmdpa") {
+        mBaseFilename.replace_extension();
+        mpStream = Kratos::make_shared<ZlibFileStream>(Filename, OpenMode);
+    } else {
+        std::filesystem::path mdpa_file_name(Filename);
+        mdpa_file_name += ".mdpa";
+
+        Kratos::shared_ptr<std::fstream> pFile = Kratos::make_shared<std::fstream>();
+        pFile->open(mdpa_file_name.c_str(), OpenMode);
+
+        KRATOS_ERROR_IF_NOT(pFile->is_open()) << "Error opening mdpa file : " << mdpa_file_name << std::endl;
+
+        // Store the pointer as a regular std::iostream
+        mpStream = pFile;
+    }
+
+    std::filesystem::path time_file_name(mBaseFilename);
     time_file_name += ".time";
-
-    pFile->open(mdpa_file_name.c_str(), OpenMode);
-
-    KRATOS_ERROR_IF_NOT(pFile->is_open()) << "Error opening mdpa file : " << mdpa_file_name << std::endl;
-
-    // Store the pointer as a regular std::iostream
-    mpStream = pFile;
 
     if (mOptions.IsNot(IO::SKIP_TIMER)) Timer::SetOutputFile(time_file_name.string());
 }
