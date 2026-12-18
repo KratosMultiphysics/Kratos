@@ -21,6 +21,7 @@
 #include "custom_solvers/eigen_sparse_ldlt_solver.h"
 #include "custom_solvers/eigen_sparse_qr_solver.h"
 #include "custom_solvers/eigen_direct_solver.h"
+#include "custom_solvers/shared_eigen_direct_solver.h"
 #include "custom_solvers/eigen_cholmod_solver.hpp" // EigenCholmodSolver
 #include "custom_solvers/eigen_spqr_solver.hpp" // EigenSPQRSolver
 #include "custom_solvers/eigen_umfpack_solver.hpp" // EigenUmfPackSolver
@@ -64,6 +65,10 @@ void KratosLinearSolversApplication::Register()
     static auto SparseLUFactory = SparseLUType::Factory();
     KRATOS_REGISTER_LINEAR_SOLVER("sparse_lu", SparseLUFactory);
 
+    using SharedSparseLUType = SharedEigenDirectSolver<EigenSparseLUSolver<double>>;
+    static auto SharedSparseLUFactory = SharedSparseLUType::Factory();
+    KRATOS_REGISTER_LINEAR_SOLVER("sparse_lu_shared", SharedSparseLUFactory);
+
     // Complex Sparse LU Solver
     using ComplexSparseLUType = EigenDirectSolver<EigenSparseLUSolver<complex>>;
     static auto ComplexSparseLUFactory = ComplexSparseLUType::Factory();
@@ -73,6 +78,10 @@ void KratosLinearSolversApplication::Register()
     using SparseLDLTType = EigenDirectSolver<EigenSparseLDLTSolver<double>>;
     static auto SparseLDLTFactory = SparseLDLTType::Factory();
     KRATOS_REGISTER_LINEAR_SOLVER("sparse_ldlt", SparseLDLTFactory);
+
+    using SharedSparseLDLTType = SharedEigenDirectSolver<EigenSparseLDLTSolver<double>>;
+    static auto SharedSparseLDLTFactory = SharedSparseLDLTType::Factory();
+    KRATOS_REGISTER_LINEAR_SOLVER("sparse_ldlt_shared", SharedSparseLDLTFactory);
 
     // Complex Sparse LDLT Solver
     using ComplexSparseLDLTType = EigenDirectSolver<EigenSparseLDLTSolver<complex>>;
@@ -119,6 +128,19 @@ void KratosLinearSolversApplication::Register()
     static auto PardisoLLTFactory = PardisoLLTType::Factory();
     KRATOS_REGISTER_LINEAR_SOLVER("pardiso_llt", PardisoLLTFactory);
 
+    // Pardiso solvers sharing the factorization between the solvers having the same "factorization_id"
+    using SharedPardisoLUType = SharedEigenDirectSolver<EigenPardisoLUSolver<double>>;
+    static auto SharedPardisoLUFactory = SharedPardisoLUType::Factory();
+    KRATOS_REGISTER_LINEAR_SOLVER("pardiso_lu_shared", SharedPardisoLUFactory);
+
+    using SharedPardisoLDLTType = SharedEigenDirectSolver<EigenPardisoLDLTSolver<double>>;
+    static auto SharedPardisoLDLTFactory = SharedPardisoLDLTType::Factory();
+    KRATOS_REGISTER_LINEAR_SOLVER("pardiso_ldlt_shared", SharedPardisoLDLTFactory);
+
+    using SharedPardisoLLTType = SharedEigenDirectSolver<EigenPardisoLLTSolver<double>>;
+    static auto SharedPardisoLLTFactory = SharedPardisoLLTType::Factory();
+    KRATOS_REGISTER_LINEAR_SOLVER("pardiso_llt_shared", SharedPardisoLLTFactory);
+
     // Complex Pardiso LU Solver
     using ComplexPardisoLUType = EigenDirectSolver<EigenPardisoLUSolver<complex>>;
     static auto ComplexPardisoLUFactory = ComplexPardisoLUType::Factory();
@@ -159,6 +181,12 @@ void KratosLinearSolversApplication::Register()
         KRATOS_REGISTER_LINEAR_SOLVER("cholmod", factory);
     }
 
+    // Real CHOLMOD sharing the factorization.
+    {
+        static auto factory = SharedEigenDirectSolver<EigenCholmodSolver<double>>::Factory();
+        KRATOS_REGISTER_LINEAR_SOLVER("cholmod_shared", factory);
+    }
+
     // Real SPQR.
     {
         static auto factory = EigenDirectSolver<EigenSPQRSolver<double>>::Factory();
@@ -175,6 +203,12 @@ void KratosLinearSolversApplication::Register()
     {
         static auto factory = EigenDirectSolver<EigenUmfPackSolver<double>>::Factory();
         KRATOS_REGISTER_LINEAR_SOLVER("umfpack", factory);
+    }
+
+    // Real UMFPACK sharing the factorization.
+    {
+        static auto factory = SharedEigenDirectSolver<EigenUmfPackSolver<double>>::Factory();
+        KRATOS_REGISTER_LINEAR_SOLVER("umfpack_shared", factory);
     }
 
     // Complex UMFPACK.

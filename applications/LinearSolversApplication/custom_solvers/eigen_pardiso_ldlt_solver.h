@@ -61,6 +61,19 @@ public:
         return success;
     }
 
+    /// Numeric factorization only. The matrix must have the sparsity pattern of the matrix last given to Compute.
+    bool Factorize(Eigen::Map<const SparseMatrix> a)
+    {
+        const int previous_threads = MKLUtilities::GetNumThreads();
+        if (mNumberOfMKLThreads) MKLUtilities::SetNumThreads(*mNumberOfMKLThreads);
+        m_solver.factorize(a);
+        if (mNumberOfMKLThreads) MKLUtilities::SetNumThreads(previous_threads);
+
+        const bool success = m_solver.info() == Eigen::Success;
+
+        return success;
+    }
+
     bool Solve(Eigen::Ref<const Vector> b, Eigen::Ref<Vector> x) const
     {
         const int previous_threads = MKLUtilities::GetNumThreads();

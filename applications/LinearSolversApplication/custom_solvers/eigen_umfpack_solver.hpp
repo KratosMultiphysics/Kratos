@@ -61,6 +61,14 @@ public:
         KRATOS_CATCH("")
     }
 
+    /// Numeric factorization only. The matrix must have the sparsity pattern of the matrix last given to Compute.
+    bool Factorize(Eigen::Map<const SparseMatrix> rLhs)
+    {
+        mDecomposition.factorize(rLhs);
+
+        return mDecomposition.info() == Eigen::ComputationInfo::Success;
+    }
+
     bool Solve(Eigen::Ref<const Vector> rRhs, Eigen::Ref<Vector> rSolution) const
     {
         rSolution = mDecomposition.solve(rRhs);

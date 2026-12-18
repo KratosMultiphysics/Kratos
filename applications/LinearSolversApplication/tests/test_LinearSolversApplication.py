@@ -13,6 +13,7 @@ from test_eigen_dense_eigenvalue_solver import TestDenseEigenvalueSolver as TTes
 from test_eigen_dense_decompositions import TestEigenDenseDecompositions as TTestEigenDenseDecompositions
 from test_mkl import TestMKLSmoothers
 from test_mkl_threading import TestMKLUtilities, TestPardisoMKLThreading
+from test_shared_direct_solver import TestSharedDirectSolver, TestSharedDirectSolverTypes
 
 
 def AssembleTestSuites():
@@ -41,6 +42,7 @@ def AssembleTestSuites():
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestMKLSmoothers]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestMKLUtilities]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestPardisoMKLThreading]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestSharedDirectSolver, TestSharedDirectSolverTypes]))
 
     # Create a test suit with the selected tests
     nightSuite = suites['nightly']
