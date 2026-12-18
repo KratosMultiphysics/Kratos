@@ -129,7 +129,7 @@ include(pybind11Tools)
 # member. 43 grows FitPrimitivesOptions and FitPrimitivesResult; 44 to 46 (v20.0.0-v20.1.0) grow
 # OpenFoamWriteOptions, RepairOptions, OctreeMeshOptions, OctreeMeshResult, FitCadOptions,
 # FitCadResult and CadKernelProvider; 47 and 48 (v21.0.0) grow ExodusInfo and NurbsInfo; and 49
-# (v21.1.0) appends CadKernelProvider::mReadCsg for the OpenSCAD reader.
+# (v21.1.0) appends CadKernelProvider::mReadCsg for the OpenSCAD reader. v21.2.0 holds ABI 49 (the GUI package and speed/memory work only).
 #
 # A single ABI rather than a window, deliberately. Supporting several meant a
 # MESHIOPLUSPLUS_VERSION_AT_LEAST guard per feature, and the operations this application now
@@ -164,9 +164,9 @@ if(NOT MESHIOPLUSPLUS_ABI_VERSION EQUAL 49)
         "(release ${meshioplusplus_VERSION}). ABI 49 is meshio++ v21.1.0.")
 endif()
 
-if(meshioplusplus_VERSION VERSION_LESS 21.1.0)
+if(meshioplusplus_VERSION VERSION_LESS 21.2.0)
     message(FATAL_ERROR
-        "MeshioPlusPlusApplication needs meshio++ v21.1.0 or newer, but the install at "
+        "MeshioPlusPlusApplication needs meshio++ v21.2.0 or newer, but the install at "
         "'${meshioplusplus_DIR}' is "
         "release ${meshioplusplus_VERSION}.")
 endif()
