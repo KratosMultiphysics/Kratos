@@ -65,11 +65,12 @@ class GiDHDF5OutputProcess(KratosMultiphysics.OutputProcess):
         39: '???', 
         40: 'Kratos_Brep_Curve_On_Surface', 
         41: '???', 
-         42: 'Kratos_Quadrature_Point_Geometry',
-         43: 'Kratos_Coupling_Geometry',
-         44: 'Kratos_Quadrature_Point_Curve_Geometry',
-         45: 'Kratos_Quadrature_Point_Curve_On_Surface_Geometry',
-         46: 'Kratos_Quadrature_Point_Surface_In_Volume_Geometry'
+         42: '???', #Kratos_Local_Refined_Brep_Surface
+         43: 'Kratos_Quadrature_Point_Geometry',
+         44: 'Kratos_Coupling_Geometry',
+         45: 'Kratos_Quadrature_Point_Curve_Geometry',
+         46: 'Kratos_Quadrature_Point_Curve_On_Surface_Geometry',
+         47: 'Kratos_Quadrature_Point_Surface_In_Volume_Geometry'
         }
     
     
@@ -225,9 +226,9 @@ class GiDHDF5OutputProcess(KratosMultiphysics.OutputProcess):
         mesh_id = 1
         for i in range(len(self.categorized_entities)):
             item = self.categorized_entities[i]
-            type_name = self.type_names[int(KratosMultiphysics.GeometryData_KratosGeometryType(i))]
 
             if len(item) != 0:
+                type_name = self.type_names[int(KratosMultiphysics.GeometryData_KratosGeometryType(i))]
                 mesh_group = base_mesh_group.create_group(str(mesh_id))
 
                 nodes_group = mesh_group.create_group("Coordinates") #leave it empty, as coordinates are stored in the "Coordinates" group at the mesh level
