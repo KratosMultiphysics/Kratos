@@ -230,17 +230,22 @@ void SmallDisplacementBbar::CalculateKinematicVariablesBbar(
             rThisKinematicVariables.N,
             IntegrationPoints[PointNumber].Coordinates());
 
-    rThisKinematicVariables.detJ0 = CalculateDerivativesOnReferenceConfiguration(
-            rThisKinematicVariables.J0,
-            rThisKinematicVariables.InvJ0,
-            rThisKinematicVariables.DN_DX,
-            PointNumber,
-            this->GetIntegrationMethod());
+    if (PointNumber < rThisKinematicVariables.DN_DX_Cache.size() && PointNumber < rThisKinematicVariables.detJ0_Cache.size()) {
+        rThisKinematicVariables.DN_DX = rThisKinematicVariables.DN_DX_Cache[PointNumber];
+        rThisKinematicVariables.detJ0 = rThisKinematicVariables.detJ0_Cache[PointNumber];
+    } else {
+        rThisKinematicVariables.detJ0 = CalculateDerivativesOnReferenceConfiguration(
+                rThisKinematicVariables.J0,
+                rThisKinematicVariables.InvJ0,
+                rThisKinematicVariables.DN_DX,
+                PointNumber,
+                this->GetIntegrationMethod());
 
-    KRATOS_ERROR_IF(rThisKinematicVariables.detJ0 < 0.0)
-                << "WARNING:: ELEMENT ID: " << this->Id()
-                << " INVERTED. DETJ0: " << rThisKinematicVariables.detJ0
-                << std::endl;
+        KRATOS_ERROR_IF(rThisKinematicVariables.detJ0 < 0.0)
+                    << "WARNING:: ELEMENT ID: " << this->Id()
+                    << " INVERTED. DETJ0: " << rThisKinematicVariables.detJ0
+                    << std::endl;
+    }
 
     // Compute Bbar
     CalculateBbar(rThisKinematicVariables.B,
@@ -434,44 +439,40 @@ void SmallDisplacementBbar::CalculateHydrostaticDeformationMatrix(KinematicVaria
     const SizeType dimension = GetGeometry().WorkingSpaceDimension();
 
     const GeometryType::IntegrationPointsArrayType& integration_points = GetGeometry().IntegrationPoints(this->GetIntegrationMethod());
+    const SizeType number_of_integration_points = integration_points.size();
     rVariables.Bh.resize(dimension * number_of_nodes, false);
     noalias(rVariables.Bh) = ZeroVector(dimension * number_of_nodes);
+    rVariables.DN_DX_Cache.resize(number_of_integration_points);
+    rVariables.detJ0_Cache.resize(number_of_integration_points);
 
-    if (dimension == 2) {
-        double TotalArea = 0.0;
-        for (IndexType PointNumber = 0; PointNumber < integration_points.size(); PointNumber++) {
-            // Compute element kinematics B, F, DN_DX ...
-            CalculateKinematicVariables(rVariables, PointNumber, this->GetIntegrationMethod());
-            double IntegrationWeight = rVariables.detJ0 * integration_points[PointNumber].Weight();
-            TotalArea += IntegrationWeight;
+    double TotalMeasure = 0.0;
+    for (IndexType PointNumber = 0; PointNumber < number_of_integration_points; PointNumber++) {
+        rVariables.detJ0 = CalculateDerivativesOnReferenceConfiguration(
+            rVariables.J0,
+            rVariables.InvJ0,
+            rVariables.DN_DX,
+            PointNumber,
+            this->GetIntegrationMethod());
 
-            for(IndexType i = 0; i < number_of_nodes * 2; i++) {
-                // Bh = Bh + sum(Bs(1:3, : )) * wg(iPG) * detJ;
-                rVariables.Bh(i) += (rVariables.B(0, i) + rVariables.B(1, i)) * IntegrationWeight;
+        KRATOS_ERROR_IF(rVariables.detJ0 < 0.0)
+            << "WARNING:: ELEMENT ID: " << this->Id()
+            << " INVERTED. DETJ0: " << rVariables.detJ0
+            << std::endl;
+
+        rVariables.DN_DX_Cache[PointNumber] = rVariables.DN_DX;
+        rVariables.detJ0_Cache[PointNumber] = rVariables.detJ0;
+
+        const double IntegrationWeight = rVariables.detJ0 * integration_points[PointNumber].Weight();
+        TotalMeasure += IntegrationWeight;
+
+        for (IndexType i = 0; i < number_of_nodes; i++) {
+            for (IndexType d = 0; d < dimension; d++) {
+                rVariables.Bh(i * dimension + d) += rVariables.DN_DX(i, d) * IntegrationWeight;
             }
-        }
-        for(IndexType i = 0; i < number_of_nodes * 2; i++) {
-            rVariables.Bh(i) /= TotalArea;
         }
     }
-    else {
-        double TotalVolume = 0.0;
-        for (IndexType PointNumber = 0; PointNumber < integration_points.size(); PointNumber++) {
-            // Compute element kinematics B, F, DN_DX ...
-            CalculateKinematicVariables(rVariables, PointNumber, this->GetIntegrationMethod());
-            double IntegrationWeight = rVariables.detJ0 * integration_points[PointNumber].Weight();
-            TotalVolume += IntegrationWeight;
-
-            for(IndexType i = 0; i < number_of_nodes; i++) {
-                // Bh = Bh + sum(Bs(1:3, : )) * wg(iPG) * detJ;
-                rVariables.Bh(i * 3 + 0) += rVariables.B(0, i * 3 + 0) * IntegrationWeight;
-                rVariables.Bh(i * 3 + 1) += rVariables.B(1, i * 3 + 1) * IntegrationWeight;
-                rVariables.Bh(i * 3 + 2) += rVariables.B(2, i * 3 + 2) * IntegrationWeight;
-            }
-        }
-        for(IndexType i = 0; i < number_of_nodes * 3; i++) {
-            rVariables.Bh(i) /= TotalVolume;
-        }
+    for (IndexType i = 0; i < number_of_nodes * dimension; i++) {
+        rVariables.Bh(i) /= TotalMeasure;
     }
     KRATOS_CATCH("")
 }
@@ -486,8 +487,8 @@ Matrix SmallDisplacementBbar::ComputeEquivalentF(const Vector& rStrainTensor)
 
     if(dim == 2) {
         F(0,0) = 1.0 + rStrainTensor(0);
-        F(0,1) = 0.5 * rStrainTensor(2);
-        F(1,0) = 0.5 * rStrainTensor(2);
+        F(0,1) = 0.5 * rStrainTensor(3);
+        F(1,0) = 0.5 * rStrainTensor(3);
         F(1,1) = 1.0 + rStrainTensor(1);
     } else {
         F(0,0) = 1.0 + rStrainTensor(0);
@@ -594,6 +595,7 @@ void SmallDisplacementBbar::CalculateOnIntegrationPoints(
 
             if (dimension == 2) {
                 sigma_equivalent = std::pow((stress_tensor(0,0) - stress_tensor(1,1)), 2.0) +
+                                   stress_tensor(0,0) * stress_tensor(1,1) +
                                    3*(stress_tensor(0,1) * stress_tensor(1,0));
             }
             else {
@@ -894,6 +896,17 @@ void SmallDisplacementBbar::CalculateAndAddResidualVector(
 
 void SmallDisplacementBbar::FinalizeSolutionStep( const ProcessInfo& rCurrentProcessInfo )
 {
+    bool required = false;
+    for ( IndexType point_number = 0; point_number < mConstitutiveLawVector.size(); ++point_number ) {
+        if (mConstitutiveLawVector[point_number]->RequiresFinalizeMaterialResponse()) {
+            required = true;
+            break;
+        }
+    }
+    if (!required) {
+        return;
+    }
+
     // Create and initialize element variables:
     const SizeType number_of_nodes = GetGeometry().size();
     const SizeType dimension = GetGeometry().WorkingSpaceDimension();

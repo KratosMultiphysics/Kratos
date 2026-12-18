@@ -257,10 +257,10 @@ void SmallStrainUDSMLaw::ResetStateVariables(const Properties& rMaterialProperti
 
     // reset state variables
     int n_state_variables = std::max(GetNumberOfStateVariablesFromUDSM(rMaterialProperties), 1);
-    mStateVariables.resize(n_state_variables);
+    mStateVariables.resize(n_state_variables, false);
     noalias(mStateVariables) = ZeroVector(n_state_variables);
 
-    mStateVariablesFinalized.resize(n_state_variables);
+    mStateVariablesFinalized.resize(n_state_variables, false);
     noalias(mStateVariablesFinalized) = ZeroVector(n_state_variables);
 
     KRATOS_CATCH("")
@@ -875,10 +875,10 @@ Matrix& SmallStrainUDSMLaw::CalculateValue(Parameters& rParameterValues, const V
 Vector& SmallStrainUDSMLaw::GetValue(const Variable<Vector>& rVariable, Vector& rValue)
 {
     if (rVariable == STATE_VARIABLES) {
-        rValue.resize(mStateVariablesFinalized.size());
+        rValue.resize(mStateVariablesFinalized.size(), false);
         noalias(rValue) = mStateVariablesFinalized;
     } else if (rVariable == CAUCHY_STRESS_VECTOR) {
-        rValue.resize(GetStrainSize());
+        rValue.resize(GetStrainSize(), false);
         std::copy_n(mSig0.begin(), GetStrainSize(), rValue.begin());
     }
     return rValue;
@@ -886,7 +886,7 @@ Vector& SmallStrainUDSMLaw::GetValue(const Variable<Vector>& rVariable, Vector& 
 
 double& SmallStrainUDSMLaw::GetValue(const Variable<double>& rVariable, double& rValue)
 {
-    const int index = ConstitutiveLawUtilities::GetStateVariableIndex(rVariable);
+    const int index = GeoMechanicsConstitutiveLawUtilities::GetStateVariableIndex(rVariable);
 
     KRATOS_DEBUG_ERROR_IF(index < 0 || index > (static_cast<int>(mStateVariablesFinalized.size()) - 1))
         << "GetValue: Variable: " << rVariable
@@ -899,7 +899,7 @@ double& SmallStrainUDSMLaw::GetValue(const Variable<double>& rVariable, double& 
 
 void SmallStrainUDSMLaw::SetValue(const Variable<double>& rVariable, const double& rValue, const ProcessInfo& rCurrentProcessInfo)
 {
-    const int index = ConstitutiveLawUtilities::GetStateVariableIndex(rVariable);
+    const int index = GeoMechanicsConstitutiveLawUtilities::GetStateVariableIndex(rVariable);
 
     KRATOS_DEBUG_ERROR_IF(index < 0 || index > (static_cast<int>(mStateVariablesFinalized.size()) - 1))
         << "GetValue: Variable: " << rVariable

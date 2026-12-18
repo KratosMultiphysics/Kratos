@@ -56,10 +56,12 @@ using ComplexMatrixRange = matrix_range<ComplexMatrix>;
 #include <string>
 #include <iostream>
 
+// Project includes
+#include "includes/ublas_interface.h"
+
 // External includes
 #include <boost/numeric/ublas/vector.hpp>
 #include <boost/numeric/ublas/vector_proxy.hpp>
-#include <boost/numeric/ublas/vector_sparse.hpp>
 #include <boost/numeric/ublas/vector_expression.hpp>
 #include <boost/numeric/ublas/matrix.hpp>
 #include <boost/numeric/ublas/matrix_sparse.hpp>
@@ -72,10 +74,6 @@ using ComplexMatrixRange = matrix_range<ComplexMatrix>;
 #include <boost/numeric/ublas/operation.hpp>
 #include <boost/numeric/ublas/lu.hpp>
 #include <boost/numeric/ublas/operation_sparse.hpp>
-
-// Project includes
-#include "includes/define.h"
-#include "includes/ublas_interface.h"
 
 namespace Kratos
 {
