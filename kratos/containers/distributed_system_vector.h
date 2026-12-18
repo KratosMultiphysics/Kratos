@@ -119,7 +119,7 @@ public:
         KRATOS_ERROR_IF(LocalSize() != rOther.LocalSize()) << "LocalSize mismatch in DistributedSystemVector copy constructor" << std::endl;
         KRATOS_ERROR_IF(Size() != rOther.Size()) << "Size mismatch in DistributedSystemVector copy constructor" << std::endl;
 
-        AllocateAndBindBuffers(rOther.mValuesVector.size());
+        AllocateAndBindBuffers(rOther.mValuesVector.size(), false);
         IndexPartition<IndexType>(mValuesVector.size()).for_each([&](IndexType i) {
             mValuesVector[i] = rOther.mValuesVector[i];
         });
@@ -642,7 +642,7 @@ private:
     ///@name Private Operations
     ///@{
 
-    void AllocateAndBindBuffers(const IndexType TotalSize)
+    void AllocateAndBindBuffers(const IndexType TotalSize, const bool ZeroNonLocalTail = true)
     {
         ReleaseBuffers();
         mIsOwnerOfData = true;
@@ -650,7 +650,7 @@ private:
             mpValuesData = new TDataType[TotalSize];
             // Parallel first-touch zero initialization of the non-local tail (local data remains uninitialized like DenseVector(N, false))
             const IndexType non_local_count = (TotalSize > mLocalSize) ? (TotalSize - mLocalSize) : 0;
-            if (non_local_count > 0) {
+            if (ZeroNonLocalTail && non_local_count > 0) {
                 IndexPartition<IndexType>(non_local_count).for_each([&](IndexType i) {
                     mpValuesData[mLocalSize + i] = TDataType();
                 });

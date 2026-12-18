@@ -309,8 +309,9 @@ public:
         // Allocate the unified contiguous master buffers and bind the non-owning block views
         const TIndexType total_row_indices_size = 2 * (nlocal_rows + 1) + 1;
         const TIndexType total_values_size = mDiagNnz + mOffDiagNnz;
-        AllocateMasterBuffers(total_row_indices_size, total_values_size);
+        AllocateMasterBuffers(total_row_indices_size, total_values_size, false);
         BindViews(nlocal_rows, rDiagonalBlock.size2(), nlocal_rows, rOffDiagonalBlock.size2(), 0);
+        mNonLocalRowIndices[0] = 0;
 
         // Copy the diagonal block into the diagonal slice of the master buffers
         const auto& r_diag_src_index1 = rDiagonalBlock.index1_data();
@@ -320,6 +321,9 @@ public:
             static_cast<std::size_t>(r_diag_index1.size()));
         for (std::size_t i = 0; i < diag_row_ptr_count; ++i) {
             r_diag_index1[i] = r_diag_src_index1[i];
+        }
+        for (std::size_t i = diag_row_ptr_count; i < r_diag_index1.size(); ++i) {
+            r_diag_index1[i] = 0;
         }
         const auto& r_diag_src_index2 = rDiagonalBlock.index2_data();
         const auto& r_diag_src_values = rDiagonalBlock.value_data();
@@ -338,6 +342,9 @@ public:
             static_cast<std::size_t>(r_offdiag_index1.size()));
         for (std::size_t i = 0; i < offdiag_row_ptr_count; ++i) {
             r_offdiag_index1[i] = r_offdiag_src_index1[i];
+        }
+        for (std::size_t i = offdiag_row_ptr_count; i < r_offdiag_index1.size(); ++i) {
+            r_offdiag_index1[i] = 0;
         }
         const auto& r_offdiag_src_index2 = rOffDiagonalBlock.index2_data();
         const auto& r_offdiag_src_values = rOffDiagonalBlock.value_data();
@@ -378,7 +385,7 @@ public:
               ? Kratos::make_unique<DistributedVectorImporter<TDataType,TIndexType>>(*rOtherMatrix.mpVectorImporter)
               : nullptr)
     {
-        AllocateMasterBuffers(rOtherMatrix.mRowIndices.size(), rOtherMatrix.mValuesVector.size());
+        AllocateMasterBuffers(rOtherMatrix.mRowIndices.size(), rOtherMatrix.mValuesVector.size(), false);
         IndexPartition<TIndexType>(mRowIndices.size()).for_each([&](TIndexType i) {
             mRowIndices[i] = rOtherMatrix.mRowIndices[i];
         });
@@ -1390,17 +1397,19 @@ private:
         return std::numeric_limits<TIndexType>::max();
     }
 
-    void AllocateMasterBuffers(const TIndexType TotalRowIndicesSize, const TIndexType TotalValuesSize)
+    void AllocateMasterBuffers(
+        const TIndexType TotalRowIndicesSize,
+        const TIndexType TotalValuesSize,
+        const bool ZeroValues = true)
     {
         ReleaseMasterBuffers();
         mIsOwnerOfData = true;
 
+        // Row pointers and column indices are fully written by every caller (graph construction,
+        // block copy, copy construction or deserialization), so they do not need a zeroing pass.
         if (TotalRowIndicesSize > 0) {
             mpRowIndicesData = new TIndexType[TotalRowIndicesSize];
             mRowIndices = Kratos::span<TIndexType>(mpRowIndicesData, TotalRowIndicesSize);
-            IndexPartition<TIndexType>(TotalRowIndicesSize).for_each([&](TIndexType i) {
-                mRowIndices[i] = 0;
-            });
         }
 
         if (TotalValuesSize > 0) {
@@ -1408,10 +1417,11 @@ private:
             mpValuesVectorData = new TDataType[TotalValuesSize];
             mColIndices = Kratos::span<TIndexType>(mpColIndicesData, TotalValuesSize);
             mValuesVector = Kratos::span<TDataType>(mpValuesVectorData, TotalValuesSize);
-            IndexPartition<TIndexType>(TotalValuesSize).for_each([&](TIndexType i) {
-                mColIndices[i] = 0;
-                mValuesVector[i] = TDataType();
-            });
+            if (ZeroValues) {
+                IndexPartition<TIndexType>(TotalValuesSize).for_each([&](TIndexType i) {
+                    mValuesVector[i] = TDataType();
+                });
+            }
         }
     }
 
@@ -1650,7 +1660,7 @@ private:
 
         // The contiguous master layout is an invariant: always rebuild the master
         // buffers and bind the block views over them.
-        AllocateMasterBuffers(row_indices_size, values_size);
+        AllocateMasterBuffers(row_indices_size, values_size, false);
         for (TIndexType i = 0; i < row_indices_size; ++i) {
             rSerializer.load("ri", mRowIndices[i]);
         }

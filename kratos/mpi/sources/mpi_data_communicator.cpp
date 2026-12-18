@@ -12,6 +12,7 @@
 
 // System includes
 #include <algorithm>
+#include <type_traits>
 
 // External includes
 
@@ -878,16 +879,22 @@ template<class TDataType> void MPIDataCommunicator::SendRecvRawDetail(
     const TDataType* pSendValues, const int SendCount, const int SendDestination, const int SendTag,
     TDataType* pRecvValues, const int RecvCount, const int RecvSource, const int RecvTag) const
 {
-    // Raw-buffer (zero-copy) variant: the caller-provided buffers are communicated directly,
-    // without any intermediate copy. TDataType is assumed to be contiguous in memory.
-    const MPI_Datatype datatype =
-        Internals::MPIDataType<typename DataTypeTraits<TDataType>::PrimitiveType>::DataType();
+    if constexpr (!std::is_arithmetic_v<TDataType>) {
+        KRATOS_ERROR << "MPIDataCommunicator::SendRecv with raw buffers only supports arithmetic "
+                        "scalar types; use the std::vector overload for composite types "
+                        "(array_1d, Vector, Matrix)." << std::endl;
+    } else {
+        // Raw-buffer (zero-copy) variant: the caller-provided buffers are communicated directly,
+        // without any intermediate copy.
+        const MPI_Datatype datatype =
+            Internals::MPIDataType<typename DataTypeTraits<TDataType>::PrimitiveType>::DataType();
 
-    const int ierr = MPI_Sendrecv(
-        pSendValues, SendCount, datatype, SendDestination, SendTag,
-        pRecvValues, RecvCount, datatype, RecvSource, RecvTag,
-        mComm, MPI_STATUS_IGNORE);
-    CheckMPIErrorCode(ierr, "MPI_Sendrecv");
+        const int ierr = MPI_Sendrecv(
+            pSendValues, SendCount, datatype, SendDestination, SendTag,
+            pRecvValues, RecvCount, datatype, RecvSource, RecvTag,
+            mComm, MPI_STATUS_IGNORE);
+        CheckMPIErrorCode(ierr, "MPI_Sendrecv");
+    }
 }
 
 template<class TDataType> void MPIDataCommunicator::SendDetail(
