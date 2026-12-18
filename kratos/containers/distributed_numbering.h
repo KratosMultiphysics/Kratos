@@ -78,7 +78,7 @@ public:
         const DataCommunicator* pComm,
         const IndexType LocalSize)
         :
-        mpComm(pComm)
+        mpComm(pComm), mRank(pComm->Rank())
     {
         mCpuBounds.resize(pComm->Size()+1);
 
@@ -104,7 +104,7 @@ public:
         const MpiIndexType Nranks //note that we could obtain this by the rComm, but we need to distinguish this constructor from the previous
         )
         :
-        mpComm(pComm)
+        mpComm(pComm), mRank(pComm->Rank())
     {
         KRATOS_ERROR_IF(pComm->Size() != Nranks) << "We expect Nranks to be the same as pComm->size()" << std::endl;
 
@@ -122,7 +122,7 @@ public:
         const DataCommunicator* pComm,
         const std::vector<IndexType>& CpuBounds)
         :
-        mpComm(pComm), mCpuBounds(CpuBounds)
+        mpComm(pComm), mRank(pComm->Rank()), mCpuBounds(CpuBounds)
     {
     }
 
@@ -130,14 +130,14 @@ public:
         const DataCommunicator& rComm,
         const std::vector<IndexType>& CpuBounds)
         :
-        mpComm(&rComm), mCpuBounds(CpuBounds)
+        mpComm(&rComm), mRank(rComm.Rank()), mCpuBounds(CpuBounds)
     {
     }
 
     ///Copy constructor
     DistributedNumbering(const DistributedNumbering& rOther)
         :
-        mpComm(rOther.mpComm), mCpuBounds(rOther.GetCpuBounds())
+        mpComm(rOther.mpComm), mRank(rOther.mRank), mCpuBounds(rOther.GetCpuBounds())
     {
     }
 
@@ -159,8 +159,7 @@ public:
 
     inline IndexType LocalSize() const
     {
-        const auto k = GetComm().Rank();
-        return mCpuBounds[k+1]-mCpuBounds[k];
+        return mCpuBounds[mRank+1]-mCpuBounds[mRank];
     }
 
     inline IndexType Size() const
@@ -170,20 +169,17 @@ public:
 
     inline bool IsLocal(const IndexType I) const
     {
-        const auto k = GetComm().Rank();
-        return (I>=mCpuBounds[k] && I<mCpuBounds[k+1]);
+        return (I>=mCpuBounds[mRank] && I<mCpuBounds[mRank+1]);
     }
 
     inline IndexType LocalId(const IndexType rGlobalId) const
     {
-        const auto k = GetComm().Rank();
-        return rGlobalId-mCpuBounds[k];
+        return rGlobalId-mCpuBounds[mRank];
     }
 
     inline IndexType GlobalId(const IndexType rLocalId) const
     {
-        const auto k = GetComm().Rank();
-        return rLocalId+mCpuBounds[k];
+        return rLocalId+mCpuBounds[mRank];
     }
 
     inline IndexType RemoteLocalId(const IndexType rGlobalId, const IndexType rOwnerRank) const
@@ -240,12 +236,14 @@ protected:
 
 private:
     const DataCommunicator* mpComm;
+    int mRank = 0;
     std::vector<IndexType> mCpuBounds;
 
     /// Assignment operator.
     DistributedNumbering& operator=(DistributedNumbering const& rOther)
     {
         mpComm = rOther.mpComm;
+        mRank = rOther.mRank;
         this->GetCpuBounds() = rOther.GetCpuBounds();
     }
 

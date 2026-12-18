@@ -340,4 +340,51 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedSystemVectorClear, KratosMPICoreFastSuite)
     }
 }
 
+KRATOS_TEST_CASE_IN_SUITE(DistributedSystemVectorExporterCache, KratosMPICoreFastSuite)
+{
+    //Repeated assembly cycles with an unchanged sparsity pattern must reuse the cached
+    //DistributedVectorExporter (no redundant collective setup), while any change of the
+    //non-local structure must force a rebuild.
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+
+    const IndexType N = 40;
+    DistributedNumbering<IndexType> numbering(r_comm, N, r_comm.Size());
+    const auto& r_bounds = numbering.GetCpuBounds();
+    DistributedSystemVector<double, IndexType> v(numbering);
+    v.SetValue(0.0);
+
+    //the first BeginAssemble mounts the exporter
+    v.BeginAssemble();
+    const auto* p_exporter_first = &v.GetExporter();
+
+    //with an unchanged sparsity the very same exporter object must be reused
+    for(int cycle=0; cycle<2; ++cycle) {
+        v.FinalizeAssemble();
+        v.BeginAssemble();
+        KRATOS_EXPECT_EQ(&v.GetExporter(), p_exporter_first);
+    }
+    v.FinalizeAssemble();
+
+    //registering a new non-local id changes the sparsity, forcing a rebuild
+    if(r_comm.Size() > 1) {
+        const IndexType rank = static_cast<IndexType>(r_comm.Rank());
+        IndexType remote_id = 0;
+        bool found = false;
+        if(rank + 1 < static_cast<IndexType>(r_comm.Size())) {
+            remote_id = r_bounds[rank + 1]; //first DOF of the next rank
+            found = true;
+        } else if(rank > 0 && r_bounds[rank] > r_bounds[rank - 1]) {
+            remote_id = r_bounds[rank] - 1; //last DOF of the previous rank
+            found = true;
+        }
+        KRATOS_ERROR_IF(!found) << "No other rank owns any entry" << std::endl;
+
+        v.AddEntry(remote_id);
+        v.BeginAssemble();
+        KRATOS_EXPECT_NE(&v.GetExporter(), p_exporter_first);
+        v.FinalizeAssemble();
+    }
+}
+
 } // namespace Kratos::Testing
