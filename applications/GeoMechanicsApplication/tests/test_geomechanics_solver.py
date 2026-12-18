@@ -43,3 +43,12 @@ class KratosGeoMechanicsSolverTests(KratosUnittest.TestCase):
             self.create_solver(Kratos.Model(), parameters)
         self.assertTrue("Scaling can not be used if prebuild dynamics is true" in str(context.exception))
 
+    def test_creating_residual_subcriterion_preserves_composite_criterion_setting(self):
+        parameters = geomechanics_solver.GeoMechanicalSolver.GetDefaultParameters()
+        parameters["convergence_criterion"].SetString("and_criterion")
+        solver = geomechanics_solver.CreateSolver(Kratos.Model(), parameters)
+
+        solver._MakeResidualCriterion()
+
+        self.assertEqual(solver.settings["convergence_criterion"].GetString(), "and_criterion")
+

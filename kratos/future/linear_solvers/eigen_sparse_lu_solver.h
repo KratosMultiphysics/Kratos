@@ -126,22 +126,17 @@ public:
 
     /**
      * @brief Factorizes the LHS matrix of the linear system.
-     * @details The factorization is performed here (and not in PerformSolutionStep) so that
+     * @details The factorization is performed here (and not in PerformSolution) so that
      *          the back-substitution can be performed multiple times at a low cost.
      * @param rLinearSystem The linear system to be solved
      */
-    void InitializeSolutionStep(LinearSystemType& rLinearSystem) override
+    void InitializeSolution(LinearSystemType& rLinearSystem) override
     {
-        if (!rLinearSystem.IsConsistent(SparseMatrixTag::LHS, DenseVectorTag::RHS, DenseVectorTag::Dx)) {
-            KRATOS_WARNING("EigenSparseLUSolver") << "Linear system is not consistent. PerformSolutionStep cannot be performed." << std::endl;
-            return;
-        }
-
         auto& r_lin_op = *rLinearSystem.pGetLinearOperator(SparseMatrixTag::LHS);
         KRATOS_ERROR_IF(r_lin_op.IsMatrixFree()) << "EigenSparseLUSolver cannot be used with matrix-free linear operators." << std::endl;
-        const auto& r_A = r_lin_op.GetMatrix();
-
+        
         // Factorize (the map is read-only: Eigen copies the matrix into its own storage)
+        const auto& r_A = r_lin_op.GetMatrix();
         const EigenSparseMapType eigen_A = ToEigenSparseMap(r_A);
         mEigenSparseLUSolver.compute(eigen_A);
         KRATOS_ERROR_IF(mEigenSparseLUSolver.info() != Eigen::Success)
@@ -152,19 +147,19 @@ public:
 
     /**
      * @brief Solves the linear system by back-substitution with the factorization
-     *        computed in InitializeSolutionStep.
+     *        computed in InitializeSolution.
      * @param rLinearSystem The linear system to be solved
      * @return @p true after a successful back-substitution
      */
-    bool PerformSolutionStep(LinearSystemType& rLinearSystem) override
+    bool PerformSolution(LinearSystemType& rLinearSystem) override
     {
         if (!rLinearSystem.IsConsistent(SparseMatrixTag::LHS, DenseVectorTag::RHS, DenseVectorTag::Dx)) {
-            KRATOS_WARNING("EigenSparseLUSolver") << "Linear system is not consistent. PerformSolutionStep cannot be performed." << std::endl;
+            KRATOS_WARNING("EigenSparseLUSolver") << "Linear system is not consistent. PerformSolution cannot be performed." << std::endl;
             return false;
         }
 
-        KRATOS_ERROR_IF(!mFactorized)
-            << "EigenSparseLUSolver: InitializeSolutionStep must be called before PerformSolutionStep (the LHS matrix is not factorized)." << std::endl;
+        KRATOS_ERROR_IF_NOT(mFactorized)
+            << "EigenSparseLUSolver: InitializeSolution must be called before PerformSolution (the LHS matrix is not factorized)." << std::endl;
 
         auto& rX = *rLinearSystem.pGetVector(DenseVectorTag::Dx);
         auto& rB = *rLinearSystem.pGetVector(DenseVectorTag::RHS);
@@ -182,10 +177,19 @@ public:
         return true;
     }
 
+    void FinalizeSolution(LinearSystemType& rLinearSystem) override
+    {
+        // Reset the factorization flag
+        if (mFactorizeAtEachStep) {
+            mFactorized = false;
+        }
+    }
+
     Parameters GetDefaultParameters() const override
     {
         Parameters default_parameters(R"({
-            "solver_type" : "eigen_sparse_lu"
+            "solver_type" : "eigen_sparse_lu",
+            "factorize_at_each_step" : true
         })");
         default_parameters.AddMissingParameters(BaseType::GetDefaultParameters());
 
@@ -219,6 +223,51 @@ public:
 
     ///@}
 
+protected:
+    ///@name Protected static Member Variables
+    ///@{
+
+
+    ///@}
+    ///@name Protected member Variables
+    ///@{
+
+
+    ///@}
+    ///@name Protected Operators
+    ///@{
+
+
+    ///@}
+    ///@name Protected Operations
+    ///@{
+
+    void AssignSettings(const Parameters& Settings) override
+    {
+        // Assign base class settings
+        BaseType::AssignSettings(Settings);
+
+        // Assign input settings to member variables
+        mFactorizeAtEachStep = Settings["factorize_at_each_step"].GetBool();
+    }
+
+    ///@}
+    ///@name Protected  Access
+    ///@{
+
+
+    ///@}
+    ///@name Protected Inquiry
+    ///@{
+
+
+    ///@}
+    ///@name Protected LifeCycle
+    ///@{
+
+
+    ///@}
+
 private:
     ///@name Member Variables
     ///@{
@@ -226,6 +275,8 @@ private:
     Eigen::SparseLU<EigenSparseMatrixType> mEigenSparseLUSolver; /// The Eigen factorization
 
     bool mFactorized = false; /// True once the LHS matrix has been factorized
+
+    bool mFactorizeAtEachStep; /// True if the factorization is performed at each solution step
 
     std::vector<EigenIndexType> mIndex1; /// Copy of the CsrMatrix row pointers, in the Eigen index type
 
