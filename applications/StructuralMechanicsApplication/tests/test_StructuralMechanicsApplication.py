@@ -102,6 +102,9 @@ from test_adjoint_loading_conditions import TestAdjointLoadingConditions as TTes
 # Explicit dynamics reactions tests
 from test_explicit_central_differences_reactions import TestExplicitCentralDifferencesReactions as TTestExplicitCentralDifferencesReactions
 
+# Linear Load combination stages tests
+from test_linear_load_combination_stages import TestLinearLoadCombinationStages as TTestLinearLoadCombinationStages
+
 ##### SMALL TESTS #####
 # Basic moving mesh test (leave these in the smallSuite to have the Exection script tested)
 from structural_mechanics_test_factory import SimpleMeshMovingTest as TSimpleMeshMovingTest
@@ -366,6 +369,8 @@ def AssembleTestSuites():
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TTestSetMovingLoadProcess]))
     # Explicit dynamics reactions tests
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TTestExplicitCentralDifferencesReactions]))
+    # Linear load combination stages tests
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TTestLinearLoadCombinationStages]))
 
     ### Adding Small Tests
     # Basic moving mesh test (leave these in the smallSuite to have the Exection script tested)
