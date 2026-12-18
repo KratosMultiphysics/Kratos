@@ -20,6 +20,8 @@ class SpatialRandomFieldGeneratorAlgorithm(Algorithm):
             "container_type"        : "elements",
             "property_bounds"       : [],
             "echo_level"            : 0,
+            "add_upper_bound_field" : true,
+            "add_lower_bound_field" : false,
             "random_field_settings" : {
                 "epsilon"                           : 1e-6,
                 "number_of_modes"                   : 6,
@@ -128,7 +130,6 @@ class SpatialRandomFieldGeneratorAlgorithm(Algorithm):
         unit_samples = beta.ppf(uniform_samples, rf_settings["alpha"].GetDouble(), rf_settings["beta"].GetDouble())
 
         Kratos.Logger.PrintInfo(self.__class__.__name__, f"Unit sample bounds : [{np.min(unit_samples)}, {np.max(unit_samples)}]")
-        Kratos.Logger.PrintInfo(self.__class__.__name__, f"Generated {number_of_samples} with truncated KL expansion having a variation coverage of {global_variance_coverage * 100:0.2f}% with following Eigen values:\n\t" + "\n\t".join(f"Mode {i} = {v:0.8e}, Mode norm = {np.linalg.norm(kl_modes[:, i]):0.6e}, Scaled mode norm = {np.linalg.norm(scaled_modes[:, i]):0.6e}" for i, v in enumerate(eigenvalues)))
         for mode_idx in range(eigenvalues.shape[0]):
             mode_ta = Kratos.TensorAdaptors.DoubleTensorAdaptor(
                 self.container, Kratos.DoubleNDData(kl_modes[:, mode_idx], copy=False), copy=False
@@ -139,36 +140,21 @@ class SpatialRandomFieldGeneratorAlgorithm(Algorithm):
             self._algorithm_data.GetUnBufferedData().SetValue(f"{self.property_variable_name}_KL_MODE_{mode_idx}", mode_ta, overwrite=True)
             self._algorithm_data.GetUnBufferedData().SetValue(f"{self.property_variable_name}_KL_SCALED_MODE_{mode_idx}", scaled_mode_ta, overwrite=True)
 
+        sample_idx = 0
+        if self.parameters["add_lower_bound_field"].GetBool():
+            values = np.zeros(unit_samples.shape[1])
+            self.__AddSample(sample_idx, values, values)
+            sample_idx += 1
+        if self.parameters["add_upper_bound_field"].GetBool():
+            values = np.zeros(unit_samples.shape[1])
+            self.__AddSample(sample_idx, values, values + 1.0)
+            sample_idx += 1
+
         for s_idx in range(number_of_samples):
-            if s_idx > 0:
-                self._optimization_problem.AdvanceStep()
-            self.model_part.ProcessInfo[Kratos.STEP] = self._optimization_problem.GetStep()
+            self.__AddSample(sample_idx, normalized_samples[s_idx], unit_samples[s_idx])
+            sample_idx += 1
 
-            normalized_samples_ta = Kratos.TensorAdaptors.DoubleTensorAdaptor(
-                self.container, Kratos.DoubleNDData(normalized_samples[s_idx], copy=False), copy=False
-            )
-
-            abs_normalized_samples_ta = Kratos.TensorAdaptors.DoubleTensorAdaptor(
-                self.container, Kratos.DoubleNDData(unit_samples[s_idx]), copy=False
-            )
-
-            property_samples_ta = Kratos.TensorAdaptors.DoubleTensorAdaptor(
-                self.container, Kratos.DoubleNDData(unit_samples[s_idx] * (self.property_bounds[1] - self.property_bounds[0]) + self.property_bounds[0]), copy=False
-            )
-
-            self._algorithm_data.GetBufferedData().SetValue(f"{self.property_variable_name}_normalized", normalized_samples_ta, overwrite=True)
-            self._algorithm_data.GetBufferedData().SetValue(f"{self.property_variable_name}_abs_normalized", abs_normalized_samples_ta, overwrite=True)
-            self._algorithm_data.GetBufferedData().SetValue(f"{self.property_variable_name}", property_samples_ta, overwrite=True)
-
-            self._InitializeIteration()
-            self._FinalizeIteration()
-            self.CallOnAllProcesses(self.GetProcessesOrder(), Kratos.Process.ExecuteBeforeOutputStep)
-            for process in self._optimization_problem.GetListOfProcesses("output_processes"):
-                if process.IsOutputStep():
-                    process.PrintOutput()
-
-            if self.echo_level > 0:
-                Kratos.Logger.PrintInfo(self.__class__.__name__, f"Sample {s_idx} xi parameters: \n{xi_samples[s_idx, :]}")
+        Kratos.Logger.PrintInfo(self.__class__.__name__, f"Generated {sample_idx} with truncated KL expansion having a variation coverage of {global_variance_coverage * 100:0.2f}% with following Eigen values:\n\t" + "\n\t".join(f"Mode {i} = {v:0.8e}, Mode norm = {np.linalg.norm(kl_modes[:, i]):0.6e}, Scaled mode norm = {np.linalg.norm(scaled_modes[:, i]):0.6e}" for i, v in enumerate(eigenvalues)))
 
         return True
 
@@ -180,6 +166,34 @@ class SpatialRandomFieldGeneratorAlgorithm(Algorithm):
         raise RuntimeError(
             f"Unsupported container_type = \"{self.container_type}\". Supported: \"elements\", \"conditions\"."
         )
+
+    def __AddSample(self, sample_index: int, normalized_sample: np.ndarray, unit_normalized_sample: np.ndarray) -> None:
+        self._optimization_problem.AdvanceStep()
+        self.model_part.ProcessInfo[Kratos.STEP] = self._optimization_problem.GetStep()
+        Kratos.Logger.PrintInfo(self.__class__.__name__, f"Adding sample {sample_index}...")
+
+        normalized_samples_ta = Kratos.TensorAdaptors.DoubleTensorAdaptor(
+            self.container, Kratos.DoubleNDData(normalized_sample, copy=False), copy=False
+        )
+
+        abs_normalized_samples_ta = Kratos.TensorAdaptors.DoubleTensorAdaptor(
+            self.container, Kratos.DoubleNDData(unit_normalized_sample), copy=False
+        )
+
+        property_samples_ta = Kratos.TensorAdaptors.DoubleTensorAdaptor(
+            self.container, Kratos.DoubleNDData(unit_normalized_sample * (self.property_bounds[1] - self.property_bounds[0]) + self.property_bounds[0]), copy=False
+        )
+
+        self._algorithm_data.GetBufferedData().SetValue(f"{self.property_variable_name}_normalized", normalized_samples_ta, overwrite=True)
+        self._algorithm_data.GetBufferedData().SetValue(f"{self.property_variable_name}_unit_normalized", abs_normalized_samples_ta, overwrite=True)
+        self._algorithm_data.GetBufferedData().SetValue(f"{self.property_variable_name}", property_samples_ta, overwrite=True)
+
+        self._InitializeIteration()
+        self._FinalizeIteration()
+        self.CallOnAllProcesses(self.GetProcessesOrder(), Kratos.Process.ExecuteBeforeOutputStep)
+        for process in self._optimization_problem.GetListOfProcesses("output_processes"):
+            if process.IsOutputStep():
+                process.PrintOutput()
 
 class SpatialRandomFieldGeneratorAnalysis(OptimizationAnalysis):
     """OptimizationAnalysis subclass that generates spatial random field samples via processes."""
