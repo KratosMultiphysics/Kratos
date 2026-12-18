@@ -158,10 +158,14 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         n_unit = self.outlet_normals_onlyoutlet
         v_outlet = v[self.outlet_node_ids]
 
-        # Remove normal velocity component to prevent inflow
+        # Remove normal velocity component to prevent inflow. Using a value mask (instead
+        # of boolean row indexing) avoids GPU gather/scatter overhead and preserves the
+        # previous handling of non-finite values.
         v_dot_n = xp.sum(v_outlet * n_unit, axis=1)
-        outlet_backflow_mask = v_dot_n < 0.0
-        v_outlet[outlet_backflow_mask] -= (v_dot_n[outlet_backflow_mask,None] * n_unit[outlet_backflow_mask])
+        inlet = v_dot_n < 0.0
+        zero = v_dot_n.dtype.type(0.0)
+        correction = xp.where(inlet[:, None], v_dot_n[:, None] * n_unit, zero)
+        v_outlet -= correction
         v[self.outlet_node_ids] = v_outlet
 
         # Set velocity to zero at nodes with zero normal (i.e., treat them as no-slip)
@@ -220,6 +224,14 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         return tau_1, tau_2
 
     def ComputeElementalConvectiveOperatorSpectralRadius(self, v, out=None):
+        nelem, nnode = self.DN.shape[0], self.DN.shape[1]
+        if out is None:
+            out = xp.empty(nelem, dtype=cfd_utils.PRECISION)
+
+        if cfd_utils.USE_CUPY:
+            cfd_utils._compute_spectral_radius_gpu(v, self.connectivity, self.DN, out)
+            return out
+
         # Get the average velocity at each element
         v_elemental = self.ElemData(v, self.connectivity, out=self.v_el) # shape (num_elements, num_nodes_per_element, dim)
         # The mean is accumulated directly into a persistent scratch, avoiding the
@@ -679,6 +691,17 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
             raise ValueError(f"Output array has incompatible shape {out.shape}, expected {(self.nnodes,)}")
         pi_conv = out
 
+        if cfd_utils.USE_CUPY:
+            a_grad = self.pool.Get(1, v_elemental.shape)
+            cfd_utils._apply_velocity_gradient_and_convective_operator_gpu(
+                self.DN, v_elemental, a_grad)
+            pi_conv.fill(0.0)
+            cfd_utils._apply_velocity_projection_gpu(
+                a_grad, self.cfd_utils.GetElementalMassMatrix(self.dim),
+                self.elemental_volumes, self.connectivity, pi_conv)
+            self.pool.Release(a_grad)
+            pi_conv *= self.Minv[:, None]
+            return pi_conv.reshape((self.nnodes, self.dim))
 
         # Solve (w,pi) = (w,a·∇u)
         # Compute convective contribution at integration points (w,a·∇u)
@@ -709,6 +732,14 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         if out.shape != (self.nnodes,):
             raise ValueError(f"Output array has incompatible shape {out.shape}, expected {(self.nnodes,)}")
         pi_div = out
+
+        if cfd_utils.USE_CUPY:
+            pi_div.fill(0.0)
+            cfd_utils._apply_divergence_projection_gpu(
+                self.DN, v_elemental, self.N, self.elemental_volumes,
+                self.connectivity, pi_div)
+            pi_div *= self.Minv
+            return pi_div
 
         # Solve (q,pi) = (q,∇·v)
         # Calculate the divergence term at the elemental level
@@ -1308,6 +1339,33 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
             raise ValueError(f"Provided 'gamma' is {gamma}. Accepted values are either 0 or 1.")
         ttot = time.perf_counter()
 
+        if cfd_utils.USE_CUPY:
+            mass_matrix = self.cfd_utils.GetElementalMassMatrix(self.dim)
+            res = self.pool.Get(0, v_elemental.shape)
+            cfd_utils._apply_body_force_contribution_scaled_gpu(
+                b_elemental, mass_matrix, self.rho, res)
+
+            a_grad = self.pool.Get(2, v_elemental.shape)
+            cfd_utils._apply_velocity_gradient_and_convective_operator_gpu(
+                DN, v_elemental, a_grad)
+            cfd_utils._apply_convective_contribution_scaled_acc_gpu(
+                a_grad, mass_matrix, self.rho, res)
+            cfd_utils._apply_momentum_stabilization_scaled_acc_gpu(
+                DN, v_elemental, a_grad, proj_elemental, mass_matrix,
+                self.tau_1, self.rho * self.rho, res)
+            self.pool.Release(a_grad)
+
+            cfd_utils._apply_laplacian_scaled_acc_gpu(
+                DN, v_elemental, self.dyn_visc, res)
+            if gamma == 1:
+                cfd_utils._apply_dnn_acc_gpu(self.N, DN, p_elemental, res)
+
+            res_assembled.fill(0.0)
+            cfd_utils._assemble_vector_scaled_gpu(
+                self.connectivity, res, self.elemental_volumes, res_assembled)
+            self.pool.Release(res)
+            return
+
         #(w,b)
         t0 = time.perf_counter()
         res = self.cfd_utils.ComputeBodyForceContribution(b_elemental, out=self.pool.Get(0,v_elemental.shape))
@@ -1473,6 +1531,30 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
         # Validate input
         if rho_conv.size == 0:
             raise ValueError("rho_conv array is empty; cannot compute CFL time step.")
+
+        if cfd_utils.USE_CUPY:
+            # Single custom reduction returns max, first argmax and min with one D2H copy.
+            max_val, max_idx_value, min_val = cfd_utils._reduce_max_argmax_min_gpu(rho_conv)
+            if min_val < 0:
+                raise ValueError("rho_conv contains negative values; spectral radius must be non-negative.")
+            max_idx = int(max_idx_value)
+
+            # Reproduce the scalar arithmetic in the stored precision bit-for-bit.
+            if rho_conv.dtype.itemsize == 4:
+                eps = np.float32(np.finfo(np.float32).eps)
+                val = np.float32(max_val)
+                dt_cfl = np.float32(self.cfl) / np.float32(val + eps)
+                if self.is_startup:
+                    dt_cfl = np.float32(dt_cfl * np.float32(0.5))
+            else:
+                eps = np.finfo(np.float64).eps
+                val = np.float64(max_val)
+                dt_cfl = self.cfl / (val + eps)
+                if self.is_startup:
+                    dt_cfl *= 0.5
+
+            return max_idx + 1, float(min(min(float(dt_cfl), self.dt_fourier), self.dt))
+
         if xp.any(rho_conv < 0):
             raise ValueError("rho_conv contains negative values; spectral radius must be non-negative.")
 
