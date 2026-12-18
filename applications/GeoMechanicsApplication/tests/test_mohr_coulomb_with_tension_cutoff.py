@@ -1,3 +1,4 @@
+import math
 import os
 import KratosMultiphysics                as Kratos
 import KratosMultiphysics.GeoMechanicsApplication as KratosGeo
@@ -91,7 +92,8 @@ class KratosGeoMechanicsMohrCoulombWithTensionTests(KratosUnittest.TestCase):
         file_path = test_helper.get_file_path(os.path.join('test_mohr_coulomb_with_tension_cutoff', test_name))
         simulation = test_helper.run_kratos(file_path)
         reaction = test_helper.get_nodal_variable(simulation, Kratos.REACTION)
-        self.assertAlmostEqual(176.1686911267587877808, reaction[0][0])
+        shear_strength = 10.0 + 600.0 * math.tan(math.radians(35.0))
+        self.assertAlmostEqual(shear_strength / 2.0, reaction[0][0])
         
 if __name__ == '__main__':
     KratosUnittest.main()

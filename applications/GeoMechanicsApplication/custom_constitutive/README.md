@@ -670,6 +670,14 @@ Where $\epsilon_{tol}$ is a tolerance.
 
 <img src="documentation_data/hardening_flowchart.svg" alt="Hardening flowchart" title="Hardening flowchart" width="400">
 
+### 2.4 Coulomb friction on an interface
+
+For a line interface, $t_n$ and $t_t$ are the actual normal and shear tractions on the sliding plane. With tension positive, the shear strength is $c-t_n\tan\phi$. Sliding begins at $|t_t|=c-t_n\tan\phi$, and the ratio of plastic opening to absolute plastic slip is $\tan\psi$.
+
+When the tension cutoff is enabled, $t_n\leq t_c$. A return to the cutoff alone preserves the trial shear traction. When sliding and cutoff are both active, the returned normal traction is $t_c$ and the shear magnitude is $c-t_c\tan\phi$.
+
+Interface hardening uses the equivalent deviatoric increment of the plastic displacement jump. For Coulomb opening $d_n^p$ and slip $d_t^p$ in plane strain, $\Delta\kappa=\sqrt{4(d_n^p)^2+3(d_t^p)^2}/3$. Opening due solely to the tension cutoff does not harden the Coulomb surface.
+
 ## Undrained behaviour
 
 ### Undrained effective-stress formulation
