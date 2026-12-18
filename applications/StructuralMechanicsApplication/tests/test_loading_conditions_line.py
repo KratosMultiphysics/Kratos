@@ -1,10 +1,89 @@
 import KratosMultiphysics
 
 import KratosMultiphysics.StructuralMechanicsApplication as StructuralMechanicsApplication
+from KratosMultiphysics.StructuralMechanicsApplication import assign_line_load_to_conditions_process
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 import math
 
 class TestLoadingConditionsLine(KratosUnittest.TestCase):
+
+    def test_nonuniform_line_loads_at_shared_corner(self):
+        for prefix in ("", "SmallDisplacement"):
+            with self.subTest(prefix=prefix):
+                model = KratosMultiphysics.Model()
+                part = model.CreateModelPart("plate")
+                part.CreateNewNode(1, 0.0, 0.0, 0.0)
+                part.CreateNewNode(2, 1.0, 0.0, 0.0)
+                part.CreateNewNode(3, 0.5, 0.0, 0.0)
+                part.CreateNewNode(4, 0.0, 1.0, 0.0)
+                props = part.CreateNewProperties(1)
+                bottom = part.CreateSubModelPart("bottom")
+                left = part.CreateSubModelPart("left")
+                bottom.AddNodes([1, 2, 3])
+                left.AddNodes([1, 4])
+                horizontal = bottom.CreateNewCondition(prefix + "LineLoadCondition2D3N", 1, [1, 2, 3], props)
+                vertical = left.CreateNewCondition(prefix + "LineLoadCondition2D2N", 2, [1, 4], props)
+
+                for edge, expression in (("bottom", "1+x^3"), ("left", "2+y^2")):
+                    settings = KratosMultiphysics.Parameters("""{
+                        "Parameters" : {
+                            "model_part_name" : "",
+                            "variable_name" : "LINE_LOAD",
+                            "value" : ["", 0.0, 0.0]
+                        }
+                    }""")
+                    settings["Parameters"]["model_part_name"].SetString("plate." + edge)
+                    settings["Parameters"]["value"][0].SetString(expression)
+                    process = assign_line_load_to_conditions_process.Factory(settings, model)
+                    process.ExecuteInitializeSolutionStep()
+
+                # Exact integrals of N_i times the two tractions on the unit edges.
+                rhs = KratosMultiphysics.Vector()
+                horizontal.CalculateRightHandSide(rhs, part.ProcessInfo)
+                self.assertVectorAlmostEqual(rhs, [3/20, 0, 3/10, 0, 4/5, 0], delta=1e-12)
+                vertical.CalculateRightHandSide(rhs, part.ProcessInfo)
+                self.assertVectorAlmostEqual(rhs, [13/12, 0, 5/4, 0], delta=1e-12)
+                self.assertFalse(part.GetNode(1).Has(StructuralMechanicsApplication.LINE_LOAD))
+
+    def test_line_load_superposition_and_time_update(self):
+        model = KratosMultiphysics.Model()
+        part = model.CreateModelPart("beam")
+        load = StructuralMechanicsApplication.LINE_LOAD
+        part.AddNodalSolutionStepVariable(load)
+        part.CreateNewNode(1, 0.0, 0.0, 0.0)
+        part.CreateNewNode(2, 0.0, 0.0, 1.0)
+        condition = part.CreateNewCondition("LineLoadCondition3D2N", 1, [1, 2], part.CreateNewProperties(1))
+        condition.SetValue(load, [0.0, 0.0, 2.0])
+        part.GetNode(2).SetSolutionStepValue(load, [0.0, 0.0, 3.0])
+        settings = KratosMultiphysics.Parameters("""{
+            "Parameters" : {
+                "model_part_name" : "beam",
+                "interval" : [1.0, "End"],
+                "value" : ["z-Z", -2.0, "t*Z"]
+            }
+        }""")
+        process = assign_line_load_to_conditions_process.Factory(settings, model)
+        rhs = KratosMultiphysics.Vector()
+        for time in (0.0, 1.0, 2.0):
+            part.ProcessInfo[KratosMultiphysics.TIME] = time
+            for node in part.Nodes:
+                node.Z = node.Z0 + time
+            process.ExecuteInitializeSolutionStep()
+            condition.CalculateRightHandSide(rhs, part.ProcessInfo)
+            # The translation z-Z is uniform. The total z traction is 2 + (3+t)*Z.
+            fy = -1.0 if time >= 1.0 else 0.0
+            expected = [time/2, fy, 1.5 + time/6, time/2, fy, 2 + time/3]
+            self.assertVectorAlmostEqual(rhs, expected, delta=1e-12)
+
+    def test_invalid_line_load_sample_count(self):
+        model = KratosMultiphysics.Model()
+        part = model.CreateModelPart("beam")
+        part.CreateNewNode(1, 0.0, 0.0, 0.0)
+        part.CreateNewNode(2, 1.0, 0.0, 0.0)
+        condition = part.CreateNewCondition("LineLoadCondition2D2N", 1, [1, 2], part.CreateNewProperties(1))
+        condition.SetValue(StructuralMechanicsApplication.LINE_LOADS_VECTOR, KratosMultiphysics.Vector(3))
+        with self.assertRaisesRegex(RuntimeError, "entries in LINE_LOADS_VECTOR"):
+            condition.CalculateRightHandSide(KratosMultiphysics.Vector(), part.ProcessInfo)
 
     def _LineLoadCondition3D2NRotDof(self, prefix = ""):
         current_model = KratosMultiphysics.Model()
