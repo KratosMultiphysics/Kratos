@@ -28,6 +28,7 @@ Point::Pointer p_point_1(make_shared<Point>( 0.0, 0.0, 0.0));
 Point::Pointer p_point_2(make_shared<Point>( 1.0, 0.0, 0.0));
 Point::Pointer p_point_3(make_shared<Point>( 0.0, 1.0, 0.0));
 
+// Define triangle
 Triangle3D3<Point> triangle(p_point_1, p_point_3, p_point_2);
 Point line_point_1(1.0, 0.25, 0.25);
 Point line_point_2(-1.0, 0.25, 0.25);
