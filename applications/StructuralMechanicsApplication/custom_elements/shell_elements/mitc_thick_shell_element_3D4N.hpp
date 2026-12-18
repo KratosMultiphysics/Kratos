@@ -497,6 +497,18 @@ public:
             // Apply the EAS method to modify the membrane part of the strains computed above.
             EASOp.GaussPointComputation_Step1(ip.X(), ip.Y(), jacOp, generalizedStrains, output_storage);
 
+            ConstitutiveLaw::Parameters cl_values(r_geom, r_props, rCurrentProcessInfo);
+
+            auto &r_cl_options = cl_values.GetOptions();
+            r_cl_options.Set(ConstitutiveLaw::COMPUTE_STRESS, true);
+            r_cl_options.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, false);
+            r_cl_options.Set(ConstitutiveLaw::USE_ELEMENT_PROVIDED_STRAIN, true);
+
+            cl_values.SetStrainVector(generalizedStrains);
+            cl_values.SetStressVector(generalizedStresses);
+            cl_values.SetConstitutiveMatrix(D);
+
+
             cl_values.SetShapeFunctionsValues(iN);
             cl_values.SetShapeFunctionsDerivatives(jacOp.XYDerivatives());
             mConstitutiveLawVector[integration_point]->CalculateValue(cl_values, rVariable, rOutput[integration_point]);
