@@ -5,28 +5,26 @@
             "properties_id": 1,
             "Material": {
                 "constitutive_law": {
-                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                    "name": "GeoMohrCoulombLawPlaneStrain"
                 },
                 "Variables": {
                     "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
-                    "YOUNG_MODULUS": 3.50000000e+7,
+                    "YOUNG_MODULUS": 3.5e+07,
                     "POISSON_RATIO": 0.2,
-                    "DENSITY_SOLID": 2.7522798165316008e+3,
-                    "DENSITY_WATER": 1.019367991845056e+3,
+                    "DENSITY_SOLID": 2.7522798165316e+03,
+                    "DENSITY_WATER": 1.01936799184506e+03,
                     "POROSITY": 0.33333,
-                    "BULK_MODULUS_SOLID": 1.00000000000e+10,
-                    "BULK_MODULUS_FLUID": 2.2000000000e+9,
-                    "DYNAMIC_VISCOSITY": 0.001,
+                    "BULK_MODULUS_SOLID": 1.0e+10,
+                    "BULK_MODULUS_FLUID": 2.2e+09,
+                    "DYNAMIC_VISCOSITY": 1.0e-03,
                     "GEO_COHESION": 0.0,
                     "GEO_FRICTION_ANGLE": 30.0,
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
                     "SATURATED_SATURATION": 1,
-                    "RESIDUAL_SATURATION": 1e-10,
-                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001,
-                    "K0_MAIN_DIRECTION": 1,
-                    "K0_NC": 0.5
+                    "RESIDUAL_SATURATION": 1.0e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
             }
         },
@@ -35,28 +33,26 @@
             "properties_id": 2,
             "Material": {
                 "constitutive_law": {
-                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                    "name": "GeoMohrCoulombLawPlaneStrain"
                 },
                 "Variables": {
                     "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
-                    "YOUNG_MODULUS": 1.20000000e+7,
+                    "YOUNG_MODULUS": 1.2e+07,
                     "POISSON_RATIO": 0.2,
-                    "DENSITY_SOLID": 2.140662079513252e+3,
-                    "DENSITY_WATER": 1.019367991845056e+3,
+                    "DENSITY_SOLID": 2.14066207951325e+03,
+                    "DENSITY_WATER": 1.01936799184506e+03,
                     "POROSITY": 0.33333,
-                    "BULK_MODULUS_SOLID": 1.00000000000e+10,
-                    "BULK_MODULUS_FLUID": 2.2000000000e+9,
-                    "DYNAMIC_VISCOSITY": 0.001,
-                    "GEO_COHESION": 1000.0,
+                    "BULK_MODULUS_SOLID": 1.0e+10,
+                    "BULK_MODULUS_FLUID": 2.2e+09,
+                    "DYNAMIC_VISCOSITY": 1.0e-03,
+                    "GEO_COHESION": 1.0e+03,
                     "GEO_FRICTION_ANGLE": 25.0,
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
                     "SATURATED_SATURATION": 1,
-                    "RESIDUAL_SATURATION": 1e-10,
-                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001,
-                    "K0_MAIN_DIRECTION": 1,
-                    "K0_NC": 0.5773817382593005
+                    "RESIDUAL_SATURATION": 1.0e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
             }
         },
@@ -65,28 +61,26 @@
             "properties_id": 3,
             "Material": {
                 "constitutive_law": {
-                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                    "name": "GeoMohrCoulombLawPlaneStrain"
                 },
                 "Variables": {
                     "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
-                    "YOUNG_MODULUS": 2.00000000e+7,
+                    "YOUNG_MODULUS": 2.0e+07,
                     "POISSON_RATIO": 0.2,
-                    "DENSITY_SOLID": 2.140662079513252e+3,
-                    "DENSITY_WATER": 1.019367991845056e+3,
+                    "DENSITY_SOLID": 2.14066207951325e+03,
+                    "DENSITY_WATER": 1.01936799184506e+03,
                     "POROSITY": 0.33333,
-                    "BULK_MODULUS_SOLID": 1.00000000000e+10,
-                    "BULK_MODULUS_FLUID": 2.2000000000e+9,
-                    "DYNAMIC_VISCOSITY": 0.001,
-                    "GEO_COHESION": 5.0000e+3,
+                    "BULK_MODULUS_SOLID": 1.0e+10,
+                    "BULK_MODULUS_FLUID": 2.2e+09,
+                    "DYNAMIC_VISCOSITY": 1.0e-03,
+                    "GEO_COHESION": 5.0e+03,
                     "GEO_FRICTION_ANGLE": 20.0,
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
                     "SATURATED_SATURATION": 1,
-                    "RESIDUAL_SATURATION": 1e-10,
-                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001,
-                    "K0_MAIN_DIRECTION": 1,
-                    "K0_NC": 0.6579798566743313
+                    "RESIDUAL_SATURATION": 1.0e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
             }
         },
@@ -95,28 +89,26 @@
             "properties_id": 4,
             "Material": {
                 "constitutive_law": {
-                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                    "name": "GeoMohrCoulombLawPlaneStrain"
                 },
                 "Variables": {
                     "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
-                    "YOUNG_MODULUS": 2.00000000e+7,
+                    "YOUNG_MODULUS": 2.0e+07,
                     "POISSON_RATIO": 0.2,
-                    "DENSITY_SOLID": 2.140662079513252e+3,
-                    "DENSITY_WATER": 1.019367991845056e+3,
+                    "DENSITY_SOLID": 2.14066207951325e+03,
+                    "DENSITY_WATER": 1.01936799184506e+03,
                     "POROSITY": 0.33333,
-                    "BULK_MODULUS_SOLID": 1.00000000000e+10,
-                    "BULK_MODULUS_FLUID": 2.2000000000e+9,
-                    "DYNAMIC_VISCOSITY": 0.001,
-                    "GEO_COHESION": 1000.0,
+                    "BULK_MODULUS_SOLID": 1.0e+10,
+                    "BULK_MODULUS_FLUID": 2.2e+09,
+                    "DYNAMIC_VISCOSITY": 1.0e-03,
+                    "GEO_COHESION": 1.0e+03,
                     "GEO_FRICTION_ANGLE": 20.0,
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
                     "SATURATED_SATURATION": 1,
-                    "RESIDUAL_SATURATION": 1e-10,
-                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001,
-                    "K0_MAIN_DIRECTION": 1,
-                    "K0_NC": 0.6579798566743313
+                    "RESIDUAL_SATURATION": 1.0e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
             }
         },
@@ -125,28 +117,26 @@
             "properties_id": 5,
             "Material": {
                 "constitutive_law": {
-                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                    "name": "GeoMohrCoulombLawPlaneStrain"
                 },
                 "Variables": {
                     "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
-                    "YOUNG_MODULUS": 2.00000000e+7,
+                    "YOUNG_MODULUS": 2.0e+07,
                     "POISSON_RATIO": 0.2,
-                    "DENSITY_SOLID": 2.140662079513252e+3,
-                    "DENSITY_WATER": 1.019367991845056e+3,
+                    "DENSITY_SOLID": 2.14066207951325e+03,
+                    "DENSITY_WATER": 1.01936799184506e+03,
                     "POROSITY": 0.33333,
-                    "BULK_MODULUS_SOLID": 1.00000000000e+10,
-                    "BULK_MODULUS_FLUID": 2.2000000000e+9,
-                    "DYNAMIC_VISCOSITY": 0.001,
-                    "GEO_COHESION": 5.0000e+3,
+                    "BULK_MODULUS_SOLID": 1.0e+10,
+                    "BULK_MODULUS_FLUID": 2.2e+09,
+                    "DYNAMIC_VISCOSITY": 1.0e-03,
+                    "GEO_COHESION": 5.0e+03,
                     "GEO_FRICTION_ANGLE": 30.0,
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
                     "SATURATED_SATURATION": 1,
-                    "RESIDUAL_SATURATION": 1e-10,
-                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001,
-                    "K0_MAIN_DIRECTION": 1,
-                    "K0_NC": 0.5
+                    "RESIDUAL_SATURATION": 1.0e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
             }
         },
@@ -155,28 +145,26 @@
             "properties_id": 6,
             "Material": {
                 "constitutive_law": {
-                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                    "name": "GeoMohrCoulombLawPlaneStrain"
                 },
                 "Variables": {
                     "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
-                    "YOUNG_MODULUS": 2.00000000e+7,
+                    "YOUNG_MODULUS": 2.0e+07,
                     "POISSON_RATIO": 0.2,
-                    "DENSITY_SOLID": 2.140662079513252e+3,
-                    "DENSITY_WATER": 1.019367991845056e+3,
+                    "DENSITY_SOLID": 2.14066207951325e+03,
+                    "DENSITY_WATER": 1.01936799184506e+03,
                     "POROSITY": 0.33333,
-                    "BULK_MODULUS_SOLID": 1.00000000000e+10,
-                    "BULK_MODULUS_FLUID": 2.2000000000e+9,
-                    "DYNAMIC_VISCOSITY": 0.001,
-                    "GEO_COHESION": 5.0000e+3,
+                    "BULK_MODULUS_SOLID": 1.0e+10,
+                    "BULK_MODULUS_FLUID": 2.2e+09,
+                    "DYNAMIC_VISCOSITY": 1.0e-03,
+                    "GEO_COHESION": 5.0e+03,
                     "GEO_FRICTION_ANGLE": 20.0,
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
                     "SATURATED_SATURATION": 1,
-                    "RESIDUAL_SATURATION": 1e-10,
-                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001,
-                    "K0_MAIN_DIRECTION": 1,
-                    "K0_NC": 0.6579798566743313
+                    "RESIDUAL_SATURATION": 1.0e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
             }
         },
@@ -185,28 +173,26 @@
             "properties_id": 7,
             "Material": {
                 "constitutive_law": {
-                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                    "name": "GeoMohrCoulombLawPlaneStrain"
                 },
                 "Variables": {
                     "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
-                    "YOUNG_MODULUS": 2.50000000e+7,
+                    "YOUNG_MODULUS": 2.5e+07,
                     "POISSON_RATIO": 0.2,
-                    "DENSITY_SOLID": 2.140662079513252e+3,
-                    "DENSITY_WATER": 1.019367991845056e+3,
+                    "DENSITY_SOLID": 2.14066207951325e+03,
+                    "DENSITY_WATER": 1.01936799184506e+03,
                     "POROSITY": 0.33333,
-                    "BULK_MODULUS_SOLID": 1.00000000000e+10,
-                    "BULK_MODULUS_FLUID": 2.2000000000e+9,
-                    "DYNAMIC_VISCOSITY": 0.001,
-                    "GEO_COHESION": 1000.0,
+                    "BULK_MODULUS_SOLID": 1.0e+10,
+                    "BULK_MODULUS_FLUID": 2.2e+09,
+                    "DYNAMIC_VISCOSITY": 1.0e-03,
+                    "GEO_COHESION": 1.0e+03,
                     "GEO_FRICTION_ANGLE": 25.0,
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
                     "SATURATED_SATURATION": 1,
-                    "RESIDUAL_SATURATION": 1e-10,
-                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001,
-                    "K0_MAIN_DIRECTION": 1,
-                    "K0_NC": 0.5773817382593005
+                    "RESIDUAL_SATURATION": 1.0e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
             }
         },
@@ -215,28 +201,26 @@
             "properties_id": 8,
             "Material": {
                 "constitutive_law": {
-                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                    "name": "GeoMohrCoulombLawPlaneStrain"
                 },
                 "Variables": {
                     "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
-                    "YOUNG_MODULUS": 2.50000000e+7,
+                    "YOUNG_MODULUS": 2.5e+07,
                     "POISSON_RATIO": 0.2,
-                    "DENSITY_SOLID": 2.140662079513252e+3,
-                    "DENSITY_WATER": 1.019367991845056e+3,
+                    "DENSITY_SOLID": 2.14066207951325e+03,
+                    "DENSITY_WATER": 1.01936799184506e+03,
                     "POROSITY": 0.33333,
-                    "BULK_MODULUS_SOLID": 1.00000000000e+10,
-                    "BULK_MODULUS_FLUID": 2.2000000000e+9,
-                    "DYNAMIC_VISCOSITY": 0.001,
-                    "GEO_COHESION": 5.0000e+3,
+                    "BULK_MODULUS_SOLID": 1.0e+10,
+                    "BULK_MODULUS_FLUID": 2.2e+09,
+                    "DYNAMIC_VISCOSITY": 1.0e-03,
+                    "GEO_COHESION": 5.0e+03,
                     "GEO_FRICTION_ANGLE": 30.0,
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
                     "SATURATED_SATURATION": 1,
-                    "RESIDUAL_SATURATION": 1e-10,
-                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001,
-                    "K0_MAIN_DIRECTION": 1,
-                    "K0_NC": 0.5
+                    "RESIDUAL_SATURATION": 1.0e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
             }
         }

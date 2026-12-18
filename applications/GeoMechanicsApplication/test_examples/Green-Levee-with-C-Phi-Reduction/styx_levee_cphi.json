@@ -1,0 +1,690 @@
+{
+    "name": "levee_cphi",
+    "layered_soil": true,
+    "dimension": 2,
+    "unit_system": "SI",
+    "section_offset": 0,
+    "domain": {
+        "x0": -36,
+        "x1": 104,
+        "z0": -10,
+        "z1": 10,
+        "y_top": 8,
+        "y_bottom": -22
+    },
+    "materials": [
+        {
+            "constitutive_law": "GeoMohrCoulombLawPlaneStrain",
+            "variables": {
+                "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                "YOUNG_MODULUS": 35000000,
+                "POISSON_RATIO": 0.2,
+                "DENSITY_SOLID": 2.7522798165316e+03,
+                "POROSITY": 0.33333,
+                "BULK_MODULUS_SOLID": 10000000000,
+                "GEO_COHESION": 0,
+                "GEO_FRICTION_ANGLE": 30,
+                "GEO_DILATANCY_ANGLE": 1,
+                "GEO_ENABLE_TENSION_CUT_OFF": false,
+                "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                "SATURATED_SATURATION": 1,
+                "RESIDUAL_SATURATION": 1.0e-10,
+                "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
+            },
+            "tables": {
+
+            },
+            "id": "sand",
+            "name": "Zand",
+            "color": "#e6c86e",
+            "r_inter": 0.7,
+            "interface_permeability": "Neutral"
+        },
+        {
+            "constitutive_law": "GeoMohrCoulombLawPlaneStrain",
+            "variables": {
+                "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                "YOUNG_MODULUS": 12000000,
+                "POISSON_RATIO": 0.2,
+                "DENSITY_SOLID": 2.14066207951325e+03,
+                "POROSITY": 0.33333,
+                "BULK_MODULUS_SOLID": 10000000000,
+                "GEO_COHESION": 1000,
+                "GEO_FRICTION_ANGLE": 25,
+                "GEO_DILATANCY_ANGLE": 1,
+                "GEO_ENABLE_TENSION_CUT_OFF": false,
+                "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                "SATURATED_SATURATION": 1,
+                "RESIDUAL_SATURATION": 1.0e-10,
+                "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
+            },
+            "tables": {
+
+            },
+            "id": "clay",
+            "name": "Klei",
+            "color": "#8fa37a",
+            "r_inter": 0.7,
+            "interface_permeability": "Neutral"
+        },
+        {
+            "constitutive_law": "GeoMohrCoulombLawPlaneStrain",
+            "variables": {
+                "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                "YOUNG_MODULUS": 20000000,
+                "POISSON_RATIO": 0.2,
+                "DENSITY_SOLID": 2.14066207951325e+03,
+                "POROSITY": 0.33333,
+                "BULK_MODULUS_SOLID": 10000000000,
+                "GEO_COHESION": 1000,
+                "GEO_FRICTION_ANGLE": 20,
+                "GEO_DILATANCY_ANGLE": 1,
+                "GEO_ENABLE_TENSION_CUT_OFF": false,
+                "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                "SATURATED_SATURATION": 1,
+                "RESIDUAL_SATURATION": 1.0e-10,
+                "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
+            },
+            "tables": {
+
+            },
+            "id": "core",
+            "name": "Dijkkern",
+            "color": "#b28a60",
+            "r_inter": 0.7,
+            "interface_permeability": "Neutral"
+        },
+        {
+            "constitutive_law": "GeoMohrCoulombLawPlaneStrain",
+            "variables": {
+                "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                "YOUNG_MODULUS": 20000000,
+                "POISSON_RATIO": 0.2,
+                "DENSITY_SOLID": 2.14066207951325e+03,
+                "POROSITY": 0.33333,
+                "BULK_MODULUS_SOLID": 10000000000,
+                "GEO_COHESION": 5000,
+                "GEO_FRICTION_ANGLE": 20,
+                "GEO_DILATANCY_ANGLE": 1,
+                "GEO_ENABLE_TENSION_CUT_OFF": false,
+                "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                "SATURATED_SATURATION": 1,
+                "RESIDUAL_SATURATION": 1.0e-10,
+                "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
+            },
+            "tables": {
+
+            },
+            "id": "outer",
+            "name": "Dijkkap",
+            "color": "#799461",
+            "r_inter": 0.7,
+            "interface_permeability": "Neutral"
+        },
+        {
+            "constitutive_law": "GeoMohrCoulombLawPlaneStrain",
+            "variables": {
+                "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                "YOUNG_MODULUS": 20000000,
+                "POISSON_RATIO": 0.2,
+                "DENSITY_SOLID": 2.14066207951325e+03,
+                "POROSITY": 0.33333,
+                "BULK_MODULUS_SOLID": 10000000000,
+                "GEO_COHESION": 5000,
+                "GEO_FRICTION_ANGLE": 30,
+                "GEO_DILATANCY_ANGLE": 1,
+                "GEO_ENABLE_TENSION_CUT_OFF": false,
+                "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                "SATURATED_SATURATION": 1,
+                "RESIDUAL_SATURATION": 1.0e-10,
+                "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
+            },
+            "tables": {
+
+            },
+            "id": "berm",
+            "name": "Berm",
+            "color": "#c5a56a",
+            "r_inter": 0.7,
+            "interface_permeability": "Neutral"
+        },
+        {
+            "constitutive_law": "GeoMohrCoulombLawPlaneStrain",
+            "variables": {
+                "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                "YOUNG_MODULUS": 20000000,
+                "POISSON_RATIO": 0.2,
+                "DENSITY_SOLID": 2.14066207951325e+03,
+                "POROSITY": 0.33333,
+                "BULK_MODULUS_SOLID": 10000000000,
+                "GEO_COHESION": 5000,
+                "GEO_FRICTION_ANGLE": 20,
+                "GEO_DILATANCY_ANGLE": 1,
+                "GEO_ENABLE_TENSION_CUT_OFF": false,
+                "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                "SATURATED_SATURATION": 1,
+                "RESIDUAL_SATURATION": 1.0e-10,
+                "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
+            },
+            "tables": {
+
+            },
+            "id": "added_cap",
+            "name": "Dijkkap_1",
+            "color": "#789079",
+            "r_inter": 0.7,
+            "interface_permeability": "Neutral"
+        },
+        {
+            "constitutive_law": "GeoMohrCoulombLawPlaneStrain",
+            "variables": {
+                "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                "YOUNG_MODULUS": 25000000,
+                "POISSON_RATIO": 0.2,
+                "DENSITY_SOLID": 2.14066207951325e+03,
+                "POROSITY": 0.33333,
+                "BULK_MODULUS_SOLID": 10000000000,
+                "GEO_COHESION": 1000,
+                "GEO_FRICTION_ANGLE": 25,
+                "GEO_DILATANCY_ANGLE": 1,
+                "GEO_ENABLE_TENSION_CUT_OFF": false,
+                "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                "SATURATED_SATURATION": 1,
+                "RESIDUAL_SATURATION": 1.0e-10,
+                "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
+            },
+            "tables": {
+
+            },
+            "id": "river_core",
+            "name": "Dijkkernrvier",
+            "color": "#ad7f5a",
+            "r_inter": 0.7,
+            "interface_permeability": "Neutral"
+        },
+        {
+            "constitutive_law": "GeoMohrCoulombLawPlaneStrain",
+            "variables": {
+                "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                "YOUNG_MODULUS": 25000000,
+                "POISSON_RATIO": 0.2,
+                "DENSITY_SOLID": 2.14066207951325e+03,
+                "POROSITY": 0.33333,
+                "BULK_MODULUS_SOLID": 10000000000,
+                "GEO_COHESION": 5000,
+                "GEO_FRICTION_ANGLE": 30,
+                "GEO_DILATANCY_ANGLE": 1,
+                "GEO_ENABLE_TENSION_CUT_OFF": false,
+                "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                "SATURATED_SATURATION": 1,
+                "RESIDUAL_SATURATION": 1.0e-10,
+                "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
+            },
+            "tables": {
+
+            },
+            "id": "river_cap",
+            "name": "Dijkkaprivier",
+            "color": "#67936c",
+            "r_inter": 0.7,
+            "interface_permeability": "Neutral"
+        }
+    ],
+    "layers": [
+        {
+            "id": "foundation",
+            "name": "Sand foundation",
+            "mat": "sand",
+            "top": -2,
+            "bottom": -22
+        }
+    ],
+    "loads": [],
+    "beam_sections": [],
+    "panel_sections": [],
+    "beams": [],
+    "anchor_sections": [],
+    "anchors": [],
+    "interface_sections": [],
+    "interfaces": [],
+    "interface_sides": "screen",
+    "drawn_phreatic_lines": "whole_soil",
+    "normal_loads": [],
+    "water": null,
+    "fluid": {
+        "bulk_modulus": null,
+        "dynamic_viscosity": null
+    },
+    "soil_water": {
+
+    },
+    "boundary_conditions": [
+        {
+            "id": "bottom",
+            "name": "Fixed bottom",
+            "kind": "displacement",
+            "on": "face",
+            "face": "bottom",
+            "part": null,
+            "points": null,
+            "fixed": [true, true, true],
+            "active": true
+        },
+        {
+            "id": "left",
+            "name": "Left roller",
+            "kind": "displacement",
+            "on": "face",
+            "face": "left",
+            "part": null,
+            "points": null,
+            "fixed": [true, false, false],
+            "active": true
+        },
+        {
+            "id": "right",
+            "name": "Right roller",
+            "kind": "displacement",
+            "on": "face",
+            "face": "right",
+            "part": null,
+            "points": null,
+            "fixed": [true, false, false],
+            "active": true
+        },
+        {
+            "id": "low_water",
+            "name": "Initial water level",
+            "kind": "water_pressure",
+            "on": "domain",
+            "face": null,
+            "part": null,
+            "points": null,
+            "fluid_pressure_type": "Phreatic_Multi_Line",
+            "is_fixed": true,
+            "value": 0,
+            "reference_coordinate": null,
+            "x_coordinates": [-36, -12, -4, 14.8888888888889, 23, 104],
+            "y_coordinates": [2, 2, 1, 1, -1, -1],
+            "z_coordinates": null,
+            "pressure_tension_cut_off": 0,
+            "active": true
+        },
+        {
+            "id": "high_water",
+            "name": "WBN water level",
+            "kind": "water_pressure",
+            "on": "domain",
+            "face": null,
+            "part": null,
+            "points": null,
+            "fluid_pressure_type": "Phreatic_Multi_Line",
+            "is_fixed": true,
+            "value": 0,
+            "reference_coordinate": null,
+            "x_coordinates": [-36, -3, 0, 14.8888888888889, 23, 104],
+            "y_coordinates": [5, 5, 3, 1, -1, -1],
+            "z_coordinates": null,
+            "pressure_tension_cut_off": 0,
+            "active": true
+        }
+    ],
+    "gravity_acceleration": 9.81,
+    "mesh": {
+        "element_size": 2,
+        "order": 2,
+        "algorithm_3d": "delaunay",
+        "algorithm_2d": "frontal",
+        "optimization": "gmsh",
+        "smoothing": 10,
+        "curvature_points": 16,
+        "size_min_factor": 5.0e-02,
+        "second_order_linear": true,
+        "body_sizes": {
+            "p01_river_cap": 1,
+            "p02_river_core": 1,
+            "p03_clay_cap": 1,
+            "p04_berm": 1,
+            "p05_outer": 1,
+            "p06_core": 1,
+            "p07_clay": 2
+        },
+        "size_bands": {
+            "p01_river_cap": 2,
+            "p02_river_core": 2,
+            "p03_clay_cap": 2,
+            "p04_berm": 2,
+            "p05_outer": 2,
+            "p06_core": 2,
+            "p07_clay": 1
+        },
+        "refinements": []
+    },
+    "custom_parts": [
+        {
+            "key": "p01_river_cap",
+            "label": "Polygon 8: river cap",
+            "color": "#67936c",
+            "source": "gui",
+            "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\c6f835223dc443c692d00777c4f3a824.brep",
+            "recipe": {
+                "kind": "polygon_extrude",
+                "label": "Polygon 8: river cap",
+                "material": "river_cap",
+                "vertices": [
+                    [-18, 0, -10],
+                    [0, 6, -10],
+                    [4, 6, -10],
+                    [4, 4.5, -10],
+                    [0, 4.5, -10],
+                    [-14, 0, -10]
+                ],
+                "extrusion": [0, 0, 20],
+                "replace": "p01_river_cap"
+            },
+            "imported_from": null,
+            "mat": "river_cap",
+            "bbox": [-18.0000001, -1.0e-07, -10.0000001, 4.0000001, 6.0000001, 10.0000001]
+        },
+        {
+            "key": "p02_river_core",
+            "label": "Polygon 7: river core",
+            "color": "#888888",
+            "source": "gui",
+            "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\recipe-c326ac7e1934d8dd08380c1e798aad35671e1f87.brep",
+            "recipe": {
+                "kind": "polygon_extrude",
+                "label": "Polygon 7: river core",
+                "material": "river_core",
+                "vertices": [[-14, 0, -10], [0, 4.5, -10], [4, -0.5, -10], [0, -0.5, -10]],
+                "extrusion": [0, 0, 20]
+            },
+            "imported_from": null,
+            "mat": "river_core",
+            "bbox": [-14.0000001, -0.5000001, -10.0000001, 4.0000001, 4.5000001, 10.0000001]
+        },
+        {
+            "key": "p03_clay_cap",
+            "label": "Polygon 6: added clay cap",
+            "color": "#789079",
+            "source": "gui",
+            "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\a01ccf2c30f747f7907ee2899f052248.brep",
+            "recipe": {
+                "kind": "polygon_extrude",
+                "label": "Polygon 6: added clay cap",
+                "material": "added_cap",
+                "vertices": [
+                    [4, 7, -10],
+                    [8, 7, -10],
+                    [24, 2, -10],
+                    [16, 2, -10],
+                    [4, 6, -10],
+                    [2, 6, -10]
+                ],
+                "extrusion": [0, 0, 20],
+                "replace": "p03_clay_cap"
+            },
+            "imported_from": null,
+            "mat": "added_cap",
+            "bbox": [1.9999999, 1.9999999, -10.0000001, 24.0000001, 7.0000001, 10.0000001]
+        },
+        {
+            "key": "p04_berm",
+            "label": "Polygon 5: berm",
+            "color": "#888888",
+            "source": "gui",
+            "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\recipe-6ed13481375cb4b7b9ca6389c403c1c1a02d29bd.brep",
+            "recipe": {
+                "kind": "polygon_extrude",
+                "label": "Polygon 5: berm",
+                "material": "berm",
+                "vertices": [[16, 2, -10], [40, 2, -10], [46, 0, -10], [22, 0, -10]],
+                "extrusion": [0, 0, 20]
+            },
+            "imported_from": null,
+            "mat": "berm",
+            "bbox": [15.9999999, -1.0e-07, -10.0000001, 46.0000001, 2.0000001, 10.0000001]
+        },
+        {
+            "key": "p05_outer",
+            "label": "Polygon 3: outer levee",
+            "color": "#799461",
+            "source": "gui",
+            "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\a20e2a83c6b9402e995e44644e6ac2f6.brep",
+            "recipe": {
+                "kind": "polygon_extrude",
+                "label": "Polygon 3: outer levee",
+                "material": "outer",
+                "vertices": [[4, 6, -10], [22, 0, -10], [18, 0, -10], [4, 4.5, -10]],
+                "extrusion": [0, 0, 20],
+                "replace": "p05_outer"
+            },
+            "imported_from": null,
+            "mat": "outer",
+            "bbox": [3.9999999, -1.0e-07, -10.0000001, 22.0000001, 6.0000001, 10.0000001]
+        },
+        {
+            "key": "p06_core",
+            "label": "Polygon 4: core",
+            "color": "#888888",
+            "source": "gui",
+            "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\recipe-99c96e6e5d3d2cd20ad7bbd41fe2467c7ff0f756.brep",
+            "recipe": {
+                "kind": "polygon_extrude",
+                "label": "Polygon 4: core",
+                "material": "core",
+                "vertices": [[0, 4.5, -10], [4, 4.5, -10], [18, 0, -10], [4, -0.5, -10]],
+                "extrusion": [0, 0, 20]
+            },
+            "imported_from": null,
+            "mat": "core",
+            "bbox": [-1.0e-07, -0.5000001, -10.0000001, 18.0000001, 4.5000001, 10.0000001]
+        },
+        {
+            "key": "p07_clay",
+            "label": "Polygon 2: clay",
+            "color": "#888888",
+            "source": "gui",
+            "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\recipe-18c293333ed99a9b9b4fb1dd70bd5455db4dfbf9.brep",
+            "recipe": {
+                "kind": "polygon_extrude",
+                "label": "Polygon 2: clay",
+                "material": "clay",
+                "vertices": [
+                    [-36, 0, -10],
+                    [-14, 0, -10],
+                    [0, -0.5, -10],
+                    [4, -0.5, -10],
+                    [18, 0, -10],
+                    [104, 0, -10],
+                    [104, -2, -10],
+                    [-36, -2, -10]
+                ],
+                "extrusion": [0, 0, 20]
+            },
+            "imported_from": null,
+            "mat": "clay",
+            "bbox": [-36.0000001, -2.0000001, -10.0000001, 104.0000001, 1.0e-07, 10.0000001]
+        }
+    ],
+    "stages": [
+        {
+            "id": "initial",
+            "name": "K0 stap",
+            "parent": null,
+            "calculation": "mechanical",
+            "stress_initialisation": "K0",
+            "time_integration": "static",
+            "loading": "Staged construction",
+            "activate": [],
+            "deactivate": ["p03_clay_cap", "p04_berm", "high_water"],
+            "reset_displacements": false,
+            "convergence_criterion": "residual_criterion",
+            "max_iterations": 150,
+            "tolerated_error": 1.0e-02,
+            "absolute_tolerance": 1.0e-09,
+            "start_time": 0,
+            "duration": 1,
+            "time_step": 1,
+            "solver_settings": {
+                "strategy_type": "line_search",
+                "min_iterations": 6,
+                "number_cycles": 5,
+                "reduction_factor": 0.5,
+                "increase_factor": 2,
+                "minimum_step_fraction": 1.0e-04,
+                "max_delta_time_factor": 1000,
+                "linear_solver_type": "LinearSolversApplication.sparse_lu",
+                "linear_solver_scaling": true
+            }
+        },
+        {
+            "id": "null",
+            "name": "Nul-stap",
+            "parent": "initial",
+            "calculation": "mechanical",
+            "stress_initialisation": "none",
+            "time_integration": "static",
+            "loading": "Staged construction",
+            "activate": [],
+            "deactivate": [],
+            "reset_displacements": false,
+            "convergence_criterion": "residual_criterion",
+            "max_iterations": 150,
+            "tolerated_error": 1.0e-02,
+            "absolute_tolerance": 1.0e-09,
+            "start_time": 0,
+            "duration": 1,
+            "time_step": 1,
+            "solver_settings": {
+                "strategy_type": "line_search",
+                "min_iterations": 6,
+                "number_cycles": 10,
+                "reduction_factor": 0.5,
+                "increase_factor": 2,
+                "minimum_step_fraction": 1.0e-04,
+                "max_delta_time_factor": 1000,
+                "linear_solver_type": "LinearSolversApplication.sparse_lu",
+                "linear_solver_scaling": true
+            }
+        },
+        {
+            "id": "berm",
+            "name": "Aanleg berm",
+            "parent": "null",
+            "calculation": "mechanical",
+            "stress_initialisation": "none",
+            "time_integration": "static",
+            "loading": "Staged construction",
+            "activate": ["p04_berm"],
+            "deactivate": [],
+            "reset_displacements": false,
+            "convergence_criterion": "residual_criterion",
+            "max_iterations": 150,
+            "tolerated_error": 1.0e-02,
+            "absolute_tolerance": 1.0e-09,
+            "start_time": 0,
+            "duration": 1,
+            "time_step": 1,
+            "solver_settings": {
+                "strategy_type": "line_search",
+                "min_iterations": 6,
+                "number_cycles": 5,
+                "reduction_factor": 0.5,
+                "increase_factor": 2,
+                "minimum_step_fraction": 1.0e-04,
+                "max_delta_time_factor": 1000,
+                "linear_solver_type": "LinearSolversApplication.sparse_lu",
+                "linear_solver_scaling": true
+            }
+        },
+        {
+            "id": "cap",
+            "name": "Aanleg kleikap",
+            "parent": "berm",
+            "calculation": "mechanical",
+            "stress_initialisation": "none",
+            "time_integration": "static",
+            "loading": "Staged construction",
+            "activate": ["p03_clay_cap"],
+            "deactivate": [],
+            "reset_displacements": false,
+            "convergence_criterion": "residual_criterion",
+            "max_iterations": 150,
+            "tolerated_error": 1.0e-02,
+            "absolute_tolerance": 1.0e-09,
+            "start_time": 0,
+            "duration": 1,
+            "time_step": 1,
+            "solver_settings": {
+                "strategy_type": "line_search",
+                "min_iterations": 6,
+                "number_cycles": 5,
+                "reduction_factor": 0.5,
+                "increase_factor": 2,
+                "minimum_step_fraction": 1.0e-04,
+                "max_delta_time_factor": 1000,
+                "linear_solver_type": "LinearSolversApplication.sparse_lu",
+                "linear_solver_scaling": true
+            }
+        },
+        {
+            "id": "wbn",
+            "name": "WBN kap+berm",
+            "parent": "cap",
+            "calculation": "mechanical",
+            "stress_initialisation": "none",
+            "time_integration": "static",
+            "loading": "Staged construction",
+            "activate": ["high_water"],
+            "deactivate": ["low_water"],
+            "reset_displacements": false,
+            "convergence_criterion": "residual_criterion",
+            "max_iterations": 150,
+            "tolerated_error": 3.0e-02,
+            "absolute_tolerance": 1.0e-09,
+            "start_time": 0,
+            "duration": 1,
+            "time_step": 1,
+            "solver_settings": {
+                "strategy_type": "line_search",
+                "min_iterations": 6,
+                "number_cycles": 5,
+                "reduction_factor": 0.5,
+                "increase_factor": 2,
+                "minimum_step_fraction": 1.0e-04,
+                "max_delta_time_factor": 1000,
+                "linear_solver_type": "LinearSolversApplication.sparse_lu",
+                "linear_solver_scaling": true,
+                "max_line_search_iterations": 10,
+                "max_alpha": 5
+            }
+        }
+    ],
+    "deck": null,
+    "soil_body_keys": ["soil_foundation"],
+    "soil_body_labels": {
+        "soil_foundation": "Sand foundation"
+    },
+    "soil_body_materials": {
+        "soil_foundation": "sand"
+    },
+    "stageable_parts": [
+        "soil_foundation",
+        "p01_river_cap",
+        "p02_river_core",
+        "p03_clay_cap",
+        "p04_berm",
+        "p05_outer",
+        "p06_core",
+        "p07_clay",
+        "bottom",
+        "left",
+        "right",
+        "low_water",
+        "high_water"
+    ],
+    "model_strategies": {
+
+    }
+}

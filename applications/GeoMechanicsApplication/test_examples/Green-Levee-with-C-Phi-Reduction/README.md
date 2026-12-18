@@ -21,9 +21,9 @@ establish convergence or a verified safety factor.
 | [WBN/](WBN/) | WBN water level without berm or clay cap. |
 | [WBN berm/](<WBN berm/>) | WBN water level with berm, without clay cap. |
 | [WBN kap+berm/](<WBN kap+berm/>) | WBN water level with berm and clay cap. |
-| `ProjectParameters.json` in each branch | Preparation stages and branch-specific checkpoint configuration. |
-| `ProjectParameters-CPhi.json` in each branch | Load that branch's checkpoint and run the C-Phi stage. |
-| [MainKratos_orchestrator.py](MainKratos_orchestrator.py) | Launcher; accepts an optional project-settings filename and captures C-Phi progress. |
+| `pre-cphi-stages.json` in each branch | Preparation stages and branch-specific checkpoint configuration. |
+| `cphi-stage.json` in each branch | Load that branch's checkpoint and run the C-Phi stage. |
+| [run_levee_cphi.py](run_levee_cphi.py) | Launcher; accepts an optional project-settings filename and captures C-Phi progress. |
 | [common/MaterialParameters.json](common/MaterialParameters.json) | Shared material properties used in stages 2-6. |
 | [common/initial_materials.json](common/initial_materials.json) | Shared linear-elastic material properties and K0 data used in stage 1. |
 | [levee_cphi.svg](levee_cphi.svg) | Cross-section preview with initial and WBN reference lines. |
@@ -68,7 +68,7 @@ intervals; they should not be interpreted as physical consolidation durations.
 | [WBN berm](<WBN berm/>) | 1, 2, 3, `5_WBN_berm` | `checkpoints\5_WBN_berm` |
 | [WBN kap+berm](<WBN kap+berm/>) | 1, 2, 3, 4, `5_WBN_kap_berm` | `checkpoints\5_WBN_kap_berm` |
 
-Only stage 6 is selected in each branch's `ProjectParameters-CPhi.json`; its
+Only stage 6 is selected in each branch's `cphi-stage.json`; its
 earlier stage definitions are not executed.
 
 The current settings use line search and a scaled sparse-LU linear solver. The
@@ -108,14 +108,14 @@ The initial and construction stages prescribe the following piecewise
 pore-pressure reference profile in metres:
 
 ```text
-Initial: (-36, 2), (-11, 2.33333333333333), (-4, 1),
+Initial: (-36, 2), (-12, 2), (-4, 1),
          (14.8888888888889, 1), (23, -1), (104, -1)
 ```
 
 The WBN preparation and C-Phi stages use:
 
 ```text
-WBN:     (-36, 5), (-2, 5.33333333333333), (0, 3),
+WBN:     (-36, 5), (-3, 5), (0, 3),
          (14.8888888888889, 1), (23, -1), (104, -1)
 ```
 
@@ -131,7 +131,7 @@ From the example directory, enter a branch and run its preparation stages:
 
 ```powershell
 cd "WBN kap+berm"
-python ..\MainKratos_orchestrator.py
+python ..\run_levee_cphi.py pre-cphi-stages.json
 ```
 
 Use `WBN` or `WBN berm` instead to run another branch. Paths in the project
@@ -142,7 +142,7 @@ compatible checkpoint there.
 Then run the separate reduction stage:
 
 ```powershell
-python ..\MainKratos_orchestrator.py ProjectParameters-CPhi.json
+python ..\run_levee_cphi.py cphi-stage.json
 ```
 
 The checkpoint contains the previous model state. Regenerate it when changes to
@@ -153,9 +153,9 @@ an older checkpoint represents newly edited inputs.
 
 | Branch | Final safety factor |
 | --- | --- |
-| WBN |  1.29293 |
-| WBN berm |   1.65803 |
-| WBN kap+berm |  1.76796 |
+| WBN |  1.28 |
+| WBN berm |   1.01266 |
+| WBN kap+berm |   1.3913 |
 
 The berm configuration shows the highest safety factor value against two other configurations. The pluasible reason is it adds support at the lower slope, potentially resisting movement. The clay cap adds weight higher on the slope, which can increase driving forces. Its friction angle is 20°, versus 30° for the berm; both have cohesion of 5 kPa
 
