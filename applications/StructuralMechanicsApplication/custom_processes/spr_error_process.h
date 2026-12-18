@@ -236,6 +236,9 @@ private:
     ///@name Private member Variables
     ///@{
 
+    std::vector<std::vector<Vector>> mElementStresses;
+    std::vector<std::vector<array_1d<double, 3>>> mElementIntegrationCoordinates;
+
     ///@}
     ///@name Private Operators
     ///@{

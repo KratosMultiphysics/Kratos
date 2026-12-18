@@ -153,7 +153,8 @@ KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtilities_CheckStrainSize, KratosGeoMec
     // Act and Assert
     std::size_t           expected_size = 2;
     constexpr std::size_t element_id    = 1;
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN(GeoMechanicsConstitutiveLawUtilities::CheckStrainSize(properties, expected_size, element_id), "Wrong constitutive law is used: strain size is 4 when it is expected to be 2 at element Id = 1.");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        GeoMechanicsConstitutiveLawUtilities::CheckStrainSize(properties, expected_size, element_id), "Wrong constitutive law is used: strain size is 4 when it is expected to be 2 at element Id = 1.");
 
     expected_size = properties[CONSTITUTIVE_LAW]->GetStrainSize();
     EXPECT_NO_THROW(GeoMechanicsConstitutiveLawUtilities::CheckStrainSize(properties, expected_size, element_id));
@@ -169,18 +170,22 @@ KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtilities_CheckStrainMeasures, KratosGe
     // Act and Assert
     constexpr std::size_t element_id = 1;
     constitutive_law->AddStrainMeasure_Infinitesimal(false);
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN(GeoMechanicsConstitutiveLawUtilities::CheckHasStrainMeasure_Infinitesimal(properties, element_id), " Constitutive law is not compatible with the strain type StrainMeasure_Infinitesimal at element 1.");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        GeoMechanicsConstitutiveLawUtilities::CheckHasStrainMeasure_Infinitesimal(properties, element_id), " Constitutive law is not compatible with the strain type StrainMeasure_Infinitesimal at element 1.");
 
     constitutive_law->AddStrainMeasure_Infinitesimal(true);
-    EXPECT_NO_THROW(GeoMechanicsConstitutiveLawUtilities::CheckHasStrainMeasure_Infinitesimal(properties, element_id));
+    EXPECT_NO_THROW(GeoMechanicsConstitutiveLawUtilities::CheckHasStrainMeasure_Infinitesimal(
+        properties, element_id));
 }
 
 KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtilities_CalculateK0NCFromFrictionAngleInDegrees,
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
-    EXPECT_NEAR(GeoMechanicsConstitutiveLawUtilities::CalculateK0NCFromFrictionAngleInRadians(MathUtils<>::DegreesToRadians(30.0)),
+    EXPECT_NEAR(GeoMechanicsConstitutiveLawUtilities::CalculateK0NCFromFrictionAngleInRadians(
+                    MathUtils<>::DegreesToRadians(30.0)),
                 0.5, Defaults::absolute_tolerance);
-    EXPECT_NEAR(GeoMechanicsConstitutiveLawUtilities::CalculateK0NCFromFrictionAngleInRadians(MathUtils<>::DegreesToRadians(60.0)),
+    EXPECT_NEAR(GeoMechanicsConstitutiveLawUtilities::CalculateK0NCFromFrictionAngleInRadians(
+                    MathUtils<>::DegreesToRadians(60.0)),
                 1.0 - 0.5 * std::numbers::sqrt3, Defaults::absolute_tolerance);
 }
 
@@ -281,7 +286,8 @@ KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtilities_CalculateElasticProperties, K
     properties.SetValue(POISSON_RATIO, 0.25);
 
     // Act
-    const auto [E_plain, nu_plain] = GeoMechanicsConstitutiveLawUtilities::GetOrCalculateElasticProperties(properties);
+    const auto [E_plain, nu_plain] =
+        GeoMechanicsConstitutiveLawUtilities::GetOrCalculateElasticProperties(properties);
 
     // Assert
     KRATOS_EXPECT_EQ(E_plain, 2.5);
@@ -366,16 +372,18 @@ KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtitlities_GetOrCalculatedSkemptonB_Thr
     properties.SetValue(POROSITY, 0.0);
 
     // Act & Assert
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN((void)GeoMechanicsConstitutiveLawUtilities::GetOrCalculateSkemptonB(properties),
-                                      "Non-physical values: denominator < epsilon.");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        (void)GeoMechanicsConstitutiveLawUtilities::GetOrCalculateSkemptonB(properties),
+        "Non-physical values: denominator < epsilon.");
 
     // Arrange
     properties.SetValue(BIOT_COEFFICIENT, 0.5);
     properties.SetValue(BULK_MODULUS_SOLID, 1.E2);
     properties.SetValue(POROSITY, 0.1);
     // Act & Assert
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN((void)GeoMechanicsConstitutiveLawUtilities::GetOrCalculateSkemptonB(properties),
-                                      "Calculated Skempton B (1.08696) is out of range [0,1].");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        (void)GeoMechanicsConstitutiveLawUtilities::GetOrCalculateSkemptonB(properties),
+        "Calculated Skempton B (1.08696) is out of range [0,1].");
 
     // Arrange
     properties.SetValue(BIOT_COEFFICIENT, -0.0001);
@@ -383,8 +391,9 @@ KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtitlities_GetOrCalculatedSkemptonB_Thr
     properties.SetValue(POROSITY, 0.1);
 
     // Act & Assert
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN((void)GeoMechanicsConstitutiveLawUtilities::GetOrCalculateSkemptonB(properties),
-                                      "Calculated Skempton B (-0.0010011) is out of range [0,1].");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        (void)GeoMechanicsConstitutiveLawUtilities::GetOrCalculateSkemptonB(properties),
+        "Calculated Skempton B (-0.0010011) is out of range [0,1].");
 }
 
 KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtitlities_CalculateUndrainedPoissonsRatio_ReturnsExpectedValue,
@@ -399,7 +408,8 @@ KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtitlities_CalculateUndrainedPoissonsRa
     properties.SetValue(POROSITY, 0.5);
 
     // Act
-    auto undrained_poissons_ratio = GeoMechanicsConstitutiveLawUtilities::CalculateUndrainedPoissonsRatio(properties);
+    auto undrained_poissons_ratio =
+        GeoMechanicsConstitutiveLawUtilities::CalculateUndrainedPoissonsRatio(properties);
 
     // Assert
     KRATOS_EXPECT_NEAR(undrained_poissons_ratio, 1.0 / 3.0, Defaults::absolute_tolerance);
@@ -445,7 +455,8 @@ KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtitlities_GetOrCalculateUndrainedPoiss
     properties.SetValue(POROSITY, 0.5);
 
     // Act
-    auto undrained_poissons_ratio = GeoMechanicsConstitutiveLawUtilities::GetOrCalculateUndrainedPoissonsRatio(properties);
+    auto undrained_poissons_ratio =
+        GeoMechanicsConstitutiveLawUtilities::GetOrCalculateUndrainedPoissonsRatio(properties);
 
     // Assert
     const auto expected_undrained_poissons_ratio = 1.0 / 3.0;
@@ -453,11 +464,13 @@ KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtitlities_GetOrCalculateUndrainedPoiss
 
     // When explicit GEO_POISSON_UNDRAINED is provided it should be returned (and clamped if needed)
     properties.SetValue(GEO_POISSON_UNDRAINED, 0.4);
-    undrained_poissons_ratio = GeoMechanicsConstitutiveLawUtilities::GetOrCalculateUndrainedPoissonsRatio(properties);
+    undrained_poissons_ratio =
+        GeoMechanicsConstitutiveLawUtilities::GetOrCalculateUndrainedPoissonsRatio(properties);
     KRATOS_EXPECT_NEAR(undrained_poissons_ratio, 0.4, Defaults::absolute_tolerance);
 
     properties.SetValue(GEO_POISSON_UNDRAINED, 0.6);
-    undrained_poissons_ratio = GeoMechanicsConstitutiveLawUtilities::GetOrCalculateUndrainedPoissonsRatio(properties);
+    undrained_poissons_ratio =
+        GeoMechanicsConstitutiveLawUtilities::GetOrCalculateUndrainedPoissonsRatio(properties);
     KRATOS_EXPECT_NEAR(undrained_poissons_ratio, 0.495, Defaults::absolute_tolerance);
 }
 
@@ -471,8 +484,9 @@ KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtitlities_CalculateUndrainedPoissonsRa
     properties.SetValue(GEO_SKEMPTON_B, 1.0);
 
     // Act & Assert
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN((void)GeoMechanicsConstitutiveLawUtilities::CalculateUndrainedPoissonsRatio(properties),
-                                      "Non-physical values: denominator < epsilon.");
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        (void)GeoMechanicsConstitutiveLawUtilities::CalculateUndrainedPoissonsRatio(properties),
+        "Non-physical values: denominator < epsilon.");
 }
 
 KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtitilties_MakeContinuumConstitutiveTensorReturnsConstitutiveTensor,
@@ -533,8 +547,9 @@ KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtilities_ReplaceIgnoreUndrainedByDrain
     // Assert
     EXPECT_FALSE(p_properties->Has(IGNORE_UNDRAINED));
     EXPECT_TRUE(p_properties->Has(GEO_DRAINAGE_TYPE));
-    KRATOS_EXPECT_EQ(GeoMechanicsConstitutiveLawUtilities::StringToDrainageType(p_properties->GetValue(GEO_DRAINAGE_TYPE)),
-                     DrainageType::CONSTANT_WATER_PRESSURE);
+    KRATOS_EXPECT_EQ(
+        GeoMechanicsConstitutiveLawUtilities::StringToDrainageType(p_properties->GetValue(GEO_DRAINAGE_TYPE)),
+        DrainageType::CONSTANT_WATER_PRESSURE);
 
     // Arrange
     p_properties->Erase(GEO_DRAINAGE_TYPE);
@@ -544,8 +559,9 @@ KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtilities_ReplaceIgnoreUndrainedByDrain
     // Assert
     EXPECT_FALSE(p_properties->Has(IGNORE_UNDRAINED));
     EXPECT_TRUE(p_properties->Has(GEO_DRAINAGE_TYPE));
-    KRATOS_EXPECT_EQ(GeoMechanicsConstitutiveLawUtilities::StringToDrainageType(p_properties->GetValue(GEO_DRAINAGE_TYPE)),
-                     DrainageType::FULLY_COUPLED);
+    KRATOS_EXPECT_EQ(
+        GeoMechanicsConstitutiveLawUtilities::StringToDrainageType(p_properties->GetValue(GEO_DRAINAGE_TYPE)),
+        DrainageType::FULLY_COUPLED);
 }
 
 KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtitlities_CalculateExcessPorePressureIncrementGivesDeltaPw,
@@ -614,7 +630,8 @@ KRATOS_TEST_CASE_IN_SUITE(ConstitutiveLawUtitlities_CalculateExcessPorePressureI
 
     // Act & Assert
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
-        (void)GeoMechanicsConstitutiveLawUtilities::CalculateExcessPorePressureIncrement(properties, volumetric_strain_increment),
+        (void)GeoMechanicsConstitutiveLawUtilities::CalculateExcessPorePressureIncrement(
+            properties, volumetric_strain_increment),
         "Non-physical values: denominator < epsilon for property Id of 0.");
 }
 

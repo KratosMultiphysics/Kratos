@@ -185,8 +185,8 @@ TEST_P(ParametrizedVectorAssignAndAssembleFixture, VectorsAreFilledForVaryingPar
     // Arrange
     const auto& [vector_function, expected_vector] = GetParam();
 
-    auto       destination_vector = Vector{3, 5.0};
-    const auto addition_vector    = Vector{2, 3.0};
+    Vector       destination_vector = ScalarVector(3, 5.0);
+    const Vector addition_vector    = ScalarVector(2, 3.0);
 
     vector_function(destination_vector, addition_vector);
     KRATOS_EXPECT_VECTOR_EQ(destination_vector, expected_vector);
@@ -214,8 +214,8 @@ TEST_P(ParametrizedMatrixAssignAndAssembleFixture, MatricesAreFilledForVaryingPa
     // Arrange
     const auto& [matrix_function, expected_matrix] = GetParam();
 
-    auto       destination_matrix = Matrix{3, 3, 5.0};
-    const auto addition_matrix    = Matrix{2, 2, 3.0};
+    Matrix       destination_matrix = ScalarMatrix(3, 3, 5.0);
+    const Matrix addition_matrix    = ScalarMatrix(2, 2, 3.0);
 
     matrix_function(destination_matrix, addition_matrix);
     KRATOS_EXPECT_MATRIX_EQ(destination_matrix, expected_matrix);
