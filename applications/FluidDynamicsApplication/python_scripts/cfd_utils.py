@@ -108,6 +108,82 @@ def _host_scalars(xp, *scalars):
     return [float(v) for v in asnumpy(stacked)]
 
 
+_CG_KERNELS = {}
+
+
+def _get_cg_kernels():
+    """
+    Lazily build the fused mixed-precision Conjugate-Gradient GPU kernels.
+
+    All internal arithmetic is carried out in float64; results are rounded back
+    to the storage dtype exactly once. For float32 storage, the product of two
+    float32 values is exact in float64 (24 + 24 <= 53 significand bits), so the
+    dot reductions lose only the float64 accumulation rounding instead of the
+    float32 product rounding.
+    """
+    if not _CG_KERNELS:
+        import cupy as cp
+
+        _CG_KERNELS["p_update"] = cp.ElementwiseKernel(
+            "T p, raw T z, S beta",
+            "raw T po",
+            "po[i] = (T)((double)z[i] + (double)beta * (double)p);",
+            "cg_p_update")
+
+        _CG_KERNELS["xr_update"] = cp.ElementwiseKernel(
+            "T p, raw T x, raw T r, raw T q, S alpha",
+            "raw T xo, raw T ro",
+            "double ap = (double)alpha * (double)p;"
+            "double aq = (double)alpha * (double)q[i];"
+            "xo[i] = (T)((double)x[i] + ap);"
+            "ro[i] = (T)((double)r[i] - aq);",
+            "cg_xr_update")
+
+        _CG_KERNELS["dot_exact"] = cp.ReductionKernel(
+            "T x, T y",
+            "float64 o",
+            "(double)x * (double)y",
+            "a + b",
+            "o = a",
+            "0.0",
+            "cg_dot_exact")
+
+    return _CG_KERNELS
+
+
+def _cg_dot(xp, a, b):
+    """
+    Real-valued dot product with exact FP64 products and FP64 accumulation.
+
+    For float32 storage, casting both operands to float64 before the
+    multiplication yields the exact product (no intermediate float32 rounding);
+    the sum is accumulated in float64.
+    """
+    if xp is np:
+        return xp.sum(a.astype(xp.float64) * b.astype(xp.float64))
+    return _get_cg_kernels()["dot_exact"](a, b)
+
+
+def _cg_p_update(xp, p, z, beta):
+    """In-place p <- z + beta*p: float64 arithmetic, one rounding to p.dtype."""
+    if xp is np:
+        p[...] = (z.astype(xp.float64) + xp.float64(beta) * p.astype(xp.float64)).astype(p.dtype)
+    else:
+        _get_cg_kernels()["p_update"](p, z, xp.asarray(beta), p)
+
+
+def _cg_xr_update(xp, x, r, p, q, alpha):
+    """
+    In-place x <- x + alpha*p and r <- r - alpha*q fused into one pass:
+    float64 arithmetic, one rounding to the storage dtype per update.
+    """
+    if xp is np:
+        x[...] = (x.astype(xp.float64) + xp.float64(alpha) * p.astype(xp.float64)).astype(x.dtype)
+        r[...] = (r.astype(xp.float64) - xp.float64(alpha) * q.astype(xp.float64)).astype(r.dtype)
+    else:
+        _get_cg_kernels()["xr_update"](p, x, r, q, xp.asarray(alpha), x, r)
+
+
 def _require_contiguous(*arrays):
     """
     Validate that arrays can be indexed as packed C buffers by a RawKernel.
@@ -1785,8 +1861,9 @@ class CFDUtils:
             choice because replacing r disturbs the strict recurrence.
 
         use_mixed_reductions:
-            If True, use FP32 products/squares with FP64 accumulation for dot/norm.
-            If False, use xp.vdot and xp.linalg.norm.
+            If True, use exact FP64 products/squares with FP64 accumulation for
+            dot/norm (for float32 storage the product of two values is exact in
+            float64). If False, use xp.vdot and xp.linalg.norm.
 
         return_info_dict:
             If False, return SciPy/CuPy-style info integer:
@@ -1801,18 +1878,18 @@ class CFDUtils:
 
         def dot_mixed(xp, a, b):
             """
-            Dot product for real-valued vectors with FP32 product and FP64 accumulation.
+            Dot product for real-valued vectors with exact FP64 products and FP64 accumulation.
 
             For complex vectors, replace this with an xp.vdot-based implementation.
             """
-            return xp.sum(a * b, dtype=xp.float64)
+            return _cg_dot(xp, a, b)
 
 
         def norm_mixed(xp, a):
             """
-            Euclidean norm with FP32 square and FP64 accumulation.
+            Euclidean norm with exact FP64 squares and FP64 accumulation.
             """
-            return xp.sqrt(xp.sum(a * a, dtype=xp.float64))
+            return xp.sqrt(_cg_dot(xp, a, a))
 
 
         def dot_default(xp, a, b):
@@ -1961,11 +2038,11 @@ class CFDUtils:
                 restart_p = False
             else:
                 beta = rho / rho1
-                # In-place update: bit-identical to 'p = z + beta * p' (same elementwise multiply
-                # then add), but avoids one vector allocation + copy per iteration.
+                # In-place fused update: float64 arithmetic with a single rounding to the
+                # storage dtype (avoids one vector allocation + copy per iteration and the
+                # extra rounding of the intermediate fp32 product).
                 # p = z + beta * p
-                p *= beta
-                p += z
+                _cg_p_update(xp, p, z, beta)
 
             q = matvec(p)
             denom = dot(xp, p, q)
@@ -2000,13 +2077,11 @@ class CFDUtils:
                 reason = "non-finite alpha"
                 break
 
-            # In-place updates: bit-identical to 'x = x + alpha*p' / 'r = r - alpha*q'
-            # (same elementwise multiply then add/sub), but avoid two vector allocations
-            # + copies per iteration (x/r are owned locally, safe to mutate).
-            # x = x + alpha * p
-            # r = r - alpha * q
-            x += alpha * p
-            r -= alpha * q
+            # In-place fused update: 'x = x + alpha*p' and 'r = r - alpha*q' in a single pass
+            # with float64 arithmetic and one rounding per update. x/r are owned locally, so
+            # mutating them in place is safe; the fusion avoids temporary arrays and extra
+            # kernel launches.
+            _cg_xr_update(xp, x, r, p, q, alpha)
 
             iters += 1
 
