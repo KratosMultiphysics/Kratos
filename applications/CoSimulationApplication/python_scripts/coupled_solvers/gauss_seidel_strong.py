@@ -94,32 +94,28 @@ class GaussSeidelStrongCoupledSolver(CoSimulationCoupledSolver):
             for coupling_op in self.coupling_operations_dict.values():
                 coupling_op.FinalizeCouplingIteration()
 
-            for conv_acc in self.convergence_accelerators_list:
-                conv_acc.FinalizeNonLinearIteration()
-
             for conv_crit in self.convergence_criteria_list:
                 conv_crit.FinalizeNonLinearIteration()
 
             is_converged = all([conv_crit.IsConverged() for conv_crit in self.convergence_criteria_list])
+            repeat_time_step = not is_converged and k + 1 < self.num_coupling_iterations
 
-            if is_converged:
-                if self.echo_level > 0:
-                    cs_tools.cs_print_info(self._ClassName(), colors.green("### CONVERGENCE WAS ACHIEVED ###"))
-                self.__CommunicateIfTimeStepNeedsToBeRepeated(False)
-                return True
+            if repeat_time_step:
+                self.__CommunicateIfTimeStepNeedsToBeRepeated(True)
+                for conv_acc in self.convergence_accelerators_list:
+                    conv_acc.ComputeAndApplyUpdate()
 
-            if k+1 >= self.num_coupling_iterations:
-                if self.echo_level > 0:
-                    cs_tools.cs_print_info(self._ClassName(), colors.red("XXX CONVERGENCE WAS NOT ACHIEVED XXX"))
-                self.__CommunicateIfTimeStepNeedsToBeRepeated(False)
-                return False
-
-            # if it reaches here it means that the coupling has not converged and this was not the last coupling iteration
-            self.__CommunicateIfTimeStepNeedsToBeRepeated(True)
-
-            # do relaxation only if this iteration is not the last iteration of this timestep
             for conv_acc in self.convergence_accelerators_list:
-                conv_acc.ComputeAndApplyUpdate()
+                conv_acc.FinalizeNonLinearIteration()
+
+            if not repeat_time_step:
+                if self.echo_level > 0:
+                    if is_converged:
+                        cs_tools.cs_print_info(self._ClassName(), colors.green("### CONVERGENCE WAS ACHIEVED ###"))
+                    else:
+                        cs_tools.cs_print_info(self._ClassName(), colors.red("XXX CONVERGENCE WAS NOT ACHIEVED XXX"))
+                self.__CommunicateIfTimeStepNeedsToBeRepeated(False)
+                return is_converged
 
 
     def Check(self):

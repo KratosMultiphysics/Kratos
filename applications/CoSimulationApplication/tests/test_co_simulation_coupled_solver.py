@@ -1,10 +1,53 @@
+from unittest.mock import Mock, call, patch
+
 import KratosMultiphysics as KM
 import KratosMultiphysics.KratosUnittest as KratosUnittest
 
 from KratosMultiphysics.CoSimulationApplication.co_simulation_analysis import CoSimulationAnalysis
 from KratosMultiphysics.CoSimulationApplication.base_classes.co_simulation_solver_wrapper import CoSimulationSolverWrapper
 from KratosMultiphysics.CoSimulationApplication.base_classes.co_simulation_coupled_solver import CoSimulationCoupledSolver
+from KratosMultiphysics.CoSimulationApplication.coupled_solvers.gauss_seidel_strong import GaussSeidelStrongCoupledSolver
+from KratosMultiphysics.CoSimulationApplication.factories import solver_wrapper_factory
 from KratosMultiphysics.CoSimulationApplication.helpers.dummy_solver_wrapper import DummySolverWrapper
+
+
+class TestGaussSeidelStrongCoupledSolver(KratosUnittest.TestCase):
+
+    def test_accelerator_iteration_order(self):
+        for converged, max_iterations in ((True, 3), (False, 2)):
+            with self.subTest(converged=converged):
+                settings = KM.Parameters("""{
+                    "solvers": {"dummy": {}},
+                    "coupling_sequence": [{
+                        "name": "dummy",
+                        "input_data_list": [],
+                        "output_data_list": []
+                    }]
+                }""")
+                settings.AddInt("num_coupling_iterations", max_iterations)
+                with patch.object(solver_wrapper_factory, "CreateSolverWrapper") as create_solver:
+                    solver = GaussSeidelStrongCoupledSolver(settings, None, "coupled")
+                solver.Initialize()
+                solver.InitializeSolutionStep()
+
+                accelerator = Mock()
+                criterion = Mock()
+                criterion.IsConverged.side_effect = [False, converged]
+                solver.convergence_accelerators_list = [accelerator]
+                solver.convergence_criteria_list = [criterion]
+
+                self.assertEqual(solver.SolveSolutionStep(), converged)
+                self.assertEqual(accelerator.method_calls, [
+                    call.InitializeNonLinearIteration(),
+                    call.ComputeAndApplyUpdate(),
+                    call.FinalizeNonLinearIteration(),
+                    call.InitializeNonLinearIteration(),
+                    call.FinalizeNonLinearIteration()
+                ])
+                self.assertEqual(create_solver.return_value.ExportData.call_args_list, [
+                    call({"type": "repeat_time_step", "repeat_time_step": True}),
+                    call({"type": "repeat_time_step", "repeat_time_step": False})
+                ])
 
 
 class TestCoupledSolverGetSolver(KratosUnittest.TestCase):
