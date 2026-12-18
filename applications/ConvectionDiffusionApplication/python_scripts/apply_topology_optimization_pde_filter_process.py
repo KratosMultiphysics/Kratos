@@ -67,18 +67,41 @@ class ApplyTopologyOptimizationPdeFilterProcess(KratosMultiphysics.Process):
             self.num_nodes_elements = len(el.GetNodes())
             break
          
-    def Execute(self):
+    def Execute(self, is_sensitivity=False):
         self._InitializePdeFilterExecution()
-        self._SolvePdeFilter()
-        self._FinalizePdeFilterExecution()       
+        mp = self._GetSolver().GetComputingModelPart()
+        utils = KratosMultiphysics.VariableUtils()
+        # The filter shares ProcessInfo and nodes with the physics, but owns its elements.
+        utils.SetNonHistoricalVariable(KratosMultiphysics.UPDATE_SENSITIVITIES, is_sensitivity, mp.Elements)
+        # Consecutive design and adjoint loads can differ by orders of magnitude.
+        # Start from zero so the solver tolerance applies to the current load.
+        utils.SetHistoricalVariableToZero(KratosCD.PDE_FILTER_RESULT, mp.Nodes)
+        self._SolvePdeFilter(is_sensitivity)
+        if is_sensitivity:
+            self._ComputeIntegratedFilterSensitivity()
+        else:
+            self._FinalizePdeFilterExecution()
 
-    def _SolvePdeFilter(self):
+    def _SolvePdeFilter(self, is_sensitivity):
         self._GetSolver().InitializeSolutionStep()
         self._GetSolver().Predict()
         self._SynchronizePdeFilterParametersVariables()
-        is_converged = self._GetSolver().SolveSolutionStep()
+        self._GetSolver().SolveSolutionStep()
+        if is_sensitivity:
+            # FinalizeSolutionStep accumulates B_e^T lambda_e into non-historical storage.
+            mp = self._GetSolver().GetComputingModelPart()
+            mp.GetCommunicator().SynchronizeVariable(KratosCD.PDE_FILTER_RESULT)
+            KratosMultiphysics.VariableUtils().SetNonHistoricalVariableToZero(
+                KratosCD.PDE_FILTER_RESULT, mp.Nodes)
         self._GetSolver().FinalizeSolutionStep()
-    
+
+    def _ComputeIntegratedFilterSensitivity(self):
+        mp = self._GetSolver().GetComputingModelPart()
+        mp.GetCommunicator().AssembleNonHistoricalData(KratosCD.PDE_FILTER_RESULT)
+        nodes = self.main_model_part.GetCommunicator().LocalMesh().Nodes
+        gradient = KratosMultiphysics.VariableUtils().GetValuesVector(nodes, KratosCD.PDE_FILTER_RESULT)
+        self.filtered_value_in_opt_nodes = np.asarray(gradient)[self.optimization_domain_nodes_mask]
+
     def _GetSolver(self):
         return self.pde_solver
     

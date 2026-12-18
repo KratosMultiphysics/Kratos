@@ -3,9 +3,6 @@
 from sys import argv
 from contextlib import contextmanager
 import numpy as np #import the numpy library
-import scipy as sp #import the scipy library
-from scipy.spatial import KDTree
-from scipy.sparse import dok_matrix, lil_matrix
 import mmapy as MMA # import the MMA subroutines python library: https://github.com/arjendeetman/GCMMA-MMA-Python
 import time
 import shutil
@@ -206,6 +203,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self._list_of_processes        = self._CreateProcesses("processes", order_processes_initialization)
         deprecated_output_processes    = self._CheckDeprecatedOutputProcesses(self._list_of_processes)
         order_processes_initialization = self._GetOrderOfOutputProcessesInitialization()
+        self._FilterAvailableOutputVariables()
         self._list_of_optimization_output_processes = self._CreateProcesses("optimization_output_processes", [])
         self._list_of_time_output_processes         = self._CreateProcesses("time_output_processes", [])
         self._list_of_output_processes = self._list_of_optimization_output_processes + self._list_of_time_output_processes
@@ -302,6 +300,56 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
             self._GetAdjointSolver().ImportModelPart(self._GetPhysicsMainModelPartsList())
         self._GetAdjointSolver().PrepareModelPart()
         self._GetAdjointSolver().AddDofs()
+
+    def _FilterAvailableOutputVariables(self):
+        """Filter nodal fields once, before creating the VTK and VTU processes."""
+        checked = {}
+        for block in ("optimization_output_processes", "time_output_processes"):
+            for _, processes in self.project_parameters[block].items():
+                for process in processes:
+                    if not process.Has("python_module"):
+                        continue
+                    if process["python_module"].GetString() not in ("vtk_output_process", "vtu_output_process"):
+                        continue
+                    settings = process["Parameters"]
+                    model_part_name = settings["model_part_name"].GetString()
+                    mp = self.model[model_part_name]
+                    for key in ("nodal_solution_step_data_variables", "nodal_data_value_variables"):
+                        if not settings.Has(key):
+                            continue
+                        names = settings[key].GetStringArray()
+                        available = []
+                        for name in names:
+                            field = (model_part_name, key, name)
+                            if field not in checked:
+                                historical = key == "nodal_solution_step_data_variables"
+                                checked[field] = self._IsOutputVariableAvailable(mp, name, historical)
+                                if not checked[field]:
+                                    self.MpiPrint(
+                                        f"[WARNING] Output variable '{name}' is not available in "
+                                        f"'{model_part_name}' ({key}) and will be skipped.", min_echo=0)
+                            if checked[field]:
+                                available.append(name)
+                        if len(available) != len(names):
+                            settings[key].SetStringArray(available)
+
+    def _IsOutputVariableAvailable(self, mp, name, historical):
+        variable_type = KratosMultiphysics.KratosGlobals.GetVariableType(name)
+        if variable_type not in ("Double", "Integer", "Bool", "Array", "Array4", "Array6", "Array9", "Vector"):
+            return False
+        variable = KratosMultiphysics.KratosGlobals.GetVariable(name)
+        nodes = self._GetLocalMeshNodes(mp)
+        if historical:
+            local_has_variable = any(node.SolutionStepsDataHas(variable) for node in nodes)
+        # These fields are populated after output process creation.
+        elif name == "FUNCTIONAL_DERIVATIVE":
+            return True
+        elif name == "RESISTANCE":
+            return self.topology_optimization_name in ("FLUID", "FLUID-TRANSPORT")
+        else:
+            local_has_variable = any(node.Has(variable) for node in nodes)
+        # A rank may own no nodes of the requested submodel part.
+        return bool(mp.GetCommunicator().GetDataCommunicator().MaxAll(int(local_has_variable)))
 
     def _SetOutputProcessPath(self, output_processes_settings, add_path=""):
         if output_processes_settings[0]["Parameters"].Has("output_path" ):
@@ -955,13 +1003,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self.design_parameter = np.zeros(self.n_nodes) + self.non_optimization_domain_initial_value
         self.design_parameter[mask] = self.optimization_domain_initial_value
         self._SetDesignParameterCustomInitialDesign()
-        counter = 0
-        for node in self._GetLocalMeshNodes():
-            design = self.design_parameter[counter]
-            counter += 1
-            node.SetSolutionStepValue(KratosMultiphysics.DESIGN_PARAMETER, design)
-            distance = design-self.remeshing_levelset
-            node.SetSolutionStepValue(KratosMultiphysics.DISTANCE, distance)
+        self._UpdateDesignParameterVariable()
 
     def _SetDesignParameterCustomInitialDesign(self):
         if self.use_custom_initial_design:
@@ -990,9 +1032,10 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         else:
             self.symmetry_nodes_mask = np.asarray([])
 
-    def _CorrectNodalDomainSizeWithSymmetry(self):
-        if (self.symmetry_enabled):
-            self.nodal_domain_sizes[self.symmetry_nodes_mask] *= 2.0
+    # Integrate on the modeled half-domain without extra weight on the symmetry axis.
+    # def _CorrectNodalDomainSizeWithSymmetry(self):
+    #     if (self.symmetry_enabled):
+    #         self.nodal_domain_sizes[self.symmetry_nodes_mask] *= 2.0
 
     def _ComputeScalarVariableNodalGradient(self, scalar_variable, gradient_variable):
         mp = self._GetComputingModelPart()
@@ -1071,19 +1114,10 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self.custom_initial_design_settings = optimization_domain_settings["custom_initial_design_settings"]
         self.use_custom_initial_design = self.custom_initial_design_settings["use_custom_initial_design"].GetBool()
 
-    def _CorrectNodalOptimizationDomainSizeWithSymmetry(self):
-        if (self.symmetry_enabled):
-            self.nodal_optimization_domain_sizes[self.symmetry_nodes_mask] *= 2.0
+    # def _CorrectNodalOptimizationDomainSizeWithSymmetry(self):
+    #     if (self.symmetry_enabled):
+    #         self.nodal_optimization_domain_sizes[self.symmetry_nodes_mask] *= 2.0
 
-    def _GetModelPartNodesSubset(self, model_part, node_ids):
-        """
-        Returns a list of nodes from the given model part corresponding to the specified node IDs.
-        Each node is retrieved via `model_part.GetNode(node_id)`.
-        The input `node_ids` must be global node IDs (Kratos uses global IDs also in MPI runs).
-        In non-MPI runs, global and local IDs coincide.
-        """
-        return [model_part.GetNode(node_id) for node_id in node_ids]
-    
     def _GetModelPartNodesIds(self, model_part):
         """
         Returns the list of global node IDs belonging to the given model part.
@@ -1142,6 +1176,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         if self.first_iteration:
             # Subsequent designs are already filtered and projected when MMA produces them.
             self._UpdateDesignParameter(self.design_parameter)
+            if self.IsUnsteadySolution():
+                self._SaveInitialTransientState()
         else:
             self._ReInitializePhysics()
         self._UpdatePhysicsParameters()
@@ -1176,6 +1212,12 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
             node.SetSolutionStepValue(KratosMultiphysics.DESIGN_PARAMETER, design)
             distance = design-self.remeshing_levelset
             node.SetSolutionStepValue(KratosMultiphysics.DISTANCE, distance)
+        self._SynchronizeDesignParameterVariables()
+
+    def _SynchronizeDesignParameterVariables(self):
+        communicator = self._GetPhysicsMainModelPart().GetCommunicator()
+        communicator.SynchronizeVariable(KratosMultiphysics.DESIGN_PARAMETER)
+        communicator.SynchronizeVariable(KratosMultiphysics.DISTANCE)
 
     def _ResetPhysicsParameters(self):
         self._ResetFluidPhysicsParameters()
@@ -1317,17 +1359,21 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
     
     def _EvaluatePhysicsParameterCurrentValue(self, physics_parameters):
         for subdomain_physics_parameters in physics_parameters.values():
-            # Adjust void value
-            void_settings = subdomain_physics_parameters["change_value_void"]
-            if void_settings["change_value"].GetBool():
-                change_type = "geometric"
-                if void_settings.Has("change_type"):
-                    change_type = void_settings["change_type"].GetString()
+            for value_key in ("value_void", "value_full"):
+                settings = subdomain_physics_parameters["change_" + value_key]
+                if not settings["change_value"].GetBool():
+                    continue
 
-                start_it = void_settings["iterations"][0].GetInt()
-                end_it = void_settings["iterations"][1].GetInt()
-                initial_value = void_settings["initial_value"].GetDouble()
-                final_value = void_settings["final_value"].GetDouble()
+                change_type = "geometric"
+                if settings.Has("change_type"):
+                    change_type = settings["change_type"].GetString()
+
+                start_it = settings["iterations"][0].GetInt()
+                end_it = settings["iterations"][1].GetInt()
+                if value_key == "value_full":
+                    end_it = min(self.max_it, end_it)
+                initial_value = settings["initial_value"].GetDouble()
+                final_value = settings["final_value"].GetDouble()
 
                 if change_type == "linear":
                     current_value = self._LinearInterpolationOverIterations(
@@ -1339,26 +1385,11 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
                     )
                 else:
                     raise ValueError(
-                        f"Invalid change_value_void.change_type: {change_type!r}. "
+                        f"Invalid change_{value_key}.change_type: {change_type!r}. "
                         'Choose "linear" or "geometric".'
                     )
 
-                subdomain_physics_parameters["value_void"].SetDouble(current_value)
-
-            # Adjust full value
-            if (subdomain_physics_parameters["change_value_full"]["change_value"].GetBool()):
-                start_it = subdomain_physics_parameters["change_value_full"]["iterations"][0].GetInt()
-                end_it   = subdomain_physics_parameters["change_value_full"]["iterations"][1].GetInt()
-                end_it   = min(self.max_it, end_it)
-                initial_value = subdomain_physics_parameters["change_value_full"]["initial_value"].GetDouble()
-                final_value = subdomain_physics_parameters["change_value_full"]["final_value"].GetDouble()
-                if (self.opt_it < start_it):
-                    current_value = initial_value
-                elif (self.opt_it < end_it):
-                    current_value = initial_value + (final_value-initial_value)*(self.opt_it-start_it)/(end_it-start_it)
-                else:
-                    current_value = final_value
-                subdomain_physics_parameters["value_full"].SetDouble(current_value)
+                subdomain_physics_parameters[value_key].SetDouble(current_value)
     
     def _UpdateResistanceVariable(self):
         self._GetSolver()._UpdateResistanceVariable(self.resistance)
@@ -1546,10 +1577,15 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
 
     def FinalizeSolutionStep(self):
         super().FinalizeSolutionStep()
+        if self.IsPhysicsStage():
+            self._SynchronizeVelocityVariable()
         self.EvaluateOptimizationRequiredGradients()
         if self.IsPhysicsStage():
             self.EvaluateFunctionalsInDeltaTime(self.time_step_counter-1)
         self.StoreTimeStepSolution()
+
+    def _SynchronizeVelocityVariable(self):
+        self._GetPhysicsMainModelPart().GetCommunicator().SynchronizeVariable(KratosMultiphysics.VELOCITY)
 
     def StoreTimeStepSolution(self):
         self.StoreTimeStepFluidSolution()
@@ -1575,6 +1611,32 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
             self.adjoint_velocity_solutions[self.n_time_steps-self.time_step_counter,:,:] = velocity_adj.copy()
             self.adjoint_pressure_solutions[self.n_time_steps-self.time_step_counter,:]   = pressure_adj.copy()
 
+    def _SaveInitialTransientState(self):
+        """Capture the initialized primal and adjoint fields before the first time step."""
+        mp = self._GetPhysicsMainModelPart()
+        nodes = self._GetLocalMeshNodes(mp)
+        utils = KratosMultiphysics.VariableUtils()
+        # CloneTimeStep will use this time increment as the previous one for BDF2.
+        self._initial_delta_time = mp.ProcessInfo[KratosMultiphysics.DELTA_TIME]
+        self._initial_physics_history = []
+        for variable, solutions in self._GetTimeSolutionStepPhysicsVariables(for_derivatives=True):
+            for level in range(mp.GetBufferSize()):
+                if solutions.ndim == 3:
+                    values = utils.GetSolutionStepValuesVector(nodes, variable, level, 3)
+                else:
+                    values = utils.GetSolutionStepValuesVector(nodes, variable, level)
+                self._initial_physics_history.append((variable, level, values))
+
+    def _RestoreInitialTransientState(self):
+        mp = self._GetPhysicsMainModelPart()
+        mp.ProcessInfo[KratosMultiphysics.DELTA_TIME] = self._initial_delta_time
+        nodes = self._GetLocalMeshNodes(mp)
+        if len(nodes) > 0:
+            utils = KratosMultiphysics.VariableUtils()
+            for variable, level, values in self._initial_physics_history:
+                utils.SetSolutionStepValuesVector(nodes, variable, values, level)
+        mp.GetCommunicator().SynchronizeNodalSolutionStepsData()
+
     def _ReInitializePhysics(self):
         """
         This method Re-Initializes the physical values in order to be consistent with the solution of the current optimization step
@@ -1582,6 +1644,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self.MpiPrint("--|" + self.topology_optimization_stage_str + "| RE-INITIALIZE PHYSICS")
         self.time = self.start_time
         self._GetSolver()._SetStartingTime(self.start_time)
+        if self.IsUnsteadySolution():
+            self._RestoreInitialTransientState()
 
     def _EvaluateOptimizationProblem(self, design_parameter = [], print_results = False, compute_gradients=True):
         self.MpiPrint("\n--|EVALUATE OPTIMIZATION PROBLEM|")
@@ -1716,7 +1780,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         if (self.functional_derivatives_methodology == "continuous"):
             temp_functional_derivatives_wrt_design_projected = temp_functional_derivatives_wrt_design_projected / self.nodal_optimization_domain_sizes
         self.MpiPrint("--|" + self.topology_optimization_stage_str + "| --> Apply Diffusive Filter for Derivatives: Functional")
-        temp_functional_derivatives_wrt_design[mask] = self._ApplyDiffusiveFilterDerivative(temp_functional_derivatives_wrt_design_projected)
+        temp_functional_derivatives_wrt_design[mask] = self._ApplyDiffusiveFilterDerivative(
+            temp_functional_derivatives_wrt_design_projected, self.functional_derivatives_methodology)
         return temp_functional_derivatives_wrt_design
 
     def _ComputeFunctionalDerivativesFunctionalContribution(self, istep):
@@ -1742,8 +1807,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         KratosCFD.ComputeNodalFluidStabilizationSensitivityProcess(mp).Execute()
         result = np.asarray(KratosMultiphysics.VariableUtils().GetValuesVector(
             self._GetLocalMeshNodes(mp), KratosCFD.FLUID_STABILIZATION_SENSITIVITY)).copy()
-        if self.symmetry_enabled:
-            result[self.symmetry_nodes_mask] *= 2.0
+        # if self.symmetry_enabled:
+        #     result[self.symmetry_nodes_mask] *= 2.0
         return result
 
     def _ComputeFunctionalDerivativesFluidPhysicsContribution(self, istep):
@@ -1768,7 +1833,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
             volume_constraint_derivatives_wrt_design_projected = volume_constraint_derivatives_wrt_design_projected / self.nodal_optimization_domain_sizes
         self.constraints[self.volume_constraint_id] = self.volume_constraint
         self.MpiPrint("--|" + self.topology_optimization_stage_str + "| --> Apply Diffusive Filter for Derivatives: Volume Constraint")
-        self.constraints_derivatives_wrt_design[self.volume_constraint_id,:] = self._ApplyDiffusiveFilterDerivative(volume_constraint_derivatives_wrt_design_projected)
+        self.constraints_derivatives_wrt_design[self.volume_constraint_id,:] = self._ApplyDiffusiveFilterDerivative(
+            volume_constraint_derivatives_wrt_design_projected, self.constraints_derivatives_methodology)
 
     def EvaluateDesignParameterIntegralInOptimizationDomain(self):
         if self.IsMpiParallelism():
@@ -1828,7 +1894,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self.design_discretization_constraint = self.design_discretization_constraint_integral_value - self.design_discretization_constraint_tolerance
         self.constraints[self.design_discretization_constraint_id] = self.design_discretization_constraint
         self.MpiPrint("--|" + self.topology_optimization_stage_str + "| --> Apply Diffusive Filter for Derivatives: Design Discretization Constraint")
-        self.constraints_derivatives_wrt_design[self.design_discretization_constraint_id,:] = self._ApplyDiffusiveFilterDerivative(design_discretization_constraint_derivatives_wrt_design_projected)
+        self.constraints_derivatives_wrt_design[self.design_discretization_constraint_id,:] = self._ApplyDiffusiveFilterDerivative(
+            design_discretization_constraint_derivatives_wrt_design_projected, self.constraints_derivatives_methodology)
 
     def _EvaluateBrinkmanLeakageConstraintAndDerivative(self):
         brinkman_leakage_constraint_numerator_integral = 0.0
@@ -1866,7 +1933,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self.brinkman_leakage_constraint = self.brinkman_leakage_constraint_leakage_value - self.brinkman_leakage_constraint_tolerance
         self.constraints[self.brinkman_leakage_constraint_id] = self.brinkman_leakage_constraint
         self.MpiPrint("--|" + self.topology_optimization_stage_str + "| --> Apply Diffusive Filter for Derivatives: Brinkman Leakage Constraint")
-        self.constraints_derivatives_wrt_design[self.brinkman_leakage_constraint_id,:] = self._ApplyDiffusiveFilterDerivative(brinkman_leakage_constraint_derivatives_wrt_design_projected)
+        self.constraints_derivatives_wrt_design[self.brinkman_leakage_constraint_id,:] = self._ApplyDiffusiveFilterDerivative(
+            brinkman_leakage_constraint_derivatives_wrt_design_projected, self.constraints_derivatives_methodology)
 
     ## UTILS
     def _SetTopologyOptimizationStage(self, problem_stage):
@@ -2000,20 +2068,6 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         dumb = 0
         return dumb
     
-    def _GetNodeCoordinates(self, node):
-        if (self.dim == 2):
-            return np.asarray([node.X, node.Y])
-        else:
-            return np.asarray([node.X, node.Y, node.Z])
-
-    def _GetNodesSetCoordinates(self, nodes):
-        points = np.zeros((len(nodes),self.dim))
-        count = 0
-        for node in nodes:
-            points[count,:] = self._GetNodeCoordinates(node)
-            count +=1
-        return points
-
     def _GetOptimizationDomainNodesMask(self):
         return self.optimization_domain_nodes_mask
     
@@ -2208,13 +2262,18 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self.diffusive_filter_settings = self.optimization_settings["diffusive_filter_settings"]
         self.apply_diffusive_filter = self.diffusive_filter_settings["use_filter"].GetBool()
         self.diffusive_filter_type = self.diffusive_filter_settings["filter_type"].GetString()
+        if self.diffusive_filter_type != "pde":
+            self.apply_diffusive_filter = False
+            KratosMultiphysics.Logger.PrintWarning(
+                self._GetSimulationName(),
+                f"The requested diffusive filter type '{self.diffusive_filter_type}' is not implemented. "
+                "The diffusive filter has been disabled. The simulation will continue without it.")
+            return
+
         self.diffusive_filter_radius = self.diffusive_filter_settings["radius"].GetDouble()
         self.diffusive_filter_type_settings = self.diffusive_filter_settings["type_settings"]
         if self.apply_diffusive_filter:
-            if self.diffusive_filter_type == "pde":
-                self._InitializePdeDiffusiveFilter()
-            else:
-                self._InitializeDiscreteDiffusiveFilter()
+            self._InitializePdeDiffusiveFilter()
 
     def _ComputeDesignParameterProjectiveFilterUtilities(self):
         self._InitializeProjectiveFilter()
@@ -2241,80 +2300,10 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self.projective_filter_activation_iteration_fraction_interval = [activation_settings["iteration_fraction_interval"][0].GetDouble(), activation_settings["iteration_fraction_interval"][1].GetDouble()]
         self.projective_filter_activation_iteration_fraction_interval = sorted(np.clip(self.projective_filter_activation_iteration_fraction_interval, 0.0, 1.0).tolist())
         
-    def _InitializeDiscreteDiffusiveFilter(self):
-        if (self.diffusive_filter_radius < 1e-10): #ensures that if no filter is imposed, at least the node itself is in neighboring nodes
-            self.diffusive_filter_radius = 1e-10
-        self.MpiPrint("--|" + self.topology_optimization_stage_str + "| ---> Initialize Discrete Diffusive Filter")
-        mp = self._GetComputingModelPart()
-        mask = self._GetOptimizationDomainNodesMask()
-        global_ids = [self.nodes_ids_local_partition_to_global_dictionary[int(i)] for i in mask]
-        only_opt_mp_nodes = self._GetModelPartNodesSubset(mp, global_ids)
-        points = self._GetNodesSetCoordinates(only_opt_mp_nodes)
-        nodes_tree = KDTree(points)
-        self.nodes_connectivity_matrix = nodes_tree.sparse_distance_matrix(nodes_tree, self.diffusive_filter_radius, output_type="dok_matrix").tocsr()
-        self.nodes_connectivity_matrix.data *= -1
-        self.nodes_connectivity_matrix.data += self.diffusive_filter_radius
-        self._CorrectNodesConnectivityMatrixWithSymmetry()
-        self.nodes_connectivity_weights_sum = np.array(self.nodes_connectivity_matrix.sum(axis=1)).flatten()  # Sum of each row as a 1D array
-        # Normalization step: Divide non-zero entries by the corresponding row sum
-        row_indices = np.repeat(np.arange(self.nodes_connectivity_matrix.shape[0]), np.diff(self.nodes_connectivity_matrix.indptr))
-        self.nodes_connectivity_matrix.data /= self.nodes_connectivity_weights_sum[row_indices]
-        self.nodes_connectivity_matrix_for_derivatives = self.nodes_connectivity_matrix.copy()
-        self._CorrectNodesConnectivityMatrixForDerivativesWithSymmetryAndTranspose()
-
     def _InitializePdeDiffusiveFilter(self):
         self.MpiPrint("--|" + self.topology_optimization_stage_str + "| ---> Initialize PDE Diffusive Filter")
         self.pde_diffusive_filter_process = ApplyTopologyOptimizationPdeFilterProcess(self.model, self.diffusive_filter_type_settings, self.diffusive_filter_radius, self._GetMainModelPart(),  self._GetOptimizationDomain(), self._GetOptimizationDomainNodesMask(), self.nodes_ids_global_to_local_partition_dictionary)
 
-    def _CorrectNodesConnectivityMatrixWithSymmetry(self):
-        """
-        Correct the nodes connnectvity matrix to take into account the node that would be in the other side of the symmetry axis
-        Note: IT WORKS WELL WITH REGULAR MESHES AND FILTER RADIUS OF THE SIZE OF THE ELEMENTS
-        """
-        if (self.symmetry_enabled):
-            symm_to_opt_mask_nodes = self.global_to_opt_mask_nodes[self.symmetry_nodes_mask]
-            for inode in range(symm_to_opt_mask_nodes.size):
-                mask_node = symm_to_opt_mask_nodes[inode]
-                if (mask_node != -1):
-                    row = mask_node
-                    start = self.nodes_connectivity_matrix.indptr[row]
-                    end = self.nodes_connectivity_matrix.indptr[row + 1]
-                    for idx in range(start, end):
-                        col = self.nodes_connectivity_matrix.indices[idx]
-                        if col != row:
-                            self.nodes_connectivity_matrix.data[idx] *= 2.0
-
-    def _CorrectNodesConnectivityMatrixForDerivativesWithSymmetryAndTranspose(self):
-        """
-        Correct the nodes connnectvity matrix for drivatives to not take intop account a oduble value of the gradient in a node
-        Note: IT WORKS WELL WITH REGULAR MESHES AND FILTER RADIUS OF THE SIZE OF THE ELEMENTS
-        """
-        if (self.symmetry_enabled):
-            symm_to_opt_mask_nodes = self.global_to_opt_mask_nodes[self.symmetry_nodes_mask]
-            for inode in range(symm_to_opt_mask_nodes.size):
-                mask_node = symm_to_opt_mask_nodes[inode]
-                if (mask_node != -1):
-                    row = mask_node
-                    start = self.nodes_connectivity_matrix_for_derivatives.indptr[row]
-                    end = self.nodes_connectivity_matrix_for_derivatives.indptr[row + 1]
-                    for idx in range(start, end):
-                        col = self.nodes_connectivity_matrix_for_derivatives.indices[idx]
-                        if col != row:
-                            self.nodes_connectivity_matrix_for_derivatives.data[idx] /= 2.0
-        self.nodes_connectivity_matrix_for_derivatives = self.nodes_connectivity_matrix_for_derivatives.transpose().tocsr()
-        if (self.symmetry_enabled):
-            symm_to_opt_mask_nodes = self.global_to_opt_mask_nodes[self.symmetry_nodes_mask]
-            for inode in range(symm_to_opt_mask_nodes.size):
-                mask_node = symm_to_opt_mask_nodes[inode]
-                if (mask_node != -1):
-                    row = mask_node
-                    start = self.nodes_connectivity_matrix_for_derivatives.indptr[row]
-                    end = self.nodes_connectivity_matrix_for_derivatives.indptr[row + 1]
-                    for idx in range(start, end):
-                        col = self.nodes_connectivity_matrix_for_derivatives.indices[idx]
-                        if col != row:
-                            self.nodes_connectivity_matrix_for_derivatives.data[idx] *= 2.0
-        
     def _ApplyDesignParameterDiffusiveFilter(self, design_parameter):
         self.MpiPrint("--|" + self.topology_optimization_stage_str + "| --> Apply Diffusive Filter: " + str(self.apply_diffusive_filter))
         self.design_parameter_filtered = design_parameter.copy()
@@ -2376,18 +2365,13 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         return np.clip(ratio, 0.0, 1.0)
      
     def _ApplyDiffusiveFilter(self, scalar_variable):
-        scalar_variable_in_opt_domain = scalar_variable[self._GetOptimizationDomainNodesMask()]
-        if self.apply_diffusive_filter:
-            if (self.diffusive_filter_type == "pde"):
-                self.MpiPrint("--|" + self.topology_optimization_stage_str + "| ----> PDE Filter for Design Parameter", min_echo=2)
-                self._InitializePdeDiffusiveFilterExecution(scalar_variable)
-                self.pde_diffusive_filter_process.Execute()
-                return self._FinalizePdeDiffusiveFilterExecution()
-            else:
-                self.MpiPrint("--|" + self.topology_optimization_stage_str + "| ----> Discrete Filter for Design Parameter", min_echo=2)
-                return (self.nodes_connectivity_matrix @ scalar_variable_in_opt_domain)
-        else:
-            return scalar_variable_in_opt_domain
+        if not self.apply_diffusive_filter:
+            return scalar_variable[self._GetOptimizationDomainNodesMask()]
+
+        self.MpiPrint("--|" + self.topology_optimization_stage_str + "| ----> PDE Filter for Design Parameter", min_echo=2)
+        self._InitializePdeDiffusiveFilterExecution(scalar_variable)
+        self.pde_diffusive_filter_process.Execute()
+        return self._FinalizePdeDiffusiveFilterExecution()
         
     def _InitializePdeDiffusiveFilterExecution(self, pde_filter_source):
         self.pde_diffusive_filter_process._UpdatePdeFilterSourceTerm(pde_filter_source)
@@ -2395,19 +2379,22 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
     def _FinalizePdeDiffusiveFilterExecution(self):
         return self.pde_diffusive_filter_process._GetLastFilteredValue()
     
-    def _ApplyDiffusiveFilterDerivative(self, scalar_variable_derivative):
-        scalar_variable_derivative_in_opt_domain = scalar_variable_derivative[self._GetOptimizationDomainNodesMask()]
-        if self.apply_diffusive_filter:
-            if (self.diffusive_filter_type == "pde"):
-                self.MpiPrint("--|" + self.topology_optimization_stage_str + "| ----> PDE Filter for Design Parameter Derivatives", min_echo=2)
-                self._InitializePdeDiffusiveFilterExecution(scalar_variable_derivative)
-                self.pde_diffusive_filter_process.Execute()
-                return self._FinalizePdeDiffusiveFilterExecution()
-            else:
-                self.MpiPrint("--|" + self.topology_optimization_stage_str + "| ----> Discrete Filter for Design Parameter Derivatives", min_echo=2)
-                return self.nodes_connectivity_matrix_for_derivatives @ scalar_variable_derivative_in_opt_domain
-        else:
-            return scalar_variable_derivative_in_opt_domain
+    def _ApplyDiffusiveFilterDerivative(self, scalar_variable_derivative, methodology="discrete"):
+        if not self.apply_diffusive_filter:
+            return scalar_variable_derivative[self._GetOptimizationDomainNodesMask()]
+
+        self.MpiPrint("--|" + self.topology_optimization_stage_str + "| ----> PDE Filter for Design Parameter Derivatives", min_echo=2)
+        if methodology == "continuous":
+            return self._ApplyDiffusiveFilter(scalar_variable_derivative)
+
+        # The adjoint load is already integrated. Distribute g_i over the filter
+        # elements via integral(N_i) so assembly recovers g_i exactly, without B.
+        mask = self._GetOptimizationDomainNodesMask()
+        forcing = np.zeros_like(scalar_variable_derivative)
+        forcing[mask] = scalar_variable_derivative[mask] / self.nodal_optimization_domain_sizes[mask]
+        self._InitializePdeDiffusiveFilterExecution(forcing)
+        self.pde_diffusive_filter_process.Execute(is_sensitivity=True)
+        return self._FinalizePdeDiffusiveFilterExecution()
         
     # def _UpdateOptimizationProblemPhysics(self, optimization_domain_design_parameter):
     #     self.design_parameter = self._InsertDesignParameterFromOptimizationDomain(optimization_domain_design_parameter)
@@ -2606,6 +2593,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         # GEOMETRICAL PREPROCESSING
         self._CreateNodesIdsDictionary()
         self._CreateElementsIdsDictionary()
+        self._InitializeDomainSymmetry()
         self._ComputeDomainSize()
 
         # OPTIMIZATION PREPROCESSING
@@ -2749,6 +2737,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
                 },
                 "change_value_full": {
                     "change_value": false,
+                    "change_type": "geometric",
                     "iterations"  : [2,100],
                     "initial_value": 1e4,
                     "final_value"  : 1e4
@@ -3120,7 +3109,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         nodal_area_process = KratosMultiphysics.CalculateNodalAreaProcess(mp, self.dim)
         nodal_area_process.Execute()
         self._UpdateNodalDomainSizeArrayFromNodalAreaVariable()
-        self._CorrectNodalDomainSizeWithSymmetry()
+        # self._CorrectNodalDomainSizeWithSymmetry()
 
     def _ComputeNodalOptimizationDomainSize(self):
         self.nodal_optimization_domain_sizes = np.zeros(self.n_nodes)
@@ -3129,7 +3118,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
             nodal_area_process = KratosMultiphysics.CalculateNodalAreaProcess(mp, self.dim)
             nodal_area_process.Execute()
             self._UpdateNodalOptimizationDomainSizeArrayFromNodalAreaVariable()
-            self._CorrectNodalOptimizationDomainSizeWithSymmetry()
+            # self._CorrectNodalOptimizationDomainSizeWithSymmetry()
 
     def _UpdateNodalDomainSizeArrayFromNodalAreaVariable(self):
         for node in self._GetLocalMeshNodes():
@@ -3177,10 +3166,14 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
                 count_opt_nodes +=1
         if (count_opt_nodes != self.n_opt_design_parameters):
             self.MpiPrint("!!! WARNING: wrong initialization of the Optimization Domain Nodes Mask")
+        self.optimization_domain_symmetry_nodes_mask = np.isin(self.optimization_domain_nodes_mask, self.symmetry_nodes_mask)
 
     def _UpdateFunctionalDerivativesVariable(self):
         for node in self._GetLocalMeshNodes():
             node.SetValue(KratosMultiphysics.FUNCTIONAL_DERIVATIVE, self.functional_derivatives_wrt_design[self.nodes_ids_global_to_local_partition_dictionary[node.Id]][0])
+        self._SynchronizeFunctionalDerivativesVariable()
+
+    def _SynchronizeFunctionalDerivativesVariable(self):
         self._GetMainModelPart().GetCommunicator().SynchronizeNonHistoricalVariable(KratosMultiphysics.FUNCTIONAL_DERIVATIVE)
 
     def _UpdateConstraintsDerivativesVariable(self):
@@ -3205,6 +3198,13 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self._UpdatePhysicsParametersVariables()
         self._SynchronizePhysicsParametersVariables()
         
+    def _SynchronizeVariables(self):
+        """Synchronize the current nodal fields without recomputing them."""
+        self._SynchronizePhysicsParametersVariables()
+        self._SynchronizeDesignParameterVariables()
+        self._SynchronizeFunctionalDerivativesVariable()
+        self._SynchronizeVelocityVariable()
+
     def _SynchronizePhysicsParametersVariables(self):
         self._SynchronizeFluidPhysicsParametersVariables()
 
@@ -3220,7 +3220,14 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         _, self.kkt_norm, self.kkt_residual_max = MMA.kktcheck(
             **self._mma_kkt_state, df0dx=df0dx, fval=self.constraints, dfdx=dfdx)
         self._mma_kkt_state = None
-        self.MpiPrint(f"--|OPT| KKT NORM: {self.kkt_norm} | KKT RESIDUAL MAX: {self.kkt_residual_max}", min_echo=0)
+
+    def _CorrectDerivativesForSymmetry(self, df0dx, dfdx):
+        if (self.symmetry_enabled):
+            df0dx = df0dx.copy()
+            dfdx = dfdx.copy()
+            df0dx[self.optimization_domain_symmetry_nodes_mask] *= 2.0
+            dfdx[:, self.optimization_domain_symmetry_nodes_mask] *= 2.0
+        return df0dx, dfdx
 
     def _SolveMMA(self, design_parameter, n_opt_variables, n_opt_constraints, min_value, max_value, max_outer_it, kkt_tolerance):
         self.MpiPrint("--|" + self.topology_optimization_stage_str + "| SOLVE MMA", min_echo=0)
@@ -3261,9 +3268,12 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         fval = self.constraints
         temp_df0dx = self._ExtractVariableInOptimizationDomain(self.functional_derivatives_wrt_design)
         temp_dfdx = self.constraints_derivatives_wrt_design
-        df0dx, dfdx = self.CreateFunctionalAndConstraintsDerivativesCompleteArrays(temp_df0dx, temp_dfdx, n_ranks, n_opt_variables_in_rank, n_opt_constraints)
         # The iterations start
         for outit in range(max_outer_it):
+            # Keep the original derivatives for the KKT check after each inner evaluation.
+            if outit == 0 or self.symmetry_enabled:
+                mma_df0dx, mma_dfdx = self._CorrectDerivativesForSymmetry(temp_df0dx, temp_dfdx)
+                df0dx, dfdx = self.CreateFunctionalAndConstraintsDerivativesCompleteArrays(mma_df0dx, mma_dfdx, n_ranks, n_opt_variables_in_rank, n_opt_constraints)
             self.mma_iteration += 1
             # The MMA subproblem is solved at the point xval:
             xmma, ymma, zmma, lam, xsi, eta, mu, zet, s, self.mma_low, self.mma_upp = MMA.mmasub(

@@ -13,6 +13,7 @@
 #include "topology_optimization_pde_filter_element.h"
 #include "includes/cfd_variables.h"
 #include "includes/checks.h"
+#include "utilities/atomic_utilities.h"
 
 #include "utilities/element_size_calculator.h"
 
@@ -256,6 +257,51 @@ void TopologyOptimizationPdeFilterElement<TElementData>::CalculateMassMatrix(Mat
 
             this->AddMassLHS(data, rMassMatrix);
         }
+    }
+}
+
+template <class TElementData>
+void TopologyOptimizationPdeFilterElement<TElementData>::CalculateFilterSensitivityMatrix(
+    MatrixType& rFilterSensitivityMatrix,
+    const ProcessInfo& rCurrentProcessInfo)
+{
+    if (rFilterSensitivityMatrix.size1() != LocalSize || rFilterSensitivityMatrix.size2() != LocalSize) {
+        rFilterSensitivityMatrix.resize(LocalSize, LocalSize, false);
+    }
+    noalias(rFilterSensitivityMatrix) = ZeroMatrix(LocalSize, LocalSize);
+
+    Vector gauss_weights;
+    Matrix shape_functions;
+    ShapeFunctionDerivativesArrayType shape_derivatives;
+    this->CalculateGeometryData(gauss_weights, shape_functions, shape_derivatives);
+
+    TElementData data;
+    data.Initialize(*this, rCurrentProcessInfo);
+    for (unsigned int g = 0; g < gauss_weights.size(); ++g) {
+        this->UpdateIntegrationPointData(data, g, gauss_weights[g],
+            row(shape_functions, g), shape_derivatives[g]);
+        this->ComputeGaussPointFilterSensitivityMatrixContribution(data, rFilterSensitivityMatrix);
+    }
+}
+
+template <class TElementData>
+void TopologyOptimizationPdeFilterElement<TElementData>::FinalizeSolutionStep(
+    const ProcessInfo& rCurrentProcessInfo)
+{
+    if (!this->GetValue(UPDATE_SENSITIVITIES)) {
+        return;
+    }
+
+    // Keep the solved field (historical) separate from the assembled gradient.
+    MatrixType B;
+    CalculateFilterSensitivityMatrix(B, rCurrentProcessInfo);
+    auto& r_geometry = this->GetGeometry();
+    for (unsigned int i = 0; i < NumNodes; ++i) {
+        double contribution = 0.0;
+        for (unsigned int j = 0; j < NumNodes; ++j) {
+            contribution += B(j,i) * r_geometry[j].FastGetSolutionStepValue(PDE_FILTER_RESULT);
+        }
+        AtomicAdd(r_geometry[i].GetValue(PDE_FILTER_RESULT), contribution);
     }
 }
 
@@ -767,7 +813,20 @@ void TopologyOptimizationPdeFilterElement<TopologyOptimizationPdeFilterElementDa
     const double gauss_weight = rData.Weight;
 
     // TRANSPORT ELEMENTAL RHS VECTOR
-    const double crRHS0 = N[0]*source[0] + N[1]*source[1] + N[2]*source[2];
+    if (this->GetValue(UPDATE_SENSITIVITIES)) {
+        const double crRHS0 = N[0]*r[0] + N[1]*r[1] + N[2]*r[2];
+const double crRHS1 = N[0]*filter[0] + N[1]*filter[1] + N[2]*filter[2];
+const double crRHS2 = crRHS0*crRHS1;
+const double crRHS3 = D[0]*N[0] + D[1]*N[1] + D[2]*N[2];
+const double crRHS4 = DN(0,0)*filter[0] + DN(1,0)*filter[1] + DN(2,0)*filter[2];
+const double crRHS5 = DN(0,1)*filter[0] + DN(1,1)*filter[1] + DN(2,1)*filter[2];
+const double crRHS6 = 1.0*pow(crRHS0, 2)*crRHS1/(crRHS0*stab_c3 + crRHS3*stab_c1/pow(h, 2));
+rRHS[0]+=gauss_weight*(-N[0]*crRHS2 + N[0]*crRHS6 + N[0]*source[0] - crRHS3*(DN(0,0)*crRHS4 + DN(0,1)*crRHS5));
+rRHS[1]+=gauss_weight*(-N[1]*crRHS2 + N[1]*crRHS6 + N[1]*source[1] - crRHS3*(DN(1,0)*crRHS4 + DN(1,1)*crRHS5));
+rRHS[2]+=gauss_weight*(-N[2]*crRHS2 + N[2]*crRHS6 + N[2]*source[2] - crRHS3*(DN(2,0)*crRHS4 + DN(2,1)*crRHS5));
+
+    } else {
+        const double crRHS0 = N[0]*source[0] + N[1]*source[1] + N[2]*source[2];
 const double crRHS1 = N[0]*r[0] + N[1]*r[1] + N[2]*r[2];
 const double crRHS2 = crRHS1*(N[0]*filter[0] + N[1]*filter[1] + N[2]*filter[2]);
 const double crRHS3 = D[0]*N[0] + D[1]*N[1] + D[2]*N[2];
@@ -778,6 +837,7 @@ rRHS[0]+=-gauss_weight*(-N[0]*crRHS0 + N[0]*crRHS2 + N[0]*crRHS6 + crRHS3*(DN(0,
 rRHS[1]+=-gauss_weight*(-N[1]*crRHS0 + N[1]*crRHS2 + N[1]*crRHS6 + crRHS3*(DN(1,0)*crRHS4 + DN(1,1)*crRHS5));
 rRHS[2]+=-gauss_weight*(-N[2]*crRHS0 + N[2]*crRHS2 + N[2]*crRHS6 + crRHS3*(DN(2,0)*crRHS4 + DN(2,1)*crRHS5));
 
+    }
 }
 
 template <>
@@ -808,7 +868,21 @@ void TopologyOptimizationPdeFilterElement<TopologyOptimizationPdeFilterElementDa
     const double gauss_weight = rData.Weight;
 
     // TRANSPORT ELEMENTAL RHS VECTOR
-    const double crRHS0 = N[0]*source[0] + N[1]*source[1] + N[2]*source[2] + N[3]*source[3];
+    if (this->GetValue(UPDATE_SENSITIVITIES)) {
+        const double crRHS0 = N[0]*r[0] + N[1]*r[1] + N[2]*r[2] + N[3]*r[3];
+const double crRHS1 = N[0]*filter[0] + N[1]*filter[1] + N[2]*filter[2] + N[3]*filter[3];
+const double crRHS2 = crRHS0*crRHS1;
+const double crRHS3 = D[0]*N[0] + D[1]*N[1] + D[2]*N[2] + D[3]*N[3];
+const double crRHS4 = DN(0,0)*filter[0] + DN(1,0)*filter[1] + DN(2,0)*filter[2] + DN(3,0)*filter[3];
+const double crRHS5 = DN(0,1)*filter[0] + DN(1,1)*filter[1] + DN(2,1)*filter[2] + DN(3,1)*filter[3];
+const double crRHS6 = 1.0*pow(crRHS0, 2)*crRHS1/(crRHS0*stab_c3 + crRHS3*stab_c1/pow(h, 2));
+rRHS[0]+=gauss_weight*(-N[0]*crRHS2 + N[0]*crRHS6 + N[0]*source[0] - crRHS3*(DN(0,0)*crRHS4 + DN(0,1)*crRHS5));
+rRHS[1]+=gauss_weight*(-N[1]*crRHS2 + N[1]*crRHS6 + N[1]*source[1] - crRHS3*(DN(1,0)*crRHS4 + DN(1,1)*crRHS5));
+rRHS[2]+=gauss_weight*(-N[2]*crRHS2 + N[2]*crRHS6 + N[2]*source[2] - crRHS3*(DN(2,0)*crRHS4 + DN(2,1)*crRHS5));
+rRHS[3]+=gauss_weight*(-N[3]*crRHS2 + N[3]*crRHS6 + N[3]*source[3] - crRHS3*(DN(3,0)*crRHS4 + DN(3,1)*crRHS5));
+
+    } else {
+        const double crRHS0 = N[0]*source[0] + N[1]*source[1] + N[2]*source[2] + N[3]*source[3];
 const double crRHS1 = N[0]*r[0] + N[1]*r[1] + N[2]*r[2] + N[3]*r[3];
 const double crRHS2 = crRHS1*(N[0]*filter[0] + N[1]*filter[1] + N[2]*filter[2] + N[3]*filter[3]);
 const double crRHS3 = D[0]*N[0] + D[1]*N[1] + D[2]*N[2] + D[3]*N[3];
@@ -820,6 +894,7 @@ rRHS[1]+=-gauss_weight*(-N[1]*crRHS0 + N[1]*crRHS2 + N[1]*crRHS6 + crRHS3*(DN(1,
 rRHS[2]+=-gauss_weight*(-N[2]*crRHS0 + N[2]*crRHS2 + N[2]*crRHS6 + crRHS3*(DN(2,0)*crRHS4 + DN(2,1)*crRHS5));
 rRHS[3]+=-gauss_weight*(-N[3]*crRHS0 + N[3]*crRHS2 + N[3]*crRHS6 + crRHS3*(DN(3,0)*crRHS4 + DN(3,1)*crRHS5));
 
+    }
 }
 
 template <>
@@ -850,7 +925,22 @@ void TopologyOptimizationPdeFilterElement<TopologyOptimizationPdeFilterElementDa
     const double gauss_weight = rData.Weight;
 
     // TRANSPORT ELEMENTAL RHS VECTOR
-    const double crRHS0 = N[0]*source[0] + N[1]*source[1] + N[2]*source[2] + N[3]*source[3];
+    if (this->GetValue(UPDATE_SENSITIVITIES)) {
+        const double crRHS0 = N[0]*r[0] + N[1]*r[1] + N[2]*r[2] + N[3]*r[3];
+const double crRHS1 = N[0]*filter[0] + N[1]*filter[1] + N[2]*filter[2] + N[3]*filter[3];
+const double crRHS2 = crRHS0*crRHS1;
+const double crRHS3 = D[0]*N[0] + D[1]*N[1] + D[2]*N[2] + D[3]*N[3];
+const double crRHS4 = DN(0,0)*filter[0] + DN(1,0)*filter[1] + DN(2,0)*filter[2] + DN(3,0)*filter[3];
+const double crRHS5 = DN(0,1)*filter[0] + DN(1,1)*filter[1] + DN(2,1)*filter[2] + DN(3,1)*filter[3];
+const double crRHS6 = DN(0,2)*filter[0] + DN(1,2)*filter[1] + DN(2,2)*filter[2] + DN(3,2)*filter[3];
+const double crRHS7 = 1.0*pow(crRHS0, 2)*crRHS1/(crRHS0*stab_c3 + crRHS3*stab_c1/pow(h, 2));
+rRHS[0]+=gauss_weight*(-N[0]*crRHS2 + N[0]*crRHS7 + N[0]*source[0] - crRHS3*(DN(0,0)*crRHS4 + DN(0,1)*crRHS5 + DN(0,2)*crRHS6));
+rRHS[1]+=gauss_weight*(-N[1]*crRHS2 + N[1]*crRHS7 + N[1]*source[1] - crRHS3*(DN(1,0)*crRHS4 + DN(1,1)*crRHS5 + DN(1,2)*crRHS6));
+rRHS[2]+=gauss_weight*(-N[2]*crRHS2 + N[2]*crRHS7 + N[2]*source[2] - crRHS3*(DN(2,0)*crRHS4 + DN(2,1)*crRHS5 + DN(2,2)*crRHS6));
+rRHS[3]+=gauss_weight*(-N[3]*crRHS2 + N[3]*crRHS7 + N[3]*source[3] - crRHS3*(DN(3,0)*crRHS4 + DN(3,1)*crRHS5 + DN(3,2)*crRHS6));
+
+    } else {
+        const double crRHS0 = N[0]*source[0] + N[1]*source[1] + N[2]*source[2] + N[3]*source[3];
 const double crRHS1 = N[0]*r[0] + N[1]*r[1] + N[2]*r[2] + N[3]*r[3];
 const double crRHS2 = crRHS1*(N[0]*filter[0] + N[1]*filter[1] + N[2]*filter[2] + N[3]*filter[3]);
 const double crRHS3 = D[0]*N[0] + D[1]*N[1] + D[2]*N[2] + D[3]*N[3];
@@ -862,6 +952,130 @@ rRHS[0]+=-gauss_weight*(-N[0]*crRHS0 + N[0]*crRHS2 + N[0]*crRHS7 + crRHS3*(DN(0,
 rRHS[1]+=-gauss_weight*(-N[1]*crRHS0 + N[1]*crRHS2 + N[1]*crRHS7 + crRHS3*(DN(1,0)*crRHS4 + DN(1,1)*crRHS5 + DN(1,2)*crRHS6));
 rRHS[2]+=-gauss_weight*(-N[2]*crRHS0 + N[2]*crRHS2 + N[2]*crRHS7 + crRHS3*(DN(2,0)*crRHS4 + DN(2,1)*crRHS5 + DN(2,2)*crRHS6));
 rRHS[3]+=-gauss_weight*(-N[3]*crRHS0 + N[3]*crRHS2 + N[3]*crRHS7 + crRHS3*(DN(3,0)*crRHS4 + DN(3,1)*crRHS5 + DN(3,2)*crRHS6));
+
+    }
+}
+
+template <>
+void TopologyOptimizationPdeFilterElement<TopologyOptimizationPdeFilterElementData<2,3,true>>::ComputeGaussPointFilterSensitivityMatrixContribution(
+    TopologyOptimizationPdeFilterElementData<2,3,true>& rData,
+    MatrixType& rFilterSensitivityMatrix)
+{
+    const auto& D = rData.PdeFilterDiffusion;
+    const auto& r = rData.PdeFilterReaction;
+    const auto& N = rData.N;
+    const double h = rData.ElementSize;
+    constexpr double stab_c1 = 4.0;
+    constexpr double stab_c3 = 2.0;
+    const double gauss_weight = rData.Weight;
+
+    const double crFilterSensitivityMatrix0 = N[0]*r[0];
+const double crFilterSensitivityMatrix1 = N[1]*r[1];
+const double crFilterSensitivityMatrix2 = N[2]*r[2];
+const double crFilterSensitivityMatrix3 = gauss_weight*(1 - (1.0*crFilterSensitivityMatrix0 + 1.0*crFilterSensitivityMatrix1 + 1.0*crFilterSensitivityMatrix2)/(stab_c3*(crFilterSensitivityMatrix0 + crFilterSensitivityMatrix1 + crFilterSensitivityMatrix2) + stab_c1*(D[0]*N[0] + D[1]*N[1] + D[2]*N[2])/pow(h, 2)));
+const double crFilterSensitivityMatrix4 = N[0]*crFilterSensitivityMatrix3;
+const double crFilterSensitivityMatrix5 = N[1]*crFilterSensitivityMatrix4;
+const double crFilterSensitivityMatrix6 = N[2]*crFilterSensitivityMatrix4;
+const double crFilterSensitivityMatrix7 = N[1]*N[2]*crFilterSensitivityMatrix3;
+rFilterSensitivityMatrix(0,0)+=pow(N[0], 2)*crFilterSensitivityMatrix3;
+rFilterSensitivityMatrix(0,1)+=crFilterSensitivityMatrix5;
+rFilterSensitivityMatrix(0,2)+=crFilterSensitivityMatrix6;
+rFilterSensitivityMatrix(1,0)+=crFilterSensitivityMatrix5;
+rFilterSensitivityMatrix(1,1)+=pow(N[1], 2)*crFilterSensitivityMatrix3;
+rFilterSensitivityMatrix(1,2)+=crFilterSensitivityMatrix7;
+rFilterSensitivityMatrix(2,0)+=crFilterSensitivityMatrix6;
+rFilterSensitivityMatrix(2,1)+=crFilterSensitivityMatrix7;
+rFilterSensitivityMatrix(2,2)+=pow(N[2], 2)*crFilterSensitivityMatrix3;
+
+}
+
+template <>
+void TopologyOptimizationPdeFilterElement<TopologyOptimizationPdeFilterElementData<2,4,true>>::ComputeGaussPointFilterSensitivityMatrixContribution(
+    TopologyOptimizationPdeFilterElementData<2,4,true>& rData,
+    MatrixType& rFilterSensitivityMatrix)
+{
+    const auto& D = rData.PdeFilterDiffusion;
+    const auto& r = rData.PdeFilterReaction;
+    const auto& N = rData.N;
+    const double h = rData.ElementSize;
+    constexpr double stab_c1 = 4.0;
+    constexpr double stab_c3 = 2.0;
+    const double gauss_weight = rData.Weight;
+
+    const double crFilterSensitivityMatrix0 = N[0]*r[0];
+const double crFilterSensitivityMatrix1 = N[1]*r[1];
+const double crFilterSensitivityMatrix2 = N[2]*r[2];
+const double crFilterSensitivityMatrix3 = N[3]*r[3];
+const double crFilterSensitivityMatrix4 = gauss_weight*(1 - (1.0*crFilterSensitivityMatrix0 + 1.0*crFilterSensitivityMatrix1 + 1.0*crFilterSensitivityMatrix2 + 1.0*crFilterSensitivityMatrix3)/(stab_c3*(crFilterSensitivityMatrix0 + crFilterSensitivityMatrix1 + crFilterSensitivityMatrix2 + crFilterSensitivityMatrix3) + stab_c1*(D[0]*N[0] + D[1]*N[1] + D[2]*N[2] + D[3]*N[3])/pow(h, 2)));
+const double crFilterSensitivityMatrix5 = N[0]*crFilterSensitivityMatrix4;
+const double crFilterSensitivityMatrix6 = N[1]*crFilterSensitivityMatrix5;
+const double crFilterSensitivityMatrix7 = N[2]*crFilterSensitivityMatrix5;
+const double crFilterSensitivityMatrix8 = N[3]*crFilterSensitivityMatrix5;
+const double crFilterSensitivityMatrix9 = N[1]*crFilterSensitivityMatrix4;
+const double crFilterSensitivityMatrix10 = N[2]*crFilterSensitivityMatrix9;
+const double crFilterSensitivityMatrix11 = N[3]*crFilterSensitivityMatrix9;
+const double crFilterSensitivityMatrix12 = N[2]*N[3]*crFilterSensitivityMatrix4;
+rFilterSensitivityMatrix(0,0)+=pow(N[0], 2)*crFilterSensitivityMatrix4;
+rFilterSensitivityMatrix(0,1)+=crFilterSensitivityMatrix6;
+rFilterSensitivityMatrix(0,2)+=crFilterSensitivityMatrix7;
+rFilterSensitivityMatrix(0,3)+=crFilterSensitivityMatrix8;
+rFilterSensitivityMatrix(1,0)+=crFilterSensitivityMatrix6;
+rFilterSensitivityMatrix(1,1)+=pow(N[1], 2)*crFilterSensitivityMatrix4;
+rFilterSensitivityMatrix(1,2)+=crFilterSensitivityMatrix10;
+rFilterSensitivityMatrix(1,3)+=crFilterSensitivityMatrix11;
+rFilterSensitivityMatrix(2,0)+=crFilterSensitivityMatrix7;
+rFilterSensitivityMatrix(2,1)+=crFilterSensitivityMatrix10;
+rFilterSensitivityMatrix(2,2)+=pow(N[2], 2)*crFilterSensitivityMatrix4;
+rFilterSensitivityMatrix(2,3)+=crFilterSensitivityMatrix12;
+rFilterSensitivityMatrix(3,0)+=crFilterSensitivityMatrix8;
+rFilterSensitivityMatrix(3,1)+=crFilterSensitivityMatrix11;
+rFilterSensitivityMatrix(3,2)+=crFilterSensitivityMatrix12;
+rFilterSensitivityMatrix(3,3)+=pow(N[3], 2)*crFilterSensitivityMatrix4;
+
+}
+
+template <>
+void TopologyOptimizationPdeFilterElement<TopologyOptimizationPdeFilterElementData<3,4,true>>::ComputeGaussPointFilterSensitivityMatrixContribution(
+    TopologyOptimizationPdeFilterElementData<3,4,true>& rData,
+    MatrixType& rFilterSensitivityMatrix)
+{
+    const auto& D = rData.PdeFilterDiffusion;
+    const auto& r = rData.PdeFilterReaction;
+    const auto& N = rData.N;
+    const double h = rData.ElementSize;
+    constexpr double stab_c1 = 4.0;
+    constexpr double stab_c3 = 2.0;
+    const double gauss_weight = rData.Weight;
+
+    const double crFilterSensitivityMatrix0 = N[0]*r[0];
+const double crFilterSensitivityMatrix1 = N[1]*r[1];
+const double crFilterSensitivityMatrix2 = N[2]*r[2];
+const double crFilterSensitivityMatrix3 = N[3]*r[3];
+const double crFilterSensitivityMatrix4 = gauss_weight*(1 - (1.0*crFilterSensitivityMatrix0 + 1.0*crFilterSensitivityMatrix1 + 1.0*crFilterSensitivityMatrix2 + 1.0*crFilterSensitivityMatrix3)/(stab_c3*(crFilterSensitivityMatrix0 + crFilterSensitivityMatrix1 + crFilterSensitivityMatrix2 + crFilterSensitivityMatrix3) + stab_c1*(D[0]*N[0] + D[1]*N[1] + D[2]*N[2] + D[3]*N[3])/pow(h, 2)));
+const double crFilterSensitivityMatrix5 = N[0]*crFilterSensitivityMatrix4;
+const double crFilterSensitivityMatrix6 = N[1]*crFilterSensitivityMatrix5;
+const double crFilterSensitivityMatrix7 = N[2]*crFilterSensitivityMatrix5;
+const double crFilterSensitivityMatrix8 = N[3]*crFilterSensitivityMatrix5;
+const double crFilterSensitivityMatrix9 = N[1]*crFilterSensitivityMatrix4;
+const double crFilterSensitivityMatrix10 = N[2]*crFilterSensitivityMatrix9;
+const double crFilterSensitivityMatrix11 = N[3]*crFilterSensitivityMatrix9;
+const double crFilterSensitivityMatrix12 = N[2]*N[3]*crFilterSensitivityMatrix4;
+rFilterSensitivityMatrix(0,0)+=pow(N[0], 2)*crFilterSensitivityMatrix4;
+rFilterSensitivityMatrix(0,1)+=crFilterSensitivityMatrix6;
+rFilterSensitivityMatrix(0,2)+=crFilterSensitivityMatrix7;
+rFilterSensitivityMatrix(0,3)+=crFilterSensitivityMatrix8;
+rFilterSensitivityMatrix(1,0)+=crFilterSensitivityMatrix6;
+rFilterSensitivityMatrix(1,1)+=pow(N[1], 2)*crFilterSensitivityMatrix4;
+rFilterSensitivityMatrix(1,2)+=crFilterSensitivityMatrix10;
+rFilterSensitivityMatrix(1,3)+=crFilterSensitivityMatrix11;
+rFilterSensitivityMatrix(2,0)+=crFilterSensitivityMatrix7;
+rFilterSensitivityMatrix(2,1)+=crFilterSensitivityMatrix10;
+rFilterSensitivityMatrix(2,2)+=pow(N[2], 2)*crFilterSensitivityMatrix4;
+rFilterSensitivityMatrix(2,3)+=crFilterSensitivityMatrix12;
+rFilterSensitivityMatrix(3,0)+=crFilterSensitivityMatrix8;
+rFilterSensitivityMatrix(3,1)+=crFilterSensitivityMatrix11;
+rFilterSensitivityMatrix(3,2)+=crFilterSensitivityMatrix12;
+rFilterSensitivityMatrix(3,3)+=pow(N[3], 2)*crFilterSensitivityMatrix4;
 
 }
 

@@ -13,6 +13,7 @@
 #include "topology_optimization_pde_filter_element.h"
 #include "includes/cfd_variables.h"
 #include "includes/checks.h"
+#include "utilities/atomic_utilities.h"
 
 #include "utilities/element_size_calculator.h"
 
@@ -256,6 +257,51 @@ void TopologyOptimizationPdeFilterElement<TElementData>::CalculateMassMatrix(Mat
 
             this->AddMassLHS(data, rMassMatrix);
         }
+    }
+}
+
+template <class TElementData>
+void TopologyOptimizationPdeFilterElement<TElementData>::CalculateFilterSensitivityMatrix(
+    MatrixType& rFilterSensitivityMatrix,
+    const ProcessInfo& rCurrentProcessInfo)
+{
+    if (rFilterSensitivityMatrix.size1() != LocalSize || rFilterSensitivityMatrix.size2() != LocalSize) {
+        rFilterSensitivityMatrix.resize(LocalSize, LocalSize, false);
+    }
+    noalias(rFilterSensitivityMatrix) = ZeroMatrix(LocalSize, LocalSize);
+
+    Vector gauss_weights;
+    Matrix shape_functions;
+    ShapeFunctionDerivativesArrayType shape_derivatives;
+    this->CalculateGeometryData(gauss_weights, shape_functions, shape_derivatives);
+
+    TElementData data;
+    data.Initialize(*this, rCurrentProcessInfo);
+    for (unsigned int g = 0; g < gauss_weights.size(); ++g) {
+        this->UpdateIntegrationPointData(data, g, gauss_weights[g],
+            row(shape_functions, g), shape_derivatives[g]);
+        this->ComputeGaussPointFilterSensitivityMatrixContribution(data, rFilterSensitivityMatrix);
+    }
+}
+
+template <class TElementData>
+void TopologyOptimizationPdeFilterElement<TElementData>::FinalizeSolutionStep(
+    const ProcessInfo& rCurrentProcessInfo)
+{
+    if (!this->GetValue(UPDATE_SENSITIVITIES)) {
+        return;
+    }
+
+    // Keep the solved field (historical) separate from the assembled gradient.
+    MatrixType B;
+    CalculateFilterSensitivityMatrix(B, rCurrentProcessInfo);
+    auto& r_geometry = this->GetGeometry();
+    for (unsigned int i = 0; i < NumNodes; ++i) {
+        double contribution = 0.0;
+        for (unsigned int j = 0; j < NumNodes; ++j) {
+            contribution += B(j,i) * r_geometry[j].FastGetSolutionStepValue(PDE_FILTER_RESULT);
+        }
+        AtomicAdd(r_geometry[i].GetValue(PDE_FILTER_RESULT), contribution);
     }
 }
 
@@ -683,7 +729,11 @@ void TopologyOptimizationPdeFilterElement<TopologyOptimizationPdeFilterElementDa
     const double gauss_weight = rData.Weight;
 
     // TRANSPORT ELEMENTAL RHS VECTOR
-    //substitute_rhs_2D3N
+    if (this->GetValue(UPDATE_SENSITIVITIES)) {
+        //substitute_sensitivity_rhs_2D3N
+    } else {
+        //substitute_rhs_2D3N
+    }
 }
 
 template <>
@@ -714,7 +764,11 @@ void TopologyOptimizationPdeFilterElement<TopologyOptimizationPdeFilterElementDa
     const double gauss_weight = rData.Weight;
 
     // TRANSPORT ELEMENTAL RHS VECTOR
-    //substitute_rhs_2D4N
+    if (this->GetValue(UPDATE_SENSITIVITIES)) {
+        //substitute_sensitivity_rhs_2D4N
+    } else {
+        //substitute_rhs_2D4N
+    }
 }
 
 template <>
@@ -745,7 +799,59 @@ void TopologyOptimizationPdeFilterElement<TopologyOptimizationPdeFilterElementDa
     const double gauss_weight = rData.Weight;
 
     // TRANSPORT ELEMENTAL RHS VECTOR
-    //substitute_rhs_3D4N
+    if (this->GetValue(UPDATE_SENSITIVITIES)) {
+        //substitute_sensitivity_rhs_3D4N
+    } else {
+        //substitute_rhs_3D4N
+    }
+}
+
+template <>
+void TopologyOptimizationPdeFilterElement<TopologyOptimizationPdeFilterElementData<2,3,true>>::ComputeGaussPointFilterSensitivityMatrixContribution(
+    TopologyOptimizationPdeFilterElementData<2,3,true>& rData,
+    MatrixType& rFilterSensitivityMatrix)
+{
+    const auto& D = rData.PdeFilterDiffusion;
+    const auto& r = rData.PdeFilterReaction;
+    const auto& N = rData.N;
+    const double h = rData.ElementSize;
+    constexpr double stab_c1 = 4.0;
+    constexpr double stab_c3 = 2.0;
+    const double gauss_weight = rData.Weight;
+
+    //substitute_filter_sensitivity_matrix_2D3N
+}
+
+template <>
+void TopologyOptimizationPdeFilterElement<TopologyOptimizationPdeFilterElementData<2,4,true>>::ComputeGaussPointFilterSensitivityMatrixContribution(
+    TopologyOptimizationPdeFilterElementData<2,4,true>& rData,
+    MatrixType& rFilterSensitivityMatrix)
+{
+    const auto& D = rData.PdeFilterDiffusion;
+    const auto& r = rData.PdeFilterReaction;
+    const auto& N = rData.N;
+    const double h = rData.ElementSize;
+    constexpr double stab_c1 = 4.0;
+    constexpr double stab_c3 = 2.0;
+    const double gauss_weight = rData.Weight;
+
+    //substitute_filter_sensitivity_matrix_2D4N
+}
+
+template <>
+void TopologyOptimizationPdeFilterElement<TopologyOptimizationPdeFilterElementData<3,4,true>>::ComputeGaussPointFilterSensitivityMatrixContribution(
+    TopologyOptimizationPdeFilterElementData<3,4,true>& rData,
+    MatrixType& rFilterSensitivityMatrix)
+{
+    const auto& D = rData.PdeFilterDiffusion;
+    const auto& r = rData.PdeFilterReaction;
+    const auto& N = rData.N;
+    const double h = rData.ElementSize;
+    constexpr double stab_c1 = 4.0;
+    constexpr double stab_c3 = 2.0;
+    const double gauss_weight = rData.Weight;
+
+    //substitute_filter_sensitivity_matrix_3D4N
 }
 
 template <class TElementData>

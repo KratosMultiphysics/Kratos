@@ -121,10 +121,24 @@ for dim, nnodes in zip(dim_vector, nnodes_vector):
     print(f"Computing {dim}D{nnodes}N LHS Gauss point contribution\n")
     lhs = Compute_LHS(rhs, testfunc, dofs, do_simplifications) # Compute the LHS (considering stress as C*(B*v) to derive w.r.t. v)
     lhs_out = OutputMatrix_CollectingFactors(gauss_weight*lhs, "rLHS", mode, assignment_op='+=')
+
+    # B = dR/ds includes the ASGS forcing contribution. Apply B^T after the solve.
+    filter_sensitivity_matrix = rhs.jacobian(s)
+    filter_sensitivity_matrix_out = OutputMatrix_CollectingFactors(
+        gauss_weight * filter_sensitivity_matrix, "rFilterSensitivityMatrix", mode, assignment_op='+=')
+
+    # In sensitivity mode s_i = g_i / integral(N_i). The assembled load is
+    # exactly g_i. Keep the entire stabilized operator acting on the unknown.
+    sensitivity_rhs = rhs.subs({v: 0 for v in s}) + N.multiply_elementwise(s)
+    sensitivity_rhs_out = OutputVector_CollectingFactors(
+        gauss_weight * sensitivity_rhs, "rRHS", mode, assignment_op='+=')
+
     # print(OutputMatrix_CollectingFactors(lhs,"lhs",mode))
     ## Replace the computed RHS and LHS in the template outstring
     outstring = outstring.replace(f"//substitute_lhs_{dim}D{nnodes}N", lhs_out)
     outstring = outstring.replace(f"//substitute_rhs_{dim}D{nnodes}N", rhs_out)
+    outstring = outstring.replace(f"//substitute_sensitivity_rhs_{dim}D{nnodes}N", sensitivity_rhs_out)
+    outstring = outstring.replace(f"//substitute_filter_sensitivity_matrix_{dim}D{nnodes}N", filter_sensitivity_matrix_out)
     ## | END ELEMENT DEFINITION |
     ## |---------------------------------------------|
     

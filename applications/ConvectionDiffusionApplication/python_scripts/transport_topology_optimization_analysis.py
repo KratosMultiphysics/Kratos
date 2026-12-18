@@ -679,9 +679,9 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
             mp.GetCommunicator().SynchronizeNonHistoricalVariable(weight)
         nodes = self._GetLocalMeshNodes(self._focus_integration_model_part)
         self._focus_node_weights = np.asarray(utils.GetValuesVector(nodes, weight)).copy()
-        if self.symmetry_enabled:
-            indices = [self.nodes_ids_global_to_local_partition_dictionary[node.Id] for node in nodes]
-            self._focus_node_weights[np.isin(indices, self.symmetry_nodes_mask)] *= 2.0
+        # if self.symmetry_enabled:
+        #     indices = [self.nodes_ids_global_to_local_partition_dictionary[node.Id] for node in nodes]
+        #     self._focus_node_weights[np.isin(indices, self.symmetry_nodes_mask)] *= 2.0
 
     def _ComputeFunctionalDerivativesFunctionalContribution(self, istep):
         return self._ComputeFunctionalDerivativesTransportFunctionalContribution(istep)
@@ -746,8 +746,8 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
                     + partials[:, 1] * self.decay_derivative_wrt_design_base
                     + partials[:, 2] * self.convection_coefficient_derivative_wrt_design_base
                     + partials[:, 3] * self.transport_source_derivative_wrt_design_base)
-        if self.symmetry_enabled:
-            derivative[self.symmetry_nodes_mask] *= 2.0
+        # if self.symmetry_enabled:
+        #     derivative[self.symmetry_nodes_mask] *= 2.0
         return derivative * (self.time_steps_integration_weights[istep] / self.time_integral_normalization_factor)
 
     def _UpdateRelevantPhysicsVariables(self):

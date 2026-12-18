@@ -174,6 +174,8 @@ public:
      */
     void Initialize(const ProcessInfo &rCurrentProcessInfo) override;
 
+    void FinalizeSolutionStep(const ProcessInfo& rCurrentProcessInfo) override;
+
     /**
      * @brief CalculateLocalSystem Return empty matrices and vectors of appropriate size.
      * This element does not have a local contribution in terms of displacements, but the scheme may
@@ -228,6 +230,11 @@ public:
     void CalculateMassMatrix(
         MatrixType &rMassMatrix,
         const ProcessInfo &rCurrentProcessInfo) override;
+
+    /// Derivative of the filter residual with respect to the nodal forcing.
+    void CalculateFilterSensitivityMatrix(
+        MatrixType& rFilterSensitivityMatrix,
+        const ProcessInfo& rCurrentProcessInfo);
 
 
     /**
@@ -423,6 +430,10 @@ protected:
     void ComputeGaussPointRHSContribution(
         TElementData& rData,
         VectorType& rRHS);
+
+    void ComputeGaussPointFilterSensitivityMatrixContribution(
+        TElementData& rData,
+        MatrixType& rFilterSensitivityMatrix);
 
     virtual void AddVelocitySystem(
         TElementData& rData,
