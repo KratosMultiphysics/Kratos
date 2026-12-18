@@ -53,7 +53,7 @@ class MockConditionForLoadStepping final : public Condition
 public:
     void CalculateRightHandSide(VectorType& rRightHandSideVector, const ProcessInfo& rCurrentProcessInfo) override
     {
-        rRightHandSideVector = Vector(4, 10.0);
+        rRightHandSideVector = ScalarVector(4, 10.0);
     }
 
     void CalculateLocalSystem(MatrixType&        rLeftHandSideMatrix,

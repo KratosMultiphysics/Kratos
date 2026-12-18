@@ -195,7 +195,7 @@ public:
         // Check if there are master-slave constraints
         //TODO: Do the MPI sum all
         const std::size_t n_constraints = this->GetModelPart().NumberOfMasterSlaveConstraints();
-        if (n_constraints) {
+        if (n_constraints) { //FIXME: In here we should check the number of active constraints
             // Fill the master-slave constraints graph
             SparseGraphType constraints_sparse_graph;
             auto& r_dof_set = *rImplicitStrategyData.pGetDofSet();
@@ -208,6 +208,23 @@ public:
 
             auto p_aux_T = Kratos::make_shared<MatrixType>(constraints_sparse_graph);
             rImplicitStrategyData.pSetConstraintsT(p_aux_T);
+        } else {
+            // If there are no constraints, set the constraints arrays to nullptr
+            rImplicitStrategyData.pSetConstraintsQ(nullptr);
+            rImplicitStrategyData.pSetConstraintsT(nullptr);
+        }
+    }
+
+    void SetLinearSystemConstraints(ImplicitStrategyData<TLinearAlgebra>& rImplicitStrategyData) override
+    {
+        const auto& r_model_part = this->GetModelPart();
+        const std::size_t n_constraints = r_model_part.NumberOfMasterSlaveConstraints();
+        if (n_constraints) { //FIXME: In here we should check the number of active constraints
+            // Assign the master-slave relation matrix as the effective one since there are no other constraints
+            auto p_const_T = rImplicitStrategyData.pGetConstraintsT();
+            rImplicitStrategyData.pSetEffectiveT(p_const_T);
+        } else {
+            rImplicitStrategyData.pSetEffectiveT(nullptr);
         }
     }
 

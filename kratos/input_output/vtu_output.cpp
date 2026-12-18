@@ -259,7 +259,7 @@ NDData<int>::Pointer GetOffsets(
     const std::vector<IndexType>& rWritingIndices,
     const TContainerType& rContainer)
 {
-    auto p_offsets = Kratos::make_shared<NDData<int>>(DenseVector<unsigned int>(1, rWritingIndices.size()));
+    auto p_offsets = Kratos::make_shared<NDData<int>>(CreateFilled<DenseVector<unsigned int>>(1, rWritingIndices.size()));
     auto data_itr = p_offsets->ViewData().begin();
 
     int total_offset = 0;
@@ -279,11 +279,11 @@ NDData<int>::Pointer GetConnectivities(
     const std::vector<IndexType>& rWritingIndices)
 {
     if (rOffsets.Size() == 0) {
-        return Kratos::make_shared<NDData<int>>(DenseVector<unsigned int>(1, 0));
+        return Kratos::make_shared<NDData<int>>(CreateFilled<DenseVector<unsigned int>>(1, 0));
     }
 
     const auto offsets_span = rOffsets.ViewData();
-    auto p_connectivities = Kratos::make_shared<NDData<int>>(DenseVector<unsigned int>(1, offsets_span.back()));
+    auto p_connectivities = Kratos::make_shared<NDData<int>>(CreateFilled<DenseVector<unsigned int>>(1, offsets_span.back()));
     auto connectivities_span = p_connectivities->ViewData();
 
     IndexPartition<IndexType>(rWritingIndices.size()).for_each([&connectivities_span, &offsets_span, &rContainer, &rKratosVtuIndicesMap, &rWritingIndices](const IndexType Index) {
@@ -453,7 +453,7 @@ void AddFieldsUsingTensorAdaptor(
         if constexpr(std::is_same_v<data_type, Flags>) {
             if (r_pair.first == "KRATOS_ID") {
                 // this is specific to write KRATOS_IDS.
-                auto p_nd_data = Kratos::make_shared<NDData<int>>(DenseVector<unsigned int>(1, rWritingIndices.size()));
+                auto p_nd_data = Kratos::make_shared<NDData<int>>(CreateFilled<DenseVector<unsigned int>>(1, rWritingIndices.size()));
                 auto span = p_nd_data->ViewData();
                 IndexPartition<IndexType>(rWritingIndices.size()).for_each([&pContainer, &span, &rWritingIndices](const auto Index) {
                     span[Index] = (pContainer->begin() + rWritingIndices[Index])->Id();
@@ -513,7 +513,7 @@ void AddFields(
             auto all_ta_shapes = rDataCommunicator.AllGatherv(communicated_shape);
 
             // find a data shape from some rank which has non-empty container
-            DenseVector<unsigned int> ref_ta_shape(max_number_of_dimensions, 0);
+            DenseVector<unsigned int> ref_ta_shape = CreateFilled<DenseVector<unsigned int>>(max_number_of_dimensions, 0);
             for (const auto& rank_shape : all_ta_shapes) {
                 if (rank_shape[0] != 0) {
                     std::copy(rank_shape.begin() + 1, rank_shape.end(), ref_ta_shape.begin() + 1);
