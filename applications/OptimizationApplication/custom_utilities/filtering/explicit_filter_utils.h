@@ -65,12 +65,23 @@ public:
     ///@name LifeCycle
     ///@{
 
+    /**
+     * @brief Construct a new Explicit Filter Utils object
+     * @param rModelPart            Model part whose nodes, conditions or elements (TContainerType) are filtered.
+     * @param rKernelFunctionType   Filter kernel function type (e.g. "linear", "gaussian").
+     * @param MaxLeafSize           Max leaf size of the KD tree.
+     * @param EchoLevel             Echo level.
+     * @param ExactGradient         If true, uses unit entity weights (exact gradient): every entity gets unit weight
+     *                              instead of its (nodal) domain size. Valid for all container types; needed for
+     *                              zero-measure entities such as point conditions.
+     * @param StoreFilterMatrix     If true, stores the filtering matrix in Update and reuses it.
+     */
     ExplicitFilterUtils(
         const ModelPart& rModelPart,
         const std::string& rKernelFunctionType,
         const IndexType MaxLeafSize = 10,
         const IndexType EchoLevel = 0,
-        const bool NodeCloudMesh = false,
+        const bool ExactGradient = false,
         const bool StoreFilterMatrix = false);
 
     ///@}
@@ -133,6 +144,9 @@ public:
      * @details This method only calculate the filtering matrix and damping is not applied at all.
      *          If one wishes to calculate the filtering matrix with damping, then they can use the
      *          Damping coefficient matrix along with this filtering matrix to do so.
+     *          Uses the same entity weights as @ref ForwardFilterField (unit entity weights if ExactGradient).
+     *          Requires the KD tree, which is released once the filter matrix is built, so this does
+     *          not work when StoreFilterMatrix is true.
      *
      * @param rOutput           Output filtering matrix
      */
@@ -166,7 +180,7 @@ private:
 
     std::unique_ptr<KDTreeIndexType> mpKDTreeIndex;
 
-    bool mNodeCloudMesh;
+    bool mExactGradient;
 
     bool mStoreFilteringMatrix;
 
@@ -193,6 +207,9 @@ private:
 
     template<class TMeshDependencyType>
     void ComputeForwardFilteringMatrix();
+
+    template<class TMeshDependencyType>
+    void GenericCalculateMatrix(Matrix& rOutput) const;
 
     template<class TMeshDependencyType>
     void GenericGetIntegrationWeights(TensorAdaptor<double>& rTensorAdapto) const;
