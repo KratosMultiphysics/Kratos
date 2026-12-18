@@ -447,32 +447,58 @@ class IgaVTKOutputProcess(KM.OutputProcess):
         u_min, u_max = knots_u[0], knots_u[-1]
         v_min, v_max = knots_v[0], knots_v[-1]
 
-        ku = self.__refine(knots_u, self.output_refinement_surface[0])
-        kv = self.__refine(knots_v, self.output_refinement_surface[1])
-
         pts, conn, offs, types = [], [], [], []
         uv_coords = []
 
         pid = 0
         c = 0
 
-        # Loop over knot spans and triangulate each parametric cell
-        for j in range(len(kv) - 1):
-            for i in range(len(ku) - 1):
+        # Loop over the parametric cells and triangulate each of them
+        for u0, u1, v0, v1 in self.__compute_parametric_cells(brep_surface):
+            if abs(u1 - u0) < 1e-12 or abs(v1 - v0) < 1e-12:
+                continue
 
-                u0, u1 = ku[i], ku[i + 1]
-                v0, v1 = kv[j], kv[j + 1]
+            trimmed, tris = brep_surface.ComputeSpanTriangulationLocalSpace(u0, u1, v0, v1)
 
-                if abs(u1 - u0) < 1e-12 or abs(v1 - v0) < 1e-12:
-                    continue
+            if not trimmed:
+                coords = [(u0,v0),(u1,v0),(u1,v1),(u0,v1)]
+                ids = []
 
-                trimmed, tris = brep_surface.ComputeSpanTriangulationLocalSpace(u0, u1, v0, v1)
+                for u,v in coords:
+                    u = max(u_min, min(u_max, u))
+                    v = max(v_min, min(v_max, v))
 
-                if not trimmed:
-                    coords = [(u0,v0),(u1,v0),(u1,v1),(u0,v1)]
+                    if not np.isfinite(u) or not np.isfinite(v):
+                        continue
+
+                    lc = KM.Array3()
+                    lc[0], lc[1], lc[2] = u, v, 0.0
+
+                    try:
+                        X = brep_surface.GlobalCoordinates(lc)
+                    except Exception as e:
+                        raise RuntimeError(
+                            f"Failed to compute global coordinates for BRep surface {brep_surface.Id} "
+                            f"at local coordinates (u, v)=({u}, {v})."
+                        ) from e
+
+                    pts.append([X[0], X[1], X[2]])
+                    uv_coords.append((u,v))
+                    ids.append(pid)
+                    pid += 1
+
+                conn.extend(ids)
+                offs.append(c)
+                c += 4
+                types.append(VTK_QUAD)
+
+            else:
+                for tri in tris:
                     ids = []
+                    for k in range(3):
+                        u = tri[k, 0]
+                        v = tri[k, 1]
 
-                    for u,v in coords:
                         u = max(u_min, min(u_max, u))
                         v = max(v_min, min(v_max, v))
 
@@ -497,42 +523,8 @@ class IgaVTKOutputProcess(KM.OutputProcess):
 
                     conn.extend(ids)
                     offs.append(c)
-                    c += 4
-                    types.append(VTK_QUAD)
-
-                else:
-                    for tri in tris:
-                        ids = []
-                        for k in range(3):
-                            u = tri[k, 0]
-                            v = tri[k, 1]
-
-                            u = max(u_min, min(u_max, u))
-                            v = max(v_min, min(v_max, v))
-
-                            if not np.isfinite(u) or not np.isfinite(v):
-                                continue
-
-                            lc = KM.Array3()
-                            lc[0], lc[1], lc[2] = u, v, 0.0
-
-                            try:
-                                X = brep_surface.GlobalCoordinates(lc)
-                            except Exception as e:
-                                raise RuntimeError(
-                                    f"Failed to compute global coordinates for BRep surface {brep_surface.Id} "
-                                    f"at local coordinates (u, v)=({u}, {v})."
-                                ) from e
-
-                            pts.append([X[0], X[1], X[2]])
-                            uv_coords.append((u,v))
-                            ids.append(pid)
-                            pid += 1
-
-                        conn.extend(ids)
-                        offs.append(c)
-                        c += 3
-                        types.append(VTK_TRIANGLE)
+                    c += 3
+                    types.append(VTK_TRIANGLE)
 
         offs.append(c)
 
@@ -543,6 +535,26 @@ class IgaVTKOutputProcess(KM.OutputProcess):
             np.array(types,np.uint8),
             uv_coords
         )
+
+    # Parametric cells (u0, u1, v0, v1) of the visualization grid of a BRep surface
+    def __compute_parametric_cells(self, brep_surface):
+        refinement_u, refinement_v = self.output_refinement_surface[0], self.output_refinement_surface[1]
+
+        # Locally refined (e.g. THB) surfaces: subdivide the active cells of the hierarchy, so that the
+        # knot lines of a finer level do not cut the coarser regions of the mesh
+        if hasattr(brep_surface, "GetActiveCells"):
+            spans = [([cell[0], cell[1]], [cell[2], cell[3]]) for cell in brep_surface.GetActiveCells()]
+        else:
+            spans = [(brep_surface.KnotsU(), brep_surface.KnotsV())]
+
+        cells = []
+        for knots_u, knots_v in spans:
+            ku = self.__refine(knots_u, refinement_u)
+            kv = self.__refine(knots_v, refinement_v)
+            for j in range(len(kv) - 1):
+                for i in range(len(ku) - 1):
+                    cells.append((ku[i], ku[i + 1], kv[j], kv[j + 1]))
+        return cells
 
     # Compute the visualization grid for a BRep curve
     def __compute_full_grid_brep_curve(self, brep_curve):

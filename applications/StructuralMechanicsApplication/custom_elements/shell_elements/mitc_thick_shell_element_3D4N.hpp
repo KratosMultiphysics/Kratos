@@ -149,6 +149,13 @@ public:
 
         inline void FinalizeNonLinearIteration(const Vector& displacementVector);
 
+        void RecoverEnhancedStrainsForOutput(const Vector& rLocalDisplacements)
+        {
+            // A modal increment uses the condensed tangent only. The last solver residual does not belong to the mode.
+            const array_1d<double, 5> increment = prod(L, rLocalDisplacements - displ);
+            noalias(alpha) -= prod(Hinv, increment);
+        }
+
     private:
         array_1d<double, 5> alpha;           // (trial) vector containing the 5 enhanced strain parameters
         array_1d<double, 5> alpha_converged; // (converged) vector containing the 5 enhanced strain parameters
@@ -329,6 +336,45 @@ public:
         const ProcessInfo& rCurrentProcessInfo) override;
 
     /**
+     * @brief Calculate values of type array_1d<double, 3> on integration points (stub)
+     */
+    void CalculateOnIntegrationPoints(
+        const Variable<array_1d<double, 3>>& rVariable,
+        std::vector<array_1d<double, 3>>& rOutput,
+        const ProcessInfo& rCurrentProcessInfo) override;
+
+    /**
+     * @brief Calculate values of type Matrix on integration points (stub)
+     */
+    void CalculateOnIntegrationPoints(
+        const Variable<Matrix>& rVariable,
+        std::vector<Matrix>& rOutput,
+        const ProcessInfo& rCurrentProcessInfo) override;
+
+    /**
+     * @brief This method rotates a tensor from global to local coordinates
+     * @details The rotation matrix is assumed to be orthonormal, so the inverse is equal to the transpose
+     * @param rTensor The tensor to be rotated
+     * @param rRotationMatrix The rotation matrix
+     */
+    template <typename TMatrixType>
+    void RotateTensorToGlobal(
+        MatrixType& rTensor,
+        const TMatrixType& rRotationMatrix
+    ) const
+    {
+        KRATOS_TRY
+
+        MatrixType temp(rTensor.size1(), rTensor.size2());
+        noalias(temp) = prod(rTensor, rRotationMatrix);
+
+        // Transform the local stresses to the global coordinate system
+        noalias(rTensor) = prod(trans(rRotationMatrix), temp);
+
+        KRATOS_CATCH("RotateTensorToGlobal")
+    }
+
+    /**
     * This method provides the place to perform checks on the completeness of the input
     * and the compatibility with the problem options as well as the contitutive laws selected
     * It is designed to be called only once (or anyway, not often) typically at the beginning
@@ -380,9 +426,6 @@ public:
         Vector iN(shapeFunctions.size2());
 
         // Compute the local coordinate system.
-        ShellQ4_LocalCoordinateSystem localCoordinateSystem(
-            this->mpCoordinateTransformation->CreateLocalCoordinateSystem());
-
         ShellQ4_LocalCoordinateSystem referenceCoordinateSystem(
             this->mpCoordinateTransformation->CreateReferenceCoordinateSystem());
 
@@ -400,37 +443,39 @@ public:
 
         // Instantiate all strain-displacement matrices.
 
-        Matrix B(8, 24, 0.0);
-        Vector Bdrilling(24, 0.0);
+        Matrix B = ZeroMatrix(8, 24);
+        Vector Bdrilling = ZeroVector(24);
 
         // Instantiate all section tangent matrices.
-        Matrix D(8, 8, 0.0);
+        Matrix D = ZeroMatrix(8, 8);
 
         // Instantiate strain and stress-resultant vectors
         Vector generalizedStrains(8);
         Vector generalizedStresses(8);
 
-        // Get the current displacements in global coordinate system
+        Vector localDisplacements;
+        if constexpr (TKinematics == ShellKinematics::NONLINEAR_COROTATIONAL) {
+            const auto local_system = this->mpCoordinateTransformation->CreateLocalCoordinateSystemForOutput();
+            localDisplacements = this->mpCoordinateTransformation->CalculateLocalDisplacementsForOutput(local_system);
+        } else {
+            Vector globalDisplacements(24);
+            this->GetValuesVector(globalDisplacements, 0);
+            localDisplacements = this->mpCoordinateTransformation->CalculateLocalDisplacements(referenceCoordinateSystem, globalDisplacements);
+        }
 
-        Vector globalDisplacements(24);
-        this->GetValuesVector(globalDisplacements, 0);
+        // The EAS operator clears its work matrices, so keep the assembled state intact for subsequent modes.
+        auto output_storage = mEASStorage;
+        output_storage.RecoverEnhancedStrainsForOutput(localDisplacements);
+        EASOperator EASOp(referenceCoordinateSystem, output_storage);
 
-        // Get the current displacements in local coordinate system
-        Vector localDisplacements(this->mpCoordinateTransformation->CalculateLocalDisplacements(localCoordinateSystem, globalDisplacements));
-
-        // Instantiate the EAS Operator.
-        // This will apply the Enhanced Assumed Strain Method for the calculation
-        // of the membrane contribution.
-        EASOperator EASOp(referenceCoordinateSystem, mEASStorage);
-
-        // Initialize parameters for the cross section calculation
-        ShellCrossSection::SectionParameters parameters(r_geom, r_props, rCurrentProcessInfo);
-        parameters.SetGeneralizedStrainVector(generalizedStrains);
-        parameters.SetGeneralizedStressVector(generalizedStresses);
-        parameters.SetConstitutiveMatrix(D);
-        Flags& r_options = parameters.GetOptions();
+        ConstitutiveLaw::Parameters cl_values(r_geom, r_props, rCurrentProcessInfo);
+        cl_values.SetStrainVector(generalizedStrains);
+        cl_values.SetStressVector(generalizedStresses);
+        cl_values.SetConstitutiveMatrix(D);
+        auto& r_options = cl_values.GetOptions();
         r_options.Set(ConstitutiveLaw::COMPUTE_STRESS, true);
         r_options.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, false);
+        r_options.Set(ConstitutiveLaw::USE_ELEMENT_PROVIDED_STRAIN, true);
 
         // Gauss Loop.
         for (SizeType integration_point = 0; integration_point < 4; integration_point++) {
@@ -450,17 +495,10 @@ public:
             noalias(generalizedStrains) = prod(B, localDisplacements);
 
             // Apply the EAS method to modify the membrane part of the strains computed above.
-            EASOp.GaussPointComputation_Step1(ip.X(), ip.Y(), jacOp, generalizedStrains, mEASStorage);
+            EASOp.GaussPointComputation_Step1(ip.X(), ip.Y(), jacOp, generalizedStrains, output_storage);
 
-            // Calculate the response of the Cross Section
-            parameters.SetShapeFunctionsValues(iN);
-            parameters.SetShapeFunctionsDerivatives(jacOp.XYDerivatives());
-
-            ConstitutiveLaw::Parameters cl_values(r_geom, r_props, rCurrentProcessInfo);
-            cl_values.SetStrainVector(generalizedStrains);
-            cl_values.SetStressVector(generalizedStresses);
-            cl_values.SetConstitutiveMatrix(D);
-
+            cl_values.SetShapeFunctionsValues(iN);
+            cl_values.SetShapeFunctionsDerivatives(jacOp.XYDerivatives());
             mConstitutiveLawVector[integration_point]->CalculateValue(cl_values, rVariable, rOutput[integration_point]);
         }
     }
