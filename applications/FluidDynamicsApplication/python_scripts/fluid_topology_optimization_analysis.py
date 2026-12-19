@@ -1277,10 +1277,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         value_void = physics_parameters["value_void"].GetDouble()
         value_full = physics_parameters["value_full"].GetDouble()
         slope_initial, slope_final, start_it, end_it = self._GetPhysicsParameterSlopeScaling(physics_parameters["interpolation_slope"])
-        if (slope_initial > 1.0):
-            slope_initial = 1.0
-        if (slope_final > slope_initial):
-            slope_final = slope_initial
+        if not (0.0 < slope_initial < np.inf and 0.0 < slope_final < np.inf):
+            raise ValueError("Hyperbolic interpolation requires finite, positive initial_slope and final_slope.")
         eff_slope = self._LinearInterpolationOverIterations(slope_initial, slope_final, start_it, end_it)
         if (value_void <= value_full): 
             physics_parameter = value_void + (value_full-value_void)*(eff_slope*design_parameter)/(eff_slope+1-design_parameter)
@@ -3169,8 +3167,14 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self.optimization_domain_symmetry_nodes_mask = np.isin(self.optimization_domain_nodes_mask, self.symmetry_nodes_mask)
 
     def _UpdateFunctionalDerivativesVariable(self):
+        # Match the MMA gradient on active nodes without changing the discrete gradient used by KKT.
+        output_gradient = self.functional_derivatives_wrt_design[:, 0]
+        if self.symmetry_enabled:
+            output_gradient = output_gradient.copy()
+            symmetry_indices = self.optimization_domain_nodes_mask[self.optimization_domain_symmetry_nodes_mask]
+            output_gradient[symmetry_indices] *= 2.0
         for node in self._GetLocalMeshNodes():
-            node.SetValue(KratosMultiphysics.FUNCTIONAL_DERIVATIVE, self.functional_derivatives_wrt_design[self.nodes_ids_global_to_local_partition_dictionary[node.Id]][0])
+            node.SetValue(KratosMultiphysics.FUNCTIONAL_DERIVATIVE, output_gradient[self.nodes_ids_global_to_local_partition_dictionary[node.Id]])
         self._SynchronizeFunctionalDerivativesVariable()
 
     def _SynchronizeFunctionalDerivativesVariable(self):
