@@ -25,7 +25,7 @@ namespace Kratos
 template <ShellKinematics TKinematics>
 ShellThickElement3D4N<TKinematics>::MITC4Params::MITC4Params(const ShellQ4_LocalCoordinateSystem& LCS)
     : Transformation(2, 2)
-    , ShearStrains(4, 24, 0.0)
+    , ShearStrains(ZeroMatrix(4, 24))
 {
 
     double x21 = LCS.X2() - LCS.X1();

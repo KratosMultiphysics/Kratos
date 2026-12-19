@@ -26,9 +26,9 @@ using IndexType = std::size_t;
 
 
 JacobianOperator::JacobianOperator()
-    : mJac(2, 2, 0.0)
-    , mInv(2, 2, 0.0)
-    , mXYDeriv(4, 2, 0.0)
+    : mJac(ZeroMatrix(2, 2))
+    , mInv(ZeroMatrix(2, 2))
+    , mXYDeriv(ZeroMatrix(4, 2))
     , mDet(0.0)
 {
 }
