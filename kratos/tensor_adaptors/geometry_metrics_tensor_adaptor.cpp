@@ -80,7 +80,7 @@ GeometryMetricsTensorAdaptor::GeometryMetricsTensorAdaptor(
     : mMetric(CurrentMetric)
 {
     this->mpContainer = pContainer;
-    this->mpStorage = Kratos::make_shared<Storage>(DenseVector<unsigned int>(1, pContainer->size()));
+    this->mpStorage = Kratos::make_shared<Storage>(CreateFilled<DenseVector<unsigned int>>(1, pContainer->size()));
 }
 
 GeometryMetricsTensorAdaptor::GeometryMetricsTensorAdaptor(

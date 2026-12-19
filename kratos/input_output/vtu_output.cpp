@@ -224,10 +224,10 @@ NDData<unsigned char>::Pointer GetGeometryTypes(
     const TContainerType& rContainer,
     const IndexType EchoLevel)
 {
-    auto p_geometry_types = Kratos::make_shared<NDData<unsigned char>>(DenseVector<unsigned int>(1, rContainer.size()));
+    auto p_geometry_types = Kratos::make_shared<NDData<unsigned char>>(CreateFilled<DenseVector<unsigned int>>(1, rContainer.size()));
     auto span = p_geometry_types->ViewData();
 
-    DenseVector<IndexType> ignored_indices(rContainer.size(), 0);
+    DenseVector<IndexType> ignored_indices = CreateFilled<DenseVector<IndexType>>(rContainer.size(), 0);
 
     IndexPartition<IndexType>(rContainer.size()).for_each([&span, &rContainer, &ignored_indices, EchoLevel](const IndexType Index) {
 
@@ -355,7 +355,7 @@ void AddFieldsUsingTensorAdaptorImpl(
     if constexpr(std::is_same_v<primitive_data_type, int>) {
         // we only support int variable, and there are no TensorAdaptors to
         // collect data from integer variables, we do it manually here.
-        auto p_nd_data = Kratos::make_shared<NDData<int>>(DenseVector<unsigned int>(1, pContainer->size()));
+        auto p_nd_data = Kratos::make_shared<NDData<int>>(CreateFilled<DenseVector<unsigned int>>(1, pContainer->size()));
         const auto& shape = p_nd_data->Shape();
         if constexpr (std::is_same_v<TTensorAdaptorType, HistoricalVariableTensorAdaptor>) {
             ContainerIOUtils::CopyToContiguousArray<int>(

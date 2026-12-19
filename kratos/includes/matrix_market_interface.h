@@ -24,7 +24,7 @@ extern "C"
 }
 
 // Project includes
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 
 namespace Kratos
 {
