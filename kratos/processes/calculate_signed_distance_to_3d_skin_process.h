@@ -48,7 +48,9 @@
 #include "omp.h"
 #endif
 
+#ifndef KRATOS_USE_EIGEN_BACKEND
 using namespace boost::numeric::ublas;
+#endif
 
 
 namespace Kratos
