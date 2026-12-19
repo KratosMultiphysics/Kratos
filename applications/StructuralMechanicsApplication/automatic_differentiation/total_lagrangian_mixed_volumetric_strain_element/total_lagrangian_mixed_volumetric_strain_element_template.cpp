@@ -240,7 +240,7 @@ void TotalLagrangianMixedVolumetricStrainElement<TDim>::Initialize(const Process
         InitializeMaterial();
 
         // Allocate the minimum shear modulus vector
-        mMinShearModulusVector = Vector(r_integration_points.size(), std::numeric_limits<double>::max());
+        mMinShearModulusVector = ScalarVector(r_integration_points.size(), std::numeric_limits<double>::max());
     }
 
     KRATOS_CATCH( "" )
