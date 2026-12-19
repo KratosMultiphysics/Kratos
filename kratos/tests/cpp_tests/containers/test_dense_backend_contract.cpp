@@ -200,8 +200,8 @@ KRATOS_TEST_CASE_IN_SUITE(DenseBackendArray1dNonArithmeticScalars, KratosCoreFas
     // types under both backends (used in-tree with Vector, nested array_1d,
     // bool, int and size 0).
     array_1d<Vector, 2> vector_pair;
-    vector_pair[0] = Vector(3, 1.0);
-    vector_pair[1] = Vector(5, 2.0);
+    vector_pair[0] = CreateFilled<Vector>(3, 1.0);
+    vector_pair[1] = CreateFilled<Vector>(5, 2.0);
     KRATOS_EXPECT_EQ(vector_pair[0].size(), 3);
     KRATOS_EXPECT_EQ(vector_pair[1].size(), 5);
     array_1d<Vector, 2> vector_pair_copy(vector_pair);

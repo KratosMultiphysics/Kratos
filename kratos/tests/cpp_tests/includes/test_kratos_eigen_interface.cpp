@@ -119,7 +119,7 @@ KRATOS_TEST_CASE_IN_SUITE(EigenMatrixUblasMemberSurface, KratosCoreFastSuite)
 
 KRATOS_TEST_CASE_IN_SUITE(EigenVectorUblasMemberSurface, KratosCoreFastSuite)
 {
-    EigenVector<double> vector(4, 1.5);
+    EigenVector<double> vector = CreateFilled<EigenVector<double>>(4, 1.5);
     KRATOS_EXPECT_EQ(static_cast<std::size_t>(vector.size()), 4);
     for (std::size_t i = 0; i < 4; ++i) {
         KRATOS_EXPECT_NEAR(vector[i], 1.5, 1e-12);
@@ -139,7 +139,7 @@ KRATOS_TEST_CASE_IN_SUITE(EigenCompressedMatrixFromDense, KratosCoreFastSuite)
     // Construction from a dense matrix gathers the nonzero entries into
     // compressed storage, mirroring ublas::compressed_matrix's own dense
     // constructor.
-    Matrix dense(3, 3, 0.0);
+    Matrix dense = ZeroMatrix(3, 3);
     dense(0, 0) = 1.0;
     dense(0, 2) = 2.0;
     dense(1, 1) = 3.0;

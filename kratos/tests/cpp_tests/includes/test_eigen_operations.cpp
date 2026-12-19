@@ -453,7 +453,7 @@ KRATOS_TEST_CASE_IN_SUITE(EigenCompatStorageAccessAndResize, KratosCoreFastSuite
     Vector w(2); w[0] = 10; w[1] = 20;
     std::memcpy(&v.data()[0], &w.data()[0], 2 * sizeof(double));
     KRATOS_EXPECT_EQ(v[0], 10.0);
-    Matrix Mm(2, 2, 3.0);
+    Matrix Mm = CreateFilled<Matrix>(2, 2, 3.0);
     KRATOS_EXPECT_EQ(Mm.data().size(), 4);
     KRATOS_EXPECT_EQ(Mm.data()[3], 3.0);
     array_1d<double, 3> a3; a3[0] = 7;
@@ -466,7 +466,7 @@ KRATOS_TEST_CASE_IN_SUITE(EigenCompatStorageAccessAndResize, KratosCoreFastSuite
     KRATOS_EXPECT_EQ(gv[1], 2.0);
     gv.resize(1, false);
     KRATOS_EXPECT_EQ(gv.size(), 1);
-    Matrix gm(2, 2, 5.0);
+    Matrix gm = CreateFilled<Matrix>(2, 2, 5.0);
     gm.resize(3, 3);
     KRATOS_EXPECT_EQ(gm(1, 1), 5.0);
     gm.resize(2, 2, false);
@@ -474,12 +474,12 @@ KRATOS_TEST_CASE_IN_SUITE(EigenCompatStorageAccessAndResize, KratosCoreFastSuite
 
     // non-arithmetic scalars as plain containers
     DenseVector<Matrix> vm(2);
-    vm[0] = Matrix(2, 2, 1.0);
+    vm[0] = CreateFilled<Matrix>(2, 2, 1.0);
     vm.resize(4);
     KRATOS_EXPECT_EQ(vm[0](1, 1), 1.0);
-    DenseVector<bool> vb(3, false); vb[1] = true;
+    DenseVector<bool> vb = CreateFilled<DenseVector<bool>>(3, false); vb[1] = true;
     KRATOS_EXPECT_TRUE(vb[1]);
-    DenseMatrix<unsigned int> mu(2, 3, 7u);
+    DenseMatrix<unsigned int> mu = CreateFilled<DenseMatrix<unsigned int>>(2, 3, 7u);
     KRATOS_EXPECT_EQ(mu(1, 2), 7u);
 
     // move-only scalars (a container of sparse graphs): the preserving resize

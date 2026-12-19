@@ -30,9 +30,7 @@
 
 // System includes
 #include <complex>
-#include <algorithm>
 #include <cstddef>
-#include <type_traits>
 
 // External includes
 #include <Eigen/Core>
@@ -184,87 +182,7 @@ template <typename TExpressionType> using vector_expression = Eigen::MatrixBase<
 template <typename TExpressionType> using matrix_expression = Eigen::MatrixBase<TExpressionType>;
 
 ///@}
-///@name  Functions
-///@{
-
-/**
- * @brief Set every entry of a dense container to a given value.
- * @details Eigen counterpart of the uBLAS SetValues in includes/ublas_interface.h.
- * @tparam TContainerType Dense container type.
- * @param rContainer Container whose entries are overwritten.
- * @param rValue Value assigned to every entry.
- */
-template <class TContainerType>
-void SetValues(
-    TContainerType& rContainer,
-    const typename TContainerType::value_type& rValue)
-{
-    if constexpr (requires { rContainer.setConstant(rValue); }) {
-        rContainer.setConstant(rValue);
-    } else {
-        std::fill(rContainer.begin(), rContainer.end(), rValue);
-    }
-}
-
-/**
- * @brief Construct a dense vector from its size and set every entry to a given value.
- * @tparam TContainerType Dense vector type.
- * @param Size Size of the resulting vector.
- * @param rValue Value assigned to every entry.
- * @return The filled vector.
- */
-template <class TContainerType, class TSize, class TValue,
-          std::enable_if_t<std::is_integral_v<std::decay_t<TSize>>, int> = 0>
-TContainerType CreateFilled(
-    const TSize Size,
-    const TValue& rValue)
-{
-    static_assert(
-        !requires(TContainerType rContainer) { rContainer.size1(); } ||
-        TContainerType::ColsAtCompileTime == 1,
-        "CreateFilled with two arguments expects a vector type. "
-        "Matrices need CreateFilled<MatrixType>(size1, size2, value).");
-
-    TContainerType container(Size);
-    SetValues(container, rValue);
-    return container;
-}
-
-/**
- * @brief Construct a dense matrix from its sizes and set every entry to a given value.
- * @tparam TContainerType Dense matrix type.
- * @param Size1 Number of rows.
- * @param Size2 Number of columns.
- * @param rValue Value assigned to every entry.
- * @return The filled matrix.
- */
-template <class TContainerType, class TSize1, class TSize2, class TValue,
-          std::enable_if_t<std::is_integral_v<std::decay_t<TSize1>> &&
-                           std::is_integral_v<std::decay_t<TSize2>>, int> = 0>
-TContainerType CreateFilled(
-    const TSize1 Size1,
-    const TSize2 Size2,
-    const TValue& rValue)
-{
-    TContainerType container(Size1, Size2);
-    SetValues(container, rValue);
-    return container;
-}
-
-/**
- * @brief Construct a fixed size container and set every entry to a given value.
- * @tparam TContainerType Fixed size dense container type.
- * @param rValue Value assigned to every entry.
- * @return The filled container.
- */
-template <class TContainerType, class TValue>
-TContainerType CreateFilled(const TValue& rValue)
-{
-    TContainerType container;
-    SetValues(container, rValue);
-    return container;
-}
-
-///@}
 
 }  // namespace Kratos.
+
+#include "includes/dense_container_fill.h"

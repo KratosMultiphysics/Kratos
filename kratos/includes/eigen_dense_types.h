@@ -208,19 +208,6 @@ public:
     EigenMatrix(const std::size_t Size1, const std::size_t Size2) : BaseType(Size1, Size2) {}
 
     /**
-     * @brief Fill constructor
-     * @details uBLAS-style (rows, cols, value) constructor: allocates a Size1 x Size2 matrix and sets every entry to
-     * rValue.
-     * @param Size1 Number of rows.
-     * @param Size2 Number of columns.
-     * @param rValue Value assigned to every entry.
-     */
-    EigenMatrix(const std::size_t Size1, const std::size_t Size2, const TDataType& rValue) : BaseType(Size1, Size2)
-    {
-        std::fill(begin(), end(), rValue);
-    }
-
-    /**
      * @brief Constructor from any matrix-shaped Eigen expression
      * @details The scalar cast makes the cross-precision conversions of ublas work; it is the identity for matching
      * scalars. Column-vector-shaped (N x 1) expressions are excluded, as ublas does not construct a matrix from a
@@ -744,7 +731,7 @@ public:
 
 /**
  * @brief Dense, dynamically sized Eigen column vector with the uBLAS member surface
- * @details Adds the (size), (size, value) constructors, the preserving resize, the unsigned size(), data() and the
+ * @details Adds the (size) constructor, the preserving resize, the unsigned size(), data() and the
  * assignment protocol of boost::numeric::ublas::vector; operator[] and operator() are already provided by Eigen with
  * compatible semantics.
  * @tparam TDataType Scalar type stored in the vector (e.g. double).
@@ -840,18 +827,6 @@ public:
      * @param Size Number of entries.
      */
     explicit EigenVector(const std::size_t Size) : BaseType(Size) {}
-
-    /**
-     * @brief Fill constructor
-     * @details uBLAS-style (size, value) constructor: allocates a vector of the given size and sets every entry to
-     * rValue.
-     * @param Size Number of entries.
-     * @param rValue Value assigned to every entry.
-     */
-    EigenVector(const std::size_t Size, const TDataType& rValue) : BaseType(Size)
-    {
-        std::fill(begin(), end(), rValue);
-    }
 
     /**
      * @brief Constructor from any vector-shaped Eigen expression
@@ -1579,19 +1554,6 @@ public:
     explicit EigenBoundedVector(size_type Size) : BaseType()
     {
         KRATOS_DEBUG_ERROR_IF(Size != TSize) << "Wrong size in the construction of a bounded vector [ requested " << Size << ", bounded size " << TSize << " ]." << std::endl;
-    }
-
-    /**
-     * @brief Fill constructor
-     * @details Creates a vector of the full size and sets its first Size entries to rValue. Size must not exceed
-     * TSize, which is checked when KRATOS_DEBUG is defined. The remaining entries are NOT initialized.
-     * @param Size Number of leading entries set to rValue; must not exceed TSize.
-     * @param rValue Value assigned to the first Size entries.
-     */
-    EigenBoundedVector(size_type Size, const value_type& rValue) : BaseType()
-    {
-        KRATOS_DEBUG_ERROR_IF(Size > TSize) << "Given size is greater than the size of the bounded vector!" << std::endl;
-        std::fill(begin(), begin() + Size, rValue);
     }
 
     /**
