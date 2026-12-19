@@ -759,7 +759,7 @@ private:
             }
         }
 
-        DenseVector<std::size_t> root_to_comp(n, npos);
+        DenseVector<std::size_t> root_to_comp = CreateFilled<DenseVector<std::size_t>>(n, npos);
         mDofComponent.resize(n, false);
         std::fill(mDofComponent.begin(), mDofComponent.end(), std::size_t(0));
         std::size_t num_comps = 0;
