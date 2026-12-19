@@ -274,8 +274,10 @@ public:
 
         Timer::Stop("Build");
 
-        TSystemVectorType dummy_b(rA.size1(), 0.0);
-        TSystemVectorType dummy_rDx(rA.size1(), 0.0);
+        TSystemVectorType dummy_b(rA.size1());
+        TSparseSpace::SetToZero(dummy_b);
+        TSystemVectorType dummy_rDx(rA.size1());
+        TSparseSpace::SetToZero(dummy_rDx);
 
         if (!rModelPart.MasterSlaveConstraints().empty()) {
             const auto timer_constraints = BuiltinTimer();
