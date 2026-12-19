@@ -12,12 +12,10 @@
 //
 //
 
-#if !defined(KRATOS_VARIABLES_LIST_H_INCLUDED )
-#define  KRATOS_VARIABLES_LIST_H_INCLUDED
-
-
+#pragma once
 
 // System includes
+#include <cassert>
 #include <string>
 #include <iostream>
 #include <vector>
@@ -26,15 +24,12 @@
 // External includes
 #include <boost/iterator/indirect_iterator.hpp>
 
-
 // Project includes
-#include "includes/define.h"
 #include "containers/variable.h"
 
 #ifdef KRATOS_DEBUG
 #include "utilities/openmp_utils.h"
 #endif
-
 
 namespace Kratos
 {
@@ -547,5 +542,3 @@ namespace Kratos
 
 
 }  // namespace Kratos.
-
-#endif // KRATOS_VARIABLES_LIST_H_INCLUDED  defined
