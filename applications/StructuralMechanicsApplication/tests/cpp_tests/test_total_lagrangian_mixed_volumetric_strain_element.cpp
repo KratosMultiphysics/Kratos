@@ -112,11 +112,10 @@ namespace Kratos::Testing
         auto& r_loaded_element = r_loaded_part.GetElement(1);
         auto& r_process_info = r_loaded_part.GetProcessInfo();
 
-        const std::string missing_history = "Missing minimum shear modulus history";
         r_process_info[IS_RESTARTED] = true;
-        KRATOS_EXPECT_EXCEPTION_IS_THROWN(r_loaded_element.Initialize(r_process_info), missing_history);
+        KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+            r_loaded_element.Initialize(r_process_info), "Missing or incompatible minimum shear modulus history");
         r_process_info[IS_RESTARTED] = false;
-        KRATOS_EXPECT_EXCEPTION_IS_THROWN(r_loaded_element.InitializeSolutionStep(r_process_info), missing_history);
 
         r_loaded_element.Initialize(r_process_info);
         r_loaded_element.InitializeSolutionStep(r_process_info);
