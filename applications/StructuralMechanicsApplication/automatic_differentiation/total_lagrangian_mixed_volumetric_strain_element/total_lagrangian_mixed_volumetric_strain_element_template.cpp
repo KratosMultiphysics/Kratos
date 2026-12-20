@@ -263,9 +263,6 @@ void TotalLagrangianMixedVolumetricStrainElement<TDim>::InitializeSolutionStep(c
 {
     KRATOS_TRY
 
-    KRATOS_ERROR_IF(mMinShearModulusVector.empty())
-        << "Missing minimum shear modulus history at the start of the solution step for element " << Id() << ".";
-
     const auto& r_geometry = GetGeometry();
     const auto& r_integration_points = r_geometry.IntegrationPoints(GetIntegrationMethod());
 
