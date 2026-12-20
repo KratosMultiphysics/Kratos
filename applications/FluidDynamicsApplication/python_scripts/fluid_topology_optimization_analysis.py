@@ -1261,10 +1261,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
     def _ComputeHyperbolicPhysicsParameter(self, physics_parameters, design_parameter):
         value_void = physics_parameters["value_void"].GetDouble()
         value_full = physics_parameters["value_full"].GetDouble()
-        slope_initial, slope_final, start_it, end_it = self._GetPhysicsParameterSlopeScaling(physics_parameters["interpolation_slope"])
-        if not (0.0 < slope_initial < np.inf and 0.0 < slope_final < np.inf):
-            raise ValueError("Hyperbolic interpolation requires finite, positive initial_slope and final_slope.")
-        eff_slope = self._LinearInterpolationOverIterations(slope_initial, slope_final, start_it, end_it)
+        eff_slope = self._EvaluateInterpolationOverIterations(physics_parameters["interpolation_slope"])
         if (value_void <= value_full): 
             physics_parameter = value_void + (value_full-value_void)*(eff_slope*design_parameter)/(eff_slope+1-design_parameter)
             physics_parameter_derivative_wrt_design_base = (value_full-value_void)*(eff_slope*(eff_slope+1))/((eff_slope+1-design_parameter)**2)
@@ -1276,12 +1273,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
     def _ComputePolynomialPhysicsParameter(self, physics_parameters, design_parameter):
         value_void = physics_parameters["value_void"].GetDouble()
         value_full = physics_parameters["value_full"].GetDouble()
-        power_initial, power_final, start_it, end_it = self._GetPhysicsParameterSlopeScaling(physics_parameters["interpolation_slope"])
-        if (power_initial < 1.0):
-            power_initial = 1.0
-        if (power_final < power_initial):
-            power_final = power_initial
-        eff_power = self._LinearInterpolationOverIterations(power_initial, power_final, start_it, end_it)
+        eff_power = self._EvaluateInterpolationOverIterations(physics_parameters["interpolation_slope"])
         if (value_void <= value_full): 
             physics_parameter = value_void + (value_full-value_void)*(design_parameter**eff_power)
             physics_parameter_derivative_wrt_design_base = eff_power*(value_full-value_void)*(design_parameter**(eff_power-1))
@@ -1295,12 +1287,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         value_full = physics_parameters["value_full"].GetDouble()
         exponent_value_void = max(0.0, np.log(value_void+1.0))
         exponent_value_full = max(0.0, np.log(value_full+1.0))
-        slope_initial, slope_final, start_it, end_it = self._GetPhysicsParameterSlopeScaling(physics_parameters["interpolation_slope"])
-        if (slope_initial > 1.0):
-            slope_initial = 1.0
-        if (slope_final > slope_initial):
-            slope_final = slope_initial
-        eff_slope = self._LinearInterpolationOverIterations(slope_initial, slope_final, start_it, end_it)
+        eff_slope = self._EvaluateInterpolationOverIterations(physics_parameters["interpolation_slope"])
         if (exponent_value_void <= exponent_value_full): 
             physics_parameter_exponent = exponent_value_full - (exponent_value_full-exponent_value_void)*(eff_slope*(1-design_parameter))/(eff_slope+design_parameter)
             physics_parameter_exponent_derivative_wrt_design_base = (exponent_value_full-exponent_value_void)*(eff_slope*(eff_slope+1))/((eff_slope+design_parameter)**2)
@@ -1333,12 +1320,20 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         fraction = (self.opt_it - start_it) / (end_it - start_it)
         return initial_value * (final_value / initial_value) ** fraction
 
-    def _GetPhysicsParameterSlopeScaling(self, interpolation_slope_parameters):
-        slope_initial = interpolation_slope_parameters["initial_slope"].GetDouble()
-        slope_final   = interpolation_slope_parameters["final_slope"].GetDouble()
-        start_it = interpolation_slope_parameters["iterations"][0].GetInt()
-        end_it   = interpolation_slope_parameters["iterations"][1].GetInt()
-        return slope_initial, slope_final, start_it, end_it
+    def _EvaluateInterpolationOverIterations(self, settings, max_end_it=None):
+        initial_value = settings["initial_value"].GetDouble()
+        final_value = settings["final_value"].GetDouble()
+        start_it = settings["iterations"][0].GetInt()
+        end_it = settings["iterations"][1].GetInt()
+        if max_end_it is not None:
+            end_it = min(max_end_it, end_it)
+
+        change_type = settings["change_type"].GetString() if settings.Has("change_type") else "geometric"
+        if change_type == "linear":
+            return self._LinearInterpolationOverIterations(initial_value, final_value, start_it, end_it)
+        if change_type == "geometric":
+            return self._GeometricInterpolationOverIterations(initial_value, final_value, start_it, end_it)
+        raise ValueError(f"Invalid change_type: {change_type!r}. Choose 'linear' or 'geometric'.")
     
     def _EvaluatePhysicsParameterCurrentValue(self, physics_parameters):
         for subdomain_physics_parameters in physics_parameters.values():
@@ -1347,31 +1342,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
                 if not settings["change_value"].GetBool():
                     continue
 
-                change_type = "geometric"
-                if settings.Has("change_type"):
-                    change_type = settings["change_type"].GetString()
-
-                start_it = settings["iterations"][0].GetInt()
-                end_it = settings["iterations"][1].GetInt()
-                if value_key == "value_full":
-                    end_it = min(self.max_it, end_it)
-                initial_value = settings["initial_value"].GetDouble()
-                final_value = settings["final_value"].GetDouble()
-
-                if change_type == "linear":
-                    current_value = self._LinearInterpolationOverIterations(
-                        initial_value, final_value, start_it, end_it
-                    )
-                elif change_type == "geometric":
-                    current_value = self._GeometricInterpolationOverIterations(
-                        initial_value, final_value, start_it, end_it
-                    )
-                else:
-                    raise ValueError(
-                        f"Invalid change_{value_key}.change_type: {change_type!r}. "
-                        'Choose "linear" or "geometric".'
-                    )
-
+                max_end_it = self.max_it if value_key == "value_full" else None
+                current_value = self._EvaluateInterpolationOverIterations(settings, max_end_it)
                 subdomain_physics_parameters[value_key].SetDouble(current_value)
     
     def _UpdateResistanceVariable(self):
@@ -2707,8 +2679,9 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
                 "value_void"        : 0.0,
                 "value_full"        : 1e4,
                 "interpolation_slope": {
-                    "initial_slope": 1.0,
-                    "final_slope"  : 1.0,
+                    "change_type"  : "geometric",
+                    "initial_value": 1.0,
+                    "final_value"  : 1.0,
                     "iterations"   : [2,20]
                 },
                 "change_value_void": {
@@ -2934,9 +2907,54 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         }""")
         return base_physics_parameters_settings
     
+    def _PrepareInterpolationSlopeSettings(self, parameters):
+        settings = parameters["interpolation_slope"]
+        method = parameters["interpolation_method"].GetString().lower()
+        legacy = settings.Has("initial_slope") or settings.Has("final_slope")
+        for old_key, new_key in (("initial_slope", "initial_value"),
+                                 ("final_slope", "final_value"),
+                                 ("type", "change_type")):
+            if settings.Has(old_key):
+                if not settings.Has(new_key):
+                    settings.AddValue(new_key, settings[old_key])
+                settings.RemoveValue(old_key)
+
+        # Older polynomial and exponential schedules were always linear.
+        if not settings.Has("change_type"):
+            use_linear = legacy and method in ("polynomial", "exponential")
+            settings.AddString("change_type", "linear" if use_linear else "geometric")
+        else:
+            setting = settings["change_type"]
+            change_type = setting.GetString().strip().lower() if setting.IsString() else setting.WriteJsonString()
+            if change_type not in ("linear", "geometric"):
+                KratosMultiphysics.Logger.PrintWarning(
+                    self.__class__.__name__,
+                    f"Unknown interpolation_slope.change_type {change_type!r}. Using 'geometric'.")
+                change_type = "geometric"
+            settings.RemoveValue("change_type")
+            settings.AddString("change_type", change_type)
+
+        initial = settings["initial_value"].GetDouble()
+        final = settings["final_value"].GetDouble()
+        if method == "hyperbolic":
+            if not (0.0 < initial < np.inf and 0.0 < final < np.inf):
+                raise ValueError("Hyperbolic interpolation requires finite, positive initial_value and final_value.")
+        elif method == "polynomial":
+            initial = max(1.0, initial)
+            settings["initial_value"].SetDouble(initial)
+            settings["final_value"].SetDouble(max(initial, final))
+        elif method == "exponential":
+            initial = min(1.0, initial)
+            settings["initial_value"].SetDouble(initial)
+            settings["final_value"].SetDouble(min(initial, final))
+
     def ValidateOptimizationParameters(self):
         """This function validates the settings of the solver
         """
+        for subdomains in self.physics_parameters_settings.values():
+            if subdomains.IsArray():
+                for parameters in subdomains.values():
+                    self._PrepareInterpolationSlopeSettings(parameters)
         default_physics_parameters_settings = self.GetDefaultPhysicsParametersSettings()
         self.physics_parameters_settings.ValidateAndAssignDefaults(default_physics_parameters_settings)
         default_optimization_settings = self.GetDefaultOptimizationSettings()

@@ -927,8 +927,9 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
                 "value_void"        : 1e-4,
                 "value_full"        : 1e-4,
                 "interpolation_slope": {
-                    "initial_slope": 1.0,
-                    "final_slope"  : 10.0,
+                    "change_type"  : "geometric",
+                    "initial_value": 1.0,
+                    "final_value"  : 10.0,
                     "iterations"   : [2,50]
                 },
                 "domain": "all"
@@ -938,8 +939,9 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
                 "value_void"        : 0.0,
                 "value_full"        : 0.0,
                 "interpolation_slope": {
-                    "initial_slope": 1.0,
-                    "final_slope"  : 10.0,
+                    "change_type"  : "geometric",
+                    "initial_value": 1.0,
+                    "final_value"  : 10.0,
                     "iterations"   : [2,50]
                 },
                 "domain": "all"
@@ -949,8 +951,9 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
                 "value_void"        : 1.0,
                 "value_full"        : 1.0,
                 "interpolation_slope": {
-                    "initial_slope": 1.0,
-                    "final_slope"  : 10.0,
+                    "change_type"  : "geometric",
+                    "initial_value": 1.0,
+                    "final_value"  : 10.0,
                     "iterations"   : [2,50]
                 },
                 "domain": "all"
@@ -960,8 +963,9 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
                 "value_void"        : 0.0,
                 "value_full"        : 0.0,
                 "interpolation_slope": {
-                    "initial_slope": 1.0,
-                    "final_slope"  : 10.0,
+                    "change_type"  : "geometric",
+                    "initial_value": 1.0,
+                    "final_value"  : 10.0,
                     "iterations"   : [2,50]
                 },
                 "domain": "all"
