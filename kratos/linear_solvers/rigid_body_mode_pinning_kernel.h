@@ -1419,7 +1419,7 @@ private:
 
         const auto& r_row_ptr = rA.index1_data();
         const auto& r_col_idx = rA.index2_data();
-        auto& r_vals = rA.value_data();
+        auto&& r_vals = rA.value_data();
 
         const double pin_fallback = (RefDiag > 0.0) ? RefDiag : ((MaxDiag > 0.0) ? MaxDiag : 1.0);
         const double min_healthy_diag = pin_diagonal_ratio * pin_fallback;
