@@ -380,7 +380,7 @@ namespace Kratos
     {
         double thickness = GetProperties()[THICKNESS];
         
-        array_1d<double, 3> DA3_D1 = ZeroVector(3), DA3_D2 = ZeroVector(3), DA1_D1xA2 = ZeroVector(3), A1xDA2_D1 = ZeroVector(3), DA1_D2xA2 = ZeroVector(3), A1xDA2_D2 = ZeroVector(3), 
+        [[maybe_unused]] array_1d<double, 3> DA3_D1 = ZeroVector(3), DA3_D2 = ZeroVector(3), DA1_D1xA2 = ZeroVector(3), A1xDA2_D1 = ZeroVector(3), DA1_D2xA2 = ZeroVector(3), A1xDA2_D2 = ZeroVector(3), 
             G1xG2 = ZeroVector(3), G_ab = ZeroVector(3), G_ab_con = ZeroVector(3);
 
         MathUtils<double>::CrossProduct(DA1_D1xA2, mInitialMetric.Da1_D1, mInitialMetric.a2);
