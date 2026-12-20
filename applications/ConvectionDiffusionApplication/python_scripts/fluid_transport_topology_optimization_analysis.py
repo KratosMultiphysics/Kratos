@@ -131,8 +131,12 @@ class FluidTransportTopologyOptimizationAnalysis(TransportTopologyOptimizationAn
         coupling_weights[1] = functional_weights_parameters["transport"].GetDouble()
         self.normalized_coupling_functional_weights = self._NormalizeFunctionalWeights(np.asarray(coupling_weights))
         self.physics_derivatives_weights_type = functional_weights_parameters["derivatives_weights_type"].GetString().lower()
-        if (self.physics_derivatives_weights_type != "log-like"):
-            self.physics_derivatives_weights_type = "constant"
+        if self.physics_derivatives_weights_type == "log-like":
+            raise NotImplementedError(
+                "Log-like coupling normalization is not supported. "
+                "Set functional_weights.coupling.derivatives_weights_type to 'constant'."
+            )
+        self.physics_derivatives_weights_type = "constant"
 
     def _SetInitialFunctionals(self):
         super()._SetInitialFunctionals()

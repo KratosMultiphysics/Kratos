@@ -287,12 +287,6 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
         self._InitializeTransportFunctionalsWeightsInTime()
 
     def _InitializeTransportFunctionalsWeightsInTime(self):
-        # Divide the derivative of each time-integrated objective by the
-        # residual weight at the same step. This also handles partial windows.
-        if not self.IsUnsteadySolution():
-            self.functional_weights_in_time[:, 3:10] = 1.0
-            return
-        residual_weights = self.time_steps_integration_weights / self.time_integral_normalization_factor
         functionals = (
             (self.outlet_transport_scalar_functional_time_steps_integration_weights, self.outlet_transport_scalar_functional_time_info),
             (self.focus_region_transport_scalar_functional_time_steps_integration_weights, self.focus_region_transport_scalar_functional_time_info),
@@ -301,9 +295,7 @@ class TransportTopologyOptimizationAnalysis(FluidTopologyOptimizationAnalysis):
             (self.transport_scalar_decay_functional_time_steps_integration_weights, self.transport_scalar_decay_functional_time_info),
             (self.transport_scalar_source_functional_time_steps_integration_weights, self.transport_scalar_source_functional_time_info),
             (self.transport_scalar_1st_order_decay_functional_time_steps_integration_weights, self.transport_scalar_1st_order_decay_functional_time_info))
-        for index, (weights, info) in enumerate(functionals, start=3):
-            self.functional_weights_in_time[:, index] = (
-                weights / info["time_integral_normalization_factor"] / residual_weights)
+        self._SetFunctionalWeightsInTime(functionals, start_index=self.n_fluid_functionals)
 
     def _InitializeFunctionalWeights(self):
         "This method assumes that the '_ImportFunctionalWeights()' has already been called"

@@ -367,7 +367,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self.EvaluateTotalFunctional()
 
     def _InitializeFunctionalWeightsInTime(self):
-        # the functional weights in time are used to solve the adjopint pde consistently, then in the functional evaluation the standard functional weigths (self.functional_weigths) are applied, since the time integration in performed autonomously.
+        # These multipliers apply only to the adjoint. Each objective uses its own quadrature.
         self.functional_weights_in_time = np.zeros((self.n_time_steps, self.n_functionals))
         self.InitializePhysicsFunctionalsWeightsInTime()
 
@@ -375,45 +375,21 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self._InitializeFluidFunctionalsWeightsInTime()
 
     def _InitializeFluidFunctionalsWeightsInTime(self):
-        self._InitializeResistanceFunctionalWeightsInTime()
-        self._InitializeStrainRateFunctionalWeightsInTime()
-        self._InitializeVorticityFunctionalWeightsInTime()
+        functionals = (
+            (self.resistance_functional_time_steps_integration_weights, self.resistance_functional_time_info),
+            (self.strain_rate_functional_time_steps_integration_weights, self.strain_rate_functional_time_info),
+            (self.vorticity_functional_time_steps_integration_weights, self.vorticity_functional_time_info))
+        self._SetFunctionalWeightsInTime(functionals, start_index=0)
 
-    def _InitializeResistanceFunctionalWeightsInTime(self):
-        resistance_functional_id = 0
-        self._SetFunctionalWeightsInTime(resistance_functional_id, self.resistance_functional_time_info)
-
-    def _InitializeStrainRateFunctionalWeightsInTime(self):
-        strain_rate_functional_id = 1
-        self._SetFunctionalWeightsInTime(strain_rate_functional_id, self.strain_rate_functional_time_info)
-
-    def _InitializeVorticityFunctionalWeightsInTime(self):
-        vorticity_functional_id = 2
-        self._SetFunctionalWeightsInTime(vorticity_functional_id, self.vorticity_functional_time_info)
-
-    def _SetFunctionalWeightsInTime(self, functional_id, time_info):
-        """ Set the functional time-weights to 1.0 over the activation interval [start_time, end_time].
-        start_time and end_time are continuous and each lies between two discrete time steps
-        (the corresponding span is given by *_span_time_steps_ids and *_span_times).
-        We map each boundary to one of the two steps by comparing it with mean(span_times):
-          - start: pick the first id if start_time <= mean(start_span_times), else the second.
-          - end  : pick the first id if end_time   <= mean(end_span_times),   else the second.
-        Then we activate all time steps in [start_weights_id, end_weights_id] (inclusive).
-        If start_weights_id < 0, clamp it to 0 (weights start from the first time step)."""
-        start_time = time_info["times"][0]
-        end_time   = time_info["times"][1]
-        if (start_time <= np.mean(time_info["start_span_times"])):
-            start_weights_id = time_info["start_span_time_steps_ids"][0]
-        else:
-            start_weights_id = time_info["start_span_time_steps_ids"][1]
-        if (end_time <= np.mean(time_info["end_span_times"])):
-            end_weights_id = time_info["end_span_time_steps_ids"][0]
-        else:
-            end_weights_id = time_info["end_span_time_steps_ids"][1]
-        if start_weights_id < 0:
-            start_weights_id = 0
-        for time_step_id in range(start_weights_id, end_weights_id+1):
-            self.functional_weights_in_time[time_step_id, functional_id] = 1.0
+    def _SetFunctionalWeightsInTime(self, functionals, start_index):
+        """Scale each adjoint load so the residual quadrature recovers the objective quadrature."""
+        if not self.IsUnsteadySolution():
+            self.functional_weights_in_time[:, start_index:start_index + len(functionals)] = 1.0
+            return
+        residual_weights = self.time_steps_integration_weights / self.time_integral_normalization_factor
+        for index, (weights, info) in enumerate(functionals, start=start_index):
+            self.functional_weights_in_time[:, index] = (
+                weights / info["time_integral_normalization_factor"] / residual_weights)
 
     def _PrintFunctionalWeights(self):
         self._PrintFunctionalWeightsPhysicsInfo()
@@ -781,6 +757,11 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
 
     def _InitializeConstraintsDerivativesEvaluation(self):
         self.constraints_derivatives_methodology = self.constraints_settings["constraints_derivatives_settings"]["evaluation_methodology"].GetString()
+        if self.constraints_derivatives_methodology.lower() == "continuous":
+            raise NotImplementedError(
+                "Continuous constraint sensitivities are not supported. "
+                "Set constraints_derivatives_settings.evaluation_methodology to 'discrete'."
+            )
 
     def _InitializeOtherConstraints(self):
         # Set use the specific contraint to 'False' for all the custom implemented constraints
@@ -814,11 +795,10 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
         self.brinkman_leakage_constraint_settings = self.constraints_settings["other_constraints_list"]["brinkman_leakage_constraint_settings"]
         self.use_brinkman_leakage_constraint = self.brinkman_leakage_constraint_settings["use_brinkman_leakage_constraint"].GetBool()
         if (self.use_brinkman_leakage_constraint):
-            self.brinkman_leakage_constraint_id = self.n_optimization_constraints
-            self.n_optimization_constraints += 1
-            self.brinkman_leakage_constraint_reference_velocity = self.brinkman_leakage_constraint_settings["reference_velocity"].GetDouble()
-            self.min_max_brinkman_leakage_constraint_tolerance = [self.brinkman_leakage_constraint_settings["min_max_discretization_tolerance"][0].GetDouble(), self.brinkman_leakage_constraint_settings["min_max_discretization_tolerance"][1].GetDouble()]
-            self.min_max_brinkman_leakage_constraint_tolerance_iterations = [self.brinkman_leakage_constraint_settings["min_max_discretization_tolerance_iterations"][0].GetInt(), self.brinkman_leakage_constraint_settings["min_max_discretization_tolerance_iterations"][1].GetInt()]
+            raise NotImplementedError(
+                "The Brinkman leakage constraint is disabled because its total sensitivity "
+                "has not been fully implemented or validated. Set use_brinkman_leakage_constraint to false."
+            )
 
 
     def _ResetConstraints(self):
@@ -838,6 +818,11 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
 
     def _InitializeFunctionalDerivativesEvaluation(self):
         self.functional_derivatives_methodology = self.functional_settings["functional_derivatives_settings"]["evaluation_methodology"].GetString()
+        if self.functional_derivatives_methodology.lower() == "continuous":
+            raise NotImplementedError(
+                "Continuous objective sensitivities are not supported. "
+                "Set functional_derivatives_settings.evaluation_methodology to 'discrete'."
+            )
 
     def _InitializePhysicsFunctionalValue(self):
         self.fluid_functional = 0.0
@@ -941,8 +926,8 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
             info_msg = "Calling '_GetFunctionalEvaluationTimeInterval' for functional: " + functional_physics + "->" + functional_name + " setting functional_start_time > physics_end_time"
         start_time_value = max(physics_start_time, functional_start_time)
         end_time_value = min(physics_end_time, functional_end_time)
-        if start_time_value > end_time_value:
-            info_msg = "Calling '_GetFunctionalEvaluationTimeInterval' for functional: " + functional_physics + "->" + functional_name + " setting start_time_value > end_time_value"
+        if start_time_value >= end_time_value:
+            info_msg = "Calling '_GetFunctionalEvaluationTimeInterval' for functional: " + functional_physics + "->" + functional_name + " setting start_time_value >= end_time_value"
             raise RuntimeError("FluidTransportTopologyOptimizationAnalysis: " + info_msg)
         return start_time_value, end_time_value
     
@@ -2144,7 +2129,7 @@ class FluidTopologyOptimizationAnalysis(FluidDynamicsAnalysis):
                     self.design_parameter_change /= old_design_parameter_norm
                 else:
                     # change evaluated on the amount of fluid, that's why we have ||design-old_design|| / ||old_design||
-                    old_design_parameter_norm = np.linalg.norm(self.old_design_parameter)
+                    old_design_parameter_norm = np.linalg.norm(old_design_parameter)
                     self.design_parameter_change /= old_design_parameter_norm
                 if (self.opt_it > 1):
                     design_parameter_converged = (self.design_parameter_change < self.design_parameter_change_toll)
