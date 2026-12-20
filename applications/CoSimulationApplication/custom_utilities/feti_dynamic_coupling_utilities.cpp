@@ -113,7 +113,7 @@ namespace Kratos
         SolverIndex solver_index = SolverIndex::Origin;
 
         // 1 - calculate unbalanced interface free kinematics
-        SystemVectorType unbalanced_interface_free_kinematics(lagrange_interface_dofs,0.0);
+        SystemVectorType unbalanced_interface_free_kinematics = CreateFilled<SystemVectorType>(lagrange_interface_dofs, 0.0);
         CalculateUnbalancedInterfaceFreeKinematics(unbalanced_interface_free_kinematics);
 
         if (!mIsLinear || !mIsLinearSetupComplete)
@@ -138,7 +138,7 @@ namespace Kratos
         }
 
         // 5 - Calculate lagrange mults
-        SystemVectorType lagrange_vector(lagrange_interface_dofs,0.0);
+        SystemVectorType lagrange_vector = CreateFilled<SystemVectorType>(lagrange_interface_dofs, 0.0);
         DetermineLagrangianMultipliers(lagrange_vector, mCondensationMatrix, unbalanced_interface_free_kinematics);
         if (mParameters["is_disable_coupling"].GetBool()) lagrange_vector.clear();
         if (mParameters["is_disable_coupling"].GetBool()) std::cout << "[WARNING] Lagrangian multipliers disabled\n";
@@ -192,7 +192,7 @@ namespace Kratos
         GetInterfaceQuantity(mrDestinationInterfaceModelPart, equilibrium_variable, destination_kinematics, dim);
         if (mLagrangeDefinedOn == SolverIndex::Origin)
         {
-            SystemVectorType mapped_destination_kinematics(expanded_mapper.size1(), 0.0);
+            SystemVectorType mapped_destination_kinematics = CreateFilled<SystemVectorType>(expanded_mapper.size1(), 0.0);
             TSparseSpace::Mult(expanded_mapper, destination_kinematics, mapped_destination_kinematics);
             rUnbalancedKinematics -= mapped_destination_kinematics;
         }
@@ -208,7 +208,7 @@ namespace Kratos
             : time_ratio * mFinalOriginInterfaceKinematics + (1.0 - time_ratio) * mInitialOriginInterfaceKinematics;
 
         if (mLagrangeDefinedOn == SolverIndex::Destination) {
-            SystemVectorType mapped_interpolated_origin_kinematics(expanded_mapper.size1(), 0.0);
+            SystemVectorType mapped_interpolated_origin_kinematics = CreateFilled<SystemVectorType>(expanded_mapper.size1(), 0.0);
             TSparseSpace::Mult(expanded_mapper, interpolated_origin_kinematics, mapped_interpolated_origin_kinematics);
             rUnbalancedKinematics += mapped_interpolated_origin_kinematics;
         }
@@ -258,7 +258,7 @@ namespace Kratos
                 << ". Please check newmark properties in the cosim params align with individual solver time schemes.\n";
         }
 
-        DenseMatrixType temp(rInterfaceMP.NumberOfNodes() * dim, domain_dofs, 0.0);
+        DenseMatrixType temp = CreateFilled<DenseMatrixType>(rInterfaceMP.NumberOfNodes() * dim, domain_dofs, 0.0);
 
         block_for_each(rInterfaceMP.Nodes(), [&](const Node& rNode)
             {
@@ -371,7 +371,7 @@ namespace Kratos
         const bool is_implicit = (solverIndex == SolverIndex::Origin) ? mIsImplicitOrigin : mIsImplicitDestination;
 
         // Apply acceleration correction
-        SystemVectorType accel_corrections(rUnitResponse.size1(),0.0);
+        SystemVectorType accel_corrections = CreateFilled<SystemVectorType>(rUnitResponse.size1(), 0.0);
         TSparseSpace::Mult(rUnitResponse, rLagrangeVec, accel_corrections);
         AddCorrectionToDomain(pDomainModelPart, ACCELERATION, accel_corrections, is_implicit);
 
@@ -650,7 +650,7 @@ namespace Kratos
         const SizeType interface_dofs = rProjector.size1();
         const SizeType dim = rDomain.ElementsBegin()->GetGeometry().WorkingSpaceDimension();
 
-        DenseMatrixType result(rUnitResponse.size1(), rUnitResponse.size2(), 0.0);
+        DenseMatrixType result = CreateFilled<DenseMatrixType>(rUnitResponse.size1(), rUnitResponse.size2(), 0.0);
 
         IndexPartition<>(interface_dofs).for_each([&](SizeType i)
             {
@@ -690,7 +690,7 @@ namespace Kratos
         SparseMatrixType effective_mass = (*pK) * (dt * dt * beta);
 
         //auto start = std::chrono::system_clock::now();
-        DenseMatrixType result(rUnitResponse.size1(), rUnitResponse.size2(),0.0);
+        DenseMatrixType result = CreateFilled<DenseMatrixType>(rUnitResponse.size1(), rUnitResponse.size2(), 0.0);
 
         Parameters solver_parameters(mParameters["linear_solver_settings"]);
         if (!solver_parameters.Has("solver_type")) solver_parameters.AddString("solver_type", "skyline_lu_factorization");
