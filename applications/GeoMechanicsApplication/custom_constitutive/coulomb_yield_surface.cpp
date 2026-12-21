@@ -53,7 +53,8 @@ Geo::KappaDependentFunction MakeFrictionAngleCalculator(const Properties& rMater
         const auto converted_coefficients =
             UblasUtilities::CreateVector({MathUtils<>::DegreesToRadians(coefficients(0)), coefficients(1)});
         return FunctionObjectUtilities::MakeExponentialFunction(
-            ConstitutiveLawUtilities::GetFrictionAngleInRadians(rMaterialProperties), converted_coefficients);
+            GeoMechanicsConstitutiveLawUtilities::GetFrictionAngleInRadians(rMaterialProperties),
+            converted_coefficients);
     }
 
     KRATOS_ERROR << "Cannot create a kappa-dependent function for the friction angle of material "
@@ -76,7 +77,7 @@ Geo::KappaDependentFunction MakeCohesionCalculator(const Properties& rMaterialPr
 
     if (hardening_type == "exponential") {
         return FunctionObjectUtilities::MakeExponentialFunction(
-            ConstitutiveLawUtilities::GetCohesion(rMaterialProperties),
+            GeoMechanicsConstitutiveLawUtilities::GetCohesion(rMaterialProperties),
             rMaterialProperties[GEO_COHESION_FUNCTION_COEFFICIENTS]);
     }
 
