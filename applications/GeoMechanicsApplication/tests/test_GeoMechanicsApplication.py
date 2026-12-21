@@ -77,6 +77,7 @@ from test_piecewise_linear_moment_capacity import KratosGeoMechanicsPiecewiseLin
 from test_udsm_serialization import KratosGeoMechanicsUDSMSerializationTest
 from test_Muskat import KratosGeoMechanicsMuskatTests
 from test_bishop_slope_stability import KratosGeoMechanicsBishopSlopeStabilityTests
+from test_seepage import KratosGeoMechanicsSeepageTests
 
 def AssembleTestSuites():
     ''' Populates the test suites to run.
@@ -140,6 +141,7 @@ def AssembleTestSuites():
                         KratosGeoMechanicsPiecewiseLinearMomentCapacityTests,
                         KratosGeoMechanicsUDSMSerializationTest,
                         KratosGeoMechanicsMuskatTests,
+                        KratosGeoMechanicsSeepageTests,
                         ]
 
     night_test_cases = [
