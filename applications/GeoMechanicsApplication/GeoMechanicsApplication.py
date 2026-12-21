@@ -19,6 +19,8 @@ ResidualBasedBlockBuilderAndSolverWithMassAndDamping = (
 FindNeighbourElementsOfConditionsProcess = (
     KratosGeo.FindNeighbourElementsOfConditionsProcess
 )
+CreateGeoMechanicsResidualCriterion = KratosGeo.CreateGeoMechanicsResidualCriterion
+GeoMechanicsResidualCriteria = KratosGeo.GeoMechanicsResidualCriteria
 
 # Schemes
 BackwardEulerQuasistaticPwScheme = KratosGeo.BackwardEulerQuasistaticPwScheme
@@ -108,6 +110,7 @@ TOTAL_DISPLACEMENT_Y = KratosGeo.TOTAL_DISPLACEMENT_Y
 UMAT_PARAMETERS = KratosGeo.UMAT_PARAMETERS
 WIND_SPEED = KratosGeo.WIND_SPEED
 RETENTION_LAW = KratosGeo.RETENTION_LAW
+OCR = KratosGeo.OCR
 
 # Try to import component variables from the base C++ module
 _component_vars = [

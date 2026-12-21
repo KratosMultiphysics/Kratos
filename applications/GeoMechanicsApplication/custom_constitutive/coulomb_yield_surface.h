@@ -26,6 +26,12 @@ namespace Kratos
 {
 
 class CheckProperties;
+class Serializer;
+
+namespace Geo
+{
+class PQTheta;
+} // namespace Geo
 
 class KRATOS_API(GEO_MECHANICS_APPLICATION) CoulombYieldSurface
 {
@@ -43,6 +49,7 @@ public:
 
     [[nodiscard]] double YieldFunctionValue(const Geo::SigmaTau& rSigmaTau) const;
     [[nodiscard]] double YieldFunctionValue(const Geo::PrincipalStresses& rPrincipalStresses) const;
+    [[nodiscard]] double YieldFunctionValue(const Geo::PQTheta& rPQTheta) const;
 
     [[nodiscard]] Vector DerivativeOfFlowFunction(const Geo::SigmaTau&,
                                                   Geo::PrincipalStresses::AveragingType AveragingType =
@@ -72,7 +79,7 @@ private:
     void CheckHardeningTypeAndCoefficients(const Variable<Vector>& rCoefficientsVariable,
                                            const CheckProperties&  rChecker) const;
 
-    friend class Serializer;
+    friend Serializer;
     void save(Serializer& rSerializer) const;
     void load(Serializer& rSerializer);
 
