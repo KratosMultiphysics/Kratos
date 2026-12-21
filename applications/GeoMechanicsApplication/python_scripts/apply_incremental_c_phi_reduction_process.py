@@ -19,14 +19,17 @@ def Factory(settings, model):
         "failure_criterion": {
             "type": "non_convergence",
             "stop_stiffness_ratio": 0.02,
-            "extrapolation_points": 3
+            "extrapolation_points": 3,
+            "reference_displacement": 0.0,
+            "stop_flexibility": 3.0
         },
         "retry": {
             "max_cuts": 0,
             "cut_factor": 0.5,
             "bracket_tolerance": 0.0,
             "bracket_max_increment": 0.05,
-            "bracket_max_stiffness_ratio": 0.3
+            "bracket_max_stiffness_ratio": 0.3,
+            "bracket_min_flexibility": 0.0
         },
         "adaptive_increment": {
             "displacement_measure": "max_norm",
@@ -36,7 +39,9 @@ def Factory(settings, model):
             "max_growth_factor": 1.5,
             "target_factor": 0.0,
             "target_approach_fraction": 0.25,
-            "reference_slope_min_factor": 0.0
+            "reference_slope_min_factor": 0.0,
+            "increment_rule": "relative_slope",
+            "flexibility_step": 0.02
         },
         "srf_indicators": {
             "enabled": false,

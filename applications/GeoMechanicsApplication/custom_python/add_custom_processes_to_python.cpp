@@ -189,6 +189,7 @@ void AddCustomProcessesToPython(const pybind11::module& m)
         .def("GetTotalNumberOfCuts", &ApplyIncrementalCPhiReductionProcess::GetTotalNumberOfCuts)
         .def("GetStopReason", &ApplyIncrementalCPhiReductionProcess::GetStopReason)
         .def("GetStiffnessRatio", &ApplyIncrementalCPhiReductionProcess::GetStiffnessRatio)
+        .def("GetFlexibility", &ApplyIncrementalCPhiReductionProcess::GetFlexibility)
         .def("GetFactorOfSafety", &ApplyIncrementalCPhiReductionProcess::GetFactorOfSafety)
         .def("CutIncrementAfterNonConvergence",
              &ApplyIncrementalCPhiReductionProcess::CutIncrementAfterNonConvergence)

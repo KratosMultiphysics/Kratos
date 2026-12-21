@@ -46,6 +46,7 @@ public:
     [[nodiscard]] std::size_t GetTotalNumberOfCuts() const;
     [[nodiscard]] std::string GetStopReason() const;
     [[nodiscard]] double      GetStiffnessRatio() const;
+    [[nodiscard]] double      GetFlexibility() const;
     [[nodiscard]] double      GetFactorOfSafety() const;
     bool                      CutIncrementAfterNonConvergence();
     [[nodiscard]] std::size_t GetTrialNumber() const;
@@ -82,6 +83,7 @@ private:
     // A failed trial is only an upper bound when the slope is already softening (last k/k0 below this
     // value): failures while the slope is still stiff are failures of the iteration, not of the slope.
     double                mBracketMaxStiffnessRatio;
+    double                mBracketMinFlexibility = 0.0;
     std::optional<double> mUpperBound;
     bool                  mStoppedByBracket = false;
 
@@ -101,6 +103,14 @@ private:
     bool                  mStoppedByStiffness = false;
     std::optional<double> mExtrapolatedFactor;
 
+    // "flexibility" failure criterion: stop when (du_max/dF) / mReferenceDisplacement between the last two
+    // converged steps reaches mStopFlexibility; the factor of safety is that converged factor. The value is
+    // computed (and reported) whenever mReferenceDisplacement > 0, whatever the criterion.
+    double mReferenceDisplacement = 0.0;
+    double mStopFlexibility       = 3.0;
+    double mFlexibility           = 0.0;
+    bool   mStoppedByFlexibility  = false;
+
     // "adaptive" strategy: the increment follows the slope of a displacement measure versus the
     // factor, so that every step produces roughly the same displacement increment as the first ones
     std::string              mDisplacementMeasure;
@@ -112,6 +122,10 @@ private:
     std::vector<std::pair<double, double>> mConvergedFactorsAndDisplacements;
     std::optional<double>    mReferenceSlope;
     double                   mReferenceSlopeMinFactor = 0.0;
+    // "relative_slope" (default): dF = dF_0 * slope_ref / slope. "flexibility": dF = mFlexibilityStep / N,
+    // N = (du/dF)/u_ref (needs failure_criterion.reference_displacement)
+    std::string              mIncrementRule = "relative_slope";
+    double                   mFlexibilityStep = 0.02;
 
     [[nodiscard]] bool IsListCompleted() const;
 
@@ -124,6 +138,10 @@ private:
     [[nodiscard]] double CalculateDisplacementMeasure() const;
 
     void UpdateSlope();
+
+    void UpdateFlexibility();
+
+    void UpdateFlexibilityFactorIncrement();
 
     void UpdateAdaptiveFactorIncrement(double Slope);
 

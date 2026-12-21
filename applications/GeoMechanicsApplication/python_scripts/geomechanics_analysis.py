@@ -138,6 +138,7 @@ class GeoMechanicsAnalysis(AnalysisStage):
                        "last_converged_factor": process.GetLastConvergedFactor(),
                        "stop_reason": process.GetStopReason(),
                        "stiffness_ratio": process.GetStiffnessRatio(),
+                       "flexibility": process.GetFlexibility(),
                        "converged_steps": process.GetTrialNumber(),
                        "cuts": process.GetTotalNumberOfCuts()}
             with open("c_phi_factor_of_safety.json", "w") as summary_file:

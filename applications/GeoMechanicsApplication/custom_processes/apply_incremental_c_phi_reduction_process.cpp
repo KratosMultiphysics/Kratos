@@ -65,7 +65,9 @@ Parameters GetAdaptiveIncrementSettings(const Parameters& rProcessSettings)
         "max_growth_factor": 1.5,
         "target_factor": 0.0,
         "target_approach_fraction": 0.25,
-        "reference_slope_min_factor": 0.0
+        "reference_slope_min_factor": 0.0,
+        "increment_rule": "relative_slope",
+        "flexibility_step": 0.02
     })"));
     return settings;
 }
@@ -79,7 +81,8 @@ Parameters GetRetrySettings(const Parameters& rProcessSettings)
         "cut_factor": 0.5,
         "bracket_tolerance": 0.0,
         "bracket_max_increment": 0.05,
-        "bracket_max_stiffness_ratio": 0.3
+        "bracket_max_stiffness_ratio": 0.3,
+        "bracket_min_flexibility": 0.0
     })"));
     return settings;
 }
@@ -93,7 +96,9 @@ Parameters GetFailureCriterionSettings(const Parameters& rProcessSettings)
     {
         "type": "non_convergence",
         "stop_stiffness_ratio": 0.02,
-        "extrapolation_points": 3
+        "extrapolation_points": 3,
+        "reference_displacement": 0.0,
+        "stop_flexibility": 3.0
     })"));
     return settings;
 }
@@ -156,6 +161,8 @@ ApplyIncrementalCPhiReductionProcess::ApplyIncrementalCPhiReductionProcess(
     mTargetFactor            = adaptive_settings["target_factor"].GetDouble();
     mTargetApproachFraction  = adaptive_settings["target_approach_fraction"].GetDouble();
     mReferenceSlopeMinFactor = adaptive_settings["reference_slope_min_factor"].GetDouble();
+    mIncrementRule           = adaptive_settings["increment_rule"].GetString();
+    mFlexibilityStep         = adaptive_settings["flexibility_step"].GetDouble();
     KRATOS_ERROR_IF(mTargetFactor > 0.0 && (mTargetApproachFraction <= 0.0 || mTargetApproachFraction > 1.0))
         << "adaptive_increment.target_approach_fraction must be in (0, 1]." << std::endl;
 
@@ -167,6 +174,7 @@ ApplyIncrementalCPhiReductionProcess::ApplyIncrementalCPhiReductionProcess(
     mBracketTolerance    = retry_settings["bracket_tolerance"].GetDouble();
     mBracketMaxIncrement = retry_settings["bracket_max_increment"].GetDouble();
     mBracketMaxStiffnessRatio = retry_settings["bracket_max_stiffness_ratio"].GetDouble();
+    mBracketMinFlexibility    = retry_settings["bracket_min_flexibility"].GetDouble();
 
     const auto failure_settings = GetFailureCriterionSettings(rProcessSettings);
     mFailureCriterion           = failure_settings["type"].GetString();
@@ -174,6 +182,8 @@ ApplyIncrementalCPhiReductionProcess::ApplyIncrementalCPhiReductionProcess(
     const auto points           = failure_settings["extrapolation_points"].GetInt();
     KRATOS_ERROR_IF(points < 2) << "failure_criterion.extrapolation_points must be at least 2." << std::endl;
     mExtrapolationPoints = static_cast<std::size_t>(points);
+    mReferenceDisplacement = failure_settings["reference_displacement"].GetDouble();
+    mStopFlexibility       = failure_settings["stop_flexibility"].GetDouble();
 }
 
 void ApplyIncrementalCPhiReductionProcess::ExecuteInitializeSolutionStep()
@@ -206,7 +216,7 @@ void ApplyIncrementalCPhiReductionProcess::ExecuteFinalizeSolutionStep()
         return;
     }
 
-    if (mTrialNumber < mMaxTrials && !mStoppedByStiffness) {
+    if (mTrialNumber < mMaxTrials && !mStoppedByStiffness && !mStoppedByFlexibility) {
         AdvanceFactor();
     }
 }
@@ -218,6 +228,7 @@ void ApplyIncrementalCPhiReductionProcess::ExecuteFinalize()
             << "Last converged safety factor F = " << *mLastConvergedFactor << std::endl;
         KRATOS_INFO("ApplyIncrementalCPhiReductionProcess")
             << "Stop reason: " << GetStopReason() << ", stiffness ratio k/k0 = " << GetStiffnessRatio()
+            << ", flexibility (du/dF)/u_ref = " << GetFlexibility()
             << ", factor of safety F = " << GetFactorOfSafety() << std::endl;
     }
 }
@@ -242,9 +253,19 @@ int ApplyIncrementalCPhiReductionProcess::Check()
     KRATOS_ERROR_IF_NOT(std::isfinite(mTrialFactor) && mTrialFactor > 0.0)
         << "initial_factor must be finite and greater than zero." << std::endl;
     KRATOS_ERROR_IF(mMaxTrials == 0) << "max_trials must be greater than zero." << std::endl;
-    KRATOS_ERROR_IF(mFailureCriterion != "non_convergence" && mFailureCriterion != "stiffness_ratio")
+    KRATOS_ERROR_IF(mFailureCriterion != "non_convergence" && mFailureCriterion != "stiffness_ratio" &&
+                    mFailureCriterion != "flexibility")
         << "Unsupported failure_criterion.type: " << mFailureCriterion
-        << ". The available types are 'non_convergence' and 'stiffness_ratio'." << std::endl;
+        << ". The available types are 'non_convergence', 'stiffness_ratio' and 'flexibility'." << std::endl;
+    if (mFailureCriterion == "flexibility") {
+        KRATOS_ERROR_IF_NOT(std::isfinite(mReferenceDisplacement) && mReferenceDisplacement > 0.0)
+            << "failure_criterion.reference_displacement must be greater than zero (e.g. gamma H^2 / E)."
+            << std::endl;
+        KRATOS_ERROR_IF_NOT(std::isfinite(mStopFlexibility) && mStopFlexibility > 0.0)
+            << "failure_criterion.stop_flexibility must be greater than zero." << std::endl;
+        KRATOS_ERROR_IF(mIncrementStrategy == "adaptive" && mDisplacementMeasure != "max_norm")
+            << "The 'flexibility' criterion uses the max_norm displacement measure." << std::endl;
+    }
     KRATOS_ERROR_IF_NOT(mStopStiffnessRatio > 0.0 && mStopStiffnessRatio < 1.0)
         << "failure_criterion.stop_stiffness_ratio must be in the open interval (0, 1)." << std::endl;
     KRATOS_ERROR_IF_NOT(mCutFactor > 0.0 && mCutFactor < 1.0)
@@ -257,6 +278,17 @@ int ApplyIncrementalCPhiReductionProcess::Check()
             << "adaptive_increment requires 0 < min_increment <= max_increment." << std::endl;
         KRATOS_ERROR_IF(mMaxGrowthFactor < 1.0)
             << "adaptive_increment.max_growth_factor must be at least 1." << std::endl;
+        KRATOS_ERROR_IF(mIncrementRule != "relative_slope" && mIncrementRule != "flexibility")
+            << "Unsupported adaptive_increment.increment_rule: " << mIncrementRule
+            << ". The available rules are 'relative_slope' and 'flexibility'." << std::endl;
+        if (mIncrementRule == "flexibility") {
+            KRATOS_ERROR_IF_NOT(mReferenceDisplacement > 0.0)
+                << "increment_rule 'flexibility' requires failure_criterion.reference_displacement > 0." << std::endl;
+            KRATOS_ERROR_IF_NOT(std::isfinite(mFlexibilityStep) && mFlexibilityStep > 0.0)
+                << "adaptive_increment.flexibility_step must be greater than zero." << std::endl;
+            KRATOS_ERROR_IF(mDisplacementMeasure != "max_norm")
+                << "increment_rule 'flexibility' uses the max_norm displacement measure." << std::endl;
+        }
         if (mDisplacementMeasure == "monitored_nodes") {
             KRATOS_ERROR_IF(mMonitoredNodeIds.empty())
                 << "The 'monitored_nodes' displacement measure requires monitored_node_ids." << std::endl;
@@ -320,6 +352,7 @@ std::size_t ApplyIncrementalCPhiReductionProcess::GetTotalNumberOfCuts() const
 std::string ApplyIncrementalCPhiReductionProcess::GetStopReason() const
 {
     if (mStoppedByStiffness) return "stiffness_ratio";
+    if (mStoppedByFlexibility) return "flexibility";
     if (mStoppedByBracket) return "bracket";
     if (mStoppedByNonConvergence) return "non_convergence";
     if (IsListCompleted()) return "list_completed";
@@ -332,10 +365,14 @@ double ApplyIncrementalCPhiReductionProcess::GetStiffnessRatio() const
     return mFactorsAndStiffnessRatios.empty() ? 1.0 : mFactorsAndStiffnessRatios.back().second;
 }
 
+double ApplyIncrementalCPhiReductionProcess::GetFlexibility() const { return mFlexibility; }
+
 double ApplyIncrementalCPhiReductionProcess::GetFactorOfSafety() const
 {
     const auto last_converged_factor = GetLastConvergedFactor();
-    if (mFailureCriterion == "non_convergence") return last_converged_factor;
+    // "flexibility": the factor where the criterion was reached; if the reduction stopped before (failed
+    // trials, bracket), the last converged factor is the fallback (check GetStopReason / GetFlexibility)
+    if (mFailureCriterion == "non_convergence" || mFailureCriterion == "flexibility") return last_converged_factor;
 
     // With the stiffness criterion the factor of safety never comes from non-convergence; when the
     // reduction stops before reaching the criterion, the extrapolation of k -> 0 is still the best estimate
@@ -348,11 +385,21 @@ bool ApplyIncrementalCPhiReductionProcess::CutIncrementAfterNonConvergence()
 {
     const auto is_small_increment = mLastConvergedFactor.has_value() &&
                                     mTrialFactor - *mLastConvergedFactor <= mBracketMaxIncrement + 1e-12;
-    const auto is_softening = GetStiffnessRatio() < mBracketMaxStiffnessRatio;
+    // With bracket_min_flexibility > 0 the softening check uses the physical flexibility N instead of k/k0
+    // (with an elastic start k0 is elastic and k/k0 ~ 0 always, so k/k0 would accept any numerical failure)
+    const auto use_flexibility = mBracketMinFlexibility > 0.0;
+    const auto is_softening    = use_flexibility ? mFlexibility >= mBracketMinFlexibility
+                                                 : GetStiffnessRatio() < mBracketMaxStiffnessRatio;
     if (mBracketTolerance > 0.0 && is_small_increment && !is_softening) {
-        KRATOS_INFO("ApplyIncrementalCPhiReductionProcess")
-            << "Failed trial at F = " << mTrialFactor << " not taken as upper bound: k/k0 = "
-            << GetStiffnessRatio() << " >= " << mBracketMaxStiffnessRatio << " (slope still stiff)" << std::endl;
+        if (use_flexibility) {
+            KRATOS_INFO("ApplyIncrementalCPhiReductionProcess")
+                << "Failed trial at F = " << mTrialFactor << " not taken as upper bound: (du/dF)/u_ref = "
+                << mFlexibility << " < " << mBracketMinFlexibility << " (slope still stiff)" << std::endl;
+        } else {
+            KRATOS_INFO("ApplyIncrementalCPhiReductionProcess")
+                << "Failed trial at F = " << mTrialFactor << " not taken as upper bound: k/k0 = "
+                << GetStiffnessRatio() << " >= " << mBracketMaxStiffnessRatio << " (slope still stiff)" << std::endl;
+        }
     }
     if (mBracketTolerance > 0.0 && is_small_increment && is_softening) {
         mUpperBound = mUpperBound.has_value() ? std::min(*mUpperBound, mTrialFactor) : mTrialFactor;
@@ -394,7 +441,7 @@ std::size_t ApplyIncrementalCPhiReductionProcess::GetTrialNumber() const
 
 bool ApplyIncrementalCPhiReductionProcess::IsFinished() const
 {
-    return mTrialNumber >= mMaxTrials || mStoppedByNonConvergence || mStoppedByStiffness ||
+    return mTrialNumber >= mMaxTrials || mStoppedByNonConvergence || mStoppedByStiffness || mStoppedByFlexibility ||
            mStoppedByBracket || IsListCompleted();
 }
 
@@ -459,6 +506,10 @@ double ApplyIncrementalCPhiReductionProcess::CalculateDisplacementMeasure() cons
 void ApplyIncrementalCPhiReductionProcess::UpdateSlope()
 {
     mConvergedFactorsAndDisplacements.emplace_back(mTrialFactor, CalculateDisplacementMeasure());
+    UpdateFlexibility();
+    if (mStoppedByFlexibility) return;
+    const auto use_flexibility_rule = mIncrementStrategy == "adaptive" && mIncrementRule == "flexibility";
+    if (use_flexibility_rule) UpdateFlexibilityFactorIncrement();
     if (mConvergedFactorsAndDisplacements.size() <= mSlopeAveragingSteps) return;
 
     // Secant slope du/dF over the last mSlopeAveragingSteps converged steps
@@ -498,8 +549,31 @@ void ApplyIncrementalCPhiReductionProcess::UpdateSlope()
         }
     }
 
-    if (mIncrementStrategy == "adaptive") {
+    if (mIncrementStrategy == "adaptive" && !use_flexibility_rule) {
         UpdateAdaptiveFactorIncrement(slope);
+    }
+}
+
+void ApplyIncrementalCPhiReductionProcess::UpdateFlexibility()
+{
+    // Physical failure criterion: dimensionless flexibility (du_max/dF) / u_ref between the last two converged
+    // steps, with a fixed displacement scale u_ref (e.g. gamma H^2 / E). Unlike k/k0 it does not depend on the
+    // first steps (an elastic start gives du/dF ~ 0 there). Failure when a small strength loss produces a
+    // displacement of the order of the elastic one: the F-u curve has become (almost) horizontal.
+    if (mReferenceDisplacement <= 0.0 || mConvergedFactorsAndDisplacements.size() < 2) return;
+    const auto& [factor, displacement] = mConvergedFactorsAndDisplacements.back();
+    const auto& [previous_factor, previous_displacement] =
+        mConvergedFactorsAndDisplacements[mConvergedFactorsAndDisplacements.size() - 2];
+    if (factor <= previous_factor) return;
+    mFlexibility = std::abs(displacement - previous_displacement) / (factor - previous_factor) / mReferenceDisplacement;
+    KRATOS_INFO("ApplyIncrementalCPhiReductionProcess")
+        << "Flexibility (du/dF)/u_ref = " << mFlexibility << std::endl;
+
+    if (mFailureCriterion == "flexibility" && mFlexibility >= mStopFlexibility) {
+        mStoppedByFlexibility = true;
+        KRATOS_INFO("ApplyIncrementalCPhiReductionProcess")
+            << "(du/dF)/u_ref = " << mFlexibility << " >= " << mStopFlexibility
+            << ": failure reached, factor of safety F = " << factor << std::endl;
     }
 }
 
@@ -522,6 +596,19 @@ std::optional<double> ApplyIncrementalCPhiReductionProcess::ExtrapolateFactorAtZ
     if (variance <= 0.0 || covariance >= 0.0) return std::nullopt;
     const auto extrapolated_factor = mean_factor - mean_ratio * variance / covariance;
     return std::max(extrapolated_factor, GetLastConvergedFactor());
+}
+
+void ApplyIncrementalCPhiReductionProcess::UpdateFlexibilityFactorIncrement()
+{
+    // Same displacement increment per step in absolute terms: du ~ flexibility_step * u_ref, i.e.
+    // dF = flexibility_step / N with N = (du/dF)/u_ref. Steps shrink by themselves when N grows towards
+    // failure; unlike the relative_slope rule it does not depend on the (elastic, ~0) first slope.
+    if (mConvergedFactorsAndDisplacements.size() < 2) return;
+    const auto target_increment = mFlexibility > 0.0 ? mFlexibilityStep / mFlexibility : mMaxFactorIncrement;
+    mFactorIncrement = std::clamp(std::min(target_increment, mFactorIncrement * mMaxGrowthFactor),
+                                  mMinFactorIncrement, mMaxFactorIncrement);
+    KRATOS_INFO("ApplyIncrementalCPhiReductionProcess")
+        << "Flexibility rule: N = " << mFlexibility << ", next factor increment = " << mFactorIncrement << std::endl;
 }
 
 void ApplyIncrementalCPhiReductionProcess::UpdateAdaptiveFactorIncrement(double Slope)
