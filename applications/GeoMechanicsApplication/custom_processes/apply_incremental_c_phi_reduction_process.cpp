@@ -64,7 +64,8 @@ Parameters GetAdaptiveIncrementSettings(const Parameters& rProcessSettings)
         "max_increment": 0.2,
         "max_growth_factor": 1.5,
         "target_factor": 0.0,
-        "target_approach_fraction": 0.25
+        "target_approach_fraction": 0.25,
+        "reference_slope_min_factor": 0.0
     })"));
     return settings;
 }
@@ -128,7 +129,7 @@ ApplyIncrementalCPhiReductionProcess::ApplyIncrementalCPhiReductionProcess(
     : mrModelParts(ProcessUtilities::GetModelPartsFromSettings(
           rModel, rProcessSettings, ApplyIncrementalCPhiReductionProcess::Info())),
       mIncrementStrategy(rProcessSettings["increment_strategy"].GetString()),
-      mTrialFactor(1.0),
+      mTrialFactor(rProcessSettings.Has("initial_factor") ? rProcessSettings["initial_factor"].GetDouble() : 1.0),
       mLastConvergedFactor(std::nullopt),
       mInitialFactorIncrement(rProcessSettings["factor_increment"].GetDouble()),
       mFactorIncrement(mInitialFactorIncrement),
@@ -154,6 +155,7 @@ ApplyIncrementalCPhiReductionProcess::ApplyIncrementalCPhiReductionProcess(
     mMaxGrowthFactor     = adaptive_settings["max_growth_factor"].GetDouble();
     mTargetFactor            = adaptive_settings["target_factor"].GetDouble();
     mTargetApproachFraction  = adaptive_settings["target_approach_fraction"].GetDouble();
+    mReferenceSlopeMinFactor = adaptive_settings["reference_slope_min_factor"].GetDouble();
     KRATOS_ERROR_IF(mTargetFactor > 0.0 && (mTargetApproachFraction <= 0.0 || mTargetApproachFraction > 1.0))
         << "adaptive_increment.target_approach_fraction must be in (0, 1]." << std::endl;
 
@@ -235,6 +237,10 @@ int ApplyIncrementalCPhiReductionProcess::Check()
     }
     KRATOS_ERROR_IF_NOT(std::isfinite(mInitialFactorIncrement) && mInitialFactorIncrement > 0.0)
         << "factor_increment must be finite and greater than zero." << std::endl;
+    // initial_factor < 1 starts the reduction from a stronger material (c*1/F, tan(phi)*1/F), so the plastic
+    // redistribution builds up gradually instead of in the first step; the reduction then passes through F = 1.
+    KRATOS_ERROR_IF_NOT(std::isfinite(mTrialFactor) && mTrialFactor > 0.0)
+        << "initial_factor must be finite and greater than zero." << std::endl;
     KRATOS_ERROR_IF(mMaxTrials == 0) << "max_trials must be greater than zero." << std::endl;
     KRATOS_ERROR_IF(mFailureCriterion != "non_convergence" && mFailureCriterion != "stiffness_ratio")
         << "Unsupported failure_criterion.type: " << mFailureCriterion
@@ -463,6 +469,10 @@ void ApplyIncrementalCPhiReductionProcess::UpdateSlope()
     const auto slope = (displacement - previous_displacement) / (factor - previous_factor);
 
     if (!mReferenceSlope.has_value()) {
+        // With an elastic start (initial_factor < 1) the first steps do not move (u constant in F): a reference
+        // slope taken there is ~0 and makes k/k0 and the adaptive increment meaningless. Only take it from
+        // reference_slope_min_factor on (default 0: first positive slope, as before).
+        if (previous_factor < mReferenceSlopeMinFactor) return;
         if (slope > 0.0) {
             mReferenceSlope = slope;
             KRATOS_INFO("ApplyIncrementalCPhiReductionProcess")
@@ -574,16 +584,16 @@ double ApplyIncrementalCPhiReductionProcess::GetAndCheckFrictionAngle(
 
 double ApplyIncrementalCPhiReductionProcess::CalculateReducedCohesion(double Cohesion, double Factor)
 {
-    KRATOS_ERROR_IF_NOT(std::isfinite(Factor) && Factor >= 1.0)
-        << "Safety factor F must be finite and greater than or equal to 1." << std::endl;
+    KRATOS_ERROR_IF_NOT(std::isfinite(Factor) && Factor > 0.0)
+        << "Safety factor F must be finite and greater than zero." << std::endl;
     return Cohesion / Factor;
 }
 
 double ApplyIncrementalCPhiReductionProcess::CalculateReducedFrictionAngle(double FrictionAngle,
                                                                            double Factor)
 {
-    KRATOS_ERROR_IF_NOT(std::isfinite(Factor) && Factor >= 1.0)
-        << "Safety factor F must be finite and greater than or equal to 1." << std::endl;
+    KRATOS_ERROR_IF_NOT(std::isfinite(Factor) && Factor > 0.0)
+        << "Safety factor F must be finite and greater than zero." << std::endl;
     const auto tangent = std::tan(MathUtils<>::DegreesToRadians(FrictionAngle)) / Factor;
     return std::atan(tangent) * 180.0 / Globals::Pi;
 }

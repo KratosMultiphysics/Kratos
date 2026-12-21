@@ -111,6 +111,7 @@ private:
     double                   mMaxGrowthFactor;
     std::vector<std::pair<double, double>> mConvergedFactorsAndDisplacements;
     std::optional<double>    mReferenceSlope;
+    double                   mReferenceSlopeMinFactor = 0.0;
 
     [[nodiscard]] bool IsListCompleted() const;
 

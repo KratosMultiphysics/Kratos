@@ -11,6 +11,7 @@ def Factory(settings, model):
     {
         "model_part_name": "",
         "increment_strategy": "fixed",
+        "initial_factor": 1.0,
         "factor_increment": 0.1,
         "factor_list": [],
         "max_trials": 50,
@@ -34,7 +35,8 @@ def Factory(settings, model):
             "max_increment": 0.2,
             "max_growth_factor": 1.5,
             "target_factor": 0.0,
-            "target_approach_fraction": 0.25
+            "target_approach_fraction": 0.25,
+            "reference_slope_min_factor": 0.0
         },
         "srf_indicators": {
             "enabled": false,
