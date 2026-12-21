@@ -1,0 +1,152 @@
+// KRATOS___
+//     //   ) )
+//    //         ___      ___
+//   //  ____  //___) ) //   ) )
+//  //    / / //       //   / /
+// ((____/ / ((____   ((___/ /  MECHANICS
+//
+//  License:         geo_mechanics_application/license.txt
+//
+//  Main authors:    Gennady Markelov
+//
+
+#include "custom_utilities/lower_order_pressure_basis.h"
+#include "geometries/hexahedra_3d_8.h"
+#include "geometries/line_2d_2.h"
+#include "geometries/quadrilateral_2d_4.h"
+#include "geometries/quadrilateral_3d_4.h"
+#include "geometries/tetrahedra_3d_4.h"
+#include "geometries/triangle_2d_3.h"
+#include "geometries/triangle_3d_3.h"
+#include "utilities/math_utils.h"
+
+#include <algorithm>
+
+namespace
+{
+
+using namespace Kratos;
+
+struct LowerOrderDefinition {
+    // Only used to evaluate the lower-order shape functions in local coordinates
+    Geometry<Node>::Pointer  p_lower_order_geometry;
+    std::vector<std::size_t> pressure_node_indices;
+};
+
+template <typename TLowerOrderGeometry>
+LowerOrderDefinition MakeDefinition(const Geometry<Node>& rDisplacementGeometry,
+                                    const std::vector<std::size_t>& rPressureNodeIndices)
+{
+    auto nodes = PointerVector<Node>{};
+    for (const auto index : rPressureNodeIndices) {
+        nodes.push_back(rDisplacementGeometry.pGetPoint(index));
+    }
+    return {Kratos::make_shared<TLowerOrderGeometry>(nodes), rPressureNodeIndices};
+}
+
+LowerOrderDefinition GetLowerOrderDefinition(const Geometry<Node>& rDisplacementGeometry)
+{
+    switch (rDisplacementGeometry.GetGeometryType()) {
+        using enum GeometryData::KratosGeometryType;
+    case Kratos_Line2D3:
+        return MakeDefinition<Line2D2<Node>>(rDisplacementGeometry, {0, 1});
+    case Kratos_Triangle2D6:
+        return MakeDefinition<Triangle2D3<Node>>(rDisplacementGeometry, {0, 1, 2});
+    case Kratos_Triangle3D6:
+        return MakeDefinition<Triangle3D3<Node>>(rDisplacementGeometry, {0, 1, 2});
+    case Kratos_Quadrilateral2D8:
+    case Kratos_Quadrilateral2D9:
+        return MakeDefinition<Quadrilateral2D4<Node>>(rDisplacementGeometry, {0, 1, 2, 3});
+    case Kratos_Quadrilateral3D8:
+    case Kratos_Quadrilateral3D9:
+        return MakeDefinition<Quadrilateral3D4<Node>>(rDisplacementGeometry, {0, 1, 2, 3});
+    case Kratos_Tetrahedra3D10:
+        return MakeDefinition<Tetrahedra3D4<Node>>(rDisplacementGeometry, {0, 1, 2, 3});
+    case Kratos_Hexahedra3D20:
+    case Kratos_Hexahedra3D27:
+        return MakeDefinition<Hexahedra3D8<Node>>(rDisplacementGeometry, {0, 1, 2, 3, 4, 5, 6, 7});
+    default:
+        KRATOS_ERROR << "Lower-order pressure basis is not available for geometry type "
+                     << rDisplacementGeometry.Name() << std::endl;
+    }
+}
+
+Matrix CalculateLowerOrderShapeFunctionsAtDisplacementNodes(const Geometry<Node>& rDisplacementGeometry,
+                                                            const Geometry<Node>& rLowerOrderGeometry)
+{
+    auto local_coordinates = Matrix{};
+    rDisplacementGeometry.PointsLocalCoordinates(local_coordinates);
+
+    auto result = Matrix{rDisplacementGeometry.PointsNumber(), rLowerOrderGeometry.PointsNumber()};
+    auto shape_functions_values = Vector{};
+    for (std::size_t i = 0; i < rDisplacementGeometry.PointsNumber(); ++i) {
+        // a 3 long array is expected even for local space dimensions 1 and 2
+        auto local_coordinate = array_1d<double, 3>{3, 0.0};
+        std::ranges::copy(row(local_coordinates, i), local_coordinate.begin());
+        rLowerOrderGeometry.ShapeFunctionsValues(shape_functions_values, local_coordinate);
+        row(result, i) = shape_functions_values;
+    }
+    return result;
+}
+
+} // namespace
+
+namespace Kratos
+{
+
+LowerOrderPressureBasis::LowerOrderPressureBasis(const Geometry<Node>& rDisplacementGeometry)
+{
+    KRATOS_TRY
+
+    const auto definition = GetLowerOrderDefinition(rDisplacementGeometry);
+
+    for (const auto index : definition.pressure_node_indices) {
+        mPressureNodes.push_back(rDisplacementGeometry.pGetPoint(index));
+    }
+    for (std::size_t i = 0; i < rDisplacementGeometry.PointsNumber(); ++i) {
+        if (std::ranges::find(definition.pressure_node_indices, i) == definition.pressure_node_indices.end()) {
+            mNonPressureNodeIndices.push_back(i);
+        }
+    }
+
+    const auto lower_order_values = CalculateLowerOrderShapeFunctionsAtDisplacementNodes(
+        rDisplacementGeometry, *definition.p_lower_order_geometry);
+
+    // Change of basis such that pressure shape function j equals one at pressure node j and zero
+    // at the other pressure nodes
+    const auto number_of_pressure_nodes = definition.pressure_node_indices.size();
+    auto values_at_pressure_nodes = Matrix{number_of_pressure_nodes, number_of_pressure_nodes};
+    for (std::size_t k = 0; k < number_of_pressure_nodes; ++k) {
+        row(values_at_pressure_nodes, k) = row(lower_order_values, definition.pressure_node_indices[k]);
+    }
+    auto   inverse_of_values_at_pressure_nodes = Matrix{};
+    double determinant                         = 0.0;
+    MathUtils<double>::InvertMatrix(values_at_pressure_nodes, inverse_of_values_at_pressure_nodes, determinant);
+
+    mTransformationMatrix = prod(lower_order_values, inverse_of_values_at_pressure_nodes);
+
+    KRATOS_CATCH("")
+}
+
+const PointerVector<Node>& LowerOrderPressureBasis::GetPressureNodes() const { return mPressureNodes; }
+
+std::size_t LowerOrderPressureBasis::GetNumberOfPressureNodes() const { return mPressureNodes.size(); }
+
+const std::vector<std::size_t>& LowerOrderPressureBasis::GetNonPressureNodeIndices() const
+{
+    return mNonPressureNodeIndices;
+}
+
+const Matrix& LowerOrderPressureBasis::GetTransformationMatrix() const { return mTransformationMatrix; }
+
+Matrix LowerOrderPressureBasis::CalculateShapeFunctionsValues(const Matrix& rDisplacementShapeFunctionsValues) const
+{
+    return prod(rDisplacementShapeFunctionsValues, mTransformationMatrix);
+}
+
+Matrix LowerOrderPressureBasis::CalculateShapeFunctionsGradients(const Matrix& rDisplacementShapeFunctionsGradients) const
+{
+    return prod(trans(mTransformationMatrix), rDisplacementShapeFunctionsGradients);
+}
+
+} // namespace Kratos
