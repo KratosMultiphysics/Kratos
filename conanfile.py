@@ -10,11 +10,8 @@ class KratosRecipe(ConanFile):
     default_options = {"unity_build": False}
 
     def layout(self):
+        self.folders.build_folder_vars = ["settings.build_type", "options.unity_build"]
         cmake_layout(self)
-        if self.options.unity_build:
-            build_dir = self.folders.build + "-Unity"
-            self.folders.generators = os.path.join(build_dir, "generators")
-            self.folders.build = build_dir
 
     def requirements(self):
         self.requires("eigen/5.0.1")
