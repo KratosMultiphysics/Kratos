@@ -11,6 +11,8 @@
 //
 
 // System includes
+#include <algorithm>
+#include <limits>
 
 // External includes
 
@@ -36,6 +38,212 @@ namespace
 {
     using GeometryType = ShiftedBoundaryMeshlessInterfaceUtility::GeometryType;
     using ModifiedShapeFunctionsFactoryType = ShiftedBoundaryMeshlessInterfaceUtility::ModifiedShapeFunctionsFactoryType;
+
+    // Surrogate edge: active element and local index of the face shared with a non-active element
+    using SurrogateEdgeType = std::pair<const Element*, std::size_t>;
+
+    /**
+     * @brief Add the surrogate edges of shell meshes (Triangle3D3) that contain the given surrogate boundary node
+     * @param rNode Node to be checked
+     * @param rSurrogateEdges Edges found so far, each edge is stored once
+     */
+    void AddSurrogateEdges(
+        const Node& rNode,
+        std::vector<SurrogateEdgeType>& rSurrogateEdges)
+    {
+        if (!rNode.Is(BOUNDARY) || !rNode.Has(NEIGHBOUR_ELEMENTS)) {
+            return;
+        }
+        const auto& r_node_neighs = rNode.GetValue(NEIGHBOUR_ELEMENTS);
+        for (std::size_t i_neigh = 0; i_neigh < r_node_neighs.size(); ++i_neigh) {
+            const auto p_elem = r_node_neighs(i_neigh).get();
+            if (p_elem == nullptr || !p_elem->Is(ACTIVE) || !p_elem->Has(NEIGHBOUR_ELEMENTS)) continue;
+            const auto& r_geom = p_elem->GetGeometry();
+            if (r_geom.GetGeometryType() != GeometryData::KratosGeometryType::Kratos_Triangle3D3) continue;
+            const auto& r_face_neighs = p_elem->GetValue(NEIGHBOUR_ELEMENTS);
+            for (std::size_t i_face = 0; i_face < 3; ++i_face) {
+                if (r_geom[i_face].Id() == rNode.Id()) continue; // Face i is opposite to node i
+                const auto p_neigh = r_face_neighs(i_face).get();
+                if (p_neigh == nullptr || p_neigh->Is(ACTIVE)) continue;
+                const SurrogateEdgeType edge(p_elem, i_face);
+                if (std::find(rSurrogateEdges.begin(), rSurrogateEdges.end(), edge) == rSurrogateEdges.end()) {
+                    rSurrogateEdges.push_back(edge);
+                }
+            }
+        }
+    }
+
+    /**
+     * @brief Penalty length of a cut shell element
+     * Mean height 2A/|e| of the active elements over the surrogate edges e adjacent to the cut element
+     * @param rCutElement Cut element
+     * @param DefaultSize Size returned if there are no such edges (e.g. if the geometry is not a shell)
+     */
+    double CalculatePenaltyLength(
+        const Element& rCutElement,
+        const double DefaultSize)
+    {
+        std::vector<SurrogateEdgeType> surrogate_edges;
+        for (const auto& r_node : rCutElement.GetGeometry()) {
+            AddSurrogateEdges(r_node, surrogate_edges);
+        }
+        double sum = 0.0;
+        for (const auto& r_edge : surrogate_edges) {
+            const auto& r_geom = r_edge.first->GetGeometry();
+            const std::size_t i_face = r_edge.second;
+            sum += 2.0 * r_geom.Area() / norm_2(r_geom[(i_face + 1) % 3].Coordinates() - r_geom[(i_face + 2) % 3].Coordinates());
+        }
+        return surrogate_edges.empty() ? DefaultSize : sum / static_cast<double>(surrogate_edges.size());
+    }
+
+    /**
+     * @brief Longest edge of a geometry
+     */
+    double CalculateLongestEdge(const GeometryType& rGeometry)
+    {
+        double h_max = 0.0;
+        for (std::size_t a = 0; a < rGeometry.PointsNumber(); ++a) {
+            for (std::size_t b = a + 1; b < rGeometry.PointsNumber(); ++b) {
+                h_max = std::max(h_max, norm_2(rGeometry[a].Coordinates() - rGeometry[b].Coordinates()));
+            }
+        }
+        return h_max;
+    }
+
+    /**
+     * @brief Position of a node in the cloud (the cloud size if it is not found)
+     */
+    std::size_t FindCloudIndex(
+        const PointerVector<Node>& rCloudNodes,
+        const std::size_t NodeId)
+    {
+        std::size_t i_cl = 0;
+        while (i_cl < rCloudNodes.size() && rCloudNodes[i_cl].Id() != NodeId) {
+            ++i_cl;
+        }
+        return i_cl;
+    }
+
+    /**
+     * @brief DSG shear coefficients [row][node] of the 3-node shell with respect to uz, rx and ry
+     * @param rGeometry Shell triangle
+     * @param rE1 First in-plane axis
+     * @param rE2 Second in-plane axis
+     */
+    void CalculateDSGCoefficients(
+        const GeometryType& rGeometry,
+        const array_1d<double,3>& rE1,
+        const array_1d<double,3>& rE2,
+        double (&rUz)[2][3],
+        double (&rRx)[2][3],
+        double (&rRy)[2][3])
+    {
+        const array_1d<double,3> v_10 = rGeometry[1].Coordinates() - rGeometry[0].Coordinates();
+        const array_1d<double,3> v_20 = rGeometry[2].Coordinates() - rGeometry[0].Coordinates();
+        const double a = inner_prod(v_10, rE1);
+        const double b = inner_prod(v_10, rE2);
+        const double c = inner_prod(v_20, rE2);
+        const double d = inner_prod(v_20, rE1);
+        array_1d<double,3> cross;
+        MathUtils<double>::CrossProduct(cross, v_10, v_20);
+        const double area = 0.5 * norm_2(cross);
+        const double A2 = 2.0 * area;
+
+        rUz[0][0] = (b - c) / A2; rRx[0][0] = 0.0;            rRy[0][0] = area / A2;
+        rUz[0][1] = c / A2;       rRx[0][1] = -b*c/2.0/A2;    rRy[0][1] = a*c/2.0/A2;
+        rUz[0][2] = -b / A2;      rRx[0][2] = b*c/2.0/A2;     rRy[0][2] = -b*d/2.0/A2;
+        rUz[1][0] = (d - a) / A2; rRx[1][0] = -area / A2;     rRy[1][0] = 0.0;
+        rUz[1][1] = -d / A2;      rRx[1][1] = b*d/2.0/A2;     rRy[1][1] = -a*d/2.0/A2;
+        rUz[1][2] = a / A2;       rRx[1][2] = -a*c/2.0/A2;    rRy[1][2] = a*d/2.0/A2;
+    }
+
+    /**
+     * @brief Strain operator of the active shell element whose surrogate edge is closest to the given point
+     * It is used for the flux of the Neumann term, Zorrilla et al. (2024), eq. (11)
+     * @param rSurrogateEdges Candidate surrogate edges
+     * @param rPoint Point on the boundary
+     * @param rCloudNodes Cloud nodes of the condition
+     * @param rE1 First axis of the local frame of the cut element
+     * @param rE2 Second axis of the local frame of the cut element
+     * @param rE3 Normal of the cut element
+     * @return Rows 0-5: membrane and bending, 6-7: DSG shear times the Stenberg factor, 8-9: displacement-based shear
+     */
+    Matrix CalculateOwnFluxOperator(
+        const std::vector<SurrogateEdgeType>& rSurrogateEdges,
+        const array_1d<double,3>& rPoint,
+        const PointerVector<Node>& rCloudNodes,
+        const array_1d<double,3>& rE1,
+        const array_1d<double,3>& rE2,
+        const array_1d<double,3>& rE3)
+    {
+        // Find the closest surrogate edge and the local coordinate of the closest point on it
+        double min_dist = std::numeric_limits<double>::max();
+        std::size_t i_min = 0;
+        double s_min = 0.0;
+        for (std::size_t i = 0; i < rSurrogateEdges.size(); ++i) {
+            const auto& r_edge_geom = rSurrogateEdges[i].first->GetGeometry();
+            const std::size_t i_face = rSurrogateEdges[i].second;
+            const array_1d<double,3> p_a = r_edge_geom[(i_face + 1) % 3].Coordinates();
+            const array_1d<double,3> v_ab = r_edge_geom[(i_face + 2) % 3].Coordinates() - p_a;
+            const double s = std::min(1.0, std::max(0.0, inner_prod(rPoint - p_a, v_ab) / inner_prod(v_ab, v_ab)));
+            const double dist = norm_2(rPoint - p_a - s * v_ab);
+            if (dist < min_dist) {
+                min_dist = dist;
+                i_min = i;
+                s_min = s;
+            }
+        }
+        const Element& r_elem = *rSurrogateEdges[i_min].first;
+        const auto& r_geom = r_elem.GetGeometry();
+        const std::size_t i_face = rSurrogateEdges[i_min].second;
+
+        // Shape functions at the closest point and their gradients in the local frame
+        double N[3] = {0.0, 0.0, 0.0};
+        N[(i_face + 1) % 3] = 1.0 - s_min;
+        N[(i_face + 2) % 3] = s_min;
+        double x[3], y[3];
+        for (std::size_t i = 0; i < 3; ++i) {
+            const array_1d<double,3> d = r_geom[i].Coordinates() - r_geom[0].Coordinates();
+            x[i] = inner_prod(d, rE1);
+            y[i] = inner_prod(d, rE2);
+        }
+        const double det = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+        const double DN_Dx[3] = {(y[1] - y[2]) / det, (y[2] - y[0]) / det, (y[0] - y[1]) / det};
+        const double DN_Dy[3] = {(x[2] - x[1]) / det, (x[0] - x[2]) / det, (x[1] - x[0]) / det};
+
+        // DSG shear and Stenberg factor
+        double uz[2][3], rx[2][3], ry[2][3];
+        CalculateDSGCoefficients(r_geom, rE1, rE2, uz, rx, ry);
+        const double h_e = CalculateLongestEdge(r_geom);
+        const double t = r_elem.GetProperties()[THICKNESS];
+        double alpha = 0.1;
+        const double stenberg = t * t / (t * t + alpha * h_e * h_e);
+
+        Matrix B = ZeroMatrix(10, 6 * rCloudNodes.size());
+        for (std::size_t i = 0; i < 3; ++i) {
+            const std::size_t i_cl = FindCloudIndex(rCloudNodes, r_geom[i].Id());
+            KRATOS_ERROR_IF(i_cl == rCloudNodes.size()) << "Node " << r_geom[i].Id() << " is not in the condition cloud." << std::endl;
+            const std::size_t u = 6 * i_cl;
+            const std::size_t r = u + 3;
+            for (std::size_t k = 0; k < 3; ++k) {
+                B(0, u + k) = DN_Dx[i] * rE1[k];
+                B(1, u + k) = DN_Dy[i] * rE2[k];
+                B(2, u + k) = DN_Dy[i] * rE1[k] + DN_Dx[i] * rE2[k];
+                B(3, r + k) = DN_Dx[i] * rE2[k];
+                B(4, r + k) = -DN_Dy[i] * rE1[k];
+                B(5, r + k) = -DN_Dx[i] * rE1[k] + DN_Dy[i] * rE2[k];
+                for (std::size_t row = 0; row < 2; ++row) {
+                    B(6 + row, u + k) = stenberg * uz[row][i] * rE3[k];
+                    B(6 + row, r + k) = stenberg * (rx[row][i] * rE1[k] + ry[row][i] * rE2[k]);
+                }
+                B(8, u + k) = DN_Dx[i] * rE3[k];
+                B(8, r + k) = N[i] * rE2[k];
+                B(9, u + k) = DN_Dy[i] * rE3[k];
+                B(9, r + k) = -N[i] * rE1[k];
+            }
+        }
+        return B;
+    }
 
     /**
      * @brief Check if current geometry is split
@@ -101,6 +309,13 @@ namespace
         std::size_t i = 0;
         for (const auto& r_node : rGeometry) {
             rNodalDistances[i++] = r_node.FastGetSolutionStepValue(rLevelSetVariable);
+        }
+        // Avoid degenerate sub-elements by moving nodal values with |phi| < 1e-6 h to +-1e-6 h (zero counts as positive)
+        const double tolerance = 1.0e-6 * CalculateLongestEdge(rGeometry);
+        for (std::size_t j = 0; j < n_nodes; ++j) {
+            if (std::abs(rNodalDistances[j]) < tolerance) {
+                rNodalDistances[j] = (rNodalDistances[j] < 0.0) ? -tolerance : tolerance;
+            }
         }
     }
 
@@ -437,7 +652,7 @@ namespace
                 p_mod_sh_func->ComputePositiveSideInterfaceAreaNormals(pos_int_n, GeometryData::IntegrationMethod::GI_GAUSS_2);
 
                 // Calculate parent element size for the SBM BC imposition
-                const double h = p_element_size_func(*p_geom);
+                const double h = CalculatePenaltyLength(rElement, p_element_size_func(*p_geom));
 
                 // Create an auxiliary set with all the cloud nodes that affect the current element
                 NodesCloudSetType cloud_nodes_set;
@@ -650,7 +865,22 @@ namespace
                 p_mod_sh_func->ComputePositiveSideInterfaceAreaNormals(pos_int_n, GeometryData::IntegrationMethod::GI_GAUSS_2);
 
                 // Calculate parent element size for the SBM BC imposition
-                const double h = p_element_size_func(*p_geom);
+                const double h = CalculatePenaltyLength(rElement, p_element_size_func(*p_geom));
+
+                // Surrogate edges for the flux of the Neumann term. If the cut element touches none, search next to the
+                // cloud nodes of its inactive nodes
+                std::vector<SurrogateEdgeType> surrogate_edges;
+                for (const auto& r_node : r_geom) {
+                    AddSurrogateEdges(r_node, surrogate_edges);
+                }
+                if (surrogate_edges.empty()) {
+                    for (std::size_t i_node = 0; i_node < n_nodes; ++i_node) {
+                        if (r_geom[i_node].Is(ACTIVE)) continue;
+                        for (const auto& r_data : ext_op_map[r_geom(i_node)]) {
+                            AddSurrogateEdges(*std::get<0>(r_data), surrogate_edges);
+                        }
+                    }
+                }
 
                 // Create an auxiliary set with all the cloud nodes that affect the current element
                 NodesCloudSetType cloud_nodes_set;
@@ -666,6 +896,11 @@ namespace
                         }
                     }
                 }
+                for (const auto& r_edge : surrogate_edges) {
+                    for (std::size_t i = 0; i < 3; ++i) {
+                        cloud_nodes_set.insert(r_edge.first->pGetGeometry()->operator()(i));
+                    }
+                }
 
                 // Save previous resuls in a pointer vector to be used in the creation of the condition
                 // Note that the obtained cloud is sorted by id to properly get the extension operator data
@@ -678,48 +913,20 @@ namespace
                 }
                 std::sort(cloud_nodes_vector.ptr_begin(), cloud_nodes_vector.ptr_end(), [](NodeType::Pointer& pNode1, NodeType::Pointer rNode2){return (pNode1->Id() < rNode2->Id());});
 
-                // Genuine DSG shear operator, expanded from the parent element's own 3 nodes onto
-                // the full (possibly wider) cloud_nodes_vector
+                // DSG shear operator of the cut element, expanded to the cloud nodes
                 Matrix dsg_shear_expanded = ZeroMatrix(2, 6 * n_cloud_nodes);
                 {
-                    const array_1d<double,3> P0 = r_geom[0].Coordinates();
-                    const array_1d<double,3> P1 = r_geom[1].Coordinates();
-                    const array_1d<double,3> P2 = r_geom[2].Coordinates();
-                    const array_1d<double,3> E10 = P1 - P0;
-                    const array_1d<double,3> E20 = P2 - P0;
-                    const double dsg_a = inner_prod(E10, elem_local_e1); // x21
-                    const double dsg_b = inner_prod(E10, elem_local_e2); // y21
-                    const double dsg_c = inner_prod(E20, elem_local_e2); // y31
-                    const double dsg_d = inner_prod(E20, elem_local_e1); // x31
-                    array_1d<double,3> cross_10_20;
-                    MathUtils<double>::CrossProduct(cross_10_20, E10, E20);
-                    const double dsg_area = 0.5 * norm_2(cross_10_20);
-                    const double dsg_A2 = 2.0 * dsg_area;
+                    double uz[2][3], rx[2][3], ry[2][3];
+                    CalculateDSGCoefficients(r_geom, elem_local_e1, elem_local_e2, uz, rx, ry);
 
-                    // [row][node][uz,rx,ry] local DSG coefficients, node-ordered exactly as r_geom(0,1,2)
-                    double uz_c[2][3], rx_c[2][3], ry_c[2][3];
-                    uz_c[0][0] = (dsg_b - dsg_c) / dsg_A2; rx_c[0][0] = 0.0;                        ry_c[0][0] = dsg_area / dsg_A2;
-                    uz_c[0][1] = dsg_c / dsg_A2;           rx_c[0][1] = -dsg_b*dsg_c/2.0/dsg_A2;     ry_c[0][1] = dsg_a*dsg_c/2.0/dsg_A2;
-                    uz_c[0][2] = -dsg_b / dsg_A2;          rx_c[0][2] = dsg_b*dsg_c/2.0/dsg_A2;      ry_c[0][2] = -dsg_b*dsg_d/2.0/dsg_A2;
-                    uz_c[1][0] = (dsg_d - dsg_a) / dsg_A2; rx_c[1][0] = -dsg_area / dsg_A2;          ry_c[1][0] = 0.0;
-                    uz_c[1][1] = -dsg_d / dsg_A2;          rx_c[1][1] = dsg_b*dsg_d/2.0/dsg_A2;      ry_c[1][1] = -dsg_a*dsg_d/2.0/dsg_A2;
-                    uz_c[1][2] = dsg_a / dsg_A2;           rx_c[1][2] = -dsg_a*dsg_c/2.0/dsg_A2;     ry_c[1][2] = dsg_a*dsg_d/2.0/dsg_A2;
-
-                    auto find_cloud_index = [&cloud_nodes_vector, n_cloud_nodes](std::size_t node_id) -> long {
-                        for (std::size_t i_cl = 0; i_cl < n_cloud_nodes; ++i_cl) {
-                            if (cloud_nodes_vector(i_cl)->Id() == node_id) {
-                                return static_cast<long>(i_cl);
-                            }
-                        }
-                        return -1;
-                    };
-                    auto add_contribution = [&](long i_cl, double weight, std::size_t parent_i) {
-                        if (i_cl < 0) return;
+                    auto add_contribution = [&](const std::size_t NodeId, const double Weight, const std::size_t iParent) {
+                        const std::size_t i_cl = FindCloudIndex(cloud_nodes_vector, NodeId);
+                        if (i_cl == n_cloud_nodes) return;
                         for (std::size_t k = 0; k < 3; ++k) {
                             for (std::size_t row = 0; row < 2; ++row) {
-                                dsg_shear_expanded(row, i_cl*6 + k) += weight * uz_c[row][parent_i] * elem_local_normal[k];
-                                dsg_shear_expanded(row, i_cl*6 + 3 + k) += weight * (
-                                    rx_c[row][parent_i] * elem_local_e1[k] + ry_c[row][parent_i] * elem_local_e2[k]);
+                                dsg_shear_expanded(row, i_cl*6 + k) += Weight * uz[row][iParent] * elem_local_normal[k];
+                                dsg_shear_expanded(row, i_cl*6 + 3 + k) += Weight * (
+                                    rx[row][iParent] * elem_local_e1[k] + ry[row][iParent] * elem_local_e2[k]);
                             }
                         }
                     };
@@ -727,16 +934,10 @@ namespace
                     for (std::size_t i_parent = 0; i_parent < 3; ++i_parent) {
                         NodeType::Pointer p_parent_node = r_geom(i_parent);
                         if (p_parent_node->Is(ACTIVE)) {
-                            const long i_cl = find_cloud_index(p_parent_node->Id());
-                            add_contribution(i_cl, 1.0, i_parent);
+                            add_contribution(p_parent_node->Id(), 1.0, i_parent);
                         } else {
-                            auto& r_ext_op_data = ext_op_map[p_parent_node];
-                            for (auto it_data = r_ext_op_data.begin(); it_data != r_ext_op_data.end(); ++it_data) {
-                                const auto& r_node_data = *it_data;
-                                const std::size_t data_node_id = (std::get<0>(r_node_data))->Id();
-                                const double weight = std::get<1>(r_node_data);
-                                const long i_cl = find_cloud_index(data_node_id);
-                                add_contribution(i_cl, weight, i_parent);
+                            for (const auto& r_node_data : ext_op_map[p_parent_node]) {
+                                add_contribution(std::get<0>(r_node_data)->Id(), std::get<1>(r_node_data), i_parent);
                             }
                         }
                     }
@@ -827,6 +1028,11 @@ namespace
                         p_cond->SetValue(LOCAL_AXIS_1, elem_local_e1);
                         p_cond->SetValue(LOCAL_AXIS_2, elem_local_e2);
                         p_cond->SetValue(SBM_DSG_SHEAR_OPERATOR, dsg_shear_expanded);
+                        p_cond->SetValue(NODAL_H, CalculateLongestEdge(r_geom)); // For the Stenberg factor of the shear
+                        if (!surrogate_edges.empty()) {
+                            p_cond->SetValue(SBM_OWN_FLUX_OPERATOR, CalculateOwnFluxOperator(
+                                surrogate_edges, i_g_coords, cloud_nodes_vector, elem_local_e1, elem_local_e2, elem_local_normal));
+                        }
                     }
                 }
             }
@@ -891,7 +1097,7 @@ namespace
                 p_mod_sh_func->ComputePositiveSideInterfaceAreaNormals(pos_int_n, GeometryData::IntegrationMethod::GI_GAUSS_2);
 
                 // Calculate parent element size for the SBM BC imposition
-                const double h = p_element_size_func(*p_geom);
+                const double h = CalculatePenaltyLength(rElement, p_element_size_func(*p_geom));
 
                 // Iterate the interface Gauss pts.
                 DenseVector<double> i_g_N;
@@ -1011,16 +1217,6 @@ namespace
                 }
             }
         }
-
-        //counter to check active eleement
-        IndexType active_element_counter = 0;
-        for (auto& rElement : mpModelPart->Elements()) {
-            if (rElement.Is(ACTIVE))
-            {
-                active_element_counter++;
-            }
-        }
-        KRATOS_WATCH(active_element_counter)
     }
 
     ShiftedBoundaryMeshlessInterfaceUtility::MLSShapeFunctionsAndGradientsFunctionType ShiftedBoundaryMeshlessInterfaceUtility::GetMLSShapeFunctionsAndGradientsFunction(const GeometryType& rGeometry) const
@@ -1238,7 +1434,9 @@ namespace
         NodesCloudSetType aux_set;
         std::vector<NodeType::Pointer> cur_layer_nodes;
         std::vector<NodeType::Pointer> prev_layer_nodes;
-        const std::size_t n_layers = mMLSExtensionOperatorOrder + 1;
+        // Shells use one layer less than the other geometries, in order to keep the cloud local
+        const bool is_shell = mpModelPart->ElementsBegin()->GetGeometry().GetGeometryType() == GeometryData::KratosGeometryType::Kratos_Triangle3D3;
+        const std::size_t n_layers = is_shell ? mMLSExtensionOperatorOrder : mMLSExtensionOperatorOrder + 1;
 
         // Find the negative nodes neighbours that are in the surrogate boundary
         // This is to find the first layer of positive nodes neighbouring a negative one
