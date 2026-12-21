@@ -164,4 +164,16 @@ class IncrementalCPhiReductionDiagnostics:
         if self.monitored_node_ids:
             output["monitored_node_ids"] = self.monitored_node_ids
         with open(self.output_path, "w") as output_file:
-            json.dump(output, output_file, indent=2, allow_nan=False)
+            # diverged trials can leave inf/nan (e.g. residual after a singular matrix): write them as null
+            # instead of aborting the analysis
+            json.dump(_FiniteOrNone(output), output_file, indent=2, allow_nan=False)
+
+
+def _FiniteOrNone(value):
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {key: _FiniteOrNone(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_FiniteOrNone(item) for item in value]
+    return value
