@@ -12,7 +12,7 @@
         },
         "solver_type": "U_Pw",
         "solution_type": "static",
-        "strategy_type": "newton_raphson",
+        "strategy_type": "quasi_newton",
         "model_part_name": "PorousDomain",
         "domain_size": 2,
         "echo_level": 0,

@@ -81,6 +81,7 @@ from test_bishop_slope_stability import KratosGeoMechanicsBishopSlopeStabilityTe
 from test_seepage import KratosGeoMechanicsSeepageTests
 from test_grouted_anchor import KratosGeoMechanicsGroutedAnchorTests
 from test_levee_seepage import KratosGeoMechanicsLeveeSeepageTests
+from test_prestress import KratosGeoMechanicsPrestressTests
 
 def AssembleTestSuites():
     ''' Populates the test suites to run.
@@ -148,6 +149,7 @@ def AssembleTestSuites():
                         KratosGeoMechanicsMuskatTests,
                         KratosGeoMechanicsSeepageTests,
                         KratosGeoMechanicsGroutedAnchorTests,
+                        KratosGeoMechanicsPrestressTests,
                         ]
 
     night_test_cases = [

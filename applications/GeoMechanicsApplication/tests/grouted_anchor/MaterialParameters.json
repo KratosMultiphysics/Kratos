@@ -47,8 +47,7 @@
                 "Variables": {
                     "YOUNG_MODULUS": 4.6e+10,
                     "CROSS_AREA": 1.77e-02,
-                    "DENSITY": 7.85e+03,
-                    "TRUSS_PRESTRESS_PK2": 0.0
+                    "DENSITY": 7.85e+03
                 }
             }
         },
@@ -62,8 +61,7 @@
                 "Variables": {
                     "YOUNG_MODULUS": 2.1e+11,
                     "CROSS_AREA": 4.938e-03,
-                    "DENSITY": 7.85e+03,
-                    "TRUSS_PRESTRESS_PK2": 0.0
+                    "DENSITY": 7.85e+03
                 }
             }
         },

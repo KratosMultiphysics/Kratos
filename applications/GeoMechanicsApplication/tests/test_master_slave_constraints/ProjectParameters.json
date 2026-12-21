@@ -37,7 +37,7 @@
         "newmark_theta":                      0.5,
         "rayleigh_m":                         0.0,
         "rayleigh_k":                         0.0,
-        "strategy_type":                      "linear",
+        "strategy_type":                      "quasi_newton",
         "convergence_criterion":              "residual_criterion",
         "residual_relative_tolerance":        1.0E-4,
         "residual_absolute_tolerance":        1.0E-9,
@@ -56,12 +56,8 @@
         "max_alpha":                          2.0,
         "line_search_tolerance":              0.5,
         "rotation_dofs":                      false,
-        "linear_solver_settings":             {
-            "solver_type":         "bicgstab",
-            "tolerance":           1.0e-6,
-            "max_iteration":       1000,
-            "scaling":             true,
-            "preconditioner_type": "ilu0"
+        "linear_solver_settings": {
+           "solver_type": "LinearSolversApplication.sparse_lu"
         },
         "problem_domain_sub_model_part_list": ["Soil"],
         "body_domain_sub_model_part_list":    ["Soil"]

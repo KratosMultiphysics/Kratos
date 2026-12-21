@@ -10,6 +10,7 @@
 //  Main authors:    Riccardo Rossi
 
 // System includes
+#include <sstream>
 
 // External includes
 
@@ -122,6 +123,220 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedSystemVectorOperations, KratosMPICoreFastSu
     c/=4.0;
     for(unsigned int i=0; i<c.LocalSize(); ++i) {
         KRATOS_EXPECT_NEAR(c[i], 10.0,1e-14);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedSystemVectorNormAndDot, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+
+    DistributedNumbering<IndexType> numbering(r_comm, static_cast<IndexType>(4));
+    const IndexType total_size = numbering.Size();
+
+    DistributedSystemVector<double, IndexType> a(numbering);
+    DistributedSystemVector<double, IndexType> ones(numbering);
+    for(IndexType i=0; i<a.LocalSize(); ++i) {
+        a[i] = static_cast<double>(numbering.GlobalId(i) + 1);
+        ones[i] = 1.0;
+    }
+
+    double expected_norm_squared = 0.0;
+    double expected_dot = 0.0;
+    for(IndexType g=0; g<total_size; ++g) {
+        const double v = static_cast<double>(g + 1);
+        expected_norm_squared += v*v;
+        expected_dot += v;
+    }
+
+    KRATOS_EXPECT_NEAR(a.Norm(), std::sqrt(expected_norm_squared), 1e-12);
+
+    //Dot gathers the result on rank 0 by default; all other ranks receive -1
+    const double dot_on_rank0 = a.Dot(ones);
+    if(r_comm.Rank() == 0) {
+        KRATOS_EXPECT_NEAR(dot_on_rank0, expected_dot, 1e-12);
+    } else {
+        KRATOS_EXPECT_NEAR(dot_on_rank0, -1.0, 1e-15);
+    }
+
+    //the reduction can also be gathered on another rank
+    if(r_comm.Size() > 1) {
+        const double dot_on_rank1 = a.Dot(ones, 1);
+        if(r_comm.Rank() == 1) {
+            KRATOS_EXPECT_NEAR(dot_on_rank1, expected_dot, 1e-12);
+        } else {
+            KRATOS_EXPECT_NEAR(dot_on_rank1, -1.0, 1e-15);
+        }
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedSystemVectorCopyAssignment, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+
+    DistributedNumbering<IndexType> numbering(r_comm, static_cast<IndexType>(4));
+
+    DistributedSystemVector<double, IndexType> a(numbering);
+    for(IndexType i=0; i<a.LocalSize(); ++i)
+        a[i] = static_cast<double>(numbering.GlobalId(i) + 1);
+
+    DistributedSystemVector<double, IndexType> b(numbering);
+    b.SetValue(-100.0);
+
+    b = a; //copy assignment
+
+    KRATOS_EXPECT_EQ(b.Size(), a.Size());
+    KRATOS_EXPECT_EQ(b.LocalSize(), a.LocalSize());
+    for(IndexType i=0; i<b.LocalSize(); ++i)
+        KRATOS_EXPECT_NEAR(b[i], static_cast<double>(numbering.GlobalId(i) + 1), 1e-14);
+
+    //the copy must be independent from the original
+    a.SetValue(7.0);
+    for(IndexType i=0; i<b.LocalSize(); ++i)
+        KRATOS_EXPECT_NEAR(b[i], static_cast<double>(numbering.GlobalId(i) + 1), 1e-14);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedSystemVectorCopyAfterBeginAssemble, KratosMPICoreFastSuite)
+{
+    //Copying a vector after BeginAssemble() must also copy the mounted exporter, so that
+    //the copy can complete the assembly cycle exactly like the original.
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+    int world_size = r_comm.Size();
+    int my_rank = r_comm.Rank();
+
+    auto dofs_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(40, world_size, my_rank);
+    auto reference_b_map = DistributedSparseContainersTestUtilities::GetReferenceVectorAsMap(dofs_bounds);
+
+    auto el_bounds = DistributedSparseContainersTestUtilities::ComputeBounds<IndexType>(31, world_size, my_rank);
+    const auto connectivities = DistributedSparseContainersTestUtilities::ElementConnectivities(el_bounds);
+
+    DistributedSparseGraph<IndexType> dist_sparse_graph(dofs_bounds[1] - dofs_bounds[0], r_comm);
+    IndexPartition<IndexType>(connectivities.size()).for_each([&](IndexType i) {
+        dist_sparse_graph.AddEntries(connectivities[i]);
+    });
+    dist_sparse_graph.Finalize();
+
+    DistributedSystemVector<double, IndexType> b1(dist_sparse_graph);
+    b1.SetValue(0.0);
+    b1.BeginAssemble();
+
+    //The copy is made while the exporter of b1 is mounted
+    DistributedSystemVector<double, IndexType> b2(b1);
+
+    for(const auto& c : connectivities) {
+        Vector vdata(c.size(),1.0);
+        b1.Assemble(vdata,c);
+        b2.Assemble(vdata,c);
+    }
+    b1.FinalizeAssemble();
+    b2.FinalizeAssemble();
+
+    for(IndexType i=0; i<b1.LocalSize(); ++i) {
+        auto global_i = b1.GetNumbering().GlobalId(i);
+        const auto& ref_value = reference_b_map.find(global_i)->second;
+        KRATOS_EXPECT_NEAR(b1(i), ref_value, 1e-14);
+        KRATOS_EXPECT_NEAR(b2(i), ref_value, 1e-14);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedSystemVectorAddEntriesManualAssemble, KratosMPICoreFastSuite)
+{
+    //A vector built from a DistributedNumbering cannot assemble remote entries unless they
+    //are registered beforehand through AddEntry / AddEntries. Here every rank contributes
+    //to the first global id owned by every non-empty rank and we check that the owners
+    //receive exactly one contribution per rank.
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+
+    const IndexType N = 40;
+    //note: this partitions the global size uniformly (remainder to the last rank), exactly like OpenMPUtils::DivideInPartitions
+    DistributedNumbering<IndexType> numbering(r_comm, N, r_comm.Size());
+    const auto& r_bounds = numbering.GetCpuBounds();
+    DistributedSystemVector<double, IndexType> v(numbering);
+    v.SetValue(0.0);
+
+    //the target ids are the first global id of every non-empty rank (identical list on all ranks)
+    std::vector<IndexType> target_ids;
+    for(IndexType r=0; r+1<r_bounds.size(); ++r)
+        if(r_bounds[r+1] > r_bounds[r])
+            target_ids.push_back(r_bounds[r]);
+    KRATOS_ERROR_IF(target_ids.empty()) << "No rank owns any entry" << std::endl;
+
+    //register half of the targets through AddEntry and half through AddEntries
+    for(IndexType k=0; k<target_ids.size(); ++k) {
+        if(k % 2 == 0) {
+            v.AddEntry(target_ids[k]);
+        } else {
+            std::vector<IndexType> one_entry{target_ids[k]};
+            v.AddEntries(one_entry.begin(), one_entry.end());
+        }
+    }
+
+    v.BeginAssemble();
+    Vector contributions(target_ids.size(), 2.5);
+    v.Assemble(contributions, target_ids);
+    v.FinalizeAssemble();
+
+    //every rank contributed 2.5 to every target, so each target holds 2.5 * world_size,
+    //while all the other locally owned entries must remain zero
+    const IndexType rank = static_cast<IndexType>(r_comm.Rank());
+    if(r_bounds[rank+1] > r_bounds[rank]) {
+        const IndexType first_local = numbering.LocalId(r_bounds[rank]);
+        KRATOS_EXPECT_NEAR(v(first_local), 2.5*static_cast<double>(r_comm.Size()), 1e-9);
+        for(IndexType i=first_local+1; i<v.LocalSize(); ++i)
+            KRATOS_EXPECT_NEAR(v[i], 0.0, 1e-14);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedSystemVectorInfoAndPrint, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+
+    DistributedNumbering<IndexType> numbering(r_comm, static_cast<IndexType>(4));
+    DistributedSystemVector<double, IndexType> v(numbering);
+    v.SetValue(3.0);
+
+    KRATOS_EXPECT_NE(v.Info().find("DistributedSystemVector"), std::string::npos);
+
+    std::ostringstream stream;
+    stream << v; //calls PrintInfo followed by PrintData
+    KRATOS_EXPECT_NE(stream.str().find("Local Size ="), std::string::npos);
+    KRATOS_EXPECT_NE(stream.str().find("Total Size ="), std::string::npos);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedSystemVectorClear, KratosMPICoreFastSuite)
+{
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+
+    DistributedNumbering<IndexType> numbering(r_comm, static_cast<IndexType>(4));
+
+    DistributedSystemVector<double, IndexType> v(numbering);
+    v.SetValue(3.0);
+    KRATOS_EXPECT_GT(v.Size(), static_cast<IndexType>(0));
+
+    //mount the exporter mid-cycle, so that Clear() must also drop it
+    v.BeginAssemble();
+
+    v.Clear();
+
+    //all the size queries must report zero, consistently with the emptied local data
+    KRATOS_EXPECT_EQ(v.Size(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(v.LocalSize(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(v.GetNumbering().Size(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(v.GetNumbering().LocalSize(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(v.GetLocalData().size(), static_cast<IndexType>(0));
+
+    //the reduction operations are well defined (and zero) on an empty vector
+    KRATOS_EXPECT_NEAR(v.Norm(), 0.0, 1e-14);
+    const double dot_after_clear = v.Dot(v);
+    if(r_comm.Rank() == 0) {
+        KRATOS_EXPECT_NEAR(dot_after_clear, 0.0, 1e-14);
+    } else {
+        KRATOS_EXPECT_NEAR(dot_after_clear, -1.0, 1e-15); //standard non-gatherer sentinel
     }
 }
 

@@ -587,7 +587,7 @@ class GeoMechanicalSolver(PythonSolver):
             residual_criterion = GeoMechanicsApplication.GeoResidualCriteriaWithDivergenceCheck(
                 relative_tolerance, absolute_tolerance, max_absolute_norm, max_without_improvement)
         else:
-            residual_criterion = KratosMultiphysics.ResidualCriteria(relative_tolerance, absolute_tolerance)
+            residual_criterion = GeoMechanicsApplication.CreateGeoMechanicsResidualCriterion(self.settings)
         residual_criterion.SetEchoLevel(self.settings["echo_level"].GetInt())
 
         return residual_criterion
