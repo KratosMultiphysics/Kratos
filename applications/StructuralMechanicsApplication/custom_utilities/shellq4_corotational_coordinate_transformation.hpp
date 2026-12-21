@@ -17,6 +17,7 @@
 
 // Project includes
 #include "EICR.hpp"
+#include "shell_utilities.h"
 #include "shellq4_coordinate_transformation.hpp"
 
 namespace Kratos
@@ -144,15 +145,29 @@ public:
 
     ShellQ4_LocalCoordinateSystem CreateLocalCoordinateSystem()const override
     {
-        const GeometryType& geom = GetGeometry();
+        return CreateLocalCoordinateSystem(GetGeometry());
+    }
 
-        //return ShellQ4_LocalCoordinateSystem(geom[0], geom[1], geom[2], geom[3]);
+    ShellQ4_LocalCoordinateSystem CreateLocalCoordinateSystemForOutput() const
+    {
+        return CreateLocalCoordinateSystem(ShellUtilities::GetPositionsForOutput<4>(GetGeometry()));
+    }
 
+    VectorType CalculateLocalDisplacementsForOutput(const ShellQ4_LocalCoordinateSystem& rCurrent) const
+    {
+        return ShellUtilities::CalculateLocalDisplacementsForOutput(
+            GetGeometry(), CreateReferenceCoordinateSystem(), rCurrent, mRV, mQN);
+    }
+
+private:
+    template<class TPoints>
+    ShellQ4_LocalCoordinateSystem CreateLocalCoordinateSystem(const TPoints& rPositions) const
+    {
         // reference coordinate system
         ShellQ4_LocalCoordinateSystem a(CreateReferenceCoordinateSystem());
 
         // current coordinate system using the 1-2 side alignment
-        ShellQ4_LocalCoordinateSystem b(geom[0], geom[1], geom[2], geom[3]);
+        ShellQ4_LocalCoordinateSystem b(rPositions[0], rPositions[1], rPositions[2], rPositions[3]);
 
         double aX1 = a.X1();
         double aY1 = a.Y1();
@@ -195,9 +210,10 @@ public:
 
         // this final coordinate system is the one in which
         // the deformation gradient is equal to the stretch tensor
-        return ShellQ4_LocalCoordinateSystem(geom[0], geom[1], geom[2], geom[3], alpha);
+        return ShellQ4_LocalCoordinateSystem(rPositions[0], rPositions[1], rPositions[2], rPositions[3], alpha);
     }
 
+public:
     VectorType CalculateLocalDisplacements(const ShellQ4_LocalCoordinateSystem& LCS,
                                            const VectorType& globalDisplacements) override
     {
@@ -310,7 +326,7 @@ public:
         // At this point 'LHS' contains also this term of the Geometric stiffness
         // (Ke = (P' * Km * H * P) - (G' * Fn' * P))
 
-        MatrixType Fnm(24, 3, 0.0);
+        MatrixType Fnm = CreateFilled<MatrixType>(24, 3, 0.0);
 
         EICR::Spin_AtRow(projectedLocalForces, Fnm, 0);
         EICR::Spin_AtRow(projectedLocalForces, Fnm, 6);
@@ -427,7 +443,7 @@ private:
         // l12 is the length of the side 1-2 projected onto the xy plane.
         RealType l12 = std::sqrt(D12(0)*D12(0) + D12(1)*D12(1));
 
-        MatrixType G(3, 24, 0.0);
+        MatrixType G = CreateFilled<MatrixType>(3, 24, 0.0);
 
         // G1
 
@@ -465,7 +481,7 @@ private:
     */
     inline MatrixType RotationGradient()
     {
-        Matrix G(3, 24, 0.0);
+        Matrix G = CreateFilled<Matrix>(3, 24, 0.0);
 
         ShellQ4_LocalCoordinateSystem a(CreateReferenceCoordinateSystem());   // current coordinate system
 
