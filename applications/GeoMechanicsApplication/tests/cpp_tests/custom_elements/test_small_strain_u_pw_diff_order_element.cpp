@@ -398,9 +398,9 @@ KRATOS_TEST_CASE_IN_SUITE(SmallStrainUPwDiffOrderElement_T10FluidFluxFollowsGrad
     for (std::size_t i = 0; i < fluid_fluxes.size(); ++i) {
         const auto x = integration_point_coordinates[i][0];
         const auto y = integration_point_coordinates[i][1];
-        KRATOS_EXPECT_VECTOR_NEAR(fluid_fluxes[i],
-                                  ExpectedFluidFlux(2.0e3 + 8.0e2 * x - 5.0e2 * y, -3.0e3 - 5.0e2 * x + 1.2e3 * y),
-                                  1e-10)
+        KRATOS_EXPECT_VECTOR_NEAR(
+            fluid_fluxes[i],
+            ExpectedFluidFlux(2.0e3 + 8.0e2 * x - 5.0e2 * y, -3.0e3 - 5.0e2 * x + 1.2e3 * y), 1e-10)
     }
 }
 
