@@ -16,6 +16,7 @@
 #include "geometries/quadrilateral_2d_4.h"
 #include "geometries/quadrilateral_3d_4.h"
 #include "geometries/tetrahedra_3d_4.h"
+#include "geometries/triangle_2d_10.h"
 #include "geometries/triangle_2d_3.h"
 #include "geometries/triangle_3d_3.h"
 #include "utilities/math_utils.h"
@@ -52,6 +53,11 @@ LowerOrderDefinition GetLowerOrderDefinition(const Geometry<Node>& rDisplacement
         return MakeDefinition<Line2D2<Node>>(rDisplacementGeometry, {0, 1});
     case Kratos_Triangle2D6:
         return MakeDefinition<Triangle2D3<Node>>(rDisplacementGeometry, {0, 1, 2});
+    case Kratos_Triangle2D15:
+        // Cubic pressure on the corners, the edge nodes at 1/4 and 3/4, and one interior node. The
+        // edge nodes are symmetric, so neighbouring elements share the same pressure nodes. The
+        // Triangle2D10 shape functions only provide a cubic basis, which is transformed to these nodes.
+        return MakeDefinition<Triangle2D10<Node>>(rDisplacementGeometry, {0, 1, 2, 3, 5, 6, 8, 9, 11, 12});
     case Kratos_Triangle3D6:
         return MakeDefinition<Triangle3D3<Node>>(rDisplacementGeometry, {0, 1, 2});
     case Kratos_Quadrilateral2D8:

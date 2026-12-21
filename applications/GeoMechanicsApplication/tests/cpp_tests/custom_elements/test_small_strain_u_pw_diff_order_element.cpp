@@ -20,6 +20,7 @@
 #include "custom_utilities/registration_utilities.hpp"
 #include "custom_utilities/ublas_utilities.h"
 #include "geo_mechanics_application_variables.h"
+#include "geometries/triangle_2d_15.h"
 #include "test_setup_utilities/element_setup_utilities.hpp"
 #include "tests/cpp_tests/geo_mechanics_fast_suite.h"
 #include "tests/cpp_tests/stub_constitutive_law.h"
@@ -818,6 +819,16 @@ Element::Pointer Create3D27(ModelPart& rModelPart, const Properties::Pointer& rP
         std::make_unique<ThreeDimensionalStressState>());
 }
 
+Element::Pointer Create2D15(ModelPart& rModelPart, const Properties::Pointer& rProperties)
+{
+    PointerVector<Node> nodes;
+    for (int i = 0; i < 15; ++i)
+        nodes.push_back(rModelPart.CreateNewNode(i + 1, 0.0, 0.0, 0.0));
+    return make_intrusive<SmallStrainUPwDiffOrderElement>(
+        1, Geometry<Node>::Pointer(std::make_shared<Triangle2D15<Node>>(nodes)), rProperties,
+        std::make_unique<PlaneStrainStressState>());
+}
+
 // Parameter set for each instantiation (for brevity, only 2D6 and 2D8 are fully filled; others can be extended similarly)
 const std::vector<DiffOrderElementTestParam> diff_order_element_params = {
     {"2D6", Create2D6, {3, 4, 5}, {5.0, 15.0, 10.0}},
@@ -833,6 +844,8 @@ const std::vector<DiffOrderElementTestParam> diff_order_element_params = {
      {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26},
      {5.0, 15.0, 25.0, 15.0, 20.0, 30.0, 40.0, 50.0, 45.0, 55.0, 65.0, 55.0, 15.0, 25.0, 35.0, 45.0,
       35.0, 55.0, 35.0}},
+    // Cubic pressure interpolated from the pressure nodes 0, 1, 2, 3, 5, 6, 8, 9, 11 and 12
+    {"2D15", Create2D15, {4, 7, 10, 13, 14}, {155.0 / 3.0, 265.0 / 3.0, 130.0, 325.0 / 3.0, 380.0 / 3.0}},
 };
 
 class DiffOrderElementTests : public ::testing::TestWithParam<DiffOrderElementTestParam>
