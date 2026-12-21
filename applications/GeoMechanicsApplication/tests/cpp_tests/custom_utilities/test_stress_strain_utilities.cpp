@@ -18,6 +18,7 @@
 #include "tests/cpp_tests/test_utilities.h"
 #include "utilities/math_utils.h"
 
+#include <algorithm>
 #include <numbers>
 
 using namespace Kratos;
@@ -324,7 +325,7 @@ KRATOS_TEST_CASE_IN_SUITE(CalculateLodeAngle_IsIndependentOfPrincipalStressOrder
     // Sorted principal stress state: (30 + 10*sqrt(2), 30 + 5*(sqrt(6) - sqrt(2)), 30 - 5*(sqrt(6) + sqrt(2))) -> theta = 15 degrees
     auto values = std::array{30.0 - 5.0 * (std::sqrt(6.0) + std::sqrt(2.0)),
                              30.0 + 5.0 * (std::sqrt(6.0) - std::sqrt(2.0)), 30.0 + 10.0 * std::sqrt(2.0)};
-    std::sort(values.begin(), values.end());
+    std::ranges::sort(values);
     const auto expected_p_q_theta = Geo::PQTheta{30.0, 30.0, MathUtils<>::DegreesToRadians(15.0)};
 
     do {
@@ -336,7 +337,7 @@ KRATOS_TEST_CASE_IN_SUITE(CalculateLodeAngle_IsIndependentOfPrincipalStressOrder
         KRATOS_EXPECT_VECTOR_NEAR(
             StressStrainUtilities::TransformPrincipalStressesToPQTheta(principal_stresses).Values(),
             expected_p_q_theta.Values(), Defaults::absolute_tolerance)
-    } while (std::next_permutation(values.begin(), values.end()));
+    } while (std::ranges::next_permutation(values).found);
 }
 
 KRATOS_TEST_CASE_IN_SUITE(TransformPQThetaToPrincipalStresses_ReturnsDescendingStresses,
