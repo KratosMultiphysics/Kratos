@@ -22,9 +22,9 @@
 #include "geometries/quadrilateral_3d_8.h"
 #include "geometries/quadrilateral_3d_9.h"
 #include "geometries/tetrahedra_3d_10.h"
-#include "geometries/triangle_2d_3.h"
 #include "geometries/triangle_2d_10.h"
 #include "geometries/triangle_2d_15.h"
+#include "geometries/triangle_2d_3.h"
 #include "geometries/triangle_2d_6.h"
 #include "geometries/triangle_3d_6.h"
 #include "test_setup_utilities/element_setup_utilities.hpp"
@@ -56,8 +56,8 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T6InterpolatesLinearlyBetweenC
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // Arrange
-    const auto geometry =
-        Triangle2D6<Node>{ElementSetupUtilities::GenerateNodes(ElementSetupUtilities::CreatePointsFor2D6NElement())};
+    const auto geometry = Triangle2D6<Node>{
+        ElementSetupUtilities::GenerateNodes(ElementSetupUtilities::CreatePointsFor2D6NElement())};
 
     // Act
     const auto basis = LowerOrderPressureBasis{geometry};
@@ -69,33 +69,30 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T6InterpolatesLinearlyBetweenC
     KRATOS_EXPECT_EQ(basis.GetPressureNodes()[2].Id(), 3);
     KRATOS_EXPECT_EQ(basis.GetNonPressureNodeIndices(), (std::vector<std::size_t>{3, 4, 5}));
 
-    const auto expected_transformation_matrix = UblasUtilities::CreateMatrix({{1.0, 0.0, 0.0},
-                                                                              {0.0, 1.0, 0.0},
-                                                                              {0.0, 0.0, 1.0},
-                                                                              {0.5, 0.5, 0.0},
-                                                                              {0.0, 0.5, 0.5},
-                                                                              {0.5, 0.0, 0.5}});
+    const auto expected_transformation_matrix = UblasUtilities::CreateMatrix(
+        {{1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}, {0.5, 0.5, 0.0}, {0.0, 0.5, 0.5}, {0.5, 0.0, 0.5}});
     KRATOS_EXPECT_MATRIX_NEAR(basis.GetTransformationMatrix(), expected_transformation_matrix, 1e-12)
 }
 
 KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_IsInterpolatoryAndPartitionOfUnityForAllSupportedGeometries,
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
-    const auto geometries_and_numbers_of_pressure_nodes = std::vector<std::pair<Geometry<Node>::Pointer, std::size_t>>{
-        {CreateGeometryWithNodesAtOrigin<Line2D3<Node>>(3), 2},
-        {CreateGeometryWithNodesAtOrigin<Line2D4<Node>>(4), 3},
-        {CreateGeometryWithNodesAtOrigin<Line2D5<Node>>(5), 4},
-        {CreateGeometryWithNodesAtOrigin<Triangle2D6<Node>>(6), 3},
-        {CreateGeometryWithNodesAtOrigin<Triangle2D10<Node>>(10), 6},
-        {CreateGeometryWithNodesAtOrigin<Triangle2D15<Node>>(15), 10},
-        {CreateGeometryWithNodesAtOrigin<Triangle3D6<Node>>(6), 3},
-        {CreateGeometryWithNodesAtOrigin<Quadrilateral2D8<Node>>(8), 4},
-        {CreateGeometryWithNodesAtOrigin<Quadrilateral2D9<Node>>(9), 4},
-        {CreateGeometryWithNodesAtOrigin<Quadrilateral3D8<Node>>(8), 4},
-        {CreateGeometryWithNodesAtOrigin<Quadrilateral3D9<Node>>(9), 4},
-        {CreateGeometryWithNodesAtOrigin<Tetrahedra3D10<Node>>(10), 4},
-        {CreateGeometryWithNodesAtOrigin<Hexahedra3D20<Node>>(20), 8},
-        {CreateGeometryWithNodesAtOrigin<Hexahedra3D27<Node>>(27), 8}};
+    const auto geometries_and_numbers_of_pressure_nodes =
+        std::vector<std::pair<Geometry<Node>::Pointer, std::size_t>>{
+            {CreateGeometryWithNodesAtOrigin<Line2D3<Node>>(3), 2},
+            {CreateGeometryWithNodesAtOrigin<Line2D4<Node>>(4), 3},
+            {CreateGeometryWithNodesAtOrigin<Line2D5<Node>>(5), 4},
+            {CreateGeometryWithNodesAtOrigin<Triangle2D6<Node>>(6), 3},
+            {CreateGeometryWithNodesAtOrigin<Triangle2D10<Node>>(10), 6},
+            {CreateGeometryWithNodesAtOrigin<Triangle2D15<Node>>(15), 10},
+            {CreateGeometryWithNodesAtOrigin<Triangle3D6<Node>>(6), 3},
+            {CreateGeometryWithNodesAtOrigin<Quadrilateral2D8<Node>>(8), 4},
+            {CreateGeometryWithNodesAtOrigin<Quadrilateral2D9<Node>>(9), 4},
+            {CreateGeometryWithNodesAtOrigin<Quadrilateral3D8<Node>>(8), 4},
+            {CreateGeometryWithNodesAtOrigin<Quadrilateral3D9<Node>>(9), 4},
+            {CreateGeometryWithNodesAtOrigin<Tetrahedra3D10<Node>>(10), 4},
+            {CreateGeometryWithNodesAtOrigin<Hexahedra3D20<Node>>(20), 8},
+            {CreateGeometryWithNodesAtOrigin<Hexahedra3D27<Node>>(27), 8}};
 
     for (const auto& [p_geometry, number_of_pressure_nodes] : geometries_and_numbers_of_pressure_nodes) {
         // Act
@@ -109,7 +106,8 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_IsInterpolatoryAndPartitionOfU
         const auto& r_transformation_matrix = basis.GetTransformationMatrix();
         const auto& r_non_pressure_indices  = basis.GetNonPressureNodeIndices();
         for (std::size_t i = 0, k = 0; i < p_geometry->PointsNumber(); ++i) {
-            if (std::ranges::find(r_non_pressure_indices, i) != r_non_pressure_indices.end()) continue;
+            if (std::ranges::find(r_non_pressure_indices, i) != r_non_pressure_indices.end())
+                continue;
             KRATOS_EXPECT_VECTOR_NEAR(Vector{row(r_transformation_matrix, i)},
                                       Vector{row(IdentityMatrix{number_of_pressure_nodes}, k)}, 1e-12)
             ++k;
@@ -120,18 +118,17 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_IsInterpolatoryAndPartitionOfU
     }
 }
 
-KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_Q9ReproducesBilinearFieldAtAllNodes,
-                          KratosGeoMechanicsFastSuiteWithoutKernel)
+KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_Q9ReproducesBilinearFieldAtAllNodes, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // Arrange
-    const auto p_geometry = CreateGeometryWithNodesAtOrigin<Quadrilateral2D9<Node>>(9);
+    const auto p_geometry        = CreateGeometryWithNodesAtOrigin<Quadrilateral2D9<Node>>(9);
     auto       local_coordinates = Matrix{};
     p_geometry->PointsLocalCoordinates(local_coordinates);
     const auto bilinear_field = [](double Xi, double Eta) {
         return 1.0 + 2.0 * Xi - 3.0 * Eta + 4.0 * Xi * Eta;
     };
 
-    const auto basis           = LowerOrderPressureBasis{*p_geometry};
+    const auto basis            = LowerOrderPressureBasis{*p_geometry};
     auto       corner_pressures = Vector{4};
     for (std::size_t i = 0; i < 4; ++i) {
         corner_pressures[i] = bilinear_field(local_coordinates(i, 0), local_coordinates(i, 1));
@@ -152,7 +149,8 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T6ShapeFunctionsAndGradientsEq
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // Arrange
-    const auto nodes = ElementSetupUtilities::GenerateNodes(ElementSetupUtilities::CreatePointsFor2D6NElement());
+    const auto nodes =
+        ElementSetupUtilities::GenerateNodes(ElementSetupUtilities::CreatePointsFor2D6NElement());
     // Use the base class interface, since the derived geometries hide the integration-method overloads
     const Geometry<Node>::Pointer p_displacement_geometry = Kratos::make_shared<Triangle2D6<Node>>(nodes);
     const Geometry<Node>::Pointer p_corner_geometry =
@@ -168,9 +166,9 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T6ShapeFunctionsAndGradientsEq
     p_corner_geometry->ShapeFunctionsIntegrationPointsGradients(corner_gradients, corner_det_j, integration_method);
 
     // Act
-    const auto basis = LowerOrderPressureBasis{*p_displacement_geometry};
-    const auto pressure_shape_functions_values =
-        basis.CalculateShapeFunctionsValues(p_displacement_geometry->ShapeFunctionsValues(integration_method));
+    const auto basis                           = LowerOrderPressureBasis{*p_displacement_geometry};
+    const auto pressure_shape_functions_values = basis.CalculateShapeFunctionsValues(
+        p_displacement_geometry->ShapeFunctionsValues(integration_method));
 
     // Assert
     KRATOS_EXPECT_MATRIX_NEAR(pressure_shape_functions_values,
@@ -201,11 +199,12 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T10UsesQuadraticPressureOnCorn
 
     auto pressures_at_pressure_nodes = Vector{basis.GetNumberOfPressureNodes()};
     for (std::size_t k = 0; const auto& r_node : basis.GetPressureNodes()) {
-        const auto index                 = r_node.Id() - 1;
-        pressures_at_pressure_nodes[k++] = quadratic_field(local_coordinates(index, 0), local_coordinates(index, 1));
+        const auto index = r_node.Id() - 1;
+        pressures_at_pressure_nodes[k++] =
+            quadratic_field(local_coordinates(index, 0), local_coordinates(index, 1));
     }
     const Vector nodal_pressures = prod(basis.GetTransformationMatrix(), pressures_at_pressure_nodes);
-    auto         expected_nodal_pressures = Vector{10};
+    auto expected_nodal_pressures = Vector{10};
     for (std::size_t i = 0; i < 10; ++i) {
         expected_nodal_pressures[i] = quadratic_field(local_coordinates(i, 0), local_coordinates(i, 1));
     }
@@ -285,11 +284,12 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T15UsesCubicPressureOnTenOfIts
 
     auto pressures_at_pressure_nodes = Vector{basis.GetNumberOfPressureNodes()};
     for (std::size_t k = 0; k < basis.GetNumberOfPressureNodes(); ++k) {
-        const auto index               = pressure_node_ids[k] - 1;
-        pressures_at_pressure_nodes[k] = cubic_field(local_coordinates(index, 0), local_coordinates(index, 1));
+        const auto index = pressure_node_ids[k] - 1;
+        pressures_at_pressure_nodes[k] =
+            cubic_field(local_coordinates(index, 0), local_coordinates(index, 1));
     }
     const Vector nodal_pressures = prod(basis.GetTransformationMatrix(), pressures_at_pressure_nodes);
-    auto         expected_nodal_pressures = Vector{15};
+    auto expected_nodal_pressures = Vector{15};
     for (std::size_t i = 0; i < 15; ++i) {
         expected_nodal_pressures[i] = cubic_field(local_coordinates(i, 0), local_coordinates(i, 1));
     }
@@ -334,8 +334,9 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_ThrowsForUnsupportedGeometry, 
 {
     const auto p_geometry = CreateGeometryWithNodesAtOrigin<Triangle2D3<Node>>(3);
 
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN(LowerOrderPressureBasis{*p_geometry},
-                                      "Lower-order pressure basis is not available for geometry type")
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        LowerOrderPressureBasis{*p_geometry},
+        "Lower-order pressure basis is not available for geometry type")
 }
 
 } // namespace Kratos::Testing

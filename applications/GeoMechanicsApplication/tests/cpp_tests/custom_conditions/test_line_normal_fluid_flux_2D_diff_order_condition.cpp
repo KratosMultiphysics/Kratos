@@ -36,10 +36,8 @@ Condition::Pointer CreateFluidFluxConditionWithUniformFlux(const std::vector<dou
     auto nodes = Testing::ElementSetupUtilities::GenerateNodes(points);
     Testing::ElementSetupUtilities::AddVariablesToNodes(
         nodes,
-        Geo::ConstVariableDataRefs{std::cref(NORMAL_FLUID_FLUX), std::cref(WATER_PRESSURE),
-                                   std::cref(DISPLACEMENT)},
-        Geo::ConstVariableRefs{std::cref(WATER_PRESSURE), std::cref(DISPLACEMENT_X),
-                               std::cref(DISPLACEMENT_Y)});
+        Geo::ConstVariableDataRefs{std::cref(NORMAL_FLUID_FLUX), std::cref(WATER_PRESSURE), std::cref(DISPLACEMENT)},
+        Geo::ConstVariableRefs{std::cref(WATER_PRESSURE), std::cref(DISPLACEMENT_X), std::cref(DISPLACEMENT_Y)});
     for (auto& r_node : nodes) {
         r_node.FastGetSolutionStepValue(NORMAL_FLUID_FLUX) = 3.0;
     }
@@ -70,7 +68,8 @@ KRATOS_TEST_CASE_IN_SUITE(LineNormalFluidFlux2DDiffOrderCondition_DistributesUni
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // Arrange
-    const auto p_condition = CreateFluidFluxConditionWithUniformFlux<Line2D5<Node>>({0.0, 2.0, 0.5, 1.0, 1.5});
+    const auto p_condition =
+        CreateFluidFluxConditionWithUniformFlux<Line2D5<Node>>({0.0, 2.0, 0.5, 1.0, 1.5});
 
     // Act
     auto rhs = Vector{};

@@ -38,7 +38,7 @@ struct LowerOrderDefinition {
 };
 
 template <typename TLowerOrderGeometry>
-LowerOrderDefinition MakeDefinition(const Geometry<Node>& rDisplacementGeometry,
+LowerOrderDefinition MakeDefinition(const Geometry<Node>&           rDisplacementGeometry,
                                     const std::vector<std::size_t>& rPressureNodeIndices)
 {
     auto nodes = PointerVector<Node>{};
@@ -82,7 +82,8 @@ LowerOrderDefinition GetLowerOrderDefinition(const Geometry<Node>& rDisplacement
     case Kratos_Line2D4:
         // Matches the edges of 10-noded triangles
         return MakeDefinition<Line2D3<Node>>(
-            rDisplacementGeometry, {0, 1, GetEdgeNodeNextToLowestIdCorner(rDisplacementGeometry, 0, 1, 2, 3)});
+            rDisplacementGeometry,
+            {0, 1, GetEdgeNodeNextToLowestIdCorner(rDisplacementGeometry, 0, 1, 2, 3)});
     case Kratos_Line2D5:
         // Matches the edges of 15-noded triangles: the end nodes and the nodes at 1/4 and 3/4
         return MakeDefinition<Line2D4<Node>>(rDisplacementGeometry, {0, 1, 2, 4});
@@ -147,7 +148,8 @@ LowerOrderPressureBasis::LowerOrderPressureBasis(const Geometry<Node>& rDisplace
         mPressureNodes.push_back(rDisplacementGeometry.pGetPoint(index));
     }
     for (std::size_t i = 0; i < rDisplacementGeometry.PointsNumber(); ++i) {
-        if (std::ranges::find(definition.pressure_node_indices, i) == definition.pressure_node_indices.end()) {
+        if (std::ranges::find(definition.pressure_node_indices, i) ==
+            definition.pressure_node_indices.end()) {
             mNonPressureNodeIndices.push_back(i);
         }
     }
@@ -171,16 +173,25 @@ LowerOrderPressureBasis::LowerOrderPressureBasis(const Geometry<Node>& rDisplace
     KRATOS_CATCH("")
 }
 
-const PointerVector<Node>& LowerOrderPressureBasis::GetPressureNodes() const { return mPressureNodes; }
+const PointerVector<Node>& LowerOrderPressureBasis::GetPressureNodes() const
+{
+    return mPressureNodes;
+}
 
-std::size_t LowerOrderPressureBasis::GetNumberOfPressureNodes() const { return mPressureNodes.size(); }
+std::size_t LowerOrderPressureBasis::GetNumberOfPressureNodes() const
+{
+    return mPressureNodes.size();
+}
 
 const std::vector<std::size_t>& LowerOrderPressureBasis::GetNonPressureNodeIndices() const
 {
     return mNonPressureNodeIndices;
 }
 
-const Matrix& LowerOrderPressureBasis::GetTransformationMatrix() const { return mTransformationMatrix; }
+const Matrix& LowerOrderPressureBasis::GetTransformationMatrix() const
+{
+    return mTransformationMatrix;
+}
 
 Matrix LowerOrderPressureBasis::CalculateShapeFunctionsValues(const Matrix& rDisplacementShapeFunctionsValues) const
 {

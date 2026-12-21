@@ -68,9 +68,9 @@ void GeneralUPwDiffOrderCondition::CalculateLocalSystem(Matrix& rLeftHandSideMat
 {
     KRATOS_TRY
 
-    const auto&    r_geom = GetGeometry();
-    const SizeType condition_size =
-        r_geom.PointsNumber() * r_geom.WorkingSpaceDimension() + mPressureBasis.GetNumberOfPressureNodes();
+    const auto&    r_geom         = GetGeometry();
+    const SizeType condition_size = r_geom.PointsNumber() * r_geom.WorkingSpaceDimension() +
+                                    mPressureBasis.GetNumberOfPressureNodes();
 
     rLeftHandSideMatrix  = ZeroMatrix(condition_size, condition_size);
     rRightHandSideVector = ZeroVector(condition_size);
@@ -83,9 +83,9 @@ void GeneralUPwDiffOrderCondition::CalculateLocalSystem(Matrix& rLeftHandSideMat
 
 void GeneralUPwDiffOrderCondition::CalculateRightHandSide(Vector& rRightHandSideVector, const ProcessInfo&)
 {
-    const auto& r_geom = GetGeometry();
-    const auto  condition_size =
-        r_geom.PointsNumber() * r_geom.WorkingSpaceDimension() + mPressureBasis.GetNumberOfPressureNodes();
+    const auto& r_geom         = GetGeometry();
+    const auto  condition_size = r_geom.PointsNumber() * r_geom.WorkingSpaceDimension() +
+                                mPressureBasis.GetNumberOfPressureNodes();
 
     // Resetting the RHS
     rRightHandSideVector = ZeroVector(condition_size);

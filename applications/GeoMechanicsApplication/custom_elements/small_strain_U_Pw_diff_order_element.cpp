@@ -1380,8 +1380,8 @@ SizeType SmallStrainUPwDiffOrderElement::GetNumberOfDOF() const
 
 Element::DofsVectorType SmallStrainUPwDiffOrderElement::GetDofs() const
 {
-    return Geo::DofUtilities::ExtractUPwDofsFromNodes(GetGeometry(), mPressureBasis.GetPressureNodes(),
-                                                      GetGeometry().WorkingSpaceDimension());
+    return Geo::DofUtilities::ExtractUPwDofsFromNodes(
+        GetGeometry(), mPressureBasis.GetPressureNodes(), GetGeometry().WorkingSpaceDimension());
 }
 
 void SmallStrainUPwDiffOrderElement::save(Serializer& rSerializer) const
