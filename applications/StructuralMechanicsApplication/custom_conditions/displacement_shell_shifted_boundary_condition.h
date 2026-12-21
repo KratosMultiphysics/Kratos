@@ -168,19 +168,6 @@ private:
         const array_1d<double, 3>& rLocalE3,
         Matrix& rAuxMat);
 
-    /**
-     * @brief Auxiliary shape functions calculation
-     * This function expands the shape functions vector in a matrix
-     * according to the problem dimension
-     * @param rN Vector containing the shape function values
-     * @param rConstrainedDofs Per-DOF mask (ux,uy,uz,rx,ry,rz): 1.0 = row active, 0.0 = row left zero
-     * @param rAuxMat Result shape functions matrix
-     */
-    void CalculateAuxShapeFunctionsMatrix(
-        const Vector& rN,
-        const array_1d<double, 6>& rConstrainedDofs,
-        Matrix& rAuxMat);
-
     ///@}
     ///@name Serialization
     ///@{
