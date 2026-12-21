@@ -19,6 +19,7 @@
 
 //Utilities
 #include "custom_utilities/rayleigh_damping_coefficients_utilities.h"
+#include "custom_elements/shell_elements/shell_thick_shifted_boundary_element_3D3N.hpp"
 #include "custom_utilities/explicit_integration_utilities.h"
 #include "custom_utilities/project_vector_on_surface_utility.h"
 #include "custom_utilities/perturb_geometry_sparse_utility.h"
@@ -42,6 +43,11 @@ void AddCustomUtilitiesToPython(pybind11::module& m)
 
     // RayleighDampingCoefficientsUtilities
     m.def("ComputeDampingCoefficients",&RayleighDampingCoefficientsUtilities::ComputeDampingCoefficients);
+
+    // Gap-SBM jump terms
+    m.def("CreateSbmGapJumpConditions", [](ModelPart& rModelPart, ModelPart& rDestination) {
+        ShellThickShiftedBoundaryElement3D3N<ShellKinematics::NONLINEAR_COROTATIONAL>::CreateGapJumpConditions(rModelPart, rDestination);
+    });
 
     // ExplicitIntegrationUtilities
     m.def("CalculateDeltaTime",&ExplicitIntegrationUtilities::CalculateDeltaTime);

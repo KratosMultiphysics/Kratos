@@ -7,7 +7,7 @@
 //                   license: StructuralMechanicsApplication/license.txt
 //
 //  Main authors:    Ruben Zorrilla
-//                   Ricky Aristio   
+//                   Ricky Aristio
 //
 
 #pragma once
@@ -45,6 +45,9 @@ namespace Kratos
 ///@{
 
 template <ShellKinematics TKinematics>
+class SbmGapJumpCondition;
+
+template <ShellKinematics TKinematics>
 class ShellThickShiftedBoundaryElement3D3N : public ShellThickElement3D3N<TKinematics>
 {
 public:
@@ -63,14 +66,13 @@ public:
     typedef typename BaseType::VectorType VectorType;
     typedef typename BaseType::MatrixType MatrixType;
 
-
     static constexpr std::size_t NumNodes = 3;
 
     static constexpr std::size_t StrainSize = 6;
 
-    static constexpr std::size_t BlockSize = 6; //TO DO
+    static constexpr std::size_t BlockSize = 6;
 
-    static constexpr std::size_t LocalSize = NumNodes * 6; //TO DO
+    static constexpr std::size_t LocalSize = NumNodes * BlockSize;
 
     ///@}
     ///@name Life Cycle
@@ -134,6 +136,13 @@ public:
         const ProcessInfo& rCurrentProcessInfo) override;
 
     int Check(const ProcessInfo& rCurrentProcessInfo) const override;
+
+    /**
+     * @brief Creates the Gap-SBM jump conditions, one per surrogate node shared by two parent elements
+     * @param rModelPart Model part with the shifted boundary elements
+     * @param rDestination Model part to which the conditions are added
+     */
+    static void CreateGapJumpConditions(ModelPart& rModelPart, ModelPart& rDestination);
 
     ///@}
     ///@name Access
@@ -213,6 +222,8 @@ private:
 
     friend class Serializer;
 
+    template <ShellKinematics> friend class SbmGapJumpCondition;
+
     void save(Serializer& rSerializer) const override
     {
         KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, ShellThickElement3D3N<TKinematics>);
@@ -240,51 +251,67 @@ private:
      */
     std::vector<std::size_t> GetSurrogateFacesIds();
 
+    /// Data of the element attached to the surrogate boundary
+    struct ParentData
+    {
+        BoundedMatrix<double,8,LocalSize> B;     // Strain matrix (columns: global DOFs)
+        Matrix D;                                // Section constitutive matrix
+        array_1d<double,3> e1, e2, e3;           // Local frame (global components)
+        BoundedMatrix<double,NumNodes,2> X;      // Nodal coordinates in the local frame
+        BoundedMatrix<double,NumNodes,2> DN_DX;  // Shape function gradients in the local frame
+    };
+
+    void CalculateParentData(const ProcessInfo& rCurrentProcessInfo, ParentData& rData);
+
     /**
-     * @brief CutFEM-style Nitsche enforcement at the EXACT true boundary (SBM_FORMULATION_TYPE=4)
+     * @brief Adds the boundary terms of one surrogate edge
+     * @param Face Local id of the surrogate edge
+     * @param FormulationType 0 = SBM-MLS, 1 = SBM-Taylor, 2 = iGap-SBM
+     */
+    void AddSurrogateEdgeTerms(
+        const std::size_t Face,
+        const int FormulationType,
+        const ParentData& rData,
+        Matrix& rLeftHandSide,
+        Vector& rRightHandSide);
+
+    /**
+     * @brief Increment u(x + d) - u(x) of the extended field, from the element vertex x to the true boundary
+     * @param rDistance Distance vector d in the local frame
+     * @param QuadraticFactor Factor of the quadratic part (1/2 for the value at x + d)
+     */
+    void CalculateShiftIncrement(
+        const ParentData& rData,
+        const std::size_t Vertex,
+        const array_1d<double,2>& rDistance,
+        const double QuadraticFactor,
+        Matrix& rIncrement) const;
+
+    /// Nodal NORMAL (closest-point direction) in the plane of the element
+    static array_1d<double,2> CalculateLocalNodalNormal(const Node& rNode, const ParentData& rData);
+
+    /// Penalty scaling (6x6, global components) from the membrane, shear and bending stiffness
+    static Matrix CalculatePenaltyMatrix(const ParentData& rData);
+
+    /// Mask of the constrained components (u, theta), all by default
+    array_1d<double,6> GetConstrainedDofs() const;
+
+    /// Projector (6x6, global components) onto the constrained components at a point with the given true normal
+    Matrix CalculateConstraintProjector(const ParentData& rData, const array_1d<double,2>& rLocalNormal) const;
+
+    /// Generalized traction T(n) (forces and moments, global components) for a unit normal in the local frame
+    static void CalculateTractionOperator(
+        const ParentData& rData,
+        const array_1d<double,2>& rLocalNormal,
+        BoundedMatrix<double,6,LocalSize>& rTraction);
+
+    /**
+     * @brief CutFEM formulation with Nitsche's method on the true boundary (SBM_FORMULATION_TYPE = 4)
      */
     void CalculateLocalSystemCutFEM(
         MatrixType& rLeftHandSideMatrix,
         VectorType& rRightHandSideVector,
         const ProcessInfo& rCurrentProcessInfo);
-
-    /**
-     * @brief Calculates the Cauchy traction vector
-     * This function computes the Cauchy traction vector from the provided stress
-     * vector (in Voigt notation) and the unit normal vector
-     * @param rVoigtStress Reference to the stress vector in Voigt notation
-     * @param rUnitNormal Reference to the unit normal vector
-     * @param rCauchyTraction Output Cauchy traction vector
-     */
-    void CalculateCauchyTractionVector(
-        const Vector& rVoigtStress,
-        const array_1d<double,2>& rUnitNormal,
-        const array_1d<double,3>& rLocalE1,
-        const array_1d<double,3>& rLocalE2,
-        const array_1d<double,3>& rLocalE3,
-        array_1d<double,6>& rCauchyTraction);
-
-    /**
-     * @brief Computes the normal projection of the C times B product
-     * This function calculates the normal projection of the standard
-     * C (constitutive tensor) times B (strain matrix) product, projected
-     * from the shell's local (e1,e2,e3) frame onto global DOF slots.
-     * @param rC Reference to the constituive tensor
-     * @param rB Reference to the strain matrix
-     * @param rUnitNormal Reference to the (local, 2-component) unit normal vector
-     * @param rLocalE1 First local in-plane axis (global-frame components)
-     * @param rLocalE2 Second local in-plane axis (global-frame components)
-     * @param rLocalE3 Local shell normal (global-frame components)
-     * @param rAuxMat Output result
-     */
-    void CalculateCBProjectionLinearisation(
-        const Matrix& rC,
-        const BoundedMatrix<double,8,LocalSize>& rB,
-        const array_1d<double,2>& rUnitNormal,
-        const array_1d<double,3>& rLocalE1,
-        const array_1d<double,3>& rLocalE2,
-        const array_1d<double,3>& rLocalE3,
-        BoundedMatrix<double,6,LocalSize>& rAuxMat);
 
     ///@}
     ///@name Private  Access
@@ -315,20 +342,6 @@ private:
 ///@{
 
 
-/// input stream function
-/*  inline std::istream& operator >> (std::istream& rIStream,
-				    ShellThickShiftedBoundaryElement3D3N& rThis);
-*/
-/// output stream function
-/*  inline std::ostream& operator << (std::ostream& rOStream,
-				    const ShellThickShiftedBoundaryElement3D3N& rThis)
-    {
-      rThis.PrintInfo(rOStream);
-      rOStream << std::endl;
-      rThis.PrintData(rOStream);
-
-      return rOStream;
-    }*/
 ///@}
 
 }  // namespace Kratos.

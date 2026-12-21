@@ -10,6 +10,11 @@
 //
 
 // System includes
+#include <array>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
 
 // External includes
 
@@ -19,12 +24,14 @@
 #include "includes/kratos_flags.h"
 #include "includes/ublas_interface.h"
 #include "includes/variables.h"
+#include "includes/condition.h"
+#include "includes/model_part.h"
+#include "utilities/math_utils.h"
 #include "utilities/geometry_utilities.h"
 
 // Application includes
 #include "shell_thick_shifted_boundary_element_3D3N.hpp"
 #include "structural_mechanics_application_variables.h"
-
 
 namespace Kratos
 {
@@ -54,441 +61,423 @@ void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateLocalSystem(
 {
     KRATOS_TRY
 
-    // CutFEM-style formulation
-    const int sbm_formulation_type_dispatch = this->GetProperties().Has(SBM_FORMULATION_TYPE)
-        ? this->GetProperties()[SBM_FORMULATION_TYPE]
-        : 0;
-    if (sbm_formulation_type_dispatch == 4) {
+    // Formulation: 0 = SBM-MLS (default), 1 = SBM-Taylor, 2 = iGap-SBM, 4 = CutFEM
+    const auto& r_prop = this->GetProperties();
+    const int formulation_type = r_prop.Has(SBM_FORMULATION_TYPE) ? r_prop[SBM_FORMULATION_TYPE] : 0;
+    if (formulation_type == 4) {
         CalculateLocalSystemCutFEM(rLeftHandSideMatrix, rRightHandSideVector, rCurrentProcessInfo);
         return;
     }
+    KRATOS_ERROR_IF(formulation_type < 0 || formulation_type > 2)
+        << "Unknown SBM_FORMULATION_TYPE " << formulation_type << " in Properties " << r_prop.Id() << std::endl;
 
-    // Add base Laplacian contribution
+    // Add the domain contribution
     BaseType::CalculateLocalSystem(rLeftHandSideMatrix, rRightHandSideVector, rCurrentProcessInfo);
 
-    // Check if the element belongs to the surrogate interface
-    // Note that the INTERFACE flag is assumed to be set in the layer of elements attached to the surrogate interface
-    if (this->Is(INTERFACE)) {
-        // Find the surrogate face local id
-        // Note that it might happen that an interface element has no surrogate face (i.e. a unique node in the surrogate skin)
-        const auto sur_bd_ids_vect = GetSurrogateFacesIds();
+    // The INTERFACE flag is set in the layer of elements attached to the surrogate boundary
+    // Note that an interface element might have no surrogate edge (i.e. only one node on the surrogate boundary)
+    if (this->IsNot(INTERFACE)) {
+        return;
+    }
+    const auto surrogate_faces = GetSurrogateFacesIds();
+    if (surrogate_faces.empty()) {
+        return;
+    }
 
-        Matrix left_hand_side = ZeroMatrix(rLeftHandSideMatrix.size1(), rLeftHandSideMatrix.size2());
-        Vector right_hand_side = ZeroVector(rRightHandSideVector.size());
+    ParentData data;
+    CalculateParentData(rCurrentProcessInfo, data);
 
-        Matrix left_hand_side_taylor = ZeroMatrix(rLeftHandSideMatrix.size1(), rLeftHandSideMatrix.size2());
-        Matrix left_hand_side_taylor_penalty = ZeroMatrix(rLeftHandSideMatrix.size1(), rLeftHandSideMatrix.size2());
-        Matrix left_hand_side_taylor_gap = ZeroMatrix(rLeftHandSideMatrix.size1(), rLeftHandSideMatrix.size2());
-        Matrix left_hand_side_taylor_penalty_gap = ZeroMatrix(rLeftHandSideMatrix.size1(), rLeftHandSideMatrix.size2());
+    // Boundary terms in residual form
+    Matrix lhs = ZeroMatrix(LocalSize, LocalSize);
+    Vector rhs = ZeroVector(LocalSize);
+    for (const std::size_t face : surrogate_faces) {
+        AddSurrogateEdgeTerms(face, formulation_type, data, lhs, rhs);
+    }
 
-        Matrix left_hand_side_gap_SBM = ZeroMatrix(rLeftHandSideMatrix.size1(), rLeftHandSideMatrix.size2());
+    Vector unknown_values(LocalSize);
+    this->GetValuesVector(unknown_values);
+    noalias(rLeftHandSideMatrix) += lhs;
+    noalias(rRightHandSideVector) += rhs - prod(lhs, unknown_values);
 
-        // Gap SBM Neumann-consistency term
-        Matrix left_hand_side_gap_neumann = ZeroMatrix(rLeftHandSideMatrix.size1(), rLeftHandSideMatrix.size2());
-        Vector right_hand_side_shear_neumann = ZeroVector(rRightHandSideVector.size());
+    KRATOS_CATCH("")
+}
 
-        // Per-DOF constrained mask (ux,uy,uz,rx,ry,rz)
-        array_1d<double, 6> constrained_dofs;
-        if (this->GetProperties().Has(SBM_CONSTRAINED_DOFS)) {
-            const auto& r_constrained_dofs = this->GetProperties()[SBM_CONSTRAINED_DOFS];
-            KRATOS_ERROR_IF(r_constrained_dofs.size() != 6)
-                << "SBM_CONSTRAINED_DOFS must have size 6 (ux,uy,uz,rx,ry,rz) in Properties " << this->GetProperties().Id() << std::endl;
+template <ShellKinematics TKinematics>
+void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateParentData(
+    const ProcessInfo& rCurrentProcessInfo,
+    ParentData& rData)
+{
+    typename BaseType::CalculationData data(this->mpCoordinateTransformation, rCurrentProcessInfo);
+    data.CalculateLHS = true;
+    data.CalculateRHS = true;
+    BaseType::InitializeCalculationData(data);
+    for (std::size_t i = 0; i < 3; ++i) {
+        data.gpLocations[0][i] = 1.0/3.0;
+    }
+    data.gpIndex = 0;
+    noalias(data.generalizedStrains) = prod(data.B, data.localDisplacements);
+    BaseType::CalculateSectionResponse(data);
+
+    // Shape function gradients in the local frame
+    const auto& r_lcs = data.LCS0;
+    const double x[3] = {r_lcs.X1(), r_lcs.X2(), r_lcs.X3()};
+    const double y[3] = {r_lcs.Y1(), r_lcs.Y2(), r_lcs.Y3()};
+    for (std::size_t i = 0; i < 3; ++i) {
+        const std::size_t j = (i + 1) % 3;
+        const std::size_t k = (i + 2) % 3;
+        rData.X(i, 0) = x[i];
+        rData.X(i, 1) = y[i];
+        rData.DN_DX(i, 0) = (y[j] - y[k]) / (2.0 * data.TotalArea);
+        rData.DN_DX(i, 1) = (x[k] - x[j]) / (2.0 * data.TotalArea);
+    }
+
+    MatrixType T(LocalSize, LocalSize);
+    data.LCS.ComputeTotalRotationMatrix(T);
+    noalias(rData.B) = prod(data.B, T);
+    rData.D = data.D;
+    rData.e1 = data.LCS.Vx();
+    rData.e2 = data.LCS.Vy();
+    rData.e3 = data.LCS.Vz();
+}
+
+template <ShellKinematics TKinematics>
+void ShellThickShiftedBoundaryElement3D3N<TKinematics>::AddSurrogateEdgeTerms(
+    const std::size_t Face,
+    const int FormulationType,
+    const ParentData& rData,
+    Matrix& rLeftHandSide,
+    Vector& rRightHandSide)
+{
+    const auto& r_geom = this->GetGeometry();
+    const auto& r_prop = this->GetProperties();
+
+    // Surrogate edge from node a to node b, opposite to node c
+    DenseMatrix<unsigned int> nodes_in_faces;
+    r_geom.NodesInFaces(nodes_in_faces);
+    const std::size_t c = nodes_in_faces(0, Face);
+    const std::size_t a = nodes_in_faces(1, Face);
+    const std::size_t b = nodes_in_faces(2, Face);
+    const auto& r_node_a = r_geom[a];
+    const auto& r_node_b = r_geom[b];
+    const array_1d<double,2> edge = row(rData.X, b) - row(rData.X, a);
+    const double edge_length = norm_2(edge);
+
+    // Element height normal to the surrogate edge and surrogate normal n~ (local frame)
+    array_1d<double,2> n_sur = row(rData.DN_DX, c);
+    const double h_perp = 1.0 / norm_2(n_sur);
+    n_sur *= -h_perp;
+
+    BoundedMatrix<double,6,LocalSize> T_sur;
+    CalculateTractionOperator(rData, n_sur, T_sur);
+
+    // SBM-MLS: -<w, T(n~)(u)>; the remaining terms are in the shifted boundary condition
+    if (FormulationType == 0) {
+        for (const std::size_t i : {a, b}) {
             for (std::size_t d = 0; d < 6; ++d) {
-                constrained_dofs[d] = r_constrained_dofs[d];
-            }
-        } else {
-            for (std::size_t d = 0; d < 6; ++d) {
-                constrained_dofs[d] = 1.0;
-            }
-        }
-
-        // Surrogate-boundary flux formulation choice: 0 = MLS (default), 1 = Taylor
-        const int sbm_formulation_type = this->GetProperties().Has(SBM_FORMULATION_TYPE)
-            ? this->GetProperties()[SBM_FORMULATION_TYPE]
-            : 0;
-
-        // Current nodal state, needed for the Taylor/Gap SBM penalty residual correction below.
-        Vector unknown_values = ZeroVector(LocalSize);
-        {
-            const auto& r_geom_outer = this->GetGeometry();
-            for (std::size_t i_node = 0; i_node < NumNodes; ++i_node) {
-                const auto& r_disp = r_geom_outer[i_node].FastGetSolutionStepValue(DISPLACEMENT);
-                const auto& r_rot = r_geom_outer[i_node].FastGetSolutionStepValue(ROTATION);
-                for (std::size_t d = 0; d < 3; ++d) {
-                    unknown_values(i_node*BlockSize + d) = r_disp[d];
-                    unknown_values(i_node*BlockSize + d + 3) = r_rot[d];
+                for (std::size_t j = 0; j < LocalSize; ++j) {
+                    rLeftHandSide(i*BlockSize + d, j) -= 0.5 * edge_length * T_sur(d, j);
                 }
             }
         }
+        return;
+    }
 
-        if (sur_bd_ids_vect.size() != 0) {
-            typename BaseType::CalculationData data(this->mpCoordinateTransformation, rCurrentProcessInfo);
-            data.CalculateLHS = true;
-            data.CalculateRHS = true;
+    // Distance vectors d_a, d_b from the edge nodes to the true boundary and true normals (local frame)
+    // iGap-SBM: closest-point direction of each node (nodal NORMAL). SBM-Taylor: level set gradient of the element
+    const bool is_gap = FormulationType == 2;
+    array_1d<double,2> n_a, n_b;
+    if (is_gap) {
+        n_a = CalculateLocalNodalNormal(r_node_a, rData);
+        n_b = CalculateLocalNodalNormal(r_node_b, rData);
+    } else {
+        n_a = ZeroVector(2);
+        for (std::size_t i = 0; i < 3; ++i) {
+            n_a -= r_geom[i].FastGetSolutionStepValue(DISTANCE) * row(rData.DN_DX, i);
+        }
+        n_a /= norm_2(n_a);
+        n_b = n_a;
+    }
+    const array_1d<double,2> d_a = r_node_a.FastGetSolutionStepValue(DISTANCE) * n_a;
+    const array_1d<double,2> d_b = r_node_b.FastGetSolutionStepValue(DISTANCE) * n_b;
 
-            BaseType::InitializeCalculationData(data);
+    // Increments of the extended field from the edge nodes to the true boundary
+    Matrix shift_a, shift_b;
+    CalculateShiftIncrement(rData, a, d_a, 0.5, shift_a);
+    CalculateShiftIncrement(rData, b, d_b, 0.5, shift_b);
 
-            array_1d<double,3>& gp0 = data.gpLocations[0];
-            gp0[0] = 1.0/3.0;
-            gp0[1] = 1.0/3.0;
-            gp0[2] = 1.0/3.0;
+    // The boundary terms are integrated on e~ (SBM-Taylor) or on its image on the true boundary (iGap-SBM)
+    const double weight = is_gap ? norm_2(edge + d_b - d_a) : edge_length;
 
-            data.gpIndex = 0;
+    const double penalty_coefficient = r_prop.Has(PENALTY_COEFFICIENT) ? r_prop[PENALTY_COEFFICIENT] : 0.0;
+    const Matrix rho = CalculatePenaltyMatrix(rData);
 
-            noalias(data.generalizedStrains) = prod(data.B, data.localDisplacements);
+    // Boundary data at the mapped point: interpolated from the edge nodes if both have it, otherwise the element value
+    auto boundary_data = [&](const Variable<array_1d<double,3>>& rFirst, const Variable<array_1d<double,3>>& rSecond, const double t) {
+        Vector values = ZeroVector(6);
+        std::size_t start = 0;
+        for (const auto* p_variable : {&rFirst, &rSecond}) {
+            if (r_node_a.Has(*p_variable) && r_node_b.Has(*p_variable)) {
+                subrange(values, start, start + 3) = (1.0 - t) * r_node_a.GetValue(*p_variable) + t * r_node_b.GetValue(*p_variable);
+            } else if (this->Has(*p_variable)) {
+                subrange(values, start, start + 3) = this->GetValue(*p_variable);
+            }
+            start += 3;
+        }
+        return values;
+    };
 
-            BaseType::CalculateSectionResponse(data);
+    // Two-point Gauss rule on the edge
+    std::vector<double> points = {0.5 - 0.5/std::sqrt(3.0), 0.5 + 0.5/std::sqrt(3.0)};
+    std::vector<double> weights = {0.5, 0.5};
+    for (std::size_t g = 0; g < points.size(); ++g) {
+        const double t = points[g];
+        double w = weight * weights[g];
+        double w_penalty = w * penalty_coefficient / h_perp;
+        if (penalty_midpoint) {
+            (g < 2 ? w_penalty : w) = 0.0;
+        }
 
-            // Get the parent geometry data
-            const double dom_size_parent = data.TotalArea;
-            const double lcs_x12 = data.LCS0.X1() - data.LCS0.X2();
-            const double lcs_x23 = data.LCS0.X2() - data.LCS0.X3();
-            const double lcs_x31 = data.LCS0.X3() - data.LCS0.X1();
-            const double lcs_y12 = data.LCS0.Y1() - data.LCS0.Y2();
-            const double lcs_y23 = data.LCS0.Y2() - data.LCS0.Y3();
-            const double lcs_y31 = data.LCS0.Y3() - data.LCS0.Y1();
-            const double lcs_A2 = 2.0 * data.TotalArea;
+        // Field on e~ (N) and extended to the true boundary (S)
+        Matrix N = ZeroMatrix(6, LocalSize);
+        for (std::size_t d = 0; d < 6; ++d) {
+            N(d, a*BlockSize + d) = 1.0 - t;
+            N(d, b*BlockSize + d) = t;
+        }
+        const Matrix S = N + (1.0 - t) * shift_a + t * shift_b;
 
-            const auto& r_geom = this->GetGeometry();
+        // True normal n and traction T(n)
+        array_1d<double,2> n = (1.0 - t) * n_a + t * n_b;
+        n /= norm_2(n);
+        if (inner_prod(n, n_sur) < 0.0) {
+            n *= -1.0;
+        }
+        BoundedMatrix<double,6,LocalSize> T_n;
+        CalculateTractionOperator(rData, n, T_n);
 
-            array_1d<double, NumNodes> N_parent;
-            N_parent[0] = N_parent[1] = N_parent[2] = 1.0 / 3.0;
-            BoundedMatrix<double, NumNodes, 2> DN_DX_parent;
-            DN_DX_parent(0,0) =  lcs_y23 / lcs_A2;  DN_DX_parent(0,1) = -lcs_x23 / lcs_A2;
-            DN_DX_parent(1,0) =  lcs_y31 / lcs_A2;  DN_DX_parent(1,1) = -lcs_x31 / lcs_A2;
-            DN_DX_parent(2,0) =  lcs_y12 / lcs_A2;  DN_DX_parent(2,1) = -lcs_x12 / lcs_A2;
-            BoundedMatrix<double,8,LocalSize> B;
-            const auto &r_boundaries = r_geom.GenerateBoundariesEntities();
-            DenseMatrix<unsigned int> nodes_in_faces;
-            r_geom.NodesInFaces(nodes_in_faces);
+        // Projection onto the constrained (P) and free (F) components
+        const Matrix P = CalculateConstraintProjector(rData, n);
+        const Matrix F = IdentityMatrix(6) - P;
+        const Matrix S_P = prod(P, S);
+        const Vector u_bar = prod(P, boundary_data(DISPLACEMENT, ROTATION, t));
+        const Vector t_bar = prod(F, boundary_data(FORCE, MOMENT, t));
 
-            // Prescribed Dirichlet target (u0, theta0)
-            const auto& r_penalty_bc_val = this->GetValue(DISPLACEMENT);
-            const auto& r_penalty_bc_val_rot = this->GetValue(ROTATION);
-            array_1d<double,6> penalty_bc_values;
+        if (is_gap) {
+            // Consistency -<S w, T(n)(u)>, adjoint -<T(n)(w), S u - u_bar>, Neumann data <S w, t_bar>
+            noalias(rLeftHandSide) -= w * prod(trans(S_P), T_n);
+            noalias(rLeftHandSide) -= w * prod(trans(T_n), S_P);
+            noalias(rRightHandSide) -= w * prod(trans(T_n), u_bar);
+            noalias(rRightHandSide) += w * prod(trans(S), t_bar);
+        } else {
+            // Consistency -<w, T(n~)(u)>, adjoint -<T(n~)(w), S u - u_bar>,
+            // Neumann terms <(n~.n) w, T(n)(u) - t_bar> on the free components
+            const double w_free = w * inner_prod(n_sur, n);
+            noalias(rLeftHandSide) -= w * prod(trans(N), T_sur);
+            noalias(rLeftHandSide) -= w * prod(trans(T_sur), S_P);
+            noalias(rLeftHandSide) += w_free * prod(trans(N), Matrix(prod(F, T_n)));
+            noalias(rRightHandSide) -= w * prod(trans(T_sur), u_bar);
+            noalias(rRightHandSide) += w_free * prod(trans(N), t_bar);
+        }
+
+        // Penalty <alpha rho / h S w, S u - u_bar>
+        const Matrix rho_S_P = prod(rho, S_P);
+        noalias(rLeftHandSide) += w_penalty * prod(trans(S_P), rho_S_P);
+        noalias(rRightHandSide) += w_penalty * prod(trans(rho_S_P), u_bar);
+    }
+
+    // iGap-SBM: stiffness and load of the element extension between e~ and its image
+    if (is_gap) {
+        const array_1d<double,2> diagonal_1 = edge + d_b;
+        const array_1d<double,2> diagonal_2 = edge - d_a;
+        const double gap_area = 0.5 * std::abs(diagonal_1[0]*diagonal_2[1] - diagonal_1[1]*diagonal_2[0]);
+        const Matrix DB = prod(rData.D, rData.B);
+        noalias(rLeftHandSide) += gap_area * prod(trans(rData.B), DB);
+
+        // Body load per unit area
+        // Note that SURFACE_LOAD is copied to the element from the load conditions by the shifted boundary solver
+        array_1d<double,3> load = ZeroVector(3);
+        if (r_prop.Has(DENSITY) && r_prop.Has(THICKNESS) && r_node_a.SolutionStepsDataHas(VOLUME_ACCELERATION)) {
+            load += 0.5 * r_prop[DENSITY] * r_prop[THICKNESS]
+                * (r_node_a.FastGetSolutionStepValue(VOLUME_ACCELERATION) + r_node_b.FastGetSolutionStepValue(VOLUME_ACCELERATION));
+        }
+        if (this->Has(SURFACE_LOAD)) {
+            load += this->GetValue(SURFACE_LOAD);
+        }
+        for (const std::size_t i : {a, b}) {
             for (std::size_t d = 0; d < 3; ++d) {
-                penalty_bc_values[d] = r_penalty_bc_val[d];
-                penalty_bc_values[d + 3] = r_penalty_bc_val_rot[d];
+                rRightHandSide(i*BlockSize + d) += 0.5 * gap_area * load[d];
             }
-
-            // Loop the surrogate faces
-            // Note that there is the chance that the surrogate face is not unique
-            for (std::size_t sur_bd_id : sur_bd_ids_vect) {
-                    // Get the current surrogate face geometry information
-                    const auto& r_sur_bd_geom = r_boundaries[sur_bd_id];
-                    const unsigned int n_bd_points = r_sur_bd_geom.PointsNumber();
-                    const DenseVector<std::size_t> sur_bd_local_ids = column(nodes_in_faces, sur_bd_id);
-                    const auto& r_sur_bd_N = r_sur_bd_geom.ShapeFunctionsValues(GeometryData::IntegrationMethod::GI_GAUSS_1);
-
-                    // Get the gradient of the node contrary to the surrogate face
-                    // Note that this is used to calculate the normal as n = - DN_DX_cont_node / norm_2(DN_DX_cont_node)
-                    BoundedVector<double,2> n_sur_bd = row(DN_DX_parent, sur_bd_local_ids[0]);
-
-                    const double h_sur_bd = 1.0 / norm_2(n_sur_bd);
-                    n_sur_bd *= -h_sur_bd;
-
-                    // Calculate the required projections
-                    array_1d<double,6> cauchy_traction;
-                    BoundedMatrix<double,6,LocalSize> aux_CB_projection;
-                    aux_CB_projection = ZeroMatrix(6, LocalSize);
-
-                    const auto &r_stress = data.generalizedStresses; //cons_law_values.GetStressVector();
-                    const auto &r_C = data.D; //cons_law_values.GetConstitutiveMatrix();
-
-                    // TODO!! Modify these functions to work in 3D
-                    B = ZeroMatrix(8, 18);
-
-                    for ( IndexType i = 0; i < 3; ++i ) {
-                        const IndexType initial_index = i*6;
-                        B(0, initial_index    ) = DN_DX_parent(i, 0);
-                        B(1, initial_index + 1) = DN_DX_parent(i, 1);
-                        B(2, initial_index    ) = DN_DX_parent(i, 1);
-                        B(2, initial_index + 1) = DN_DX_parent(i, 0);
-
-                        B(3, initial_index + 4) = DN_DX_parent(i, 0);
-                        B(4, initial_index + 3) = -DN_DX_parent(i, 1);
-                        B(5, initial_index + 3) = -DN_DX_parent(i, 0);
-                        B(5, initial_index + 4) = DN_DX_parent(i, 1);
-
-                        B(6, initial_index + 2) = DN_DX_parent(i, 0);
-                        B(6, initial_index + 4) = N_parent[i];
-                        B(7, initial_index + 2) = DN_DX_parent(i, 1);
-                        B(7, initial_index + 3) = -N_parent[i];
-                    }
-
-                    Matrix D(8, 8);
-                    noalias(D) = ZeroMatrix(8, 8);
-
-                    for(std::size_t i = 0; i < r_C.size1(); ++i)
-                    {
-                        for(std::size_t j = 0; j < r_C.size1(); ++j)
-                        {
-                            D(i,j) = r_C(i,j);
-                        }
-                    }
-
-                    BoundedMatrix<double,8,LocalSize> B_temp = ZeroMatrix(8, 18);
-                    BoundedMatrix<double,8,LocalSize> B_parent = ZeroMatrix(8, 18);
-
-                    MatrixType T(18, 18);
-                    data.LCS.ComputeTotalRotationMatrix(T);
-                    B_temp = prod(data.B, T); 
-
-                    B_parent = B_temp;
-
-                    const array_1d<double,3> local_e1 = data.LCS.Vx();
-                    const array_1d<double,3> local_e2 = data.LCS.Vy();
-                    const array_1d<double,3> local_e3 = data.LCS.Vz();
-                    CalculateCBProjectionLinearisation(D, B_parent, n_sur_bd, local_e1, local_e2, local_e3, aux_CB_projection);
-                    CalculateCauchyTractionVector(r_stress, n_sur_bd, local_e1, local_e2, local_e3, cauchy_traction);
-
-                    // Add the surrogate boundary flux contribution
-                    // Note that the local face ids. are already taken into account in the assembly
-                    // Note that the integration weight is calculated as 2 * Parent domain size * norm(DN_DX_cont_node)
-                    double aux_val;
-                    std::size_t i_loc_id;
-                    const double aux_w = 2 * dom_size_parent / h_sur_bd;
-
-                    for (std::size_t i_node = 0; i_node < n_bd_points; ++i_node) {
-                        aux_val = aux_w * r_sur_bd_N(0,i_node);
-                        i_loc_id = sur_bd_local_ids[i_node + 1];
-                        for (std::size_t d = 0; d < 6; ++d) {
-                            if (constrained_dofs[d] == 0.0) {
-                                continue;
-                            }
-                            right_hand_side(i_loc_id*BlockSize+d) += aux_val * cauchy_traction[d];
-                            for (std::size_t j_node = 0; j_node < NumNodes * 6; ++j_node) {
-                                left_hand_side(i_loc_id*BlockSize+d, j_node) -= aux_val * aux_CB_projection(d,j_node);
-                            }
-                        }
-                    }
-
-                    ///////// Taylor expansion from the surrogate boundary to the true boundary
-                    const double distance = -0.5 * (
-                        r_geom[sur_bd_local_ids[1]].FastGetSolutionStepValue(DISTANCE)
-                        + r_geom[sur_bd_local_ids[2]].FastGetSolutionStepValue(DISTANCE));
-
-                    // Shift direction: the level-set's own (CST-reconstructed) gradient
-                    array_1d<double,2> grad_distance = ZeroVector(2);
-                    for (std::size_t i_node = 0; i_node < 3; ++i_node) {
-                        const double dist_i = r_geom[i_node].FastGetSolutionStepValue(DISTANCE);
-                        grad_distance[0] += dist_i * DN_DX_parent(i_node, 0);
-                        grad_distance[1] += dist_i * DN_DX_parent(i_node, 1);
-                    }
-                    const double grad_distance_norm = norm_2(grad_distance);
-                    const array_1d<double,2> shift_dir = grad_distance / grad_distance_norm;
-
-                    Matrix aux_N_taylor = ZeroMatrix(6, 18);
-                    std::size_t raw_slot_of[3];
-                    for (std::size_t slot = 0; slot < 3; ++slot) {
-                        raw_slot_of[sur_bd_local_ids[slot]] = slot;
-                    }
-
-                    array_1d<double,3> r_sur_bd_N_taylor = ZeroVector(3);
-                    {
-                        const double N_true_by_slot[3] = {0.0, r_sur_bd_N(0,0), r_sur_bd_N(0,1)};
-                        for (std::size_t i = 0; i < 3; ++i) {
-                            r_sur_bd_N_taylor[i] = N_true_by_slot[raw_slot_of[i]]
-                                + distance * (DN_DX_parent(i,0)*shift_dir[0] + DN_DX_parent(i,1)*shift_dir[1]);
-                        }
-                    }
-
-                    // j_e := |e^ext|/|e~| 
-                    const std::size_t je_n1 = sur_bd_local_ids[1];
-                    const std::size_t je_n2 = sur_bd_local_ids[2];
-                    const double je_dist_n1 = -r_geom[je_n1].FastGetSolutionStepValue(DISTANCE);
-                    const double je_dist_n2 = -r_geom[je_n2].FastGetSolutionStepValue(DISTANCE);
-
-                    // Exact per-endpoint shape vectors for the penalty (shape x shape) term.
-                    array_1d<double,3> r_sur_bd_N_taylor_a = ZeroVector(3);
-                    array_1d<double,3> r_sur_bd_N_taylor_b = ZeroVector(3);
-                    {
-                        const double N_true_a_by_slot[3] = {0.0, 1.0, 0.0};
-                        const double N_true_b_by_slot[3] = {0.0, 0.0, 1.0};
-                        for (std::size_t i = 0; i < 3; ++i) {
-                            const double dir_grad = DN_DX_parent(i,0)*shift_dir[0] + DN_DX_parent(i,1)*shift_dir[1];
-                            r_sur_bd_N_taylor_a[i] = N_true_a_by_slot[raw_slot_of[i]] + je_dist_n1 * dir_grad;
-                            r_sur_bd_N_taylor_b[i] = N_true_b_by_slot[raw_slot_of[i]] + je_dist_n2 * dir_grad;
-                        }
-                    }
-
-                    const array_1d<double,3> je_shift_3d_dir = shift_dir[0]*local_e1 + shift_dir[1]*local_e2;
-                    const array_1d<double,3> je_p1 = r_geom[je_n1].Coordinates();
-                    const array_1d<double,3> je_p2 = r_geom[je_n2].Coordinates();
-                    const array_1d<double,3> je_q1 = je_p1 + je_dist_n1 * je_shift_3d_dir;
-                    const array_1d<double,3> je_q2 = je_p2 + je_dist_n2 * je_shift_3d_dir;
-                    const double e_true_len = norm_2(je_q1 - je_q2);
-                    const double e_surrogate_len = norm_2(je_p1 - je_p2);
-                    const double j_e = e_true_len / e_surrogate_len;
-                    const double aux_w_taylor = aux_w * j_e;
-
-
-                    for (std::size_t i_node = 0; i_node < 3; ++i_node) {
-                        aux_val = aux_w * r_sur_bd_N_taylor[i_node];
-                        const double aux_val_gap = aux_w_taylor * r_sur_bd_N_taylor[i_node];
-                        i_loc_id = i_node;
-                        for (std::size_t d = 0; d < 6; ++d) {
-                            if (constrained_dofs[d] == 0.0) {
-                                continue;
-                            }
-                            for (std::size_t j_node = 0; j_node < NumNodes * 6; ++j_node) {
-                                left_hand_side_taylor(i_loc_id*BlockSize+d, j_node) -= aux_val * aux_CB_projection(d,j_node);
-                                left_hand_side_taylor_gap(i_loc_id*BlockSize+d, j_node) -= aux_val_gap * aux_CB_projection(d,j_node);
-                            }
-                        }
-                    }
-
-                    // Curvature-scaled Neumann-consistency term
-                    BoundedMatrix<double,6,LocalSize> aux_CB_projection_neumann = ZeroMatrix(6, LocalSize);
-                    {
-                        const Matrix aux_CB_local = prod(D, B_parent);
-                        const array_1d<double,2> n_true = shift_dir;
-                        array_1d<double,2> tau;
-                        tau[0] = -n_true[1];
-                        tau[1] = n_true[0];
-                        const double n_tilde_dot_tau = n_sur_bd[0]*tau[0] + n_sur_bd[1]*tau[1];
-                        for (std::size_t j = 0; j < LocalSize; ++j) {
-                            const double m1_tau = tau[0]*aux_CB_local(3,j) + tau[1]*aux_CB_local(5,j);
-                            const double m2_tau = tau[0]*aux_CB_local(5,j) + tau[1]*aux_CB_local(4,j);
-                            aux_CB_projection_neumann(4,j) = n_tilde_dot_tau * m1_tau;
-                            aux_CB_projection_neumann(3,j) = n_tilde_dot_tau * m2_tau;
-                        }
-                    }
-
-                    // Penalty
-                    const double penalty_parameter = this->GetProperties().Has(PENALTY_COEFFICIENT)
-                        ? this->GetProperties()[PENALTY_COEFFICIENT]
-                        : 0.0;
-
-                    Matrix rAuxMat = ZeroMatrix(6, 18); //Taylor
-                    for (IndexType i_node = 0; i_node < 3; ++i_node) {
-                        for (IndexType d = 0; d < 5; ++d) {
-                            if (constrained_dofs[d] == 0.0) {
-                                continue;
-                            }
-                            rAuxMat(d, i_node*6 + d) = r_sur_bd_N_taylor[i_node];
-                        }
-                    }
-
-                    // Per-endpoint versions of rAuxMat, for the exact penalty quadrature
-                    Matrix rAuxMat_a = ZeroMatrix(6, 18);
-                    Matrix rAuxMat_b = ZeroMatrix(6, 18);
-                    for (IndexType i_node = 0; i_node < 3; ++i_node) {
-                        for (IndexType d = 0; d < 5; ++d) {
-                            if (constrained_dofs[d] == 0.0) {
-                                continue;
-                            }
-                            rAuxMat_a(d, i_node*6 + d) = r_sur_bd_N_taylor_a[i_node];
-                            rAuxMat_b(d, i_node*6 + d) = r_sur_bd_N_taylor_b[i_node];
-                        }
-                    }
-
-                    // Gap SBM Neumann-consistency term
-                    Matrix rAuxMat_neumann_ungated = ZeroMatrix(6, 18);
-                    for (IndexType i_node = 0; i_node < 3; ++i_node) {
-                        for (IndexType d = 0; d < 5; ++d) {
-                            rAuxMat_neumann_ungated(d, i_node*6 + d) = r_sur_bd_N_taylor[i_node];
-                        }
-                    }
-                    left_hand_side_gap_neumann -= prod(trans(rAuxMat_neumann_ungated), aux_CB_projection_neumann) * aux_w_taylor;
-
-                    // material-stiffness-norm scaling
-                    const double rho_C = norm_frobenius(D);
-                    double rho_membrane_sq = 0.0, rho_bending_sq = 0.0, rho_shear_sq = 0.0;
-                    for (std::size_t i = 0; i < 3; ++i) {
-                        for (std::size_t j = 0; j < 3; ++j) {
-                            rho_membrane_sq += D(i,j)*D(i,j);
-                        }
-                    }
-                    for (std::size_t i = 3; i < 6; ++i) {
-                        for (std::size_t j = 3; j < 6; ++j) {
-                            rho_bending_sq += D(i,j)*D(i,j);
-                        }
-                    }
-                    for (std::size_t i = 6; i < 8; ++i) {
-                        for (std::size_t j = 6; j < 8; ++j) {
-                            rho_shear_sq += D(i,j)*D(i,j);
-                        }
-                    }
-                    const double rho_membrane = std::sqrt(rho_membrane_sq);
-                    const double rho_bending = std::sqrt(rho_bending_sq);
-                    const double rho_shear = std::sqrt(rho_shear_sq);
-                    Matrix rho_diag = ZeroMatrix(6, 6);
-                    rho_diag(0,0) = rho_membrane;
-                    rho_diag(1,1) = rho_membrane;
-                    rho_diag(2,2) = rho_shear;
-                    rho_diag(3,3) = rho_bending;
-                    rho_diag(4,4) = rho_bending;
-                    rho_diag(5,5) = rho_C; 
-
-                    // Exact quadratic-average penalty base: (1/6)[2*AA + AB + BA + 2*BB]
-                    const Matrix aux_taylor_penalty_aa = prod(trans(rAuxMat_a), Matrix(prod(rho_diag, rAuxMat_a)));
-                    const Matrix aux_taylor_penalty_bb = prod(trans(rAuxMat_b), Matrix(prod(rho_diag, rAuxMat_b)));
-                    const Matrix aux_taylor_penalty_ab = prod(trans(rAuxMat_a), Matrix(prod(rho_diag, rAuxMat_b)));
-                    const Matrix aux_taylor_penalty_ba = prod(trans(rAuxMat_b), Matrix(prod(rho_diag, rAuxMat_a)));
-                    const Matrix aux_taylor_penalty_base =
-                        (2.0*aux_taylor_penalty_aa + aux_taylor_penalty_ab + aux_taylor_penalty_ba + 2.0*aux_taylor_penalty_bb) / 6.0;
-                    left_hand_side_taylor_penalty = aux_taylor_penalty_base * penalty_parameter*aux_w/ h_sur_bd;
-                    left_hand_side_taylor_penalty_gap = aux_taylor_penalty_base * penalty_parameter*aux_w_taylor/ h_sur_bd;
-
-                    // Taylor penalty forcing/residual
-                    if (sbm_formulation_type == 1) {
-                        array_1d<double,6> penalty_bc_values_5 = penalty_bc_values;
-                        penalty_bc_values_5[5] = 0.0; // rz row of rAuxMat is always zero, keep it inert
-                        right_hand_side += (penalty_parameter*aux_w/h_sur_bd) * prod(trans(rAuxMat), Vector(prod(rho_diag, penalty_bc_values_5)));
-                        right_hand_side -= prod(left_hand_side_taylor_penalty, unknown_values);
-                    }
-
-                    // Gap SBM domain term
-                    const double local_x[3] = {data.LCS0.X1(), data.LCS0.X2(), data.LCS0.X3()};
-                    const double local_y[3] = {data.LCS0.Y1(), data.LCS0.Y2(), data.LCS0.Y3()};
-                    const std::size_t edge_n1 = sur_bd_local_ids[1];
-                    const std::size_t edge_n2 = sur_bd_local_ids[2];
-                    const double dist_n1 = -r_geom[edge_n1].FastGetSolutionStepValue(DISTANCE);
-                    const double dist_n2 = -r_geom[edge_n2].FastGetSolutionStepValue(DISTANCE);
-                    const double p1x = local_x[edge_n1], p1y = local_y[edge_n1];
-                    const double p2x = local_x[edge_n2], p2y = local_y[edge_n2];
-                    const double q1x = p1x + dist_n1 * shift_dir[0];
-                    const double q1y = p1y + dist_n1 * shift_dir[1];
-                    const double q2x = p2x + dist_n2 * shift_dir[0];
-                    const double q2y = p2y + dist_n2 * shift_dir[1];
-                    const double quad_area = 0.5 * std::abs(
-                        p1x*q1y - q1x*p1y +
-                        q1x*q2y - q2x*q1y +
-                        q2x*p2y - p2x*q2y +
-                        p2x*p1y - p1x*p2y);
-                    const double edge_len = std::sqrt((p2x-p1x)*(p2x-p1x) + (p2y-p1y)*(p2y-p1y));
-                    const double H_e = quad_area / edge_len;
-
-                    Matrix BTD = Matrix(18, 8, 0.0);
-                    BTD = prod(trans(B_parent), D);
-                    Matrix ghost_block = prod(BTD, B_parent);
-                    left_hand_side_gap_SBM += ghost_block * H_e * aux_w;
-                }
         }
+    }
+}
 
-        // Assemble contributions according to the selected surrogate-boundary flux formulation.
-        if (sbm_formulation_type == 0) {
-            // MLS SBM: primal-consistency flux term
-            rLeftHandSideMatrix += left_hand_side;
-            rRightHandSideVector += right_hand_side;
-        } else if (sbm_formulation_type == 1) {
-            // Taylor SBM
-            rLeftHandSideMatrix += left_hand_side;
-            rLeftHandSideMatrix += trans(left_hand_side_taylor);
-            rLeftHandSideMatrix += left_hand_side_taylor_penalty;
-            rRightHandSideVector += right_hand_side;
-        } else {
-            // Gap SBM
-            Matrix left_hand_side_gap_sbm_total = left_hand_side_gap_SBM + left_hand_side_taylor_gap
-                + trans(left_hand_side_taylor_gap) + left_hand_side_taylor_penalty_gap + left_hand_side_gap_neumann;
-            rLeftHandSideMatrix += left_hand_side_gap_sbm_total;
-            rRightHandSideVector -= prod(left_hand_side_gap_sbm_total, unknown_values);
-            rRightHandSideVector += right_hand_side_shear_neumann;
+template <ShellKinematics TKinematics>
+void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateShiftIncrement(
+    const ParentData& rData,
+    const std::size_t Vertex,
+    const array_1d<double,2>& rDistance,
+    const double QuadraticFactor,
+    Matrix& rIncrement) const
+{
+    const auto& r_geom = this->GetGeometry();
+
+    // First-order shift grad(u).d of all components
+    rIncrement = ZeroMatrix(6, LocalSize);
+    const array_1d<double,3> grad_N_d = prod(rData.DN_DX, rDistance);
+    for (std::size_t i = 0; i < 3; ++i) {
+        for (std::size_t d = 0; d < 6; ++d) {
+            rIncrement(d, i*BlockSize + d) = grad_N_d[i];
         }
     }
 
-    KRATOS_CATCH("")
+    // Rotation-informed second-order shift of the deflection: replace grad(w).d by
+    // d.(gamma + phi) + q d.grad(phi).d, with the element shear strain gamma and phi = (-theta_2, theta_1)
+    Vector shift_w = rDistance[0] * row(rData.B, 6) + rDistance[1] * row(rData.B, 7);
+    for (std::size_t i = 0; i < 3; ++i) {
+        const double N_phi = (i == Vertex ? 1.0 : 0.0) + QuadraticFactor * grad_N_d[i];
+        for (std::size_t k = 0; k < 3; ++k) {
+            shift_w[i*BlockSize + k] -= grad_N_d[i] * rData.e3[k];
+            shift_w[i*BlockSize + 3 + k] += N_phi * (rDistance[1] * rData.e1[k] - rDistance[0] * rData.e2[k]);
+        }
+    }
+    for (std::size_t k = 0; k < 3; ++k) {
+        for (std::size_t j = 0; j < LocalSize; ++j) {
+            rIncrement(k, j) += rData.e3[k] * shift_w[j];
+        }
+    }
+
+    for (std::size_t i = 0; i < 3; ++i) {
+        if (!r_geom[i].Has(LOCAL_AXIS_3)) {
+            return;
+        }
+    }
+    array_1d<double,3> n_vertex = ZeroVector(3);
+    array_1d<double,3> n_tip = ZeroVector(3);
+    for (std::size_t i = 0; i < 3; ++i) {
+        array_1d<double,3> n_i = r_geom[i].GetValue(LOCAL_AXIS_3);
+        if (inner_prod(n_i, rData.e3) < 0.0) {
+            n_i *= -1.0;
+        }
+        if (i == Vertex) {
+            n_vertex = n_i;
+        }
+        n_tip += ((i == Vertex ? 1.0 : 0.0) + grad_N_d[i]) * n_i;
+    }
+    n_vertex /= norm_2(n_vertex);
+    n_tip /= norm_2(n_tip);
+    const array_1d<double,3> d_global = rDistance[0] * rData.e1 + rDistance[1] * rData.e2;
+    const array_1d<double,3> n_mean = (1.0 - QuadraticFactor) * n_vertex + QuadraticFactor * n_tip;
+    const array_1d<double,3> lever = -inner_prod(n_mean - rData.e3, d_global) * rData.e3;
+    const std::size_t r = Vertex*BlockSize + 3;
+    rIncrement(0, r + 1) += lever[2];  rIncrement(0, r + 2) -= lever[1];
+    rIncrement(1, r + 2) += lever[0];  rIncrement(1, r    ) -= lever[2];
+    rIncrement(2, r    ) += lever[1];  rIncrement(2, r + 1) -= lever[0];
+}
+
+template <ShellKinematics TKinematics>
+array_1d<double,2> ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateLocalNodalNormal(
+    const Node& rNode,
+    const ParentData& rData)
+{
+    KRATOS_ERROR_IF(!rNode.Has(NORMAL) || norm_2(rNode.GetValue(NORMAL)) == 0.0)
+        << "Gap-SBM: surrogate node " << rNode.Id() << " has no NORMAL (outward closest-point direction)." << std::endl;
+    const array_1d<double,3>& r_normal = rNode.GetValue(NORMAL);
+    array_1d<double,2> local_normal;
+    local_normal[0] = inner_prod(r_normal, rData.e1);
+    local_normal[1] = inner_prod(r_normal, rData.e2);
+    local_normal /= norm_2(local_normal);
+    return local_normal;
+}
+
+template <ShellKinematics TKinematics>
+Matrix ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculatePenaltyMatrix(const ParentData& rData)
+{
+    // Norms of the membrane, bending and shear blocks of D
+    auto block_norm = [&](const std::size_t Begin, const std::size_t End) -> double {
+        return norm_frobenius(Matrix(subrange(rData.D, Begin, End, Begin, End)));
+    };
+    const double membrane = block_norm(0, 3);
+    const double bending = block_norm(3, 6);
+    const double shear = block_norm(6, 8);
+
+    // Rotate from the local frame to global components. The local drilling rotation is not penalized
+    Matrix rho = ZeroMatrix(6, 6);
+    for (std::size_t i = 0; i < 3; ++i) {
+        for (std::size_t j = 0; j < 3; ++j) {
+            const double in_plane = rData.e1[i]*rData.e1[j] + rData.e2[i]*rData.e2[j];
+            rho(i, j) = membrane * in_plane + shear * rData.e3[i]*rData.e3[j];
+            rho(3 + i, 3 + j) = bending * in_plane;
+        }
+    }
+    return rho;
+}
+
+template <ShellKinematics TKinematics>
+array_1d<double,6> ShellThickShiftedBoundaryElement3D3N<TKinematics>::GetConstrainedDofs() const
+{
+    array_1d<double,6> constrained_dofs(6, 1.0);
+    const auto& r_prop = this->GetProperties();
+    if (r_prop.Has(SBM_CONSTRAINED_DOFS)) {
+        const auto& r_constrained_dofs = r_prop[SBM_CONSTRAINED_DOFS];
+        KRATOS_ERROR_IF(r_constrained_dofs.size() != 6)
+            << "SBM_CONSTRAINED_DOFS must have size 6 in Properties " << r_prop.Id() << std::endl;
+        noalias(constrained_dofs) = r_constrained_dofs;
+    }
+    return constrained_dofs;
+}
+
+template <ShellKinematics TKinematics>
+Matrix ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateConstraintProjector(
+    const ParentData& rData,
+    const array_1d<double,2>& rLocalNormal) const
+{
+    // SBM_CONSTRAINED_DOFS refers to the global axes (SBM_CONSTRAINED_FRAME = 0, default)
+    // or to the boundary frame (n, s, e3) with s = e3 x n (SBM_CONSTRAINED_FRAME = 1)
+    const auto constrained_dofs = GetConstrainedDofs();
+    const auto& r_prop = this->GetProperties();
+    Matrix projector = ZeroMatrix(6, 6);
+    if (!r_prop.Has(SBM_CONSTRAINED_FRAME) || r_prop[SBM_CONSTRAINED_FRAME] == 0) {
+        for (std::size_t d = 0; d < 6; ++d) {
+            projector(d, d) = constrained_dofs[d];
+        }
+        return projector;
+    }
+    array_1d<double,3> frame[3];
+    frame[0] = rLocalNormal[0] * rData.e1 + rLocalNormal[1] * rData.e2;
+    frame[2] = rData.e3;
+    MathUtils<double>::CrossProduct(frame[1], frame[2], frame[0]);
+    for (std::size_t k = 0; k < 3; ++k) {
+        for (std::size_t i = 0; i < 3; ++i) {
+            for (std::size_t j = 0; j < 3; ++j) {
+                projector(i, j) += constrained_dofs[k] * frame[k][i] * frame[k][j];
+                projector(3 + i, 3 + j) += constrained_dofs[3 + k] * frame[k][i] * frame[k][j];
+            }
+        }
+    }
+    return projector;
+}
+
+template <ShellKinematics TKinematics>
+void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateTractionOperator(
+    const ParentData& rData,
+    const array_1d<double,2>& rLocalNormal,
+    BoundedMatrix<double,6,LocalSize>& rTraction)
+{
+    const Matrix DB = prod(rData.D, rData.B);
+    const double n1 = rLocalNormal[0];
+    const double n2 = rLocalNormal[1];
+    for (std::size_t j = 0; j < LocalSize; ++j) {
+        const double t1 = n1*DB(0, j) + n2*DB(2, j);
+        const double t2 = n1*DB(2, j) + n2*DB(1, j);
+        const double m1 = n1*DB(3, j) + n2*DB(5, j);
+        const double m2 = n1*DB(5, j) + n2*DB(4, j);
+        const double q  = n1*DB(6, j) + n2*DB(7, j);
+
+        // Note that the moments conjugate to the rotations (theta_1, theta_2) are (-m2, m1)
+        for (std::size_t k = 0; k < 3; ++k) {
+            rTraction(k, j)     = t1*rData.e1[k] + t2*rData.e2[k] + q*rData.e3[k];
+            rTraction(3 + k, j) = m1*rData.e2[k] - m2*rData.e1[k];
+        }
+    }
 }
 
 template <ShellKinematics TKinematics>
@@ -506,17 +495,17 @@ void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateLocalSystemCutF
     }
     const std::size_t n_pos = (dist[0] > 0.0 ? 1 : 0) + (dist[1] > 0.0 ? 1 : 0) + (dist[2] > 0.0 ? 1 : 0);
 
-    // Full-triangle domain stiffness. 
+    // Domain contribution of the full triangle
     BaseType::CalculateLocalSystem(rLeftHandSideMatrix, rRightHandSideVector, rCurrentProcessInfo);
 
     if (n_pos == 0) {
-        // Fully outside: zero everything 
+        // Fully outside
         rLeftHandSideMatrix = ZeroMatrix(rLeftHandSideMatrix.size1(), rLeftHandSideMatrix.size2());
         rRightHandSideVector = ZeroVector(rRightHandSideVector.size());
         return;
     }
     if (n_pos == 3) {
-        // Fully inside: full domain contribution, 
+        // Fully inside
         return;
     }
 
@@ -525,7 +514,7 @@ void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateLocalSystemCutF
     BoundedMatrix<double, NumNodes, 2> DN_DX_parent;
     GeometryUtils::CalculateGeometryData(r_geom, DN_DX_parent, N_parent, full_area);
 
-    // Exact zero-crossing on an edge whose two endpoints have opposite-sign distance.
+    // Zero of the level set on an edge
     auto edge_intersection = [&](std::size_t a, std::size_t b) -> array_1d<double, 2> {
         const double t = dist[a] / (dist[a] - dist[b]);
         array_1d<double, 2> p;
@@ -554,18 +543,19 @@ void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateLocalSystemCutF
 
     double trimmed_area;
     if (n_pos == 1) {
-        // Physical region = the small triangle at the single positive node.
+        // The active part is the triangle at the positive node
         const std::size_t pos_node = (dist[0] > 0.0) ? 0 : ((dist[1] > 0.0) ? 1 : 2);
         trimmed_area = tri_area(r_geom[pos_node].X(), r_geom[pos_node].Y(), P1[0], P1[1], P2[0], P2[1]);
     } else {
-        // n_pos == 2: physical region = full triangle minus the small triangle at the
-        // single negative node.
+        // The active part is the element minus the triangle at the negative node
         const std::size_t neg_node = (dist[0] < 0.0) ? 0 : ((dist[1] < 0.0) ? 1 : 2);
         const double cut_off_area = tri_area(r_geom[neg_node].X(), r_geom[neg_node].Y(), P1[0], P1[1], P2[0], P2[1]);
         trimmed_area = full_area - cut_off_area;
     }
 
+    // Scale the domain contribution with the active area
     const double area_fraction = trimmed_area / full_area;
+    rLeftHandSideMatrix *= area_fraction;
     rRightHandSideVector *= area_fraction;
 
     typename BaseType::CalculationData data(this->mpCoordinateTransformation, rCurrentProcessInfo);
@@ -573,11 +563,7 @@ void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateLocalSystemCutF
     data.CalculateRHS = true;
     BaseType::InitializeCalculationData(data);
 
-    // Plain trimmed-area rescale
-    rLeftHandSideMatrix *= area_fraction;
-
-    // Same shear-consistency override the other formulations use for the boundary/flux
-    // term: DSG's shear rows are an assumed-natural-strain construction 
+    // Displacement-based shear strain in the boundary terms
     if (data.shearFormulation == 0) {
         const double x12 = data.LCS0.X1() - data.LCS0.X2();
         const double x23 = data.LCS0.X2() - data.LCS0.X3();
@@ -605,7 +591,7 @@ void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateLocalSystemCutF
     noalias(data.generalizedStrains) = prod(data.B, data.localDisplacements);
     BaseType::CalculateSectionResponse(data);
 
-    // Exact outward normal: distance is linear over this flat CST triangle
+    // Outward normal of the cut segment
     array_1d<double, 2> grad_d;
     grad_d[0] = dist[0] * DN_DX_parent(0, 0) + dist[1] * DN_DX_parent(1, 0) + dist[2] * DN_DX_parent(2, 0);
     grad_d[1] = dist[0] * DN_DX_parent(0, 1) + dist[1] * DN_DX_parent(1, 1) + dist[2] * DN_DX_parent(2, 1);
@@ -620,79 +606,35 @@ void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateLocalSystemCutF
     const double mid_x = 0.5 * (P1[0] + P2[0]);
     const double mid_y = 0.5 * (P1[1] + P2[1]);
 
-    // Shape function values of the ORIGINAL (uncut) triangle at the segment midpoint
+    // Shape functions of the element at the segment midpoint
     array_1d<double, 3> N_mid;
     N_mid[0] = tri_area(mid_x, mid_y, r_geom[1].X(), r_geom[1].Y(), r_geom[2].X(), r_geom[2].Y()) / full_area;
     N_mid[1] = tri_area(mid_x, mid_y, r_geom[2].X(), r_geom[2].Y(), r_geom[0].X(), r_geom[0].Y()) / full_area;
     N_mid[2] = 1.0 - N_mid[0] - N_mid[1];
 
-    // aux_CB_projection/cauchy_traction: constant over the whole flat CST triangle 
-    array_1d<double, 6> cauchy_traction;
-    BoundedMatrix<double, 6, LocalSize> aux_CB_projection = ZeroMatrix(6, LocalSize);
-    const auto& r_stress = data.generalizedStresses;
-    const auto& r_C = data.D;
-
-    BoundedMatrix<double, 8, LocalSize> B = ZeroMatrix(8, 18);
-    for (IndexType i = 0; i < 3; ++i) {
-        const IndexType initial_index = i * 6;
-        B(0, initial_index) = DN_DX_parent(i, 0);
-        B(1, initial_index + 1) = DN_DX_parent(i, 1);
-        B(2, initial_index) = DN_DX_parent(i, 1);
-        B(2, initial_index + 1) = DN_DX_parent(i, 0);
-        B(3, initial_index + 4) = DN_DX_parent(i, 0);
-        B(4, initial_index + 3) = -DN_DX_parent(i, 1);
-        B(5, initial_index + 3) = -DN_DX_parent(i, 0);
-        B(5, initial_index + 4) = DN_DX_parent(i, 1);
-        B(6, initial_index + 2) = DN_DX_parent(i, 0);
-        B(6, initial_index + 4) = N_parent[i];
-        B(7, initial_index + 2) = DN_DX_parent(i, 1);
-        B(7, initial_index + 3) = -N_parent[i];
-    }
-
-    Matrix D(8, 8);
-    noalias(D) = ZeroMatrix(8, 8);
-    for (std::size_t i = 0; i < r_C.size1(); ++i) {
-        for (std::size_t j = 0; j < r_C.size1(); ++j) {
-            D(i, j) = r_C(i, j);
-        }
-    }
-
-    BoundedMatrix<double, 8, LocalSize> B_temp = ZeroMatrix(8, 18);
-    BoundedMatrix<double, 8, LocalSize> B_parent = ZeroMatrix(8, 18);
-    MatrixType T(18, 18);
+    // Traction operator on the cut segment
+    MatrixType T(LocalSize, LocalSize);
     data.LCS.ComputeTotalRotationMatrix(T);
-    B_temp = prod(data.B, T);
+    const Matrix B_global = prod(data.B, T);
     Matrix R(8, 8);
     this->mSections[0]->GetRotationMatrixForGeneralizedStrains(-(this->mSections[0]->GetOrientationAngle()), R);
     R(6, 7) = -1.0 * R(6, 7);
     R(7, 6) = -1.0 * R(7, 6);
-    B_parent = prod(R, B_temp);
+    ParentData parent_data;
+    noalias(parent_data.B) = prod(R, B_global);
+    parent_data.D = data.D;
+    parent_data.e1 = data.LCS.Vx();
+    parent_data.e2 = data.LCS.Vy();
+    parent_data.e3 = data.LCS.Vz();
+    BoundedMatrix<double, 6, LocalSize> traction;
+    CalculateTractionOperator(parent_data, n_cut, traction);
 
-    const array_1d<double,3> local_e1 = data.LCS.Vx();
-    const array_1d<double,3> local_e2 = data.LCS.Vy();
-    const array_1d<double,3> local_e3 = data.LCS.Vz();
-    CalculateCBProjectionLinearisation(D, B_parent, n_cut, local_e1, local_e2, local_e3, aux_CB_projection);
-    CalculateCauchyTractionVector(r_stress, n_cut, local_e1, local_e2, local_e3, cauchy_traction);
-
-    // Per-DOF constrained mask (ux,uy,uz,rx,ry,rz)
-    array_1d<double, 6> constrained_dofs;
-    if (this->GetProperties().Has(SBM_CONSTRAINED_DOFS)) {
-        const auto& r_constrained_dofs = this->GetProperties()[SBM_CONSTRAINED_DOFS];
-        KRATOS_ERROR_IF(r_constrained_dofs.size() != 6)
-            << "SBM_CONSTRAINED_DOFS must have size 6 (ux,uy,uz,rx,ry,rz) in Properties " << this->GetProperties().Id() << std::endl;
-        for (std::size_t d = 0; d < 6; ++d) {
-            constrained_dofs[d] = r_constrained_dofs[d];
-        }
-    } else {
-        for (std::size_t d = 0; d < 6; ++d) {
-            constrained_dofs[d] = 1.0;
-        }
-    }
+    const auto constrained_dofs = GetConstrainedDofs();
 
     const double penalty_parameter = this->GetProperties().Has(PENALTY_COEFFICIENT)
         ? this->GetProperties()[PENALTY_COEFFICIENT]
         : 0.0;
-    const double rho_C = norm_frobenius(D);
+    const double rho_C = norm_frobenius(data.D);
     const double h_e = std::sqrt(full_area);
     const double aux_weight_penalty = seg_len * penalty_parameter * rho_C / h_e;
 
@@ -704,15 +646,8 @@ void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateLocalSystemCutF
         bc_values[d + 3] = r_penalty_bc_val_rot[d];
     }
 
-    Vector unknown_values = ZeroVector(LocalSize);
-    for (std::size_t i_node = 0; i_node < NumNodes; ++i_node) {
-        const auto& r_disp = r_geom[i_node].FastGetSolutionStepValue(DISPLACEMENT);
-        const auto& r_rot = r_geom[i_node].FastGetSolutionStepValue(ROTATION);
-        for (std::size_t d = 0; d < 3; ++d) {
-            unknown_values(i_node * BlockSize + d) = r_disp[d];
-            unknown_values(i_node * BlockSize + d + 3) = r_rot[d];
-        }
-    }
+    Vector unknown_values(LocalSize);
+    this->GetValuesVector(unknown_values);
 
     Matrix left_hand_side_cut = ZeroMatrix(rLeftHandSideMatrix.size1(), rLeftHandSideMatrix.size2());
     Vector right_hand_side_cut = ZeroVector(rRightHandSideVector.size());
@@ -724,15 +659,14 @@ void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateLocalSystemCutF
                 continue;
             }
             for (std::size_t j_node = 0; j_node < LocalSize; ++j_node) {
-                // Term B (primal consistency)
-                left_hand_side_cut(i_node * BlockSize + d, j_node) -= aux_val * aux_CB_projection(d, j_node);
-                // Term C (adjoint consistency)
-                left_hand_side_cut(j_node, i_node * BlockSize + d) -= aux_val * aux_CB_projection(d, j_node);
-                // Term C forcing
-                right_hand_side_cut(j_node) -= aux_val * aux_CB_projection(d, j_node) * bc_values[d];
+                // Consistency
+                left_hand_side_cut(i_node * BlockSize + d, j_node) -= aux_val * traction(d, j_node);
+                // Adjoint consistency
+                left_hand_side_cut(j_node, i_node * BlockSize + d) -= aux_val * traction(d, j_node);
+                right_hand_side_cut(j_node) -= aux_val * traction(d, j_node) * bc_values[d];
             }
         }
-        // Term D (penalty)
+        // Penalty
         for (std::size_t j_node = 0; j_node < NumNodes; ++j_node) {
             const double aux_2 = aux_weight_penalty * N_mid[i_node] * N_mid[j_node];
             for (std::size_t d = 0; d < 6; ++d) {
@@ -763,7 +697,6 @@ void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateLeftHandSide(
     const ProcessInfo& rCurrentProcessInfo)
 {
     KRATOS_TRY
-    // Delegate to CalculateLocalSystem so this can never drift out of sync with it.
     VectorType dummy_rhs;
     CalculateLocalSystem(rLeftHandSideMatrix, dummy_rhs, rCurrentProcessInfo);
     KRATOS_CATCH("")
@@ -775,7 +708,6 @@ void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateRightHandSide(
     const ProcessInfo& rCurrentProcessInfo)
 {
     KRATOS_TRY
-    // Delegate to CalculateLocalSystem so this can never drift out of sync with it.
     MatrixType dummy_lhs;
     CalculateLocalSystem(dummy_lhs, rRightHandSideVector, rCurrentProcessInfo);
     KRATOS_CATCH("")
@@ -790,7 +722,7 @@ int ShellThickShiftedBoundaryElement3D3N<TKinematics>::Check(const ProcessInfo& 
 template <ShellKinematics TKinematics>
 std::vector<std::size_t> ShellThickShiftedBoundaryElement3D3N<TKinematics>::GetSurrogateFacesIds()
 {
-    const std::size_t n_faces = 2 + 1;
+    const std::size_t n_faces = 3;
     auto& r_neigh_elems = this->GetValue(NEIGHBOUR_ELEMENTS);
 
     // Check the current element faces
@@ -806,58 +738,217 @@ std::vector<std::size_t> ShellThickShiftedBoundaryElement3D3N<TKinematics>::GetS
     return surrogate_faces_ids;
 }
 
+/**
+ * @brief Jump terms of the Gap-SBM on the fictitious edge of one surrogate node
+ * The extensions of the two parent elements meet along the edge from the surrogate node to the true boundary.
+ * The geometry contains the nodes of both parents
+ */
 template <ShellKinematics TKinematics>
-void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateCauchyTractionVector(
-    const Vector& rVoigtStress,
-    const array_1d<double,2>& rUnitNormal,
-    const array_1d<double,3>& rLocalE1,
-    const array_1d<double,3>& rLocalE2,
-    const array_1d<double,3>& rLocalE3,
-    array_1d<double,6>& rCauchyTraction)
+class SbmGapJumpCondition : public Condition
 {
-    // rUnitNormal is the LOCAL (data.LCS0 in-plane) conormal.
-    const double t1 = rVoigtStress[0]*rUnitNormal[0] + rVoigtStress[2]*rUnitNormal[1];
-    const double t2 = rVoigtStress[2]*rUnitNormal[0] + rVoigtStress[1]*rUnitNormal[1];
-    const double m1 = rVoigtStress[3]*rUnitNormal[0] + rVoigtStress[5]*rUnitNormal[1];
-    const double m2 = rVoigtStress[5]*rUnitNormal[0] + rVoigtStress[4]*rUnitNormal[1];
-    const double q  = rVoigtStress[6]*rUnitNormal[0] + rVoigtStress[7]*rUnitNormal[1];
+public:
+    KRATOS_CLASS_INTRUSIVE_POINTER_DEFINITION(SbmGapJumpCondition);
+    using ParentType = ShellThickShiftedBoundaryElement3D3N<TKinematics>;
 
-    // The rotation channel pairs with (m1,m2) via a reflection, not index-for-index
-    // like the translation channel above
-    for (std::size_t k = 0; k < 3; ++k) {
-        rCauchyTraction[k]     = t1*rLocalE1[k] + t2*rLocalE2[k] + q*rLocalE3[k];
-        rCauchyTraction[3 + k] = -m2*rLocalE1[k] + m1*rLocalE2[k];
-    }
-}
+    SbmGapJumpCondition(IndexType NewId, GeometryType::Pointer pGeometry,
+                        Element::Pointer pParent0, Element::Pointer pParent1, std::size_t NodeId)
+        : Condition(NewId, pGeometry), mpParents{pParent0, pParent1}, mNodeId(NodeId) {}
 
-template <ShellKinematics TKinematics>
-void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CalculateCBProjectionLinearisation(
-    const Matrix& rC,
-    const BoundedMatrix<double,8,LocalSize>& rB,
-    const array_1d<double,2>& rUnitNormal,
-    const array_1d<double,3>& rLocalE1,
-    const array_1d<double,3>& rLocalE2,
-    const array_1d<double,3>& rLocalE3,
-    BoundedMatrix<double,6,LocalSize>& rAuxMat)
-{
-    Matrix aux_CB = ZeroMatrix(8, LocalSize);
-    aux_CB = prod(rC, rB);
-
-    for (std::size_t j = 0; j < LocalSize; ++j) {
-        const double t1 = rUnitNormal[0]*aux_CB(0,j) + rUnitNormal[1]*aux_CB(2,j);
-        const double t2 = rUnitNormal[0]*aux_CB(2,j) + rUnitNormal[1]*aux_CB(1,j);
-        const double m1 = rUnitNormal[0]*aux_CB(3,j) + rUnitNormal[1]*aux_CB(5,j);
-        const double m2 = rUnitNormal[0]*aux_CB(5,j) + rUnitNormal[1]*aux_CB(4,j);
-        const double q  = rUnitNormal[0]*aux_CB(6,j) + rUnitNormal[1]*aux_CB(7,j);
-
-        for (std::size_t k = 0; k < 3; ++k) {
-            rAuxMat(k, j)     = t1*rLocalE1[k] + t2*rLocalE2[k] + q*rLocalE3[k];
-            rAuxMat(3 + k, j) = -m2*rLocalE1[k] + m1*rLocalE2[k];
+    void EquationIdVector(EquationIdVectorType& rResult, const ProcessInfo&) const override
+    {
+        const auto& r_geom = GetGeometry();
+        rResult.resize(6 * r_geom.size(), false);
+        std::size_t k = 0;
+        for (const auto& r_node : r_geom) {
+            rResult[k++] = r_node.GetDof(DISPLACEMENT_X).EquationId();
+            rResult[k++] = r_node.GetDof(DISPLACEMENT_Y).EquationId();
+            rResult[k++] = r_node.GetDof(DISPLACEMENT_Z).EquationId();
+            rResult[k++] = r_node.GetDof(ROTATION_X).EquationId();
+            rResult[k++] = r_node.GetDof(ROTATION_Y).EquationId();
+            rResult[k++] = r_node.GetDof(ROTATION_Z).EquationId();
         }
     }
+
+    void GetDofList(DofsVectorType& rList, const ProcessInfo&) const override
+    {
+        const auto& r_geom = GetGeometry();
+        rList.resize(6 * r_geom.size());
+        std::size_t k = 0;
+        for (const auto& r_node : r_geom) {
+            rList[k++] = r_node.pGetDof(DISPLACEMENT_X);
+            rList[k++] = r_node.pGetDof(DISPLACEMENT_Y);
+            rList[k++] = r_node.pGetDof(DISPLACEMENT_Z);
+            rList[k++] = r_node.pGetDof(ROTATION_X);
+            rList[k++] = r_node.pGetDof(ROTATION_Y);
+            rList[k++] = r_node.pGetDof(ROTATION_Z);
+        }
+    }
+
+    void CalculateLeftHandSide(MatrixType& rLeftHandSideMatrix, const ProcessInfo& rCurrentProcessInfo) override
+    {
+        VectorType rhs;
+        CalculateLocalSystem(rLeftHandSideMatrix, rhs, rCurrentProcessInfo);
+    }
+
+    void CalculateRightHandSide(VectorType& rRightHandSideVector, const ProcessInfo& rCurrentProcessInfo) override
+    {
+        MatrixType lhs;
+        CalculateLocalSystem(lhs, rRightHandSideVector, rCurrentProcessInfo);
+    }
+
+    void CalculateLocalSystem(MatrixType& rLeftHandSideMatrix, VectorType& rRightHandSideVector,
+                              const ProcessInfo& rCurrentProcessInfo) override
+    {
+        const auto& r_geom = GetGeometry();
+        const std::size_t n_u = 6 * r_geom.size();
+        rLeftHandSideMatrix = ZeroMatrix(n_u, n_u);
+        rRightHandSideVector = ZeroVector(n_u);
+
+        typename ParentType::ParentData data[2];
+        ParentType* p_parent[2];
+        for (std::size_t k = 0; k < 2; ++k) {
+            p_parent[k] = dynamic_cast<ParentType*>(mpParents[k].get());
+            KRATOS_ERROR_IF(p_parent[k] == nullptr) << "SbmGapJumpCondition: parent is not a shifted-boundary shell" << std::endl;
+            p_parent[k]->CalculateParentData(rCurrentProcessInfo, data[k]);
+        }
+
+        // Distance vector of the surrogate node in the local frame of each parent
+        const auto& r_node = r_geom[GetLocalIndex(mNodeId)];
+        const double distance = r_node.FastGetSolutionStepValue(DISTANCE);
+        array_1d<double,2> d_local[2];
+        for (std::size_t k = 0; k < 2; ++k) {
+            d_local[k] = distance * ParentType::CalculateLocalNodalNormal(r_node, data[k]);
+        }
+        const array_1d<double,3> d_global = d_local[0][0] * data[0].e1 + d_local[0][1] * data[0].e2;
+        const double d_length = norm_2(d_global);
+        if (d_length < 1.0e-14) {
+            return;
+        }
+
+        // Normal of the fictitious edge, from parent 0 to parent 1
+        array_1d<double,3> n_edge;
+        MathUtils<double>::CrossProduct(n_edge, data[0].e3, d_global);
+        n_edge /= norm_2(n_edge);
+        if (inner_prod(n_edge, mpParents[1]->GetGeometry().Center() - mpParents[0]->GetGeometry().Center()) < 0.0) {
+            n_edge *= -1.0;
+        }
+
+        Matrix jump = ZeroMatrix(6, n_u);
+        Matrix mean_traction = ZeroMatrix(6, n_u);
+        Matrix rho = ZeroMatrix(6, 6);
+        double h = 0.0;
+        for (std::size_t k = 0; k < 2; ++k) {
+            array_1d<double,2> n_local;
+            n_local[0] = inner_prod(n_edge, data[k].e1);
+            n_local[1] = inner_prod(n_edge, data[k].e2);
+            n_local /= norm_2(n_local);
+            BoundedMatrix<double,6,ParentType::LocalSize> traction;
+            ParentType::CalculateTractionOperator(data[k], n_local, traction);
+
+            // The factor 1/3 of the quadratic part gives the exact integral of the jump over the fictitious edge
+            const auto& r_parent_geom = mpParents[k]->GetGeometry();
+            std::size_t vertex = 0;
+            while (r_parent_geom[vertex].Id() != mNodeId) {
+                ++vertex;
+            }
+            Matrix shift;
+            p_parent[k]->CalculateShiftIncrement(data[k], vertex, d_local[k], 1.0/3.0, shift);
+
+            const double sign = (k == 0) ? 1.0 : -1.0;
+            for (std::size_t i = 0; i < 3; ++i) {
+                const std::size_t u = GetLocalIndex(r_parent_geom[i].Id());
+                for (std::size_t c = 0; c < 6; ++c) {
+                    for (std::size_t r = 0; r < 6; ++r) {
+                        jump(r, 6*u + c) += sign * shift(r, 6*i + c);
+                        mean_traction(r, 6*u + c) += 0.5 * traction(r, 6*i + c);
+                    }
+                }
+            }
+
+            // Penalty scaling and element height, averaged over the parents
+            noalias(rho) += 0.5 * ParentType::CalculatePenaltyMatrix(data[k]);
+            DenseMatrix<unsigned int> nodes_in_faces;
+            r_parent_geom.NodesInFaces(nodes_in_faces);
+            const std::size_t opposite_node = nodes_in_faces(0, p_parent[k]->GetSurrogateFacesIds()[0]);
+            h += 0.5 / norm_2(row(data[k].DN_DX, opposite_node));
+        }
+
+        const auto& r_prop = mpParents[0]->GetProperties();
+        const double gamma = r_prop.Has(PENALTY_COEFFICIENT) ? r_prop[PENALTY_COEFFICIENT] : 0.0;
+        Vector unknown_values(n_u);
+        for (std::size_t i = 0; i < r_geom.size(); ++i) {
+            for (std::size_t c = 0; c < 3; ++c) {
+                unknown_values[6*i + c] = r_geom[i].FastGetSolutionStepValue(DISPLACEMENT)[c];
+                unknown_values[6*i + 3 + c] = r_geom[i].FastGetSolutionStepValue(ROTATION)[c];
+            }
+        }
+        noalias(rRightHandSideVector) = -prod(rLeftHandSideMatrix, unknown_values);
+    }
+
+private:
+    Element::Pointer mpParents[2];
+    std::size_t mNodeId;
+
+    std::size_t GetLocalIndex(const std::size_t NodeId) const
+    {
+        const auto& r_geom = GetGeometry();
+        for (std::size_t i = 0; i < r_geom.size(); ++i) {
+            if (r_geom[i].Id() == NodeId) {
+                return i;
+            }
+        }
+        KRATOS_ERROR << "SbmGapJumpCondition: node " << NodeId << " is not in the condition" << std::endl;
+    }
+};
+
+template <ShellKinematics TKinematics>
+void ShellThickShiftedBoundaryElement3D3N<TKinematics>::CreateGapJumpConditions(ModelPart& rModelPart, ModelPart& rDestination)
+{
+    // Parent elements of each surrogate node
+    std::map<std::size_t, std::vector<Element::Pointer>> parents_of_node;
+    for (auto it = rModelPart.ElementsBegin(); it != rModelPart.ElementsEnd(); ++it) {
+        Element::Pointer p_elem = *(it.base());
+        auto* p_sbm = dynamic_cast<ShellThickShiftedBoundaryElement3D3N<TKinematics>*>(p_elem.get());
+        if (p_sbm == nullptr || !p_sbm->Is(INTERFACE) || (p_sbm->IsDefined(ACTIVE) && p_sbm->IsNot(ACTIVE))) {
+            continue;
+        }
+        DenseMatrix<unsigned int> nodes_in_faces;
+        p_elem->GetGeometry().NodesInFaces(nodes_in_faces);
+        for (const std::size_t face : p_sbm->GetSurrogateFacesIds()) {
+            parents_of_node[p_elem->GetGeometry()[nodes_in_faces(1, face)].Id()].push_back(p_elem);
+            parents_of_node[p_elem->GetGeometry()[nodes_in_faces(2, face)].Id()].push_back(p_elem);
+        }
+    }
+
+    std::size_t next_id = 1;
+    for (const auto& r_cond : rModelPart.GetRootModelPart().Conditions()) {
+        next_id = std::max(next_id, r_cond.Id() + 1);
+    }
+    std::size_t n_created = 0;
+    for (const auto& [node_id, r_parents] : parents_of_node) {
+        if (r_parents.size() != 2 || r_parents[0]->Id() == r_parents[1]->Id()) {
+            continue;
+        }
+        Geometry<Node>::PointsArrayType points;
+        std::set<std::size_t> seen;
+        for (const auto& p_parent : r_parents) {
+            auto& r_parent_geom = p_parent->GetGeometry();
+            for (std::size_t i = 0; i < r_parent_geom.size(); ++i) {
+                if (seen.insert(r_parent_geom[i].Id()).second) {
+                    points.push_back(r_parent_geom(i));
+                }
+            }
+        }
+        auto p_geom = Kratos::make_shared<Geometry<Node>>(points);
+        auto p_cond = Kratos::make_intrusive<SbmGapJumpCondition<TKinematics>>(next_id++, p_geom, r_parents[0], r_parents[1], node_id);
+        p_cond->SetProperties(r_parents[0]->pGetProperties());
+        p_cond->Set(ACTIVE, true);
+        rDestination.AddCondition(p_cond);
+        ++n_created;
+    }
+    KRATOS_INFO("CreateGapJumpConditions") << n_created << " jump conditions created" << std::endl;
 }
 
-// template class ShellThickShiftedBoundaryElement3D3N<ShellKinematics::LINEAR>;
 template class ShellThickShiftedBoundaryElement3D3N<ShellKinematics::NONLINEAR_COROTATIONAL>;
 
 } // Namespace Kratos
