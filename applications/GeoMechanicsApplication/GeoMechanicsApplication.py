@@ -17,6 +17,7 @@ DeactivateConditionsOnInactiveElements = (
 ResidualBasedBlockBuilderAndSolverWithMassAndDamping = (
     KratosGeo.ResidualBasedBlockBuilderAndSolverWithMassAndDamping
 )
+GeoResidualCriteriaWithDivergenceCheck = KratosGeo.GeoResidualCriteriaWithDivergenceCheck
 FindNeighbourElementsOfConditionsProcess = (
     KratosGeo.FindNeighbourElementsOfConditionsProcess
 )

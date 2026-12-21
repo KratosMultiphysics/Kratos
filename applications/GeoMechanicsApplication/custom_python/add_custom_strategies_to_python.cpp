@@ -19,6 +19,7 @@
 #include "includes/kratos_parameters.h"
 
 // strategies
+#include "custom_strategies/convergence_criteria/geo_residual_criteria_with_divergence_check.hpp"
 #include "custom_strategies/strategies/geo_mechanics_newton_raphson_erosion_process_strategy.hpp"
 #include "custom_strategies/strategies/geo_mechanics_newton_raphson_strategy.hpp"
 #include "custom_strategies/strategies/geo_mechanics_quasi_newton_strategy.hpp"
@@ -144,6 +145,13 @@ void AddCustomStrategiesToPython(const pybind11::module& m)
         m, "ResidualBasedBlockBuilderAndSolverWithMassAndDamping")
         .def(py::init<LinearSolverType::Pointer>())
         .def(py::init<LinearSolverType::Pointer, Parameters>());
+
+    using GeoResidualCriteriaWithDivergenceCheckType =
+        GeoResidualCriteriaWithDivergenceCheck<SparseSpaceType, LocalSpaceType>;
+    py::class_<GeoResidualCriteriaWithDivergenceCheckType,
+               typename GeoResidualCriteriaWithDivergenceCheckType::Pointer, ConvergenceCriteriaType>(
+        m, "GeoResidualCriteriaWithDivergenceCheck", py::module_local())
+        .def(py::init<double, double, double, int>());
 }
 
 } // Namespace Kratos::Python

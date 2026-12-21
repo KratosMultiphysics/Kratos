@@ -98,6 +98,10 @@ class GeoMechanicalSolver(PythonSolver):
             "displacement_absolute_tolerance": 1.0e-9,
             "residual_relative_tolerance": 1.0e-4,
             "residual_absolute_tolerance": 1.0e-9,
+            "divergence_check": {
+                "max_absolute_norm": 0.0,
+                "max_iterations_without_improvement": 0
+            },
             "desired_iterations"         : 4,
             "max_radius_factor"          : 20.0,
             "min_radius_factor"          : 0.5,
@@ -561,7 +565,17 @@ class GeoMechanicalSolver(PythonSolver):
         relative_tolerance = self.settings["residual_relative_tolerance"].GetDouble()
         absolute_tolerance = self.settings["residual_absolute_tolerance"].GetDouble()
 
-        residual_criterion = KratosMultiphysics.ResidualCriteria(relative_tolerance, absolute_tolerance)
+        divergence_check = self.settings["divergence_check"]
+        divergence_check.ValidateAndAssignDefaults(KratosMultiphysics.Parameters(
+            """{"max_absolute_norm": 0.0, "max_iterations_without_improvement": 0}"""))
+        max_absolute_norm = divergence_check["max_absolute_norm"].GetDouble()
+        max_without_improvement = divergence_check["max_iterations_without_improvement"].GetInt()
+        if max_absolute_norm > 0.0 or max_without_improvement > 0:
+            # abandons diverging steps early (raises, i.e. the step counts as not converged)
+            residual_criterion = GeoMechanicsApplication.GeoResidualCriteriaWithDivergenceCheck(
+                relative_tolerance, absolute_tolerance, max_absolute_norm, max_without_improvement)
+        else:
+            residual_criterion = KratosMultiphysics.ResidualCriteria(relative_tolerance, absolute_tolerance)
         residual_criterion.SetEchoLevel(self.settings["echo_level"].GetInt())
 
         return residual_criterion
