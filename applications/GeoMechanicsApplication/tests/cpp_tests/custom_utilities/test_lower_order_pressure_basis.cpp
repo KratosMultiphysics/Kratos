@@ -15,6 +15,8 @@
 #include "geometries/hexahedra_3d_20.h"
 #include "geometries/hexahedra_3d_27.h"
 #include "geometries/line_2d_3.h"
+#include "geometries/line_2d_4.h"
+#include "geometries/line_2d_5.h"
 #include "geometries/quadrilateral_2d_8.h"
 #include "geometries/quadrilateral_2d_9.h"
 #include "geometries/quadrilateral_3d_8.h"
@@ -81,6 +83,8 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_IsInterpolatoryAndPartitionOfU
 {
     const auto geometries_and_numbers_of_pressure_nodes = std::vector<std::pair<Geometry<Node>::Pointer, std::size_t>>{
         {CreateGeometryWithNodesAtOrigin<Line2D3<Node>>(3), 2},
+        {CreateGeometryWithNodesAtOrigin<Line2D4<Node>>(4), 3},
+        {CreateGeometryWithNodesAtOrigin<Line2D5<Node>>(5), 4},
         {CreateGeometryWithNodesAtOrigin<Triangle2D6<Node>>(6), 3},
         {CreateGeometryWithNodesAtOrigin<Triangle2D10<Node>>(10), 6},
         {CreateGeometryWithNodesAtOrigin<Triangle2D15<Node>>(15), 10},

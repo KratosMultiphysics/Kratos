@@ -13,6 +13,8 @@
 #include "custom_utilities/lower_order_pressure_basis.h"
 #include "geometries/hexahedra_3d_8.h"
 #include "geometries/line_2d_2.h"
+#include "geometries/line_2d_3.h"
+#include "geometries/line_2d_4.h"
 #include "geometries/quadrilateral_2d_4.h"
 #include "geometries/quadrilateral_3d_4.h"
 #include "geometries/tetrahedra_3d_4.h"
@@ -77,6 +79,13 @@ LowerOrderDefinition GetLowerOrderDefinition(const Geometry<Node>& rDisplacement
         using enum GeometryData::KratosGeometryType;
     case Kratos_Line2D3:
         return MakeDefinition<Line2D2<Node>>(rDisplacementGeometry, {0, 1});
+    case Kratos_Line2D4:
+        // Matches the edges of 10-noded triangles
+        return MakeDefinition<Line2D3<Node>>(
+            rDisplacementGeometry, {0, 1, GetEdgeNodeNextToLowestIdCorner(rDisplacementGeometry, 0, 1, 2, 3)});
+    case Kratos_Line2D5:
+        // Matches the edges of 15-noded triangles: the end nodes and the nodes at 1/4 and 3/4
+        return MakeDefinition<Line2D4<Node>>(rDisplacementGeometry, {0, 1, 2, 4});
     case Kratos_Triangle2D6:
         return MakeDefinition<Triangle2D3<Node>>(rDisplacementGeometry, {0, 1, 2});
     case Kratos_Triangle2D10:
