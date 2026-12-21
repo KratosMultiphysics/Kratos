@@ -133,7 +133,7 @@ KRATOS_TEST_CASE_IN_SUITE(GeoYoungsModulusFormulations_GetYoungsModulus_Dispatch
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     GeoYoungsModulusFormulations::YoungsModulusVariant variant = GeoYoungsModulusFormulations::Constant{};
-    Properties properties;
+    Properties   properties;
     const Vector dummy_stress = ZeroVector(6);
 
     constexpr auto reference_youngs_modulus = 15000.0;

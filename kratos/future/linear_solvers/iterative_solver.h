@@ -108,29 +108,18 @@ public:
     ///@name Operations
     ///@{
 
-    void Initialize(LinearSystem<TLinearAlgebra>& rLinearSystem) override
-    {
-        // Get left hand side matrix operator
-        const auto lhs_tag = LinearSystemTags::SparseMatrixTagFromString(BaseType::mLhsTagString);
-        const auto& rp_lhs_lin_op = rLinearSystem.pGetLinearOperator(lhs_tag);
-
-        // Initialize preconditioners
-        this->GetLeftPreconditioner()->Initialize(rp_lhs_lin_op);
-        this->GetRightPreconditioner()->Initialize(rp_lhs_lin_op);
-    }
-
-    void InitializeSolutionStep(LinearSystem<TLinearAlgebra>& rLinearSystem) override
+    void InitializeSolution(LinearSystem<TLinearAlgebra>& rLinearSystem) override
     {
         // Get left hand side matrix operator
         const auto lhs_tag = LinearSystemTags::SparseMatrixTagFromString(BaseType::mLhsTagString);
         const auto& rp_lhs_lin_op = rLinearSystem.pGetLinearOperator(lhs_tag);
 
         // Initialize solution step of preconditioners
-        this->GetLeftPreconditioner()->InitializeSolutionStep(rp_lhs_lin_op);
-        this->GetRightPreconditioner()->InitializeSolutionStep(rp_lhs_lin_op);
+        this->GetLeftPreconditioner()->InitializeSolution(rp_lhs_lin_op);
+        this->GetRightPreconditioner()->InitializeSolution(rp_lhs_lin_op);
     }
 
-    bool PerformSolutionStep(LinearSystem<TLinearAlgebra>& rLinearSystem) override
+    bool PerformSolution(LinearSystem<TLinearAlgebra>& rLinearSystem) override
     {
         bool is_solved;
         if (!this->mMultipleSolve) {
@@ -198,15 +187,15 @@ public:
         return is_solved;
     }
 
-    void FinalizeSolutionStep(LinearSystem<TLinearAlgebra>& rLinearSystem) override
+    void FinalizeSolution(LinearSystem<TLinearAlgebra>& rLinearSystem) override
     {
         // Get left hand side matrix operator
         const auto lhs_tag = LinearSystemTags::SparseMatrixTagFromString(BaseType::mLhsTagString);
         const auto& rp_lhs_lin_op = rLinearSystem.pGetLinearOperator(lhs_tag);
 
-        // Finalize solution step of preconditioners
-        this->GetLeftPreconditioner()->FinalizeSolutionStep(rp_lhs_lin_op);
-        this->GetRightPreconditioner()->FinalizeSolutionStep(rp_lhs_lin_op);
+        // Finalize solution of preconditioners
+        this->GetLeftPreconditioner()->FinalizeSolution(rp_lhs_lin_op);
+        this->GetRightPreconditioner()->FinalizeSolution(rp_lhs_lin_op);
     }
 
     void Clear() override

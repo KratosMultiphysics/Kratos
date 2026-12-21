@@ -126,6 +126,87 @@ ModelPart& CreateConstrainedVerticalSpring(Model& rModel, double UpperStiffness,
     return r_model_part;
 }
 
+double GetDisplacementY(ModelPart& rModelPart, ModelPart::IndexType NodeId)
+{
+    return rModelPart.GetNode(NodeId).FastGetSolutionStepValue(DISPLACEMENT_Y);
+}
+
+void ExpectStepSolution(ModelPart& rModelPart, double Load, double UpperStiffness, bool Nonlinear, bool PrematureConvergence, int MaxIterations)
+{
+    // Substituting u_mid = a*u_top gives k_eff = k_lower*a^2 + k_upper*(1-a)^2.
+    const auto effective_stiffness = lower_stiffness * displacement_ratio * displacement_ratio +
+                                     UpperStiffness * (1.0 - displacement_ratio) * (1.0 - displacement_ratio);
+    const auto bottom = GetDisplacementY(rModelPart, 1);
+    const auto middle = GetDisplacementY(rModelPart, 2);
+    const auto top    = GetDisplacementY(rModelPart, 3);
+    KRATOS_EXPECT_NEAR(bottom, 0.0, tolerance);
+    const auto expected_top = Nonlinear && !PrematureConvergence ? 0.01 : Load / effective_stiffness;
+    KRATOS_EXPECT_NEAR(top, expected_top, tolerance);
+    KRATOS_EXPECT_NEAR(middle, displacement_ratio * top, tolerance);
+    const auto lower_force =
+        lower_stiffness * middle + (Nonlinear ? cubic_stiffness * middle * middle * middle : 0.0);
+    KRATOS_EXPECT_NEAR(rModelPart.GetNode(1).FastGetSolutionStepValue(REACTION_Y), -lower_force, tolerance);
+    KRATOS_EXPECT_TRUE(rModelPart.GetProcessInfo()[NL_ITERATION_NUMBER] < MaxIterations)
+    KRATOS_EXPECT_TRUE(std::isfinite(rModelPart.GetProcessInfo()[RESIDUAL_NORM]))
+    KRATOS_EXPECT_TRUE(std::isfinite(rModelPart.GetProcessInfo()[CONVERGENCE_RATIO]))
+}
+
+void ExpectPrematureConvergence(ModelPart& rModelPart, double Top, double ReducedResidual)
+{
+    KRATOS_EXPECT_EQ(rModelPart.GetProcessInfo()[NL_ITERATION_NUMBER], 1);
+    KRATOS_EXPECT_NEAR(Top, 0.0125, tolerance);
+    KRATOS_EXPECT_NEAR(ReducedResidual, -2.44140625, tolerance);
+    KRATOS_EXPECT_NEAR(rModelPart.GetProcessInfo()[RESIDUAL_NORM], 0.0, tolerance);
+}
+
+void ExpectConvergedResidual(ModelPart& rModelPart,
+                             double     Top,
+                             double     Load,
+                             double     UpperStiffness,
+                             bool       Nonlinear,
+                             double     RawTopResidual,
+                             double     ReducedResidual)
+{
+    KRATOS_EXPECT_NEAR(ReducedResidual, 0.0, 1.0e-8);
+    if (Nonlinear) {
+        KRATOS_EXPECT_TRUE(rModelPart.GetProcessInfo()[NL_ITERATION_NUMBER] > 1)
+        KRATOS_EXPECT_NEAR(0.5 * lower_stiffness * Top + cubic_stiffness * Top * Top * Top / 8.0, Load, 1.0e-8);
+    } else {
+        KRATOS_EXPECT_NEAR(RawTopResidual,
+                           Load * (lower_stiffness - UpperStiffness) / (lower_stiffness + UpperStiffness),
+                           tolerance);
+    }
+}
+
+void ExpectResiduals(ModelPart& rModelPart, double Load, double UpperStiffness, bool Nonlinear, bool PrematureConvergence)
+{
+    Vector lower_rhs;
+    Vector upper_rhs;
+    rModelPart.GetElement(1).CalculateRightHandSide(lower_rhs, rModelPart.GetProcessInfo());
+    rModelPart.GetElement(2).CalculateRightHandSide(upper_rhs, rModelPart.GetProcessInfo());
+    const auto raw_middle_residual = lower_rhs[4] + upper_rhs[1];
+    const auto raw_top_residual    = Load + upper_rhs[4];
+    const auto reduced_residual    = raw_top_residual + displacement_ratio * raw_middle_residual;
+    const auto top                 = GetDisplacementY(rModelPart, 3);
+    if (PrematureConvergence) {
+        ExpectPrematureConvergence(rModelPart, top, reduced_residual);
+    } else {
+        ExpectConvergedResidual(rModelPart, top, Load, UpperStiffness, Nonlinear, raw_top_residual, reduced_residual);
+    }
+}
+
+template <typename StrategyType>
+void SolveLoadStep(StrategyType& rStrategy, ModelPart& rModelPart, int Step, double Load)
+{
+    rModelPart.CloneTimeStep(static_cast<double>(Step));
+    rModelPart.GetProcessInfo()[STEP]                            = Step;
+    rModelPart.GetNode(3).FastGetSolutionStepValue(POINT_LOAD_Y) = Load;
+    rStrategy.InitializeSolutionStep();
+    rStrategy.Predict();
+    ASSERT_TRUE(rStrategy.SolveSolutionStep());
+    rStrategy.FinalizeSolutionStep();
+}
+
 void SolveConstrainedVerticalSpring(const std::string& rStrategyType,
                                     const std::string& rQuasiNewtonType,
                                     double             UpperStiffness,
@@ -161,61 +242,15 @@ void SolveConstrainedVerticalSpring(const std::string& rStrategyType,
     KRATOS_EXPECT_EQ(p_strategy->Check(), 0);
     p_strategy->Initialize();
 
-    // Substituting u_mid = a*u_top gives k_eff = k_lower*a^2 + k_upper*(1-a)^2.
-    const auto effective_stiffness = lower_stiffness * displacement_ratio * displacement_ratio +
-                                     UpperStiffness * (1.0 - displacement_ratio) * (1.0 - displacement_ratio);
-    const auto number_of_steps = Nonlinear ? 1 : 2;
+    // The nonlinear Newton case deliberately characterizes the empty-mask false convergence.
+    const auto premature_convergence = Nonlinear && rStrategyType == "newton_raphson";
+    const auto number_of_steps       = Nonlinear ? 1 : 2;
     for (int step = 1; step <= number_of_steps; ++step) {
-        r_model_part.CloneTimeStep(static_cast<double>(step));
-        r_model_part.GetProcessInfo()[STEP] = step;
-        const auto load                     = Nonlinear ? 6.25 : 10.0 * step;
-        r_model_part.GetNode(3).FastGetSolutionStepValue(POINT_LOAD_Y) = load;
-        p_strategy->InitializeSolutionStep();
-        p_strategy->Predict();
-        ASSERT_TRUE(p_strategy->SolveSolutionStep());
-        p_strategy->FinalizeSolutionStep();
-
-        const auto bottom = r_model_part.GetNode(1).FastGetSolutionStepValue(DISPLACEMENT_Y);
-        const auto middle = r_model_part.GetNode(2).FastGetSolutionStepValue(DISPLACEMENT_Y);
-        const auto top    = r_model_part.GetNode(3).FastGetSolutionStepValue(DISPLACEMENT_Y);
-        KRATOS_EXPECT_NEAR(bottom, 0.0, tolerance);
-        // The nonlinear Newton case deliberately characterizes the empty-mask false convergence.
-        const auto premature_convergence = Nonlinear && rStrategyType == "newton_raphson";
-        const auto expected_top = Nonlinear && !premature_convergence ? 0.01 : load / effective_stiffness;
-        KRATOS_EXPECT_NEAR(top, expected_top, tolerance);
-        KRATOS_EXPECT_NEAR(middle, displacement_ratio * top, tolerance);
-        const auto lower_force =
-            lower_stiffness * middle + (Nonlinear ? cubic_stiffness * middle * middle * middle : 0.0);
-        KRATOS_EXPECT_NEAR(r_model_part.GetNode(1).FastGetSolutionStepValue(REACTION_Y), -lower_force, tolerance);
-        KRATOS_EXPECT_TRUE(r_model_part.GetProcessInfo()[NL_ITERATION_NUMBER] <
+        const auto load = Nonlinear ? 6.25 : 10.0 * step;
+        ASSERT_NO_FATAL_FAILURE(SolveLoadStep(*p_strategy, r_model_part, step, load));
+        ExpectStepSolution(r_model_part, load, UpperStiffness, Nonlinear, premature_convergence,
                            settings["max_iterations"].GetInt());
-        KRATOS_EXPECT_TRUE(std::isfinite(r_model_part.GetProcessInfo()[RESIDUAL_NORM]));
-        KRATOS_EXPECT_TRUE(std::isfinite(r_model_part.GetProcessInfo()[CONVERGENCE_RATIO]));
-
-        Vector lower_rhs;
-        Vector upper_rhs;
-        r_model_part.GetElement(1).CalculateRightHandSide(lower_rhs, r_model_part.GetProcessInfo());
-        r_model_part.GetElement(2).CalculateRightHandSide(upper_rhs, r_model_part.GetProcessInfo());
-        const auto raw_middle_residual = lower_rhs[4] + upper_rhs[1];
-        const auto raw_top_residual    = load + upper_rhs[4];
-        const auto reduced_residual = raw_top_residual + displacement_ratio * raw_middle_residual;
-        if (premature_convergence) {
-            KRATOS_EXPECT_EQ(r_model_part.GetProcessInfo()[NL_ITERATION_NUMBER], 1);
-            KRATOS_EXPECT_NEAR(top, 0.0125, tolerance);
-            KRATOS_EXPECT_NEAR(reduced_residual, -2.44140625, tolerance);
-            KRATOS_EXPECT_NEAR(r_model_part.GetProcessInfo()[RESIDUAL_NORM], 0.0, tolerance);
-        } else {
-            KRATOS_EXPECT_NEAR(reduced_residual, 0.0, 1.0e-8);
-            if (Nonlinear) {
-                KRATOS_EXPECT_TRUE(r_model_part.GetProcessInfo()[NL_ITERATION_NUMBER] > 1);
-                KRATOS_EXPECT_NEAR(0.5 * lower_stiffness * top + cubic_stiffness * top * top * top / 8.0,
-                                   load, 1.0e-8);
-            } else {
-                KRATOS_EXPECT_NEAR(raw_top_residual,
-                                   load * (lower_stiffness - UpperStiffness) / (lower_stiffness + UpperStiffness),
-                                   tolerance);
-            }
-        }
+        ExpectResiduals(r_model_part, load, UpperStiffness, Nonlinear, premature_convergence);
     }
     p_strategy->Clear();
 }

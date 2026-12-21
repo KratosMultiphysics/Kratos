@@ -205,8 +205,9 @@ array_1d<double, 3> ApplyK0ProcedureProcess::CreateK0Vector(const Element::Prope
     if (rProperties.Has(K0_NC)) {
         std::ranges::fill(k0_vector, rProperties[K0_NC]);
     } else if (GeoMechanicsConstitutiveLawUtilities::HasFrictionAngle(rProperties)) {
-        std::ranges::fill(k0_vector, GeoMechanicsConstitutiveLawUtilities::CalculateK0NCFromFrictionAngleInRadians(
-                                         GeoMechanicsConstitutiveLawUtilities::GetFrictionAngleInRadians(rProperties)));
+        std::ranges::fill(
+            k0_vector, GeoMechanicsConstitutiveLawUtilities::CalculateK0NCFromFrictionAngleInRadians(
+                           GeoMechanicsConstitutiveLawUtilities::GetFrictionAngleInRadians(rProperties)));
     } else {
         k0_vector[0] = rProperties[K0_VALUE_XX];
         k0_vector[1] = rProperties[K0_VALUE_YY];
@@ -234,7 +235,8 @@ void ApplyK0ProcedureProcess::CalculateK0Stresses(Element& rElement, const Proce
         if (r_properties.Has(OCR)) {
             // Determine OCR dependent K0 values ( constant per element! )
             k0_vector *= r_properties[OCR];
-            const array_1d<double, 3> correction = ScalarVector(3, poisson_u_r_factor * (r_properties[OCR] - 1.0));
+            const array_1d<double, 3> correction =
+                ScalarVector(3, poisson_u_r_factor * (r_properties[OCR] - 1.0));
             k0_vector -= correction;
         } else if (r_properties.Has(POP)) {
             // POP is entered as positive value, convention here is compression negative.

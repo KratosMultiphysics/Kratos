@@ -168,7 +168,8 @@ void UPwInterfaceElement::EquationIdVector(EquationIdVectorType& rResult, const 
 void UPwInterfaceElement::CalculateLeftHandSide(MatrixType& rLeftHandSideMatrix, const ProcessInfo& rProcessInfo)
 {
     const auto number_of_dofs = GetDofs().size();
-    const auto is_constant_pw_field = GeoMechanicsConstitutiveLawUtilities::IsConstantWaterPressure(GetProperties());
+    const auto is_constant_pw_field =
+        GeoMechanicsConstitutiveLawUtilities::IsConstantWaterPressure(GetProperties());
     rLeftHandSideMatrix = ZeroMatrix{number_of_dofs, number_of_dofs};
 
     for (auto contribution : mContributions) {
@@ -276,7 +277,8 @@ void UPwInterfaceElement::CalculateAndAssignPermeabilityMatrix(Element::MatrixTy
 void UPwInterfaceElement::CalculateRightHandSide(Element::VectorType& rRightHandSideVector,
                                                  const ProcessInfo&   rProcessInfo)
 {
-    const auto is_constant_pw_field = GeoMechanicsConstitutiveLawUtilities::IsConstantWaterPressure(GetProperties());
+    const auto is_constant_pw_field =
+        GeoMechanicsConstitutiveLawUtilities::IsConstantWaterPressure(GetProperties());
     rRightHandSideVector = ZeroVector{GetDofs().size()};
 
     for (auto contribution : mContributions) {
@@ -720,8 +722,8 @@ void UPwInterfaceElement::InterpolateNodalStressesToInitialTractions(
 Vector UPwInterfaceElement::InterpolateNodalStressToIntegrationPoints(const Geo::IntegrationPointType& rIntegrationPoint,
                                                                       const std::vector<Vector>& rNodalStresses) const
 {
-    Vector result                                = ZeroVector(rNodalStresses[0].size());
-    auto integration_point_shape_function_values = Vector{};
+    Vector result                                  = ZeroVector(rNodalStresses[0].size());
+    auto   integration_point_shape_function_values = Vector{};
     GetDisplacementMidGeometry().ShapeFunctionsValues(integration_point_shape_function_values, rIntegrationPoint);
     for (auto i = std::size_t{0}; i < GetDisplacementMidGeometry().PointsNumber(); ++i) {
         result += integration_point_shape_function_values[i] * rNodalStresses[i];

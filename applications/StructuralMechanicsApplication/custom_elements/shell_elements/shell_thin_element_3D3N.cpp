@@ -809,7 +809,6 @@ void ShellThinElement3D3N<TKinematics>::InitializeCalculationData(CalculationDat
     data.BTD.resize(18, mStrainSize, false);
 
     data.generalizedStrains.resize(mStrainSize, false);
-    data.generalizedStresses.resize(mStrainSize, false);
 
     data.N.resize(3, false);
 
