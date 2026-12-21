@@ -171,6 +171,21 @@ public:
     const Variable<array_1d<double,3>>& rVariable,
     const Variable<array_1d<double, 3>>& rVariableNormal);
 
+    /**
+     * @brief  Imposes the nodal hydrostatic EXTERNAL_PRESSURE on the outlet nodes.
+     * Wet nodes (DISTANCE < 0) get p_ext = Gravity * DENSITY * min(ImposedLevel - vertical coordinate, -DISTANCE), i.e. the
+     * local water depth limited by the imposed level. The rest of the nodes (dry or above the imposed level) get p_ext = 0.
+     * The vertical direction is Y in 2D and Z in 3D.
+     * @param  rModelPart Outlet model part
+     * @param  ImposedLevel Vertical coordinate of the imposed free surface
+     * @param  Gravity Gravity acceleration
+     * @return Number of dry nodes below the imposed level (non-zero while the water has not reached the imposed level)
+     */
+    static std::size_t ImposeOutletPressure(
+        ModelPart &rModelPart,
+        const double ImposedLevel,
+        const double Gravity);
+
     ///@}
 
     private :

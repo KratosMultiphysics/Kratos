@@ -47,7 +47,9 @@ void AddCustomUtilitiesToPython(pybind11::module& m)
         .def_static("CalculateNonIntersectedElementsArtificialViscosity", [](ModelPart &rModelPart, double WaterDynamicViscosityMax)
                     { return HydraulicFluidAuxiliaryUtilities::CalculateNonIntersectedElementsArtificialViscosity(rModelPart, WaterDynamicViscosityMax); })
         .def_static("ApplyOutletInflowLimiter", [](ModelPart &rModelPart, Variable<array_1d<double, 3>> &rVariable, Variable<array_1d<double, 3>> &rVariableNormal)
-                    { return HydraulicFluidAuxiliaryUtilities::ApplyOutletInflowLimiter(rModelPart, rVariable, rVariableNormal); });
+                    { return HydraulicFluidAuxiliaryUtilities::ApplyOutletInflowLimiter(rModelPart, rVariable, rVariableNormal); })
+        .def_static("ImposeOutletPressure", [](ModelPart &rModelPart, const double ImposedLevel, const double Gravity)
+                    { return HydraulicFluidAuxiliaryUtilities::ImposeOutletPressure(rModelPart, ImposedLevel, Gravity); });
 }
 
 } // namespace Kratos::Python

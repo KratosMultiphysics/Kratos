@@ -531,4 +531,32 @@ void HydraulicFluidAuxiliaryUtilities::ApplyOutletInflowLimiter(
     });
 }
 
+std::size_t HydraulicFluidAuxiliaryUtilities::ImposeOutletPressure(
+    ModelPart &rModelPart,
+    const double ImposedLevel,
+    const double Gravity)
+{
+    // The vertical direction is Y in 2D and Z in 3D
+    const std::size_t vertical_component = rModelPart.GetProcessInfo()[DOMAIN_SIZE] == 2 ? 1 : 2;
+
+    block_for_each(rModelPart.Nodes(), [&](NodeType &rNode){
+        const double distance = rNode.FastGetSolutionStepValue(DISTANCE);
+        const double depth = std::min(ImposedLevel - rNode.Coordinates()[vertical_component], -distance);
+        double& r_external_pressure = rNode.FastGetSolutionStepValue(EXTERNAL_PRESSURE);
+        if (distance < 0.0 && depth > 0.0) {
+            r_external_pressure = Gravity * rNode.FastGetSolutionStepValue(DENSITY) * depth;
+        } else {
+            r_external_pressure = 0.0;
+        }
+    });
+
+    //Number of dry nodes below the imposed level. This check is done in order to see if the imposed level is above the water level
+    auto& r_communicator = rModelPart.GetCommunicator();
+    const std::size_t dry_nodes = block_for_each<SumReduction<std::size_t>>(r_communicator.LocalMesh().Nodes(), [&](NodeType &rNode){
+        const bool is_dry_below_level = rNode.FastGetSolutionStepValue(DISTANCE) > 0.0 && rNode.Coordinates()[vertical_component] < ImposedLevel;
+        return is_dry_below_level ? std::size_t(1) : std::size_t(0);
+    });
+    return r_communicator.GetDataCommunicator().SumAll(dry_nodes);
+}
+
 } // namespace Kratos
