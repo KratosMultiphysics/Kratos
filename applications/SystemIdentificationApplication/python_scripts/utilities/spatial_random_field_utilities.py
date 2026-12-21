@@ -1,4 +1,5 @@
 import numpy as np
+from typing import Optional
 
 import scipy.sparse.linalg as spla
 from scipy.spatial.distance import cdist
@@ -180,3 +181,58 @@ def SampleStandardNormalRealizations(
 
     return xi_samples
 
+def EvaluateSAAConvergence(
+    scenario_values: np.ndarray,
+    scenario_gradients: 'Optional[np.ndarray]' = None,
+    scenario_weights: 'Optional[np.ndarray]' = None
+) -> 'dict[str, float]':
+    """Compute SAA mean, standard error, 95% CI bound, and split-half gradient cosine similarity."""
+    values = np.asarray(scenario_values, dtype=np.float64).ravel()
+    n_samples = values.size
+    if n_samples == 0:
+        raise RuntimeError("Cannot evaluate SAA statistics on empty scenario values.")
+
+    if scenario_weights is None:
+        weights = np.full(n_samples, 1.0 / n_samples, dtype=np.float64)
+    else:
+        weights = np.asarray(scenario_weights, dtype=np.float64).ravel()
+        if weights.size != n_samples:
+            raise RuntimeError("Scenario weights size mismatch with scenario values.")
+        weight_sum = float(np.sum(weights))
+        if weight_sum <= 0.0:
+            raise RuntimeError("Sum of scenario weights must be positive.")
+        weights = weights / weight_sum
+
+    saa_mean = float(np.dot(weights, values))
+    worst_value = float(np.max(values))
+
+    if n_samples >= 2:
+        saa_std = float(np.std(values, ddof=1))
+        ci95_half_width = float(1.96 * saa_std / np.sqrt(n_samples))
+        prev_weights = weights[:-1] / float(np.sum(weights[:-1]))
+        prev_mean = float(np.dot(prev_weights, values[:-1]))
+        running_rel_change = float(abs(saa_mean - prev_mean) / max(abs(saa_mean), 1e-16))
+    else:
+        saa_std = 0.0
+        ci95_half_width = 0.0
+        running_rel_change = 0.0
+
+    grad_cosine = 1.0
+    if scenario_gradients is not None and n_samples >= 2:
+        grads = np.asarray(scenario_gradients, dtype=np.float64)
+        full_grad = np.sum(grads * weights[:, None], axis=0)
+        half = max(1, n_samples // 2)
+        half_weights = weights[:half] / float(np.sum(weights[:half]))
+        half_grad = np.sum(grads[:half] * half_weights[:, None], axis=0)
+        norm_prod = float(np.linalg.norm(full_grad) * np.linalg.norm(half_grad))
+        if norm_prod > 1e-30:
+            grad_cosine = float(np.dot(half_grad, full_grad) / norm_prod)
+
+    return {
+        "saa_mean": saa_mean,
+        "saa_std": saa_std,
+        "saa_ci95_half_width": ci95_half_width,
+        "worst_scenario_value": worst_value,
+        "running_mean_rel_change": running_rel_change,
+        "grad_split_half_cosine": grad_cosine
+    }
