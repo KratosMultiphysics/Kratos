@@ -351,6 +351,32 @@ public:
         KRATOS_CATCH("")
     }
 
+    /**
+     * @brief Builds the RHS. If "project_residual_for_convergence" is set, the RHS is replaced by its
+     * Galerkin projection Phi * (Phi^T * b). With an orthonormal basis ||Phi Phi^T b|| = ||Phi^T b||, so the
+     * residual criterion measures the reduced residual (the part the ROM can cancel) instead of the
+     * full residual, which stagnates at the projection error. Line search is unaffected because
+     * Dx = Phi dq lies in the span of Phi: Dx . (Phi Phi^T b) = Dx . b.
+     */
+    void BuildRHS(
+        typename TSchemeType::Pointer pScheme,
+        ModelPart& rModelPart,
+        TSystemVectorType& rb) override
+    {
+        KRATOS_TRY
+
+        BaseType::BuildRHS(pScheme, rModelPart, rb);
+
+        if (mProjectResidualForConvergence && mRightRomBasisInitialized) {
+            Eigen::Map<EigenDynamicVector> eigen_rb(rb.data().begin(), rb.size());
+            Eigen::Map<EigenDynamicMatrix> eigen_mPhiGlobal(mPhiGlobal.data().begin(), mPhiGlobal.size1(), mPhiGlobal.size2());
+            const EigenDynamicVector reduced_rb = eigen_mPhiGlobal.transpose() * eigen_rb;
+            eigen_rb = eigen_mPhiGlobal * reduced_rb;
+        }
+
+        KRATOS_CATCH("")
+    }
+
     void ResizeAndInitializeVectors(
         typename TSchemeType::Pointer pScheme,
         TSystemMatrixPointerType &pA,
@@ -399,7 +425,8 @@ public:
             "nodal_unknowns" : [],
             "number_of_rom_dofs" : 10,
             "rom_bns_settings" : {
-                "monotonicity_preserving": false
+                "monotonicity_preserving": false,
+                "project_residual_for_convergence": false
             }
         })");
         default_parameters.AddMissingParameters(BaseBuilderAndSolverType::GetDefaultParameters());
@@ -480,6 +507,7 @@ protected:
         mNodalDofs = ThisParameters["nodal_unknowns"].size();
         mNumberOfRomModes = ThisParameters["number_of_rom_dofs"].GetInt();
         mMonotonicityPreservingFlag = ThisParameters["rom_bns_settings"]["monotonicity_preserving"].GetBool();
+        mProjectResidualForConvergence = ThisParameters["rom_bns_settings"]["project_residual_for_convergence"].GetBool();
 
         // Set up a map with key the variable key and value the correct row in ROM basis
         IndexType k = 0;
@@ -832,6 +860,7 @@ private:
     EigenDynamicVector mEigenRomB;
     Matrix mPhiGlobal;
     bool mMonotonicityPreservingFlag;
+    bool mProjectResidualForConvergence = false;
 
     ///@}
     ///@name Private operations
