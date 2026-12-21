@@ -230,6 +230,11 @@ bool ExactMortarIntegrationUtility<3, 4, false>::GetExactIntegration(
     ConditionArrayListType& rConditionsPointsSlave
     )
 {
+    if (rOriginalSlaveGeometry.size() != 4 || rOriginalMasterGeometry.size() != 4) {
+        rConditionsPointsSlave.clear();
+        return false;
+    }
+        
     // Firt we create an auxiliar plane based in the condition center and its normal
     const Point slave_center = rOriginalSlaveGeometry.Center();
 
