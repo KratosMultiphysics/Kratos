@@ -326,11 +326,13 @@ class KratosGeoMechanicsMuskatTests(KratosGeoUnittest.TestCase):
                 self.ExpectedResult(node_id=37, value=0.0),
                 self.ExpectedResult(node_id=72, value=0.0),
                 self.ExpectedResult(node_id=97, value=3662.58),
+                self.ExpectedResult(node_id=3, value= 8928.48),
             ],
             "EFFECTIVE_SATURATION": [
                 self.ExpectedResult(node_id=37, value=1.0),
                 self.ExpectedResult(node_id=72, value=1.0),
                 self.ExpectedResult(node_id=97, value=0.770311),
+                self.ExpectedResult(node_id=3, value=0.600628),
             ],
             "FLUID_FLUX_VECTOR": [
                 self.ExpectedResult(node_id=37, value=[2.494e-05, -1.11181e-05, 0.0]),
@@ -338,6 +340,7 @@ class KratosGeoMechanicsMuskatTests(KratosGeoUnittest.TestCase):
                 self.ExpectedResult(
                     node_id=97, value=[2.83612e-09, -6.74659e-08, 0.0], delta=1.0e-10
                 ),
+                self.ExpectedResult(node_id=3, value=[9.81872e-11, -5.05232e-09, 0.0], delta=1.0e-10),
             ],
         }
         self._assert_muskat_results(
