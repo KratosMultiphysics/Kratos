@@ -32,6 +32,9 @@ namespace Kratos
  * C(i, j) is the value of pressure shape function j at displacement node i. Consequently, the
  * pressure shape functions and their gradients are evaluated at the displacement integration
  * points and mapped with the displacement Jacobian.
+ *
+ * For 10-noded triangles, the pressure node on each edge is the one next to the corner with the
+ * lowest node Id, so the basis must be created once the node Ids are final.
  */
 class KRATOS_API(GEO_MECHANICS_APPLICATION) LowerOrderPressureBasis
 {

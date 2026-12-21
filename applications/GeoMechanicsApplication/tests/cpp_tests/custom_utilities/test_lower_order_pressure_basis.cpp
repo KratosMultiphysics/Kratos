@@ -21,6 +21,7 @@
 #include "geometries/quadrilateral_3d_9.h"
 #include "geometries/tetrahedra_3d_10.h"
 #include "geometries/triangle_2d_3.h"
+#include "geometries/triangle_2d_10.h"
 #include "geometries/triangle_2d_15.h"
 #include "geometries/triangle_2d_6.h"
 #include "geometries/triangle_3d_6.h"
@@ -81,6 +82,7 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_IsInterpolatoryAndPartitionOfU
     const auto geometries_and_numbers_of_pressure_nodes = std::vector<std::pair<Geometry<Node>::Pointer, std::size_t>>{
         {CreateGeometryWithNodesAtOrigin<Line2D3<Node>>(3), 2},
         {CreateGeometryWithNodesAtOrigin<Triangle2D6<Node>>(6), 3},
+        {CreateGeometryWithNodesAtOrigin<Triangle2D10<Node>>(10), 6},
         {CreateGeometryWithNodesAtOrigin<Triangle2D15<Node>>(15), 10},
         {CreateGeometryWithNodesAtOrigin<Triangle3D6<Node>>(6), 3},
         {CreateGeometryWithNodesAtOrigin<Quadrilateral2D8<Node>>(8), 4},
@@ -173,6 +175,86 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T6ShapeFunctionsAndGradientsEq
         KRATOS_EXPECT_MATRIX_NEAR(basis.CalculateShapeFunctionsGradients(displacement_gradients[g]),
                                   corner_gradients[g], 1e-10)
     }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T10UsesQuadraticPressureOnCornersAndOneEdgeNodePerEdge,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Arrange
+    const auto p_geometry        = CreateGeometryWithNodesAtOrigin<Triangle2D10<Node>>(10);
+    auto       local_coordinates = Matrix{};
+    p_geometry->PointsLocalCoordinates(local_coordinates);
+    const auto quadratic_field = [](double Xi, double Eta) {
+        return 1.0 + 2.0 * Xi - 3.0 * Eta + 4.0 * Xi * Xi - 5.0 * Xi * Eta + 6.0 * Eta * Eta;
+    };
+
+    // Act
+    const auto basis = LowerOrderPressureBasis{*p_geometry};
+
+    // Assert: node Ids are ascending, so per edge the node next to the first corner is chosen,
+    // except for edge 2-0, where corner 0 has the lowest Id
+    KRATOS_EXPECT_EQ(basis.GetNonPressureNodeIndices(), (std::vector<std::size_t>{4, 6, 7, 9}));
+
+    auto pressures_at_pressure_nodes = Vector{basis.GetNumberOfPressureNodes()};
+    for (std::size_t k = 0; const auto& r_node : basis.GetPressureNodes()) {
+        const auto index                 = r_node.Id() - 1;
+        pressures_at_pressure_nodes[k++] = quadratic_field(local_coordinates(index, 0), local_coordinates(index, 1));
+    }
+    const Vector nodal_pressures = prod(basis.GetTransformationMatrix(), pressures_at_pressure_nodes);
+    auto         expected_nodal_pressures = Vector{10};
+    for (std::size_t i = 0; i < 10; ++i) {
+        expected_nodal_pressures[i] = quadratic_field(local_coordinates(i, 0), local_coordinates(i, 1));
+    }
+    KRATOS_EXPECT_VECTOR_NEAR(nodal_pressures, expected_nodal_pressures, 1e-10)
+}
+
+KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T10ChoosesEdgeNodesNextToCornersWithLowestId,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Arrange: corner Ids in descending order
+    auto nodes = ElementSetupUtilities::GenerateNodes(std::vector<Point>(10));
+    nodes[0].SetId(300);
+    nodes[1].SetId(200);
+    nodes[2].SetId(100);
+
+    // Act
+    const auto basis = LowerOrderPressureBasis{Triangle2D10<Node>{nodes}};
+
+    // Assert: the edge nodes next to corners 1 (edge 0-1) and 2 (edges 1-2 and 2-0) are chosen
+    KRATOS_EXPECT_EQ(basis.GetNonPressureNodeIndices(), (std::vector<std::size_t>{3, 5, 8, 9}));
+}
+
+KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T10NeighboursShareThePressureNodeOfTheirCommonEdge,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Arrange: element B runs along the first edge of element A in the opposite direction
+    const auto nodes_a = ElementSetupUtilities::GenerateNodes(std::vector<Point>(10));
+    auto       nodes_b = ElementSetupUtilities::GenerateNodes(std::vector<Point>(10));
+    for (auto& r_node : nodes_b) {
+        r_node.SetId(r_node.Id() + 10);
+    }
+    nodes_b(0) = nodes_a(1);
+    nodes_b(1) = nodes_a(0);
+    nodes_b(3) = nodes_a(4);
+    nodes_b(4) = nodes_a(3);
+
+    // Act
+    const auto basis_a = LowerOrderPressureBasis{Triangle2D10<Node>{nodes_a}};
+    const auto basis_b = LowerOrderPressureBasis{Triangle2D10<Node>{nodes_b}};
+
+    // Assert
+    const auto common_edge_ids    = std::vector<std::size_t>{1, 2, 4, 5};
+    const auto ids_on_common_edge = [&common_edge_ids](const LowerOrderPressureBasis& rBasis) {
+        auto result = std::vector<std::size_t>{};
+        for (const auto& r_node : rBasis.GetPressureNodes()) {
+            if (std::ranges::find(common_edge_ids, r_node.Id()) != common_edge_ids.end())
+                result.push_back(r_node.Id());
+        }
+        std::ranges::sort(result);
+        return result;
+    };
+    KRATOS_EXPECT_EQ(ids_on_common_edge(basis_a), (std::vector<std::size_t>{1, 2, 4}));
+    KRATOS_EXPECT_EQ(ids_on_common_edge(basis_b), ids_on_common_edge(basis_a));
 }
 
 KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T15UsesCubicPressureOnTenOfItsNodes, KratosGeoMechanicsFastSuiteWithoutKernel)

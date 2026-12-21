@@ -18,6 +18,7 @@
 #include "geometries/tetrahedra_3d_4.h"
 #include "geometries/triangle_2d_10.h"
 #include "geometries/triangle_2d_3.h"
+#include "geometries/triangle_2d_6.h"
 #include "geometries/triangle_3d_3.h"
 #include "utilities/math_utils.h"
 
@@ -45,6 +46,31 @@ LowerOrderDefinition MakeDefinition(const Geometry<Node>& rDisplacementGeometry,
     return {Kratos::make_shared<TLowerOrderGeometry>(nodes), rPressureNodeIndices};
 }
 
+// Returns the edge node next to the corner with the lowest global Id, such that the elements on
+// both sides of an edge choose the same node. Prototypes without nodes fall back to the first one.
+std::size_t GetEdgeNodeNextToLowestIdCorner(const Geometry<Node>& rGeometry,
+                                            std::size_t           CornerA,
+                                            std::size_t           CornerB,
+                                            std::size_t           EdgeNodeNextToA,
+                                            std::size_t           EdgeNodeNextToB)
+{
+    const auto p_corner_a = rGeometry.pGetPoint(CornerA);
+    const auto p_corner_b = rGeometry.pGetPoint(CornerB);
+    if (!p_corner_a || !p_corner_b) return EdgeNodeNextToA;
+
+    return p_corner_a->Id() < p_corner_b->Id() ? EdgeNodeNextToA : EdgeNodeNextToB;
+}
+
+LowerOrderDefinition MakeDefinitionForTriangle2D10(const Geometry<Node>& rDisplacementGeometry)
+{
+    // Quadratic pressure on the corners and one edge node per edge. The Triangle2D6 shape functions
+    // only provide a quadratic basis, which is transformed to these nodes.
+    return MakeDefinition<Triangle2D6<Node>>(
+        rDisplacementGeometry, {0, 1, 2, GetEdgeNodeNextToLowestIdCorner(rDisplacementGeometry, 0, 1, 3, 4),
+                                GetEdgeNodeNextToLowestIdCorner(rDisplacementGeometry, 1, 2, 5, 6),
+                                GetEdgeNodeNextToLowestIdCorner(rDisplacementGeometry, 2, 0, 7, 8)});
+}
+
 LowerOrderDefinition GetLowerOrderDefinition(const Geometry<Node>& rDisplacementGeometry)
 {
     switch (rDisplacementGeometry.GetGeometryType()) {
@@ -53,6 +79,8 @@ LowerOrderDefinition GetLowerOrderDefinition(const Geometry<Node>& rDisplacement
         return MakeDefinition<Line2D2<Node>>(rDisplacementGeometry, {0, 1});
     case Kratos_Triangle2D6:
         return MakeDefinition<Triangle2D3<Node>>(rDisplacementGeometry, {0, 1, 2});
+    case Kratos_Triangle2D10:
+        return MakeDefinitionForTriangle2D10(rDisplacementGeometry);
     case Kratos_Triangle2D15:
         // Cubic pressure on the corners, the edge nodes at 1/4 and 3/4, and one interior node. The
         // edge nodes are symmetric, so neighbouring elements share the same pressure nodes. The

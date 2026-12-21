@@ -20,6 +20,7 @@
 #include "custom_utilities/registration_utilities.hpp"
 #include "custom_utilities/ublas_utilities.h"
 #include "geo_mechanics_application_variables.h"
+#include "geometries/triangle_2d_10.h"
 #include "geometries/triangle_2d_15.h"
 #include "test_setup_utilities/element_setup_utilities.hpp"
 #include "tests/cpp_tests/geo_mechanics_fast_suite.h"
@@ -819,6 +820,16 @@ Element::Pointer Create3D27(ModelPart& rModelPart, const Properties::Pointer& rP
         std::make_unique<ThreeDimensionalStressState>());
 }
 
+Element::Pointer Create2D10(ModelPart& rModelPart, const Properties::Pointer& rProperties)
+{
+    PointerVector<Node> nodes;
+    for (int i = 0; i < 10; ++i)
+        nodes.push_back(rModelPart.CreateNewNode(i + 1, 0.0, 0.0, 0.0));
+    return make_intrusive<SmallStrainUPwDiffOrderElement>(
+        1, Geometry<Node>::Pointer(std::make_shared<Triangle2D10<Node>>(nodes)), rProperties,
+        std::make_unique<PlaneStrainStressState>());
+}
+
 Element::Pointer Create2D15(ModelPart& rModelPart, const Properties::Pointer& rProperties)
 {
     PointerVector<Node> nodes;
@@ -844,6 +855,9 @@ const std::vector<DiffOrderElementTestParam> diff_order_element_params = {
      {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26},
      {5.0, 15.0, 25.0, 15.0, 20.0, 30.0, 40.0, 50.0, 45.0, 55.0, 65.0, 55.0, 15.0, 25.0, 35.0, 45.0,
       35.0, 55.0, 35.0}},
+    // Quadratic pressure interpolated from the corner nodes and, per edge, the edge node next to
+    // the corner with the lowest Id: nodes 3, 5 and 8
+    {"2D10", Create2D10, {4, 6, 7, 9}, {100.0 / 3.0, 160.0 / 3.0, 260.0 / 3.0, 235.0 / 3.0}},
     // Cubic pressure interpolated from the pressure nodes 0, 1, 2, 3, 5, 6, 8, 9, 11 and 12
     {"2D15", Create2D15, {4, 7, 10, 13, 14}, {155.0 / 3.0, 265.0 / 3.0, 130.0, 325.0 / 3.0, 380.0 / 3.0}},
 };
