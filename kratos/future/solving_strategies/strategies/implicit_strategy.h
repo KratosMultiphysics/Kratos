@@ -206,8 +206,19 @@ public:
     {
         KRATOS_TRY
 
-        // Call the time scheme predict (note that this also updates the mesh if needed)
+        // Call the time scheme predict (this also updates the mesh if needed)
+        // Note that the allocation of the linear system is done in the Predict as
+        // this is the first time after the BCs imposition that the system is built
         pGetScheme()->Predict(mImplicitStrategyData);
+
+        // Do the connectivity-based setup of the linear system and constraints (if any)
+        auto p_eff_lin_sys = mImplicitStrategyData.pGetEffectiveLinearSystem();
+        mpLinearSolver->SymbolicSetUp(*p_eff_lin_sys);
+
+        // If required, set the additional data to be used by the effective linear system
+        if (mpLinearSolver->RequiresAdditionalData()) {
+            p_eff_lin_sys->SetAdditionalData(this->GetModelPart(), *mImplicitStrategyData.pGetEffectiveDofSet());
+        }
 
         KRATOS_CATCH("")
     }
