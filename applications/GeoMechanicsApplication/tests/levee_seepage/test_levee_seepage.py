@@ -110,7 +110,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
         return per_second_to_per_day(math.hypot(*values))
 
     def test_levee_seepage(self):
-        file_path = test_helper.get_file_path('test_levee_seepage')
+        file_path = test_helper.get_file_path('levee_seepage')
         with KratosUnittest.WorkFolderScope(file_path, __file__):
             reference_phreatic = self._read_reference(
                 "reference_phreatic_line.csv", ("X", "Y")
