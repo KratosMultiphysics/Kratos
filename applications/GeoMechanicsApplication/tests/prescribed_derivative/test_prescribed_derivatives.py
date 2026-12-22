@@ -25,7 +25,7 @@ class KratosGeoMechanicsPrescribedDerivatives(KratosUnittest.TestCase):
         """
 
         test_name = 'prescribed_acceleration'
-        file_path = test_helper.get_file_path(os.path.join('prescribed_derivative_tests', test_name))
+        file_path = test_helper.get_file_path(os.path.join('prescribed_derivative', test_name))
         test_helper.run_kratos(file_path)
 
         output_file_path = os.path.join(file_path, test_name + '.post.res')
@@ -51,7 +51,7 @@ class KratosGeoMechanicsPrescribedDerivatives(KratosUnittest.TestCase):
         """
 
         test_name = 'prescribed_velocity'
-        file_path = test_helper.get_file_path(os.path.join('prescribed_derivative_tests', test_name))
+        file_path = test_helper.get_file_path(os.path.join('prescribed_derivative', test_name))
         test_helper.run_kratos(file_path)
 
         output_file_path = os.path.join(file_path, test_name + '.post.res')
@@ -77,7 +77,7 @@ class KratosGeoMechanicsPrescribedDerivatives(KratosUnittest.TestCase):
         """
 
         test_name = 'prescribed_dt_water_pressure'
-        file_path = test_helper.get_file_path(os.path.join('prescribed_derivative_tests', test_name))
+        file_path = test_helper.get_file_path(os.path.join('prescribed_derivative', test_name))
         test_helper.run_kratos(file_path)
 
         output_file_path = os.path.join(file_path, test_name + '.post.res')
