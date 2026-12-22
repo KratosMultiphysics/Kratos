@@ -13,6 +13,7 @@
 #pragma once
 
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "custom_utilities/seepage_boundary_utilities.h"
@@ -31,6 +32,10 @@ namespace Kratos
 //
 // This strategy makes sure that the solver does not declare convergence on an iteration whose
 // boundary configuration has just changed underneath it.
+//
+// All seepage nodes that violate their boundary condition are switched at once. If a node keeps
+// switching back and forth within a solution step, the strategy continues that step by switching
+// one node per iteration. See also the README file in this directory.
 template <class TSparseSpace, class TDenseSpace, class TLinearSolver>
 class GeoMechanicsNewtonRaphsonStrategyWithSeepage
     : public ResidualBasedNewtonRaphsonStrategy<TSparseSpace, TDenseSpace, TLinearSolver>
@@ -75,6 +80,13 @@ public:
                "This is because the fixity of degrees of freedom is not properly restored when a "
                "solution step does not converge and another cycle is attempted."
             << std::endl;
+
+        if (rSolverSettings.Has("max_switches_per_seepage_node"s)) {
+            mMaxSwitchesPerSeepageNode = rSolverSettings["max_switches_per_seepage_node"s].GetInt();
+        }
+        KRATOS_ERROR_IF(mMaxSwitchesPerSeepageNode < 0)
+            << "'max_switches_per_seepage_node' must be non-negative, but it is "
+            << mMaxSwitchesPerSeepageNode << "." << std::endl;
     }
 
     [[nodiscard]] std::string Info() const override
@@ -87,6 +99,8 @@ public:
         MotherType::Initialize();
 
         mSeepageNodes = Geo::SeepageBoundaryUtilities::CollectSeepageNodes(BaseType::GetModelPart());
+        mElementsConnectedToSeepageNodes = Geo::SeepageBoundaryUtilities::CollectElementsConnectedToNodes(
+            BaseType::GetModelPart().Elements(), mSeepageNodes);
 
         KRATOS_INFO_IF("GeoMechanicsNewtonRaphsonStrategyWithSeepage::Initialize", this->GetEchoLevel() > 0)
             << "Found " << mSeepageNodes.size() << " seepage nodes" << std::endl;
@@ -100,6 +114,14 @@ public:
                     << ", fixed = " << p_node->IsFixed(WATER_PRESSURE) << "\n";
             }
         }
+    }
+
+    void InitializeSolutionStep() override
+    {
+        MotherType::InitializeSolutionStep();
+
+        mNumberOfSwitchesPerNode.clear();
+        mSwitchOneNodePerIteration = mMaxSwitchesPerSeepageNode == 0;
     }
 
     // NOTE: This is a deliberate copy of
@@ -310,23 +332,46 @@ public:
     }
 
 private:
-    // Decides whether one seepage node must change between a Dirichlet and a zero-flux Neumann
-    // boundary, applies that change, and reports whether anything changed. At most one node
-    // switches per non-linear iteration, across the whole model.
+    // Decides which seepage nodes must change between a Dirichlet and a zero-flux Neumann boundary,
+    // applies those changes, and reports whether anything changed.
     bool UpdateSeepageBoundaryConditions()
     {
         if (mSeepageNodes.empty()) return false;
 
         const auto nodal_flow_rates = Geo::SeepageBoundaryUtilities::CalculateNodalWaterFlowRates(
-            BaseType::GetModelPart().Elements(), BaseType::GetModelPart().GetProcessInfo());
+            mElementsConnectedToSeepageNodes, BaseType::GetModelPart().GetProcessInfo());
 
-        return Geo::SeepageBoundaryUtilities::SwitchOneSeepageNodeIfNeeded(
+        if (mSwitchOneNodePerIteration) {
+            return Geo::SeepageBoundaryUtilities::SwitchOneSeepageNodeIfNeeded(
+                mSeepageNodes, nodal_flow_rates, this->GetEchoLevel());
+        }
+
+        const auto switched_nodes = Geo::SeepageBoundaryUtilities::SwitchAllSeepageNodesIfNeeded(
             mSeepageNodes, nodal_flow_rates, this->GetEchoLevel());
+        for (const auto* p_node : switched_nodes) {
+            if (++mNumberOfSwitchesPerNode[p_node->Id()] >= mMaxSwitchesPerSeepageNode) {
+                mSwitchOneNodePerIteration = true;
+            }
+        }
+        KRATOS_INFO_IF("GeoMechanicsNewtonRaphsonStrategyWithSeepage", mSwitchOneNodePerIteration && this->GetEchoLevel() > 0)
+            << "A seepage node was switched " << mMaxSwitchesPerSeepageNode
+            << " times. The remainder of this solution step switches one node per iteration." << std::endl;
+
+        return !switched_nodes.empty();
     }
 
     // Cached once in Initialize. The conditions of a model part do not change during a solve, so
     // there is no need to rediscover the seepage nodes every iteration.
     std::vector<Node*> mSeepageNodes;
+
+    // The only elements that contribute to the flow rates of the seepage nodes.
+    ModelPart::ElementsContainerType mElementsConnectedToSeepageNodes;
+
+    // The number of times a node may switch in a solution step, before only one node is switched
+    // per iteration. Zero means that only one node is switched per iteration from the start.
+    int                                  mMaxSwitchesPerSeepageNode = 5;
+    std::unordered_map<std::size_t, int> mNumberOfSwitchesPerNode;
+    bool                                 mSwitchOneNodePerIteration = false;
 }; // Class GeoMechanicsNewtonRaphsonStrategyWithSeepage
 
 } // namespace Kratos

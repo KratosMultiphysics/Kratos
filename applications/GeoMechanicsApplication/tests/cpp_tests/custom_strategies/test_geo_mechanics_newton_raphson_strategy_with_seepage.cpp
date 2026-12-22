@@ -59,4 +59,31 @@ KRATOS_TEST_CASE_IN_SUITE(GeoMechanicsNewtonRaphsonStrategyWithSeepage_ThrowsWhe
         r_model_part, nullptr, p_convergence_criterion, p_builder_and_solver, solver_settings}));
 }
 
+KRATOS_TEST_CASE_IN_SUITE(GeoMechanicsNewtonRaphsonStrategyWithSeepage_ThrowsWhenMaxSwitchesPerSeepageNodeIsNegative,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto solver_settings = Parameters{R"(
+    {
+        "max_switches_per_seepage_node": -1
+    })"s};
+
+    auto  model        = Model{};
+    auto& r_model_part = model.CreateModelPart("Main"s);
+
+    using SparseSpaceType  = UblasSpace<double, CompressedMatrix, Vector>;
+    using LocalSpaceType   = UblasSpace<double, Matrix, Vector>;
+    using LinearSolverType = LinearSolver<SparseSpaceType, LocalSpaceType>;
+    auto p_convergence_criterion = std::make_shared<ConvergenceCriteria<SparseSpaceType, LocalSpaceType>>();
+    auto p_builder_and_solver =
+        std::make_shared<BuilderAndSolver<SparseSpaceType, LocalSpaceType, LinearSolverType>>();
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        (GeoMechanicsNewtonRaphsonStrategyWithSeepage<SparseSpaceType, LocalSpaceType, LinearSolverType>{
+            r_model_part, nullptr, p_convergence_criterion, p_builder_and_solver, solver_settings}),
+        "'max_switches_per_seepage_node' must be non-negative, but it is -1.")
+
+    solver_settings["max_switches_per_seepage_node"s].SetInt(0); // OK
+    EXPECT_NO_THROW((GeoMechanicsNewtonRaphsonStrategyWithSeepage<SparseSpaceType, LocalSpaceType, LinearSolverType>{
+        r_model_part, nullptr, p_convergence_criterion, p_builder_and_solver, solver_settings}));
+}
+
 } // namespace Kratos::Testing

@@ -90,6 +90,7 @@ class GeoMechanicalSolver(PythonSolver):
             "quasi_newton_restart_interval": 100,
             "quasi_newton_max_rank": 10,  
             "max_piping_iterations": 50,
+            "max_switches_per_seepage_node": 5,
             "convergence_criterion": "Displacement_criterion",
             "water_pressure_relative_tolerance": 1.0e-4,
             "water_pressure_absolute_tolerance": 1.0e-9,

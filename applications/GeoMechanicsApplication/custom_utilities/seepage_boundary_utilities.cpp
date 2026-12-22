@@ -12,7 +12,9 @@
 
 #include <algorithm>
 #include <functional>
+#include <iterator>
 #include <set>
+#include <unordered_set>
 
 #include "custom_conditions/geo_seepage_condition.h"
 #include "custom_utilities/seepage_boundary_utilities.h"
@@ -94,6 +96,24 @@ std::vector<Node*> SeepageBoundaryUtilities::CollectSeepageNodes(ModelPart& rMod
     return {result.begin(), result.end()};
 }
 
+ModelPart::ElementsContainerType SeepageBoundaryUtilities::CollectElementsConnectedToNodes(
+    ModelPart::ElementsContainerType& rElements, const std::vector<Node*>& rNodes)
+{
+    auto node_ids = std::unordered_set<std::size_t>{};
+    std::ranges::transform(rNodes, std::inserter(node_ids, node_ids.end()),
+                           [](const auto* pNode) { return pNode->Id(); });
+
+    auto is_connected = [&node_ids](const auto& rpElement) {
+        return std::ranges::any_of(rpElement->GetGeometry(), [&node_ids](const auto& rNode) {
+            return node_ids.contains(rNode.Id());
+        });
+    };
+
+    auto result = ModelPart::ElementsContainerType{};
+    std::ranges::copy_if(rElements.GetContainer(), std::back_inserter(result.GetContainer()), is_connected);
+    return result;
+}
+
 namespace
 {
 
@@ -119,62 +139,103 @@ Node* SelectBestCandidate(const std::vector<Node*>&     rNodes,
     return iter != candidates.end() ? *iter : nullptr;
 }
 
+double FlowRateOf(const Node& rNode, const SeepageBoundaryUtilities::NodalFlowRateMap& rNodalFlowRates)
+{
+    const auto it = rNodalFlowRates.find(rNode.Id());
+    return it == rNodalFlowRates.end() ? 0.0 : it->second;
+}
+
+// A free node with negative water pressure is a candidate for fixing.
+bool MustBeFixed(const Node& rNode)
+{
+    constexpr auto epsilon_2 =
+        0.0; // This tolerance value implicitly assumes the units chosen by the user. Since it's set to zero, it's not immediately a problem, but it needs to be addressed in the future.
+    return !rNode.IsFixed(WATER_PRESSURE) && rNode.FastGetSolutionStepValue(WATER_PRESSURE) < -epsilon_2;
+}
+
+// A prescribed node that carries an inflow is a candidate for releasing.
+bool MustBeReleased(const Node& rNode, const SeepageBoundaryUtilities::NodalFlowRateMap& rNodalFlowRates)
+{
+    constexpr auto epsilon_1 =
+        1e-11; // This tolerance value implicitly assumes the units chosen by the user. That needs to be addressed in the future.
+    return rNode.IsFixed(WATER_PRESSURE) && FlowRateOf(rNode, rNodalFlowRates) < -epsilon_1;
+}
+
+void FixAtZeroWaterPressure(Node& rNode, int EchoLevel)
+{
+    KRATOS_INFO_IF("Switch", EchoLevel > 1)
+        << "Node " << rNode.Id() << " switched to Dirichlet, because pressure was "
+        << rNode.FastGetSolutionStepValue(WATER_PRESSURE) << "\n";
+    rNode.FastGetSolutionStepValue(WATER_PRESSURE) = 0.0;
+    rNode.Fix(WATER_PRESSURE);
+}
+
+void Release(Node& rNode, const SeepageBoundaryUtilities::NodalFlowRateMap& rNodalFlowRates, int EchoLevel)
+{
+    KRATOS_INFO_IF("Switch", EchoLevel > 1) << "Node " << rNode.Id() << " switched to Neumann, because flow rate was "
+                                            << FlowRateOf(rNode, rNodalFlowRates) << "\n";
+    rNode.Free(WATER_PRESSURE);
+}
+
+void PrintSeepageNodes(const std::vector<Node*>&                         rSeepageNodes,
+                       const SeepageBoundaryUtilities::NodalFlowRateMap& rNodalFlowRates)
+{
+    for (const auto* p_node : rSeepageNodes) {
+        KRATOS_INFO("Node") << p_node->Id()
+                            << " pressure = " << p_node->FastGetSolutionStepValue(WATER_PRESSURE)
+                            << ", fixed = " << p_node->IsFixed(WATER_PRESSURE)
+                            << ", flow rate = " << FlowRateOf(*p_node, rNodalFlowRates) << "\n";
+    }
+}
+
 } // namespace
 
 bool SeepageBoundaryUtilities::SwitchOneSeepageNodeIfNeeded(const std::vector<Node*>& rSeepageNodes,
                                                             const NodalFlowRateMap& rNodalFlowRates,
                                                             int                     EchoLevel)
 {
-    const auto flow_rate_of = [&rNodalFlowRates](const Node& rNode) {
-        const auto it = rNodalFlowRates.find(rNode.Id());
-        return it == rNodalFlowRates.end() ? 0.0 : it->second;
-    };
+    if (EchoLevel > 1) PrintSeepageNodes(rSeepageNodes, rNodalFlowRates);
 
-    if (EchoLevel > 1) {
-        for (auto* p_node : rSeepageNodes) {
-            KRATOS_INFO("Node") << p_node->Id()
-                                << " pressure = " << p_node->FastGetSolutionStepValue(WATER_PRESSURE)
-                                << ", fixed = " << p_node->IsFixed(WATER_PRESSURE)
-                                << ", flow rate = " << flow_rate_of(*p_node) << "\n";
-        }
-    }
-
-    // A free node with negative water pressure is a candidate for fixing.
-    auto is_candidate     = CandidatePredicateType{[](const auto* pNode) {
-        constexpr auto epsilon_2 =
-            0.0; // This tolerance value implicitly assumes the units chosen by the user. Since it's set to zero, it's not immediately a problem, but it needs to be addressed in the future.
-        return pNode && !pNode->IsFixed(WATER_PRESSURE) &&
-               pNode->FastGetSolutionStepValue(WATER_PRESSURE) < -epsilon_2;
-    }};
-    auto score_calculator = ScoreCalculatorType{[](const auto* pNode) {
-        return pNode ? -1.0 * pNode->FastGetSolutionStepValue(WATER_PRESSURE) : 0.0;
-    }};
+    auto is_candidate = CandidatePredicateType{[](const auto* pNode) { return MustBeFixed(*pNode); }};
+    auto score_calculator = ScoreCalculatorType{
+        [](const auto* pNode) { return -1.0 * pNode->FastGetSolutionStepValue(WATER_PRESSURE); }};
     if (auto* p_node = SelectBestCandidate(rSeepageNodes, is_candidate, score_calculator)) {
-        KRATOS_INFO_IF("Switch", EchoLevel > 1)
-            << "Node " << p_node->Id() << " switched to Dirichlet, because pressure was "
-            << p_node->FastGetSolutionStepValue(WATER_PRESSURE) << "\n";
-        p_node->FastGetSolutionStepValue(WATER_PRESSURE) = 0.0;
-        p_node->Fix(WATER_PRESSURE);
+        FixAtZeroWaterPressure(*p_node, EchoLevel);
         return true;
     }
 
     // Otherwise release the prescribed node carrying the largest inflow.
-    is_candidate     = CandidatePredicateType{[&flow_rate_of](const auto* pNode) {
-        constexpr auto epsilon_1 =
-            1e-11; // This tolerance value implicitly assumes the units chosen by the user. That needs to be addressed in the future.
-        return pNode && pNode->IsFixed(WATER_PRESSURE) && flow_rate_of(*pNode) < -epsilon_1;
+    is_candidate = CandidatePredicateType{
+        [&rNodalFlowRates](const auto* pNode) { return MustBeReleased(*pNode, rNodalFlowRates); }};
+    score_calculator = ScoreCalculatorType{[&rNodalFlowRates](const auto* pNode) {
+        return -1.0 * FlowRateOf(*pNode, rNodalFlowRates);
     }};
-    score_calculator = ScoreCalculatorType{
-        [&flow_rate_of](const auto* pNode) { return pNode ? -1.0 * flow_rate_of(*pNode) : 0.0; }};
     if (auto* p_node = SelectBestCandidate(rSeepageNodes, is_candidate, score_calculator)) {
-        KRATOS_INFO_IF("Switch", EchoLevel > 1)
-            << "Node " << p_node->Id() << " switched to Neumann, because flow rate was "
-            << flow_rate_of(*p_node) << "\n";
-        p_node->Free(WATER_PRESSURE);
+        Release(*p_node, rNodalFlowRates, EchoLevel);
         return true;
     }
 
     return false;
+}
+
+std::vector<Node*> SeepageBoundaryUtilities::SwitchAllSeepageNodesIfNeeded(const std::vector<Node*>& rSeepageNodes,
+                                                                           const NodalFlowRateMap& rNodalFlowRates,
+                                                                           int EchoLevel)
+{
+    if (EchoLevel > 1) PrintSeepageNodes(rSeepageNodes, rNodalFlowRates);
+
+    auto result = std::vector<Node*>{};
+    for (auto* p_node : rSeepageNodes) {
+        if (MustBeFixed(*p_node)) {
+            FixAtZeroWaterPressure(*p_node, EchoLevel);
+            result.push_back(p_node);
+        } else if (MustBeReleased(*p_node, rNodalFlowRates)) {
+            Release(*p_node, rNodalFlowRates, EchoLevel);
+            result.push_back(p_node);
+        }
+    }
+
+    return result;
 }
 
 } // namespace Kratos::Geo

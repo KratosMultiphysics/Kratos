@@ -317,6 +317,82 @@ KRATOS_TEST_CASE_IN_SUITE(SwitchOneSeepageNodeBreaksTiesByLowestNodeId, KratosGe
     KRATOS_EXPECT_TRUE(r_model_part.pGetNode(2)->IsFixed(WATER_PRESSURE))
 }
 
+KRATOS_TEST_CASE_IN_SUITE(SwitchAllSeepageNodesDoesNothingWhenNoNodeViolatesItsCondition,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto  model        = Model{};
+    auto& r_model_part = CreateModelPartWithNodes(model, 2);
+    // Node 1 fixed with outflow, node 2 free and under suction: both are consistent.
+    r_model_part.pGetNode(1)->Fix(WATER_PRESSURE);
+    r_model_part.pGetNode(2)->Free(WATER_PRESSURE);
+    r_model_part.pGetNode(2)->FastGetSolutionStepValue(WATER_PRESSURE) = 5.0;
+
+    const auto nodes = AllNodesOf(r_model_part);
+    const auto nodal_flow_rates = Geo::SeepageBoundaryUtilities::NodalFlowRateMap{{1, 1.0}, {2, 0.0}};
+
+    KRATOS_EXPECT_TRUE(
+        Geo::SeepageBoundaryUtilities::SwitchAllSeepageNodesIfNeeded(nodes, nodal_flow_rates).empty())
+    KRATOS_EXPECT_TRUE(r_model_part.pGetNode(1)->IsFixed(WATER_PRESSURE))
+    KRATOS_EXPECT_FALSE(r_model_part.pGetNode(2)->IsFixed(WATER_PRESSURE))
+    KRATOS_EXPECT_DOUBLE_EQ(r_model_part.pGetNode(2)->FastGetSolutionStepValue(WATER_PRESSURE), 5.0);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(SwitchAllSeepageNodesFixesAndReleasesEveryViolatingNode, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto  model        = Model{};
+    auto& r_model_part = CreateModelPartWithNodes(model, 6);
+    // Nodes 1 and 2 are free nodes under negative pressure, node 3 is a free node under suction.
+    r_model_part.pGetNode(1)->FastGetSolutionStepValue(WATER_PRESSURE) = -2.0;
+    r_model_part.pGetNode(2)->FastGetSolutionStepValue(WATER_PRESSURE) = -9.0;
+    r_model_part.pGetNode(3)->FastGetSolutionStepValue(WATER_PRESSURE) = 1.0;
+    // Nodes 4 and 5 are fixed nodes with inflow, node 6 is a fixed node with outflow.
+    for (auto id : {4, 5, 6}) {
+        r_model_part.pGetNode(id)->Fix(WATER_PRESSURE);
+    }
+
+    const auto nodes = AllNodesOf(r_model_part);
+    const auto nodal_flow_rates =
+        Geo::SeepageBoundaryUtilities::NodalFlowRateMap{{4, -4.0}, {5, -11.0}, {6, 2.0}};
+
+    const auto switched_nodes =
+        Geo::SeepageBoundaryUtilities::SwitchAllSeepageNodesIfNeeded(nodes, nodal_flow_rates);
+
+    ASSERT_EQ(switched_nodes.size(), 4);
+    KRATOS_EXPECT_EQ(switched_nodes[0]->Id(), 1);
+    KRATOS_EXPECT_EQ(switched_nodes[1]->Id(), 2);
+    KRATOS_EXPECT_EQ(switched_nodes[2]->Id(), 4);
+    KRATOS_EXPECT_EQ(switched_nodes[3]->Id(), 5);
+
+    for (auto id : {1, 2}) {
+        KRATOS_EXPECT_TRUE(r_model_part.pGetNode(id)->IsFixed(WATER_PRESSURE))
+        KRATOS_EXPECT_DOUBLE_EQ(r_model_part.pGetNode(id)->FastGetSolutionStepValue(WATER_PRESSURE), 0.0);
+    }
+    KRATOS_EXPECT_FALSE(r_model_part.pGetNode(3)->IsFixed(WATER_PRESSURE))
+    KRATOS_EXPECT_FALSE(r_model_part.pGetNode(4)->IsFixed(WATER_PRESSURE))
+    KRATOS_EXPECT_FALSE(r_model_part.pGetNode(5)->IsFixed(WATER_PRESSURE))
+    KRATOS_EXPECT_TRUE(r_model_part.pGetNode(6)->IsFixed(WATER_PRESSURE))
+}
+
+KRATOS_TEST_CASE_IN_SUITE(CollectElementsConnectedToNodesReturnsElementsWithAtLeastOneOfTheNodes,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    auto  model        = Model{};
+    auto& r_model_part = CreateModelPartWithNodes(model, 5);
+    // A chain of four line elements: 1-2, 2-3, 3-4 and 4-5
+    for (auto id = 1; id <= 4; ++id) {
+        r_model_part.AddElement(make_intrusive<Element>(
+            id, std::make_shared<Line2D2<Node>>(r_model_part.pGetNode(id), r_model_part.pGetNode(id + 1))));
+    }
+
+    const auto elements = Geo::SeepageBoundaryUtilities::CollectElementsConnectedToNodes(
+        r_model_part.Elements(), {&r_model_part.GetNode(1), &r_model_part.GetNode(2)});
+
+    // Element 2 only shares node 2, elements 3 and 4 have neither of the nodes
+    ASSERT_EQ(elements.size(), 2);
+    KRATOS_EXPECT_EQ(elements.GetContainer()[0]->Id(), 1);
+    KRATOS_EXPECT_EQ(elements.GetContainer()[1]->Id(), 2);
+}
+
 KRATOS_TEST_CASE_IN_SUITE(AssignNodalWaterFlowsWritesMappedValuesAndZeroesTheRest, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     auto  model        = Model{};

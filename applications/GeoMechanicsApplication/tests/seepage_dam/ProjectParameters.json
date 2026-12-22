@@ -1,0 +1,118 @@
+{
+    "problem_data": {
+        "problem_name": "seepage_dam",
+        "start_time": 0.0,
+        "end_time": 1.0,
+        "echo_level": 0,
+        "parallel_type": "OpenMP",
+        "number_of_threads": 1
+    },
+    "solver_settings": {
+        "solver_type": "Pw",
+        "model_part_name": "PorousDomain",
+        "domain_size": 2,
+        "model_import_settings": {
+            "input_type": "use_input_model_part"
+        },
+        "material_import_settings": {
+            "materials_filename": "MaterialParameters_homogeneous.json"
+        },
+        "solution_type": "Steady_State_Groundwater_Flow",
+        "time_stepping": {
+            "time_step": 1.0
+        },
+        "buffer_size": 2,
+        "echo_level": 0,
+        "compute_reactions": false,
+        "reform_dofs_at_each_step": true,
+        "block_builder": true,
+        "linear_solver_settings": {
+            "solver_type": "LinearSolversApplication.sparse_lu",
+            "scaling": true
+        },
+        "strategy_type": "newton_raphson_with_seepage",
+        "convergence_criterion": "residual_criterion",
+        "residual_relative_tolerance": 1.0e-06,
+        "residual_absolute_tolerance": 1.0e-13,
+        "max_iterations": 100,
+        "number_cycles": 1,
+        "reduction_factor": 1.0,
+        "increase_factor": 1.0,
+        "problem_domain_sub_model_part_list": ["layer_1", "layer_2", "layer_3", "layer_4", "layer_5"],
+        "body_domain_sub_model_part_list": ["layer_1", "layer_2", "layer_3", "layer_4", "layer_5"]
+    },
+    "processes": {
+        "constraints_process_list": [
+            {
+                "python_module": "apply_scalar_constraint_table_process",
+                "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                "process_name": "ApplyScalarConstraintTableProcess",
+                "Parameters": {
+                    "model_part_name": "PorousDomain",
+                    "variable_name": "WATER_PRESSURE",
+                    "is_fixed": false,
+                    "table": 0,
+                    "fluid_pressure_type": "Hydrostatic",
+                    "gravity_direction": 1,
+                    "reference_coordinate": 0.0,
+                    "specific_weight": 1.0e+04,
+                    "pressure_tension_cut_off": 1.0e+05
+                }
+            },
+            {
+                "python_module": "apply_scalar_constraint_table_process",
+                "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                "process_name": "ApplyScalarConstraintTableProcess",
+                "Parameters": {
+                    "model_part_name": "PorousDomain.upstream_water",
+                    "variable_name": "WATER_PRESSURE",
+                    "is_fixed": true,
+                    "table": 0,
+                    "fluid_pressure_type": "Hydrostatic",
+                    "gravity_direction": 1,
+                    "reference_coordinate": 3.6,
+                    "specific_weight": 1.0e+04,
+                    "pressure_tension_cut_off": 1.0e+05
+                }
+            },
+            {
+                "python_module": "apply_scalar_constraint_table_process",
+                "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                "process_name": "ApplyScalarConstraintTableProcess",
+                "Parameters": {
+                    "model_part_name": "PorousDomain.downstream_water",
+                    "variable_name": "WATER_PRESSURE",
+                    "is_fixed": true,
+                    "table": 0,
+                    "fluid_pressure_type": "Hydrostatic",
+                    "gravity_direction": 1,
+                    "reference_coordinate": 0.4,
+                    "specific_weight": 1.0e+04,
+                    "pressure_tension_cut_off": 1.0e+05
+                }
+            }
+        ],
+        "loads_process_list": [
+            {
+                "python_module": "apply_vector_constraint_table_process",
+                "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                "process_name": "ApplyVectorConstraintTableProcess",
+                "Parameters": {
+                    "model_part_name": "PorousDomain.porous_computational_model_part",
+                    "variable_name": "VOLUME_ACCELERATION",
+                    "active": [false, true, false],
+                    "value": [0.0, -9.81, 0.0],
+                    "table": [0, 0, 0]
+                }
+            },
+            {
+                "python_module": "apply_seepage_boundary_process",
+                "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                "process_name": "ApplySeepageBoundaryProcess",
+                "Parameters": {
+                    "model_part_name": "PorousDomain.seepage_face"
+                }
+            }
+        ]
+    }
+}

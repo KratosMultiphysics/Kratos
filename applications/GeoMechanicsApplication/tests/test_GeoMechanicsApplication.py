@@ -78,6 +78,7 @@ from piecewise_linear_moment_capacity.test_piecewise_linear_moment_capacity impo
 from test_udsm_serialization import KratosGeoMechanicsUDSMSerializationTest
 from muskat.test_Muskat import KratosGeoMechanicsMuskatTests
 from seepage_tests.test_seepage import KratosGeoMechanicsSeepageTests
+from seepage_dam.test_seepage_dam import KratosGeoMechanicsSeepageDamTests
 from grouted_anchor_tests.test_grouted_anchor import KratosGeoMechanicsGroutedAnchorTests
 from levee_seepage.test_levee_seepage import KratosGeoMechanicsLeveeSeepageTests
 from prestress_tests.test_prestress import KratosGeoMechanicsPrestressTests
@@ -165,6 +166,7 @@ def AssembleTestSuites():
                         KratosGeoMechanics1DConsolidation,
                         KratosGeoMechanics1DConsolidationCppRoute,
                         KratosGeoMechanicsMovingColumnWithFixedPressureAbovePhreaticLine,
+                        KratosGeoMechanicsSeepageDamTests,
                         ]
     night_test_cases.extend(small_test_cases)
 

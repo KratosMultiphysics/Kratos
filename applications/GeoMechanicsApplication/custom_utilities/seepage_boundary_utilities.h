@@ -58,6 +58,15 @@ public:
     static std::vector<Node*> CollectSeepageNodes(ModelPart& rModelPart);
 
     /**
+     * @brief Returns the elements that have at least one of the given nodes.
+     *
+     * Only these elements contribute to the nodal water flow rates of the given nodes. The flow
+     * rates that they yield for any other node are incomplete.
+     */
+    static ModelPart::ElementsContainerType CollectElementsConnectedToNodes(ModelPart::ElementsContainerType& rElements,
+                                                                            const std::vector<Node*>& rNodes);
+
+    /**
      * @brief Switches at most one seepage node between a Dirichlet and a zero-flux Neumann
      * boundary, and returns whether it switched anything.
      *
@@ -70,6 +79,17 @@ public:
     static bool SwitchOneSeepageNodeIfNeeded(const std::vector<Node*>& rSeepageNodes,
                                              const NodalFlowRateMap&   rNodalFlowRates,
                                              int                       EchoLevel = 0);
+
+    /**
+     * @brief Switches every seepage node that violates its current boundary condition, and returns the
+     * nodes that were switched.
+     *
+     * The criteria are the same as those of SwitchOneSeepageNodeIfNeeded: every free node with negative
+     * WATER_PRESSURE is prescribed at zero pressure, and every fixed node with inflow is released.
+     */
+    static std::vector<Node*> SwitchAllSeepageNodesIfNeeded(const std::vector<Node*>& rSeepageNodes,
+                                                            const NodalFlowRateMap& rNodalFlowRates,
+                                                            int                     EchoLevel = 0);
 };
 
 } // namespace Kratos::Geo
