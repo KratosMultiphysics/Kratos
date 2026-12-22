@@ -22,7 +22,7 @@
                     {
                         "name": "Modelers.KratosMultiphysics.ImportMDPAModeler",
                         "Parameters": {
-                            "input_filename": "..\\common\\levee_cphi",
+                            "input_filename": "../common/levee_cphi",
                             "model_part_name": "PorousDomain"
                         }
                     }
@@ -72,7 +72,7 @@
                         "input_type": "use_input_model_part"
                     },
                     "material_import_settings": {
-                        "materials_filename": "..\\common\\initial_materials.json"
+                        "materials_filename": "../common/initial_materials.json"
                     },
                     "problem_domain_sub_model_part_list": [
                         "Sand_foundation",
@@ -296,7 +296,7 @@
                         "input_type": "use_input_model_part"
                     },
                     "material_import_settings": {
-                        "materials_filename": "..\\common\\MaterialParameters.json"
+                        "materials_filename": "../common/MaterialParameters.json"
                     },
                     "problem_domain_sub_model_part_list": [],
                     "body_domain_sub_model_part_list": [],
@@ -498,7 +498,7 @@
                         "input_type": "use_input_model_part"
                     },
                     "material_import_settings": {
-                        "materials_filename": "..\\common\\MaterialParameters.json"
+                        "materials_filename": "../common/MaterialParameters.json"
                     },
                     "problem_domain_sub_model_part_list": ["Polygon_5_levee_toe"],
                     "body_domain_sub_model_part_list": ["Polygon_5_levee_toe"],
@@ -700,7 +700,7 @@
                         "input_type": "use_input_model_part"
                     },
                     "material_import_settings": {
-                        "materials_filename": "..\\common\\MaterialParameters.json"
+                        "materials_filename": "../common/MaterialParameters.json"
                     },
                     "problem_domain_sub_model_part_list": ["Polygon_6_added_clay_cap"],
                     "body_domain_sub_model_part_list": ["Polygon_6_added_clay_cap"],
@@ -894,7 +894,7 @@
                         "input_type": "use_input_model_part"
                     },
                     "material_import_settings": {
-                        "materials_filename": "..\\common\\MaterialParameters.json"
+                        "materials_filename": "../common/MaterialParameters.json"
                     },
                     "problem_domain_sub_model_part_list": [],
                     "body_domain_sub_model_part_list": [],

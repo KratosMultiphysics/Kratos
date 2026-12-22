@@ -54,7 +54,7 @@
                         "input_type": "use_input_model_part"
                     },
                     "material_import_settings": {
-                        "materials_filename": "..\\common\\MaterialParameters.json"
+                        "materials_filename": "../common/MaterialParameters.json"
                     },
                     "problem_domain_sub_model_part_list": [],
                     "body_domain_sub_model_part_list": [],
