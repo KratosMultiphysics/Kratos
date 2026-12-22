@@ -415,8 +415,11 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                     ylabel="Y [m]",
                 )
 
-    def test_time_dependent_river_head_with_kx_eq_1_ky_eq_1(self):
+    def no_test_time_dependent_river_head_with_kx_eq_1_ky_eq_1(self):
         self.run_simulation_with_time_dependent_river_head('kx_eq_1_ky_eq_1')
+
+    def test_time_dependent_river_head_with_kx_eq_10_ky_eq_10(self):
+        self.run_simulation_with_time_dependent_river_head('kx_eq_10_ky_eq_10')
 
 
 if __name__ == '__main__':
