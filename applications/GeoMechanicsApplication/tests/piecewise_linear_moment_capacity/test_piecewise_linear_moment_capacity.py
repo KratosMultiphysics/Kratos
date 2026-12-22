@@ -11,9 +11,9 @@ class KratosGeoMechanicsPiecewiseLinearMomentCapacityTests(KratosUnittest.TestCa
     """
 
     def _run_piecewise_case(self, project_subpath, times, expected_moments, expected_displacements, unreload_modulus=None, tol=1e-4):
-        project_path = test_helper.get_file_path(os.path.join('piecewise_linear_moment_capacity_tests', project_subpath))
+        project_path = test_helper.get_file_path(os.path.join('piecewise_linear_moment_capacity', project_subpath))
         project_parameters_file = test_helper.get_file_path(
-            os.path.join('piecewise_linear_moment_capacity_tests', project_subpath, 'ProjectParameters.json'))
+            os.path.join('piecewise_linear_moment_capacity', project_subpath, 'ProjectParameters.json'))
         materials_file = os.path.join(project_path, 'MaterialParameters.json')
 
         cwd = os.getcwd()
