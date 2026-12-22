@@ -6,8 +6,8 @@ import os
 class KratosRecipe(ConanFile):
     settings = "os", "compiler", "build_type", "arch"
 
-    options = {"unity_build": [True, False]}
-    default_options = {"unity_build": False}
+    options = {"unity_build": ["ON", "OFF"]}
+    default_options = {"unity_build": "OFF"}
 
     def layout(self):
         self.folders.build_folder_vars = ["settings.build_type", "options.unity_build"]
@@ -16,7 +16,7 @@ class KratosRecipe(ConanFile):
     def requirements(self):
         self.requires("eigen/5.0.1")
         self.requires("zlib/1.4")
-        self.requires("gtest/1.18.0")
+        # self.requires("gtest/1.18.0")
 
     def build_requirements(self):
         self.tool_requires("cmake/3.31.12")
