@@ -12,6 +12,10 @@ class TestReorder(KratosUnittest.TestCase):
         current_model = KratosMultiphysics.Model()
 
         model_part = current_model.CreateModelPart("Main")
+
+        # add a nodal solution step variable
+        model_part.AddNodalSolutionStepVariable(KratosMultiphysics.PRESSURE)
+
         model_part.CreateNewNode(1,0,0,0)
         model_part.CreateNewNode(2,1,0,0)
         model_part.CreateNewNode(3,2,0,0)
@@ -35,6 +39,15 @@ class TestReorder(KratosUnittest.TestCase):
         model_part.CreateNewElement("Element2D4N",5,[6,7,11,10], model_part.GetProperties()[1])
         model_part.CreateNewElement("Element2D4N",6,[7,8,12,11], model_part.GetProperties()[1])
 
+        # add dofs
+        KratosMultiphysics.VariableUtils().AddDof(KratosMultiphysics.PRESSURE, model_part)
+        
+        # introduce a master-slave constraint
+        master_node = model_part.Nodes[1]
+        slave_node = model_part.Nodes[4]
+        constraint = model_part.CreateNewMasterSlaveConstraint("LinearMasterSlaveConstraint", 1, master_node, KratosMultiphysics.PRESSURE, slave_node, KratosMultiphysics.PRESSURE, 1.0, 0.0)
+
+        # reorder and optimize the model part
         tmp = KratosMultiphysics.Parameters("{}")
         KratosMultiphysics.ReorderAndOptimizeModelPartProcess(model_part,tmp).Execute()
 
@@ -64,6 +77,14 @@ class TestReorder(KratosUnittest.TestCase):
                 #tmp.append(node.Id)
             #print(elem.Id,tmp)
 
+        #the dofs of the constraint must be the ones of the nodes that are now in the model part
+        for dof, x in [(constraint.GetMasterDofsVector()[0], 0.0), (constraint.GetSlaveDofsVector()[0], 3.0)]:
+            node = model_part.GetNode(dof.Id())
+            self.assertEqual(node.X, x)
+            self.assertEqual(node.Y, 0.0)
+            self.assertFalse(dof.IsFixed())
+            node.Fix(KratosMultiphysics.PRESSURE)
+            self.assertTrue(dof.IsFixed())
 
 if __name__ == '__main__':
     KratosUnittest.main()
