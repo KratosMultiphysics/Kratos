@@ -1,4 +1,4 @@
-# UPw_interface
+# upw_interface
 
 This set contains compact 2D column benchmarks for validating line-interface behavior in the GeoMechanics `U_Pw` formulation.
 

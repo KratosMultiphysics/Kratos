@@ -44,7 +44,7 @@ class KratosGeoMechanicsSingleElementWithMohrCoulomb(KratosUnittest.TestCase):
     def test_shear_capacity_calculation_of_UPwSmallStrainElement2D4N(self):
         test_dir_path = test_helper.get_file_path(
             os.path.join(
-                "single_element_with_Mohr_Coulomb", "UPwSmallStrainElement2D4N"
+                "single_element_with_mohr_coulomb", "UPwSmallStrainElement2D4N"
             )
         )
 
@@ -76,7 +76,7 @@ class KratosGeoMechanicsSingleElementWithMohrCoulomb(KratosUnittest.TestCase):
     def test_shear_capacity_calculattion_of_SmallStrainUPwDiffOrderElement2D8N(self):
         test_dir_path = test_helper.get_file_path(
             os.path.join(
-                "single_element_with_Mohr_Coulomb", "SmallStrainUPwDiffOrderElement2D8N"
+                "single_element_with_mohr_coulomb", "SmallStrainUPwDiffOrderElement2D8N"
             )
         )
 
