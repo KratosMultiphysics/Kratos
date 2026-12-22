@@ -145,3 +145,73 @@ iteration loop:
         is_converged = false
         rebuild_system_next_iteration = true
 ```
+
+# Quasi-Newton
+
+The class `GeoMechanicsQuasiNewtonStrategy` is derived from the Newton-Raphson strategy implemented in Kratos Core (i.e. class `ResidualBasedNewtonRaphsonStrategy`). A full Newton-Raphson process builds and factorizes the stiffness matrix in every iteration. The quasi-Newton strategy builds and factorizes an initial matrix $`A_0`$, and reuses that factorization in the following iterations. The changes of the stiffness during the iterations are approximated with low-rank updates of $`A_0`$, which only require vector operations.
+
+## Types
+
+The updates are based on pairs of the step $`s_k = \Delta x_k`$ and the resulting change of the residual $`y_k = b_k - b_{k+1}`$ of the previous iterations. The following types are available:
+
+- `lbfgs`: the limited-memory BFGS method, which updates the approximation $`H_k`$ of the inverse of the stiffness matrix, starting from $`H_0 = A_0^{-1}`$:
+
+  ```math
+  H_{k+1} = \left(I - \rho_k s_k y_k^T\right) H_k \left(I - \rho_k y_k s_k^T\right) + \rho_k s_k s_k^T, \quad \rho_k = \frac{1}{y_k^T s_k}
+  ```
+
+  Pairs without a positive curvature (i.e. $`y_k^T s_k \le 0`$, up to round-off) are skipped.
+
+- `broyden`: Broyden's ("good") method, which updates the approximation $`A_k`$ of the stiffness matrix. Unlike BFGS, it does not assume that the stiffness matrix is symmetric:
+
+  ```math
+  A_{k+1} = A_k + \frac{\left(y_k - A_k s_k\right) s_k^T}{s_k^T s_k}
+  ```
+
+  The updates are stored in the compact representation of Byrd, Nocedal & Schnabel (1994), and are applied with the Sherman-Morrison-Woodbury formula.
+
+- `none`: no low-rank updates. This is the modified Newton-Raphson method. The difference with using the Newton-Raphson strategy with a `rebuild_level` lower than 2, is that the latter does not rebuild the stiffness matrix in every iteration, but still factorizes it in every iteration.
+
+## Algorithm
+
+In pseudo-code, a solution step is performed as follows:
+```
+iteration loop:
+    if first iteration or restart interval is reached:
+        remove all low-rank updates
+        build A_0 and residual b, apply the constraints, scale A_0 (optional) and factorize A_0
+
+    solve dx, using the factorization of A_0 and the low-rank updates
+    update the solution with dx
+    build the new residual b
+    store the pair (dx, change of b), and drop the oldest pair if the maximum rank is exceeded
+
+    if converged:
+        stop
+```
+
+If the `rebuild_level` is 0, the first iteration of a step reuses $`A_0`$ of the previous step, and only builds the residual. The low-rank updates of the previous step are removed in that case as well.
+
+If the model contains master-slave constraints, the system is solved in the reduced space, and the resulting step is expanded to the full space before the solution is updated.
+
+## Settings
+
+The strategy is selected by setting `"strategy_type": "quasi_newton"` in the solver settings. The following solver settings are specific to this strategy:
+
+| Setting | Default | Description |
+|---|---|---|
+| `quasi_newton_type` | `"lbfgs"` | The type of low-rank updates: `"lbfgs"`, `"broyden"` or `"none"` |
+| `quasi_newton_restart_interval` | 100 | The number of iterations after which $`A_0`$ is rebuilt and the low-rank updates are removed |
+| `quasi_newton_max_rank` | 10 | The maximum number of stored pairs. If it is exceeded, the oldest pair is dropped |
+
+The systems with $`A_0`$ are solved with the solver that is defined in `linear_solver_settings`. Direct solvers and AMGCL are set up once for each $`A_0`$ (e.g. the factorization). Other solvers solve the full system each time.
+
+## Scaling
+
+In fully coupled U-Pw analyses, the entries of the flow equations can be many orders of magnitude smaller than the entries of the force equations, for example when the permeability is very low. The system can then only be solved accurately if it is scaled. This is enabled by adding `"scaling": true` to the `linear_solver_settings`. The factorized matrix is then:
+
+```math
+W^{-1} A_0 W^{-1}, \quad W = \text{diag}(w_i), \quad w_i = \sqrt{\lVert \text{row}_i(A_0) \rVert_2}
+```
+
+These are the same weights as used by the `ScalingSolver` in Kratos Core. The `ScalingSolver` itself is not used, since it scales the matrix in place each time it solves a system, which prevents reusing the factorization of $`A_0`$. See the [strip load on low-permeability soil](../../tests/low_permeability_strip_load/README.md) for a benchmark that requires scaling.
