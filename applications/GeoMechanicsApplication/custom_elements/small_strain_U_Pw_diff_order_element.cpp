@@ -965,11 +965,23 @@ void SmallStrainUPwDiffOrderElement::InitializeElementVariables(ElementVariables
                      << this->Id() << std::endl;
     }
 
-    // The pressure gradients are mapped with the displacement Jacobian
     (rVariables.DNp_DXContainer).resize(num_g_points, false);
-    for (SizeType i = 0; i < num_g_points; ++i)
-        rVariables.DNp_DXContainer[i] =
-            mPressureBasis.CalculateShapeFunctionsGradients(rVariables.DNu_DXContainer[i]);
+    const auto& r_local_gradients = r_geom.ShapeFunctionsLocalGradients(this->GetIntegrationMethod());
+    try {
+        for (SizeType i = 0; i < num_g_points; ++i)
+            rVariables.DNp_DXContainer[i] =
+                mPressureBasis.CalculateShapeFunctionsGradients(r_local_gradients[i]);
+    } catch (Kratos::Exception& e) {
+        KRATOS_INFO("Original error message") << e.what() << std::endl;
+#ifdef KRATOS_COMPILED_IN_WINDOWS
+        KRATOS_INFO("Error in calculation of dNp/dx. Most probably the element is "
+                    "distorted. Element ID: ")
+            << this->Id() << std::endl;
+#endif
+        KRATOS_ERROR << "In calculation of dNp/dx. Most probably the element "
+                        "is distorted. Element ID: "
+                     << this->Id() << std::endl;
+    }
     (rVariables.DNp_DX).resize(num_p_nodes, n_dim, false);
 
     // Variables computed at each integration point

@@ -31,7 +31,9 @@ namespace Kratos
  * functions are expressed in terms of the displacement shape functions, Np = Nu * C, where
  * C(i, j) is the value of pressure shape function j at displacement node i. Consequently, the
  * pressure shape functions and their gradients are evaluated at the displacement integration
- * points and mapped with the displacement Jacobian.
+ * points. The gradients are mapped with the Jacobian of the geometry that is interpolated with the
+ * pressure shape functions through the pressure nodes, such that a linear pressure field is
+ * reproduced exactly, also when the displacement geometry is curved.
  *
  * For 10-noded triangles, the pressure node on each edge is the one next to the corner with the
  * lowest node Id, so the basis must be created once the node Ids are final.
@@ -51,9 +53,9 @@ public:
     /// @return Pressure shape function values, one row per input row
     [[nodiscard]] Matrix CalculateShapeFunctionsValues(const Matrix& rDisplacementShapeFunctionsValues) const;
 
-    /// @param rDisplacementShapeFunctionsGradients Displacement shape function gradients (number of displacement nodes x dimension)
-    /// @return Pressure shape function gradients (number of pressure nodes x dimension)
-    [[nodiscard]] Matrix CalculateShapeFunctionsGradients(const Matrix& rDisplacementShapeFunctionsGradients) const;
+    /// @param rDisplacementShapeFunctionsLocalGradients Displacement shape function gradients with respect to the local coordinates (number of displacement nodes x dimension)
+    /// @return Pressure shape function gradients with respect to the current coordinates (number of pressure nodes x dimension)
+    [[nodiscard]] Matrix CalculateShapeFunctionsGradients(const Matrix& rDisplacementShapeFunctionsLocalGradients) const;
 
 private:
     PointerVector<Node>      mPressureNodes;

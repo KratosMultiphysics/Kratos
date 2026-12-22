@@ -47,6 +47,15 @@ Geometry<Node>::Pointer CreateGeometryWithNodesAtOrigin(std::size_t NumberOfNode
         Testing::ElementSetupUtilities::GenerateNodes(std::vector<Point>(NumberOfNodes)));
 }
 
+// Bends the edges by moving all nodes, except the three corner nodes, proportionally to their position
+PointerVector<Node> CreateNodesOfCurvedTriangle(std::vector<Point> Points)
+{
+    for (std::size_t i = 3; i < Points.size(); ++i) {
+        Points[i] = Point{Points[i].X() + 0.03 * Points[i].Y(), Points[i].Y() - 0.05 * Points[i].X(), 0.0};
+    }
+    return Testing::ElementSetupUtilities::GenerateNodes(Points);
+}
+
 } // namespace
 
 namespace Kratos::Testing
@@ -145,22 +154,19 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_Q9ReproducesBilinearFieldAtAll
     KRATOS_EXPECT_VECTOR_NEAR(nodal_pressures, expected_nodal_pressures, 1e-12)
 }
 
-KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T6ShapeFunctionsAndGradientsEqualThoseOfT3ForStraightElement,
+KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T6ShapeFunctionsAndGradientsEqualThoseOfT3ForCurvedElement,
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // Arrange
-    const auto nodes =
-        ElementSetupUtilities::GenerateNodes(ElementSetupUtilities::CreatePointsFor2D6NElement());
+    const auto nodes = CreateNodesOfCurvedTriangle(ElementSetupUtilities::CreatePointsFor2D6NElement());
     // Use the base class interface, since the derived geometries hide the integration-method overloads
     const Geometry<Node>::Pointer p_displacement_geometry = Kratos::make_shared<Triangle2D6<Node>>(nodes);
     const Geometry<Node>::Pointer p_corner_geometry =
         Kratos::make_shared<Triangle2D3<Node>>(nodes(0), nodes(1), nodes(2));
     const auto integration_method = GeometryData::IntegrationMethod::GI_GAUSS_2;
 
-    auto displacement_gradients = Geometry<Node>::ShapeFunctionsGradientsType{};
-    auto displacement_det_j     = Vector{};
-    p_displacement_geometry->ShapeFunctionsIntegrationPointsGradients(
-        displacement_gradients, displacement_det_j, integration_method);
+    const auto& r_displacement_local_gradients =
+        p_displacement_geometry->ShapeFunctionsLocalGradients(integration_method);
     auto corner_gradients = Geometry<Node>::ShapeFunctionsGradientsType{};
     auto corner_det_j     = Vector{};
     p_corner_geometry->ShapeFunctionsIntegrationPointsGradients(corner_gradients, corner_det_j, integration_method);
@@ -173,10 +179,40 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T6ShapeFunctionsAndGradientsEq
     // Assert
     KRATOS_EXPECT_MATRIX_NEAR(pressure_shape_functions_values,
                               p_corner_geometry->ShapeFunctionsValues(integration_method), 1e-12)
-    for (std::size_t g = 0; g < displacement_gradients.size(); ++g) {
-        KRATOS_EXPECT_MATRIX_NEAR(basis.CalculateShapeFunctionsGradients(displacement_gradients[g]),
+    for (std::size_t g = 0; g < r_displacement_local_gradients.size(); ++g) {
+        KRATOS_EXPECT_MATRIX_NEAR(basis.CalculateShapeFunctionsGradients(r_displacement_local_gradients[g]),
                                   corner_gradients[g], 1e-10)
     }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_ReproducesGradientOfLinearPressureOnCurvedT10AndT15,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Arrange
+    const auto expected_gradient = UblasUtilities::CreateVector({2.0, -3.0});
+    const auto check_geometry    = [&expected_gradient](const Geometry<Node>& rGeometry) {
+        const auto integration_method = GeometryData::IntegrationMethod::GI_GAUSS_2;
+        const auto basis              = LowerOrderPressureBasis{rGeometry};
+        auto       pressures          = Vector{basis.GetNumberOfPressureNodes()};
+        for (std::size_t i = 0; i < pressures.size(); ++i) {
+            const auto& r_node = basis.GetPressureNodes()[i];
+            pressures[i] = 1.0 + expected_gradient[0] * r_node.X() + expected_gradient[1] * r_node.Y();
+        }
+
+        for (const auto& r_local_gradients : rGeometry.ShapeFunctionsLocalGradients(integration_method)) {
+            // Act
+            const Vector gradient =
+                prod(trans(basis.CalculateShapeFunctionsGradients(r_local_gradients)), pressures);
+
+            // Assert
+            KRATOS_EXPECT_VECTOR_NEAR(gradient, expected_gradient, 1e-10)
+        }
+    };
+
+    check_geometry(Triangle2D10<Node>{
+        CreateNodesOfCurvedTriangle(ElementSetupUtilities::CreatePointsFor2D10NElement())});
+    check_geometry(Triangle2D15<Node>{
+        CreateNodesOfCurvedTriangle(ElementSetupUtilities::CreatePointsFor2D15NElement())});
 }
 
 KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T10UsesQuadraticPressureOnCornersAndOneEdgeNodePerEdge,

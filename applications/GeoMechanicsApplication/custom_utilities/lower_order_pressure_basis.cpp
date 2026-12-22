@@ -198,9 +198,30 @@ Matrix LowerOrderPressureBasis::CalculateShapeFunctionsValues(const Matrix& rDis
     return prod(rDisplacementShapeFunctionsValues, mTransformationMatrix);
 }
 
-Matrix LowerOrderPressureBasis::CalculateShapeFunctionsGradients(const Matrix& rDisplacementShapeFunctionsGradients) const
+Matrix LowerOrderPressureBasis::CalculateShapeFunctionsGradients(const Matrix& rDisplacementShapeFunctionsLocalGradients) const
 {
-    return prod(trans(mTransformationMatrix), rDisplacementShapeFunctionsGradients);
+    KRATOS_TRY
+
+    const Matrix local_gradients = prod(trans(mTransformationMatrix), rDisplacementShapeFunctionsLocalGradients);
+
+    const auto dimension = local_gradients.size2();
+    auto       jacobian  = Matrix{dimension, dimension, 0.0};
+    for (std::size_t k = 0; k < mPressureNodes.size(); ++k) {
+        const auto& r_coordinates = mPressureNodes[k].Coordinates();
+        for (std::size_t i = 0; i < dimension; ++i) {
+            for (std::size_t j = 0; j < dimension; ++j) {
+                jacobian(i, j) += r_coordinates[i] * local_gradients(k, j);
+            }
+        }
+    }
+
+    auto   inverse_of_jacobian = Matrix{};
+    double determinant         = 0.0;
+    MathUtils<double>::InvertMatrix(jacobian, inverse_of_jacobian, determinant);
+
+    return prod(local_gradients, inverse_of_jacobian);
+
+    KRATOS_CATCH("")
 }
 
 } // namespace Kratos
