@@ -28,14 +28,8 @@
         "move_mesh_flag": false,
         "reform_dofs_at_each_step": false,
         "block_builder": true,
-        "solution_type": "Quasi-Static",
-        "scheme_type": "Newmark",
+        "solution_type": "static",
         "reset_totals": false,
-        "newmark_beta": 0.25,
-        "newmark_gamma": 0.5,
-        "newmark_theta": 0.5,
-        "rayleigh_m": 0.0,
-        "rayleigh_k": 0.0,
         "strategy_type": "newton_raphson",
         "convergence_criterion": "displacement_criterion",
         "displacement_relative_tolerance": 1.0e-04,
@@ -65,6 +59,18 @@
                     "is_fixed": [true, true, true],
                     "value": [0.0, 0.0, 0.0],
                     "table": [0, 0, 0]
+                }
+            },
+            {
+                "python_module": "apply_scalar_constraint_table_process",
+                "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                "process_name": "ApplyScalarConstraintTableProcess",
+                "Parameters": {
+                    "model_part_name": "PorousDomain",
+                    "variable_name": "WATER_PRESSURE",
+                    "is_fixed": true,
+                    "value": 0.0,
+                    "table": 0
                 }
             }
         ],

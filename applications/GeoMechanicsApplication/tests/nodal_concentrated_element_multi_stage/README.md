@@ -8,6 +8,7 @@ The model consists of two nodes at x = 0.0 m and x = 1.0 m:
 - A `LinearTrussElement2D2N` connects node 1 and node 2. The truss is described by the `TrussConstitutiveLaw` with a Young's modulus of 1.0e10 N/m2 and a cross area of 1.0 m2.
 - A `NodalConcentratedElement2D1N` is attached to node 2. The spring is described by the `LinearNodalSpringConstitutiveLaw` with a `NODAL_DISPLACEMENT_STIFFNESS` of 1.0e10 N/m in the x-direction.
 - The displacement of node 1 is fixed in all directions.
+- The water pressure is fixed to 0 at both nodes.
 - A point load is applied to node 2 in the x-direction.
 
 The truss and the spring act in parallel, so each of them takes half of the load. In stages 2-4, the `ApplyFinalStressesOfPreviousStageToInitialState` process is applied to both the truss and the spring.
