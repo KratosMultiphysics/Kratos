@@ -41,7 +41,7 @@ KRATOS_TEST_CASE_IN_SUITE(CSRMatrixConstruction, KratosCoreFastSuite)
     A.BeginAssemble();
     for(const auto& c : connectivities)
     {
-        Matrix data(c.size(),c.size(),1.0);
+        Matrix data = ScalarMatrix(c.size(), c.size(), 1.0);
         A.Assemble(data,c);
     }
     A.FinalizeAssemble();
@@ -63,7 +63,7 @@ KRATOS_TEST_CASE_IN_SUITE(CSRMatrixSpMV, KratosCoreFastSuite)
 
     A.BeginAssemble();
     for(const auto& c : connectivities){
-        Matrix data(c.size(),c.size(),1.0);
+        Matrix data = ScalarMatrix(c.size(), c.size(), 1.0);
         A.Assemble(data,c);
     }
     A.FinalizeAssemble();
@@ -103,7 +103,7 @@ KRATOS_TEST_CASE_IN_SUITE(CSRMatrixToAMGCLMatrix, KratosCoreFastSuite)
 
     A.BeginAssemble();
     for(const auto& c : connectivities){
-        Matrix data(c.size(),c.size(),1.0);
+        Matrix data = ScalarMatrix(c.size(), c.size(), 1.0);
         A.Assemble(data,c);
     }
     A.FinalizeAssemble();
@@ -223,7 +223,7 @@ KRATOS_TEST_CASE_IN_SUITE(CSRMatrixRectangularMatrix, KratosCoreFastSuite)
     for(const auto& c : all_connectivities){
         std::vector<SparseContainersTestUtilities::IndexType> row_ids = c;
         std::vector<SparseContainersTestUtilities::IndexType> col_ids{row_ids[0]/col_divider, row_ids[1]/col_divider};
-        Matrix data(row_ids.size(),col_ids.size(),1.0);
+        Matrix data = ScalarMatrix(row_ids.size(), col_ids.size(), 1.0);
         A.Assemble(data,row_ids, col_ids);
     }
     A.FinalizeAssemble();
@@ -283,7 +283,7 @@ KRATOS_TEST_CASE_IN_SUITE(CSRMatrixDiagonalValues, KratosCoreFastSuite)
 
     A.BeginAssemble();
     for(const auto& c : connectivities){
-        Matrix data(c.size(),c.size(),1.0);
+        Matrix data = ScalarMatrix(c.size(), c.size(), 1.0);
         A.Assemble(data,c);
     }
     A.FinalizeAssemble();
@@ -318,6 +318,33 @@ KRATOS_TEST_CASE_IN_SUITE(CSRMatrixFindValueIndex, KratosCoreFastSuite)
     KRATOS_CHECK_EQUAL(A.FindValueIndex(1,1), 3);
     KRATOS_CHECK_EQUAL(A.FindValueIndex(2,3), 4);
     KRATOS_CHECK_EQUAL(A.FindValueIndex(2,4), 5);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(CSRMatrixClear, KratosCoreFastSuite)
+{
+    //Clear() must release the sparsity pattern and the values, so that size1/size2/nnz all report zero
+    SparseContiguousRowGraph<> Agraph(3);
+    Agraph.AddEntry(0,0); Agraph.AddEntry(0,3);
+    Agraph.AddEntry(1,1);
+    Agraph.AddEntry(2,3); Agraph.AddEntry(2,4);
+    Agraph.Finalize();
+
+    CsrMatrix<double> A(Agraph);
+    A.BeginAssemble();
+    A.AssembleEntry(1.0,0,0); A.AssembleEntry(7.0,0,3);
+    A.AssembleEntry(3.0,1,1);
+    A.AssembleEntry(7.0,2,3); A.AssembleEntry(7.0,2,4);
+    A.FinalizeAssemble();
+
+    //Sanity check before clearing
+    KRATOS_CHECK_EQUAL(A.size1(), 3);
+    KRATOS_CHECK_EQUAL(A.nnz(), 5);
+
+    A.Clear();
+
+    KRATOS_CHECK_EQUAL(A.size1(), 0);
+    KRATOS_CHECK_EQUAL(A.size2(), 0);
+    KRATOS_CHECK_EQUAL(A.nnz(), 0);
 }
 
 } // namespace Kratos::Testing

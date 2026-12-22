@@ -12,6 +12,8 @@ from iga_test_factory import SinglePatchTest as SinglePatchTest
 from truss_element_tests import TrussElementTests as TTrussElementTests
 # Beam Elements tests - python based
 from test_beam_IGA_element import BeamIGAElementTests as TBeamIGAElementTests
+from test_isogeometric_non_linear_bernoulli_beam_element import TestBeam4pElement as TTestBeam4pElement
+from test_isogeometric_non_linear_bernoulli_beam_element import TestBeam4pElementNonlinear as TTestBeam4pElementNonlinear
 # Structural Elements test - python based
 from test_solid_IGA_element import SolidIGAElementTests as TSolidIGAElementTests
 # Sbm Structural Elements test
@@ -25,6 +27,23 @@ from iga_test_factory import MembraneSinglePatchFourPointSailImplicitDynamic as 
 from shell_3p_element_tests import Shell3pElementTests as TShell3pElementTests
 # 3p Shell KL
 from iga_test_factory import ScordelisRoofShell3pTest as ScordelisRoofShell3pTest
+from test_scordelis_roof_thb import TestScordelisRoofTHBHRefinement as TTestScordelisRoofTHBHRefinement
+from test_scordelis_roof_thb import TestScordelisRoofTHBPRefinement as TTestScordelisRoofTHBPRefinement
+from test_scordelis_roof_thb import TestScordelisRoofTHBKRefinement as TTestScordelisRoofTHBKRefinement
+from test_scordelis_roof_thb import TestScordelisRoofTHBHRefinementTrimmed as TTestScordelisRoofTHBHRefinementTrimmed
+from test_scordelis_roof_thb import TestScordelisRoofTHBPRefinementTrimmed as TTestScordelisRoofTHBPRefinementTrimmed
+from test_scordelis_roof_thb import TestScordelisRoofTHBKRefinementTrimmed as TTestScordelisRoofTHBKRefinementTrimmed
+from test_scordelis_roof_thb import TestScordelisRoofTHBHRefinementGlobal as TTestScordelisRoofTHBHRefinementGlobal
+from test_scordelis_roof_thb import TestScordelisRoofTHBPRefinementGlobal as TTestScordelisRoofTHBPRefinementGlobal
+from test_scordelis_roof_thb import TestScordelisRoofTHBKRefinementGlobal as TTestScordelisRoofTHBKRefinementGlobal
+from test_plate_with_hole_thb import TestPlateWithHoleTHBHRefinement as TTestPlateWithHoleTHBHRefinement
+from test_plate_with_hole_thb import TestPlateWithHoleTHBPRefinement as TTestPlateWithHoleTHBPRefinement
+from test_plate_with_hole_thb import TestPlateWithHoleTHBKRefinement as TTestPlateWithHoleTHBKRefinement
+from test_simply_supported_plate_thb import TestSimplySupportedPlateTHBHRefinement as TTestSimplySupportedPlateTHBHRefinement
+from test_simply_supported_plate_thb import TestSimplySupportedPlateTHBPRefinement as TTestSimplySupportedPlateTHBPRefinement
+from test_simply_supported_plate_thb import TestSimplySupportedPlateTHBKRefinement as TTestSimplySupportedPlateTHBKRefinement
+from test_thb_curve_beam import TestTHBCurveBeam as TTestTHBCurveBeam
+from test_iga_bezier_vtu_output_process import TestIgaBezierVtuOutputProcess as TTestIgaBezierVtuOutputProcess
 from iga_test_factory import LinearBeamShell3pTest as LinearBeamShell3pTest
 # 3p Shell Kl, solved with additive schwarz preconditioner
 from iga_test_factory import LinearBeamShell3pAdditiveSchwarzTest as LinearBeamShell3pAdditiveSchwarzTest
@@ -92,6 +111,8 @@ def AssembleTestSuites():
         TTrussElementTests,
         # Beam Elements tests
         TBeamIGAElementTests,
+        TTestBeam4pElement,
+        TTestBeam4pElementNonlinear,
         # Structural Elements tests
         TSolidIGAElementTests,
         # Sbm Elements tests
@@ -102,6 +123,11 @@ def AssembleTestSuites():
         # 3p Shell KL
         TShell3pElementTests,
         ScordelisRoofShell3pTest,
+        # THB local refinement (h, p, trimmed, weak supports and coupling, curves)
+        TTestScordelisRoofTHBPRefinementTrimmed,
+        TTestSimplySupportedPlateTHBHRefinement,
+        TTestTHBCurveBeam,
+        TTestIgaBezierVtuOutputProcess,
         LinearBeamShell3pTest,
         LinearBeamShell3pAdditiveSchwarzTest,
         # 5p Shell Director
@@ -164,7 +190,21 @@ def AssembleTestSuites():
     validationSuite.addTests(nightSuite)
     validationSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([
         TShell5pHierarchicLinearScordelisTest,
-        TShell5pHierarchicNonLinearThickBeamTest
+        TShell5pHierarchicNonLinearThickBeamTest,
+        # THB local refinement: remaining methods, k-refinement and the graded meshes around the hole
+        TTestScordelisRoofTHBHRefinement,
+        TTestScordelisRoofTHBPRefinement,
+        TTestScordelisRoofTHBKRefinement,
+        TTestScordelisRoofTHBHRefinementTrimmed,
+        TTestScordelisRoofTHBKRefinementTrimmed,
+        TTestScordelisRoofTHBHRefinementGlobal,
+        TTestScordelisRoofTHBPRefinementGlobal,
+        TTestScordelisRoofTHBKRefinementGlobal,
+        TTestPlateWithHoleTHBHRefinement,
+        TTestPlateWithHoleTHBPRefinement,
+        TTestPlateWithHoleTHBKRefinement,
+        TTestSimplySupportedPlateTHBPRefinement,
+        TTestSimplySupportedPlateTHBKRefinement,
     ]))
 
     allSuite = suites['all']
