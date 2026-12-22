@@ -229,8 +229,8 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                 self.assertAlmostEqual(actual, expected, delta=self.SATURATION_TOLERANCE)
 
 
-    def test_time_dependent_river_head_kx_eq_1_ky_eq_1(self):
-        file_path = test_helper.get_file_path(Path('test_levee_seepage') / 'time-dependent_river_head' / 'kx_eq_1_ky_eq_1')
+    def run_simulation_with_time_dependent_river_head(self, variant_dir_name):
+        file_path = test_helper.get_file_path(Path('test_levee_seepage') / 'time-dependent_river_head' / variant_dir_name)
         with KratosUnittest.WorkFolderScope(file_path, __file__):
             with open(Path("..") / "common" / "ProjectParameters.json", "r") as f:
                 project_parameters = Kratos.Parameters(f.read())
@@ -414,6 +414,9 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                     xlabel="Effective saturation [-]",
                     ylabel="Y [m]",
                 )
+
+    def test_time_dependent_river_head_with_kx_eq_1_ky_eq_1(self):
+        self.run_simulation_with_time_dependent_river_head('kx_eq_1_ky_eq_1')
 
 
 if __name__ == '__main__':
