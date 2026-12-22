@@ -230,7 +230,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
 
 
     def run_simulation_with_time_dependent_river_head(self, variant_dir_name):
-        file_path = test_helper.get_file_path(Path('test_levee_seepage') / 'time-dependent_river_head' / variant_dir_name)
+        file_path = test_helper.get_file_path(Path('levee_seepage') / 'time-dependent_river_head' / variant_dir_name)
         with KratosUnittest.WorkFolderScope(file_path, __file__):
             with open(Path("..") / "common" / "ProjectParameters.json", "r") as f:
                 project_parameters = Kratos.Parameters(f.read())
@@ -415,10 +415,10 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
                     ylabel="Y [m]",
                 )
 
-    def no_test_time_dependent_river_head_with_kx_eq_1_ky_eq_1(self):
+    def test_time_dependent_river_head_with_kx_eq_1_ky_eq_1(self):
         self.run_simulation_with_time_dependent_river_head('kx_eq_1_ky_eq_1')
 
-    def no_test_time_dependent_river_head_with_kx_eq_10_ky_eq_10(self):
+    def test_time_dependent_river_head_with_kx_eq_10_ky_eq_10(self):
         self.run_simulation_with_time_dependent_river_head('kx_eq_10_ky_eq_10')
 
     def test_time_dependent_river_head_with_kx_eq_0_1_ky_eq_0_1(self):
