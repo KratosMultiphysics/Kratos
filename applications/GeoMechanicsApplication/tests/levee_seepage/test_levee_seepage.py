@@ -237,7 +237,7 @@ class KratosGeoMechanicsLeveeSeepageTests(KratosUnittest.TestCase):
 
             project = Project(project_parameters)
             try:
-                helper_utilities.run_orchestrator2(project)
+                helper_utilities.run_orchestrator_with_project(project)
             except BaseException as e:
                 print(f"{e}\n\nTrying to generate plots...")
 

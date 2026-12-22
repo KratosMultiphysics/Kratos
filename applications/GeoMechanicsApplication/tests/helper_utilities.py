@@ -11,27 +11,20 @@ import test_helper
 NodalValue = Union[float, List[float]]
 NodalSeries = Dict[float, Dict[int, NodalValue]]
 
+def run_orchestrator_with_project(project: Project) -> None:
+    orchestrator_reg_entry = Kratos.Registry[
+        project.GetSettings()["orchestrator"]["name"].GetString()
+    ]
+    orchestrator_module = importlib.import_module(orchestrator_reg_entry["ModuleName"])
+    orchestrator_class = getattr(orchestrator_module, orchestrator_reg_entry["ClassName"])
+    orchestrator_instance = orchestrator_class(project)
+    orchestrator_instance.Run()
 
 def run_orchestrator(project_parameters: Kratos.Parameters) -> Project:
     project = Project(project_parameters)
-    orchestrator_reg_entry = Kratos.Registry[
-        project.GetSettings()["orchestrator"]["name"].GetString()
-    ]
-    orchestrator_module = importlib.import_module(orchestrator_reg_entry["ModuleName"])
-    orchestrator_class = getattr(orchestrator_module, orchestrator_reg_entry["ClassName"])
-    orchestrator_instance = orchestrator_class(project)
-    orchestrator_instance.Run()
-
+    run_orchestrator_with_project(project)
     return project
 
-def run_orchestrator2(project: Project) -> None:
-    orchestrator_reg_entry = Kratos.Registry[
-        project.GetSettings()["orchestrator"]["name"].GetString()
-    ]
-    orchestrator_module = importlib.import_module(orchestrator_reg_entry["ModuleName"])
-    orchestrator_class = getattr(orchestrator_module, orchestrator_reg_entry["ClassName"])
-    orchestrator_instance = orchestrator_class(project)
-    orchestrator_instance.Run()
 
 def set_checkpoint_to_load_from(orchestrator_settings, name_of_stage_to_load_from):
     load_key = "load_from_checkpoint"
