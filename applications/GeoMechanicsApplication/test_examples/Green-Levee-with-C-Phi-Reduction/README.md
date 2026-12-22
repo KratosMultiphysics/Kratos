@@ -4,13 +4,13 @@
 
 This case models a two-dimensional levee cross-section in Kratos Multiphysics
 GeoMechanicsApplication. Three branches initialize and re-equilibrate the levee,
-then apply the WBN water-level condition with different combinations of berm and
+then apply the WBN water-level condition with different combinations of levee toe and
 clay cap. Each has a separate checkpoint-based cohesion/friction-angle
 reduction stage.
 
-The inputs originated from a PLAXIS levee model, but the current material
+The inputs originated from a reference levee model, but the current material
 conversion includes explicit modelling choices. This case is not a validated
-one-to-one reproduction of PLAXIS results, and existing result files do not
+one-to-one reproduction of reference results, and existing result files do not
 establish convergence or a verified safety factor.
 
 ## Main files
@@ -18,14 +18,14 @@ establish convergence or a verified safety factor.
 | File | Purpose |
 | --- | --- |
 | [common/levee_cphi.mdpa](common/levee_cphi.mdpa) | Shared mesh, material regions and boundary SubModelParts. |
-| [WBN/](WBN/) | WBN water level without berm or clay cap. |
-| [WBN berm/](<WBN berm/>) | WBN water level with berm, without clay cap. |
-| [WBN kap+berm/](<WBN kap+berm/>) | WBN water level with berm and clay cap. |
+| [WBN/](WBN/) | WBN water level without levee toe or clay cap. |
+| [WBN levee toe/](<WBN levee toe/>) | WBN water level with levee toe, without clay cap. |
+| [WBN clay cap and levee toe/](<WBN clay cap and levee toe/>) | WBN water level with levee toe and clay cap. |
 | `pre-cphi-stages.json` in each branch | Preparation stages and branch-specific checkpoint configuration. |
-| `cphi-stage.json` in each branch | Load that branch's checkpoint and run the C-Phi stage. |
 | [run_levee_cphi.py](run_levee_cphi.py) | Launcher; accepts an optional project-settings filename and captures C-Phi progress. |
 | [common/MaterialParameters.json](common/MaterialParameters.json) | Shared material properties used in stages 2-6. |
 | [common/initial_materials.json](common/initial_materials.json) | Shared linear-elastic material properties and K0 data used in stage 1. |
+| `common/cphi-stage.json` | Load that branch's checkpoint and run the C-Phi stage. |
 | [levee_cphi.svg](levee_cphi.svg) | Cross-section preview with initial and WBN reference lines. |
 
 ## Model and boundary conditions
@@ -55,18 +55,18 @@ intervals; they should not be interpreted as physical consolidation durations.
 
 | Stage | Interval | Operation |
 | --- | --- | --- |
-| `1_K0_stap` | 0-1 | Import the mesh, read linear-elastic initial materials and apply the K0 procedure to the existing soil regions. |
-| `2_Nul_stap` | 1-2 | Re-equilibrate using the Mohr-Coulomb material file and initial water levels. |
-| `3_Aanleg_berm` | 2-3 | Activate `Polygon_5_berm`. |
-| `4_Aanleg_kleikap` | 3-4 | Activate `Polygon_6_added_clay_cap`. |
-| `5_WBN`, `5_WBN_berm`, or `5_WBN_kap_berm` | 4-5 | Apply the WBN pore-pressure profile and surface water loads; save the branch's checkpoint after successful completion. |
+| `1_K0_stage` | 0-1 | Import the mesh, read linear-elastic initial materials and apply the K0 procedure to the existing soil regions. |
+| `2_Zero_stage` | 1-2 | Re-equilibrate using the Mohr-Coulomb material file and initial water levels. |
+| `3_Levee_toe_construction` | 2-3 | Activate `Polygon_5_levee_toe`. |
+| `4_Clay_cap_construction` | 3-4 | Activate `Polygon_6_added_clay_cap`. |
+| `5_WBN`, `5_WBN_levee_toe`, or `5_WBN_clay_cap_levee_toe` | 4-5 | Apply the WBN pore-pressure profile and surface water loads; save the branch's checkpoint after successful completion. |
 | `6_CPhi_stage` | 5-6 | Restart from the branch's WBN checkpoint and reduce cohesion and frictional strength. |
 
 | Branch | Preparation stages | C-Phi checkpoint |
 | --- | --- | --- |
 | [WBN](WBN/) | 1, 2, `5_WBN` | `checkpoints\5_WBN` |
-| [WBN berm](<WBN berm/>) | 1, 2, 3, `5_WBN_berm` | `checkpoints\5_WBN_berm` |
-| [WBN kap+berm](<WBN kap+berm/>) | 1, 2, 3, 4, `5_WBN_kap_berm` | `checkpoints\5_WBN_kap_berm` |
+| [WBN levee toe](<WBN levee toe/>) | 1, 2, 3, `5_WBN_levee_toe` | `checkpoints\5_WBN_levee_toe` |
+| [WBN clay cap and levee toe](<WBN clay cap and levee toe/>) | 1, 2, 3, 4, `5_WBN_clay_cap_levee_toe` | `checkpoints\5_WBN_clay_cap_levee_toe` |
 
 Only stage 6 is selected in each branch's `cphi-stage.json`; its
 earlier stage definitions are not executed.
@@ -91,17 +91,17 @@ All eight entries in [initial_materials.json](common/initial_materials.json) use
 | 2 | `Polygon_2_clay` | 12 | 1 | 25 | 14 / 14 |
 | 3 | `Polygon_3_outer_levee` | 20 | 5 | 20 | 14 / 14 |
 | 4 | `Polygon_4_core` | 20 | 1 | 20 | 14 / 14 |
-| 5 | `Polygon_5_berm` | 20 | 5 | 30 | 14 / 14 |
+| 5 | `Polygon_5_levee_toe` | 20 | 5 | 30 | 14 / 14 |
 | 6 | `Polygon_6_added_clay_cap` | 20 | 5 | 20 | 14 / 14 |
 | 7 | `Polygon_7_river_core` | 25 | 1 | 25 | 14 / 14 |
 | 8 | `Polygon_8_river_cap` | 25 | 5 | 30 | 14 / 14 |
 
 ## Water-level profiles
 
-[![WBN kap+berm levee geometry and phreatic lines](levee_cphi.svg)](levee_cphi.svg)
+[![WBN clay cap and levee toe geometry and phreatic lines](levee_cphi.svg)](levee_cphi.svg)
 
-The figure shows the WBN kap+berm cross-section, including the soil regions,
-berm and added clay cap. The dashed blue line marks the initial phreatic
+The figure shows the WBN clay cap and levee toe cross-section, including the soil regions,
+levee toe and added clay cap. The dashed blue line marks the initial phreatic
 reference line; the dashed purple line marks the WBN reference line.
 
 The initial and construction stages prescribe the following piecewise
@@ -130,11 +130,11 @@ full-domain water-level illustration is wanted.
 From the example directory, enter a branch and run its preparation stages:
 
 ```powershell
-cd "WBN kap+berm"
+cd "WBN clay cap and levee toe"
 python ..\run_levee_cphi.py pre-cphi-stages.json
 ```
 
-Use `WBN` or `WBN berm` instead to run another branch. Paths in the project
+Use `WBN` or `WBN levee toe` instead to run another branch. Paths in the project
 settings are relative to the branch working directory. Each branch has its own
 outputs and checkpoint listed above; complete its preparation run or supply a
 compatible checkpoint there.
@@ -142,7 +142,7 @@ compatible checkpoint there.
 Then run the separate reduction stage:
 
 ```powershell
-python ..\run_levee_cphi.py cphi-stage.json
+python ..\run_levee_cphi.py ..\common\cphi-stage.json
 ```
 
 The checkpoint contains the previous model state. Regenerate it when changes to
@@ -154,8 +154,8 @@ an older checkpoint represents newly edited inputs.
 | Branch | Final safety factor |
 | --- | --- |
 | WBN |  1.28 |
-| WBN berm |   1.01266 |
-| WBN kap+berm |   1.3913 |
+| WBN levee toe |   1.01266 |
+| WBN clay cap and levee toe |   1.3913 |
 
 The launcher creates a unique `cphi_run_*` directory containing:
 

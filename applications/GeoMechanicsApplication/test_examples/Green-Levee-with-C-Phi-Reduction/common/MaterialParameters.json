@@ -22,7 +22,7 @@
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
-                    "SATURATED_SATURATION": 1,
+                    "SATURATED_SATURATION": 1.0,
                     "RESIDUAL_SATURATION": 1.0e-10,
                     "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
@@ -50,7 +50,7 @@
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
-                    "SATURATED_SATURATION": 1,
+                    "SATURATED_SATURATION": 1.0,
                     "RESIDUAL_SATURATION": 1.0e-10,
                     "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
@@ -78,7 +78,7 @@
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
-                    "SATURATED_SATURATION": 1,
+                    "SATURATED_SATURATION": 1.0,
                     "RESIDUAL_SATURATION": 1.0e-10,
                     "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
@@ -106,14 +106,14 @@
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
-                    "SATURATED_SATURATION": 1,
+                    "SATURATED_SATURATION": 1.0,
                     "RESIDUAL_SATURATION": 1.0e-10,
                     "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
             }
         },
         {
-            "model_part_name": "PorousDomain.Polygon_5_berm",
+            "model_part_name": "PorousDomain.Polygon_5_levee_toe",
             "properties_id": 5,
             "Material": {
                 "constitutive_law": {
@@ -134,7 +134,7 @@
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
-                    "SATURATED_SATURATION": 1,
+                    "SATURATED_SATURATION": 1.0,
                     "RESIDUAL_SATURATION": 1.0e-10,
                     "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
@@ -162,7 +162,7 @@
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
-                    "SATURATED_SATURATION": 1,
+                    "SATURATED_SATURATION": 1.0,
                     "RESIDUAL_SATURATION": 1.0e-10,
                     "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
@@ -190,7 +190,7 @@
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
-                    "SATURATED_SATURATION": 1,
+                    "SATURATED_SATURATION": 1.0,
                     "RESIDUAL_SATURATION": 1.0e-10,
                     "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }
@@ -218,7 +218,7 @@
                     "GEO_DILATANCY_ANGLE": 1.0,
                     "GEO_ENABLE_TENSION_CUT_OFF": false,
                     "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
-                    "SATURATED_SATURATION": 1,
+                    "SATURATED_SATURATION": 1.0,
                     "RESIDUAL_SATURATION": 1.0e-10,
                     "MINIMUM_RELATIVE_PERMEABILITY": 1.0e-04
                 }

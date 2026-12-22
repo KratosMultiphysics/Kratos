@@ -62,7 +62,7 @@
 
             },
             "id": "clay",
-            "name": "Klei",
+            "name": "Clay",
             "color": "#8fa37a",
             "r_inter": 0.7,
             "interface_permeability": "Neutral"
@@ -89,7 +89,7 @@
 
             },
             "id": "core",
-            "name": "Dijkkern",
+            "name": "Levee core",
             "color": "#b28a60",
             "r_inter": 0.7,
             "interface_permeability": "Neutral"
@@ -116,7 +116,7 @@
 
             },
             "id": "outer",
-            "name": "Dijkkap",
+            "name": "Levee cap",
             "color": "#799461",
             "r_inter": 0.7,
             "interface_permeability": "Neutral"
@@ -142,8 +142,8 @@
             "tables": {
 
             },
-            "id": "berm",
-            "name": "Berm",
+            "id": "levee_toe",
+            "name": "Levee toe",
             "color": "#c5a56a",
             "r_inter": 0.7,
             "interface_permeability": "Neutral"
@@ -170,7 +170,7 @@
 
             },
             "id": "added_cap",
-            "name": "Dijkkap_1",
+            "name": "Added levee cap",
             "color": "#789079",
             "r_inter": 0.7,
             "interface_permeability": "Neutral"
@@ -197,7 +197,7 @@
 
             },
             "id": "river_core",
-            "name": "Dijkkernrvier",
+            "name": "River-side levee core",
             "color": "#ad7f5a",
             "r_inter": 0.7,
             "interface_permeability": "Neutral"
@@ -224,7 +224,7 @@
 
             },
             "id": "river_cap",
-            "name": "Dijkkaprivier",
+            "name": "River-side levee cap",
             "color": "#67936c",
             "r_inter": 0.7,
             "interface_permeability": "Neutral"
@@ -344,7 +344,7 @@
             "p01_river_cap": 1,
             "p02_river_core": 1,
             "p03_clay_cap": 1,
-            "p04_berm": 1,
+            "p04_levee_toe": 1,
             "p05_outer": 1,
             "p06_core": 1,
             "p07_clay": 2
@@ -353,7 +353,7 @@
             "p01_river_cap": 2,
             "p02_river_core": 2,
             "p03_clay_cap": 2,
-            "p04_berm": 2,
+            "p04_levee_toe": 2,
             "p05_outer": 2,
             "p06_core": 2,
             "p07_clay": 1
@@ -429,20 +429,20 @@
             "bbox": [1.9999999, 1.9999999, -10.0000001, 24.0000001, 7.0000001, 10.0000001]
         },
         {
-            "key": "p04_berm",
-            "label": "Polygon 5: berm",
+            "key": "p04_levee_toe",
+            "label": "Polygon 5: levee toe",
             "color": "#888888",
             "source": "gui",
             "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\recipe-6ed13481375cb4b7b9ca6389c403c1c1a02d29bd.brep",
             "recipe": {
                 "kind": "polygon_extrude",
-                "label": "Polygon 5: berm",
-                "material": "berm",
+                "label": "Polygon 5: levee toe",
+                "material": "levee_toe",
                 "vertices": [[16, 2, -10], [40, 2, -10], [46, 0, -10], [22, 0, -10]],
                 "extrusion": [0, 0, 20]
             },
             "imported_from": null,
-            "mat": "berm",
+            "mat": "levee_toe",
             "bbox": [15.9999999, -1.0e-07, -10.0000001, 46.0000001, 2.0000001, 10.0000001]
         },
         {
@@ -510,14 +510,14 @@
     "stages": [
         {
             "id": "initial",
-            "name": "K0 stap",
+            "name": "K0 stage",
             "parent": null,
             "calculation": "mechanical",
             "stress_initialisation": "K0",
             "time_integration": "static",
             "loading": "Staged construction",
             "activate": [],
-            "deactivate": ["p03_clay_cap", "p04_berm", "high_water"],
+            "deactivate": ["p03_clay_cap", "p04_levee_toe", "high_water"],
             "reset_displacements": false,
             "convergence_criterion": "residual_criterion",
             "max_iterations": 150,
@@ -540,7 +540,7 @@
         },
         {
             "id": "null",
-            "name": "Nul-stap",
+            "name": "Zero stage",
             "parent": "initial",
             "calculation": "mechanical",
             "stress_initialisation": "none",
@@ -569,14 +569,14 @@
             }
         },
         {
-            "id": "berm",
-            "name": "Aanleg berm",
+            "id": "levee_toe",
+            "name": "Levee toe construction",
             "parent": "null",
             "calculation": "mechanical",
             "stress_initialisation": "none",
             "time_integration": "static",
             "loading": "Staged construction",
-            "activate": ["p04_berm"],
+            "activate": ["p04_levee_toe"],
             "deactivate": [],
             "reset_displacements": false,
             "convergence_criterion": "residual_criterion",
@@ -600,8 +600,8 @@
         },
         {
             "id": "cap",
-            "name": "Aanleg kleikap",
-            "parent": "berm",
+            "name": "Clay cap construction",
+            "parent": "levee_toe",
             "calculation": "mechanical",
             "stress_initialisation": "none",
             "time_integration": "static",
@@ -630,7 +630,7 @@
         },
         {
             "id": "wbn",
-            "name": "WBN kap+berm",
+            "name": "WBN clay cap and levee toe",
             "parent": "cap",
             "calculation": "mechanical",
             "stress_initialisation": "none",
@@ -674,7 +674,7 @@
         "p01_river_cap",
         "p02_river_core",
         "p03_clay_cap",
-        "p04_berm",
+        "p04_levee_toe",
         "p05_outer",
         "p06_core",
         "p07_clay",

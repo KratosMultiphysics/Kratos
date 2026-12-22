@@ -14508,7 +14508,7 @@ Begin SubModelPart Polygon_6_added_clay_cap
     End SubModelPartElements
 End SubModelPart
 
-Begin SubModelPart Polygon_5_berm
+Begin SubModelPart Polygon_5_levee_toe
     Begin SubModelPartNodes
            14
            16
@@ -17219,17 +17219,4 @@ Begin SubModelPart WBN_water_level_on_surface
            44
            45
     End SubModelPartConditions
-End SubModelPart
-
-Begin SubModelPart Initial_water_level_on_surface_stretch_2
-    Begin SubModelPartNodes
-          406
-          425
-    End SubModelPartNodes
-End SubModelPart
-
-Begin SubModelPart WBN_water_level_on_surface_stretch_2
-    Begin SubModelPartNodes
-          397
-    End SubModelPartNodes
 End SubModelPart

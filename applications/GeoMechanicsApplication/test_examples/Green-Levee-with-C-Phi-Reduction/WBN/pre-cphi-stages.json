@@ -3,14 +3,14 @@
         "name": "Orchestrators.KratosMultiphysics.SequentialOrchestrator",
         "settings": {
             "echo_level": 0,
-            "execution_list": ["1_K0_stap", "2_Nul_stap", "5_WBN"],
+            "execution_list": ["1_K0_stage", "2_Zero_stage", "5_WBN"],
             "load_from_checkpoint": null,
             "stage_checkpoints": ["5_WBN"],
             "stage_checkpoints_folder": "checkpoints"
         }
     },
     "stages": {
-        "1_K0_stap": {
+        "1_K0_stage": {
             "stage_preprocess": {
                 "modelers": [
                     {
@@ -25,7 +25,7 @@
             "stage_settings": {
                 "analysis_stage": "Stages.KratosMultiphysics.GeoMechanicsApplication.GeoMechanicsAnalysis",
                 "problem_data": {
-                    "problem_name": "levee_cphi_1_K0_stap",
+                    "problem_name": "levee_cphi_1_K0_stage",
                     "start_time": 0.0,
                     "end_time": 1.0,
                     "echo_level": 1,
@@ -177,24 +177,6 @@
                                 "second_reference_coordinate": [-12.0, 2.0, 0.0],
                                 "specific_weight": 1.0e+04
                             }
-                        },
-                        {
-                            "python_module": "apply_normal_load_table_process",
-                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
-                            "process_name": "ApplyNormalLoadTableProcess",
-                            "Parameters": {
-                                "model_part_name": "PorousDomain.Initial_water_level_on_surface_stretch_2",
-                                "variable_name": "NORMAL_CONTACT_STRESS",
-                                "active": [true, false],
-                                "fluid_pressure_type": "Phreatic_Line",
-                                "value": [0.0, 0.0],
-                                "table": [0, 0],
-                                "gravity_direction": 1,
-                                "out_of_plane_direction": 2,
-                                "first_reference_coordinate": [-12.0, 2.0, 0.0],
-                                "second_reference_coordinate": [-4.0, 1.0, 0.0],
-                                "specific_weight": 1.0e+04
-                            }
                         }
                     ],
                     "auxiliary_process_list": [
@@ -224,7 +206,7 @@
                             "process_name": "GiDOutputProcess",
                             "Parameters": {
                                 "model_part_name": "PorousDomain.porous_computational_model_part",
-                                "output_name": "levee_cphi_1_K0_stap",
+                                "output_name": "levee_cphi_1_K0_stage",
                                 "postprocess_parameters": {
                                     "result_file_configuration": {
                                         "gidpost_flags": {
@@ -244,7 +226,8 @@
                                             "TOTAL_DISPLACEMENT",
                                             "INCREMENTAL_DISPLACEMENT",
                                             "WATER_PRESSURE",
-                                            "REACTION"
+                                            "REACTION",
+                                            "NORMAL_CONTACT_STRESS"
                                         ],
                                         "gauss_point_results": [
                                             "GEO_SHEAR_CAPACITY",
@@ -262,11 +245,11 @@
                 }
             }
         },
-        "2_Nul_stap": {
+        "2_Zero_stage": {
             "stage_settings": {
                 "analysis_stage": "Stages.KratosMultiphysics.GeoMechanicsApplication.GeoMechanicsAnalysis",
                 "problem_data": {
-                    "problem_name": "levee_cphi_2_Nul_stap",
+                    "problem_name": "levee_cphi_2_Zero_stage",
                     "start_time": 1.0,
                     "end_time": 2.0,
                     "echo_level": 1,
@@ -404,24 +387,6 @@
                                 "second_reference_coordinate": [-12.0, 2.0, 0.0],
                                 "specific_weight": 1.0e+04
                             }
-                        },
-                        {
-                            "python_module": "apply_normal_load_table_process",
-                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
-                            "process_name": "ApplyNormalLoadTableProcess",
-                            "Parameters": {
-                                "model_part_name": "PorousDomain.Initial_water_level_on_surface_stretch_2",
-                                "variable_name": "NORMAL_CONTACT_STRESS",
-                                "active": [true, false],
-                                "fluid_pressure_type": "Phreatic_Line",
-                                "value": [0.0, 0.0],
-                                "table": [0, 0],
-                                "gravity_direction": 1,
-                                "out_of_plane_direction": 2,
-                                "first_reference_coordinate": [-12.0, 2.0, 0.0],
-                                "second_reference_coordinate": [-4.0, 1.0, 0.0],
-                                "specific_weight": 1.0e+04
-                            }
                         }
                     ]
                 },
@@ -433,7 +398,7 @@
                             "process_name": "GiDOutputProcess",
                             "Parameters": {
                                 "model_part_name": "PorousDomain.porous_computational_model_part",
-                                "output_name": "levee_cphi_2_Nul_stap",
+                                "output_name": "levee_cphi_2_Zero_stage",
                                 "postprocess_parameters": {
                                     "result_file_configuration": {
                                         "gidpost_flags": {
@@ -453,7 +418,8 @@
                                             "TOTAL_DISPLACEMENT",
                                             "INCREMENTAL_DISPLACEMENT",
                                             "WATER_PRESSURE",
-                                            "REACTION"
+                                            "REACTION",
+                                            "NORMAL_CONTACT_STRESS"
                                         ],
                                         "gauss_point_results": [
                                             "GEO_SHEAR_CAPACITY",
@@ -475,7 +441,7 @@
             "stage_settings": {
                 "analysis_stage": "Stages.KratosMultiphysics.GeoMechanicsApplication.GeoMechanicsAnalysis",
                 "problem_data": {
-                    "problem_name": "levee_cphi_5_WBN_kap_berm",
+                    "problem_name": "levee_cphi_5_WBN",
                     "start_time": 2.0,
                     "end_time": 3.0,
                     "echo_level": 1,
@@ -615,24 +581,6 @@
                                 "second_reference_coordinate": [-3.0, 5.0, 0.0],
                                 "specific_weight": 1.0e+04
                             }
-                        },
-                        {
-                            "python_module": "apply_normal_load_table_process",
-                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
-                            "process_name": "ApplyNormalLoadTableProcess",
-                            "Parameters": {
-                                "model_part_name": "PorousDomain.WBN_water_level_on_surface_stretch_2",
-                                "variable_name": "NORMAL_CONTACT_STRESS",
-                                "active": [true, false],
-                                "fluid_pressure_type": "Phreatic_Line",
-                                "value": [0.0, 0.0],
-                                "table": [0, 0],
-                                "gravity_direction": 1,
-                                "out_of_plane_direction": 2,
-                                "first_reference_coordinate": [-3.0, 5.0, 0.0],
-                                "second_reference_coordinate": [0.0, 3.0, 0.0],
-                                "specific_weight": 1.0e+04
-                            }
                         }
                     ]
                 },
@@ -644,7 +592,7 @@
                             "process_name": "GiDOutputProcess",
                             "Parameters": {
                                 "model_part_name": "PorousDomain.porous_computational_model_part",
-                                "output_name": "levee_cphi_5_WBN_kap_berm",
+                                "output_name": "levee_cphi_5_WBN",
                                 "postprocess_parameters": {
                                     "result_file_configuration": {
                                         "gidpost_flags": {
@@ -664,7 +612,8 @@
                                             "TOTAL_DISPLACEMENT",
                                             "INCREMENTAL_DISPLACEMENT",
                                             "WATER_PRESSURE",
-                                            "REACTION"
+                                            "REACTION",
+                                            "NORMAL_CONTACT_STRESS"
                                         ],
                                         "gauss_point_results": [
                                             "GEO_SHEAR_CAPACITY",
