@@ -344,7 +344,7 @@ class KratosGeoMechanicsMuskatTests(KratosGeoUnittest.TestCase):
             ],
         }
         self._assert_muskat_results(
-            "Muskat",
+            "muskat",
             "van_genuchten_with_seepage",
             expected_results_for_variables,
             output_name="Muskat_Seepage",
