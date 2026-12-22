@@ -5,7 +5,7 @@
             "echo_level": 0,
             "execution_list": [
                 "1_K0_stage",
-                "2_Zero_stage",
+                "2_Null_stage",
                 "3_Levee_toe_construction",
                 "4_Clay_cap_construction",
                 "5_WBN"
@@ -251,11 +251,11 @@
                 }
             }
         },
-        "2_Zero_stage": {
+        "2_Null_stage": {
             "stage_settings": {
                 "analysis_stage": "Stages.KratosMultiphysics.GeoMechanicsApplication.GeoMechanicsAnalysis",
                 "problem_data": {
-                    "problem_name": "levee_cphi_2_Zero_stage",
+                    "problem_name": "levee_cphi_2_Null_stage",
                     "start_time": 1.0,
                     "end_time": 2.0,
                     "echo_level": 1,
@@ -404,7 +404,7 @@
                             "process_name": "GiDOutputProcess",
                             "Parameters": {
                                 "model_part_name": "PorousDomain.porous_computational_model_part",
-                                "output_name": "levee_cphi_2_Zero_stage",
+                                "output_name": "levee_cphi_2_Null_stage",
                                 "postprocess_parameters": {
                                     "result_file_configuration": {
                                         "gidpost_flags": {

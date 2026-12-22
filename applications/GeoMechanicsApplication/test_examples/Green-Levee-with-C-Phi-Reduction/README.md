@@ -40,7 +40,7 @@ establish convergence or a verified safety factor.
 - Base (`Bottom_Fixed`): horizontal and vertical displacement fixed.
 - Sides (`Left_Edge`, `Right_Edge`): horizontal displacement fixed.
 - Gravity: 9.81 m/s2 in the negative y direction.
-- Pore pressures are prescribed from a piecewise phreatic profile on
+- Pore pressures are prescribed from a piecewise linear phreatic profile on
   `PorousDomain`; water pressure is fixed. Surface water pressures are applied
   separately as normal loads.
 - Materials use `GEO_DRAINAGE_TYPE = CONSTANT_PW_FIELD` and
@@ -56,7 +56,7 @@ intervals; they should not be interpreted as physical consolidation durations.
 | Stage | Interval | Operation |
 | --- | --- | --- |
 | `1_K0_stage` | 0-1 | Import the mesh, read linear-elastic initial materials and apply the K0 procedure to the existing soil regions. |
-| `2_Zero_stage` | 1-2 | Re-equilibrate using the Mohr-Coulomb material file and initial water levels. |
+| `2_Null_stage` | 1-2 | Re-equilibrate using the Mohr-Coulomb material file and initial water levels. |
 | `3_Levee_toe_construction` | 2-3 | Activate `Polygon_5_levee_toe`. |
 | `4_Clay_cap_construction` | 3-4 | Activate `Polygon_6_added_clay_cap`. |
 | `5_WBN`, `5_WBN_levee_toe`, or `5_WBN_clay_cap_levee_toe` | 4-5 | Apply the WBN pore-pressure profile and surface water loads; save the branch's checkpoint after successful completion. |

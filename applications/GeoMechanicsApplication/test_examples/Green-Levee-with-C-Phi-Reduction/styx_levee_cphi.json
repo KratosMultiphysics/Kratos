@@ -366,7 +366,6 @@
             "label": "Polygon 8: river cap",
             "color": "#67936c",
             "source": "gui",
-            "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\c6f835223dc443c692d00777c4f3a824.brep",
             "recipe": {
                 "kind": "polygon_extrude",
                 "label": "Polygon 8: river cap",
@@ -391,7 +390,6 @@
             "label": "Polygon 7: river core",
             "color": "#888888",
             "source": "gui",
-            "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\recipe-c326ac7e1934d8dd08380c1e798aad35671e1f87.brep",
             "recipe": {
                 "kind": "polygon_extrude",
                 "label": "Polygon 7: river core",
@@ -408,7 +406,6 @@
             "label": "Polygon 6: added clay cap",
             "color": "#789079",
             "source": "gui",
-            "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\a01ccf2c30f747f7907ee2899f052248.brep",
             "recipe": {
                 "kind": "polygon_extrude",
                 "label": "Polygon 6: added clay cap",
@@ -433,7 +430,6 @@
             "label": "Polygon 5: levee toe",
             "color": "#888888",
             "source": "gui",
-            "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\recipe-6ed13481375cb4b7b9ca6389c403c1c1a02d29bd.brep",
             "recipe": {
                 "kind": "polygon_extrude",
                 "label": "Polygon 5: levee toe",
@@ -450,7 +446,6 @@
             "label": "Polygon 3: outer levee",
             "color": "#799461",
             "source": "gui",
-            "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\a20e2a83c6b9402e995e44644e6ac2f6.brep",
             "recipe": {
                 "kind": "polygon_extrude",
                 "label": "Polygon 3: outer levee",
@@ -468,7 +463,6 @@
             "label": "Polygon 4: core",
             "color": "#888888",
             "source": "gui",
-            "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\recipe-99c96e6e5d3d2cd20ad7bbd41fe2467c7ff0f756.brep",
             "recipe": {
                 "kind": "polygon_extrude",
                 "label": "Polygon 4: core",
@@ -485,7 +479,6 @@
             "label": "Polygon 2: clay",
             "color": "#888888",
             "source": "gui",
-            "source_file": "C:\\Users\\markelov\\Checkouts\\KratosProjects\\Styx-Kratos-GUI\\.data\\recipe-18c293333ed99a9b9b4fb1dd70bd5455db4dfbf9.brep",
             "recipe": {
                 "kind": "polygon_extrude",
                 "label": "Polygon 2: clay",
