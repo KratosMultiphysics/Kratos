@@ -16,7 +16,7 @@ where $\frac{\partial r^i}{\partial u}$ is the jacobian $J^i$.
 Based on the equation above, the residual will be zero when:
 <p align="center">$$ \frac{\partial r^i}{\partial u}\Delta u^{i+1}=-r^i$$</p>
 
-The jacobian is aproximated with the following equation:
+The jacobian is approximated with the following equation:
 <p align="center">$$ J^{i+1,t+1}\approx J^t+(W^i-J^tV^i)((V^i)^TV^i)^{-1}(V^i)^T$$</p>
 where V is a collection of residual vectors from the previous iterations and W is a collection of $\Delta u$ vectors from the previous iterations.
 
