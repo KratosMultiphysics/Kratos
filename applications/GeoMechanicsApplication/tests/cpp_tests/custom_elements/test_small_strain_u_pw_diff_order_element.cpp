@@ -348,6 +348,7 @@ std::vector<array_1d<double, 3>> CalculateFluidFluxesForPressureField(const std:
 
     const auto zero_values = array_1d<double, 3>{0.0, 0.0, 0.0};
     for (auto& r_node : nodes) {
+        r_node.SetBufferSize(2);
         r_node.FastGetSolutionStepValue(DISPLACEMENT)        = zero_values;
         r_node.FastGetSolutionStepValue(VELOCITY)            = zero_values;
         r_node.FastGetSolutionStepValue(VOLUME_ACCELERATION) = zero_values;
