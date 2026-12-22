@@ -214,4 +214,4 @@ In fully coupled U-Pw analyses, the entries of the flow equations can be many or
 W^{-1} A_0 W^{-1}, \quad W = \text{diag}(w_i), \quad w_i = \sqrt{\lVert \text{row}_i(A_0) \rVert_2}
 ```
 
-These are the same weights as used by the `ScalingSolver` in Kratos Core. The `ScalingSolver` itself is not used, since it scales the matrix in place each time it solves a system, which prevents reusing the factorization of $`A_0`$. See the [strip load on low-permeability soil](../../tests/low_permeability_strip_load/README.md) for a benchmark that requires scaling.
+These are the same weights as used by the `ScalingSolver` in Kratos Core. The `ScalingSolver` itself is not used, since it scales the matrix in place each time it solves a system, which prevents reusing the factorization of $`A_0`$. See the [strip load on low-permeability soil](../../tests/low_permeability_strip_load_tests/README.md) for a benchmark that requires scaling.

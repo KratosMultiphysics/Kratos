@@ -13,6 +13,7 @@
 //
 
 #include "custom_constitutive/coulomb_yield_surface.h"
+#include "custom_constitutive/p_q_theta.hpp"
 #include "custom_constitutive/sigma_tau.hpp"
 #include "custom_utilities/check_utilities.hpp"
 #include "custom_utilities/constitutive_law_utilities.h"
@@ -40,12 +41,12 @@ Geo::KappaDependentFunction MakeFrictionAngleCalculator(const Properties& rMater
     const auto hardening_type = GetCoulombHardeningTypeFrom(rMaterialProperties);
     if (hardening_type == "none") {
         return FunctionObjectUtilities::MakeConstantFunction(
-            ConstitutiveLawUtilities::GetFrictionAngleInRadians(rMaterialProperties));
+            GeoMechanicsConstitutiveLawUtilities::GetFrictionAngleInRadians(rMaterialProperties));
     }
 
     if (hardening_type == "linear") {
         return FunctionObjectUtilities::MakeLinearFunction(
-            ConstitutiveLawUtilities::GetFrictionAngleInRadians(rMaterialProperties),
+            GeoMechanicsConstitutiveLawUtilities::GetFrictionAngleInRadians(rMaterialProperties),
             rMaterialProperties[GEO_FRICTION_ANGLE_FUNCTION_COEFFICIENTS][0]);
     }
     KRATOS_ERROR << "Cannot create a kappa-dependent function for the friction angle of material "
@@ -57,12 +58,12 @@ Geo::KappaDependentFunction MakeCohesionCalculator(const Properties& rMaterialPr
     const auto hardening_type = GetCoulombHardeningTypeFrom(rMaterialProperties);
     if (hardening_type == "none") {
         return FunctionObjectUtilities::MakeConstantFunction(
-            ConstitutiveLawUtilities::GetCohesion(rMaterialProperties));
+            GeoMechanicsConstitutiveLawUtilities::GetCohesion(rMaterialProperties));
     }
 
     if (hardening_type == "linear") {
         return FunctionObjectUtilities::MakeLinearFunction(
-            ConstitutiveLawUtilities::GetCohesion(rMaterialProperties),
+            GeoMechanicsConstitutiveLawUtilities::GetCohesion(rMaterialProperties),
             rMaterialProperties[GEO_COHESION_FUNCTION_COEFFICIENTS][0]);
     }
     KRATOS_ERROR << "Cannot create a kappa-dependent function for the cohesion of material "
@@ -138,6 +139,11 @@ double CoulombYieldSurface::YieldFunctionValue(const Geo::SigmaTau& rSigmaTau) c
 double CoulombYieldSurface::YieldFunctionValue(const Geo::PrincipalStresses& rPrincipalStresses) const
 {
     return YieldFunctionValue(StressStrainUtilities::TransformPrincipalStressesToSigmaTau(rPrincipalStresses));
+}
+
+double CoulombYieldSurface::YieldFunctionValue(const Geo::PQTheta& rPQTheta) const
+{
+    return YieldFunctionValue(StressStrainUtilities::TransformPQThetaToPrincipalStresses(rPQTheta));
 }
 
 Vector CoulombYieldSurface::DerivativeOfFlowFunction(const Geo::SigmaTau&,

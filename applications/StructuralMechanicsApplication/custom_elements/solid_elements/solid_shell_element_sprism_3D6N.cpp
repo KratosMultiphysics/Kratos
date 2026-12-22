@@ -74,6 +74,8 @@ SolidShellElementSprism3D6N::SolidShellElementSprism3D6N( SolidShellElementSpris
     :BaseType(rOther)
     ,mFinalizedStep(rOther.mFinalizedStep)
     ,mAuxContainer(rOther.mAuxContainer)
+    ,mELementalFlags(rOther.mELementalFlags)
+    ,mIntegrationOrder(rOther.mIntegrationOrder)
 {
 }
 
@@ -91,14 +93,15 @@ SolidShellElementSprism3D6N&  SolidShellElementSprism3D6N::operator=(SolidShellE
 {
     BaseType::operator=(rOther);
 
+    mFinalizedStep = rOther.mFinalizedStep;
+    mELementalFlags = rOther.mELementalFlags;
     mIntegrationOrder = rOther.mIntegrationOrder;
 
-    mAuxContainer.clear();
-    mAuxContainer.resize(rOther.mAuxContainer.size());
+    mAuxContainer = rOther.mAuxContainer;
 
+    mConstitutiveLawVector.resize(rOther.mConstitutiveLawVector.size());
     for (unsigned int i = 0; i < mConstitutiveLawVector.size(); ++i) {
         mConstitutiveLawVector[i] = rOther.mConstitutiveLawVector[i];
-        mAuxContainer[i] = rOther.mAuxContainer[i];
     }
 
     return *this;
@@ -135,6 +138,8 @@ Element::Pointer SolidShellElementSprism3D6N::Clone(
 {
     SolidShellElementSprism3D6N new_element( NewId, GetGeometry().Create( rThisNodes ), pGetProperties() );
 
+    new_element.mFinalizedStep = mFinalizedStep;
+    new_element.mELementalFlags = mELementalFlags;
     new_element.mIntegrationOrder = mIntegrationOrder;
 
     const unsigned int integration_point_number = mConstitutiveLawVector.size();
@@ -4171,7 +4176,7 @@ void SolidShellElementSprism3D6N::InitializeGeneralVariables(GeneralVariables& r
     }
 
     // Computing gradient
-    GeometryType::ShapeFunctionsGradientsType DN_DX(integration_point_number, ZeroMatrix(6, 3));
+    GeometryType::ShapeFunctionsGradientsType DN_DX = CreateFilled<GeometryType::ShapeFunctionsGradientsType>(integration_point_number, ZeroMatrix(6, 3));
     const GeometryType::ShapeFunctionsGradientsType& DN_De = msGeometryData.ShapeFunctionsLocalGradients(this->GetIntegrationMethod());
     double detJ;
     Matrix inv_j;
@@ -4403,6 +4408,8 @@ void SolidShellElementSprism3D6N::save( Serializer& rSerializer ) const
     KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, BaseSolidElement);
     rSerializer.save("FinalizedStep",mFinalizedStep);
     rSerializer.save("HistoricalF0",mAuxContainer);
+    rSerializer.save("IntegrationOrder",mIntegrationOrder);
+    rSerializer.save("ElementalFlags",mELementalFlags);
 }
 
 /***********************************************************************************/
@@ -4413,6 +4420,8 @@ void SolidShellElementSprism3D6N::load( Serializer& rSerializer )
     KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, BaseSolidElement);
     rSerializer.load("FinalizedStep",mFinalizedStep);
     rSerializer.load("HistoricalF0",mAuxContainer);
+    rSerializer.load("IntegrationOrder",mIntegrationOrder);
+    rSerializer.load("ElementalFlags",mELementalFlags);
 }
 
 /***********************************************************************************/
