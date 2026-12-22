@@ -22,7 +22,7 @@ E : Young's Modulus (N/m2)
         Test to check if correct deformation is found using UPwSmallStrainElement2D8N and linear strain
         """
 
-        test_name = os.path.join("test_strain_measures", "same_order_elements", "column_small_deformation_linear_strain")
+        test_name = os.path.join("strain_measures", "same_order_elements", "column_small_deformation_linear_strain")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -40,7 +40,7 @@ E : Young's Modulus (N/m2)
         Test to check if correct deformation is found using UPwSmallStrainElement2D8N and Hencky (= natural = logarithmic) strain
         """
 
-        test_name = os.path.join("test_strain_measures", "same_order_elements", "column_small_deformation_logarithmic_strain")
+        test_name = os.path.join("strain_measures", "same_order_elements", "column_small_deformation_logarithmic_strain")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -58,7 +58,7 @@ E : Young's Modulus (N/m2)
         Test to check if correct deformation is found using UPwUpdatedLagrangianElement2D8N and Hencky (= natural = logarithmic) strain
         """
 
-        test_name = os.path.join("test_strain_measures", "same_order_elements", "column_large_deformation_logarithmic_strain")
+        test_name = os.path.join("strain_measures", "same_order_elements", "column_large_deformation_logarithmic_strain")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -76,7 +76,7 @@ E : Young's Modulus (N/m2)
         Test to check if correct deformation is found using SmallStrainUPwDiffOrderElement2D8N and linear strain
         """
 
-        test_name = os.path.join("test_strain_measures", "diff_order_elements", "column_small_deformation_linear_strain")
+        test_name = os.path.join("strain_measures", "diff_order_elements", "column_small_deformation_linear_strain")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -94,7 +94,7 @@ E : Young's Modulus (N/m2)
         Test to check if correct deformation is found using SmallStrainUPwDiffOrderElement2D8N and Hencky (= natural = logarithmic) strain
         """
 
-        test_name = os.path.join("test_strain_measures", "diff_order_elements", "column_small_deformation_logarithmic_strain")
+        test_name = os.path.join("strain_measures", "diff_order_elements", "column_small_deformation_logarithmic_strain")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -112,7 +112,7 @@ E : Young's Modulus (N/m2)
         Test to check if correct deformation is found using UpdatedLagrangianUPwDiffOrderElement2D8N and Hencky (= natural = logarithmic) strain
         """
 
-        test_name = os.path.join("test_strain_measures", "diff_order_elements", "column_large_deformation_logarithmic_strain")
+        test_name = os.path.join("strain_measures", "diff_order_elements", "column_large_deformation_logarithmic_strain")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation

@@ -53,7 +53,7 @@ class KratosGeoMechanicsNormalLoad1DTests(KratosUnittest.TestCase):
         """
         # read test
         test_name = 'test_normal_load_on_beam'
-        file_path = test_helper.get_file_path(os.path.join(test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('normal_load_on_1d_element', test_name + '.gid'))
 
         # run calculation
         simulation = test_helper.run_kratos(file_path)
@@ -86,7 +86,7 @@ class KratosGeoMechanicsNormalLoad1DTests(KratosUnittest.TestCase):
 
         # read test
         test_name = 'test_normal_load_on_beam_and_soil'
-        file_path = test_helper.get_file_path(os.path.join(test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('normal_load_on_1d_element', test_name + '.gid'))
 
         # run calculation
         simulation = test_helper.run_kratos(file_path)
