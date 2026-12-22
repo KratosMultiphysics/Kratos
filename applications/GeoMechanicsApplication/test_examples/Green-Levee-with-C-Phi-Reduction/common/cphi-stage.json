@@ -4,7 +4,7 @@
         "settings": {
             "echo_level": 0,
             "execution_list": ["6_CPhi_stage"],
-            "load_from_checkpoint": "checkpoints\\5_WBN",
+            "load_from_checkpoint": "checkpoints/5_WBN",
             "stage_checkpoints": false
         }
     },
