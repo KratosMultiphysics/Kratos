@@ -189,8 +189,7 @@ public:
                 mBroydenRankStorage.Clear();
                 mLbfgsRankStorage.Clear();
 
-                // With rebuild level 0, the first iteration reuses the rA_0 of the previous step
-                if (iteration_number > 1 || BaseType::mRebuildLevel > 0 || !BaseType::mStiffnessMatrixIsBuilt) {
+                if (iteration_number > 1 || !CanReuseA0OfPreviousStep()) {
                     BuildAndConstrainA0(rA, rDx, rb);
                 } else {
                     BuildReducedResidual(rb);
@@ -283,6 +282,7 @@ private:
     unsigned int mMaxRank = 10; // maximum number of low-rank updates to store (Broyden or BFGS)
     bool mUseScaling      = false; // symmetrically scale rA_0 before factorization
     bool mReuseSolverSetup = true; // set up the linear solver once per rA_0, instead of at every solve
+    double mDeltaTimeOfA0  = 0.0;  // the time step size for which rA_0 was built
     TSystemVectorType mScalingWeights; // w_i, such that the factorized matrix is W^{-1} rA_0 W^{-1}
     typename TLinearSolver::Pointer mpLinearSolver;
 
@@ -390,6 +390,21 @@ private:
         }
     }
 
+    /// With rebuild level 0, the first iteration of a step reuses the rA_0 of the previous step, unless rA_0 was
+    /// built for another time step size (e.g. when a step is retried), or was cleared to reform the DOF set.
+    bool CanReuseA0OfPreviousStep()
+    {
+        if (BaseType::mRebuildLevel > 0 || !BaseType::mStiffnessMatrixIsBuilt ||
+            MotherType::GetReformDofSetAtEachStepFlag()) {
+            return false;
+        }
+
+        // The time step size may differ by round-off, e.g. when it is limited by the end time
+        constexpr auto relative_tolerance = 1.0e-6;
+        const double   delta_time         = BaseType::GetModelPart().GetProcessInfo()[DELTA_TIME];
+        return std::abs(delta_time - mDeltaTimeOfA0) <= relative_tolerance * std::abs(mDeltaTimeOfA0);
+    }
+
     /// Builds A and b, applies master-slave constraints
     /// Dirichlet conditions, then factorizes the resulting (reduced) rA_0.
     void BuildAndConstrainA0(TSystemMatrixType& rA_0, TSystemVectorType& rDx, TSystemVectorType& rb)
@@ -422,6 +437,7 @@ private:
         }
 
         BaseType::mStiffnessMatrixIsBuilt = true;
+        mDeltaTimeOfA0                    = r_model_part.GetProcessInfo()[DELTA_TIME];
     }
 
     /// Builds the residual and reduces it to the constrained space: b_hat = T^T b (slaves zeroed).

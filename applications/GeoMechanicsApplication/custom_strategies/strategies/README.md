@@ -190,7 +190,17 @@ iteration loop:
         stop
 ```
 
-If the `rebuild_level` is 0, the first iteration of a step reuses $`A_0`$ of the previous step, and only builds the residual. The low-rank updates of the previous step are removed in that case as well.
+The `rebuild_level` determines whether $`A_0`$ is rebuilt at the start of a step:
+
+- `rebuild_level` 1 or 2: $`A_0`$ is rebuilt in the first iteration of each step. There is no difference between these levels, since the rebuilds within a step are determined by `quasi_newton_restart_interval`.
+- `rebuild_level` 0: the first iteration of a step reuses $`A_0`$ and its factorization of the previous step, and only builds the residual. The low-rank updates of the previous step are removed in that case as well. This is mainly useful for (almost) linear problems with a constant time step, such as linear elastic dynamic analyses.
+
+With `rebuild_level` 0, $`A_0`$ is still rebuilt at the start of a step if:
+
+- the time step size differs from the one for which $`A_0`$ was built, since $`A_0`$ depends on it in coupled and dynamic analyses. This includes a step that is retried with a smaller time step size.
+- `reform_dofs_at_each_step` is true, since the system is then cleared after each step.
+
+A change of the fixed degrees of freedom between steps is not detected: $`A_0`$ then still contains the previous Dirichlet conditions. The residual does take the new conditions into account, but the convergence may be slow. Use `rebuild_level` 1 or 2 if degrees of freedom are fixed or freed during a stage, for example due to a moving phreatic line.
 
 If the model contains master-slave constraints, the system is solved in the reduced space, and the resulting step is expanded to the full space before the solution is updated.
 
