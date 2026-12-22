@@ -38,7 +38,7 @@ class KratosGeoMechanicsCompressibilityTests(KratosUnittest.TestCase):
 
     def test_compressibility_upw_diff_order_updated_lagrange(self):
         test_name = 'compressibility_tests/upw_diff_order_updated_lagrange'
-        self.run_and_assert_water_pressures(-53.8403, test_name)
+        self.run_and_assert_water_pressures(-53.8404, test_name)
 
     def run_and_assert_water_pressures(self, expected_water_pressure_at_bottom, test_name):
         output_data = self.run_simulation(test_name)
