@@ -60,7 +60,7 @@ from master_slave_constraints_tests.test_master_slave_constraints import KratosG
 from deactivation_with_structural_element_tests.test_deactivation_with_structural_element import KratosGeoMechanicsDeactivationWithStructuralTest
 from test_mohr_coulomb_with_tension_cutoff import KratosGeoMechanicsMohrCoulombWithTensionTests
 from test_single_element_with_Mohr_Coulomb import KratosGeoMechanicsSingleElementWithMohrCoulomb
-from one_dimensional_consolidation import KratosGeoMechanics1DConsolidation, KratosGeoMechanics1DConsolidationCppRoute
+from one_dimensional_consolidation import KratosGeoMechanics1DConsolidation, KratosGeoMechanics1DConsolidationCppRoute, KratosGeoMechanics1DConsolidationQuasiNewtonRebuildLevel0
 from apply_initial_uniform_stress_field_tests.test_apply_initial_uniform_stress_field import KratosGeoMechanicsApplyInitialUniformStressFieldTests
 from dirichlet_release_tests.test_dirichlet_release import KratosGeoMechanicsDirichletReleaseTests
 from nodal_hydraulic_head_tests.test_nodal_hydraulic_head import KratosGeoMechanicsHydraulicHeads
@@ -164,6 +164,7 @@ def AssembleTestSuites():
                         KratosGeoMechanicsTransientPressurePointFluxTests,
                         KratosGeoMechanics1DConsolidation,
                         KratosGeoMechanics1DConsolidationCppRoute,
+                        KratosGeoMechanics1DConsolidationQuasiNewtonRebuildLevel0,
                         KratosGeoMechanicsMovingColumnWithFixedPressureAbovePhreaticLine,
                         ]
     night_test_cases.extend(small_test_cases)
