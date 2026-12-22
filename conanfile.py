@@ -16,7 +16,7 @@ class KratosRecipe(ConanFile):
     def requirements(self):
         self.requires("eigen/5.0.1")
         self.requires("zlib/1.4")
-        # self.requires("gtest/1.18.0")
+        self.requires("gtest/1.18.0") # This version of GTest is not used correctly in CMake yet.
 
     def build_requirements(self):
         self.tool_requires("cmake/3.31.12")
