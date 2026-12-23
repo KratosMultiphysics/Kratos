@@ -10,6 +10,7 @@
 //
 
 // System includes
+#include <array>
 #include <utility>
 
 // Project includes
@@ -453,7 +454,7 @@ INSTANTIATE_TEST_SUITE_P(
     )
 );
 
-Element::Pointer CreateLinearTimoshenkoBeam3D2N(ModelPart& rModelPart, const array_1d<double, 3>& rEnd)
+Element::Pointer CreateTimoshenkoBeam2N(ModelPart& rModelPart, const std::string& rElementName, const array_1d<double, 3>& rEnd)
 {
     rModelPart.AddNodalSolutionStepVariable(DISPLACEMENT);
     rModelPart.AddNodalSolutionStepVariable(ROTATION);
@@ -469,11 +470,84 @@ Element::Pointer CreateLinearTimoshenkoBeam3D2N(ModelPart& rModelPart, const arr
     p_elem_prop->SetValue(IT, 0.03);
     p_elem_prop->SetValue(AREA_EFFECTIVE_Y, 0.4);
     p_elem_prop->SetValue(AREA_EFFECTIVE_Z, 0.3);
-    p_elem_prop->SetValue(CONSTITUTIVE_LAW, KratosComponents<ConstitutiveLaw>::Get("TimoshenkoBeamElasticConstitutiveLaw3D").Clone());
 
-    auto p_element = rModelPart.CreateNewElement("LinearTimoshenkoBeamElement3D2N", 1, std::vector<ModelPart::IndexType>{1, 2}, p_elem_prop);
+    auto p_element = rModelPart.CreateNewElement(rElementName, 1, std::vector<ModelPart::IndexType>{1, 2}, p_elem_prop);
+    const auto law_name = p_element->GetGeometry().WorkingSpaceDimension() == 2
+                              ? "TimoshenkoBeamElasticConstitutiveLaw" : "TimoshenkoBeamElasticConstitutiveLaw3D";
+    p_elem_prop->SetValue(CONSTITUTIVE_LAW, KratosComponents<ConstitutiveLaw>::Get(law_name).Clone());
     p_element->Initialize(rModelPart.GetProcessInfo());
     return p_element;
+}
+
+KRATOS_TEST_CASE_IN_SUITE(LinearTimoshenkoBeam2DAnd3D_InPlaneStiffnessUnderAxialLoad, KratosStructuralMechanicsFastSuite)
+{
+    Model model;
+    auto& r_model_part_2d = model.CreateModelPart("Beam2D");
+    auto& r_model_part_3d = model.CreateModelPart("Beam3D");
+    constexpr double length = 2.0;
+    const array_1d<double, 3> end{length, 0.0, 0.0};
+    const auto p_beam_2d = CreateTimoshenkoBeam2N(r_model_part_2d, "LinearTimoshenkoBeamElement2D2N", end);
+    const auto p_beam_3d = CreateTimoshenkoBeam2N(r_model_part_3d, "LinearTimoshenkoBeamElement3D2N", end);
+    const auto& r_props = p_beam_2d->GetProperties();
+    const double ei = r_props[YOUNG_MODULUS] * r_props[I33];
+    const double ga = r_props[YOUNG_MODULUS] * r_props[AREA_EFFECTIVE_Y] / (2.0 * (1.0 + r_props[POISSON_RATIO]));
+    const double stiffness = 1.0 / (length * length * length / (12.0 * ei) + length / ga);
+    constexpr std::array<std::size_t, 6> in_plane{0, 1, 5, 6, 7, 11}; // ux, uy, rz at each node
+    constexpr double rotation = 0.001;
+
+    for (const double extension : {0.0, 0.002}) {
+        for (const auto& p_beam : {p_beam_2d, p_beam_3d}) {
+            auto& r_tip = p_beam->GetGeometry()[1];
+            r_tip.FastGetSolutionStepValue(ROTATION_Z) = rotation;
+            r_tip.FastGetSolutionStepValue(DISPLACEMENT_X) = extension;
+            r_tip.X() = r_tip.X0() + extension;
+        }
+
+        Matrix lhs_2d, lhs_3d;
+        Vector rhs_2d, rhs_3d;
+        p_beam_2d->CalculateLocalSystem(lhs_2d, rhs_2d, r_model_part_2d.GetProcessInfo());
+        p_beam_3d->CalculateLocalSystem(lhs_3d, rhs_3d, r_model_part_3d.GetProcessInfo());
+
+        KRATOS_EXPECT_NEAR(lhs_2d(1, 1), stiffness, 1.0e-9);
+        KRATOS_EXPECT_NEAR(rhs_2d[0], r_props[YOUNG_MODULUS] * r_props[CROSS_AREA] * extension / length, 1.0e-9);
+        KRATOS_EXPECT_NEAR(rhs_2d[1], -0.5 * length * stiffness * rotation, 1.0e-9);
+        for (std::size_t i = 0; i < in_plane.size(); ++i) {
+            KRATOS_EXPECT_NEAR(rhs_2d[i], rhs_3d[in_plane[i]], 1.0e-9);
+            for (std::size_t j = 0; j < in_plane.size(); ++j) {
+                KRATOS_EXPECT_NEAR(lhs_2d(i, j), lhs_3d(in_plane[i], in_plane[j]), 1.0e-9);
+            }
+        }
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(NonLinearTimoshenkoBeam2DAnd3D_LeftHandSideUnderAxialLoad, KratosStructuralMechanicsFastSuite)
+{
+    for (const auto* p_name : {"NonLinearTimoshenkoBeamElement2D2N", "NonLinearTimoshenkoBeamElement3D2N"}) {
+        SCOPED_TRACE(p_name);
+        Model model;
+        auto& r_model_part = model.CreateModelPart("Beam");
+        const auto& r_process_info = r_model_part.GetProcessInfo();
+        constexpr double length = 2.0;
+        const auto p_beam = CreateTimoshenkoBeam2N(r_model_part, p_name, array_1d<double, 3>{length, 0.0, 0.0});
+        auto& r_tip = p_beam->GetGeometry()[1];
+        constexpr double extension = 0.002;
+        r_tip.FastGetSolutionStepValue(DISPLACEMENT_X) = extension;
+        r_tip.X() = r_tip.X0() + extension;
+
+        Matrix lhs, system_lhs;
+        Vector rhs;
+        p_beam->CalculateLeftHandSide(lhs, r_process_info);
+        p_beam->CalculateLocalSystem(system_lhs, rhs, r_process_info);
+
+        // The transverse displacement/rotation coupling includes the axial force in the geometric stiffness.
+        const auto& r_props = p_beam->GetProperties();
+        const double ga = r_props[YOUNG_MODULUS] * r_props[AREA_EFFECTIVE_Y] / (2.0 * (1.0 + r_props[POISSON_RATIO]));
+        const double axial_force = r_props[YOUNG_MODULUS] * r_props[CROSS_AREA] * extension / length;
+        const auto rotation_z = p_beam->GetGeometry().WorkingSpaceDimension() == 2 ? 2 : 5;
+        KRATOS_EXPECT_NEAR(rhs[0], axial_force, 1.0e-9);
+        KRATOS_EXPECT_NEAR(lhs(1, rotation_z), 0.5 * ((1.0 + extension / length) * ga - axial_force), 1.0e-9);
+        KRATOS_EXPECT_MATRIX_NEAR(lhs, system_lhs, 1.0e-9);
+    }
 }
 
 // Applies the same deformation w.r.t. the local axes, which are the columns of rRotation
@@ -493,7 +567,7 @@ KRATOS_TEST_CASE_IN_SUITE(LinearTimoshenkoBeam3D2N_InternalForcesOfBeamAlongGlob
     // Along the global X axis the local axes are the global axes
     Model current_model;
     auto& r_model_part = current_model.CreateModelPart("Aligned", 1);
-    auto p_beam = CreateLinearTimoshenkoBeam3D2N(r_model_part, array_1d<double, 3>{7.0, 0.0, 0.0});
+    auto p_beam = CreateTimoshenkoBeam2N(r_model_part, "LinearTimoshenkoBeamElement3D2N", array_1d<double, 3>{7.0, 0.0, 0.0});
     ApplyLocalDeformation(*p_beam, IdentityMatrix(3));
 
     Vector internal_forces;
@@ -521,8 +595,8 @@ KRATOS_TEST_CASE_IN_SUITE(LinearTimoshenkoBeam3D2N_InternalForcesAreFrameInvaria
     Model current_model;
     auto& r_aligned_model_part  = current_model.CreateModelPart("Aligned", 1);
     auto& r_inclined_model_part = current_model.CreateModelPart("Inclined", 1);
-    auto p_aligned_beam  = CreateLinearTimoshenkoBeam3D2N(r_aligned_model_part,  array_1d<double, 3>{7.0, 0.0, 0.0});
-    auto p_inclined_beam = CreateLinearTimoshenkoBeam3D2N(r_inclined_model_part, array_1d<double, 3>{2.0, 3.0, 6.0});
+    auto p_aligned_beam  = CreateTimoshenkoBeam2N(r_aligned_model_part,  "LinearTimoshenkoBeamElement3D2N", array_1d<double, 3>{7.0, 0.0, 0.0});
+    auto p_inclined_beam = CreateTimoshenkoBeam2N(r_inclined_model_part, "LinearTimoshenkoBeamElement3D2N", array_1d<double, 3>{2.0, 3.0, 6.0});
 
     // Columns of the rotation are the local axes of the inclined beam: the beam axis, the default
     // local axis 2 (global Y) made orthogonal to the beam axis, and the cross product of both
