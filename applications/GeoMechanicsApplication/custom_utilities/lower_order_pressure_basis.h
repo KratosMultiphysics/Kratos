@@ -31,9 +31,14 @@ namespace Kratos
  * functions are expressed in terms of the displacement shape functions, Np = Nu * C, where
  * C(i, j) is the value of pressure shape function j at displacement node i. Consequently, the
  * pressure shape functions and their gradients are evaluated at the displacement integration
- * points. The gradients are mapped with the Jacobian of the geometry that is interpolated with the
- * pressure shape functions through the pressure nodes, such that a linear pressure field is
- * reproduced exactly, also when the displacement geometry is curved.
+ * points. The gradients are mapped with the Jacobian of the pressure geometry, i.e. the geometry
+ * that is interpolated with the pressure shape functions through the pressure nodes, rather than
+ * with the Jacobian of the displacement geometry. Both Jacobians are equal for elements with
+ * straight edges and evenly spaced nodes, e.g. a 6-noded triangle then gets the gradients of the
+ * 3-noded triangle through its corner nodes. When the displacement geometry is curved, the
+ * gradient of a field that is linear in the pressure node coordinates is still exact, but the
+ * mapped gradients are no longer the gradients of the interpolated pressure values at the
+ * physical integration points.
  *
  * For 10-noded triangles, the pressure node on each edge is the one next to the corner with the
  * lowest node Id, so the basis must be created once the node Ids are final.
@@ -55,12 +60,14 @@ public:
 
     /// @param rDisplacementShapeFunctionsLocalGradients Displacement shape function gradients with respect to the local coordinates (number of displacement nodes x dimension)
     /// @return Pressure shape function gradients with respect to the current coordinates (number of pressure nodes x dimension)
+    /// Only available when the local and working space dimensions are equal, e.g. not for lines in 2D
     [[nodiscard]] Matrix CalculateShapeFunctionsGradients(const Matrix& rDisplacementShapeFunctionsLocalGradients) const;
 
 private:
     PointerVector<Node>      mPressureNodes;
     std::vector<std::size_t> mNonPressureNodeIndices;
     Matrix                   mTransformationMatrix;
+    std::size_t              mWorkingSpaceDimension = 0;
 };
 
 } // namespace Kratos

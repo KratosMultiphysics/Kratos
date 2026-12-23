@@ -144,6 +144,8 @@ LowerOrderPressureBasis::LowerOrderPressureBasis(const Geometry<Node>& rDisplace
 
     const auto definition = GetLowerOrderDefinition(rDisplacementGeometry);
 
+    mWorkingSpaceDimension = rDisplacementGeometry.WorkingSpaceDimension();
+
     for (const auto index : definition.pressure_node_indices) {
         mPressureNodes.push_back(rDisplacementGeometry.Points()(index));
     }
@@ -205,7 +207,10 @@ Matrix LowerOrderPressureBasis::CalculateShapeFunctionsGradients(const Matrix& r
     const Matrix local_gradients = prod(trans(mTransformationMatrix), rDisplacementShapeFunctionsLocalGradients);
 
     const auto dimension = local_gradients.size2();
-    auto       jacobian  = Matrix{dimension, dimension, 0.0};
+    KRATOS_ERROR_IF(dimension != mWorkingSpaceDimension)
+        << "Pressure shape function gradients require equal local (" << dimension
+        << ") and working space (" << mWorkingSpaceDimension << ") dimensions" << std::endl;
+    auto jacobian = Matrix{dimension, dimension, 0.0};
     for (std::size_t k = 0; k < mPressureNodes.size(); ++k) {
         const auto& r_coordinates = mPressureNodes[k].Coordinates();
         for (std::size_t i = 0; i < dimension; ++i) {

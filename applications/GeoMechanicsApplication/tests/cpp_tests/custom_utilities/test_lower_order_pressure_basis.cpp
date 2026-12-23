@@ -154,6 +154,8 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_Q9ReproducesBilinearFieldAtAll
     KRATOS_EXPECT_VECTOR_NEAR(nodal_pressures, expected_nodal_pressures, 1e-12)
 }
 
+// The gradients are mapped with the Jacobian of the corner geometry, not with that of the curved
+// displacement geometry
 KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T6ShapeFunctionsAndGradientsEqualThoseOfT3ForCurvedElement,
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
@@ -185,7 +187,9 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_T6ShapeFunctionsAndGradientsEq
     }
 }
 
-KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_ReproducesGradientOfLinearPressureOnCurvedT10AndT15,
+// Exactness only holds for a field that is linear in the pressure node coordinates, as the gradients
+// are mapped with the Jacobian of the pressure geometry instead of that of the displacement geometry
+KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_PressureGeometryJacobianReproducesLinearGradientOnCurvedT10AndT15,
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // Arrange
@@ -373,6 +377,16 @@ KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_ThrowsForUnsupportedGeometry, 
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         LowerOrderPressureBasis{*p_geometry},
         "Lower-order pressure basis is not available for geometry type")
+}
+
+KRATOS_TEST_CASE_IN_SUITE(LowerOrderPressureBasis_GradientsThrowWhenLocalAndWorkingSpaceDimensionsDiffer,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    const auto p_geometry = CreateGeometryWithNodesAtOrigin<Line2D3<Node>>(3);
+    const auto basis      = LowerOrderPressureBasis{*p_geometry};
+
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        (void)basis.CalculateShapeFunctionsGradients(p_geometry->ShapeFunctionsLocalGradients(GeometryData::IntegrationMethod::GI_GAUSS_2)[0]), "Pressure shape function gradients require equal local (1) and working space (2) dimensions")
 }
 
 } // namespace Kratos::Testing
