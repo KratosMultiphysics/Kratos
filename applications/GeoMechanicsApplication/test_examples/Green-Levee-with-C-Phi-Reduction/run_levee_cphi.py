@@ -16,6 +16,10 @@ _TRIAL = re.compile(
 )
 _REACHED = re.compile(rf"Reached safety factor so far = ({_NUMBER})")
 _FINAL = re.compile(rf"Final safety factor = ({_NUMBER})")
+_PROJECT_PARAMETERS_FILES = {
+    "pre-cphi-stages": "pre-cphi-stages.json",
+    "cphi-stage": "../common/cphi-stage.json",
+}
 
 
 def read_cphi_results(log_path):
@@ -87,8 +91,9 @@ def _has_cphi_process(settings):
     return False
 
 
-def run_project(parameters_file="ProjectParameters.json"):
+def run_project(stage):
     """Run the project and return C-Phi results, or None if no reduction is configured."""
+    parameters_file = _PROJECT_PARAMETERS_FILES[stage]
     with open(parameters_file, "r", encoding="utf-8") as parameter_file:
         project_parameters = Kratos.Parameters(parameter_file.read())
 
@@ -112,11 +117,12 @@ def run_project(parameters_file="ProjectParameters.json"):
 def _main():
     parser = argparse.ArgumentParser(description="Run a Kratos multistage project.")
     parser.add_argument(
-        "parameters_file", nargs="?", default="ProjectParameters.json",
-        help="Project settings file (default: ProjectParameters.json)."
+        "stage",
+        choices=("pre-cphi-stages", "cphi-stage"),
+        help="Select the project settings file.",
     )
     args = parser.parse_args()
-    run_project(args.parameters_file)
+    run_project(args.stage)
 
 
 if __name__ == "__main__":

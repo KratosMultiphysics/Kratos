@@ -22,7 +22,7 @@ establish convergence or a verified safety factor.
 | [WBN levee toe/](<WBN levee toe/>) | WBN water level with levee toe, without clay cap. |
 | [WBN clay cap and levee toe/](<WBN clay cap and levee toe/>) | WBN water level with levee toe and clay cap. |
 | `pre-cphi-stages.json` in each branch | Preparation stages and branch-specific checkpoint configuration. |
-| [run_levee_cphi.py](run_levee_cphi.py) | Launcher; accepts an optional project-settings filename and captures C-Phi progress. |
+| [run_levee_cphi.py](run_levee_cphi.py) | Launcher; accepts `pre-cphi-stages` or `cphi-stage` and captures C-Phi progress. |
 | [common/MaterialParameters.json](common/MaterialParameters.json) | Shared material properties used in stages 2-6. |
 | [common/initial_materials.json](common/initial_materials.json) | Shared linear-elastic material properties and K0 data used in stage 1. |
 | `common/cphi-stage.json` | Load that branch's checkpoint and run the C-Phi stage. |
@@ -131,7 +131,7 @@ From the example directory, enter a branch and run its preparation stages:
 
 ```powershell
 cd "WBN clay cap and levee toe"
-python ..\run_levee_cphi.py pre-cphi-stages.json
+python ..\run_levee_cphi.py pre-cphi-stages
 ```
 
 Use `WBN` or `WBN levee toe` instead to run another branch. Paths in the project
@@ -142,7 +142,7 @@ compatible checkpoint there.
 Then run the separate reduction stage:
 
 ```powershell
-python ..\run_levee_cphi.py ..\common\cphi-stage.json
+python ..\run_levee_cphi.py cphi-stage
 ```
 
 The checkpoint contains the previous model state. Regenerate it when changes to

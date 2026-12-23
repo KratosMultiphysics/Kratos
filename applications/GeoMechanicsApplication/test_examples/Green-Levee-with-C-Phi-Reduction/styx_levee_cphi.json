@@ -533,7 +533,7 @@
         },
         {
             "id": "null",
-            "name": "Zero stage",
+            "name": "Null stage",
             "parent": "initial",
             "calculation": "mechanical",
             "stress_initialisation": "none",
