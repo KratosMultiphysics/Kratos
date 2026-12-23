@@ -453,21 +453,6 @@ private:
         ConstitutiveVariables& rThisConstitutiveVariablesCurvature,
         const PatchType& rPatch);
 
-    /// Moment terms with M_nn and omega_T2, for comparison (environment variables, see CalculateAll)
-    void AddMomentTermsMnn(
-        MatrixType& rLeftHandSideMatrix,
-        VectorType& rRightHandSideVector,
-        const IndexType point_number,
-        const KinematicVariables& kinematic_variables_master,
-        const KinematicVariables& kinematic_variables_slave,
-        ConstitutiveVariables& constitutive_variables_curvature_master,
-        ConstitutiveVariables& constitutive_variables_curvature_slave,
-        const double integration_weight,
-        const double determinant_jacobian,
-        const double stabilization_rotation_parameter,
-        const bool CalculateStiffnessMatrixFlag,
-        const bool CalculateResidualVectorFlag);
-
     // Calculate Derivatives Tangent and Normal Vector
     void CalculateDerivativesTangentNormal(
         IndexType IntegrationPointIndex,
