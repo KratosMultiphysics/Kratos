@@ -20,7 +20,7 @@ class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
 
     def test_triangle_3n(self):
         test_name = 'test_triangle_3n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('elements', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         output_data = self.fetchOutputFromFile(os.path.join(file_path, f"{test_name}.post.res"))
@@ -33,7 +33,7 @@ class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
 
     def test_triangle_3n_static_scheme(self):
         test_name = 'test_triangle_3n_static'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name))
+        file_path = test_helper.get_file_path(os.path.join('elements', test_name))
         simulation = test_helper.run_kratos(file_path)
 
         output_data = self.fetchOutputFromFile(os.path.join(file_path, f"{test_name}.post.res"))
@@ -55,7 +55,7 @@ class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
 
     def test_triangle_3n_rebuild_level_0(self):
         test_name = 'test_triangle_3n_rebuild_0'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('elements', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         output_data = self.fetchOutputFromFile(os.path.join(file_path, "test_triangle_3n.post.res"))
@@ -68,7 +68,7 @@ class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
 
     def test_triangle_6n(self):
         test_name = 'test_triangle_6n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('elements', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         output_data = self.fetchOutputFromFile(os.path.join(file_path, f"{test_name}.post.res"))
@@ -79,7 +79,7 @@ class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
     def test_triangle_10n(self):
         self.skipTest("U-Pw diff order surface elements with an order greater than 2 don't have support for proper pressure geometry yet.")
         test_name = 'test_triangle_10n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('elements', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         output_data = self.fetchOutputFromFile(os.path.join(file_path, f"{test_name}.post.res"))
@@ -90,7 +90,7 @@ class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
     def test_triangle_15n(self):
         self.skipTest("U-Pw diff order surface elements with an order greater than 2 don't have support for proper pressure geometry yet.")
         test_name = 'test_triangle_15n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('elements', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         output_data = self.fetchOutputFromFile(os.path.join(file_path, f"{test_name}.post.res"))
@@ -100,7 +100,7 @@ class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
 
     def test_triangle_3n_fic(self):
         test_name = 'test_triangle_3n_fic'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('elements', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         output_data = self.fetchOutputFromFile(os.path.join(file_path, f"{test_name}.post.res"))
@@ -113,7 +113,7 @@ class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
 
     def test_quad_4n(self):
         test_name = 'test_quad_4n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('elements', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         output_data = self.fetchOutputFromFile(os.path.join(file_path, f"{test_name}.post.res"))
@@ -126,7 +126,7 @@ class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
 
     def test_quad_8n(self):
         test_name = 'test_quad_8n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('elements', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         output_data = self.fetchOutputFromFile(os.path.join(file_path, f"{test_name}.post.res"))
@@ -136,7 +136,7 @@ class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
 
     def test_tetra_4n(self):
         test_name = 'test_tetra_4n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('elements', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         output_data = self.fetchOutputFromFile(os.path.join(file_path, f"{test_name}.post.res"))
@@ -149,7 +149,7 @@ class KratosGeoMechanicsElementTypeTests(KratosUnittest.TestCase):
 
     def test_tetra_10n(self):
         test_name = 'test_tetra_10n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('elements', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         output_data = self.fetchOutputFromFile(os.path.join(file_path, f"{test_name}.post.res"))

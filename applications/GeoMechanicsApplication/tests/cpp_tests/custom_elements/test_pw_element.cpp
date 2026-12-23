@@ -911,7 +911,7 @@ KRATOS_TEST_CASE_IN_SUITE(TransientPwLineElement2D3N_Case_A1_2D3N, KratosGeoMech
     auto& r_model_part = CreateModelPartWithSolutionStepVariables(model);
     r_model_part.AddNodalSolutionStepVariable(HYDRAULIC_DISCHARGE);
     PointerVector<Node> nodes;
-    // Node 6, 5, 8  from test_transient_groundwater_flow.py: case A1_2D3N
+    // Node 6, 5, 8  from transient_groundwater_flow/test_transient_groundwater_flow.py: case A1_2D3N
     nodes.push_back(r_model_part.CreateNewNode(0, 0.0100000000, 1.9600000000, 0.0000000000));
     nodes.push_back(r_model_part.CreateNewNode(1, 0.0000000000, 1.9600000000, 0.0000000000));
     nodes.push_back(r_model_part.CreateNewNode(2, 0.0100000000, 1.9400000000, 0.0000000000));
@@ -978,7 +978,7 @@ KRATOS_TEST_CASE_IN_SUITE(TransientPwLineElement2D3N_Case_A1_2D3N, KratosGeoMech
     KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(actual_right_hand_side, expected_right_hand_side, Defaults::relative_tolerance)
 
     // The following tests are from TransientPwLineElement_CalculateOnIntegrationPoints_Vector, but
-    // they use a single element from integration test test_transient_groundwater_flow.py
+    // they use a single element from integration test transient_groundwater_flow/test_transient_groundwater_flow.py
 
     // Act
     std::vector<double> results{};

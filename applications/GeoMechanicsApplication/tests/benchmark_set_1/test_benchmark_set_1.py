@@ -37,7 +37,7 @@ class KratosGeoMechanicsBenchmarkSet1(KratosUnittest.TestCase):
         """
         
         test_name = 'Biaxialshearstresswithlinearelasticmodel'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('benchmark_set_1', test_name + '.gid'))
 
         simulation = test_helper.run_kratos(file_path)
 
@@ -58,7 +58,7 @@ class KratosGeoMechanicsBenchmarkSet1(KratosUnittest.TestCase):
 
         # Calculate
         test_name = 'test_tunnel'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('benchmark_set_1', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         # get results

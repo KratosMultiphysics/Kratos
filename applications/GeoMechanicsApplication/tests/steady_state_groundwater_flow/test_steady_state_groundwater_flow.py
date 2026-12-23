@@ -11,9 +11,9 @@ class KratosGeoMechanicsSteadyStateGroundWaterFlowTests(KratosUnittest.TestCase)
 
     def setUp(self):
         # Code here will be placed BEFORE every test in this TestCase.
-        self.test_confined_aquifer = [('test_flow_under_dam/test_pressure_in_confined_aquifer_higher', 5.499),
-                                      ('test_flow_under_dam/test_pressure_in_confined_aquifer_lower', 0.423),
-                                      ('test_flow_under_dam/test_pressure_in_confined_aquifer_reversed', 2.54028)]
+        self.test_confined_aquifer = [('test_pressure_in_confined_aquifer_higher', 5.499),
+                                      ('test_pressure_in_confined_aquifer_lower', 0.423),
+                                      ('test_pressure_in_confined_aquifer_reversed', 2.54028)]
 
 
     def tearDown(self):
@@ -22,35 +22,35 @@ class KratosGeoMechanicsSteadyStateGroundWaterFlowTests(KratosUnittest.TestCase)
 
     def test_SteadyState_OneDFlow_2D3N(self):
         test_name = 'test_SteadyState_OneDFlow_2D3N'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('steady_state_groundwater_flow', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         self.assert_outflow_discharge(simulation, 1.0)
 
     def test_SteadyState_DamConfinedFlow_2D3N(self):
         test_name = 'test_SteadyState_DamConfinedFlow_2D3N'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('steady_state_groundwater_flow', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         self.assert_outflow_discharge(simulation, 1.11309991)
 
     def test_SteadyState_DamConfinedFlow_2D6N(self):
         test_name = 'test_SteadyState_DamConfinedFlow_2D6N'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('steady_state_groundwater_flow', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         self.assert_outflow_discharge(simulation, 1.08514372)
 
     def test_SteadyState_DamConfinedFlowWithSheetPile_2D6N(self):
         test_name = 'test_SteadyState_DamConfinedFlowWithSheetPile_2D6N'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('steady_state_groundwater_flow', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         self.assert_outflow_discharge(simulation, 0.827800245)
     
     def test_darcy_law_on_one_element(self):
         test_name = 'test_darcy_law'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('steady_state_groundwater_flow', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
         # analytical result
         Q = 2
@@ -70,7 +70,7 @@ class KratosGeoMechanicsSteadyStateGroundWaterFlowTests(KratosUnittest.TestCase)
     def test_flow_under_dam(self):
         for test_name, Q in self.test_confined_aquifer:
             with self.subTest():
-                file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+                file_path = test_helper.get_file_path(os.path.join('steady_state_groundwater_flow', test_name + '.gid'))
                 simulation = test_helper.run_kratos(file_path)
                 outflow_discharge = self.calculate_outflow_discharge(simulation)
                 error_outflow_discharge = abs(outflow_discharge - Q) / (Q + 1e-60)
@@ -86,7 +86,7 @@ class KratosGeoMechanicsSteadyStateGroundWaterFlowTests(KratosUnittest.TestCase)
 
     def test_flow_rate_heterogeneous_soil(self):
         test_name = 'flow_rate_heterogeneous_soil'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('steady_state_groundwater_flow', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
         outflow_discharge = self.calculate_outflow_discharge(simulation)
         analytical_solution_outflow_discharge = 0.056
@@ -105,7 +105,7 @@ class KratosGeoMechanicsSteadyStateGroundWaterFlowTests(KratosUnittest.TestCase)
     def test_pressure_in_confined_aquifer(self):
         # run kratos model
         test_name = 'test_pressure_in_confined_aquifer'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('steady_state_groundwater_flow', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
         # run test for outflow discharge
         analytical_solution_outflow_discharge = 2.54028

@@ -26,7 +26,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         :return:
         """
         test_name = 'test_inclined_phreatic_line'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('water_pressure', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         water_pressure = test_helper.get_water_pressure(simulation)
@@ -54,7 +54,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         :return:
         """
         test_name = 'test_inclined_phreatic_line_time_dependent'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('water_pressure', test_name + '.gid'))
         test_helper.run_kratos(file_path)
 
         res_path = os.path.join(file_path, test_name + result_extension)
@@ -102,7 +102,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         :return:
         """
         test_name = 'test_inclined_phreatic_multi_line'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('water_pressure', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         water_pressure = test_helper.get_water_pressure(simulation)
@@ -130,7 +130,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         :return:
         """
         test_name = 'test_inclined_phreatic_multi_line_3_points'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('water_pressure', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         water_pressure = test_helper.get_water_pressure(simulation)
@@ -158,7 +158,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         :return:
         """
         test_name = 'test_inclined_phreatic_multi_line_time_dependent_centre'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('water_pressure', test_name + '.gid'))
         test_helper.run_kratos(file_path)
 
         res_path = os.path.join(file_path, test_name + result_extension)
@@ -203,7 +203,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         :return:
         """
         test_name = 'test_inclined_phreatic_multi_line_time_dependent_edges'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('water_pressure', test_name + '.gid'))
         test_helper.run_kratos(file_path)
 
         res_path = os.path.join(file_path, test_name + result_extension)
@@ -255,7 +255,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         :return:
         """
         test_name = 'test_inclinded_phreatic_line_smaller_line'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('water_pressure', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         # Get water pressure in all the nodes
@@ -292,7 +292,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
         """
 
         test_name = 'interpolate_line_2'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('water_pressure', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         water_pressure = test_helper.get_water_pressure(simulation)
@@ -331,7 +331,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
     @KratosUnittest.skip("check if test is correct")
     def test_normal_load_triangle_3n_fic(self):
         test_name = 'test_normal_load_triangle_3n_fic'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('water_pressure', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         n_dim = 2
@@ -339,7 +339,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
 
     def test_normal_load_triangle_6n(self):
         test_name = 'test_normal_load_triangle_6n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('water_pressure', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         n_dim = 2
@@ -347,7 +347,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
 
     def test_normal_load_quad_8n(self):
         test_name = 'test_normal_load_quad_8n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('water_pressure', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         n_dim = 2
@@ -355,7 +355,7 @@ class KratosGeoMechanicsWaterPressureTests(KratosUnittest.TestCase):
 
     def test_normal_load_tetra_10n(self):
         test_name = 'test_normal_load_tetra_10n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('water_pressure', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         n_dim = 3
