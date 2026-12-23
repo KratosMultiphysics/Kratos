@@ -455,7 +455,7 @@
                     "convergence_criterion": "residual_criterion",
                     "max_iterations": 350,
                     "time_stepping": {
-                        "time_step": 0.01,
+                        "time_step": 1.0e-02,
                         "minimum_allowable_value": 1.0e-04,
                         "max_delta_time_factor": 1.0e+03
                     },
