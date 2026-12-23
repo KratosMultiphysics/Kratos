@@ -16,6 +16,7 @@
 #pragma once
 
 #include <optional>
+#include <utility>
 
 #include "coulomb_yield_surface.h"
 #include "custom_constitutive/principal_stresses.hpp"
@@ -45,14 +46,14 @@ public:
     [[nodiscard]] bool IsAdmissibleStressState(const Geo::PrincipalStresses& rTrialPrincipalStresses);
 
     [[nodiscard]] Geo::SigmaTau DoReturnMapping(const Geo::SigmaTau& rTrialTraction,
-                                                const Matrix&        rElasticConstitutiveTensor,
-                                                Geo::PrincipalStresses::AveragingType AveragingType);
+                                                const Matrix& rElasticConstitutiveTensor);
     [[nodiscard]] Geo::PrincipalStresses DoReturnMapping(const Geo::PrincipalStresses& rTrialPrincipalStresses,
                                                          const Matrix& rElasticConstitutiveTensor,
                                                          Geo::PrincipalStresses::AveragingType AveragingType);
 
     void                           SaveKappaOfCoulombYieldSurface();
     void                           RestoreKappaOfCoulombYieldSurface();
+    void                           SwapKappaOfCoulombYieldSurface();
     [[nodiscard]] PlasticityStatus GetPlasticityStatus() const;
 
 private:
@@ -63,32 +64,20 @@ private:
     std::size_t                  mMaxNumberOfPlasticIterations{100};
     PlasticityStatus             mPlasticityStatus{PlasticityStatus::ELASTIC};
 
-    template <typename StressStateType>
-    [[nodiscard]] bool IsAdmissibleStressState(const StressStateType& rTrialStressState);
-    template <typename StressStateType, typename StressStateToSigmaTauFunctionType>
-    [[nodiscard]] StressStateType DoReturnMapping(const StressStateType& rTrialStressState,
-                                                  const StressStateToSigmaTauFunctionType& rStressStateToSigmaTau,
-                                                  const Matrix& rElasticConstitutiveTensor,
-                                                  Geo::PrincipalStresses::AveragingType AveragingType);
-
+    [[nodiscard]] std::pair<Geo::SigmaTau, double> ProjectInterfaceTraction(
+        const Geo::SigmaTau& rTrialTraction, const Matrix& rElasticMatrix);
+    [[nodiscard]] double InterfaceShearStrength(double NormalTraction) const;
     [[nodiscard]] Geo::SigmaTau CalculateCornerPoint() const;
     [[nodiscard]] bool IsStressAtTensionApexReturnZone(const Geo::SigmaTau& rTrialTraction) const;
     [[nodiscard]] bool IsStressAtTensionCutoffReturnZone(const Geo::SigmaTau& rTrialTraction) const;
     [[nodiscard]] bool IsStressAtCornerReturnZone(const Geo::SigmaTau& rTrialTraction,
                                                   Geo::PrincipalStresses::AveragingType AveragingType) const;
 
-    [[nodiscard]] Geo::SigmaTau ReturnStressAtTensionApexReturnZone(const Geo::SigmaTau&) const;
     [[nodiscard]] Geo::PrincipalStresses ReturnStressAtTensionApexReturnZone(const Geo::PrincipalStresses& rTrialPrincipalStresses) const;
-    [[nodiscard]] Geo::SigmaTau ReturnStressAtTensionCutoffReturnZone(const Geo::SigmaTau& rTrialTraction,
-                                                                      const Matrix& rElasticConstitutiveTensor,
-                                                                      Geo::PrincipalStresses::AveragingType AveragingType) const;
     [[nodiscard]] Geo::PrincipalStresses ReturnStressAtTensionCutoffReturnZone(
         const Geo::PrincipalStresses& rTrialPrincipalStresses,
         const Matrix&                 rElasticConstitutiveTensor,
         Geo::PrincipalStresses::AveragingType) const;
-    [[nodiscard]] Geo::SigmaTau ReturnStressAtRegularFailureZone(const Geo::SigmaTau& rTrialTraction,
-                                                                 const Matrix& rElasticConstitutiveTensor,
-                                                                 Geo::PrincipalStresses::AveragingType AveragingType) const;
     [[nodiscard]] Geo::PrincipalStresses ReturnStressAtRegularFailureZone(
         const Geo::PrincipalStresses&         rTrialPrincipalStresses,
         const Matrix&                         rElasticConstitutiveTensor,
@@ -96,9 +85,6 @@ private:
     [[nodiscard]] Geo::PrincipalStresses ReturnStressAtCornerPoint(const Geo::PrincipalStresses& rTrialPrincipalStresses,
                                                                    const Matrix& rElasticConstitutiveTensor,
                                                                    Geo::PrincipalStresses::AveragingType AveragingType) const;
-    [[nodiscard]] Geo::SigmaTau ReturnStressAtCornerPoint(const Geo::SigmaTau&,
-                                                          const Matrix&,
-                                                          Geo::PrincipalStresses::AveragingType AveragingType) const;
 
     friend Serializer;
     void save(Serializer& rSerializer) const;
