@@ -385,8 +385,9 @@ KRATOS_TEST_CASE_IN_SUITE(SmallStrainUPwDiffOrderElement_T10FluidFluxFollowsGrad
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // Arrange
-    const auto pressure = [](double X, double Y) {
-        return 1.0e4 + 2.0e3 * X - 3.0e3 * Y + 4.0e2 * X * X - 5.0e2 * X * Y + 6.0e2 * Y * Y;
+    const auto pressure = [](double x_coord, double y_coord) {
+        return 1.0e4 + 2.0e3 * x_coord - 3.0e3 * y_coord + 4.0e2 * x_coord * x_coord -
+               5.0e2 * x_coord * y_coord + 6.0e2 * y_coord * y_coord;
     };
 
     // Act
@@ -409,9 +410,11 @@ KRATOS_TEST_CASE_IN_SUITE(SmallStrainUPwDiffOrderElement_T15FluidFluxFollowsGrad
                           KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // Arrange
-    const auto pressure = [](double X, double Y) {
-        return 1.0e4 + 2.0e3 * X - 3.0e3 * Y + 4.0e2 * X * X - 5.0e2 * X * Y + 6.0e2 * Y * Y +
-               7.0e1 * X * X * X - 8.0e1 * X * X * Y + 9.0e1 * X * Y * Y - 1.0e2 * Y * Y * Y;
+    const auto pressure = [](double x_coord, double y_coord) {
+        return 1.0e4 + 2.0e3 * x_coord - 3.0e3 * y_coord + 4.0e2 * x_coord * x_coord -
+               5.0e2 * x_coord * y_coord + 6.0e2 * y_coord * y_coord +
+               7.0e1 * x_coord * x_coord * x_coord - 8.0e1 * x_coord * x_coord * y_coord +
+               9.0e1 * x_coord * y_coord * y_coord - 1.0e2 * y_coord * y_coord * y_coord;
     };
 
     // Act

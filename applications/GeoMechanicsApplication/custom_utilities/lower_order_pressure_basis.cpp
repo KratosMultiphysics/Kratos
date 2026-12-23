@@ -43,7 +43,7 @@ LowerOrderDefinition MakeDefinition(const Geometry<Node>&           rDisplacemen
 {
     auto nodes = PointerVector<Node>{};
     for (const auto index : rPressureNodeIndices) {
-        nodes.push_back(rDisplacementGeometry.pGetPoint(index));
+        nodes.push_back(rDisplacementGeometry.Points()(index));
     }
     return {Kratos::make_shared<TLowerOrderGeometry>(nodes), rPressureNodeIndices};
 }
@@ -56,8 +56,8 @@ std::size_t GetEdgeNodeNextToLowestIdCorner(const Geometry<Node>& rGeometry,
                                             std::size_t           EdgeNodeNextToA,
                                             std::size_t           EdgeNodeNextToB)
 {
-    const auto p_corner_a = rGeometry.pGetPoint(CornerA);
-    const auto p_corner_b = rGeometry.pGetPoint(CornerB);
+    const auto p_corner_a = rGeometry.Points()(CornerA);
+    const auto p_corner_b = rGeometry.Points()(CornerB);
     if (!p_corner_a || !p_corner_b) return EdgeNodeNextToA;
 
     return p_corner_a->Id() < p_corner_b->Id() ? EdgeNodeNextToA : EdgeNodeNextToB;
@@ -145,7 +145,7 @@ LowerOrderPressureBasis::LowerOrderPressureBasis(const Geometry<Node>& rDisplace
     const auto definition = GetLowerOrderDefinition(rDisplacementGeometry);
 
     for (const auto index : definition.pressure_node_indices) {
-        mPressureNodes.push_back(rDisplacementGeometry.pGetPoint(index));
+        mPressureNodes.push_back(rDisplacementGeometry.Points()(index));
     }
     for (std::size_t i = 0; i < rDisplacementGeometry.PointsNumber(); ++i) {
         if (std::ranges::find(definition.pressure_node_indices, i) ==
