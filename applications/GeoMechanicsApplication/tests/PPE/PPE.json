@@ -1,0 +1,1085 @@
+{
+  "name": "PPE",
+  "layered_soil": true,
+  "dimension": 2,
+  "unit_system": "SI",
+  "section_offset": 0,
+  "domain": {
+    "x0": 0,
+    "x1": 20,
+    "z0": -10,
+    "z1": 10,
+    "y_top": 0,
+    "y_bottom": -15
+  },
+  "materials": [
+    {
+      "constitutive_law": "GeoLinearElasticPlaneStrain2DLaw",
+      "variables": {
+        "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+        "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+        "SATURATED_SATURATION": 1,
+        "RESIDUAL_SATURATION": 1e-10
+      },
+      "tables": {},
+      "id": "clay",
+      "name": "clay",
+      "color": "#d8c48a",
+      "r_inter": 0.7,
+      "interface_permeability": "Neutral"
+    }
+  ],
+  "layers": [],
+  "loads": [],
+  "beam_sections": [],
+  "panel_sections": [],
+  "beams": [],
+  "anchor_sections": [],
+  "anchors": [],
+  "interface_sections": [],
+  "interfaces": [],
+  "interface_sides": "screen",
+  "drawn_phreatic_lines": "whole_soil",
+  "normal_loads": [],
+  "water": null,
+  "fluid": {
+    "bulk_modulus": null,
+    "dynamic_viscosity": null
+  },
+  "soil_water": {},
+  "boundary_conditions": [
+    {
+      "id": "fixed_bottom",
+      "name": "Fixed bottom",
+      "kind": "displacement",
+      "on": "face",
+      "face": "bottom",
+      "part": null,
+      "points": null,
+      "fixed": [
+        true,
+        true,
+        true
+      ],
+      "active": true
+    },
+    {
+      "id": "roller_left",
+      "name": "Roller left",
+      "kind": "displacement",
+      "on": "face",
+      "face": "left",
+      "part": null,
+      "points": null,
+      "fixed": [
+        true,
+        false,
+        false
+      ],
+      "active": true
+    },
+    {
+      "id": "roller_right",
+      "name": "Roller right",
+      "kind": "displacement",
+      "on": "face",
+      "face": "right",
+      "part": null,
+      "points": null,
+      "fixed": [
+        true,
+        false,
+        false
+      ],
+      "active": true
+    },
+    {
+      "id": "roller_front",
+      "name": "Roller front",
+      "kind": "displacement",
+      "on": "face",
+      "face": "front",
+      "part": null,
+      "points": null,
+      "fixed": [
+        false,
+        false,
+        true
+      ],
+      "active": true
+    },
+    {
+      "id": "roller_back",
+      "name": "Roller back",
+      "kind": "displacement",
+      "on": "face",
+      "face": "back",
+      "part": null,
+      "points": null,
+      "fixed": [
+        false,
+        false,
+        true
+      ],
+      "active": true
+    }
+  ],
+  "gravity_acceleration": 9.81,
+  "mesh": {
+    "element_size": 2.5,
+    "order": 2,
+    "algorithm_3d": "delaunay",
+    "algorithm_2d": "frontal",
+    "optimization": "gmsh",
+    "smoothing": 10,
+    "curvature_points": 16,
+    "size_min_factor": 0.05,
+    "second_order_linear": true,
+    "body_sizes": {},
+    "size_bands": {},
+    "refinements": []
+  },
+  "custom_parts": [
+    {
+      "key": "drawn_0",
+      "label": "Laag 1",
+      "color": "#d8c48a",
+      "source": "gui",
+      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\dbc41b9185d74ec4937f1e89442eb41e.brep",
+      "recipe": {
+        "kind": "polygon_extrude",
+        "vertices": [
+          [
+            -35,
+            -12.2,
+            -10
+          ],
+          [
+            0,
+            -12.2,
+            -10
+          ],
+          [
+            5,
+            -12.9,
+            -10
+          ],
+          [
+            13,
+            -12.7,
+            -10
+          ],
+          [
+            20,
+            -12.4,
+            -10
+          ],
+          [
+            34,
+            -12.5,
+            -10
+          ],
+          [
+            50,
+            -12.9,
+            -10
+          ],
+          [
+            78,
+            -13,
+            -10
+          ],
+          [
+            90,
+            -13,
+            -10
+          ],
+          [
+            90,
+            -25,
+            -10
+          ],
+          [
+            -35,
+            -25,
+            -10
+          ]
+        ],
+        "extrusion": [
+          0,
+          0,
+          20
+        ],
+        "label": "Laag 1",
+        "material": "clay"
+      },
+      "imported_from": null,
+      "mat": "clay",
+      "bbox": [
+        -35.0000001,
+        -25.0000001,
+        -10.0000001,
+        90.0000001,
+        -12.1999999,
+        10.0000001
+      ]
+    },
+    {
+      "key": "drawn_1",
+      "label": "Laag 2",
+      "color": "#d8c48a",
+      "source": "gui",
+      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\5107c5fdb06a46f7a74a24617c6c237a.brep",
+      "recipe": {
+        "kind": "polygon_extrude",
+        "vertices": [
+          [
+            -35,
+            -11.7,
+            -10
+          ],
+          [
+            0,
+            -11,
+            -10
+          ],
+          [
+            5,
+            -12.4,
+            -10
+          ],
+          [
+            13,
+            -12.1,
+            -10
+          ],
+          [
+            20,
+            -11.8,
+            -10
+          ],
+          [
+            34,
+            -12,
+            -10
+          ],
+          [
+            50,
+            -12.4,
+            -10
+          ],
+          [
+            90,
+            -12.4,
+            -10
+          ],
+          [
+            90,
+            -13,
+            -10
+          ],
+          [
+            78,
+            -13,
+            -10
+          ],
+          [
+            50,
+            -12.9,
+            -10
+          ],
+          [
+            34,
+            -12.5,
+            -10
+          ],
+          [
+            20,
+            -12.4,
+            -10
+          ],
+          [
+            13,
+            -12.7,
+            -10
+          ],
+          [
+            5,
+            -12.9,
+            -10
+          ],
+          [
+            0,
+            -12.2,
+            -10
+          ],
+          [
+            -35,
+            -12.2,
+            -10
+          ]
+        ],
+        "extrusion": [
+          0,
+          0,
+          20
+        ],
+        "label": "Laag 2",
+        "material": "clay"
+      },
+      "imported_from": null,
+      "mat": "clay",
+      "bbox": [
+        -35.0000001,
+        -13.0000001,
+        -10.0000001,
+        90.0000001,
+        -10.9999999,
+        10.0000001
+      ]
+    },
+    {
+      "key": "drawn_2",
+      "label": "Laag 3",
+      "color": "#d8c48a",
+      "source": "gui",
+      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\6131a9938fca4ddbb25bea70718e3d11.brep",
+      "recipe": {
+        "kind": "polygon_extrude",
+        "vertices": [
+          [
+            -35,
+            -9.8,
+            -10
+          ],
+          [
+            0,
+            -9.8,
+            -10
+          ],
+          [
+            5,
+            -10.3,
+            -10
+          ],
+          [
+            13,
+            -9.9,
+            -10
+          ],
+          [
+            20,
+            -9.6,
+            -10
+          ],
+          [
+            34,
+            -9.1,
+            -10
+          ],
+          [
+            50,
+            -12.4,
+            -10
+          ],
+          [
+            34,
+            -12,
+            -10
+          ],
+          [
+            20,
+            -11.8,
+            -10
+          ],
+          [
+            13,
+            -12.1,
+            -10
+          ],
+          [
+            5,
+            -12.4,
+            -10
+          ],
+          [
+            0,
+            -11.7,
+            -10
+          ],
+          [
+            -35,
+            -11.7,
+            -10
+          ]
+        ],
+        "extrusion": [
+          0,
+          0,
+          20
+        ],
+        "label": "Laag 3",
+        "material": "clay"
+      },
+      "imported_from": null,
+      "mat": "clay",
+      "bbox": [
+        -35.0000001,
+        -12.4000001,
+        -10.0000001,
+        50.0000001,
+        -9.0999999,
+        10.0000001
+      ]
+    },
+    {
+      "key": "drawn_3",
+      "label": "Laag 4",
+      "color": "#d8c48a",
+      "source": "gui",
+      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\acc05af455074e66ac0b9414586d0898.brep",
+      "recipe": {
+        "kind": "polygon_extrude",
+        "vertices": [
+          [
+            -35,
+            -8,
+            -10
+          ],
+          [
+            0,
+            -8,
+            -10
+          ],
+          [
+            5,
+            -8.6,
+            -10
+          ],
+          [
+            13,
+            -7.8,
+            -10
+          ],
+          [
+            20,
+            -6.9,
+            -10
+          ],
+          [
+            34,
+            -5.2,
+            -10
+          ],
+          [
+            50,
+            -8.4,
+            -10
+          ],
+          [
+            78,
+            -8.6,
+            -10
+          ],
+          [
+            90,
+            -8.6,
+            -10
+          ],
+          [
+            90,
+            -9.6,
+            -10
+          ],
+          [
+            78,
+            -9.6,
+            -10
+          ],
+          [
+            50,
+            -9.2,
+            -10
+          ],
+          [
+            34,
+            -9.1,
+            -10
+          ],
+          [
+            20,
+            -9.6,
+            -10
+          ],
+          [
+            13,
+            -9.9,
+            -10
+          ],
+          [
+            5,
+            -10.3,
+            -10
+          ],
+          [
+            0,
+            -9.8,
+            -10
+          ],
+          [
+            -35,
+            -9.8,
+            -10
+          ]
+        ],
+        "extrusion": [
+          0,
+          0,
+          20
+        ],
+        "label": "Laag 4",
+        "material": "clay"
+      },
+      "imported_from": null,
+      "mat": "clay",
+      "bbox": [
+        -35.0000001,
+        -10.3000001,
+        -10.0000001,
+        90.0000001,
+        -5.1999999,
+        10.0000001
+      ]
+    },
+    {
+      "key": "drawn_4",
+      "label": "Laag 5",
+      "color": "#d8c48a",
+      "source": "gui",
+      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\36e8d157a8ed4a0ca42756ef76718d5d.brep",
+      "recipe": {
+        "kind": "polygon_extrude",
+        "vertices": [
+          [
+            34,
+            -9.1,
+            -10
+          ],
+          [
+            50,
+            -10.2,
+            -10
+          ],
+          [
+            78,
+            -10.5,
+            -10
+          ],
+          [
+            90,
+            -10.5,
+            -10
+          ],
+          [
+            90,
+            -12.4,
+            -10
+          ],
+          [
+            50,
+            -12.4,
+            -10
+          ]
+        ],
+        "extrusion": [
+          0,
+          0,
+          20
+        ],
+        "label": "Laag 5",
+        "material": "clay"
+      },
+      "imported_from": null,
+      "mat": "clay",
+      "bbox": [
+        33.9999999,
+        -12.4000001,
+        -10.0000001,
+        90.0000001,
+        -9.0999999,
+        10.0000001
+      ]
+    },
+    {
+      "key": "drawn_5",
+      "label": "Laag 6",
+      "color": "#d8c48a",
+      "source": "gui",
+      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\abc7a35d757d41f999f1cb8cb9240b7c.brep",
+      "recipe": {
+        "kind": "polygon_extrude",
+        "vertices": [
+          [
+            34,
+            -9.1,
+            -10
+          ],
+          [
+            50,
+            -9.2,
+            -10
+          ],
+          [
+            78,
+            -9.6,
+            -10
+          ],
+          [
+            90,
+            -9.6,
+            -10
+          ],
+          [
+            90,
+            -10.5,
+            -10
+          ],
+          [
+            78,
+            -10.5,
+            -10
+          ],
+          [
+            50,
+            -10.2,
+            -10
+          ]
+        ],
+        "extrusion": [
+          0,
+          0,
+          20
+        ],
+        "label": "Laag 6",
+        "material": "clay"
+      },
+      "imported_from": null,
+      "mat": "clay",
+      "bbox": [
+        33.9999999,
+        -10.5000001,
+        -10.0000001,
+        90.0000001,
+        -9.0999999,
+        10.0000001
+      ]
+    },
+    {
+      "key": "drawn_6",
+      "label": "Laag 7",
+      "color": "#d8c48a",
+      "source": "gui",
+      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\ad2ece486be447949cfbac87d6112eb9.brep",
+      "recipe": {
+        "kind": "polygon_extrude",
+        "vertices": [
+          [
+            34,
+            -5.2,
+            -10
+          ],
+          [
+            50,
+            -6.5,
+            -10
+          ],
+          [
+            78,
+            -8.6,
+            -10
+          ],
+          [
+            50,
+            -8.4,
+            -10
+          ]
+        ],
+        "extrusion": [
+          0,
+          0,
+          20
+        ],
+        "label": "Laag 7",
+        "material": "clay"
+      },
+      "imported_from": null,
+      "mat": "clay",
+      "bbox": [
+        33.9999999,
+        -8.600000099999999,
+        -10.0000001,
+        78.0000001,
+        -5.1999999,
+        10.0000001
+      ]
+    },
+    {
+      "key": "drawn_7",
+      "label": "Laag 8",
+      "color": "#d8c48a",
+      "source": "gui",
+      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\34a5ae283a544620a25f004d4a1b948c.brep",
+      "recipe": {
+        "kind": "polygon_extrude",
+        "vertices": [
+          [
+            -35,
+            -5.7,
+            -10
+          ],
+          [
+            0,
+            -5.7,
+            -10
+          ],
+          [
+            5,
+            -5.9,
+            -10
+          ],
+          [
+            13,
+            -5.1,
+            -10
+          ],
+          [
+            20,
+            -3.7,
+            -10
+          ],
+          [
+            34,
+            -0.5,
+            -10
+          ],
+          [
+            50,
+            -4.1,
+            -10
+          ],
+          [
+            78,
+            -4,
+            -10
+          ],
+          [
+            90,
+            -4,
+            -10
+          ],
+          [
+            90,
+            -8.6,
+            -10
+          ],
+          [
+            78,
+            -8.6,
+            -10
+          ],
+          [
+            50,
+            -6.5,
+            -10
+          ],
+          [
+            34,
+            -5.2,
+            -10
+          ],
+          [
+            20,
+            -6.9,
+            -10
+          ],
+          [
+            13,
+            -7.8,
+            -10
+          ],
+          [
+            5,
+            -8.6,
+            -10
+          ],
+          [
+            0,
+            -8,
+            -10
+          ],
+          [
+            -35,
+            -8,
+            -10
+          ]
+        ],
+        "extrusion": [
+          0,
+          0,
+          20
+        ],
+        "label": "Laag 8",
+        "material": "clay"
+      },
+      "imported_from": null,
+      "mat": "clay",
+      "bbox": [
+        -35.0000001,
+        -8.600000099999999,
+        -10.0000001,
+        90.0000001,
+        -0.4999999,
+        10.0000001
+      ]
+    },
+    {
+      "key": "drawn_8",
+      "label": "Laag 9",
+      "color": "#d8c48a",
+      "source": "gui",
+      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\0bf1fe00ab324a4ba45049aaa3e65849.brep",
+      "recipe": {
+        "kind": "polygon_extrude",
+        "vertices": [
+          [
+            34,
+            -0.5,
+            -10
+          ],
+          [
+            90,
+            -0.5,
+            -10
+          ],
+          [
+            90,
+            -4,
+            -10
+          ],
+          [
+            78,
+            -4,
+            -10
+          ],
+          [
+            50,
+            -4.1,
+            -10
+          ]
+        ],
+        "extrusion": [
+          0,
+          0,
+          20
+        ],
+        "label": "Laag 9",
+        "material": "clay"
+      },
+      "imported_from": null,
+      "mat": "clay",
+      "bbox": [
+        33.9999999,
+        -4.1000001,
+        -10.0000001,
+        90.0000001,
+        -0.4999999,
+        10.0000001
+      ]
+    },
+    {
+      "key": "drawn_9",
+      "label": "laag 10 nieuw",
+      "color": "#d8c48a",
+      "source": "gui",
+      "source_file": "C:\\Users\\faasse\\styxkratos\\.venv\\Lib\\site-packages\\.data\\fde59232e8cf486da9c85a911cc4dc6a.brep",
+      "recipe": {
+        "kind": "polygon_extrude",
+        "label": "laag 10 nieuw",
+        "material": "clay",
+        "vertices": [
+          [
+            34,
+            -0.5,
+            -10
+          ],
+          [
+            90,
+            -0.5,
+            -10
+          ],
+          [
+            90,
+            0,
+            -10
+          ],
+          [
+            34,
+            0,
+            -10
+          ]
+        ],
+        "extrusion": [
+          0,
+          0,
+          20
+        ],
+        "replace": "drawn_9"
+      },
+      "imported_from": null,
+      "mat": "clay",
+      "bbox": [
+        33.9999999,
+        -0.5000001,
+        -10.0000001,
+        90.0000001,
+        1.0000000000000002e-7,
+        10.0000001
+      ]
+    },
+    {
+      "key": "drawn_10",
+      "label": "laag 11 nieuw:",
+      "color": "#d8c48a",
+      "source": "gui",
+      "source_file": "C:\\Users\\faasse\\styxkratos\\.venv\\Lib\\site-packages\\.data\\31aad83fd99f48fcae1a6f8e5de57716.brep",
+      "recipe": {
+        "kind": "polygon_extrude",
+        "label": "laag 11 nieuw:",
+        "material": "clay",
+        "vertices": [
+          [
+            -22.5,
+            0,
+            -10
+          ],
+          [
+            0,
+            0,
+            -10
+          ],
+          [
+            12.5,
+            5,
+            -10
+          ],
+          [
+            21.5,
+            5,
+            -10
+          ],
+          [
+            34,
+            0,
+            -10
+          ],
+          [
+            34,
+            -0.5,
+            -10
+          ],
+          [
+            20,
+            -3.7,
+            -10
+          ],
+          [
+            13,
+            -5.1,
+            -10
+          ],
+          [
+            5,
+            -5.9,
+            -10
+          ],
+          [
+            0,
+            -5.7,
+            -10
+          ],
+          [
+            -35,
+            -5.7,
+            -10
+          ],
+          [
+            -35,
+            0,
+            -10
+          ]
+        ],
+        "extrusion": [
+          0,
+          0,
+          20
+        ],
+        "replace": "drawn_10"
+      },
+      "imported_from": null,
+      "mat": "clay",
+      "bbox": [
+        -35.0000001,
+        -5.900000100000001,
+        -10.0000001,
+        34.0000001,
+        5.0000001,
+        10.0000001
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "id": "initial",
+      "name": "Initial stage",
+      "parent": null,
+      "calculation": "mechanical",
+      "stress_initialisation": "gravity",
+      "time_integration": "static",
+      "loading": "Staged construction",
+      "activate": [],
+      "deactivate": [],
+      "reset_displacements": false,
+      "convergence_criterion": "residual_criterion",
+      "max_iterations": 15,
+      "tolerated_error": 0.0001,
+      "absolute_tolerance": 1e-9,
+      "start_time": 0,
+      "duration": 1,
+      "time_step": 1,
+      "solver_settings": {}
+    }
+  ],
+  "deck": null,
+  "soil_body_keys": [],
+  "soil_body_labels": {},
+  "soil_body_materials": {},
+  "stageable_parts": [
+    "drawn_0",
+    "drawn_1",
+    "drawn_2",
+    "drawn_3",
+    "drawn_4",
+    "drawn_5",
+    "drawn_6",
+    "drawn_7",
+    "drawn_8",
+    "drawn_9",
+    "drawn_10",
+    "fixed_bottom",
+    "roller_left",
+    "roller_right",
+    "roller_front",
+    "roller_back"
+  ],
+  "model_strategies": {}
+}
