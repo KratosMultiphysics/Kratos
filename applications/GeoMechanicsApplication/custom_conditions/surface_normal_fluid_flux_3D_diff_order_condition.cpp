@@ -57,7 +57,7 @@ void SurfaceNormalFluidFlux3DDiffOrderCondition::CalculateConditionVector(Condit
 {
     KRATOS_TRY
     const auto nodal_normal_fluid_flux_vector =
-        VariablesUtilities::GetNodalValues(*mpPressureGeometry, NORMAL_FLUID_FLUX);
+        VariablesUtilities::GetNodalValues(mPressureBasis.GetPressureNodes(), NORMAL_FLUID_FLUX);
     rVariables.ConditionVector =
         ScalarVector{1, std::inner_product(rVariables.Np.cbegin(), rVariables.Np.cend(),
                                            nodal_normal_fluid_flux_vector.cbegin(), 0.0)};
@@ -68,7 +68,7 @@ void SurfaceNormalFluidFlux3DDiffOrderCondition::CalculateAndAddConditionForce(V
                                                                                ConditionVariables& rVariables)
 {
     const SizeType num_u_nodes = GetGeometry().PointsNumber();
-    for (SizeType node = 0; node < mpPressureGeometry->PointsNumber(); ++node) {
+    for (SizeType node = 0; node < mPressureBasis.GetNumberOfPressureNodes(); ++node) {
         rRightHandSideVector[num_u_nodes * 3 + node] -=
             rVariables.Np[node] * rVariables.ConditionVector[0] * rVariables.IntegrationCoefficient;
     }

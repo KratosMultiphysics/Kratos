@@ -14,6 +14,7 @@
 #pragma once
 
 #include "custom_elements/U_Pw_base_element.h"
+#include "custom_utilities/lower_order_pressure_basis.h"
 #include "includes/default_interface.h"
 #include "includes/kratos_export_api.h"
 #include "includes/smart_pointers.h"
@@ -233,16 +234,9 @@ protected:
     [[nodiscard]] SizeType GetNumberOfDOF() const override;
 
 private:
-    GeometryType::Pointer mpPressureGeometry;
+    LowerOrderPressureBasis mPressureBasis;
 
     [[nodiscard]] DofsVectorType GetDofs() const override;
-
-    /**
-     * @brief Sets the up the pressure geometry pointer object
-     * This function sets the pointer for the auxiliary geometry for the pressure problem
-     * The pressure geometry pointer is set according to the element geometry number of nodes and dimension
-     */
-    void SetUpPressureGeometryPointer();
 
     // Serialization
 

@@ -19,7 +19,10 @@
 #include "custom_retention/saturated_law.h"
 #include "custom_utilities/registration_utilities.hpp"
 #include "custom_utilities/ublas_utilities.h"
+#include "geo_mechanics_application_constants.h"
 #include "geo_mechanics_application_variables.h"
+#include "geometries/triangle_2d_10.h"
+#include "geometries/triangle_2d_15.h"
 #include "test_setup_utilities/element_setup_utilities.hpp"
 #include "tests/cpp_tests/geo_mechanics_fast_suite.h"
 #include "tests/cpp_tests/stub_constitutive_law.h"
@@ -316,6 +319,120 @@ KRATOS_TEST_CASE_IN_SUITE(SmallStrainUPwDiffOrderElement_CalculatesFluidFluxVect
     const array_1d<double, 3> expected_fluid_flux{0., -9.084, 0.}; // sign follows PORE_PRESSURE_SIGN_FACTOR
     for (const auto& fluid_flux : fluid_fluxes)
         KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(fluid_flux, expected_fluid_flux, Defaults::relative_tolerance);
+}
+
+namespace
+{
+
+template <typename TGeometry, typename TPressureFunction>
+std::vector<array_1d<double, 3>> CalculateFluidFluxesForPressureField(const std::vector<Point>& rReferencePoints,
+                                                                      const TPressureFunction& rPressure,
+                                                                      std::vector<array_1d<double, 3>>& rIntegrationPointCoordinates)
+{
+    // A straight-sided element that is not the reference triangle, such that the Jacobian is not the identity
+    auto points = std::vector<Point>{};
+    for (const auto& r_point : rReferencePoints) {
+        points.emplace_back(1.0 + 2.0 * r_point.X() + 0.5 * r_point.Y(),
+                            -2.0 + 0.3 * r_point.X() + 1.5 * r_point.Y(), 0.0);
+    }
+    auto nodes     = ElementSetupUtilities::GenerateNodes(points);
+    auto p_element = make_intrusive<SmallStrainUPwDiffOrderElement>(
+        1, Kratos::make_shared<TGeometry>(nodes), CreatePropertiesForUPwDiffOrderElementTest(),
+        std::make_unique<PlaneStrainStressState>());
+    ElementSetupUtilities::AddVariablesToNodes(
+        nodes,
+        Geo::ConstVariableDataRefs{std::cref(WATER_PRESSURE), std::cref(DT_WATER_PRESSURE),
+                                   std::cref(DISPLACEMENT), std::cref(VELOCITY), std::cref(ACCELERATION),
+                                   std::cref(VOLUME_ACCELERATION), std::cref(HYDRAULIC_DISCHARGE)},
+        Geo::ConstVariableRefs{std::cref(WATER_PRESSURE), std::cref(DISPLACEMENT_X), std::cref(DISPLACEMENT_Y)});
+
+    const auto zero_values = array_1d<double, 3>{0.0, 0.0, 0.0};
+    for (auto& r_node : nodes) {
+        r_node.SetBufferSize(2);
+        r_node.FastGetSolutionStepValue(DISPLACEMENT)        = zero_values;
+        r_node.FastGetSolutionStepValue(VELOCITY)            = zero_values;
+        r_node.FastGetSolutionStepValue(VOLUME_ACCELERATION) = zero_values;
+        r_node.FastGetSolutionStepValue(DT_WATER_PRESSURE)   = 0.0;
+        r_node.FastGetSolutionStepValue(WATER_PRESSURE)      = rPressure(r_node.X(), r_node.Y());
+    }
+
+    const auto process_info = ProcessInfo{};
+    p_element->Initialize(process_info);
+    auto result = std::vector<array_1d<double, 3>>{};
+    p_element->CalculateOnIntegrationPoints(FLUID_FLUX_VECTOR, result, process_info);
+
+    const auto& r_geometry = p_element->GetGeometry();
+    rIntegrationPointCoordinates.clear();
+    for (const auto& r_integration_point : r_geometry.IntegrationPoints(p_element->GetIntegrationMethod())) {
+        auto global_coordinates = array_1d<double, 3>{};
+        r_geometry.GlobalCoordinates(global_coordinates, r_integration_point.Coordinates());
+        rIntegrationPointCoordinates.push_back(global_coordinates);
+    }
+    return result;
+}
+
+// Without gravity and with a saturated soil: q = (k / mu) * grad(p), with k / mu = 9.084e-6 / 1.0e-2
+array_1d<double, 3> ExpectedFluidFlux(double DpDx, double DpDy)
+{
+    constexpr auto permeability_over_viscosity = 9.084e-6 / 1.0e-2;
+    return array_1d<double, 3>{PORE_PRESSURE_SIGN_FACTOR * permeability_over_viscosity * DpDx,
+                               PORE_PRESSURE_SIGN_FACTOR * permeability_over_viscosity * DpDy, 0.0};
+}
+
+} // namespace
+
+KRATOS_TEST_CASE_IN_SUITE(SmallStrainUPwDiffOrderElement_T10FluidFluxFollowsGradientOfQuadraticPressure,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Arrange
+    const auto pressure = [](double x_coord, double y_coord) {
+        return 1.0e4 + 2.0e3 * x_coord - 3.0e3 * y_coord + 4.0e2 * x_coord * x_coord -
+               5.0e2 * x_coord * y_coord + 6.0e2 * y_coord * y_coord;
+    };
+
+    // Act
+    auto       integration_point_coordinates = std::vector<array_1d<double, 3>>{};
+    const auto fluid_fluxes = CalculateFluidFluxesForPressureField<Triangle2D10<Node>>(
+        ElementSetupUtilities::CreatePointsFor2D10NElement(), pressure, integration_point_coordinates);
+
+    // Assert
+    ASSERT_EQ(fluid_fluxes.size(), integration_point_coordinates.size());
+    for (std::size_t i = 0; i < fluid_fluxes.size(); ++i) {
+        const auto x = integration_point_coordinates[i][0];
+        const auto y = integration_point_coordinates[i][1];
+        KRATOS_EXPECT_VECTOR_NEAR(
+            fluid_fluxes[i],
+            ExpectedFluidFlux(2.0e3 + 8.0e2 * x - 5.0e2 * y, -3.0e3 - 5.0e2 * x + 1.2e3 * y), 1e-10)
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(SmallStrainUPwDiffOrderElement_T15FluidFluxFollowsGradientOfCubicPressure,
+                          KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Arrange
+    const auto pressure = [](double x_coord, double y_coord) {
+        return 1.0e4 + 2.0e3 * x_coord - 3.0e3 * y_coord + 4.0e2 * x_coord * x_coord -
+               5.0e2 * x_coord * y_coord + 6.0e2 * y_coord * y_coord +
+               7.0e1 * x_coord * x_coord * x_coord - 8.0e1 * x_coord * x_coord * y_coord +
+               9.0e1 * x_coord * y_coord * y_coord - 1.0e2 * y_coord * y_coord * y_coord;
+    };
+
+    // Act
+    auto       integration_point_coordinates = std::vector<array_1d<double, 3>>{};
+    const auto fluid_fluxes = CalculateFluidFluxesForPressureField<Triangle2D15<Node>>(
+        ElementSetupUtilities::CreatePointsFor2D15NElement(), pressure, integration_point_coordinates);
+
+    // Assert
+    ASSERT_EQ(fluid_fluxes.size(), integration_point_coordinates.size());
+    for (std::size_t i = 0; i < fluid_fluxes.size(); ++i) {
+        const auto x = integration_point_coordinates[i][0];
+        const auto y = integration_point_coordinates[i][1];
+        KRATOS_EXPECT_VECTOR_NEAR(
+            fluid_fluxes[i],
+            ExpectedFluidFlux(2.0e3 + 8.0e2 * x - 5.0e2 * y + 2.1e2 * x * x - 1.6e2 * x * y + 9.0e1 * y * y,
+                              -3.0e3 - 5.0e2 * x + 1.2e3 * y - 8.0e1 * x * x + 1.8e2 * x * y - 3.0e2 * y * y),
+            1e-10)
+    }
 }
 
 KRATOS_TEST_CASE_IN_SUITE(SmallStrainUPwDiffOrderElement_SetValuesOnIntegrationPoints, KratosGeoMechanicsFastSuiteWithoutKernel)
@@ -818,6 +935,26 @@ Element::Pointer Create3D27(ModelPart& rModelPart, const Properties::Pointer& rP
         std::make_unique<ThreeDimensionalStressState>());
 }
 
+Element::Pointer Create2D10(ModelPart& rModelPart, const Properties::Pointer& rProperties)
+{
+    PointerVector<Node> nodes;
+    for (int i = 0; i < 10; ++i)
+        nodes.push_back(rModelPart.CreateNewNode(i + 1, 0.0, 0.0, 0.0));
+    return make_intrusive<SmallStrainUPwDiffOrderElement>(
+        1, Geometry<Node>::Pointer(std::make_shared<Triangle2D10<Node>>(nodes)), rProperties,
+        std::make_unique<PlaneStrainStressState>());
+}
+
+Element::Pointer Create2D15(ModelPart& rModelPart, const Properties::Pointer& rProperties)
+{
+    PointerVector<Node> nodes;
+    for (int i = 0; i < 15; ++i)
+        nodes.push_back(rModelPart.CreateNewNode(i + 1, 0.0, 0.0, 0.0));
+    return make_intrusive<SmallStrainUPwDiffOrderElement>(
+        1, Geometry<Node>::Pointer(std::make_shared<Triangle2D15<Node>>(nodes)), rProperties,
+        std::make_unique<PlaneStrainStressState>());
+}
+
 // Parameter set for each instantiation (for brevity, only 2D6 and 2D8 are fully filled; others can be extended similarly)
 const std::vector<DiffOrderElementTestParam> diff_order_element_params = {
     {"2D6", Create2D6, {3, 4, 5}, {5.0, 15.0, 10.0}},
@@ -833,6 +970,11 @@ const std::vector<DiffOrderElementTestParam> diff_order_element_params = {
      {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26},
      {5.0, 15.0, 25.0, 15.0, 20.0, 30.0, 40.0, 50.0, 45.0, 55.0, 65.0, 55.0, 15.0, 25.0, 35.0, 45.0,
       35.0, 55.0, 35.0}},
+    // Quadratic pressure interpolated from the corner nodes and, per edge, the edge node next to
+    // the corner with the lowest Id: nodes 3, 5 and 8
+    {"2D10", Create2D10, {4, 6, 7, 9}, {100.0 / 3.0, 160.0 / 3.0, 260.0 / 3.0, 235.0 / 3.0}},
+    // Cubic pressure interpolated from the pressure nodes 0, 1, 2, 3, 5, 6, 8, 9, 11 and 12
+    {"2D15", Create2D15, {4, 7, 10, 13, 14}, {155.0 / 3.0, 265.0 / 3.0, 130.0, 325.0 / 3.0, 380.0 / 3.0}},
 };
 
 class DiffOrderElementTests : public ::testing::TestWithParam<DiffOrderElementTestParam>

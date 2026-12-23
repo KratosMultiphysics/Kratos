@@ -19,6 +19,15 @@ $$ u_{x,1}, u_{y,1}, u_{x,2}, u_{y,2}, \dots, u_{x,6}, u_{y,6}, p_1, p_2, p_3 $$
 
 where the directions of the displacements are denoted by a suffix (here either $x$ or $y$), and the node number is also added as a suffix. Note that in this case, there are only three pore water pressure DOF (due to the diff order nature of the element). For a non-diff order quadratic element the above list of DOF is appended by $p_4$, $p_5$, and $p_6$.
 
+For most diff order elements, the pore water pressure DOF are located at the corner nodes. The cubic and quartic triangles have no nodes at the positions of the standard lower-order Lagrange nodes. Therefore, their pore water pressure DOF are located at a subset of their nodes that uniquely defines the lower-order pressure polynomial and that is shared by neighboring elements:
+
+| Element | Displacement | Pore water pressure | Nodes with pore water pressure DOF (1-based) |
+|---------|--------------|---------------------|----------------------------------------------|
+| 10-noded triangle | cubic | quadratic | the three corner nodes and, per edge, the edge node next to the corner node with the lowest node Id |
+| 15-noded triangle | quartic | cubic | the three corner nodes, the edge nodes at a quarter and three quarters of each edge (nodes 4, 6, 7, 9, 10 and 12), and interior node 13 |
+
+The diff order line conditions follow the edges of these elements: a 4-noded line uses its end nodes and the inner node next to the end node with the lowest node Id, and a 5-noded line uses its end nodes and nodes 3 and 5. In all cases, the pressure shape functions are expressed in terms of the displacement shape functions and are evaluated at the displacement integration points. The pressure gradients are mapped with the Jacobian of the geometry that is interpolated with the pressure shape functions through the nodes with pore water pressure DOF. For example, the gradients of a 6-noded triangle are those of the 3-noded triangle through its corner nodes. In this way, a linearly varying pore water pressure, such as a hydrostatic one, is reproduced exactly when the edges of the element are curved. After each solution step, the pore water pressures at the remaining nodes are interpolated for output purposes.
+
 The governing equations for the U-Pw continuum elements in matrix form are:
 
 $$ \begin{bmatrix} M & 0 \\
