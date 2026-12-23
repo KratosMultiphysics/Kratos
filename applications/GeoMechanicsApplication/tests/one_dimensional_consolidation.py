@@ -1,3 +1,4 @@
+import json
 import math
 import os
 import shutil
@@ -142,6 +143,39 @@ class KratosGeoMechanics1DConsolidationCppRoute(OneDimensionalConsolidationTestB
 
         status = run_geo_settlement.run_stages(self.test_path, self.project_parameters_filenames)
         self.assertEqual(status, 0)
+
+        self._check_relative_water_pressures()
+        self._check_degree_of_consolidation()
+
+
+class KratosGeoMechanics1DConsolidationQuasiNewtonRebuildLevel0(OneDimensionalConsolidationTestBase):
+    """
+    The time step size increases within each stage. Therefore, the initial matrix of the quasi-Newton strategy must be
+    rebuilt, even though the rebuild level is 0. Otherwise, the analysis does not converge.
+    """
+    def _get_test_dir_name(self):
+        return "quasi_newton_rebuild_level_0"
+
+
+    def setUp(self):
+        super().setUp()
+
+        for filename in self.project_parameters_filenames:
+            file_path = os.path.join(self.test_path, filename)
+            with open(file_path, "r") as f:
+                project_parameters = json.load(f)
+
+            solver_settings = project_parameters["solver_settings"]
+            solver_settings["strategy_type"] = "quasi_newton"
+            solver_settings["quasi_newton_type"] = "lbfgs"
+            solver_settings["rebuild_level"] = 0
+
+            with open(file_path, "w") as f:
+                json.dump(project_parameters, f, indent=4)
+
+
+    def test_1d_consolidation(self):
+        run_multiple_stages.run_stages(self.test_path, self.number_of_stages)
 
         self._check_relative_water_pressures()
         self._check_degree_of_consolidation()
