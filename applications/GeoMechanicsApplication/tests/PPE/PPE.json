@@ -19,11 +19,16 @@
         "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
         "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
         "SATURATED_SATURATION": 1,
-        "RESIDUAL_SATURATION": 1e-10
+        "RESIDUAL_SATURATION": 1e-10,
+        "YOUNG_MODULUS": 35000000,
+        "POISSON_RATIO": 0.2,
+        "POROSITY": 0.2,
+        "DENSITY_SOLID": 2293.58,
+        "K0_NC": 0.484
       },
       "tables": {},
       "id": "clay",
-      "name": "clay",
+      "name": "Sand pleistocene",
       "color": "#d8c48a",
       "r_inter": 0.7,
       "interface_permeability": "Neutral"
