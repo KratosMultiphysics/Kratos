@@ -507,10 +507,10 @@ class KratosGeoMechanicsUPwInterfaceTests(KratosUnittest.TestCase):
     ):
 
         interface_path = test_helper.get_file_path(
-            os.path.join("upw_interface", interface_case_name)
+            os.path.join("upw_interface_tests", interface_case_name)
         )
         soil_path = test_helper.get_file_path(
-            os.path.join("upw_interface", soil_case_name)
+            os.path.join("upw_interface_tests", soil_case_name)
         )
 
         interface_output = self._run_two_stage_interface_case(interface_path)
