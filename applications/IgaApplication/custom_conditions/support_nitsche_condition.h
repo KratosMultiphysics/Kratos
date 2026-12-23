@@ -36,38 +36,32 @@ namespace Kratos
     {
     protected:
 
-        /// Internal variables used for metric transformation
+        /// Base vectors, metric and boundary vectors
         struct KinematicVariables
         {
-            // covariant metric
             array_1d<double, 3> a_ab_covariant;
+            array_1d<double, 3> b_ab_covariant;
 
-            //base vector 1
             array_1d<double, 3> a1;
-            //base vector 2
             array_1d<double, 3> a2;
-            //base vector 3 normalized
+            // unit normal
             array_1d<double, 3> a3;
-            //not-normalized base vector 3
+            // a1 x a2
             array_1d<double, 3> a3_tilde;
         
-            //differential area
             double dA;
 
-            //the tangent to the surface vector 
+            // tangent and conormal of the boundary, components n_a, t_a and t^a
             array_1d<double, 3> t;
-            //the normal to the surface boundary vector
             array_1d<double, 3> n;
-            //the normal to the surface boundary vector in contravariant basis
-            array_1d<double, 2> n_contravariant;
+            array_1d<double, 2> n_covariant;
+            array_1d<double, 2> t_covariant;
+            array_1d<double, 2> t_contravariant;
 
-            /**
-            * The default constructor
-            * @param Dimension: The size of working space dimension
-            */
             KinematicVariables(SizeType Dimension)
             {
                 noalias(a_ab_covariant) = ZeroVector(Dimension);
+                noalias(b_ab_covariant) = ZeroVector(Dimension);
 
                 noalias(a1) = ZeroVector(Dimension);
                 noalias(a2) = ZeroVector(Dimension);
@@ -76,25 +70,20 @@ namespace Kratos
                 noalias(a3_tilde) = ZeroVector(Dimension);
 
                 noalias(n) = ZeroVector(Dimension);
-                noalias(n_contravariant) = ZeroVector(2);
+                noalias(n_covariant) = ZeroVector(2);
                 noalias(t) = ZeroVector(Dimension);
 
                 dA = 1.0;
             }
         };
 
-        /**
-        * Internal variables used in the constitutive equations
-        */
+        /// Variables of the constitutive law (Voigt notation)
         struct ConstitutiveVariables
         {
             Vector StrainVector;
             Vector StressVector;
             Matrix ConstitutiveMatrix;
 
-            /**
-            * @param StrainSize: The size of the strain vector in Voigt notation
-            */
             ConstitutiveVariables(SizeType StrainSize)
             {
                 StrainVector = ZeroVector(StrainSize);
@@ -221,6 +210,16 @@ namespace Kratos
                 CalculateNitscheStabilizationMatrix(rLeftHandSideMatrix, rRightHandSideVector,
                     rCurrentProcessInfo);
             }
+            else if (rCurrentProcessInfo[BUILD_LEVEL] == 3)
+            {
+                CalculateNitscheStabilizationRotationMatrix(rLeftHandSideMatrix, rRightHandSideVector,
+                    rCurrentProcessInfo);
+            }
+            else if (rCurrentProcessInfo[BUILD_LEVEL] == 4)
+            {
+                CalculateNitscheStabilizationMatrixT3(rLeftHandSideMatrix, rRightHandSideVector,
+                    rCurrentProcessInfo);
+            }
             else
             {
                 CalculateAll(rLeftHandSideMatrix, rRightHandSideVector,
@@ -264,9 +263,70 @@ namespace Kratos
             const ProcessInfo& rCurrentProcessInfo
         );
 
+        // Stabilization matrix of the out-of-plane flux T^3 (BUILD_LEVEL 4)
+        void CalculateNitscheStabilizationMatrixT3(
+            MatrixType& rLeftHandSideMatrix,
+            VectorType& rRightHandSideVector,
+            const ProcessInfo& rCurrentProcessInfo
+        );
+
+        // Hessians of |T_hat|^2 (in-plane flux, BUILD_LEVEL 2) and (T^3)^2 (out-of-plane flux, BUILD_LEVEL 4)
+        void CalculateNitscheStabilizationMatrixSplit(
+            MatrixType& rQTHat,
+            MatrixType& rQT3,
+            const ProcessInfo& rCurrentProcessInfo
+        );
+
+        void CalculateNitscheStabilizationRotationMatrix(
+            MatrixType& rLeftHandSideMatrix,
+            VectorType& rRightHandSideVector,
+            const ProcessInfo& rCurrentProcessInfo
+        );
+
         void DeterminantOfJacobianInitial(
             const GeometryType& rGeometry,
             Vector& rDeterminantOfJacobian);
+
+        /**
+        * @brief Twisting moment M_nt and its first and second variations at one integration point,
+        *        also called on a neighbour condition for the corner force.
+        * @param pLocalTangent tangent of the adjacent free edge, if M_nt is needed in its direction
+        */
+        void CalculateOwnTwistingMoment(
+            IndexType IntegrationPointIndex,
+            double& rMnt,
+            Vector& rFirstVariationMnt,
+            Matrix& rSecondVariationMnt,
+            const ProcessInfo& rCurrentProcessInfo,
+            const array_1d<double, 3>* pLocalTangent = nullptr);
+
+        /// +1 if this zero-weight corner condition sits at the END of its parent curve, else -1
+        double CornerOrientationSign() const;
+
+        /// Component-wise condition (e.g. symmetry edge): if DIRECTION e is set, only e . (u - u_hat) is imposed.
+        /// Returns true and P = e e^T / |e|^2, else false.
+        bool GetDisplacementProjection(Matrix& rP) const;
+
+        /// Ersatz force at one integration point (for the C++ tests)
+        void CalculateOwnTraction(
+            IndexType IntegrationPointIndex,
+            array_1d<double, 3>& rTraction,
+            const ProcessInfo& rCurrentProcessInfo);
+
+        /// Normal bending moment M_nn and its variations at one integration point (for the C++ tests)
+        void CalculateOwnMomentT2WithVariations(
+            IndexType IntegrationPointIndex,
+            double& rMomentT2,
+            Vector& rFirstVariationMomentT2,
+            Matrix& rSecondVariationMomentT2,
+            const ProcessInfo& rCurrentProcessInfo);
+
+        /// Unit conormal T1 and its variations at one integration point (for the C++ tests)
+        void CalculateOwnT1WithVariations(
+            IndexType IntegrationPointIndex,
+            array_1d<double, 3>& rT1,
+            Matrix& rFirstVariationT1,
+            std::vector<std::vector<array_1d<double, 3>>>& rSecondVariationT1);
 
         ///@}
         ///@name Base Class Operations
@@ -311,100 +371,267 @@ namespace Kratos
         ///@name Member Variables
         ///@{
 
-        // Components of the metric coefficient tensor on the contravariant basis
+        // Metric and curvature of the reference configuration
         std::vector<array_1d<double, 3>> m_A_ab_covariant_vector;
+        std::vector<array_1d<double, 3>> m_B_ab_covariant_vector;
 
-        // Determinant of the geometrical Jacobian.
         Vector m_dA_vector;
 
-        /* Transformation the strain tensor from the curvilinear system
-        *  to the local cartesian in voigt notation including a 2 in the
-        *  shear part. */
+        // Strains from the curvilinear to the local cartesian basis (Voigt notation, factor 2 in the shear part)
         std::vector<Matrix> m_T_vector;
 
-        /* Transformation the stress tensor from the local cartesian 
-        *  to the curvilinear system in voigt notation. */
+        // Stresses from the local cartesian to the curvilinear basis
         std::vector<Matrix> m_T_hat_vector;
 
-        // The reference contravariant basis vector
+        // Reference contravariant base vectors
         std::vector<array_1d< array_1d<double, 3>,2>> m_reference_contravariant_base;
 
-        // The normal to the boundary vector
-        std::vector<array_1d<double, 2>> m_n_contravariant_vector;
+        // Components n_a of the normal and t_a, t^a of the tangent
+        std::vector<array_1d<double, 2>> m_n_covariant_vector;
+        std::vector<array_1d<double, 2>> m_t_covariant_vector;
+        std::vector<array_1d<double, 2>> m_t_contravariant_vector;
+
+        /// DOFs of this condition only, without those of the neighbour at a corner
+        void GetOwnDofList(DofsVectorType& rElementalDofList) const;
+        void GetOwnEquationIdVector(EquationIdVectorType& rResult) const;
 
         void CalculateKinematics(
             IndexType IntegrationPointIndex,
             KinematicVariables& rKinematicVariables,
             const Matrix& rShapeFunctionGradientValues, const ConfigurationType& rConfiguration);
 
-        // Computes transformation
+        // Reference kinematics at one integration point, stored in the member variables
+        void CalculateReferenceQuantities(
+            IndexType IntegrationPointIndex,
+            KinematicVariables& rReferenceKinematic,
+            const Matrix& rShapeFunctionGradientValues);
+
+        // Transformation matrices T and T_hat
         void CalculateTransformation(
             const KinematicVariables& rKinematicVariables,
             Matrix& rT, Matrix& rT_hat, array_1d<array_1d<double, 3>,2>& rReferenceContraVariantBase);
-        
-        /// Traction-related functions
-        // Computes the traction
+
+        // Derivatives of T and T_hat with respect to theta^1 and theta^2
+        void CalculateVariationTransformation(
+            IndexType IntegrationPointIndex,
+            const KinematicVariables& rKinematicVariables,
+            array_1d<Matrix, 2>& rT, array_1d<Matrix, 2>& rT_hat);
+
+        void CalculateFirstVariationT1(
+            IndexType IntegrationPointIndex,
+            Matrix& rFirstVariationT1,
+            const array_1d<double, 3> rT1,
+            const KinematicVariables& rKinematicVariables);
+
+        void CalculateSecondVariationT1(
+            IndexType IntegrationPointIndex,
+            std::vector<std::vector<array_1d<double, 3> > >& rSecondVariationT1,
+            const Matrix& rFirstVariationT1,
+            const array_1d<double, 3> rT1,
+            const KinematicVariables& rKinematicVariables);
+
+        // Derivatives of t_a and n_a along the boundary
+        void CalculateDerivativesTangentNormal(
+            IndexType IntegrationPointIndex,
+            array_1d<double, 2>& rDerivativeTangent,
+            array_1d<double, 2>& rDerivativeNormal,
+            const KinematicVariables& rReferenceKinematic);
+
+        // Ersatz force: membrane part, bending correction, twisting part and T^3 a3
         void CalculateTraction(
             IndexType IntegrationPointIndex,
             array_1d<double, 3>& rTraction,
+            double& rTraction2,
+            array_1d<double, 2> rShear,
+            const double TwistingMomentGradient,
+            array_1d<double, 4>& rMixedCurvature,
+            const KinematicVariables& rReferenceKinematic,
             const KinematicVariables& rActualKinematic,
-            ConstitutiveVariables& rThisConstitutiveVariablesMembrane);
-        
-        // Computes the first derivatives of the stresses at the covariant bases
+            ConstitutiveVariables& rThisConstitutiveVariablesMembrane,
+            ConstitutiveVariables& rThisConstitutiveVariablesCurvature);
+
+        // First variation of the membrane stresses in covariant components
         void CalculateFirstVariationStressCovariant(
             IndexType IntegrationPointIndex,
             Matrix& rFirstVariationStressCovariant,
+            const KinematicVariables& rReferenceKinematic,
             const KinematicVariables& rActualKinematic,
             ConstitutiveVariables& rThisConstitutiveVariablesMembrane);
 
-        // Computes the first derivatives of traction
+        // First variation of the ersatz force
         void CalculateFirstVariationTraction(
             IndexType IntegrationPointIndex,
             Matrix& rFirstVariationTraction,
+            Vector& rFirstVariationTraction2,
+            const double Traction2,
             Matrix& rFirstVariationStressCovariant,
+            std::vector<array_1d<double, 2>>& rFirstVariationShear,
+            const Vector& rFirstVariationTwistingMomentGradient,
+            const array_1d<double, 4>& rMixedCurvature,
+            const std::vector<array_1d<double, 4>>& rFirstVariationMixedCurvature,
+            const KinematicVariables& rReferenceKinematic,
             const KinematicVariables& rActualKinematic,
-            ConstitutiveVariables& rThisConstitutiveVariablesMembrane);
+            ConstitutiveVariables& rThisConstitutiveVariablesMembrane,
+            ConstitutiveVariables& rThisConstitutiveVariablesCurvature);
 
-        // Computes the necessary products needed for second derivatives of traction
-        void CalculateSecondVariationTractionProduct(
-            IndexType IntegrationPointIndex,
-            Matrix& rPi,
-            const KinematicVariables& rActualKinematic,
-            ConstitutiveVariables& rThisConstitutiveVariablesMembrane);
-
-        // Computes the second derivatives of traction
+        // Second variation of the ersatz force, contracted with the gap: T_{,rs} . rGap.
+        // IncludeOutOfPlane = false omits the part (T^3 a3),rs.
         void CalculateSecondVariationTraction(
             IndexType IntegrationPointIndex,
             Matrix& rSecondVariationTraction,
+            const double Traction2,
+            const Vector& rFirstVariationTraction2,
+            std::vector<std::vector<array_1d<double, 2>>>& rSecondVariationShear,
+            const Matrix& rSecondVariationTwistingMomentGradient,
+            const array_1d<double, 4>& rMixedCurvature,
+            const std::vector<array_1d<double, 4>>& rFirstVariationMixedCurvature,
+            const std::vector<std::vector<array_1d<double, 4>>>& rSecondVariationMixedCurvature,
             const KinematicVariables& rActualKinematic,
-            Matrix& rFirstVariationStressCovariant, 
-            array_1d<double, 3>& rDisplacement,
-            array_1d<double, 3>& rSecondVariationTractionProduct);
-        
-        /**
-        * This functions updates the constitutive variables
-        * @param rActualMetric: The actual metric
-        * @param rThisConstitutiveVariablesMembrane: The constitutive variables to be calculated
-        * @param rValues: The CL parameters
-        * @param ThisStressMeasure: The stress measure considered
-        */
+            const Matrix& rFirstVariationStressCovariant,
+            ConstitutiveVariables& rThisConstitutiveVariablesMembrane,
+            ConstitutiveVariables& rThisConstitutiveVariablesCurvature,
+            const array_1d<double, 3>& rGap,
+            const bool IncludeOutOfPlane = true);
+
+        void CalculateSecondVariationMomentCovariant(
+            IndexType IntegrationPointIndex,
+            std::vector<std::vector<array_1d<double, 3>>>& rSecondVariationMomentCovariant,
+            const KinematicVariables& rActualKinematic,
+            ConstitutiveVariables& rThisConstitutiveVariablesCurvature);
+
+        // Normal bending moment M_nn = (M^{ab} n_b a_a) . T1 and its first and second variations
+        void CalculateMomentT2WithVariations(
+            IndexType IntegrationPointIndex,
+            double& rMomentT2,
+            Vector& rFirstVariationMomentT2,
+            Matrix& rSecondVariationMomentT2,
+            const KinematicVariables& rActualKinematic,
+            ConstitutiveVariables& rThisConstitutiveVariablesCurvature);
+
+        /// Conjugate pair of the moment term: M_ref = M^{ab} n_a n_b and theta_r = -a3 . (du/dn)_r with their variations
+        void CalculateConjugateMomentRotation(
+            IndexType IntegrationPointIndex,
+            double& rMomentRef,
+            Vector& rFirstVariationMomentRef,
+            Matrix& rSecondVariationMomentRef,
+            Vector& rThetaVariation,
+            Matrix& rThetaSecondVariation,
+            const KinematicVariables& rActualKinematic,
+            ConstitutiveVariables& rThisConstitutiveVariablesCurvature);
+
+        void CalculateVariationShearPK2(
+            IndexType IntegrationPointIndex,
+            array_1d<double, 2>& rShear,
+            std::vector<array_1d<double, 2>>& rFirstVariationShear,
+            std::vector<std::vector<array_1d<double, 2>>>& rSecondVariationShear,
+            double& rTwistingMomentGradient,
+            Vector& rFirstVariationTwistingMomentGradient,
+            Matrix& rSecondVariationTwistingMomentGradient,
+            const KinematicVariables& rReferenceKinematic,
+            const KinematicVariables& rActualKinematic,
+            ConstitutiveVariables& rThisConstitutiveVariablesCurvature);
+
+        // Derivatives of the curvature and their variations
+        void CalculateVariationDerivativeCurvature(
+            IndexType IntegrationPointIndex,
+            array_1d<array_1d<double, 3>, 2>& rDerivativeCurvatureCurvilinear,
+            array_1d<std::vector<array_1d<double, 3>>, 2>& rFirstVariationDerivativeCurvatureCurvilinear,
+            array_1d<std::vector<std::vector<array_1d<double, 3>>>, 2>& rSecondVariationDerivativeCurvatureCurvilinear,
+            const KinematicVariables& rReferenceKinematic,
+            const KinematicVariables& rActualKinematic);
+
+        void CalculateVariationDerivativeMoment(
+            IndexType IntegrationPointIndex,
+            array_1d<array_1d<double, 3>,2>& rDerivativeMoment,
+            array_1d<std::vector<array_1d<double, 3>>,2>& rFirstVariationDerivativeMoment,
+            array_1d<std::vector<std::vector<array_1d<double, 3>>>,2>& rSecondVariationDerivativeMoment,
+            const array_1d<double, 3>& rMomentCartesian,
+            const std::vector<array_1d<double, 3>>& rFirstVariationMomentCartesian,
+            const std::vector<std::vector<array_1d<double, 3>>>& rSecondVariationMomentCartesian,
+            const KinematicVariables& rReferenceKinematic,
+            const KinematicVariables& rActualKinematic,
+            ConstitutiveVariables& rThisConstitutiveVariablesCurvature);
+
+        // Curvature B_ab - b_ab and its variations
+        void CalculateVariationCurvature(
+            IndexType IntegrationPointIndex,
+            array_1d<double, 3>& rCurvatureCurvilinear,
+            std::vector<array_1d<double, 3>>& rFirstVariationCurvatureCurvilinear,
+            std::vector<std::vector<array_1d<double, 3>>>& rSecondVariationCurvatureCurvilinear,
+            const KinematicVariables& rActualKinematic,
+            ConstitutiveVariables& rThisConstitutiveVariablesCurvature);
+
+        // Mixed curvature b^a_b of the current configuration and its variations
+        void CalculateVariationMixedCurvature(
+            IndexType IntegrationPointIndex,
+            array_1d<double, 4>& rMixedCurvature,
+            std::vector<array_1d<double, 4>>& rFirstVariationMixedCurvature,
+            std::vector<std::vector<array_1d<double, 4>>>& rSecondVariationMixedCurvature,
+            const KinematicVariables& rActualKinematic,
+            ConstitutiveVariables& rThisConstitutiveVariablesCurvature);
+
+        void CalculateVariationMoment(
+            IndexType IntegrationPointIndex,
+            array_1d<double, 3>& rMomentCurvilinear,
+            array_1d<double, 3>& rMomentCartesian,
+            std::vector<array_1d<double, 3>>& rFirstVariationMomentCurvilinear,
+            std::vector<array_1d<double, 3>>& rFirstVariationMomentCartesian,
+            std::vector<std::vector<array_1d<double, 3>>>& rSecondVariationMomentCurvilinear,
+            std::vector<std::vector<array_1d<double, 3>>>& rSecondVariationMomentCartesian,
+            const KinematicVariables& rReferenceKinematic,
+            const KinematicVariables& rActualKinematic,
+            ConstitutiveVariables& rThisConstitutiveVariablesCurvature);
+
+        // First variation of the moments in covariant components
+        void CalculateFirstVariationMomentCovariant(
+            IndexType IntegrationPointIndex,
+            Matrix& rFirstVariationMomentCovariant,
+            const KinematicVariables& rActualKinematic,
+            ConstitutiveVariables& rThisConstitutiveVariablesCurvature);
+
+        // Membrane and curvature strains, stress resultants and constitutive matrices
         void CalculateConstitutiveVariables(
             IndexType IntegrationPointIndex,
+            const KinematicVariables& rReferenceKinematic,
             KinematicVariables& rActualMetric,
             ConstitutiveVariables& rThisConstitutiveVariablesMembrane,
+            ConstitutiveVariables& rThisConstitutiveVariablesCurvature,
             ConstitutiveLaw::Parameters& rValues,
             const ConstitutiveLaw::StressMeasure ThisStressMeasure
         );
 
-        /**
-        * This functions calculates the matrix for prestress transformation
-        * @param rActualKinematic: The actual metric
-        * @param rPrestresstransVariables: 
-        */
+        // Transformation matrix of the prestress
         void CalculateTransformationPrestress(
             Matrix& rTransformationPrestress,
             const KinematicVariables& rActualKinematic
         );
+
+        // Rotation gap and its first and second variations
+        void CalculateRotationalShapeFunctions(
+            IndexType IntegrationPointIndex,
+            Vector& phi_r,
+            Matrix& phi_rs,
+            array_1d<double, 2>& diff_phi);
+
+        // Rotation of the support edge and its variations
+        void CalculateRotation(
+            IndexType IntegrationPointIndex,
+            const Matrix &rShapeFunctionGradientValues,
+            Vector &phi_r,
+            Matrix &phi_rs,
+            array_1d<double, 2> &phi,
+            array_1d<double, 3> &trim_tangent,
+            const Vector &local_tangent);
+
+        ///@}
+        ///@name Geometrical Functions
+        ///@{
+
+        // Second derivatives of the position; UseInitialPosition: reference configuration
+        void CalculateHessian(
+            Matrix& Hessian,
+            const Matrix& rDDN_DDe,
+            bool UseInitialPosition = false) const;
 
         ///@}
         ///@name Serialization
@@ -416,6 +643,7 @@ namespace Kratos
         {
             KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, Condition);
             rSerializer.save("A_ab_covariant_vector", m_A_ab_covariant_vector);
+            rSerializer.save("B_ab_covariant_vector", m_B_ab_covariant_vector);
             rSerializer.save("dA_vector", m_dA_vector);
             rSerializer.save("T_vector", m_T_vector);
             rSerializer.save("reference_contravariant_base", m_reference_contravariant_base);
@@ -425,6 +653,7 @@ namespace Kratos
         {
             KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, Condition);
             rSerializer.load("A_ab_covariant_vector", m_A_ab_covariant_vector);
+            rSerializer.load("B_ab_covariant_vector", m_B_ab_covariant_vector);
             rSerializer.load("dA_vector", m_dA_vector);
             rSerializer.load("T_vector", m_T_vector);
             rSerializer.load("reference_contravariant_base", m_reference_contravariant_base);
