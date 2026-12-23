@@ -32,7 +32,7 @@ class KratosGeoMechanicsResetTotalsTests(KratosUnittest.TestCase):
 
         # get stages
         test_name = 'truss_with_reset_totals'
-        project_path = test_helper.get_file_path(os.path.join('.', test_name))
+        project_path = test_helper.get_file_path(os.path.join('reset_totals', test_name))
         n_stages = 4
 
         cwd = os.getcwd()
@@ -84,7 +84,7 @@ class KratosGeoMechanicsResetTotalsTests(KratosUnittest.TestCase):
         stage 3: load is applied / reset totals is false
         stage 4: load is removed / reset totals is false
         """
-        project_path = test_helper.get_file_path('beam_with_reset_totals')
+        project_path = test_helper.get_file_path(os.path.join('reset_totals', 'beam_with_reset_totals'))
         n_stages = 4
         run_multiple_stages.run_stages(project_path, n_stages)
 
@@ -139,7 +139,7 @@ class KratosGeoMechanicsResetTotalsTests(KratosUnittest.TestCase):
         load is applied / reset totals is true, prescribed Z displacement -20 on node 3
         """
         test_name  = 'shell_with_reset_totals'
-        file_path  = test_helper.get_file_path(os.path.join('.', test_name))
+        file_path  = test_helper.get_file_path(os.path.join('reset_totals', test_name))
         simulation = test_helper.run_kratos(file_path)
         displacement = test_helper.get_displacement(simulation)
         self.assertEqual(displacement[2][2], -20.0)
