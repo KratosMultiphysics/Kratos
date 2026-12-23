@@ -66,8 +66,6 @@ End Elements
 
 
 Begin SubModelPart Soil
-  Begin SubModelPartTables
-  End SubModelPartTables
   Begin SubModelPartNodes
     1
     2
@@ -126,28 +124,18 @@ Begin SubModelPart Soil
     7
     8
   End SubModelPartElements
-  Begin SubModelPartConditions
-  End SubModelPartConditions
 End SubModelPart
 
 Begin SubModelPart Bottom
-  Begin SubModelPartTables
-  End SubModelPartTables
   Begin SubModelPartNodes
     1
     2
     9
     10
   End SubModelPartNodes
-  Begin SubModelPartElements
-  End SubModelPartElements
-  Begin SubModelPartConditions
-  End SubModelPartConditions
 End SubModelPart
 
 Begin SubModelPart Sides
-  Begin SubModelPartTables
-  End SubModelPartTables
   Begin SubModelPartNodes
     1
     2
@@ -164,23 +152,13 @@ Begin SubModelPart Sides
     44
     45
   End SubModelPartNodes
-  Begin SubModelPartElements
-  End SubModelPartElements
-  Begin SubModelPartConditions
-  End SubModelPartConditions
 End SubModelPart
 
 Begin SubModelPart Top
-  Begin SubModelPartTables
-  End SubModelPartTables
   Begin SubModelPartNodes
     5
     6
     39
     40
   End SubModelPartNodes
-  Begin SubModelPartElements
-  End SubModelPartElements
-  Begin SubModelPartConditions
-  End SubModelPartConditions
 End SubModelPart
