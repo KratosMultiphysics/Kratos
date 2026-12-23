@@ -236,7 +236,7 @@ void DisplacementShellShiftedBoundaryCondition::CalculateLocalSystem(
     // Stenberg factor of the shear stiffness (DSG only, as in the element), with h_e the longest edge of T. 
     KRATOS_ERROR_IF_NOT(Has(NODAL_H)) << "Condition " << Id() << " has no NODAL_H (longest edge of the split element)." << std::endl;
     const double h_e = GetValue(NODAL_H);
-    const double alpha = p_alpha ? std::atof(p_alpha) : 0.1;
+    double alpha = 0.1;
     const double shear_stabilization = (shell_shear_formulation == 0)
         ? (thickness*thickness) / (thickness*thickness + alpha*h_e*h_e)
         : 1.0;
@@ -331,6 +331,26 @@ void DisplacementShellShiftedBoundaryCondition::CalculateLocalSystem(
             E_val(c, j*n_dim + c) = r_N[j];
         }
     }
+    // Second-order shift of the deflection from the nodes to the integration point: 0.5 N_j theta_j x (x_g - x_j)
+    array_1d<double,3> x_g = ZeroVector(3);
+    for (std::size_t j = 0; j < n_nodes; ++j) {
+        x_g += r_N[j] * r_geometry[j].Coordinates();
+    }
+    Vector delta = ZeroVector(local_size);
+    for (std::size_t j = 0; j < n_nodes; ++j) {
+        const array_1d<double,3> dx = x_g - r_geometry[j].Coordinates();
+        const double d0 = inner_prod(dx, local_e1);
+        const double d1 = inner_prod(dx, local_e2);
+        for (std::size_t c = 0; c < 3; ++c) {
+            delta[j*n_dim + 3 + c] += 0.5 * r_N[j] * (-d0 * local_e2[c] + d1 * local_e1[c]);
+        }
+    }
+    for (std::size_t c = 0; c < 3; ++c) {
+        for (std::size_t k = 0; k < local_size; ++k) {
+            E_val(c, k) += local_e3[c] * delta[k];
+        }
+    }
+
     // 1. Penalty term on the constrained components
     double rho_membrane_sq = 0.0, rho_bending_sq = 0.0, rho_shear_sq = 0.0;
     for (std::size_t i = 0; i < 3; ++i) {

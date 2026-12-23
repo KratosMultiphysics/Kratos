@@ -229,13 +229,11 @@ void ShellThickShiftedBoundaryElement3D3N<TKinematics>::AddSurrogateEdgeTerms(
     // Two-point Gauss rule on the edge
     std::vector<double> points = {0.5 - 0.5/std::sqrt(3.0), 0.5 + 0.5/std::sqrt(3.0)};
     std::vector<double> weights = {0.5, 0.5};
+    std::vector<double> penalty_weights = {0.5, 0.5};
     for (std::size_t g = 0; g < points.size(); ++g) {
         const double t = points[g];
-        double w = weight * weights[g];
-        double w_penalty = w * penalty_coefficient / h_perp;
-        if (penalty_midpoint) {
-            (g < 2 ? w_penalty : w) = 0.0;
-        }
+        const double w = weight * weights[g];
+        const double w_penalty = weight * penalty_weights[g] * penalty_coefficient / h_perp;
 
         // Field on e~ (N) and extended to the true boundary (S)
         Matrix N = ZeroMatrix(6, LocalSize);
@@ -825,23 +823,23 @@ public:
             return;
         }
 
-        // Normal of the fictitious edge, from parent 0 to parent 1
-        array_1d<double,3> n_edge;
-        MathUtils<double>::CrossProduct(n_edge, data[0].e3, d_global);
-        n_edge /= norm_2(n_edge);
-        if (inner_prod(n_edge, mpParents[1]->GetGeometry().Center() - mpParents[0]->GetGeometry().Center()) < 0.0) {
-            n_edge *= -1.0;
-        }
-
         Matrix jump = ZeroMatrix(6, n_u);
         Matrix mean_traction = ZeroMatrix(6, n_u);
         Matrix rho = ZeroMatrix(6, 6);
         double h = 0.0;
         for (std::size_t k = 0; k < 2; ++k) {
+            // Unit normal to the fictitious edge in the plane of parent k, pointing from parent 0 to parent 1
+            // (outward for parent 0, inward for parent 1); on a fold, the two normals are not opposite
             array_1d<double,2> n_local;
-            n_local[0] = inner_prod(n_edge, data[k].e1);
-            n_local[1] = inner_prod(n_edge, data[k].e2);
+            n_local[0] = d_local[k][1];
+            n_local[1] = -d_local[k][0];
             n_local /= norm_2(n_local);
+            const array_1d<double,3> n_global = n_local[0] * data[k].e1 + n_local[1] * data[k].e2;
+            const array_1d<double,3> side = (k == 0) ? array_1d<double,3>(r_node.Coordinates() - mpParents[0]->GetGeometry().Center())
+                                                     : array_1d<double,3>(mpParents[1]->GetGeometry().Center() - r_node.Coordinates());
+            if (inner_prod(n_global, side) < 0.0) {
+                n_local *= -1.0;
+            }
             BoundedMatrix<double,6,ParentType::LocalSize> traction;
             ParentType::CalculateTractionOperator(data[k], n_local, traction);
 
@@ -875,6 +873,13 @@ public:
 
         const auto& r_prop = mpParents[0]->GetProperties();
         const double gamma = r_prop.Has(PENALTY_COEFFICIENT) ? r_prop[PENALTY_COEFFICIENT] : 0.0;
+
+        // Consistency, adjoint and penalty terms
+        const Matrix consistency = prod(trans(jump), mean_traction);
+        const Matrix rho_jump = prod(rho, jump);
+        noalias(rLeftHandSideMatrix) -= 0.5 * d_length * (consistency + trans(consistency));
+        noalias(rLeftHandSideMatrix) += 0.25 * gamma * d_length / h * prod(trans(jump), rho_jump);
+
         Vector unknown_values(n_u);
         for (std::size_t i = 0; i < r_geom.size(); ++i) {
             for (std::size_t c = 0; c < 3; ++c) {
