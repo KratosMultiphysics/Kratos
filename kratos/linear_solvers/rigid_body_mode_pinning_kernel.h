@@ -749,7 +749,7 @@ private:
 
         for (std::size_t i = 0; i < n; ++i) {
             if (!mIsStructuralDof[i]) continue;
-            for (std::size_t k = r_row_ptr[i]; k < r_row_ptr[i + 1]; ++k) {
+            for (std::size_t k = r_row_ptr[i]; k < static_cast<std::size_t>(r_row_ptr[i + 1]); ++k) {
                 if (r_vals[k] != 0.0) {
                     const std::size_t j = r_col_idx[k];
                     if (j < n && mIsStructuralDof[j]) {
@@ -919,8 +919,8 @@ private:
 
         const double max_diag = IndexPartition<std::size_t>(n).for_each<MaxReduction<double>>(
             [&](std::size_t i) {
-                for (std::size_t k = r_row_ptr[i]; k < r_row_ptr[i + 1]; ++k) {
-                    if (r_col_idx[k] == i) {
+                for (std::size_t k = r_row_ptr[i]; k < static_cast<std::size_t>(r_row_ptr[i + 1]); ++k) {
+                    if (static_cast<std::size_t>(r_col_idx[k]) == i) {
                         const double d = std::abs(r_vals[k]);
                         if (!mIsDofFixed[i] && mIsStructuralDof[i] && d > 0.0) {
                             free_struct_diags[i] = d;
@@ -1025,7 +1025,7 @@ private:
             if (i >= n || mIsDofFixed[i]) continue;
 
             touched_comps.clear();
-            for (std::size_t k = r_row_ptr[i]; k < r_row_ptr[i + 1]; ++k) {
+            for (std::size_t k = r_row_ptr[i]; k < static_cast<std::size_t>(r_row_ptr[i + 1]); ++k) {
                 const double val = r_vals[k];
                 if (std::abs(val) <= entry_floor) continue;
                 const std::size_t j = r_col_idx[k];
@@ -1419,7 +1419,7 @@ private:
 
         const auto& r_row_ptr = rA.index1_data();
         const auto& r_col_idx = rA.index2_data();
-        auto& r_vals = rA.value_data();
+        auto&& r_vals = rA.value_data();
 
         const double pin_fallback = (RefDiag > 0.0) ? RefDiag : ((MaxDiag > 0.0) ? MaxDiag : 1.0);
         const double min_healthy_diag = pin_diagonal_ratio * pin_fallback;
@@ -1432,7 +1432,7 @@ private:
             const bool pin_row = (rPinned[i] != 0);
             bool diag_found = false;
 
-            for (std::size_t k = r_row_ptr[i]; k < r_row_ptr[i + 1]; ++k) {
+            for (std::size_t k = r_row_ptr[i]; k < static_cast<std::size_t>(r_row_ptr[i + 1]); ++k) {
                 const std::size_t j = r_col_idx[k];
                 if (j == i) {
                     if (pin_row) {
