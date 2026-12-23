@@ -156,6 +156,12 @@ void BaseLoadCondition::GetDofList(
             ElementalDofList.push_back( GetGeometry()[i].pGetDof(DISPLACEMENT_X));
             ElementalDofList.push_back( GetGeometry()[i].pGetDof(DISPLACEMENT_Y));
             ElementalDofList.push_back( GetGeometry()[i].pGetDof(DISPLACEMENT_Z));
+            if (this->HasRotDof())
+            {
+                ElementalDofList.push_back( GetGeometry()[i].pGetDof(ROTATION_X));
+                ElementalDofList.push_back( GetGeometry()[i].pGetDof(ROTATION_Y));
+                ElementalDofList.push_back( GetGeometry()[i].pGetDof(ROTATION_Z));
+            }
         }
     }
     KRATOS_CATCH("")
