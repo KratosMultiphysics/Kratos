@@ -239,7 +239,6 @@ public:
             CalculateAll(rLeftHandSideMatrix, rRightHandSideVector,
                 rCurrentProcessInfo, true, true);
         }
-        
     }
 
     /**
@@ -299,6 +298,10 @@ public:
         const GeometryType& rGeometry,
         Vector& rDeterminantOfJacobian);
 
+    /// DOFs of this condition (master, slave) without those of the corner neighbour
+    void GetOwnDofList(DofsVectorType& rElementalDofList) const;
+    void GetOwnEquationIdVector(EquationIdVectorType& rResult) const;
+
     ///@}
     ///@name Base Class Operations
     ///@{
@@ -339,6 +342,17 @@ public:
     void PrintData(std::ostream& rOStream) const override {
         pGetGeometry()->PrintData(rOStream);
     }
+
+    /// Twisting moment M_nt of patch rPatch and its variations along the direction pLocalTangent
+    /// (nullptr: along the interface), for the corner terms
+    void CalculatePatchTwistingMoment(
+        IndexType IntegrationPointIndex,
+        double& rMnt,
+        Vector& rFirstVariationMnt,
+        Matrix& rSecondVariationMnt,
+        const ProcessInfo& rCurrentProcessInfo,
+        const PatchType& rPatch,
+        const array_1d<double, 3>* pLocalTangent);
 
     ///@}
 
@@ -387,6 +401,9 @@ private:
         KinematicVariables& rKinematicVariables,
         const Matrix& rShapeFunctionGradientValues, const ConfigurationType& rConfiguration, const PatchType& rPatch);
 
+    /// +1 if the interface point of patch part k is the END of its parent curve, else -1
+    double CornerOrientationSign(const IndexType GeometryPart) const;
+
     // Computes transformation
     void CalculateTransformation(
         const KinematicVariables& rKinematicVariables,
@@ -414,6 +431,43 @@ private:
         const KinematicVariables& rKinematicVariables,  
         const PatchType& rPatch);
 
+    /// Conjugate pair of the moment consistency term: M_ref = M^{ab} n_a n_b and theta_r = -a3 . (du/dn)_r
+    void CalculateConjugateMomentRotation(
+        IndexType IntegrationPointIndex,
+        double& rMomentRef,
+        Vector& rFirstVariationMomentRef,
+        Matrix& rSecondVariationMomentRef,
+        Vector& rThetaVariation,
+        Matrix& rThetaSecondVariation,
+        const KinematicVariables& rActualKinematic,
+        ConstitutiveVariables& rThisConstitutiveVariablesCurvature,
+        const PatchType& rPatch);
+
+    /// Normal bending moment M_nn = (M^{ab} n_b a_a) . T1 of one patch and its variations
+    void CalculateMomentT2WithVariations(
+        IndexType IntegrationPointIndex,
+        double& rMomentT2,
+        Vector& rFirstVariationMomentT2,
+        Matrix& rSecondVariationMomentT2,
+        const KinematicVariables& rActualKinematic,
+        ConstitutiveVariables& rThisConstitutiveVariablesCurvature,
+        const PatchType& rPatch);
+
+    /// Moment terms with M_nn and omega_T2, for comparison (environment variables, see CalculateAll)
+    void AddMomentTermsMnn(
+        MatrixType& rLeftHandSideMatrix,
+        VectorType& rRightHandSideVector,
+        const IndexType point_number,
+        const KinematicVariables& kinematic_variables_master,
+        const KinematicVariables& kinematic_variables_slave,
+        ConstitutiveVariables& constitutive_variables_curvature_master,
+        ConstitutiveVariables& constitutive_variables_curvature_slave,
+        const double integration_weight,
+        const double determinant_jacobian,
+        const double stabilization_rotation_parameter,
+        const bool CalculateStiffnessMatrixFlag,
+        const bool CalculateResidualVectorFlag);
+
     // Calculate Derivatives Tangent and Normal Vector
     void CalculateDerivativesTangentNormal(
         IndexType IntegrationPointIndex,
@@ -426,6 +480,7 @@ private:
     void CalculateTraction(
         IndexType IntegrationPointIndex,
         array_1d<double, 3>& rTraction,
+        double& rTraction2,
         array_1d<double, 2> rShear,
         const double TwistingMomentGradient,
         array_1d<double, 4>& rMixedCurvature,
@@ -444,6 +499,8 @@ private:
     void CalculateFirstVariationTraction(
         IndexType IntegrationPointIndex,
         Matrix& rFirstVariationTraction,
+        Vector& rFirstVariationTraction2,
+        const double Traction2,
         Matrix& rFirstVariationStressCovariant,
         std::vector<array_1d<double, 2>>& rFirstVariationShear,
         const Vector& rFirstVariationTwistingMomentGradient,
@@ -464,6 +521,8 @@ private:
     void CalculateSecondVariationTraction(
         IndexType IntegrationPointIndex,
         Matrix& rSecondVariationTraction,
+        const double Traction2,
+        const Vector& rFirstVariationTraction2,
         std::vector<std::vector<array_1d<double, 2>>>& rSecondVariationShear,
         const Matrix& rSecondVariationTwistingMomentGradient,
         const array_1d<double, 4>& rMixedCurvature,
@@ -499,7 +558,6 @@ private:
         ConstitutiveVariables& rThisConstitutiveVariablesCurvature,
         const PatchType& rPatch);
     
-    // Testing the new format
     void CalculateVariationDerivativeCurvature(
         IndexType IntegrationPointIndex,
         array_1d<array_1d<double, 3>, 2>& rDerivativeCurvatureCurvilinear,
@@ -637,11 +695,6 @@ private:
         Matrix& rTransformationPrestress,
         const KinematicVariables& rActualKinematic
         );
-
-    // void CalculateTransformationmatrixPrestress(
-    //     const KinematicVariables& rActualKinematic,
-    //     PrestresstransVariables& rPrestresstransVariables
-    //     );
 
     // Compute rotational shape functions
     void CalculateRotationalShapeFunctions(

@@ -95,13 +95,12 @@ namespace Kratos
         rKinematicVariables.n_covariant[0] = rKinematicVariables.a1[0]*rKinematicVariables.n[0]/norm_2(rKinematicVariables.n) + rKinematicVariables.a1[1]*rKinematicVariables.n[1]/norm_2(rKinematicVariables.n) + rKinematicVariables.a1[2]*rKinematicVariables.n[2]/norm_2(rKinematicVariables.n);
         rKinematicVariables.n_covariant[1] = rKinematicVariables.a2[0]*rKinematicVariables.n[0]/norm_2(rKinematicVariables.n) + rKinematicVariables.a2[1]*rKinematicVariables.n[1]/norm_2(rKinematicVariables.n) + rKinematicVariables.a2[2]*rKinematicVariables.n[2]/norm_2(rKinematicVariables.n);
 
-        // Tangent at curvilinear coordinate system
-        rKinematicVariables.t_contravariant[0] = local_tangent[0] / norm_2(local_tangent);
-        rKinematicVariables.t_contravariant[1] = local_tangent[1] / norm_2(local_tangent);
-        rKinematicVariables.t_covariant[0] = (rKinematicVariables.a_ab_covariant[0] * local_tangent[0] + rKinematicVariables.a_ab_covariant[2] * local_tangent[1]) / norm_2(local_tangent);
-        rKinematicVariables.t_covariant[1] = (rKinematicVariables.a_ab_covariant[2] * local_tangent[0] + rKinematicVariables.a_ab_covariant[1] * local_tangent[1]) / norm_2(local_tangent);
-        // rKinematicVariables.t_covariant[0] = rKinematicVariables.a1[0]*rKinematicVariables.t[0]/norm_2(rKinematicVariables.t) + rKinematicVariables.a1[1]*rKinematicVariables.t[1]/norm_2(rKinematicVariables.t) + rKinematicVariables.a1[2]*rKinematicVariables.t[2]/norm_2(rKinematicVariables.t);
-        // rKinematicVariables.t_covariant[1] = rKinematicVariables.a2[0]*rKinematicVariables.t[0]/norm_2(rKinematicVariables.t) + rKinematicVariables.a2[1]*rKinematicVariables.t[1]/norm_2(rKinematicVariables.t) + rKinematicVariables.a2[2]*rKinematicVariables.t[2]/norm_2(rKinematicVariables.t);
+        // tangent components, normalized by the physical tangent norm |t|
+        const double t_physical_norm = norm_2(rKinematicVariables.t);
+        rKinematicVariables.t_contravariant[0] = local_tangent[0] / t_physical_norm;
+        rKinematicVariables.t_contravariant[1] = local_tangent[1] / t_physical_norm;
+        rKinematicVariables.t_covariant[0] = (rKinematicVariables.a_ab_covariant[0] * local_tangent[0] + rKinematicVariables.a_ab_covariant[2] * local_tangent[1]) / t_physical_norm;
+        rKinematicVariables.t_covariant[1] = (rKinematicVariables.a_ab_covariant[2] * local_tangent[0] + rKinematicVariables.a_ab_covariant[1] * local_tangent[1]) / t_physical_norm;
 
         if (Is(IgaFlags::FIX_ROTATION_X))
         {
@@ -126,10 +125,9 @@ namespace Kratos
         const auto& r_geometry = GetGeometry().GetGeometryPart(GeometryPart);
 
         // pass/call this ShapeFunctionsLocalGradients[pnt]
-        const SizeType dimension = r_geometry.WorkingSpaceDimension();
         const SizeType number_of_nodes = r_geometry.size();
 
-        // local tangent and the derivatives of local tangent
+        // local tangent ds^a/dtau and its derivative (tau: parameter of the trimming curve)
         array_1d<double, 3> local_tangent = ZeroVector(3); //s^alpha
         GetGeometry().GetGeometryPart(GeometryPart).Calculate(LOCAL_TANGENT, local_tangent);
 
@@ -138,22 +136,56 @@ namespace Kratos
         derivative_local_tangent[0] = integration_points[IntegrationPointIndex][0];
         GetGeometry().GetGeometryPart(GeometryPart).Calculate(DERIVATIVE_LOCAL_TANGENT, derivative_local_tangent);
 
-        // t,tau: curve tangent derivative, projected orthogonal to t
-        array_1d<double,3> y_tau = local_tangent; // curve first derivative
-        array_1d<double,3> y_tautau = derivative_local_tangent; // curve second derivative
+        // second derivatives of the reference position
+        const Matrix& r_DDN_DDe = r_geometry.ShapeFunctionDerivatives(2, IntegrationPointIndex, r_geometry.GetDefaultIntegrationMethod());
+        array_1d<double, 3> A1_1 = ZeroVector(3);
+        array_1d<double, 3> A1_2 = ZeroVector(3);
+        array_1d<double, 3> A2_2 = ZeroVector(3);
+        for (SizeType i = 0; i < number_of_nodes; ++i)
+        {
+            A1_1[0] += (r_geometry.GetPoint(i).X0()) * r_DDN_DDe(i, 0);
+            A1_1[1] += (r_geometry.GetPoint(i).Y0()) * r_DDN_DDe(i, 0);
+            A1_1[2] += (r_geometry.GetPoint(i).Z0()) * r_DDN_DDe(i, 0);
+
+            A1_2[0] += (r_geometry.GetPoint(i).X0()) * r_DDN_DDe(i, 1);
+            A1_2[1] += (r_geometry.GetPoint(i).Y0()) * r_DDN_DDe(i, 1);
+            A1_2[2] += (r_geometry.GetPoint(i).Z0()) * r_DDN_DDe(i, 1);
+
+            A2_2[0] += (r_geometry.GetPoint(i).X0()) * r_DDN_DDe(i, 2);
+            A2_2[1] += (r_geometry.GetPoint(i).Y0()) * r_DDN_DDe(i, 2);
+            A2_2[2] += (r_geometry.GetPoint(i).Z0()) * r_DDN_DDe(i, 2);
+        }
+
+        // dt/dtau with t = s^a a_a
+        array_1d<double,3> dt_dtau = derivative_local_tangent[0]*rReferenceKinematic.a1 + derivative_local_tangent[1]*rReferenceKinematic.a2
+            + local_tangent[0]*local_tangent[0]*A1_1
+            + 2.0*local_tangent[0]*local_tangent[1]*A1_2
+            + local_tangent[1]*local_tangent[1]*A2_2;
+
+        // derivative of the unit tangent
+        array_1d<double,3> y_tau = rReferenceKinematic.t; // physical curve first derivative
+        array_1d<double,3> y_tautau = dt_dtau; // physical curve second derivative
 
         double y_tau_norm = norm_2(y_tau);
-        array_1d<double,3> t_hat = y_tau / y_tau_norm; // unit tangent (s^alpha)
+        array_1d<double,3> t_hat = y_tau / y_tau_norm; // physical unit tangent
 
         double t_dot_ytt = inner_prod(t_hat, y_tautau);
         array_1d<double,3> t_tau = (y_tautau - t_dot_ytt * t_hat) / y_tau_norm; //tau is an auxiliary curvlinear direction
 
-        double a3_dot_a3_tilde = inner_prod(rReferenceKinematic.a3, rReferenceKinematic.a3_tilde);
-        array_1d<double,3> a3_tau = (rReferenceKinematic.a3_tilde - a3_dot_a3_tilde * rReferenceKinematic.a3) / norm_2(rReferenceKinematic.a3_tilde);
+        // d(a3_tilde)/dtau with a3_tilde = a1 x a2
+        array_1d<double,3> da1_dtau = local_tangent[0]*A1_1 + local_tangent[1]*A1_2;
+        array_1d<double,3> da2_dtau = local_tangent[0]*A1_2 + local_tangent[1]*A2_2;
+        array_1d<double,3> da3_tilde_dtau_1, da3_tilde_dtau_2;
+        MathUtils<double>::CrossProduct(da3_tilde_dtau_1, da1_dtau, rReferenceKinematic.a2);
+        MathUtils<double>::CrossProduct(da3_tilde_dtau_2, rReferenceKinematic.a1, da2_dtau);
+        array_1d<double,3> da3_tilde_dtau = da3_tilde_dtau_1 + da3_tilde_dtau_2;
+
+        double a3_dot_da3_tilde_dtau = inner_prod(rReferenceKinematic.a3, da3_tilde_dtau);
+        array_1d<double,3> a3_tau = (da3_tilde_dtau - a3_dot_da3_tilde_dtau * rReferenceKinematic.a3) / norm_2(rReferenceKinematic.a3_tilde);
 
         // (t),_arclength or (t),t and (n),_arclength or (n),t
         array_1d<double,3> dt_arclen = t_tau / y_tau_norm;
-        array_1d<double,3> da3_arclen = a3_tau / norm_2(rReferenceKinematic.a3_tilde);
+        array_1d<double,3> da3_arclen = a3_tau / y_tau_norm; // d/ds = (d/dtau) / |dX/dtau|
         array_1d<double,3> dn_arclen = ZeroVector(3);
         array_1d<double,3> term1, term2;
         MathUtils<double>::CrossProduct(term1, dt_arclen, rReferenceKinematic.a3);
@@ -185,10 +217,12 @@ namespace Kratos
         array_1d<double, 3> local_tangent;
         GetGeometry().GetGeometryPart(GeometryPart).Calculate(LOCAL_TANGENT, local_tangent); //CHECK THIS nonlinear
 
-        array_1d<double, 3> tangent_tilde = rT1;
-        double line_tangent  = norm_2(rT1);
-        array_1d<double, 3> tangent = rT1 / line_tangent;
-        
+        // T1 = n_tilde / |n_tilde| with n_tilde = t x a3_tilde (rT1 is already normalized)
+        array_1d<double, 3> n_tilde_cross;
+        MathUtils<double>::CrossProduct(n_tilde_cross, rKinematicVariables.t, rKinematicVariables.a3_tilde);
+        double line_tangent = norm_2(n_tilde_cross);
+        array_1d<double, 3> tangent = rT1;
+
         for (IndexType r = 0; r < mat_size; r++)
         {
             // local node number kr and dof direction dirr
@@ -247,7 +281,6 @@ namespace Kratos
         const auto& r_geometry = GetGeometry().GetGeometryPart(GeometryPart);
 
         const Matrix& r_DN_De   = r_geometry.ShapeFunctionLocalGradient(IntegrationPointIndex);
-        const Matrix& r_DDN_DDe = r_geometry.ShapeFunctionDerivatives(2, IntegrationPointIndex, r_geometry.GetDefaultIntegrationMethod());
 
         array_1d<double, 3> local_tangent;
         GetGeometry().GetGeometryPart(GeometryPart).Calculate(LOCAL_TANGENT, local_tangent);
@@ -261,9 +294,11 @@ namespace Kratos
         std::vector<array_1d<double,3>> first_variation_tangent(mat_size);
         std::vector<double> line_first_variation_tangent(mat_size);
 
-        array_1d<double, 3> tangent_tilde = rT1;
-        double line_tangent  = norm_2(rT1);
-        array_1d<double, 3> tangent = rT1 / line_tangent;
+        // |n_tilde|, see CalculateFirstVariationT1
+        array_1d<double, 3> n_tilde_cross;
+        MathUtils<double>::CrossProduct(n_tilde_cross, rKinematicVariables.t, rKinematicVariables.a3_tilde);
+        double line_tangent = norm_2(n_tilde_cross);
+        array_1d<double, 3> tangent = rT1;
 
         for (IndexType r = 0; r < mat_size; r++)
         {
@@ -484,7 +519,6 @@ namespace Kratos
         const Matrix& r_DDN_DDe = r_geometry.ShapeFunctionDerivatives(2, IntegrationPointIndex, r_geometry.GetDefaultIntegrationMethod());
                 
         const SizeType number_of_control_points = r_geometry.size();
-        const SizeType mat_size = number_of_control_points * 3;
         
         array_1d<double, 3> A1_1 = ZeroVector(3);
         array_1d<double, 3> A1_2 = ZeroVector(3);
@@ -505,25 +539,31 @@ namespace Kratos
             A2_2[2] += (r_geometry.GetPoint( i ).Z0()) * r_DDN_DDe(i, 2);
         }
 
-        // in the 1.direction
-        array_1d<double, 3> e1_1 = A1_1/norm_2(rKinematicVariables.a1) - inner_prod(e1,A1_1)*e1/norm_2(rKinematicVariables.a1);
-        array_1d<double, 3> tilde_t2 = rKinematicVariables.a2-inner_prod(rKinematicVariables.a2,e1)*e1;
-        double bar_tilde_t2 = norm_2(tilde_t2);
-        array_1d<double, 3> tilde_t2_1 = A1_2-(inner_prod(A1_2,e1)+inner_prod(rKinematicVariables.a2,e1_1))*e1 - inner_prod(rKinematicVariables.a2,e1)*e1_1;
-        array_1d<double, 3> e2_1 = tilde_t2_1/bar_tilde_t2 + inner_prod(e2,tilde_t2_1)*e2/bar_tilde_t2;
+        // Parametric derivatives of G_ij = e_i . a^j (unified for both directions):
+        // a^a = C^{ab} a_b  ->  d a^a = dC^{ab} a_b + C^{ab} d a_b,  dC = -C dg C,
+        // e1 = a1/|a1|      ->  d e1 = (d a1 - e1 (e1.d a1)) / |a1|,
+        // e2 = a^2/|a^2|    ->  d e2 = (d a^2 - e2 (e2.d a^2)) / |a^2|.
+        auto compute_G_derivative = [&](const array_1d<double, 3>& da1, const array_1d<double, 3>& da2) {
+            const double c11 = a_ab_contravariant[0], c22 = a_ab_contravariant[1], c12 = a_ab_contravariant[2];
+            const double dg11 = 2.0 * inner_prod(rKinematicVariables.a1, da1);
+            const double dg22 = 2.0 * inner_prod(rKinematicVariables.a2, da2);
+            const double dg12 = inner_prod(da1, rKinematicVariables.a2) + inner_prod(rKinematicVariables.a1, da2);
+            const double dc11 = -(c11*dg11*c11 + c11*dg12*c12 + c12*dg12*c11 + c12*dg22*c12);
+            const double dc22 = -(c12*dg11*c12 + c12*dg12*c22 + c22*dg12*c12 + c22*dg22*c22);
+            const double dc12 = -(c11*dg11*c12 + c11*dg12*c22 + c12*dg12*c12 + c12*dg22*c22);
+            const array_1d<double, 3> d_a_con_1 = dc11 * rKinematicVariables.a1 + dc12 * rKinematicVariables.a2 + c11 * da1 + c12 * da2;
+            const array_1d<double, 3> d_a_con_2 = dc12 * rKinematicVariables.a1 + dc22 * rKinematicVariables.a2 + c12 * da1 + c22 * da2;
+            const array_1d<double, 3> d_e1 = (da1 - e1 * inner_prod(e1, da1)) / l_a1;
+            const array_1d<double, 3> d_e2 = (d_a_con_2 - e2 * inner_prod(e2, d_a_con_2)) / l_a_contravariant_2;
+            Matrix G_d = ZeroMatrix(2, 2);
+            G_d(0, 0) = inner_prod(d_e1, a_contravariant_1) + inner_prod(e1, d_a_con_1);
+            G_d(0, 1) = inner_prod(d_e1, a_contravariant_2) + inner_prod(e1, d_a_con_2);
+            G_d(1, 0) = inner_prod(d_e2, a_contravariant_1) + inner_prod(e2, d_a_con_1);
+            G_d(1, 1) = inner_prod(d_e2, a_contravariant_2) + inner_prod(e2, d_a_con_2);
+            return G_d;
+        };
 
-        //derivative of covariant base vectors
-        double A_1 = 2.0*inner_prod(A1_1,rKinematicVariables.a1)*rKinematicVariables.a_ab_covariant[1] + 2.0*rKinematicVariables.a_ab_covariant[0]*inner_prod(A1_2,rKinematicVariables.a2) - 2.0*rKinematicVariables.a_ab_covariant[2]*(inner_prod(A1_1,rKinematicVariables.a2) + inner_prod(rKinematicVariables.a1,A1_2)); //check
-        array_1d<double, 3> A1_con_1 = inv_det_g_ab*(2.0*inner_prod(A1_2,rKinematicVariables.a2)*rKinematicVariables.a1 + rKinematicVariables.a_ab_covariant[1]*A1_1 -(inner_prod(A1_1,rKinematicVariables.a2)+ inner_prod(rKinematicVariables.a1,A1_2))*rKinematicVariables.a2 - rKinematicVariables.a_ab_covariant[2]*A1_2) 
-                                     - pow(inv_det_g_ab,2)*(rKinematicVariables.a_ab_covariant[1]*rKinematicVariables.a1 - rKinematicVariables.a_ab_covariant[2]*rKinematicVariables.a2)*A_1;
-        array_1d<double, 3> A2_con_1 = inv_det_g_ab*(-(inner_prod(A1_2,rKinematicVariables.a1)+inner_prod(rKinematicVariables.a2,A1_1))*rKinematicVariables.a1 + rKinematicVariables.a_ab_covariant[2]*A1_1 + 2.0*inner_prod(A1_1,rKinematicVariables.a1)*rKinematicVariables.a2 - rKinematicVariables.a_ab_covariant[0]*A1_2) 
-                                     - pow(inv_det_g_ab,2)*(-rKinematicVariables.a_ab_covariant[2]*rKinematicVariables.a1 + rKinematicVariables.a_ab_covariant[0]*rKinematicVariables.a2)*A_1;
-
-        Matrix G_d1 = ZeroMatrix(2, 2);
-        G_d1(0, 0) = inner_prod(e1_1, a_contravariant_1) + inner_prod(e1, A1_con_1);
-        G_d1(0, 1) = inner_prod(e1_1, a_contravariant_2) + inner_prod(e1, A2_con_1);
-        G_d1(1, 0) = inner_prod(e2_1, a_contravariant_1) + inner_prod(e2, A1_con_1);
-        G_d1(1, 1) = inner_prod(e2_1, a_contravariant_2) + inner_prod(e2, A2_con_1);
+        const Matrix G_d1 = compute_G_derivative(A1_1, A1_2);
 
         //Transformation matrix T
         if (rT[0].size1() != 3 && rT[0].size2() != 3)
@@ -542,7 +582,7 @@ namespace Kratos
         rT[0](2, 1) = 2 * (G(0, 1) * G_d1(1, 1) + G_d1(0, 1) * G(1, 1));
         rT[0](2, 2) = 2 * (G(0, 0) * G_d1(1, 1) + G(0, 1) * G_d1(1, 0) + G_d1(0, 0) * G(1, 1) + G_d1(0, 1) * G(1, 0));
 
-        // //Transformation matrix T from local cartesian basis to covariant basis
+        // Transformation matrix T from local cartesian basis to covariant basis
         if (rT_hat[0].size1() != 3 && rT_hat[0].size2() != 3)
             rT_hat[0].resize(3, 3);
         noalias(rT_hat[0]) = ZeroMatrix(3, 3);
@@ -559,21 +599,7 @@ namespace Kratos
         rT_hat[0](2, 1) = G(1, 0) * G_d1(1, 1) + G_d1(1, 0) * G(1, 1);
         rT_hat[0](2, 2) = (G(0, 0) * G_d1(1, 1) + G(1, 0) * G_d1(0, 1) + G_d1(0, 0) * G(1, 1) + G_d1(1, 0) * G(0, 1));
 
-        // in the 2.direction
-        array_1d<double, 3> e1_2 = A1_2/norm_2(rKinematicVariables.a1) + inner_prod(e1,A1_2)*e1/norm_2(rKinematicVariables.a1);
-        array_1d<double, 3> tilde_t2_2 = A2_2-(inner_prod(A2_2,e1)+inner_prod(rKinematicVariables.a2,e1_2))*e1 - inner_prod(rKinematicVariables.a2,e1)*e1_2;
-        array_1d<double, 3> e2_2 = tilde_t2_2/bar_tilde_t2 + inner_prod(e2,tilde_t2_2)*e2/bar_tilde_t2;
-        
-        //derivative of covariant base vectors
-        double A_2 = 2.0*inner_prod(A1_2,rKinematicVariables.a1)*rKinematicVariables.a_ab_covariant[1] + 2.0*rKinematicVariables.a_ab_covariant[0]*inner_prod(A2_2,rKinematicVariables.a2) - 2.0*rKinematicVariables.a_ab_covariant[2]*(inner_prod(A1_2,rKinematicVariables.a2) + inner_prod(rKinematicVariables.a1,A2_2));
-        array_1d<double, 3> A1_con_2 = inv_det_g_ab*(2.0*inner_prod(A2_2,rKinematicVariables.a2)*rKinematicVariables.a1 + rKinematicVariables.a_ab_covariant[1]*A1_2 -(inner_prod(A1_2,rKinematicVariables.a2)+ inner_prod(rKinematicVariables.a1,A2_2))*rKinematicVariables.a2 - rKinematicVariables.a_ab_covariant[2]*A2_2) - pow(inv_det_g_ab,2)*(rKinematicVariables.a_ab_covariant[1]*rKinematicVariables.a1 - rKinematicVariables.a_ab_covariant[2]*rKinematicVariables.a2)*A_2;
-        array_1d<double, 3> A2_con_2 = inv_det_g_ab*(-(inner_prod(A2_2,rKinematicVariables.a1)+inner_prod(rKinematicVariables.a2,A1_2))*rKinematicVariables.a1 + rKinematicVariables.a_ab_covariant[2]*A1_2 + 2.0*inner_prod(A1_2,rKinematicVariables.a1)*rKinematicVariables.a2 - rKinematicVariables.a_ab_covariant[0]*A2_2) - pow(inv_det_g_ab,2)*(-rKinematicVariables.a_ab_covariant[2]*rKinematicVariables.a1 + rKinematicVariables.a_ab_covariant[0]*rKinematicVariables.a2)*A_2;
-
-        Matrix G_d2 = ZeroMatrix(2, 2);
-        G_d2(0, 0) = inner_prod(e1_2, a_contravariant_1) + inner_prod(e1, A1_con_2);
-        G_d2(0, 1) = inner_prod(e1_2, a_contravariant_2) + inner_prod(e1, A2_con_2);
-        G_d2(1, 0) = inner_prod(e2_2, a_contravariant_1) + inner_prod(e2, A1_con_2);
-        G_d2(1, 1) = inner_prod(e2_2, a_contravariant_2) + inner_prod(e2, A2_con_2);
+        const Matrix G_d2 = compute_G_derivative(A1_2, A2_2);
 
         //Transformation matrix T
         if (rT[1].size1() != 3 && rT[1].size2() != 3)
@@ -592,7 +618,7 @@ namespace Kratos
         rT[1](2, 1) = 2 * (G(0, 1) * G_d2(1, 1) + G_d2(0, 1) * G(1, 1));
         rT[1](2, 2) = 2 * (G(0, 0) * G_d2(1, 1) + G(0, 1) * G_d2(1, 0) + G_d2(0, 0) * G(1, 1) + G_d2(0, 1) * G(1, 0));
 
-        // //Transformation matrix T from local cartesian basis to covariant basis
+        // Transformation matrix T from local cartesian basis to covariant basis
         if (rT_hat[1].size1() != 3 && rT_hat[1].size2() != 3)
             rT_hat[1].resize(3, 3);
         noalias(rT_hat[1]) = ZeroMatrix(3, 3);
@@ -752,12 +778,16 @@ namespace Kratos
     {
         KRATOS_TRY
 
-        const double stabilization_parameter = GetProperties()[NITSCHE_STABILIZATION_FACTOR];
-        double stabilization_rotation_parameter;
+        // factors stored on the condition (element-wise stabilization) take precedence
+        const bool element_wise_stabilization = this->Has(NITSCHE_STABILIZATION_FACTOR);
+        const double stabilization_parameter = element_wise_stabilization
+            ? this->GetValue(NITSCHE_STABILIZATION_FACTOR) : GetProperties()[NITSCHE_STABILIZATION_FACTOR];
+        double stabilization_rotation_parameter = 0.0;
 
         if (Is(IgaFlags::FIX_ROTATION_X))
         {
-            stabilization_rotation_parameter = GetProperties()[NITSCHE_STABILIZATION_ROTATION_FACTOR];
+            stabilization_rotation_parameter = element_wise_stabilization
+                ? this->GetValue(NITSCHE_STABILIZATION_ROTATION_FACTOR) : GetProperties()[NITSCHE_STABILIZATION_ROTATION_FACTOR];
         }
 
         const auto& r_geometry_master = GetGeometry().GetGeometryPart(0);
@@ -831,13 +861,10 @@ namespace Kratos
             m_t_contravariant_vector_master.resize(r_number_of_integration_points_master);
         if (m_t_contravariant_vector_slave.size() != r_number_of_integration_points_slave)
             m_t_contravariant_vector_slave.resize(r_number_of_integration_points_slave);
-        if (Is(IgaFlags::FIX_ROTATION_X))
-        {
-            if (m_B_ab_covariant_vector_master.size() != r_number_of_integration_points_master)
-                m_B_ab_covariant_vector_master.resize(r_number_of_integration_points_master);
-            if (m_B_ab_covariant_vector_slave.size() != r_number_of_integration_points_slave)
-                m_B_ab_covariant_vector_slave.resize(r_number_of_integration_points_slave);
-        }
+        if (m_B_ab_covariant_vector_master.size() != r_number_of_integration_points_master)
+            m_B_ab_covariant_vector_master.resize(r_number_of_integration_points_master);
+        if (m_B_ab_covariant_vector_slave.size() != r_number_of_integration_points_slave)
+            m_B_ab_covariant_vector_slave.resize(r_number_of_integration_points_slave);
 
         for (IndexType point_number = 0; point_number < integration_points.size(); point_number++)
         {
@@ -862,11 +889,8 @@ namespace Kratos
             m_A_ab_covariant_vector_master[point_number] = kinematic_variables_reference_master.a_ab_covariant;
             m_A_ab_covariant_vector_slave[point_number] = kinematic_variables_reference_slave.a_ab_covariant;
 
-            if (Is(IgaFlags::FIX_ROTATION_X))
-            {
-                m_B_ab_covariant_vector_master[point_number] = kinematic_variables_reference_master.b_ab_covariant;
-                m_B_ab_covariant_vector_slave[point_number] = kinematic_variables_reference_slave.b_ab_covariant;
-            }
+            m_B_ab_covariant_vector_master[point_number] = kinematic_variables_reference_master.b_ab_covariant;
+            m_B_ab_covariant_vector_slave[point_number] = kinematic_variables_reference_slave.b_ab_covariant;
 
             m_dA_vector_master[point_number] = kinematic_variables_reference_master.dA;
             m_dA_vector_slave[point_number] = kinematic_variables_reference_slave.dA;
@@ -953,7 +977,6 @@ namespace Kratos
             constitutive_variables_membrane_master.StressVector += transformed_prestress_master;
             constitutive_variables_membrane_slave.StressVector += transformed_prestress_slave;
 
-            //////////////////////// Additional shear //////////////////////////
             // Compute Variation Shear PK2
             array_1d<double, 2> shear_curvilinear_master = ZeroVector(2);
             array_1d<double, 2> shear_curvilinear_slave = ZeroVector(2);
@@ -997,7 +1020,6 @@ namespace Kratos
                                     twisting_moment_gradient_slave, first_variation_twisting_moment_gradient_slave, second_variation_twisting_moment_gradient_slave,
                                     kinematic_variables_reference_slave, kinematic_variables_slave, constitutive_variables_curvature_slave, PatchType::Slave);
 
-            //////////////////////// Additional shear //////////////////////////
             // Compute Variation Mixed Curvature
             array_1d<double, 4> mixed_curvature_master = ZeroVector(4);
             array_1d<double, 4> mixed_curvature_slave = ZeroVector(4);
@@ -1032,14 +1054,15 @@ namespace Kratos
                                             kinematic_variables_master, constitutive_variables_curvature_master, PatchType::Master);
             CalculateVariationMixedCurvature(point_number, mixed_curvature_slave, first_variation_mixed_curvature_slave, second_variation_mixed_curvature_slave,
                                             kinematic_variables_slave, constitutive_variables_curvature_slave, PatchType::Slave);
-            /////////////////////////////////////////////////
 
             // calculate traction vectors
             array_1d<double, 3> traction_vector_master;
             array_1d<double, 3> traction_vector_slave;
+            double traction2_master;
+            double traction2_slave;
 
-            CalculateTraction(point_number, traction_vector_master, shear_curvilinear_master, twisting_moment_gradient_master, mixed_curvature_master, kinematic_variables_master, constitutive_variables_membrane_master, constitutive_variables_curvature_master, PatchType::Master);
-            CalculateTraction(point_number, traction_vector_slave, shear_curvilinear_slave, twisting_moment_gradient_slave, mixed_curvature_slave, kinematic_variables_slave, constitutive_variables_membrane_slave, constitutive_variables_curvature_slave, PatchType::Slave);
+            CalculateTraction(point_number, traction_vector_master, traction2_master, shear_curvilinear_master, twisting_moment_gradient_master, mixed_curvature_master, kinematic_variables_master, constitutive_variables_membrane_master, constitutive_variables_curvature_master, PatchType::Master);
+            CalculateTraction(point_number, traction_vector_slave, traction2_slave, shear_curvilinear_slave, twisting_moment_gradient_slave, mixed_curvature_slave, kinematic_variables_slave, constitutive_variables_membrane_slave, constitutive_variables_curvature_slave, PatchType::Slave);
 
             // calculate the first variations of the 2nd Piola-Kichhoff stresses at the covariant bases
             Matrix first_variations_stress_covariant_master = ZeroMatrix(3, 3 * number_of_nodes_master);
@@ -1051,9 +1074,11 @@ namespace Kratos
             // calculate first variation of traction vectors
             Matrix first_variations_traction_master = ZeroMatrix(3, 3 * number_of_nodes_master);
             Matrix first_variations_traction_slave = ZeroMatrix(3, 3 * number_of_nodes_slave);
+            Vector first_variations_traction2_master;
+            Vector first_variations_traction2_slave;
 
-            CalculateFirstVariationTraction(point_number, first_variations_traction_master, first_variations_stress_covariant_master, first_variation_shear_curvilinear_master, first_variation_twisting_moment_gradient_master, mixed_curvature_master, first_variation_mixed_curvature_master, kinematic_variables_master, constitutive_variables_membrane_master, constitutive_variables_curvature_master, PatchType::Master);
-            CalculateFirstVariationTraction(point_number, first_variations_traction_slave, first_variations_stress_covariant_slave, first_variation_shear_curvilinear_slave, first_variation_twisting_moment_gradient_slave, mixed_curvature_slave, first_variation_mixed_curvature_slave, kinematic_variables_slave, constitutive_variables_membrane_slave, constitutive_variables_curvature_slave, PatchType::Slave);
+            CalculateFirstVariationTraction(point_number, first_variations_traction_master, first_variations_traction2_master, traction2_master, first_variations_stress_covariant_master, first_variation_shear_curvilinear_master, first_variation_twisting_moment_gradient_master, mixed_curvature_master, first_variation_mixed_curvature_master, kinematic_variables_master, constitutive_variables_membrane_master, constitutive_variables_curvature_master, PatchType::Master);
+            CalculateFirstVariationTraction(point_number, first_variations_traction_slave, first_variations_traction2_slave, traction2_slave, first_variations_stress_covariant_slave, first_variation_shear_curvilinear_slave, first_variation_twisting_moment_gradient_slave, mixed_curvature_slave, first_variation_mixed_curvature_slave, kinematic_variables_slave, constitutive_variables_membrane_slave, constitutive_variables_curvature_slave, PatchType::Slave);
 
             Matrix first_variations_traction = ZeroMatrix(3, mat_size);
             for (SizeType i=0;i<3 * number_of_nodes_master;++i){
@@ -1123,9 +1148,9 @@ namespace Kratos
             Matrix second_variations_traction_master = ZeroMatrix(3 * number_of_nodes_master, 3 * number_of_nodes_master);
             Matrix second_variations_traction_slave = ZeroMatrix(3 * number_of_nodes_slave, 3 * number_of_nodes_slave);
 
-            CalculateSecondVariationTraction(point_number, second_variations_traction_master, second_variation_shear_curvilinear_master, second_variation_twisting_moment_gradient_master, mixed_curvature_master, first_variation_mixed_curvature_master, second_variation_mixed_curvature_master, kinematic_variables_master, first_variations_stress_covariant_master, constitutive_variables_curvature_master, displacement_vector_master, displacement_vector_slave,
+            CalculateSecondVariationTraction(point_number, second_variations_traction_master, traction2_master, first_variations_traction2_master, second_variation_shear_curvilinear_master, second_variation_twisting_moment_gradient_master, mixed_curvature_master, first_variation_mixed_curvature_master, second_variation_mixed_curvature_master, kinematic_variables_master, first_variations_stress_covariant_master, constitutive_variables_curvature_master, displacement_vector_master, displacement_vector_slave,
                                              second_variations_traction_product_vector_master, second_variations_traction_product_vector_slave_master, PatchType::Master);
-            CalculateSecondVariationTraction(point_number, second_variations_traction_slave, second_variation_shear_curvilinear_slave, second_variation_twisting_moment_gradient_slave, mixed_curvature_slave, first_variation_mixed_curvature_slave, second_variation_mixed_curvature_slave, kinematic_variables_slave, first_variations_stress_covariant_slave, constitutive_variables_curvature_slave, displacement_vector_master, displacement_vector_slave,
+            CalculateSecondVariationTraction(point_number, second_variations_traction_slave, traction2_slave, first_variations_traction2_slave, second_variation_shear_curvilinear_slave, second_variation_twisting_moment_gradient_slave, mixed_curvature_slave, first_variation_mixed_curvature_slave, second_variation_mixed_curvature_slave, kinematic_variables_slave, first_variations_stress_covariant_slave, constitutive_variables_curvature_slave, displacement_vector_master, displacement_vector_slave,
                                              second_variations_traction_product_vector_slave, second_variations_traction_product_vector_master_slave, PatchType::Slave);
 
             //Penalty part & RHS
@@ -1159,162 +1184,39 @@ namespace Kratos
 
                 CalculateRotationalShapeFunctions(point_number, phi_r, phi_rs, diff_phi);
 
-                //Calculate moment vectors
-                array_1d<double, 3> moment_vector_master;
-                array_1d<double, 3> moment_vector_slave;
-
-                CalculateMoment(point_number, moment_vector_master, kinematic_variables_master, constitutive_variables_curvature_master, PatchType::Master);
-                CalculateMoment(point_number, moment_vector_slave, kinematic_variables_slave, constitutive_variables_curvature_slave, PatchType::Slave);
-
-                //Calculate moment T2
-                array_1d<double, 3> T2_master = kinematic_variables_master.t / norm_2(kinematic_variables_master.t);
-                array_1d<double, 3> T2_slave = kinematic_variables_slave.t / norm_2(kinematic_variables_slave.t);
-
-                array_1d<double, 3> T1_master = kinematic_variables_master.n / norm_2(kinematic_variables_master.n);
-                array_1d<double, 3> T1_slave = kinematic_variables_slave.n / norm_2(kinematic_variables_slave.n);
-
-                bool opposite_direction_of_trims = true; 
-                if (inner_prod(T2_master, T2_slave) > 0) // tangents have the same direction
-                {
-                    opposite_direction_of_trims = false;
-                }
-
-                Matrix first_variations_T1_master = ZeroMatrix(3, 3 * number_of_nodes_master);
-                Matrix first_variations_T1_slave = ZeroMatrix(3, 3 * number_of_nodes_slave);
-                CalculateFirstVariationT1(point_number, first_variations_T1_master, kinematic_variables_master.n, kinematic_variables_master, PatchType::Master);
-                CalculateFirstVariationT1(point_number, first_variations_T1_slave, kinematic_variables_slave.n, kinematic_variables_slave, PatchType::Slave);
-
-                //compute second variation tangent
-                std::vector<std::vector<array_1d<double, 3>>> second_variations_T1_master;
-                std::vector<std::vector<array_1d<double, 3>>> second_variations_T1_slave;
-
-                second_variations_T1_master.resize(3 * number_of_nodes_master);
-                second_variations_T1_slave.resize(3 * number_of_nodes_slave);
-
-                for(SizeType i = 0; i < 3 * number_of_nodes_master; i++)
-                {
-                    second_variations_T1_master[i].resize(3 * number_of_nodes_master);
-                }
-
-                for(SizeType i = 0; i < 3 * number_of_nodes_slave; i++)
-                {
-                    second_variations_T1_slave[i].resize(3 * number_of_nodes_slave);
-                }
-
-                CalculateSecondVariationT1(point_number, second_variations_T1_master, first_variations_T1_master, kinematic_variables_master.n, kinematic_variables_master, PatchType::Master);
-                CalculateSecondVariationT1(point_number, second_variations_T1_slave, first_variations_T1_slave, kinematic_variables_slave.n, kinematic_variables_slave, PatchType::Slave);
-
-                // Compute the moment projection
-                double moment_T2;
-                double moment_T2_master = inner_prod(moment_vector_master, T1_master);
-                double moment_T2_slave = inner_prod(moment_vector_slave, T1_slave);
-
-                if (opposite_direction_of_trims)
-                {
-                    moment_T2 = moment_T2_master + moment_T2_slave;
-                }
-                else
-                {
-                    moment_T2 = moment_T2_master - moment_T2_slave;
-                }
-
-                //Calculate the first variations of the 2nd Piola-Kichhoff moments at the covariant bases
-                Matrix first_variations_moment_covariant_master = ZeroMatrix(3, 3 * number_of_nodes_master);
-                Matrix first_variations_moment_covariant_slave = ZeroMatrix(3, 3 * number_of_nodes_slave);
-
-                CalculateFirstVariationMomentCovariant(point_number, first_variations_moment_covariant_master, kinematic_variables_master, constitutive_variables_curvature_master, PatchType::Master);
-                CalculateFirstVariationMomentCovariant(point_number, first_variations_moment_covariant_slave, kinematic_variables_slave, constitutive_variables_curvature_slave, PatchType::Slave);
-
-                //Calculate first variation of moment vectors T2
-                Vector first_variations_moment_master_T2 = ZeroVector(number_of_nodes_master * 3);
-                Vector first_variations_moment_slave_T2 = ZeroVector(number_of_nodes_slave * 3);
-                Vector first_variations_moment_T2 = ZeroVector(mat_size);
-
-                CalculateFirstVariationMomentT2(point_number, first_variations_moment_master_T2, first_variations_moment_covariant_master, first_variations_T1_master,
-                                               T1_master, kinematic_variables_master, constitutive_variables_curvature_master, PatchType::Master);
-                CalculateFirstVariationMomentT2(point_number, first_variations_moment_slave_T2, first_variations_moment_covariant_slave, first_variations_T1_slave,
-                                               T1_slave, kinematic_variables_slave, constitutive_variables_curvature_slave, PatchType::Slave);
-
-                for (IndexType i = 0; i < 3 * number_of_nodes_master; i++)
-                {
-                    first_variations_moment_T2(i) = first_variations_moment_master_T2(i);
-                }
-
-                for (IndexType i = 0; i < 3 * number_of_nodes_slave; i++)
-                {
-                    if (opposite_direction_of_trims)
-                    {
-                        first_variations_moment_T2(i + 3 * number_of_nodes_master) = first_variations_moment_slave_T2(i);
-                    }
-                    else
-                    {
-                        first_variations_moment_T2(i + 3 * number_of_nodes_master) = -first_variations_moment_slave_T2(i);
-                    }
-                }
-
-                //Compute the necessary products needed for the second variations of the traction vectors
-                Matrix Pi_master = ZeroMatrix(3, 3);
-                Matrix Pi_slave = ZeroMatrix(3, 3);
-
-                CalculateSecondVariationMomentProduct(point_number, Pi_master, kinematic_variables_master, constitutive_variables_curvature_master, PatchType::Master);
-                CalculateSecondVariationMomentProduct(point_number, Pi_slave, kinematic_variables_slave, constitutive_variables_curvature_slave, PatchType::Slave);
-
-                array_1d<double, 3> second_variations_moment_product_vector_master = prod(trans(Pi_master), T1_master);
-                array_1d<double, 3> second_variations_moment_product_vector_slave = prod(trans(Pi_slave), T1_slave);
-                array_1d<double, 3> second_variations_moment_product_vector_master_slave = prod(trans(Pi_slave), T1_master);
-                array_1d<double, 3> second_variations_moment_product_vector_slave_master = prod(trans(Pi_master), T1_slave);
-
-                //Calculate second variation of moment vectors
-                Matrix second_variations_moment_master = ZeroMatrix(3 * number_of_nodes_master, 3 * number_of_nodes_master);
-                Matrix second_variations_moment_slave = ZeroMatrix(3 * number_of_nodes_slave, 3 * number_of_nodes_slave);
-
-                CalculateSecondVariationMomentT2(point_number, second_variations_moment_master, kinematic_variables_master, first_variations_moment_covariant_master, first_variations_T1_master, T1_master, T1_slave,
-                                                second_variations_moment_product_vector_master, second_variations_moment_product_vector_slave_master, PatchType::Master);
-                CalculateSecondVariationMomentT2(point_number, second_variations_moment_slave, kinematic_variables_slave, first_variations_moment_covariant_slave, first_variations_T1_slave, T1_slave, T1_master,
-                                                second_variations_moment_product_vector_slave, second_variations_moment_product_vector_master_slave, PatchType::Slave);
-
-                CalculateAdditionalSecondVariationMomentT2(point_number, second_variations_moment_master, kinematic_variables_master, first_variations_moment_covariant_master, first_variations_T1_master, second_variations_T1_master, T1_master, T1_slave,
-                                                moment_vector_master, moment_vector_master, constitutive_variables_curvature_master, PatchType::Master);
-                CalculateAdditionalSecondVariationMomentT2(point_number, second_variations_moment_slave, kinematic_variables_slave, first_variations_moment_covariant_slave,first_variations_T1_slave, second_variations_T1_slave, T1_slave, T1_master,
-                                                moment_vector_slave, moment_vector_slave, constitutive_variables_curvature_slave, PatchType::Slave);
-
-                second_variations_moment_master *= diff_phi(0);
-                second_variations_moment_slave *= diff_phi(0);
-
-                if (!opposite_direction_of_trims)
-                    second_variations_moment_slave *= -1;
-
+                // Consistency term <M_ref> [[theta]] with the conjugate pair M_ref = M^{ab} n_a n_b, theta_r = -a3 . (du/dn)_r
+                double m_ref_master = 0.0, m_ref_slave = 0.0;
+                Vector dm_master, dm_slave, th_master, th_slave;
+                Matrix ddm_master, ddm_slave, dth_master, dth_slave;
+                CalculateConjugateMomentRotation(point_number, m_ref_master, dm_master, ddm_master, th_master, dth_master,
+                                                 kinematic_variables_master, constitutive_variables_curvature_master, PatchType::Master);
+                CalculateConjugateMomentRotation(point_number, m_ref_slave, dm_slave, ddm_slave, th_slave, dth_slave,
+                                                 kinematic_variables_slave, constitutive_variables_curvature_slave, PatchType::Slave);
+                const bool opposite_direction_of_trims = inner_prod(kinematic_variables_master.t, kinematic_variables_slave.t) <= 0.0;
+                const double slave_sign = opposite_direction_of_trims ? 1.0 : -1.0;
+                const double m_sum = m_ref_master + slave_sign * m_ref_slave;
+                const SizeType nm = 3 * number_of_nodes_master, ns = 3 * number_of_nodes_slave;
+                Vector dm_sum = ZeroVector(mat_size), th_jump = ZeroVector(mat_size);
+                for (IndexType i = 0; i < nm; ++i) { dm_sum(i) = dm_master(i); th_jump(i) = th_master(i); }
+                for (IndexType i = 0; i < ns; ++i) { dm_sum(i + nm) = slave_sign * dm_slave(i); th_jump(i + nm) = slave_sign * th_slave(i); }
+                const double c = integration_weight * determinant_jacobian * -gammaTilde;
                 if (CalculateStiffnessMatrixFlag) {
-                    for (IndexType i = 0; i < mat_size; ++i)
-                    {
-                        for (IndexType j = 0; j < mat_size; ++j)
-                        {
-                            rLeftHandSideMatrix(i, j) += (first_variations_moment_T2(i) * phi_r(j) + phi_r(i) * first_variations_moment_T2(j)) * integration_weight * determinant_jacobian * -gammaTilde;
-                            rLeftHandSideMatrix(i, j) += moment_T2 * phi_rs(i, j) * integration_weight * determinant_jacobian * -gammaTilde;
+                    for (IndexType i = 0; i < mat_size; ++i) {
+                        for (IndexType j = 0; j < mat_size; ++j) {
+                            rLeftHandSideMatrix(i, j) += (phi_r(j) * dm_sum(i) + dm_sum(j) * th_jump(i)) * c;
                             rLeftHandSideMatrix(i, j) += (phi_r(i) * phi_r(j) + diff_phi(0) * phi_rs(i, j)) * integration_weight * determinant_jacobian * stabilization_rotation_parameter;
                         }
                     }
-                    for (IndexType i = 0; i < 3 * number_of_nodes_master; i++)
-                    {
-                        for (IndexType j = 0; j < 3 * number_of_nodes_master; j++)
-                        {
-                            rLeftHandSideMatrix(i, j) += second_variations_moment_master(i, j) * integration_weight * determinant_jacobian * -gammaTilde;
-                        }
-                    }
-                    for (IndexType i = 0; i < 3 * number_of_nodes_slave; i++)
-                    {
-                        for (IndexType j = 0; j < 3 * number_of_nodes_slave; j++)
-                        {
-                            rLeftHandSideMatrix(i + 3 * number_of_nodes_master, j + 3 * number_of_nodes_master) += second_variations_moment_slave(i, j) * integration_weight * determinant_jacobian * -gammaTilde;
-                        }
-                    }
-                } 
-
+                    for (IndexType i = 0; i < nm; ++i)
+                        for (IndexType j = 0; j < nm; ++j)
+                            rLeftHandSideMatrix(i, j) += (diff_phi(0) * ddm_master(i, j) + m_sum * dth_master(i, j)) * c;
+                    for (IndexType i = 0; i < ns; ++i)
+                        for (IndexType j = 0; j < ns; ++j)
+                            rLeftHandSideMatrix(i + nm, j + nm) += slave_sign * (diff_phi(0) * ddm_slave(i, j) + m_sum * dth_slave(i, j)) * c;
+                }
                 if (CalculateResidualVectorFlag) {
-                    for (IndexType i = 0; i < mat_size; ++i)
-                    {
-                        rRightHandSideVector[i] -= (diff_phi(0) * first_variations_moment_T2(i)) * integration_weight * determinant_jacobian * -gammaTilde;
-                        rRightHandSideVector[i] -= (moment_T2 * phi_r(i)) * integration_weight * determinant_jacobian * -gammaTilde;
+                    for (IndexType i = 0; i < mat_size; ++i) {
+                        rRightHandSideVector[i] -= (diff_phi(0) * dm_sum(i) + m_sum * th_jump(i)) * c;
                         rRightHandSideVector[i] -= (diff_phi(0) * phi_r(i)) * integration_weight * determinant_jacobian * stabilization_rotation_parameter;
                     }
                 }
@@ -1369,9 +1271,225 @@ namespace Kratos
                 noalias(rRightHandSideVector) -= (prod(trans(H), traction_vector_master) - prod(trans(H), traction_vector_slave))
                     * integration_weight * determinant_jacobian * -gammaTilde;
                 noalias(rRightHandSideVector) -= (prod(trans(first_variations_traction), displacement_vector_master) - prod(trans(first_variations_traction), displacement_vector_slave))
-                    * integration_weight * determinant_jacobian * -gammaTilde;   
+                    * integration_weight * determinant_jacobian * -gammaTilde;
                 noalias(rRightHandSideVector) -= prod(prod(trans(H), H), u)
                     * integration_weight * determinant_jacobian * stabilization_parameter;
+            }
+
+            // current unit normal a3 of a patch and its variation (d a3)_q = -a3[dir_q] (N_kq,g a^g)
+            auto current_normal_variation = [&](const KinematicVariables& rKin, const Matrix& rDN, const SizeType nnodes,
+                                                const SizeType offset, const SizeType size, std::vector<array_1d<double, 3>>& rDa3) {
+                const array_1d<double, 3>& b1 = rKin.a1; const array_1d<double, 3>& b2 = rKin.a2;
+                const double h11 = inner_prod(b1, b1), h12 = inner_prod(b1, b2), h22 = inner_prod(b2, b2), hd = h11 * h22 - h12 * h12;
+                const array_1d<double, 3> bc1 = (h22 * b1 - h12 * b2) / hd, bc2 = (h11 * b2 - h12 * b1) / hd;
+                rDa3.assign(size, ZeroVector(3));
+                for (IndexType q = 0; q < 3 * nnodes; ++q) {
+                    const IndexType kq = q / 3, dq = q % 3;
+                    rDa3[offset + q] = -rKin.a3[dq] * (rDN(kq, 0) * bc1 + rDN(kq, 1) * bc2);
+                }
+            };
+            // Corner force [[M_nt]] [[u3]] at a corner of the coupling curve (point term, no integration weight).
+            // Only the condition of the pair with the smaller Id assembles it, to avoid double counting.
+            if (Has(NEIGHBOUR_CONDITIONS) && GetValue(NEIGHBOUR_CONDITIONS).size() != 0 && use_corner_terms)
+            {
+                const auto* p_neighbour_const = dynamic_cast<const CouplingNitscheCondition*>(
+                    &GetValue(NEIGHBOUR_CONDITIONS)[0]);
+                KRATOS_ERROR_IF(p_neighbour_const == nullptr)
+                    << "CouplingNitscheCondition " << Id()
+                    << ": NEIGHBOUR_CONDITIONS[0] is not a CouplingNitscheCondition." << std::endl;
+                auto* p_neighbour = const_cast<CouplingNitscheCondition*>(p_neighbour_const);
+
+                const auto& r_geometry_neighbour_master = p_neighbour->GetGeometry().GetGeometryPart(0);
+                const auto& r_geometry_neighbour_slave = p_neighbour->GetGeometry().GetGeometryPart(1);
+                const SizeType neighbour_mat_size = 3 * (r_geometry_neighbour_master.size() + r_geometry_neighbour_slave.size());
+                const SizeType extended_mat_size = mat_size + neighbour_mat_size;
+
+                if (CalculateStiffnessMatrixFlag) {
+                    rLeftHandSideMatrix.resize(extended_mat_size, extended_mat_size, true);
+                    for (IndexType i = 0; i < extended_mat_size; ++i)
+                        for (IndexType j = 0; j < extended_mat_size; ++j)
+                            if (i >= mat_size || j >= mat_size) rLeftHandSideMatrix(i, j) = 0.0;
+                }
+                if (CalculateResidualVectorFlag) {
+                    rRightHandSideVector.resize(extended_mat_size, true);
+                    for (IndexType i = mat_size; i < extended_mat_size; ++i) rRightHandSideVector[i] = 0.0;
+                }
+
+                if (Id() < p_neighbour->Id())
+                {
+                    double mnt_own, mnt_neighbour;
+                    Vector d_mnt_own, d_mnt_neighbour;
+                    Matrix dd_mnt_own, dd_mnt_neighbour;
+                    this->CalculatePatchTwistingMoment(0, mnt_own, d_mnt_own, dd_mnt_own, rCurrentProcessInfo, PatchType::Master, nullptr);
+                    p_neighbour->CalculatePatchTwistingMoment(0, mnt_neighbour, d_mnt_neighbour, dd_mnt_neighbour, rCurrentProcessInfo, PatchType::Master, nullptr);
+
+                    const double R = mnt_own - mnt_neighbour;
+                    const SizeType mat_size_master_own = 3 * number_of_nodes_master;
+                    const SizeType mat_size_master_neighbour = 3 * r_geometry_neighbour_master.size();
+
+                    Vector dR = ZeroVector(extended_mat_size);
+                    for (IndexType r = 0; r < mat_size_master_own; ++r) dR[r] = d_mnt_own[r];
+                    for (IndexType r = 0; r < mat_size_master_neighbour; ++r) dR[mat_size + r] = -d_mnt_neighbour[r];
+
+                    Matrix ddR = ZeroMatrix(extended_mat_size, extended_mat_size);
+                    for (IndexType r = 0; r < mat_size_master_own; ++r)
+                        for (IndexType s = 0; s < mat_size_master_own; ++s)
+                            ddR(r, s) = dd_mnt_own(r, s);
+                    for (IndexType r = 0; r < mat_size_master_neighbour; ++r)
+                        for (IndexType s = 0; s < mat_size_master_neighbour; ++s)
+                            ddR(mat_size + r, mat_size + s) = -dd_mnt_neighbour(r, s);
+
+                    // [[u3]] is linear in the DOFs
+                    const double u3_master = inner_prod(displacement_vector_master, kinematic_variables_reference_master.a3);
+                    const double u3_slave = inner_prod(displacement_vector_slave, kinematic_variables_reference_slave.a3);
+                    const double Ju3K = u3_master - u3_slave;
+
+                    Vector dJu3K = ZeroVector(extended_mat_size);
+                    for (IndexType i = 0; i < number_of_nodes_master; ++i)
+                        for (IndexType d = 0; d < 3; ++d)
+                            dJu3K[3 * i + d] = r_N_master(d, 3 * i + d) * kinematic_variables_reference_master.a3[d];
+                    for (IndexType i = 0; i < number_of_nodes_slave; ++i)
+                        for (IndexType d = 0; d < 3; ++d)
+                            dJu3K[3 * number_of_nodes_master + 3 * i + d] = -r_N_slave(d, 3 * i + d) * kinematic_variables_reference_slave.a3[d];
+
+                    // consistency term with the current normals, symmetric and penalty terms with the reference normals
+                    std::vector<array_1d<double, 3>> da3m, da3s;
+                    current_normal_variation(kinematic_variables_master, r_geometry_master.ShapeFunctionLocalGradient(point_number),
+                                             number_of_nodes_master, 0, extended_mat_size, da3m);
+                    current_normal_variation(kinematic_variables_slave, r_geometry_slave.ShapeFunctionLocalGradient(point_number),
+                                             number_of_nodes_slave, 3 * number_of_nodes_master, extended_mat_size, da3s);
+                    Vector dJu3Kc = ZeroVector(extended_mat_size);
+                    for (IndexType i = 0; i < number_of_nodes_master; ++i)
+                        for (IndexType d = 0; d < 3; ++d)
+                            dJu3Kc[3 * i + d] = r_N_master(d, 3 * i + d) * kinematic_variables_master.a3[d];
+                    for (IndexType i = 0; i < number_of_nodes_slave; ++i)
+                        for (IndexType d = 0; d < 3; ++d)
+                            dJu3Kc[3 * number_of_nodes_master + 3 * i + d] = -r_N_slave(d, 3 * i + d) * kinematic_variables_slave.a3[d];
+                    if (CalculateResidualVectorFlag) {
+                        for (IndexType r = 0; r < extended_mat_size; ++r)
+                            rRightHandSideVector[r] -= (dR[r] * Ju3K + R * dJu3Kc[r]);
+                    }
+                    if (CalculateStiffnessMatrixFlag) {
+                        for (IndexType r = 0; r < extended_mat_size; ++r)
+                            for (IndexType s = 0; s < extended_mat_size; ++s) {
+                                double dd = 0.0;   // d(dJu3Kc_r)/du_s: own-patch normal variation times N
+                                if (r < 3 * number_of_nodes_master)
+                                    dd = r_N_master(r % 3, r) * da3m[s][r % 3];
+                                else if (r < 3 * (number_of_nodes_master + number_of_nodes_slave))
+                                    dd = -r_N_slave(r % 3, r - 3 * number_of_nodes_master) * da3s[s][r % 3];
+                                rLeftHandSideMatrix(r, s) += ddR(r, s) * Ju3K + dR[r] * dJu3K[s] + dR[s] * dJu3Kc[r] + R * dd;
+                            }
+                    }
+                }
+            }
+            else if (Has(TANGENT_XI) && Has(TANGENT_ETA) && use_interface_end_terms)
+            {
+                // Interface end on a free edge (TANGENT_XI / TANGENT_ETA: tangents of the adjacent free edge on master / slave):
+                // R . [[v]] with R = 1/2 (R_A A3_A - R_B A3_B), R_X = jump of M_nt at the corner of patch X, and a point penalty
+                // on [[u]]. The vector form also holds at kinks, where the patch normals are not parallel.
+
+                const array_1d<double, 3> free_tangent_master = GetValue(TANGENT_XI);
+                const array_1d<double, 3> free_tangent_slave = GetValue(TANGENT_ETA);
+                double mi_m, mf_m, mi_s, mf_s;
+                Vector dmi_m, dmf_m, dmi_s, dmf_s;
+                Matrix ddmi_m, ddmf_m, ddmi_s, ddmf_s;
+                CalculatePatchTwistingMoment(0, mi_m, dmi_m, ddmi_m, rCurrentProcessInfo, PatchType::Master, nullptr);
+                CalculatePatchTwistingMoment(0, mf_m, dmf_m, ddmf_m, rCurrentProcessInfo, PatchType::Master, &free_tangent_master);
+                CalculatePatchTwistingMoment(0, mi_s, dmi_s, ddmi_s, rCurrentProcessInfo, PatchType::Slave, nullptr);
+                CalculatePatchTwistingMoment(0, mf_s, dmf_s, ddmf_s, rCurrentProcessInfo, PatchType::Slave, &free_tangent_slave);
+
+                const double sign_m = CornerOrientationSign(0);
+                const double sign_s = CornerOrientationSign(1);
+                const array_1d<double, 3>& A3_m = kinematic_variables_reference_master.a3;
+                const array_1d<double, 3>& A3_s = kinematic_variables_reference_slave.a3;
+
+                const SizeType mat_size_m = 3 * number_of_nodes_master;
+                const SizeType mat_size_s = 3 * number_of_nodes_slave;
+                // Interior junction of N = JUNCTION_VALENCE patches: each pair of patches carries the weight 1/N
+                const double valence = Has(JUNCTION_VALENCE) ? static_cast<double>(GetValue(JUNCTION_VALENCE)) : 2.0;
+                const double c_m = sign_m / valence, c_s = -sign_s / valence;   // R = c_m R_A A3_A + c_s R_B A3_B
+                const array_1d<double, 3> R_vec = c_m * (mi_m - mf_m) * A3_m + c_s * (mi_s - mf_s) * A3_s;
+                array_1d<double, 3> a3_m = kinematic_variables_master.a3;
+                array_1d<double, 3> a3_s = kinematic_variables_slave.a3;
+                // consistency vector with the current normals
+                const array_1d<double, 3> R_vec_c = c_m * (mi_m - mf_m) * a3_m + c_s * (mi_s - mf_s) * a3_s;
+
+                // vector jump [[u]] = u^A - u^B at C and its (constant) derivative dJ(d, r)
+                array_1d<double, 3> J = displacement_vector_master - displacement_vector_slave;
+                Matrix dJ = ZeroMatrix(3, mat_size);
+                for (IndexType i = 0; i < number_of_nodes_master; ++i)
+                    for (IndexType d = 0; d < 3; ++d)
+                        dJ(d, 3 * i + d) = r_N_master(d, 3 * i + d);
+                for (IndexType i = 0; i < number_of_nodes_slave; ++i)
+                    for (IndexType d = 0; d < 3; ++d)
+                        dJ(d, mat_size_m + 3 * i + d) = -r_N_slave(d, 3 * i + d);
+                double J_m = inner_prod(A3_m, J), J_s = inner_prod(A3_s, J);   // A3_X . [[u]]
+                Vector dJ_m = ZeroVector(mat_size), dJ_s = ZeroVector(mat_size), RdJ = ZeroVector(mat_size);
+                for (IndexType q = 0; q < mat_size; ++q)
+                    for (IndexType d = 0; d < 3; ++d) {
+                        dJ_m[q] += A3_m[d] * dJ(d, q);
+                        dJ_s[q] += A3_s[d] * dJ(d, q);
+                        RdJ[q] += R_vec_c[d] * dJ(d, q);
+                    }
+                // first-order factors of the consistency term R_c . d[[u]] (current normals) and the normal variations
+                Vector dJ_mc = ZeroVector(mat_size), dJ_sc = ZeroVector(mat_size);
+                for (IndexType q = 0; q < mat_size; ++q)
+                    for (IndexType d = 0; d < 3; ++d) { dJ_mc[q] += a3_m[d] * dJ(d, q); dJ_sc[q] += a3_s[d] * dJ(d, q); }
+                std::vector<array_1d<double, 3>> da3_m, da3_s;
+                current_normal_variation(kinematic_variables_master, r_geometry_master.ShapeFunctionLocalGradient(point_number),
+                                         number_of_nodes_master, 0, mat_size, da3_m);
+                current_normal_variation(kinematic_variables_slave, r_geometry_slave.ShapeFunctionLocalGradient(point_number),
+                                         number_of_nodes_slave, 3 * number_of_nodes_master, mat_size, da3_s);
+                if (reference_end_normal) {
+                    da3_m.assign(mat_size, ZeroVector(3));
+                    da3_s.assign(mat_size, ZeroVector(3));
+                // dR . [[u]]
+                Vector dRm = ZeroVector(mat_size), dRs = ZeroVector(mat_size);
+                for (IndexType r = 0; r < mat_size_m; ++r) dRm[r] = c_m * (dmi_m[r] - dmf_m[r]);
+                for (IndexType r = 0; r < mat_size_s; ++r) dRs[mat_size_m + r] = c_s * (dmi_s[r] - dmf_s[r]);
+
+                // h_C: reference length of the master knot span containing C
+                double h_corner = 0.0;
+                {
+                    const auto& r_part = GetGeometry().GetGeometryPart(0);
+                    std::vector<double> spans;
+                    r_part.GetGeometryParent(0).SpansLocalSpace(spans, 0);
+                    const double t_c = r_part.IntegrationPoints()[0][0];
+                    IndexType k = 0;
+                    while (k + 2 < spans.size() && t_c > spans[k + 1]) ++k;
+                    h_corner = determinant_jacobian * (spans[k + 1] - spans[k]);
+                }
+                // bending scaling E t^3 / h^2 of the point penalty (Benzaken et al. 2021)
+                const double penalty_corner = (stabilization_rotation_parameter > 0.0)
+                    ? stabilization_rotation_parameter / h_corner : stabilization_parameter / h_corner;
+
+                // functional R(u) . [[u]] + 1/2 penalty |[[u]]|^2 ([[u]] linear in the DOFs)
+                if (CalculateResidualVectorFlag) {
+                    for (IndexType r = 0; r < mat_size; ++r) {
+                        double pen_r = 0.0;
+                        for (IndexType d = 0; d < 3; ++d) pen_r += J[d] * dJ(d, r);
+                        rRightHandSideVector[r] -= dRm[r] * J_m + dRs[r] * J_s + RdJ[r] + penalty_corner * pen_r;
+                    }
+                }
+                if (CalculateStiffnessMatrixFlag) {
+                    for (IndexType r = 0; r < mat_size_m; ++r)
+                        for (IndexType q = 0; q < mat_size_m; ++q)
+                            rLeftHandSideMatrix(r, q) += c_m * (ddmi_m(r, q) - ddmf_m(r, q)) * J_m;
+                    for (IndexType r = 0; r < mat_size_s; ++r)
+                        for (IndexType q = 0; q < mat_size_s; ++q)
+                            rLeftHandSideMatrix(mat_size_m + r, mat_size_m + q) += c_s * (ddmi_s(r, q) - ddmf_s(r, q)) * J_s;
+                    for (IndexType r = 0; r < mat_size; ++r)
+                        for (IndexType q = 0; q < mat_size; ++q) {
+                            double pen_rq = 0.0;
+                            for (IndexType d = 0; d < 3; ++d) pen_rq += dJ(d, r) * dJ(d, q);
+                            // symmetric part dR . [[u]] (reference gap) and consistency part R_c . d[[u]] (current normals)
+                            double dnorm = 0.0;
+                            for (IndexType d = 0; d < 3; ++d)
+                                dnorm += (c_m * (mi_m - mf_m) * da3_m[q][d] + c_s * (mi_s - mf_s) * da3_s[q][d]) * dJ(d, r);
+                            rLeftHandSideMatrix(r, q) += dRm[r] * dJ_m[q] + dRm[q] * dJ_mc[r]
+                                + dRs[r] * dJ_s[q] + dRs[q] * dJ_sc[r] + dnorm + penalty_corner * pen_rq;
+                        }
+                }
             }
         }
         KRATOS_CATCH("")
@@ -1414,6 +1532,106 @@ namespace Kratos
 
             rDeterminantOfJacobian[pnt] = norm_2(a_1 * local_tangent[0] + a_2 * local_tangent[1]);
         }
+    }
+
+    void CouplingNitscheCondition::CalculatePatchTwistingMoment(
+        IndexType IntegrationPointIndex,
+        double& rMnt,
+        Vector& rFirstVariationMnt,
+        Matrix& rSecondVariationMnt,
+        const ProcessInfo& rCurrentProcessInfo,
+        const PatchType& rPatch,
+        const array_1d<double, 3>* pLocalTangent)
+    {
+        KRATOS_TRY
+
+        const bool is_master = (rPatch == PatchType::Master);
+        const auto& r_geometry = GetGeometry().GetGeometryPart(is_master ? 0 : 1);
+        const SizeType mat_size_patch = 3 * r_geometry.size();
+        const SizeType n_points = r_geometry.IntegrationPointsNumber();
+
+        auto& r_A_ab = is_master ? m_A_ab_covariant_vector_master : m_A_ab_covariant_vector_slave;
+        auto& r_B_ab = is_master ? m_B_ab_covariant_vector_master : m_B_ab_covariant_vector_slave;
+        auto& r_dA = is_master ? m_dA_vector_master : m_dA_vector_slave;
+        auto& r_T = is_master ? m_T_vector_master : m_T_vector_slave;
+        auto& r_T_hat = is_master ? m_T_hat_vector_master : m_T_hat_vector_slave;
+        auto& r_base = is_master ? m_reference_contravariant_base_master : m_reference_contravariant_base_slave;
+        auto& r_n_cov = is_master ? m_n_covariant_vector_master : m_n_covariant_vector_slave;
+        auto& r_t_cov = is_master ? m_t_covariant_vector_master : m_t_covariant_vector_slave;
+        auto& r_t_con = is_master ? m_t_contravariant_vector_master : m_t_contravariant_vector_slave;
+        if (r_A_ab.size() != n_points) r_A_ab.resize(n_points);
+        if (r_B_ab.size() != n_points) r_B_ab.resize(n_points);
+        if (r_dA.size() != n_points) r_dA.resize(n_points);
+        if (r_T.size() != n_points) r_T.resize(n_points);
+        if (r_T_hat.size() != n_points) r_T_hat.resize(n_points);
+        if (r_base.size() != n_points) r_base.resize(n_points);
+        if (r_n_cov.size() != n_points) r_n_cov.resize(n_points);
+        if (r_t_cov.size() != n_points) r_t_cov.resize(n_points);
+        if (r_t_con.size() != n_points) r_t_con.resize(n_points);
+
+        const Matrix& r_DN = r_geometry.ShapeFunctionsLocalGradients(r_geometry.GetDefaultIntegrationMethod())[IntegrationPointIndex];
+
+        KinematicVariables kinematic_reference(r_geometry.WorkingSpaceDimension());
+        CalculateKinematics(IntegrationPointIndex, kinematic_reference, r_DN, ConfigurationType::Reference, rPatch);
+        r_A_ab[IntegrationPointIndex] = kinematic_reference.a_ab_covariant;
+        r_B_ab[IntegrationPointIndex] = kinematic_reference.b_ab_covariant;
+        r_dA[IntegrationPointIndex] = kinematic_reference.dA;
+        r_n_cov[IntegrationPointIndex] = kinematic_reference.n_covariant;
+        r_t_cov[IntegrationPointIndex] = kinematic_reference.t_covariant;
+        r_t_con[IntegrationPointIndex] = kinematic_reference.t_contravariant;
+        CalculateTransformation(kinematic_reference, r_T[IntegrationPointIndex],
+            r_T_hat[IntegrationPointIndex], r_base[IntegrationPointIndex]);
+
+        KinematicVariables kinematic_current(r_geometry.WorkingSpaceDimension());
+        CalculateKinematics(IntegrationPointIndex, kinematic_current, r_DN, ConfigurationType::Current, rPatch);
+
+        ConstitutiveLaw::Parameters constitutive_law_parameters(
+            r_geometry, GetProperties().GetSubProperties().front(), rCurrentProcessInfo);
+        ConstitutiveVariables constitutive_membrane(3);
+        ConstitutiveVariables constitutive_curvature(3);
+        CalculateConstitutiveVariables(IntegrationPointIndex, kinematic_current, constitutive_membrane,
+            constitutive_curvature, constitutive_law_parameters, ConstitutiveLaw::StressMeasure_PK2, rPatch);
+
+        // unit reference tangent/conormal of the requested edge direction
+        array_1d<double, 3> local_tangent;
+        if (pLocalTangent != nullptr) local_tangent = *pLocalTangent;
+        else r_geometry.Calculate(LOCAL_TANGENT, local_tangent);
+        const array_1d<double, 3> t_vec = local_tangent[0] * kinematic_reference.a1 + local_tangent[1] * kinematic_reference.a2;
+        const double t_norm = norm_2(t_vec);
+        array_1d<double, 3> n_vec;
+        MathUtils<double>::CrossProduct(n_vec, t_vec / t_norm, kinematic_reference.a3);
+        const double n1 = inner_prod(kinematic_reference.a1, n_vec), n2 = inner_prod(kinematic_reference.a2, n_vec);
+        const double t1 = inner_prod(kinematic_reference.a1, t_vec) / t_norm, t2 = inner_prod(kinematic_reference.a2, t_vec) / t_norm;
+        auto mnt = [&](const double m11, const double m22, const double m12) {
+            return n1 * (m11 * t1 + m12 * t2) + n2 * (m12 * t1 + m22 * t2);
+        };
+
+        const array_1d<double, 3> moment = prod(r_T_hat[IntegrationPointIndex], constitutive_curvature.StressVector);
+        rMnt = mnt(moment[0], moment[1], moment[2]);
+
+        Matrix dM = ZeroMatrix(3, mat_size_patch);
+        CalculateFirstVariationMomentCovariant(IntegrationPointIndex, dM, kinematic_current, constitutive_curvature, rPatch);
+        std::vector<std::vector<array_1d<double, 3>>> ddM;
+        CalculateSecondVariationMomentCovariant(IntegrationPointIndex, ddM, kinematic_current, constitutive_curvature, rPatch);
+
+        rFirstVariationMnt.resize(mat_size_patch, false);
+        rSecondVariationMnt.resize(mat_size_patch, mat_size_patch, false);
+        for (IndexType r = 0; r < mat_size_patch; ++r) {
+            rFirstVariationMnt[r] = mnt(dM(0, r), dM(1, r), dM(2, r));
+            for (IndexType q = 0; q < mat_size_patch; ++q)
+                rSecondVariationMnt(r, q) = mnt(ddM[r][q][0], ddM[r][q][1], ddM[r][q][2]);
+        }
+
+        KRATOS_CATCH("")
+    }
+
+    double CouplingNitscheCondition::CornerOrientationSign(const IndexType GeometryPart) const
+    {
+        const auto& r_part = GetGeometry().GetGeometryPart(GeometryPart);
+        std::vector<double> spans;
+        r_part.GetGeometryParent(0).SpansLocalSpace(spans, 0);
+        const double t = r_part.IntegrationPoints()[0][0];
+        return (std::abs(t - spans.front()) < std::abs(t - spans.back())) ? -1.0 : 1.0;
     }
 
     void CouplingNitscheCondition::CalculateNitscheStabilizationMatrix(
@@ -1491,13 +1709,10 @@ namespace Kratos
             m_t_contravariant_vector_master.resize(r_number_of_integration_points_master);
         if (m_t_contravariant_vector_slave.size() != r_number_of_integration_points_slave)
             m_t_contravariant_vector_slave.resize(r_number_of_integration_points_slave);
-        if (Is(IgaFlags::FIX_ROTATION_X))
-        {
-            if (m_B_ab_covariant_vector_master.size() != r_number_of_integration_points_master)
-                m_B_ab_covariant_vector_master.resize(r_number_of_integration_points_master);
-            if (m_B_ab_covariant_vector_slave.size() != r_number_of_integration_points_slave)
-                m_B_ab_covariant_vector_slave.resize(r_number_of_integration_points_slave);
-        }
+        if (m_B_ab_covariant_vector_master.size() != r_number_of_integration_points_master)
+            m_B_ab_covariant_vector_master.resize(r_number_of_integration_points_master);
+        if (m_B_ab_covariant_vector_slave.size() != r_number_of_integration_points_slave)
+            m_B_ab_covariant_vector_slave.resize(r_number_of_integration_points_slave);
 
         //check wheter the size of the element larger than tolerance or not
         array_1d<double, 3> characteristic_length_master;
@@ -1533,11 +1748,8 @@ namespace Kratos
             m_A_ab_covariant_vector_master[point_number] = kinematic_variables_reference_master.a_ab_covariant;
             m_A_ab_covariant_vector_slave[point_number] = kinematic_variables_reference_slave.a_ab_covariant;
 
-            if (Is(IgaFlags::FIX_ROTATION_X))
-            {
-                m_B_ab_covariant_vector_master[point_number] = kinematic_variables_reference_master.b_ab_covariant;
-                m_B_ab_covariant_vector_slave[point_number] = kinematic_variables_reference_slave.b_ab_covariant;
-            }
+            m_B_ab_covariant_vector_master[point_number] = kinematic_variables_reference_master.b_ab_covariant;
+            m_B_ab_covariant_vector_slave[point_number] = kinematic_variables_reference_slave.b_ab_covariant;
 
             m_dA_vector_master[point_number] = kinematic_variables_reference_master.dA;
             m_dA_vector_slave[point_number] = kinematic_variables_reference_slave.dA;
@@ -1625,7 +1837,7 @@ namespace Kratos
             constitutive_variables_membrane_master.StressVector += transformed_prestress_master;
             constitutive_variables_membrane_slave.StressVector += transformed_prestress_slave;
 
-            //////////////////////// Additional shear //////////////////////////
+            // Compute Variation Shear PK2
             array_1d<double, 2> shear_curvilinear_master = ZeroVector(2);
             array_1d<double, 2> shear_curvilinear_slave = ZeroVector(2);
             std::vector<array_1d<double, 2>> first_variation_shear_curvilinear_master;
@@ -1667,7 +1879,6 @@ namespace Kratos
             CalculateVariationShearPK2(point_number, shear_curvilinear_slave, first_variation_shear_curvilinear_slave, second_variation_shear_curvilinear_slave,
                                     twisting_moment_gradient_slave, first_variation_twisting_moment_gradient_slave, second_variation_twisting_moment_gradient_slave,
                                     kinematic_variables_reference_slave, kinematic_variables_slave, constitutive_variables_curvature_slave, PatchType::Slave);
-            //////////////////////// Additional shear //////////////////////////
             // Compute Variation Mixed Curvature
             array_1d<double, 4> mixed_curvature_master = ZeroVector(4);
             array_1d<double, 4> mixed_curvature_slave = ZeroVector(4);
@@ -1702,14 +1913,15 @@ namespace Kratos
                                             kinematic_variables_master, constitutive_variables_curvature_master, PatchType::Master);
             CalculateVariationMixedCurvature(point_number, mixed_curvature_slave, first_variation_mixed_curvature_slave, second_variation_mixed_curvature_slave,
                                             kinematic_variables_slave, constitutive_variables_curvature_slave, PatchType::Slave);
-            /////////
 
             // calculate traction vectors
             array_1d<double, 3> traction_vector_master;
             array_1d<double, 3> traction_vector_slave;
+            double traction2_master;
+            double traction2_slave;
 
-            CalculateTraction(point_number, traction_vector_master, shear_curvilinear_master, twisting_moment_gradient_master, mixed_curvature_master, kinematic_variables_master, constitutive_variables_membrane_master, constitutive_variables_curvature_master, PatchType::Master);
-            CalculateTraction(point_number, traction_vector_slave, shear_curvilinear_slave, twisting_moment_gradient_slave, mixed_curvature_slave, kinematic_variables_slave, constitutive_variables_membrane_slave, constitutive_variables_curvature_slave, PatchType::Slave);
+            CalculateTraction(point_number, traction_vector_master, traction2_master, shear_curvilinear_master, twisting_moment_gradient_master, mixed_curvature_master, kinematic_variables_master, constitutive_variables_membrane_master, constitutive_variables_curvature_master, PatchType::Master);
+            CalculateTraction(point_number, traction_vector_slave, traction2_slave, shear_curvilinear_slave, twisting_moment_gradient_slave, mixed_curvature_slave, kinematic_variables_slave, constitutive_variables_membrane_slave, constitutive_variables_curvature_slave, PatchType::Slave);
 
             // calculate the first variations of the 2nd Piola-Kichhoff stresses at the covariant bases
             Matrix first_variations_stress_covariant_master = ZeroMatrix(3, 3*number_of_nodes_master);
@@ -1721,9 +1933,11 @@ namespace Kratos
             // calculate first variation of traction vectors
             Matrix first_variations_traction_master = ZeroMatrix(3, 3*number_of_nodes_master);
             Matrix first_variations_traction_slave = ZeroMatrix(3, 3*number_of_nodes_slave);
+            Vector first_variations_traction2_master;
+            Vector first_variations_traction2_slave;
 
-            CalculateFirstVariationTraction(point_number, first_variations_traction_master, first_variations_stress_covariant_master, first_variation_shear_curvilinear_master, first_variation_twisting_moment_gradient_master, mixed_curvature_master, first_variation_mixed_curvature_master, kinematic_variables_master, constitutive_variables_membrane_master, constitutive_variables_curvature_master, PatchType::Master);
-            CalculateFirstVariationTraction(point_number, first_variations_traction_slave, first_variations_stress_covariant_slave, first_variation_shear_curvilinear_slave, first_variation_twisting_moment_gradient_slave, mixed_curvature_slave, first_variation_mixed_curvature_slave, kinematic_variables_slave, constitutive_variables_membrane_slave, constitutive_variables_curvature_slave, PatchType::Slave);
+            CalculateFirstVariationTraction(point_number, first_variations_traction_master, first_variations_traction2_master, traction2_master, first_variations_stress_covariant_master, first_variation_shear_curvilinear_master, first_variation_twisting_moment_gradient_master, mixed_curvature_master, first_variation_mixed_curvature_master, kinematic_variables_master, constitutive_variables_membrane_master, constitutive_variables_curvature_master, PatchType::Master);
+            CalculateFirstVariationTraction(point_number, first_variations_traction_slave, first_variations_traction2_slave, traction2_slave, first_variations_stress_covariant_slave, first_variation_shear_curvilinear_slave, first_variation_twisting_moment_gradient_slave, mixed_curvature_slave, first_variation_mixed_curvature_slave, kinematic_variables_slave, constitutive_variables_membrane_slave, constitutive_variables_curvature_slave, PatchType::Slave);
 
             Matrix first_variations_traction = ZeroMatrix(3, mat_size);
             for (SizeType i=0;i<3 * number_of_nodes_master;++i){
@@ -1776,9 +1990,9 @@ namespace Kratos
 
             if(norm_2(kinematic_variables_reference_master.a3_tilde) > tol_surface_normal && norm_2(kinematic_variables_reference_slave.a3_tilde) > tol_surface_normal)
             {
-                CalculateSecondVariationTraction(point_number, second_variations_traction_master, second_variation_shear_curvilinear_master, second_variation_twisting_moment_gradient_master, mixed_curvature_master, first_variation_mixed_curvature_master, second_variation_mixed_curvature_master, kinematic_variables_master, first_variations_stress_covariant_master, constitutive_variables_curvature_master, traction_vector_master, traction_vector_slave,
+                CalculateSecondVariationTraction(point_number, second_variations_traction_master, traction2_master, first_variations_traction2_master, second_variation_shear_curvilinear_master, second_variation_twisting_moment_gradient_master, mixed_curvature_master, first_variation_mixed_curvature_master, second_variation_mixed_curvature_master, kinematic_variables_master, first_variations_stress_covariant_master, constitutive_variables_curvature_master, traction_vector_master, traction_vector_slave,
                                                  second_variations_traction_product_vector_master, second_variations_traction_product_vector_slave_master, PatchType::Master);
-                CalculateSecondVariationTraction(point_number, second_variations_traction_slave, second_variation_shear_curvilinear_slave, second_variation_twisting_moment_gradient_slave, mixed_curvature_slave, first_variation_mixed_curvature_slave, second_variation_mixed_curvature_slave, kinematic_variables_slave, first_variations_stress_covariant_slave, constitutive_variables_curvature_slave, traction_vector_master, traction_vector_slave,
+                CalculateSecondVariationTraction(point_number, second_variations_traction_slave, traction2_slave, first_variations_traction2_slave, second_variation_shear_curvilinear_slave, second_variation_twisting_moment_gradient_slave, mixed_curvature_slave, first_variation_mixed_curvature_slave, second_variation_mixed_curvature_slave, kinematic_variables_slave, first_variations_stress_covariant_slave, constitutive_variables_curvature_slave, traction_vector_master, traction_vector_slave,
                                                  second_variations_traction_product_vector_slave, second_variations_traction_product_vector_master_slave, PatchType::Slave);
             }
             
@@ -1878,13 +2092,10 @@ namespace Kratos
             m_n_covariant_vector_master.resize(r_number_of_integration_points_master);
         if (m_n_covariant_vector_slave.size() != r_number_of_integration_points_slave)
             m_n_covariant_vector_slave.resize(r_number_of_integration_points_slave);
-        if (Is(IgaFlags::FIX_ROTATION_X))
-        {
-            if (m_B_ab_covariant_vector_master.size() != r_number_of_integration_points_master)
-                m_B_ab_covariant_vector_master.resize(r_number_of_integration_points_master);
-            if (m_B_ab_covariant_vector_slave.size() != r_number_of_integration_points_slave)
-                m_B_ab_covariant_vector_slave.resize(r_number_of_integration_points_slave);
-        }
+        if (m_B_ab_covariant_vector_master.size() != r_number_of_integration_points_master)
+            m_B_ab_covariant_vector_master.resize(r_number_of_integration_points_master);
+        if (m_B_ab_covariant_vector_slave.size() != r_number_of_integration_points_slave)
+            m_B_ab_covariant_vector_slave.resize(r_number_of_integration_points_slave);
 
         //check wheter the size of the element larger than tolerance or not
         array_1d<double, 3> characteristic_length_master;
@@ -1920,11 +2131,8 @@ namespace Kratos
             m_A_ab_covariant_vector_master[point_number] = kinematic_variables_reference_master.a_ab_covariant;
             m_A_ab_covariant_vector_slave[point_number] = kinematic_variables_reference_slave.a_ab_covariant;
 
-            if (Is(IgaFlags::FIX_ROTATION_X))
-            {
-                m_B_ab_covariant_vector_master[point_number] = kinematic_variables_reference_master.b_ab_covariant;
-                m_B_ab_covariant_vector_slave[point_number] = kinematic_variables_reference_slave.b_ab_covariant;
-            }
+            m_B_ab_covariant_vector_master[point_number] = kinematic_variables_reference_master.b_ab_covariant;
+            m_B_ab_covariant_vector_slave[point_number] = kinematic_variables_reference_slave.b_ab_covariant;
 
             m_dA_vector_master[point_number] = kinematic_variables_reference_master.dA;
             m_dA_vector_slave[point_number] = kinematic_variables_reference_slave.dA;
@@ -2022,8 +2230,8 @@ namespace Kratos
 
             Matrix first_variations_T1_master = ZeroMatrix(3, 3 * number_of_nodes_master);
             Matrix first_variations_T1_slave = ZeroMatrix(3, 3 * number_of_nodes_slave);
-            CalculateFirstVariationT1(point_number, first_variations_T1_master, kinematic_variables_master.n, kinematic_variables_master, PatchType::Master);
-            CalculateFirstVariationT1(point_number, first_variations_T1_slave, kinematic_variables_slave.n, kinematic_variables_slave, PatchType::Slave);
+            CalculateFirstVariationT1(point_number, first_variations_T1_master, T1_master, kinematic_variables_master, PatchType::Master);
+            CalculateFirstVariationT1(point_number, first_variations_T1_slave, T1_slave, kinematic_variables_slave, PatchType::Slave);
 
             //compute second variation tangent
             std::vector<std::vector<array_1d<double, 3>>> second_variations_T1_master;
@@ -2042,8 +2250,8 @@ namespace Kratos
                 second_variations_T1_slave[i].resize(3 * number_of_nodes_slave);
             }
 
-            CalculateSecondVariationT1(point_number, second_variations_T1_master, first_variations_T1_master, kinematic_variables_master.n, kinematic_variables_master, PatchType::Master);
-            CalculateSecondVariationT1(point_number, second_variations_T1_slave, first_variations_T1_slave, kinematic_variables_slave.n, kinematic_variables_slave, PatchType::Slave);
+            CalculateSecondVariationT1(point_number, second_variations_T1_master, first_variations_T1_master, T1_master, kinematic_variables_master, PatchType::Master);
+            CalculateSecondVariationT1(point_number, second_variations_T1_slave, first_variations_T1_slave, T1_slave, kinematic_variables_slave, PatchType::Slave);
 
             // Compute the moment projection
             double moment_T2;
@@ -2183,12 +2391,13 @@ namespace Kratos
     void CouplingNitscheCondition::CalculateTraction(
         IndexType IntegrationPointIndex,
         array_1d<double, 3>& rTraction,
+        double& rTraction2,
         array_1d<double, 2> rShear,
         const double TwistingMomentGradient,
         array_1d<double, 4>& rMixedCurvature,
         const KinematicVariables& rActualKinematic,
-        ConstitutiveVariables& rThisConstitutiveVariablesMembrane, 
-        ConstitutiveVariables& rThisConstitutiveVariablesCurvature, 
+        ConstitutiveVariables& rThisConstitutiveVariablesMembrane,
+        ConstitutiveVariables& rThisConstitutiveVariablesCurvature,
         const PatchType& rPatch)
     {
         // Transform the 2nd Piola-kirchhoff stresses and moments in the covariant systems
@@ -2247,7 +2456,8 @@ namespace Kratos
 
         const double Mt1 = Malphabeta(0,0)*t_covariant_vector[0] + Malphabeta(0,1)*t_covariant_vector[1]; // M^{1b} t_b
         const double Mt2 = Malphabeta(1,0)*t_covariant_vector[0] + Malphabeta(1,1)*t_covariant_vector[1]; // M^{2b} t_b
-        const double Mnt = n_covariant_vector[0]*Mt1 + n_covariant_vector[1]*Mt2;
+        double Mnt = n_covariant_vector[0]*Mt1 + n_covariant_vector[1]*Mt2;
+        if (OmitInPlaneTwist()) Mnt = 0.0;
 
         const double b1t = rMixedCurvature[0]*t_contravariant_vector[0] + rMixedCurvature[2]*t_contravariant_vector[1]; // b^1_1 t^1 + b^1_2 t^2
         const double b2t = rMixedCurvature[3]*t_contravariant_vector[0] + rMixedCurvature[1]*t_contravariant_vector[1]; // b^2_1 t^1 + b^2_2 t^2
@@ -2259,6 +2469,7 @@ namespace Kratos
         rTraction[0] = rActualKinematic.a1[0]*traction_0 + rActualKinematic.a2[0]*traction_1 + rActualKinematic.a3[0]*traction_2;
         rTraction[1] = rActualKinematic.a1[1]*traction_0 + rActualKinematic.a2[1]*traction_1 + rActualKinematic.a3[1]*traction_2;
         rTraction[2] = rActualKinematic.a1[2]*traction_0 + rActualKinematic.a2[2]*traction_1 + rActualKinematic.a3[2]*traction_2;
+        rTraction2 = traction_2;
     }
 
     void CouplingNitscheCondition::CalculateVariationShearPK2(
@@ -2274,7 +2485,6 @@ namespace Kratos
         ConstitutiveVariables& rThisConstitutiveVariablesCurvature,
         const PatchType& rPatch)
     {
-        //This is equivalent to get_var_of_trans_shear_forces_nln
 
         IndexType GeometryPart = (rPatch==PatchType::Master) ? 0 : 1;
         const auto& r_geometry = GetGeometry().GetGeometryPart(GeometryPart);
@@ -2500,6 +2710,128 @@ namespace Kratos
                             + second_variation_moment_curvilinear[r][s][1]*gamma2_22 + second_variation_moment_curvilinear[r][s][2]*gamma2_12 + second_variation_moment_curvilinear[r][s][2]*gamma2_12;
             }
         }
+        // Christoffel symbols of the current configuration for the free index: a^a . (M^{lb} a_{l,b})
+        {
+            const Matrix& r_DN_De = r_geometry.ShapeFunctionLocalGradient(IntegrationPointIndex);
+            // current second derivatives of the position (this patch's own nodes)
+            array_1d<double, 3> a1_1 = ZeroVector(3), a1_2 = ZeroVector(3), a2_2 = ZeroVector(3);
+            for (SizeType i = 0; i < number_of_control_points; ++i)
+            {
+                const array_1d<double, 3> x = r_geometry[i].GetInitialPosition().Coordinates()
+                    + r_geometry[i].FastGetSolutionStepValue(DISPLACEMENT);
+                a1_1 += x * r_DDN_DDe(i, 0);
+                a1_2 += x * r_DDN_DDe(i, 1);
+                a2_2 += x * r_DDN_DDe(i, 2);
+            }
+
+            const array_1d<double, 3>& a1 = rActualKinematic.a1;
+            const array_1d<double, 3>& a2 = rActualKinematic.a2;
+            const double g11 = rActualKinematic.a_ab_covariant[0];
+            const double g22 = rActualKinematic.a_ab_covariant[1];
+            const double g12 = rActualKinematic.a_ab_covariant[2];
+            const double det_g = g11 * g22 - g12 * g12;
+            const double c11 = g22 / det_g, c22 = g11 / det_g, c12 = -g12 / det_g;
+            const array_1d<double, 3> A1 = c11 * a1 + c12 * a2; // a^1
+            const array_1d<double, 3> A2 = c12 * a1 + c22 * a2; // a^2
+
+            const array_1d<double, 3>& M = moment_curvilinear; // [M11, M22, M12]
+            const array_1d<double, 3> V = M[0] * a1_1 + M[1] * a2_2 + 2.0 * M[2] * a1_2;
+
+            auto free_ref = [&](const array_1d<double, 3>& m, const IndexType alpha) {
+                return (alpha == 0) ? gamma1_11 * m[0] + gamma1_22 * m[1] + 2.0 * gamma1_12 * m[2]
+                                    : gamma2_11 * m[0] + gamma2_22 * m[1] + 2.0 * gamma2_12 * m[2];
+            };
+
+            rShear[0] += inner_prod(A1, V) - free_ref(M, 0);
+            rShear[1] += inner_prod(A2, V) - free_ref(M, 1);
+
+            // C X C for the symmetric contravariant metric C
+            auto cxc = [&](const array_1d<double, 3>& x) {
+                array_1d<double, 3> r;
+                r[0] = c11*x[0]*c11 + c11*x[2]*c12 + c12*x[2]*c11 + c12*x[1]*c12;
+                r[1] = c12*x[0]*c12 + c12*x[2]*c22 + c22*x[2]*c12 + c22*x[1]*c22;
+                r[2] = c11*x[0]*c12 + c11*x[2]*c22 + c12*x[2]*c12 + c12*x[1]*c22;
+                return r;
+            };
+            // X Y C for symmetric X, Y (Voigt [11, 22, 12]); returns [11, 22, 12] entries
+            auto xyc = [&](const array_1d<double, 3>& x, const array_1d<double, 3>& y) {
+                const double p11 = x[0]*y[0] + x[2]*y[2];
+                const double p12 = x[0]*y[2] + x[2]*y[1];
+                const double p21 = x[2]*y[0] + x[1]*y[2];
+                const double p22 = x[2]*y[2] + x[1]*y[1];
+                array_1d<double, 3> r;
+                r[0] = p11*c11 + p12*c12;
+                r[1] = p21*c12 + p22*c22;
+                r[2] = p11*c12 + p12*c22;
+                return r;
+            };
+
+            std::vector<array_1d<double, 3>> dg(mat_size), dc(mat_size), A1_r(mat_size), A2_r(mat_size), V_r(mat_size);
+            for (IndexType r = 0; r < mat_size; r++)
+            {
+                const IndexType kr = r / 3;
+                const IndexType dirr = r % 3;
+                dg[r][0] = 2.0 * a1[dirr] * r_DN_De(kr, 0);
+                dg[r][1] = 2.0 * a2[dirr] * r_DN_De(kr, 1);
+                dg[r][2] = a1[dirr] * r_DN_De(kr, 1) + a2[dirr] * r_DN_De(kr, 0);
+                dc[r] = -cxc(dg[r]);
+
+                A1_r[r] = dc[r][0] * a1 + dc[r][2] * a2;
+                A2_r[r] = dc[r][2] * a1 + dc[r][1] * a2;
+                A1_r[r][dirr] += c11 * r_DN_De(kr, 0) + c12 * r_DN_De(kr, 1);
+                A2_r[r][dirr] += c12 * r_DN_De(kr, 0) + c22 * r_DN_De(kr, 1);
+
+                const array_1d<double, 3>& dM = first_variation_moment_curvilinear[r];
+                V_r[r] = dM[0] * a1_1 + dM[1] * a2_2 + 2.0 * dM[2] * a1_2;
+                V_r[r][dirr] += M[0] * r_DDN_DDe(kr, 0) + M[1] * r_DDN_DDe(kr, 2) + 2.0 * M[2] * r_DDN_DDe(kr, 1);
+
+                rFirstVariationShear[r][0] += inner_prod(A1_r[r], V) + inner_prod(A1, V_r[r]) - free_ref(dM, 0);
+                rFirstVariationShear[r][1] += inner_prod(A2_r[r], V) + inner_prod(A2, V_r[r]) - free_ref(dM, 1);
+            }
+
+            for (IndexType r = 0; r < mat_size; r++)
+            {
+                const IndexType kr = r / 3;
+                const IndexType dirr = r % 3;
+                for (IndexType s = 0; s < mat_size; s++)
+                {
+                    const IndexType ks = s / 3;
+                    const IndexType dirs = s % 3;
+
+                    // second variation of the contravariant metric:
+                    // C,rs = -C g,rs C - dc_r g,s C - dc_s g,r C
+                    array_1d<double, 3> dg_rs = ZeroVector(3);
+                    if (dirr == dirs) {
+                        dg_rs[0] = 2.0 * r_DN_De(kr, 0) * r_DN_De(ks, 0);
+                        dg_rs[1] = 2.0 * r_DN_De(kr, 1) * r_DN_De(ks, 1);
+                        dg_rs[2] = r_DN_De(kr, 0) * r_DN_De(ks, 1) + r_DN_De(kr, 1) * r_DN_De(ks, 0);
+                    }
+                    const array_1d<double, 3> dc_rs = -cxc(dg_rs) - xyc(dc[r], dg[s]) - xyc(dc[s], dg[r]);
+
+                    // a^1,rs and a^2,rs (a_a is linear in the dofs)
+                    array_1d<double, 3> A1_rs = dc_rs[0] * a1 + dc_rs[2] * a2;
+                    array_1d<double, 3> A2_rs = dc_rs[2] * a1 + dc_rs[1] * a2;
+                    A1_rs[dirs] += dc[r][0] * r_DN_De(ks, 0) + dc[r][2] * r_DN_De(ks, 1);
+                    A1_rs[dirr] += dc[s][0] * r_DN_De(kr, 0) + dc[s][2] * r_DN_De(kr, 1);
+                    A2_rs[dirs] += dc[r][2] * r_DN_De(ks, 0) + dc[r][1] * r_DN_De(ks, 1);
+                    A2_rs[dirr] += dc[s][2] * r_DN_De(kr, 0) + dc[s][1] * r_DN_De(kr, 1);
+
+                    // V,rs
+                    const array_1d<double, 3>& ddM = second_variation_moment_curvilinear[r][s];
+                    const array_1d<double, 3>& dMr = first_variation_moment_curvilinear[r];
+                    const array_1d<double, 3>& dMs = first_variation_moment_curvilinear[s];
+                    array_1d<double, 3> V_rs = ddM[0] * a1_1 + ddM[1] * a2_2 + 2.0 * ddM[2] * a1_2;
+                    V_rs[dirs] += dMr[0] * r_DDN_DDe(ks, 0) + dMr[1] * r_DDN_DDe(ks, 2) + 2.0 * dMr[2] * r_DDN_DDe(ks, 1);
+                    V_rs[dirr] += dMs[0] * r_DDN_DDe(kr, 0) + dMs[1] * r_DDN_DDe(kr, 2) + 2.0 * dMs[2] * r_DDN_DDe(kr, 1);
+
+                    rSecondVariationShear[r][s][0] += inner_prod(A1_rs, V) + inner_prod(A1_r[r], V_r[s]) + inner_prod(A1_r[s], V_r[r])
+                                                    + inner_prod(A1, V_rs) - free_ref(ddM, 0);
+                    rSecondVariationShear[r][s][1] += inner_prod(A2_rs, V) + inner_prod(A2_r[r], V_r[s]) + inner_prod(A2_r[s], V_r[r])
+                                                    + inner_prod(A2, V_rs) - free_ref(ddM, 1);
+                }
+            }
+        }
+
     }
 
     void CouplingNitscheCondition::CalculateVariationDerivativeCurvature(
@@ -2694,8 +3026,6 @@ namespace Kratos
             tilde_a3_2_r[r] = MathUtils<double>::CrossProduct(a1_2_r,rActualKinematic.a2) + MathUtils<double>::CrossProduct(a1_2,a2_r) + MathUtils<double>::CrossProduct(a1_r,a2_2) + MathUtils<double>::CrossProduct(rActualKinematic.a1,a2_2_r);
             bar_a3_1_r[r] = inner_prod(a3_r[r],tilde_a3_1) + inner_prod(rActualKinematic.a3,tilde_a3_1_r[r]);
             bar_a3_2_r[r] = inner_prod(a3_r[r],tilde_a3_2) + inner_prod(rActualKinematic.a3,tilde_a3_2_r[r]);
-            // a3_1_r[r] = tilde_a3_1_r[r]/norm_2(rActualKinematic.a3_tilde) - tilde_a3_1*bar_a3_r[r]/pow(norm_2(rActualKinematic.a3_tilde),2) - ((a3_r[r]*bar_a3_1 + rActualKinematic.a3*bar_a3_1_r[r])*norm_2(rActualKinematic.a3_tilde) - rActualKinematic.a3*bar_a3_1*bar_a3_r[r])/pow(norm_2(rActualKinematic.a3_tilde),2);
-            // a3_2_r[r] = tilde_a3_2_r[r]/norm_2(rActualKinematic.a3_tilde) - tilde_a3_2*bar_a3_r[r]/pow(norm_2(rActualKinematic.a3_tilde),2) - ((a3_r[r]*bar_a3_2 + rActualKinematic.a3*bar_a3_2_r[r])*norm_2(rActualKinematic.a3_tilde) - rActualKinematic.a3*bar_a3_2*bar_a3_r[r])/pow(norm_2(rActualKinematic.a3_tilde),2);
             a3_1_r[r] = tilde_a3_1_r[r]/norm_2(rActualKinematic.a3_tilde) - tilde_a3_1*bar_a3_r[r]/pow(norm_2(rActualKinematic.a3_tilde),2) - ((tilde_a3_r[r]*bar_a3_1 + rActualKinematic.a3_tilde*bar_a3_1_r[r]) - 2*rActualKinematic.a3*bar_a3_1*bar_a3_r[r])/pow(norm_2(rActualKinematic.a3_tilde),2);
             a3_2_r[r] = tilde_a3_2_r[r]/norm_2(rActualKinematic.a3_tilde) - tilde_a3_2*bar_a3_r[r]/pow(norm_2(rActualKinematic.a3_tilde),2) - ((tilde_a3_r[r]*bar_a3_2 + rActualKinematic.a3_tilde*bar_a3_2_r[r]) - 2*rActualKinematic.a3*bar_a3_2*bar_a3_r[r])/pow(norm_2(rActualKinematic.a3_tilde),2);
 
@@ -2762,14 +3092,7 @@ namespace Kratos
                 //second variation of the the surface normal
                 array_1d<double,3> tilde_a3_rs = MathUtils<double>::CrossProduct(a1_r,a2_s) + MathUtils<double>::CrossProduct(a1_s,a2_r);
                 double bar_a3_rs = inner_prod(a3_r[s],tilde_a3_r[r]) + inner_prod(rActualKinematic.a3,tilde_a3_rs);
-                // double bar_a3_rs = (inner_prod(tilde_a3_r[s],tilde_a3_r[r]) + inner_prod(rActualKinematic.a3_tilde,tilde_a3_rs))/norm_2(rActualKinematic.a3_tilde)
-                //                  - (inner_prod(tilde_a3_r[r],rActualKinematic.a3_tilde)*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),2));
 
-                // array_1d<double,3> a3_rs = (tilde_a3_rs*norm_2(rActualKinematic.a3_tilde)
-                //                           -bar_a3_r[s]*tilde_a3_r[r])/pow(norm_2(rActualKinematic.a3_tilde),2) 
-                //                          - bar_a3_rs*rActualKinematic.a3/norm_2(rActualKinematic.a3_tilde) 
-                //                          - bar_a3_r[r]*(a3_r[s]*norm_2(rActualKinematic.a3_tilde) 
-                //                          - bar_a3_r[s]*rActualKinematic.a3)/pow(norm_2(rActualKinematic.a3_tilde),2);
                 array_1d<double,3> a3_rs = (tilde_a3_rs*norm_2(rActualKinematic.a3_tilde)
                                           -bar_a3_r[s]*tilde_a3_r[r])/pow(norm_2(rActualKinematic.a3_tilde),2) 
                                          - (bar_a3_rs*rActualKinematic.a3_tilde + bar_a3_r[r]*tilde_a3_r[s])/pow(norm_2(rActualKinematic.a3_tilde),2) 
@@ -2781,52 +3104,36 @@ namespace Kratos
                 array_1d<double,3> tilde_a3_2_rs = MathUtils<double>::CrossProduct(a1_2_r,a2_s) + MathUtils<double>::CrossProduct(a1_2_s,a2_r) + MathUtils<double>::CrossProduct(a1_r,a2_2_s) + MathUtils<double>::CrossProduct(a1_s,a2_2_r);
                 double bar_a3_1_rs = inner_prod(a3_rs,tilde_a3_1) + inner_prod(a3_r[r],tilde_a3_1_r[s]) + inner_prod(a3_r[s],tilde_a3_1_r[r]) + inner_prod(rActualKinematic.a3,tilde_a3_1_rs);
                 double bar_a3_2_rs = inner_prod(a3_rs,tilde_a3_2) + inner_prod(a3_r[r],tilde_a3_2_r[s]) + inner_prod(a3_r[s],tilde_a3_2_r[r]) + inner_prod(rActualKinematic.a3,tilde_a3_2_rs);
-                // double bar_a3_1_rs = (inner_prod(tilde_a3_rs,tilde_a3_1) + inner_prod(tilde_a3_r[r],tilde_a3_1_r[s]) + inner_prod(tilde_a3_r[s],tilde_a3_1_r[r]) + inner_prod(rActualKinematic.a3_tilde,tilde_a3_1_rs))/norm_2(rActualKinematic.a3_tilde)
-                //                    - (inner_prod(tilde_a3_r[r],tilde_a3_1) + inner_prod(rActualKinematic.a3_tilde,tilde_a3_1_r[r]))*bar_a3_r[s] /pow(norm_2(rActualKinematic.a3_tilde),2)
-                //                    - (inner_prod(tilde_a3_r[s],tilde_a3_1) + inner_prod(rActualKinematic.a3_tilde,tilde_a3_1_r[s]))*bar_a3_r[r]  /pow(norm_2(rActualKinematic.a3_tilde),2)
-                //                    - (inner_prod(rActualKinematic.a3_tilde,tilde_a3_1))*bar_a3_rs /pow(norm_2(rActualKinematic.a3_tilde),2)
-                //                    + 2.0*(inner_prod(rActualKinematic.a3_tilde,tilde_a3_1))*bar_a3_r[r]*bar_a3_r[s] /pow(norm_2(rActualKinematic.a3_tilde),3);
-                // double bar_a3_2_rs = (inner_prod(tilde_a3_rs,tilde_a3_2) + inner_prod(tilde_a3_r[r],tilde_a3_2_r[s]) + inner_prod(tilde_a3_r[s],tilde_a3_2_r[r]) + inner_prod(rActualKinematic.a3_tilde,tilde_a3_2_rs))/norm_2(rActualKinematic.a3_tilde)
-                //                    - (inner_prod(tilde_a3_r[r],tilde_a3_2) + inner_prod(rActualKinematic.a3_tilde,tilde_a3_2_r[r]))*bar_a3_r[s] /pow(norm_2(rActualKinematic.a3_tilde),2)
-                //                    - (inner_prod(tilde_a3_r[s],tilde_a3_2) + inner_prod(rActualKinematic.a3_tilde,tilde_a3_2_r[s]))*bar_a3_r[r]  /pow(norm_2(rActualKinematic.a3_tilde),2)
-                //                    - (inner_prod(rActualKinematic.a3_tilde,tilde_a3_2))*bar_a3_rs /pow(norm_2(rActualKinematic.a3_tilde),2)
-                //                    + 2.0*(inner_prod(rActualKinematic.a3_tilde,tilde_a3_2))*bar_a3_r[r]*bar_a3_r[s] /pow(norm_2(rActualKinematic.a3_tilde),3);
                 
-                array_1d<double,3> a3_1_rs = tilde_a3_1_rs/norm_2(rActualKinematic.a3_tilde) - tilde_a3_1_r[r]*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),2) 
-                                            - (tilde_a3_1_r[s]*bar_a3_r[r] + tilde_a3_1*bar_a3_1_rs)/pow(norm_2(rActualKinematic.a3_tilde),2) + 2.0*tilde_a3_1*bar_a3_r[r]*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),3)
-                                            - (a3_rs*bar_a3_1 + a3_r[r]*bar_a3_1_r[s] + a3_r[s]*bar_a3_1_r[r] + rActualKinematic.a3*bar_a3_1_rs)/norm_2(rActualKinematic.a3_tilde)
-                                            + (a3_r[r]*bar_a3_1 + rActualKinematic.a3*bar_a3_1_r[r])*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),2)
-                                            + (a3_r[s]*bar_a3_1*bar_a3_r[r] + rActualKinematic.a3*bar_a3_1_r[s]*bar_a3_r[r] + rActualKinematic.a3*bar_a3_1*bar_a3_rs)/pow(norm_2(rActualKinematic.a3_tilde),2)
-                                            - 2.0*rActualKinematic.a3*bar_a3_1*bar_a3_r[r]*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),3);
+                // a3,a = F_a / d with F_a = a3~,a - a3 (a3.a3~,a), d = |a3~|:
+                // a3,a,rs = F_a,rs/d - (F_a,r d,s + F_a,s d,r + F_a d,rs)/d^2 + 2 F_a d,r d,s/d^3
+                const double d = norm_2(rActualKinematic.a3_tilde);
+                auto second_variation_normal_derivative = [&](
+                    const array_1d<double,3>& tilde_a, const double b_a,
+                    const array_1d<double,3>& tilde_a_r, const array_1d<double,3>& tilde_a_s,
+                    const double b_a_r, const double b_a_s,
+                    const array_1d<double,3>& tilde_a_rs, const double b_a_rs) -> array_1d<double,3>
+                {
+                    const array_1d<double,3> F = tilde_a - rActualKinematic.a3 * b_a;
+                    const array_1d<double,3> F_r = tilde_a_r - a3_r[r] * b_a - rActualKinematic.a3 * b_a_r;
+                    const array_1d<double,3> F_s = tilde_a_s - a3_r[s] * b_a - rActualKinematic.a3 * b_a_s;
+                    const array_1d<double,3> F_rs = tilde_a_rs - a3_rs * b_a - a3_r[r] * b_a_s - a3_r[s] * b_a_r - rActualKinematic.a3 * b_a_rs;
+                    return F_rs / d - (F_r * bar_a3_r[s] + F_s * bar_a3_r[r] + F * bar_a3_rs) / (d * d)
+                         + 2.0 * F * bar_a3_r[r] * bar_a3_r[s] / (d * d * d);
+                };
+                const array_1d<double,3> a3_1_rs = second_variation_normal_derivative(tilde_a3_1, bar_a3_1, tilde_a3_1_r[r], tilde_a3_1_r[s],
+                                                                                   bar_a3_1_r[r], bar_a3_1_r[s], tilde_a3_1_rs, bar_a3_1_rs);
+                const array_1d<double,3> a3_2_rs = second_variation_normal_derivative(tilde_a3_2, bar_a3_2, tilde_a3_2_r[r], tilde_a3_2_r[s],
+                                                                                   bar_a3_2_r[r], bar_a3_2_r[s], tilde_a3_2_rs, bar_a3_2_rs);
 
-                array_1d<double,3> a3_2_rs = tilde_a3_2_rs/norm_2(rActualKinematic.a3_tilde) - tilde_a3_2_r[r]*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),2) 
-                                            - (tilde_a3_2_r[s]*bar_a3_r[r] + tilde_a3_2*bar_a3_2_rs)/pow(norm_2(rActualKinematic.a3_tilde),2) + 2.0*tilde_a3_2*bar_a3_r[r]*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),3)
-                                            - (a3_rs*bar_a3_2 + a3_r[r]*bar_a3_2_r[s] + a3_r[s]*bar_a3_2_r[r] + rActualKinematic.a3*bar_a3_2_rs)/norm_2(rActualKinematic.a3_tilde)
-                                            + (a3_r[r]*bar_a3_2 + rActualKinematic.a3*bar_a3_2_r[r])*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),2)
-                                            + (a3_r[s]*bar_a3_2*bar_a3_r[r] + rActualKinematic.a3*bar_a3_2_r[s]*bar_a3_r[r] + rActualKinematic.a3*bar_a3_2*bar_a3_rs)/pow(norm_2(rActualKinematic.a3_tilde),2)
-                                            - 2.0*rActualKinematic.a3*bar_a3_2*bar_a3_r[r]*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),3);
 
-                // full form
-                // array_1d<double,3> a3_1_rs = tilde_a3_1_rs/norm_2(rActualKinematic.a3_tilde) - tilde_a3_1_r[r]*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),2) 
-                //                             - (tilde_a3_1_r[s]*bar_a3_r[r] + tilde_a3_1*bar_a3_1_rs)/pow(norm_2(rActualKinematic.a3_tilde),2) + 2.0*tilde_a3_1*bar_a3_r[r]*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),3)
-                //                             - (tilde_a3_rs*bar_a3_1 + tilde_a3_r[r]*bar_a3_1_r[s] + tilde_a3_r[s]*bar_a3_1_r[r] + rActualKinematic.a3_tilde*bar_a3_1_rs)/pow(norm_2(rActualKinematic.a3_tilde),2) 
-                //                             + 2.0*(tilde_a3_r[r]*bar_a3_1 + rActualKinematic.a3_tilde*bar_a3_1_r[r])*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),3)
-                //                             + 2.0*(tilde_a3_r[s]*bar_a3_1*bar_a3_r[r] + rActualKinematic.a3_tilde*bar_a3_1_r[s]*bar_a3_r[r] + rActualKinematic.a3_tilde*bar_a3_1*bar_a3_rs)/pow(norm_2(rActualKinematic.a3_tilde),3)
-                //                             - 6.0*rActualKinematic.a3_tilde*bar_a3_1*bar_a3_r[r]*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),4);
-
-                // array_1d<double,3> a3_2_rs = tilde_a3_2_rs/norm_2(rActualKinematic.a3_tilde) - tilde_a3_2_r[r]*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),2) 
-                //                             - (tilde_a3_2_r[s]*bar_a3_r[r] + tilde_a3_2*bar_a3_2_rs)/pow(norm_2(rActualKinematic.a3_tilde),2) + 2.0*tilde_a3_2*bar_a3_r[r]*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),3)
-                //                             - (tilde_a3_rs*bar_a3_2 + tilde_a3_r[r]*bar_a3_2_r[s] + tilde_a3_r[s]*bar_a3_2_r[r] + rActualKinematic.a3_tilde*bar_a3_2_rs)/pow(norm_2(rActualKinematic.a3_tilde),2)
-                //                             + 2.0*(tilde_a3_r[r]*bar_a3_2 + rActualKinematic.a3_tilde*bar_a3_2_r[r])*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),3)
-                //                             + 2.0*(tilde_a3_r[s]*bar_a3_2*bar_a3_r[r] + rActualKinematic.a3_tilde*bar_a3_2_r[s]*bar_a3_r[r] + rActualKinematic.a3_tilde*bar_a3_2*bar_a3_rs)/pow(norm_2(rActualKinematic.a3_tilde),3)
-                //                             - 6.0*rActualKinematic.a3_tilde*bar_a3_2*bar_a3_r[r]*bar_a3_r[s]/pow(norm_2(rActualKinematic.a3_tilde),4);
 
                 //variation: derivative of the derivative of the curvature
                 rSecondVariationDerivativeCurvatureCurvilinear[0][r][s][0] = -inner_prod(a1_11_r,a3_r[s]) - inner_prod(a1_11_s,a3_r[r]) - inner_prod(a1_11,a3_rs) - inner_prod(a1_1_r,a3_1_r[s]) - inner_prod(a1_1_s,a3_1_r[r]) - inner_prod(a1_1,a3_1_rs);
                 rSecondVariationDerivativeCurvatureCurvilinear[0][r][s][1] = -inner_prod(a2_21_r,a3_r[s]) - inner_prod(a2_21_s,a3_r[r]) - inner_prod(a2_21,a3_rs) - inner_prod(a2_2_r,a3_1_r[s]) - inner_prod(a2_2_s,a3_1_r[r]) - inner_prod(a2_2,a3_1_rs);
                 rSecondVariationDerivativeCurvatureCurvilinear[0][r][s][2] = -inner_prod(a1_12_r,a3_r[s]) - inner_prod(a1_12_s,a3_r[r]) - inner_prod(a1_12,a3_rs) - inner_prod(a1_2_r,a3_1_r[s]) - inner_prod(a1_2_s,a3_1_r[r]) - inner_prod(a1_2,a3_1_rs);
 
-                rSecondVariationDerivativeCurvatureCurvilinear[1][r][s][0] = -inner_prod(a1_12_r,a3_r[s]) - inner_prod(a1_12_s,a3_r[r]) - inner_prod(a1_12,a3_rs) - inner_prod(a1_2_r,a3_2_r[s]) - inner_prod(a1_2_s,a3_2_r[r]) - inner_prod(a1_2,a3_2_rs);
+                rSecondVariationDerivativeCurvatureCurvilinear[1][r][s][0] = -inner_prod(a1_12_r,a3_r[s]) - inner_prod(a1_12_s,a3_r[r]) - inner_prod(a1_12,a3_rs) - inner_prod(a1_1_r,a3_2_r[s]) - inner_prod(a1_1_s,a3_2_r[r]) - inner_prod(a1_1,a3_2_rs);
                 rSecondVariationDerivativeCurvatureCurvilinear[1][r][s][1] = -inner_prod(a2_22_r,a3_r[s]) - inner_prod(a2_22_s,a3_r[r]) - inner_prod(a2_22,a3_rs) - inner_prod(a2_2_r,a3_2_r[s]) - inner_prod(a2_2_s,a3_2_r[r]) - inner_prod(a2_2,a3_2_rs);
                 rSecondVariationDerivativeCurvatureCurvilinear[1][r][s][2] = -inner_prod(a2_21_r,a3_r[s]) - inner_prod(a2_21_s,a3_r[r]) - inner_prod(a2_21,a3_rs) - inner_prod(a1_2_r,a3_2_r[s]) - inner_prod(a1_2_s,a3_2_r[r]) - inner_prod(a1_2,a3_2_rs);
             }
@@ -2852,7 +3159,14 @@ namespace Kratos
         const Matrix& r_DDN_DDe = r_geometry.ShapeFunctionDerivatives(2, IntegrationPointIndex, r_geometry.GetDefaultIntegrationMethod());
 
         // 1. Calculate Curvature
-        rCurvatureCurvilinear = - rActualKinematic.b_ab_covariant + m_B_ab_covariant_vector_slave[IntegrationPointIndex];
+        if (rPatch==PatchType::Master)
+        {
+            rCurvatureCurvilinear = - rActualKinematic.b_ab_covariant + m_B_ab_covariant_vector_master[IntegrationPointIndex];
+        }
+        else
+        {
+            rCurvatureCurvilinear = - rActualKinematic.b_ab_covariant + m_B_ab_covariant_vector_slave[IntegrationPointIndex];
+        }
 
         // 2. Calculate First Variation Curvature
         Matrix da3 = ZeroMatrix(3, 3);
@@ -3011,39 +3325,24 @@ namespace Kratos
         std::vector<array_1d<double, 4>>& rFirstVariationMixedCurvature,
         std::vector<std::vector<array_1d<double, 4>>>& rSecondVariationMixedCurvature,
         const KinematicVariables& rActualKinematic,
-        ConstitutiveVariables& rThisConstitutiveVariablesCurvature, 
+        ConstitutiveVariables& rThisConstitutiveVariablesCurvature,
         const PatchType& rPatch)
     {
+        // Mixed curvature b^a_b = a^{al} b_{lb} of the current configuration and its variations
         IndexType GeometryPart = (rPatch==PatchType::Master) ? 0 : 1;
         const auto& r_geometry = GetGeometry().GetGeometryPart(GeometryPart);
-        
+
         const SizeType number_of_control_points = r_geometry.size();
         const SizeType mat_size = number_of_control_points * 3;
-        
+
         const Matrix& r_DN_De = r_geometry.ShapeFunctionLocalGradient(IntegrationPointIndex);
-        const Matrix& r_DDN_DDe = r_geometry.ShapeFunctionDerivatives(2, IntegrationPointIndex, r_geometry.GetDefaultIntegrationMethod());
-        
-        // Compute Variation Curvature
+
         array_1d<double, 3> curvature_curvilinear = ZeroVector(3);
-        std::vector<array_1d<double, 3>> first_variation_curvature_curvilinear;
-        std::vector<std::vector<array_1d<double, 3>>> second_variation_curvature_curvilinear;
-        first_variation_curvature_curvilinear.resize(mat_size);
-        second_variation_curvature_curvilinear.resize(mat_size);
-        for(IndexType i = 0; i < mat_size; i++)
-        {
-            second_variation_curvature_curvilinear[i].resize(mat_size);
-            first_variation_curvature_curvilinear[i] = ZeroVector(3);
-
-            for(IndexType j = 0; j < mat_size; j++)
-            {
-                second_variation_curvature_curvilinear[i][j] = ZeroVector(3);
-            }
-        }
-
+        std::vector<array_1d<double, 3>> first_variation_curvature_curvilinear(mat_size, ZeroVector(3));
+        std::vector<std::vector<array_1d<double, 3>>> second_variation_curvature_curvilinear(mat_size, std::vector<array_1d<double, 3>>(mat_size, ZeroVector(3)));
         CalculateVariationCurvature(IntegrationPointIndex, curvature_curvilinear, first_variation_curvature_curvilinear,
                                     second_variation_curvature_curvilinear, rActualKinematic, rThisConstitutiveVariablesCurvature, rPatch);
 
-        // 1. Calculate Mixed Curvature (b^a_b)
         const double a11 = rActualKinematic.a_ab_covariant[0];
         const double a22 = rActualKinematic.a_ab_covariant[1];
         const double a12 = rActualKinematic.a_ab_covariant[2];
@@ -3052,154 +3351,93 @@ namespace Kratos
         const double b22 = rActualKinematic.b_ab_covariant[1];
         const double b12 = rActualKinematic.b_ab_covariant[2];
 
-        double det_a_ab = a11 * a22 - a12 * a12;
+        const double det_a_ab = a11 * a22 - a12 * a12;
+        const double c11 =  a22 / det_a_ab; // a^11
+        const double c22 =  a11 / det_a_ab; // a^22
+        const double c12 = -a12 / det_a_ab; // a^12
 
-        array_1d<double, 3> a_ab_contravariant = ZeroVector(3);
-        a_ab_contravariant[0] =  a22 / det_a_ab; // a^11
-        a_ab_contravariant[1] =  a11 / det_a_ab; // a^22
-        a_ab_contravariant[2] = -a12 / det_a_ab; // a^12
+        rMixedCurvature[0] = c11 * b11 + c12 * b12; // b^1_1
+        rMixedCurvature[1] = c12 * b12 + c22 * b22; // b^2_2
+        rMixedCurvature[2] = c11 * b12 + c12 * b22; // b^1_2
+        rMixedCurvature[3] = c12 * b11 + c22 * b12; // b^2_1
 
-        // b_ab_covariant is Voigt: [0]=b11, [1]=b22, [2]=b12(=b21)
-        // a_ab_contravariant is Voigt: [0]=a11, [1]=a22, [2]=a12(=a21)
-        rMixedCurvature = ZeroVector(4);
-        rMixedCurvature[0] = a_ab_contravariant[0] * b11 + a_ab_contravariant[2] * b12;  // a^11 * b11 + a^12 * b21
-        rMixedCurvature[1] = a_ab_contravariant[2] * b12 + a_ab_contravariant[1] * b22;  // a^21 * b12 + a^22 * b22
-        rMixedCurvature[2] = a_ab_contravariant[0] * b12 + a_ab_contravariant[2] * b22;  // a^11 * b12 + a^12 * b22
-        rMixedCurvature[3] = a_ab_contravariant[2] * b11 + a_ab_contravariant[1] * b12;  // a^21 * b11 + a^22 * b21 
+        // C X C for symmetric 2x2 C = a^{ab} and X = (x11, x22, x12)
+        auto cxc = [&](const double x11, const double x22, const double x12, double& r11, double& r22, double& r12) {
+            r11 = c11*x11*c11 + c11*x12*c12 + c12*x12*c11 + c12*x22*c12;
+            r22 = c12*x11*c12 + c12*x12*c22 + c22*x12*c12 + c22*x22*c22;
+            r12 = c11*x11*c12 + c11*x12*c22 + c12*x12*c12 + c12*x22*c22;
+        };
 
-        // 2. Calculate First Variation Mixed Curvature
-        for (IndexType i = 0; i < number_of_control_points; i++)
-        {
-            for (IndexType k = 0; k < 3; k++)
-            {
-                IndexType index = 3 * i + k;
-
-                // b_ab,r (covariant curvature variation) 
-                double db11 = -first_variation_curvature_curvilinear[index][0];
-                double db22 = -first_variation_curvature_curvilinear[index][1];
-                double db12 = -first_variation_curvature_curvilinear[index][2];
-
-                // a_ab,r (covariant curvature variation) 
-                double da11 = 2.0 * rActualKinematic.a1[k] * r_DN_De(i, 0);
-                double da22 = 2.0 * rActualKinematic.a2[k] * r_DN_De(i, 1);
-                double da12 = rActualKinematic.a1[k] * r_DN_De(i, 1) + rActualKinematic.a2[k] * r_DN_De(i, 0);
-
-                // a^{alpha lambda},r = -a^{alpha mu} a_{mu nu,r} a^{nu lambda}
-                double da11_contra = -(a11*da11*a11 + a11*da12*a12 + a12*da12*a11 + a12*da22*a12);
-                double da22_contra = -(a12*da11*a12 + a12*da12*a22 + a22*da12*a12 + a22*da22*a22);
-                double da12_contra = -(a11*da11*a12 + a11*da12*a22 + a12*da12*a12 + a12*da22*a22);
-
-                // b^alpha_beta,r = a^{alpha lambda},r * b_{lambda beta} + a^{alpha lambda} * b_{lambda beta,r} 
-                rFirstVariationMixedCurvature[index][0] = da11_contra*b11 + da12_contra*b12 + a11*db11 + a12*db12; // b^1_1,r
-                rFirstVariationMixedCurvature[index][1] = da12_contra*b12 + da22_contra*b22 + a12*db12 + a22*db22; // b^2_2,r
-                rFirstVariationMixedCurvature[index][2] = da11_contra*b12 + da12_contra*b22 + a11*db12 + a12*db22; // b^1_2,r
-                rFirstVariationMixedCurvature[index][3] = da12_contra*b11 + da22_contra*b12 + a12*db11 + a22*db12; // b^2_1,r
-            }
-        }
-
-        // 3. Calculate Second Variation Curvature
+        std::vector<array_1d<double, 3>> da(mat_size), dc(mat_size), db(mat_size);
         for (IndexType r = 0; r < mat_size; r++)
         {
-            // local node number kr and dof direction dirr
-            IndexType kr = r / 3;
-            IndexType dirr = r % 3;
+            const IndexType kr = r / 3;
+            const IndexType dirr = r % 3;
+            da[r][0] = 2.0 * rActualKinematic.a1[dirr] * r_DN_De(kr, 0);
+            da[r][1] = 2.0 * rActualKinematic.a2[dirr] * r_DN_De(kr, 1);
+            da[r][2] = rActualKinematic.a1[dirr] * r_DN_De(kr, 1) + rActualKinematic.a2[dirr] * r_DN_De(kr, 0);
+            // a^{-1},r = -a^{-1} a,r a^{-1}
+            double m11, m22, m12;
+            cxc(da[r][0], da[r][1], da[r][2], m11, m22, m12);
+            dc[r][0] = -m11; dc[r][1] = -m22; dc[r][2] = -m12;
+            // b_ab,r (the curvature variation is that of B_ab - b_ab)
+            db[r] = -first_variation_curvature_curvilinear[r];
 
-            // a_ab,r (covariant metric, first variation) for dof r
-            double a1kr = rActualKinematic.a1[dirr];
-            double a2kr = rActualKinematic.a2[dirr];
-            double da11_r = 2.0 * a1kr * r_DN_De(kr, 0);
-            double da22_r = 2.0 * a2kr * r_DN_De(kr, 1);
-            double da12_r = a1kr * r_DN_De(kr, 1) + a2kr * r_DN_De(kr, 0);
+            rFirstVariationMixedCurvature[r][0] = dc[r][0]*b11 + dc[r][2]*b12 + c11*db[r][0] + c12*db[r][2];
+            rFirstVariationMixedCurvature[r][1] = dc[r][2]*b12 + dc[r][1]*b22 + c12*db[r][2] + c22*db[r][1];
+            rFirstVariationMixedCurvature[r][2] = dc[r][0]*b12 + dc[r][2]*b22 + c11*db[r][2] + c12*db[r][1];
+            rFirstVariationMixedCurvature[r][3] = dc[r][2]*b11 + dc[r][1]*b12 + c12*db[r][0] + c22*db[r][2];
+        }
 
-            // a^{alpha lambda},r (contravariant metric, first variation) for dof r
-            double da11c_r = -(a11*da11_r*a11 + a11*da12_r*a12 + a12*da12_r*a11 + a12*da22_r*a12);
-            double da22c_r = -(a12*da11_r*a12 + a12*da12_r*a22 + a22*da12_r*a12 + a22*da22_r*a22);
-            double da12c_r = -(a11*da11_r*a12 + a11*da12_r*a22 + a12*da12_r*a12 + a12*da22_r*a22);
-
-            // b_ab,r (covariant curvature, first variation) for dof r
-            double db11_r = -first_variation_curvature_curvilinear[r][0];
-            double db22_r = -first_variation_curvature_curvilinear[r][1];
-            double db12_r = -first_variation_curvature_curvilinear[r][2];
-
+        for (IndexType r = 0; r < mat_size; r++)
+        {
+            const IndexType kr = r / 3;
+            const IndexType dirr = r % 3;
             for (IndexType s = 0; s <= r; s++)
             {
-                // local node number ks and dof direction dirs
-                IndexType ks = s / 3;
-                IndexType dirs = s % 3;
+                const IndexType ks = s / 3;
+                const IndexType dirs = s % 3;
 
-                // a_ab,s (covariant metric, first variation) for dof s
-                double a1ks = rActualKinematic.a1[dirs];
-                double a2ks = rActualKinematic.a2[dirs];
-                double da11_s = 2.0 * a1ks * r_DN_De(ks, 0);
-                double da22_s = 2.0 * a2ks * r_DN_De(ks, 1);
-                double da12_s = a1ks * r_DN_De(ks, 1) + a2ks * r_DN_De(ks, 0);
+                // a_ab,rs
+                double da11_rs = 0.0, da22_rs = 0.0, da12_rs = 0.0;
+                if (dirr == dirs) {
+                    da11_rs = 2.0 * r_DN_De(kr, 0) * r_DN_De(ks, 0);
+                    da22_rs = 2.0 * r_DN_De(kr, 1) * r_DN_De(ks, 1);
+                    da12_rs = r_DN_De(kr, 0) * r_DN_De(ks, 1) + r_DN_De(kr, 1) * r_DN_De(ks, 0);
+                }
+                // a^{-1},rs = -C a,rs C + C a,r C a,s C + C a,s C a,r C
+                //           = -C a,rs C - dc_r a,s C - dc_s a,r C
+                double t11, t22, t12;
+                cxc(da11_rs, da22_rs, da12_rs, t11, t22, t12);
+                auto prod_xyc = [&](const array_1d<double,3>& x, const array_1d<double,3>& y, double& r11, double& r22, double& r12) {
+                    // (X Y C) for symmetric 2x2 X, Y, C
+                    const double p11 = x[0]*y[0] + x[2]*y[2];
+                    const double p12 = x[0]*y[2] + x[2]*y[1];
+                    const double p21 = x[2]*y[0] + x[1]*y[2];
+                    const double p22 = x[2]*y[2] + x[1]*y[1];
+                    r11 = p11*c11 + p12*c12;
+                    r22 = p21*c12 + p22*c22;
+                    r12 = p11*c12 + p12*c22;
+                };
+                double u11, u22, u12, v11, v22, v12;
+                prod_xyc(dc[r], da[s], u11, u22, u12);
+                prod_xyc(dc[s], da[r], v11, v22, v12);
+                const double dc11_rs = -t11 - u11 - v11;
+                const double dc22_rs = -t22 - u22 - v22;
+                const double dc12_rs = -t12 - u12 - v12;
 
-                // a^{alpha lambda},s (contravariant metric, first variation) for dof s
-                double da11c_s = -(a11*da11_s*a11 + a11*da12_s*a12 + a12*da12_s*a11 + a12*da22_s*a12);
-                double da22c_s = -(a12*da11_s*a12 + a12*da12_s*a22 + a22*da12_s*a12 + a22*da22_s*a22);
-                double da12c_s = -(a11*da11_s*a12 + a11*da12_s*a22 + a12*da12_s*a12 + a12*da22_s*a22);
+                const array_1d<double, 3> db_rs = -second_variation_curvature_curvilinear[r][s];
 
-                // b_ab,s (covariant curvature, first variation) for dof s
-                double db11_s = -first_variation_curvature_curvilinear[s][0];
-                double db22_s = -first_variation_curvature_curvilinear[s][1];
-                double db12_s = -first_variation_curvature_curvilinear[s][2];
-
-                // a_ab,rs (covariant metric, second variation)
-                double dot_11 = (dirr == dirs) ? r_DN_De(kr, 0) * r_DN_De(ks, 0) : 0.0; // a1,r . a1,s
-                double dot_22 = (dirr == dirs) ? r_DN_De(kr, 1) * r_DN_De(ks, 1) : 0.0; // a2,r . a2,s
-                double dot_12 = (dirr == dirs) ? r_DN_De(kr, 0) * r_DN_De(ks, 1) : 0.0; // a1,r . a2,s
-                double dot_21 = (dirr == dirs) ? r_DN_De(kr, 1) * r_DN_De(ks, 0) : 0.0; // a2,r . a1,s
-
-                double da11_rs = 2.0 * dot_11;
-                double da22_rs = 2.0 * dot_22;
-                double da12_rs = dot_12 + dot_21;
-
-                // a^{alpha lambda},rs (contravariant metric, second variation)
-                // a^{-1}_{,rs} = -A^{-1} A_{,rs} A^{-1} + A^{-1} A_{,r} A^{-1} A_{,s} A^{-1} + A^{-1} A_{,s} A^{-1} A_{,r} A^{-1}
-                // term 1: -A^{-1} A_{,rs} A^{-1}
-                double T1_11 = -(a11*da11_rs*a11 + a11*da12_rs*a12 + a12*da12_rs*a11 + a12*da22_rs*a12);
-                double T1_22 = -(a12*da11_rs*a12 + a12*da12_rs*a22 + a22*da12_rs*a12 + a22*da22_rs*a22);
-                double T1_12 = -(a11*da11_rs*a12 + a11*da12_rs*a22 + a12*da12_rs*a12 + a12*da22_rs*a22);
-
-                // term 2+3: A^{-1} A_{,r} A^{-1} A_{,s} A^{-1}  +  A^{-1} A_{,s} A^{-1} A_{,r} A^{-1}
-                // build M_r = A^{-1} A_{,r} A^{-1}  (this is exactly -[da_contra,r]),  M_s similarly
-                // so term2 = -M_r * A_{,s} * A^{-1}
-                // A^{-1} A_{,r} A^{-1}  == -[da11c_r, da12c_r; da12c_r, da22c_r]  
-                
-                // term2 = Mr * A_{,s} * A^{-1}
-                double T2_11 = -da11c_r*da11_s*a11 + -da11c_r*da12_s*a12 + -da12c_r*da12_s*a11 + -da12c_r*da22_s*a12;
-                double T2_22 = -da12c_r*da11_s*a12 + -da12c_r*da12_s*a22 + -da22c_r*da12_s*a12 + -da22c_r*da22_s*a22;
-                double T2_12 = -da11c_r*da11_s*a12 + -da11c_r*da12_s*a22 + -da12c_r*da12_s*a12 + -da12c_r*da22_s*a22;
-
-                // term3 = Ms * A_{,r} * A^{-1}
-                double T3_11 = -da11c_s*da11_r*a11 + -da11c_s*da12_r*a12 + -da12c_s*da12_r*a11 + -da12c_s*da22_r*a12;
-                double T3_22 = -da12c_s*da11_r*a12 + -da12c_s*da12_r*a22 + -da22c_s*da12_r*a12 + -da22c_s*da22_r*a22;
-                double T3_12 = -da11c_s*da11_r*a12 + -da11c_s*da12_r*a22 + -da12c_s*da12_r*a12 + -da12c_s*da22_r*a22;
-
-                double da11c_rs = T1_11 + T2_11 + T3_11;
-                double da22c_rs = T1_22 + T2_22 + T3_22;
-                double da12c_rs = T1_12 + T2_12 + T3_12;
-
-                // b_ab,rs (covariant curvature, second variation)
-                double db11_rs = -second_variation_curvature_curvilinear[r][s][0];
-                double db22_rs = -second_variation_curvature_curvilinear[r][s][1];
-                double db12_rs = -second_variation_curvature_curvilinear[r][s][2];
-
-                // b^alpha_beta,rs
-                double b11_rs = da11c_rs*b11 + da12c_rs*b12 + da11c_r*db11_s + da12c_r*db12_s + da11c_s*db11_r + da12c_s*db12_r + a11*db11_rs + a12*db12_rs;
-                double b22_rs = da12c_rs*b12 + da22c_rs*b22 + da12c_r*db12_s + da22c_r*db22_s + da12c_s*db12_r + da22c_s*db22_r + a12*db12_rs + a22*db22_rs; 
-                double b12_rs = da11c_rs*b12 + da12c_rs*b22 + da11c_r*db12_s + da12c_r*db22_s + da11c_s*db12_r + da12c_s*db22_r + a11*db12_rs + a12*db22_rs;
-                double b21_rs = da12c_rs*b11 + da22c_rs*b12 + da12c_r*db11_s + da22c_r*db12_s + da12c_s*db11_r + da22c_s*db12_r + a12*db11_rs + a22*db12_rs;
+                const double b11_rs = dc11_rs*b11 + dc12_rs*b12 + dc[r][0]*db[s][0] + dc[r][2]*db[s][2] + dc[s][0]*db[r][0] + dc[s][2]*db[r][2] + c11*db_rs[0] + c12*db_rs[2];
+                const double b22_rs = dc12_rs*b12 + dc22_rs*b22 + dc[r][2]*db[s][2] + dc[r][1]*db[s][1] + dc[s][2]*db[r][2] + dc[s][1]*db[r][1] + c12*db_rs[2] + c22*db_rs[1];
+                const double b12_rs = dc11_rs*b12 + dc12_rs*b22 + dc[r][0]*db[s][2] + dc[r][2]*db[s][1] + dc[s][0]*db[r][2] + dc[s][2]*db[r][1] + c11*db_rs[2] + c12*db_rs[1];
+                const double b21_rs = dc12_rs*b11 + dc22_rs*b12 + dc[r][2]*db[s][0] + dc[r][1]*db[s][2] + dc[s][2]*db[r][0] + dc[s][1]*db[r][2] + c12*db_rs[0] + c22*db_rs[2];
 
                 rSecondVariationMixedCurvature[r][s][0] = b11_rs;
                 rSecondVariationMixedCurvature[r][s][1] = b22_rs;
                 rSecondVariationMixedCurvature[r][s][2] = b12_rs;
                 rSecondVariationMixedCurvature[r][s][3] = b21_rs;
-
-                rSecondVariationMixedCurvature[s][r][0] = b11_rs;
-                rSecondVariationMixedCurvature[s][r][1] = b22_rs;
-                rSecondVariationMixedCurvature[s][r][2] = b12_rs;
-                rSecondVariationMixedCurvature[s][r][3] = b21_rs;
+                rSecondVariationMixedCurvature[s][r] = rSecondVariationMixedCurvature[r][s];
             }
         }
     }
@@ -3217,17 +3455,11 @@ namespace Kratos
         ConstitutiveVariables& rThisConstitutiveVariablesCurvature, 
         const PatchType& rPatch)
     {
-        //// this is equivalent to get_var_of_derv_mom_nln
-        //// TODO:  we are here
-
         IndexType GeometryPart = (rPatch==PatchType::Master) ? 0 : 1;
         const auto& r_geometry = GetGeometry().GetGeometryPart(GeometryPart);
-        
+
         const SizeType number_of_control_points = r_geometry.size();
         const SizeType mat_size = number_of_control_points * 3;
-        
-        const Matrix& r_DN_De = r_geometry.ShapeFunctionLocalGradient(IntegrationPointIndex);
-        const Matrix& r_DDN_DDe = r_geometry.ShapeFunctionDerivatives(2, IntegrationPointIndex, r_geometry.GetDefaultIntegrationMethod());
 
         Matrix T_patch = ZeroMatrix(3, 3); //Equivalent to Tm (k_cu to k_ca)
         Matrix T_hat_patch = ZeroMatrix(3, 3); //Equivalent to T_e_g (m_ca to m_cu)
@@ -3360,17 +3592,11 @@ namespace Kratos
         ConstitutiveVariables& rThisConstitutiveVariablesCurvature, 
         const PatchType& rPatch)
     {
-        //// this is equivalent to get_var_of_moments_nln
-        //// TODO: make it more simpler by get_var_of_curvature_nln
-
         IndexType GeometryPart = (rPatch==PatchType::Master) ? 0 : 1;
         const auto& r_geometry = GetGeometry().GetGeometryPart(GeometryPart);
-        
+
         const SizeType number_of_control_points = r_geometry.size();
         const SizeType mat_size = number_of_control_points * 3;
-        
-        const Matrix& r_DN_De = r_geometry.ShapeFunctionLocalGradient(IntegrationPointIndex);
-        const Matrix& r_DDN_DDe = r_geometry.ShapeFunctionDerivatives(2, IntegrationPointIndex, r_geometry.GetDefaultIntegrationMethod());
 
         Matrix T_patch = ZeroMatrix(3, 3); //Equivalent to Tm (k_cu to k_ca)
         Matrix T_hat_patch = ZeroMatrix(3, 3); //Equivalent to T_e_g (m_ca to m_cu)
@@ -3422,10 +3648,6 @@ namespace Kratos
         // 3. Calculate Second Variation Moment
         for (IndexType r = 0; r < mat_size; r++)
         {
-            // local node number kr and dof direction dirr
-            IndexType kr = r / 3;
-            IndexType dirr = r % 3;
-
             for (IndexType s = 0; s <= r; s++)
             {
                 array_1d<double, 3> ddK_ca = ZeroVector(3);
@@ -3438,91 +3660,6 @@ namespace Kratos
             }
         }
     }
-
-    // void CouplingNitscheCondition::CalculateDerivativeOfCurvature(
-    //     const IndexType IntegrationPointIndex,
-    //     array_1d<double, 3>& rDCurvature_D1,
-    //     array_1d<double, 3>& rDCurvature_D2,
-    //     const Matrix& rHessian,
-    //     const KinematicVariables& rReferenceKinematic,
-    //     const KinematicVariables& rActualKinematic)
-    // {
-    //     const SizeType number_of_points = GetGeometry().size();
-
-    //     // second derivatives of the base vectors w.r.t. the curvilinear coords.
-    //     const Matrix& rDDDN_DDDe = GetGeometry().ShapeFunctionDerivatives(3, IntegrationPointIndex, GetGeometry().GetDefaultIntegrationMethod());
-
-    //     array_1d<double, 3> DDa1_DD11 = ZeroVector(3);
-    //     array_1d<double, 3> DDa1_DD12 = ZeroVector(3);
-    //     array_1d<double, 3> DDa2_DD21 = ZeroVector(3);
-    //     array_1d<double, 3> DDa2_DD22 = ZeroVector(3);
-
-    //     for (IndexType k = 0; k < number_of_points; k++)
-    //     {
-    //         const array_1d<double, 3> coords = GetGeometry()[k].Coordinates();
-
-    //         DDa1_DD11 += rDDDN_DDDe(k, 0) * coords;
-    //         DDa1_DD12 += rDDDN_DDDe(k, 1) * coords;
-    //         DDa2_DD21 += rDDDN_DDDe(k, 2) * coords;
-    //         DDa2_DD22 += rDDDN_DDDe(k, 3) * coords;
-    //     }
-        
-    //     // derivative of the curvature
-    //     array_1d<double, 3> cross1;
-    //     array_1d<double, 3> cross2;
-    //     array_1d<double, 3> Da1_D1;
-    //     array_1d<double, 3> Da2_D2;
-    //     array_1d<double, 3> Da1_D2;
-
-    //     for (unsigned int i = 0; i < 3; i++)
-    //     {
-    //         Da1_D1[i] = rHessian(i, 0);
-    //         Da2_D2[i] = rHessian(i, 1);
-    //         Da1_D2[i] = rHessian(i, 2);
-    //     }
-
-    //     // Reference configuration
-    //     array_1d<double, 3> DCurvature_D1_reference = ZeroVector(3);
-    //     array_1d<double, 3> DCurvature_D2_reference = ZeroVector(3);
-
-    //     MathUtils<double>::CrossProduct(cross1, Da1_D1, rReferenceKinematic.a2);
-    //     MathUtils<double>::CrossProduct(cross2, rReferenceKinematic.a1, Da1_D2);
-    //     array_1d<double, 3> Da3_D1_reference = (rReferenceKinematic.dA * (cross1 + cross2) - rReferenceKinematic.a3_tilde * inner_prod(rReferenceKinematic.a3_tilde,(cross1 + cross2))/rReferenceKinematic.dA) 
-    //         / pow(rReferenceKinematic.dA, 2);
-    //     MathUtils<double>::CrossProduct(cross1, Da1_D2, rReferenceKinematic.a2);
-    //     MathUtils<double>::CrossProduct(cross2, rReferenceKinematic.a1, Da2_D2);
-    //     array_1d<double, 3> Da3_D2_reference = (rReferenceKinematic.dA * (cross1 + cross2) - rReferenceKinematic.a3_tilde * inner_prod(rReferenceKinematic.a3_tilde,(cross1 + cross2))/rReferenceKinematic.dA)
-    //         / pow(rReferenceKinematic.dA, 2);
-    //     DCurvature_D1_reference[0] = inner_prod(DDa1_DD11, rReferenceKinematic.a3) + inner_prod(Da1_D1, Da3_D1_reference);
-    //     DCurvature_D1_reference[1] = inner_prod(DDa2_DD21, rReferenceKinematic.a3) + inner_prod(Da2_D2, Da3_D1_reference);
-    //     DCurvature_D1_reference[2] = inner_prod(DDa1_DD12, rReferenceKinematic.a3) + inner_prod(Da1_D2, Da3_D1_reference);
-    //     DCurvature_D2_reference[0] = inner_prod(DDa1_DD12, rReferenceKinematic.a3) + inner_prod(Da1_D1, Da3_D2_reference);
-    //     DCurvature_D2_reference[1] = inner_prod(DDa2_DD22, rReferenceKinematic.a3) + inner_prod(Da2_D2, Da3_D2_reference);
-    //     DCurvature_D2_reference[2] = inner_prod(DDa2_DD21, rReferenceKinematic.a3) + inner_prod(Da1_D2, Da3_D2_reference);
-
-    //     // Actual configuration
-    //     array_1d<double, 3> DCurvature_D1_actual = ZeroVector(3);
-    //     array_1d<double, 3> DCurvature_D2_actual = ZeroVector(3);
-
-    //     MathUtils<double>::CrossProduct(cross1, Da1_D1, rActualKinematic.a2);
-    //     MathUtils<double>::CrossProduct(cross2, rActualKinematic.a1, Da1_D2);
-    //     array_1d<double, 3> Da3_D1_actual = (rActualKinematic.dA * (cross1 + cross2) - rActualKinematic.a3_tilde * inner_prod(rActualKinematic.a3_tilde,(cross1 + cross2))/rActualKinematic.dA) 
-    //         / pow(rActualKinematic.dA, 2);
-    //     MathUtils<double>::CrossProduct(cross1, Da1_D2, rActualKinematic.a2);
-    //     MathUtils<double>::CrossProduct(cross2, rActualKinematic.a1, Da2_D2);
-    //     array_1d<double, 3> Da3_D2_actual = (rActualKinematic.dA * (cross1 + cross2) - rActualKinematic.a3_tilde * inner_prod(rActualKinematic.a3_tilde,(cross1 + cross2))/rActualKinematic.dA)
-    //         / pow(rActualKinematic.dA, 2);
-    //     DCurvature_D1_actual[0] = inner_prod(DDa1_DD11, rActualKinematic.a3) + inner_prod(Da1_D1, Da3_D1_actual);
-    //     DCurvature_D1_actual[1] = inner_prod(DDa2_DD21, rActualKinematic.a3) + inner_prod(Da2_D2, Da3_D1_actual);
-    //     DCurvature_D1_actual[2] = inner_prod(DDa1_DD12, rActualKinematic.a3) + inner_prod(Da1_D2, Da3_D1_actual);
-    //     DCurvature_D2_actual[0] = inner_prod(DDa1_DD12, rActualKinematic.a3) + inner_prod(Da1_D1, Da3_D2_actual);
-    //     DCurvature_D2_actual[1] = inner_prod(DDa2_DD22, rActualKinematic.a3) + inner_prod(Da2_D2, Da3_D2_actual);
-    //     DCurvature_D2_actual[2] = inner_prod(DDa2_DD21, rActualKinematic.a3) + inner_prod(Da1_D2, Da3_D2_actual);
-
-    //     // Assemble
-    //     rDCurvature_D1 = DCurvature_D1_reference - DCurvature_D1_actual;
-    //     rDCurvature_D2 = DCurvature_D2_reference - DCurvature_D2_actual;
-    // }
 
     void CouplingNitscheCondition::CalculateFirstVariationStressCovariant(
         IndexType IntegrationPointIndex,
@@ -3587,6 +3724,8 @@ namespace Kratos
     void CouplingNitscheCondition::CalculateFirstVariationTraction(
         IndexType IntegrationPointIndex,
         Matrix& rFirstVariationTraction,
+        Vector& rFirstVariationTraction2,
+        const double Traction2,
         Matrix& rFirstVariationStressCovariant,
         std::vector<array_1d<double, 2>>& rFirstVariationShear,
         const Vector& rFirstVariationTwistingMomentGradient,
@@ -3599,10 +3738,10 @@ namespace Kratos
     {
         IndexType GeometryPart = (rPatch==PatchType::Master) ? 0 : 1;
         const auto& r_geometry = GetGeometry().GetGeometryPart(GeometryPart);
-        
+
         const SizeType number_of_control_points = r_geometry.size();
         const SizeType mat_size = number_of_control_points * 3;
-        
+
         const Matrix& r_DN_De = r_geometry.ShapeFunctionLocalGradient(IntegrationPointIndex);
 
         //get the normal and tangent vectors
@@ -3654,12 +3793,22 @@ namespace Kratos
 
         rFirstVariationTraction += prod(n_a_shear, first_variations_shear);
 
-        // a3 * d(twisting moment gradient)/dr 
+        // a3 * d(twisting moment gradient)/dr
         for (IndexType r = 0; r < mat_size; r++)
         {
             rFirstVariationTraction(0, r) += rActualKinematic.a3[0]*rFirstVariationTwistingMomentGradient[r];
             rFirstVariationTraction(1, r) += rActualKinematic.a3[1]*rFirstVariationTwistingMomentGradient[r];
             rFirstVariationTraction(2, r) += rActualKinematic.a3[2]*rFirstVariationTwistingMomentGradient[r];
+        }
+
+        // dT^3/dr, also used in CalculateSecondVariationTraction
+        if (rFirstVariationTraction2.size() != mat_size)
+            rFirstVariationTraction2.resize(mat_size, false);
+        for (IndexType r = 0; r < mat_size; r++)
+        {
+            rFirstVariationTraction2[r] = n_covariant_vector[0]*rFirstVariationShear[r][0]
+                                        + n_covariant_vector[1]*rFirstVariationShear[r][1]
+                                        + rFirstVariationTwistingMomentGradient[r];
         }
 
         //2. derivative normal vector * stress covariant
@@ -3681,6 +3830,12 @@ namespace Kratos
         Matrix r_DN_Dxi = ZeroMatrix(3, mat_size);
         Matrix r_DN_Deta = ZeroMatrix(3, mat_size);
 
+        // T^3 a3,r
+        const double inv_dA = 1.0 / rActualKinematic.dA;
+        const double inv_dA3 = 1.0 / std::pow(rActualKinematic.dA, 3);
+        Matrix da3 = ZeroMatrix(3, 3);
+        Matrix dn = ZeroMatrix(3, 3);
+
         for (IndexType r = 0; r < number_of_control_points; r++)
         {
             r_DN_Dxi(0, 3 * r) = r_DN_De(r, 0);
@@ -3690,6 +3845,35 @@ namespace Kratos
             r_DN_Deta(0, 3 * r) = r_DN_De(r, 1);
             r_DN_Deta(1, 3 * r + 1) = r_DN_De(r, 1);
             r_DN_Deta(2, 3 * r + 2) = r_DN_De(r, 1);
+
+            da3(0, 0) = 0;
+            da3(0, 1) = -r_DN_De(r, 0) * rActualKinematic.a2[2] + r_DN_De(r, 1) * rActualKinematic.a1[2];
+            da3(0, 2) = r_DN_De(r, 0) * rActualKinematic.a2[1] - r_DN_De(r, 1) * rActualKinematic.a1[1];
+
+            da3(1, 0) = r_DN_De(r, 0) * rActualKinematic.a2[2] - r_DN_De(r, 1) * rActualKinematic.a1[2];
+            da3(1, 1) = 0;
+            da3(1, 2) = -r_DN_De(r, 0) * rActualKinematic.a2[0] + r_DN_De(r, 1) * rActualKinematic.a1[0];
+
+            da3(2, 0) = -r_DN_De(r, 0) * rActualKinematic.a2[1] + r_DN_De(r, 1) * rActualKinematic.a1[1];
+            da3(2, 1) = r_DN_De(r, 0) * rActualKinematic.a2[0] - r_DN_De(r, 1) * rActualKinematic.a1[0];
+            da3(2, 2) = 0;
+
+            for (IndexType j = 0; j < 3; j++)
+            {
+                const double a3da3la3 = (rActualKinematic.a3_tilde[0] * da3(j, 0) + rActualKinematic.a3_tilde[1] * da3(j, 1) + rActualKinematic.a3_tilde[2] * da3(j, 2)) * inv_dA3;
+
+                dn(j, 0) = da3(j, 0) * inv_dA - rActualKinematic.a3_tilde[0] * a3da3la3;
+                dn(j, 1) = da3(j, 1) * inv_dA - rActualKinematic.a3_tilde[1] * a3da3la3;
+                dn(j, 2) = da3(j, 2) * inv_dA - rActualKinematic.a3_tilde[2] * a3da3la3;
+            }
+
+            for (IndexType c = 0; c < 3; c++)
+            {
+                // dn(direction, component)
+                rFirstVariationTraction(0, 3 * r + c) += dn(c, 0) * Traction2;
+                rFirstVariationTraction(1, 3 * r + c) += dn(c, 1) * Traction2;
+                rFirstVariationTraction(2, 3 * r + c) += dn(c, 2) * Traction2;
+            }
         }
 
         // --- bending-curvature contributions
@@ -3707,7 +3891,8 @@ namespace Kratos
 
         const double Mt1 = M11 * t_covariant_vector[0] + M12 * t_covariant_vector[1]; // M^{1b} t_b
         const double Mt2 = M12 * t_covariant_vector[0] + M22 * t_covariant_vector[1]; // M^{2b} t_b
-        const double Mnt = n_covariant_vector[0] * Mt1 + n_covariant_vector[1] * Mt2;
+        double Mnt = n_covariant_vector[0] * Mt1 + n_covariant_vector[1] * Mt2;
+        if (OmitInPlaneTwist()) Mnt = 0.0;
 
         const double b1t = b11 * t_contravariant_vector[0] + b12 * t_contravariant_vector[1]; // b^1_1 t^1 + b^1_2 t^2
         const double b2t = b21 * t_contravariant_vector[0] + b22 * t_contravariant_vector[1]; // b^2_1 t^1 + b^2_2 t^2
@@ -3735,7 +3920,8 @@ namespace Kratos
 
             const double dMt1_r = dM11_r * t_covariant_vector[0] + dM12_r * t_covariant_vector[1]; // M^{1b}_,r t_b
             const double dMt2_r = dM12_r * t_covariant_vector[0] + dM22_r * t_covariant_vector[1]; // M^{2b}_,r t_b
-            const double dMnt_r = n_covariant_vector[0] * dMt1_r + n_covariant_vector[1] * dMt2_r;
+            double dMnt_r = n_covariant_vector[0] * dMt1_r + n_covariant_vector[1] * dMt2_r;
+            if (OmitInPlaneTwist()) dMnt_r = 0.0;
 
             const double b11_r = rFirstVariationMixedCurvature[r][0];
             const double b22_r = rFirstVariationMixedCurvature[r][1];
@@ -3797,6 +3983,8 @@ namespace Kratos
     void CouplingNitscheCondition::CalculateSecondVariationTraction(
         IndexType IntegrationPointIndex,
         Matrix& rSecondVariationTraction,
+        const double Traction2,
+        const Vector& rFirstVariationTraction2,
         std::vector<std::vector<array_1d<double, 2>>>& rSecondVariationShear,
         const Matrix& rSecondVariationTwistingMomentGradient,
         const array_1d<double, 4>& rMixedCurvature,
@@ -3933,7 +4121,7 @@ namespace Kratos
         rSecondVariationTraction -= (prod(trans(displacement_dNCovariant3_slave), r_DN_Dxi)*n_covariant_vector(1) + prod(trans(displacement_dNCovariant3_slave), r_DN_Deta)*n_covariant_vector(0));
 
         //shear part
-        array_1d<double, 3> delta_displacement = ZeroVector(3); 
+        array_1d<double, 3> delta_displacement = ZeroVector(3);
         if (rPatch==PatchType::Master)
         {
             delta_displacement = rDisplacementMaster - rDisplacementSlave;
@@ -3945,6 +4133,27 @@ namespace Kratos
 
         const double a3_dot_u = rActualKinematic.a3[0]*delta_displacement[0] + rActualKinematic.a3[1]*delta_displacement[1] + rActualKinematic.a3[2]*delta_displacement[2];
 
+        // a3,r and a3,rs for T^3,s a3,r + T^3,r a3,s + T^3 a3,rs
+        const double dA = rActualKinematic.dA;
+        std::vector<array_1d<double, 3>> a1_r_vec(mat_size), a2_r_vec(mat_size);
+        std::vector<array_1d<double, 3>> tilde_a3_r(mat_size);
+        std::vector<double> bar_a3_r(mat_size);
+        std::vector<array_1d<double, 3>> a3_r(mat_size);
+
+        for (IndexType r = 0; r < mat_size; r++)
+        {
+            IndexType kr = r / 3;
+            IndexType dirr = r % 3;
+            a1_r_vec[r] = ZeroVector(3);
+            a2_r_vec[r] = ZeroVector(3);
+            a1_r_vec[r][dirr] = r_DN_De(kr, 0);
+            a2_r_vec[r][dirr] = r_DN_De(kr, 1);
+
+            tilde_a3_r[r] = MathUtils<double>::CrossProduct(a1_r_vec[r], rActualKinematic.a2) + MathUtils<double>::CrossProduct(rActualKinematic.a1, a2_r_vec[r]);
+            bar_a3_r[r] = inner_prod(rActualKinematic.a3, tilde_a3_r[r]);
+            a3_r[r] = tilde_a3_r[r]/dA - rActualKinematic.a3*bar_a3_r[r]/dA;
+        }
+
         for(IndexType r = 0; r < mat_size; r++)
         {
             for(IndexType s = 0; s < mat_size; s++)
@@ -3953,8 +4162,20 @@ namespace Kratos
                                                   (rActualKinematic.a3[1]*(rSecondVariationShear[r][s][0]*n_covariant_vector[0]+rSecondVariationShear[r][s][1]*n_covariant_vector[1]))*delta_displacement[1] +
                                                   (rActualKinematic.a3[2]*(rSecondVariationShear[r][s][0]*n_covariant_vector[0]+rSecondVariationShear[r][s][1]*n_covariant_vector[1]))*delta_displacement[2];
 
-                // a3-direction "(M^{ab} n_a t_b),t" 
+                // a3-direction "(M^{ab} n_a t_b),t"
                 rSecondVariationTraction(r, s) += a3_dot_u * rSecondVariationTwistingMomentGradient(r, s);
+
+                // T^3,s*a3,r + T^3,r*a3,s + T^3*a3,rs
+                array_1d<double, 3> tilde_a3_rs = MathUtils<double>::CrossProduct(a1_r_vec[r], a2_r_vec[s]) + MathUtils<double>::CrossProduct(a1_r_vec[s], a2_r_vec[r]);
+                double bar_a3_rs = inner_prod(a3_r[s], tilde_a3_r[r]) + inner_prod(rActualKinematic.a3, tilde_a3_rs);
+
+                array_1d<double, 3> a3_rs = (tilde_a3_rs*dA - bar_a3_r[s]*tilde_a3_r[r]) / (dA*dA)
+                                          - (bar_a3_rs*rActualKinematic.a3_tilde + bar_a3_r[r]*tilde_a3_r[s]) / (dA*dA)
+                                          + 2.0*bar_a3_r[r]*bar_a3_r[s]*rActualKinematic.a3_tilde / (dA*dA*dA);
+
+                rSecondVariationTraction(r, s) += rFirstVariationTraction2[r] * inner_prod(a3_r[s], delta_displacement)
+                                                 + rFirstVariationTraction2[s] * inner_prod(a3_r[r], delta_displacement)
+                                                 + Traction2 * inner_prod(a3_rs, delta_displacement);
             }
         }
 
@@ -3983,7 +4204,8 @@ namespace Kratos
 
         const double Mt1 = M11 * t_covariant_vector[0] + M12 * t_covariant_vector[1]; // M^{1b} t_b
         const double Mt2 = M12 * t_covariant_vector[0] + M22 * t_covariant_vector[1]; // M^{2b} t_b
-        const double Mnt = n_covariant_vector[0] * Mt1 + n_covariant_vector[1] * Mt2;
+        double Mnt = n_covariant_vector[0] * Mt1 + n_covariant_vector[1] * Mt2;
+        if (OmitInPlaneTwist()) Mnt = 0.0;
 
         const double b1t = b11 * t_contravariant_vector[0] + b12 * t_contravariant_vector[1]; // b^1_1 t^1 + b^1_2 t^2
         const double b2t = b21 * t_contravariant_vector[0] + b22 * t_contravariant_vector[1]; // b^2_1 t^1 + b^2_2 t^2
@@ -4024,6 +4246,7 @@ namespace Kratos
             const double dMt1_r = dM11_r * t_covariant_vector[0] + dM12_r * t_covariant_vector[1];
             const double dMt2_r = dM12_r * t_covariant_vector[0] + dM22_r * t_covariant_vector[1];
             dMnt_r_arr[r] = n_covariant_vector[0] * dMt1_r + n_covariant_vector[1] * dMt2_r;
+            if (OmitInPlaneTwist()) dMnt_r_arr[r] = 0.0;
 
             db1t_r_arr[r] = b11_r_arr[r] * t_contravariant_vector[0] + b12_r_arr[r] * t_contravariant_vector[1];
             db2t_r_arr[r] = b21_r_arr[r] * t_contravariant_vector[0] + b22_r_arr[r] * t_contravariant_vector[1];
@@ -4058,7 +4281,8 @@ namespace Kratos
 
                 const double dMt1_rs = dM11_rs * t_covariant_vector[0] + dM12_rs * t_covariant_vector[1];
                 const double dMt2_rs = dM12_rs * t_covariant_vector[0] + dM22_rs * t_covariant_vector[1];
-                const double dMnt_rs = n_covariant_vector[0] * dMt1_rs + n_covariant_vector[1] * dMt2_rs;
+                double dMnt_rs = n_covariant_vector[0] * dMt1_rs + n_covariant_vector[1] * dMt2_rs;
+                if (OmitInPlaneTwist()) dMnt_rs = 0.0;
 
                 const double db1t_rs = b11_rs * t_contravariant_vector[0] + b12_rs * t_contravariant_vector[1];
                 const double db2t_rs = b21_rs * t_contravariant_vector[0] + b22_rs * t_contravariant_vector[1];
@@ -4685,7 +4909,6 @@ namespace Kratos
         const auto& r_geometry = GetGeometry().GetGeometryPart(GeometryPart);
 
         const Matrix& r_DN_De   = r_geometry.ShapeFunctionLocalGradient(IntegrationPointIndex);
-        const Matrix& r_DDN_DDe = r_geometry.ShapeFunctionDerivatives(2, IntegrationPointIndex, r_geometry.GetDefaultIntegrationMethod());
  
         const SizeType number_of_control_points = r_geometry.size();
         const SizeType mat_size = number_of_control_points * 3;
@@ -4707,16 +4930,8 @@ namespace Kratos
         //Second variation of curvature w.r.t. dofs
         for (IndexType r = 0; r < mat_size; r++)
         {
-            // local node number kr and dof direction dirr
-            IndexType kr = r / 3;
-            IndexType dirr = r % 3;
-
             for (IndexType s = 0; s <= r; s++)
             {
-                // local node number ks and dof direction dirs
-                IndexType ks = s / 3;
-                IndexType dirs = s % 3;
-
                 rSecondVariationMoment(r, s) += rSecondVariationT2[r][s][0]*rSecondVariationMomentProduct(0);
                 rSecondVariationMoment(r, s) += rSecondVariationT2[r][s][1]*rSecondVariationMomentProduct(1);
                 rSecondVariationMoment(r, s) += rSecondVariationT2[r][s][2]*rSecondVariationMomentProduct(2);
@@ -4750,6 +4965,233 @@ namespace Kratos
         rSecondVariationMoment += prod(trans(rFirstVariationT2), r_DN_Deta)*n_covariant_vector(1) * moment_vector_covariant(1);
         rSecondVariationMoment += prod(trans(rFirstVariationT2), r_DN_Dxi)*n_covariant_vector(1) * moment_vector_covariant(2);
         rSecondVariationMoment += prod(trans(rFirstVariationT2), r_DN_Deta)*n_covariant_vector(0) * moment_vector_covariant(2);
+    }
+
+    void CouplingNitscheCondition::CalculateConjugateMomentRotation(
+        IndexType IntegrationPointIndex,
+        double& rMomentRef,
+        Vector& rFirstVariationMomentRef,
+        Matrix& rSecondVariationMomentRef,
+        Vector& rThetaVariation,
+        Matrix& rThetaSecondVariation,
+        const KinematicVariables& rActualKinematic,
+        ConstitutiveVariables& rThisConstitutiveVariablesCurvature,
+        const PatchType& rPatch)
+    {
+        const bool is_master = (rPatch == PatchType::Master);
+        const auto& r_geometry = GetGeometry().GetGeometryPart(is_master ? 0 : 1);
+        const array_1d<double, 2>& n_cov = is_master ? m_n_covariant_vector_master[IntegrationPointIndex] : m_n_covariant_vector_slave[IntegrationPointIndex];
+        const auto& r_A_con = is_master ? m_reference_contravariant_base_master[IntegrationPointIndex] : m_reference_contravariant_base_slave[IntegrationPointIndex];
+        const Matrix& r_T_hat = is_master ? m_T_hat_vector_master[IntegrationPointIndex] : m_T_hat_vector_slave[IntegrationPointIndex];
+        const SizeType mat_size = 3 * r_geometry.size();
+        const Matrix& r_DN_De = r_geometry.ShapeFunctionLocalGradient(IntegrationPointIndex);
+
+        // reference contravariant components n^g = (A^g . A^d) n_d of the unit conormal
+        array_1d<double, 2> n_con;
+        for (IndexType g = 0; g < 2; ++g)
+            n_con[g] = inner_prod(r_A_con[g], r_A_con[0]) * n_cov[0] + inner_prod(r_A_con[g], r_A_con[1]) * n_cov[1];
+
+        // M_ref = M^{ab} n_a n_b with M = (M^11, M^22, M^12) and its variations
+        const array_1d<double, 3> M = prod(r_T_hat, rThisConstitutiveVariablesCurvature.StressVector);
+        Matrix dM = ZeroMatrix(3, mat_size);
+        CalculateFirstVariationMomentCovariant(IntegrationPointIndex, dM, rActualKinematic, rThisConstitutiveVariablesCurvature, rPatch);
+        std::vector<std::vector<array_1d<double, 3>>> ddM;
+        CalculateSecondVariationMomentCovariant(IntegrationPointIndex, ddM, rActualKinematic, rThisConstitutiveVariablesCurvature, rPatch);
+        auto nn = [&](const double m11, const double m22, const double m12) {
+            return m11 * n_cov[0] * n_cov[0] + m22 * n_cov[1] * n_cov[1] + 2.0 * m12 * n_cov[0] * n_cov[1]; };
+        rMomentRef = nn(M[0], M[1], M[2]);
+        if (rFirstVariationMomentRef.size() != mat_size) rFirstVariationMomentRef.resize(mat_size, false);
+        if (rThetaVariation.size() != mat_size) rThetaVariation.resize(mat_size, false);
+        if (rSecondVariationMomentRef.size1() != mat_size || rSecondVariationMomentRef.size2() != mat_size) rSecondVariationMomentRef.resize(mat_size, mat_size, false);
+        if (rThetaSecondVariation.size1() != mat_size || rThetaSecondVariation.size2() != mat_size) rThetaSecondVariation.resize(mat_size, mat_size, false);
+
+        // current contravariant base vectors a^g and unit normal a3: d(a3)_s = -(a3 . a_g,s) a^g
+        const array_1d<double, 3>& a1 = rActualKinematic.a1; const array_1d<double, 3>& a2 = rActualKinematic.a2;
+        const double g11 = inner_prod(a1, a1), g12 = inner_prod(a1, a2), g22 = inner_prod(a2, a2), det = g11 * g22 - g12 * g12;
+        const array_1d<double, 3> acon1 = (g22 * a1 - g12 * a2) / det;
+        const array_1d<double, 3> acon2 = (g11 * a2 - g12 * a1) / det;
+        const array_1d<double, 3>& a3 = rActualKinematic.a3;
+
+        for (IndexType r = 0; r < mat_size; ++r) {
+            const IndexType kr = r / 3, dirr = r % 3;
+            rFirstVariationMomentRef[r] = nn(dM(0, r), dM(1, r), dM(2, r));
+            const double Nn_r = r_DN_De(kr, 0) * n_con[0] + r_DN_De(kr, 1) * n_con[1];
+            rThetaVariation[r] = -a3[dirr] * Nn_r;   // theta_r = -a3 . (du/dn)_r
+            for (IndexType s = 0; s < mat_size; ++s) {
+                const IndexType ks = s / 3, dirs = s % 3;
+                rSecondVariationMomentRef(r, s) = nn(ddM[r][s][0], ddM[r][s][1], ddM[r][s][2]);
+                // d(theta_r)/du_s = -(d a3)_s[dirr] Nn_r = a3[dirs] (N_ks,g a^g)[dirr] Nn_r
+                rThetaSecondVariation(r, s) = a3[dirs] * (r_DN_De(ks, 0) * acon1[dirr] + r_DN_De(ks, 1) * acon2[dirr]) * Nn_r;
+            }
+        }
+    }
+
+    // Moment terms with M_nn and omega_T2
+    void CouplingNitscheCondition::AddMomentTermsMnn(
+        MatrixType& rLeftHandSideMatrix,
+        VectorType& rRightHandSideVector,
+        const IndexType point_number,
+        const KinematicVariables& kinematic_variables_master,
+        const KinematicVariables& kinematic_variables_slave,
+        ConstitutiveVariables& constitutive_variables_curvature_master,
+        ConstitutiveVariables& constitutive_variables_curvature_slave,
+        const double integration_weight,
+        const double determinant_jacobian,
+        const double stabilization_rotation_parameter,
+        const bool CalculateStiffnessMatrixFlag,
+        const bool CalculateResidualVectorFlag)
+    {
+        const SizeType number_of_nodes_master = GetGeometry().GetGeometryPart(0).size();
+        const SizeType number_of_nodes_slave = GetGeometry().GetGeometryPart(1).size();
+        const SizeType mat_size = 3 * (number_of_nodes_master + number_of_nodes_slave);
+        const double gammaTilde = 0.5;
+
+        Vector phi_r = ZeroVector(mat_size);
+        Matrix phi_rs = ZeroMatrix(mat_size, mat_size);
+        array_1d<double, 2> diff_phi;
+        CalculateRotationalShapeFunctions(point_number, phi_r, phi_rs, diff_phi);
+
+        // Normal bending moment M_nn = (M^{ab} n_b a_a) . T1 of both patches and its variations
+        double moment_T2_master = 0.0, moment_T2_slave = 0.0;
+        Vector first_variations_moment_master_T2, first_variations_moment_slave_T2;
+        Matrix second_variations_moment_master, second_variations_moment_slave;
+        CalculateMomentT2WithVariations(point_number, moment_T2_master, first_variations_moment_master_T2, second_variations_moment_master,
+                                        kinematic_variables_master, constitutive_variables_curvature_master, PatchType::Master);
+        CalculateMomentT2WithVariations(point_number, moment_T2_slave, first_variations_moment_slave_T2, second_variations_moment_slave,
+                                        kinematic_variables_slave, constitutive_variables_curvature_slave, PatchType::Slave);
+
+        // relative orientation of the trimming curves
+        const bool opposite_direction_of_trims = inner_prod(kinematic_variables_master.t, kinematic_variables_slave.t) <= 0.0;
+        const double slave_sign = opposite_direction_of_trims ? 1.0 : -1.0;
+
+        double moment_T2 = moment_T2_master + slave_sign * moment_T2_slave;
+        Vector first_variations_moment_T2 = ZeroVector(mat_size);
+        for (IndexType i = 0; i < 3 * number_of_nodes_master; i++)
+            first_variations_moment_T2(i) = first_variations_moment_master_T2(i);
+        for (IndexType i = 0; i < 3 * number_of_nodes_slave; i++)
+            first_variations_moment_T2(i + 3 * number_of_nodes_master) = slave_sign * first_variations_moment_slave_T2(i);
+
+        // second variations of M_nn times [[phi]]
+        second_variations_moment_master *= diff_phi(0);
+        second_variations_moment_slave *= diff_phi(0) * slave_sign;
+
+        if (CalculateStiffnessMatrixFlag) {
+            for (IndexType i = 0; i < mat_size; ++i)
+            {
+                for (IndexType j = 0; j < mat_size; ++j)
+                {
+                    rLeftHandSideMatrix(i, j) += (first_variations_moment_T2(i) * phi_r(j) + phi_r(i) * first_variations_moment_T2(j)) * integration_weight * determinant_jacobian * -gammaTilde;
+                    rLeftHandSideMatrix(i, j) += moment_T2 * phi_rs(i, j) * integration_weight * determinant_jacobian * -gammaTilde;
+                    // tangent of alpha [[phi]] [[phi]],r
+                    rLeftHandSideMatrix(i, j) += (phi_r(i) * phi_r(j) + diff_phi(0) * phi_rs(i, j)) * integration_weight * determinant_jacobian * stabilization_rotation_parameter;
+                }
+            }
+            for (IndexType i = 0; i < 3 * number_of_nodes_master; i++)
+            {
+                for (IndexType j = 0; j < 3 * number_of_nodes_master; j++)
+                {
+                    rLeftHandSideMatrix(i, j) += second_variations_moment_master(i, j) * integration_weight * determinant_jacobian * -gammaTilde;
+                }
+            }
+            for (IndexType i = 0; i < 3 * number_of_nodes_slave; i++)
+            {
+                for (IndexType j = 0; j < 3 * number_of_nodes_slave; j++)
+                {
+                    rLeftHandSideMatrix(i + 3 * number_of_nodes_master, j + 3 * number_of_nodes_master) += second_variations_moment_slave(i, j) * integration_weight * determinant_jacobian * -gammaTilde;
+                }
+            }
+        } 
+
+        if (CalculateResidualVectorFlag) {
+            for (IndexType i = 0; i < mat_size; ++i)
+            {
+                rRightHandSideVector[i] -= (diff_phi(0) * first_variations_moment_T2(i)) * integration_weight * determinant_jacobian * -gammaTilde;
+                rRightHandSideVector[i] -= (moment_T2 * phi_r(i)) * integration_weight * determinant_jacobian * -gammaTilde;
+                rRightHandSideVector[i] -= (diff_phi(0) * phi_r(i)) * integration_weight * determinant_jacobian * stabilization_rotation_parameter;
+            }
+        }
+    }
+
+    void CouplingNitscheCondition::CalculateMomentT2WithVariations(
+        IndexType IntegrationPointIndex,
+        double& rMomentT2,
+        Vector& rFirstVariationMomentT2,
+        Matrix& rSecondVariationMomentT2,
+        const KinematicVariables& rActualKinematic,
+        ConstitutiveVariables& rThisConstitutiveVariablesCurvature,
+        const PatchType& rPatch)
+    {
+        const bool is_master = (rPatch == PatchType::Master);
+        const auto& r_geometry = GetGeometry().GetGeometryPart(is_master ? 0 : 1);
+        const SizeType mat_size = 3 * r_geometry.size();
+        const Matrix& r_DN_De = r_geometry.ShapeFunctionLocalGradient(IntegrationPointIndex);
+        const array_1d<double, 2>& n_cov = is_master ? m_n_covariant_vector_master[IntegrationPointIndex]
+                                                     : m_n_covariant_vector_slave[IntegrationPointIndex];
+        const Matrix& T_hat = is_master ? m_T_hat_vector_master[IntegrationPointIndex]
+                                        : m_T_hat_vector_slave[IntegrationPointIndex];
+
+        // current unit conormal and its variations
+        const array_1d<double, 3> T1 = rActualKinematic.n / norm_2(rActualKinematic.n);
+        Matrix dT1 = ZeroMatrix(3, mat_size);
+        // rT1 must be the unit conormal, n = t x a3_tilde is not normalized
+        CalculateFirstVariationT1(IntegrationPointIndex, dT1, T1, rActualKinematic, rPatch);
+        std::vector<std::vector<array_1d<double, 3>>> ddT1(mat_size, std::vector<array_1d<double, 3>>(mat_size, ZeroVector(3)));
+        CalculateSecondVariationT1(IntegrationPointIndex, ddT1, dT1, T1, rActualKinematic, rPatch);
+
+        // moment M^{ab} (covariant components of the contravariant tensor) and its variations
+        const array_1d<double, 3> M = prod(T_hat, rThisConstitutiveVariablesCurvature.StressVector);
+        Matrix dM = ZeroMatrix(3, mat_size);
+        CalculateFirstVariationMomentCovariant(IntegrationPointIndex, dM, rActualKinematic, rThisConstitutiveVariablesCurvature, rPatch);
+        std::vector<std::vector<array_1d<double, 3>>> ddM;
+        CalculateSecondVariationMomentCovariant(IntegrationPointIndex, ddM, rActualKinematic, rThisConstitutiveVariablesCurvature, rPatch);
+
+        // M_vec = Mn1 a1 + Mn2 a2 with Mn1 = M^{1b} n_b, Mn2 = M^{2b} n_b
+        auto mn1 = [&](const double m11, const double m22, const double m12) { return m11 * n_cov[0] + m12 * n_cov[1]; };
+        auto mn2 = [&](const double m11, const double m22, const double m12) { return m12 * n_cov[0] + m22 * n_cov[1]; };
+        const double Mn1 = mn1(M[0], M[1], M[2]);
+        const double Mn2 = mn2(M[0], M[1], M[2]);
+        const array_1d<double, 3> M_vec = Mn1 * rActualKinematic.a1 + Mn2 * rActualKinematic.a2;
+
+        std::vector<array_1d<double, 3>> dM_vec(mat_size);
+        Vector dMn1(mat_size), dMn2(mat_size);
+        for (IndexType r = 0; r < mat_size; r++)
+        {
+            const IndexType kr = r / 3;
+            const IndexType dirr = r % 3;
+            dMn1[r] = mn1(dM(0, r), dM(1, r), dM(2, r));
+            dMn2[r] = mn2(dM(0, r), dM(1, r), dM(2, r));
+            dM_vec[r] = dMn1[r] * rActualKinematic.a1 + dMn2[r] * rActualKinematic.a2;
+            dM_vec[r][dirr] += Mn1 * r_DN_De(kr, 0) + Mn2 * r_DN_De(kr, 1);
+        }
+
+        rMomentT2 = inner_prod(M_vec, T1);
+        if (rFirstVariationMomentT2.size() != mat_size) rFirstVariationMomentT2.resize(mat_size, false);
+        if (rSecondVariationMomentT2.size1() != mat_size || rSecondVariationMomentT2.size2() != mat_size)
+            rSecondVariationMomentT2.resize(mat_size, mat_size, false);
+
+        for (IndexType r = 0; r < mat_size; r++)
+            rFirstVariationMomentT2[r] = inner_prod(dM_vec[r], T1) + inner_prod(M_vec, column(dT1, r));
+
+        for (IndexType r = 0; r < mat_size; r++)
+        {
+            const IndexType kr = r / 3;
+            const IndexType dirr = r % 3;
+            for (IndexType s = 0; s < mat_size; s++)
+            {
+                const IndexType ks = s / 3;
+                const IndexType dirs = s % 3;
+                // M_vec,rs = Mn1,rs a1 + Mn2,rs a2 + Mn1,r a1,s + Mn1,s a1,r + Mn2,r a2,s + Mn2,s a2,r
+                array_1d<double, 3> ddM_vec = mn1(ddM[r][s][0], ddM[r][s][1], ddM[r][s][2]) * rActualKinematic.a1
+                                            + mn2(ddM[r][s][0], ddM[r][s][1], ddM[r][s][2]) * rActualKinematic.a2;
+                ddM_vec[dirs] += dMn1[r] * r_DN_De(ks, 0) + dMn2[r] * r_DN_De(ks, 1);
+                ddM_vec[dirr] += dMn1[s] * r_DN_De(kr, 0) + dMn2[s] * r_DN_De(kr, 1);
+
+                rSecondVariationMomentT2(r, s) = inner_prod(ddM_vec, T1)
+                                               + inner_prod(dM_vec[r], column(dT1, s))
+                                               + inner_prod(dM_vec[s], column(dT1, r))
+                                               + inner_prod(M_vec, ddT1[r][s]);
+            }
+        }
     }
 
     void CouplingNitscheCondition::CalculateRotationalShapeFunctions(
@@ -4978,7 +5420,8 @@ namespace Kratos
                 t3_r[nb_dof] = tilde_3_r[nb_dof] / length_t3 - line_t3_r[nb_dof] * t3 / length_t3;
 
                 MathUtils<double>::CrossProduct(sinus_omega_r[nb_dof], g30, t3_r[nb_dof]);
-                phi_r(nb_dof) = 1.0 / sqrt(1.0 - pow(sinus_omega(0), 2))*inner_prod(sinus_omega_r[nb_dof], T2);
+                double s_r = inner_prod(sinus_omega_r[nb_dof], T2);
+                phi_r(nb_dof) = 1.0 / sqrt(1.0 - pow(sinus_omega(0), 2))*s_r;
             }
         }
 
@@ -5022,9 +5465,11 @@ namespace Kratos
                         array_1d<double, 3> sinus_omega_rs = ZeroVector(3);
                         MathUtils<double>::CrossProduct(sinus_omega_rs, g30, t3_rs);
 
-                        phi_rs(n * 3 + i, m * 3 + j) = inner_prod(sinus_omega_rs, T2) / sqrt(1.0 - pow(sinus_omega(0), 2))
-                            + inner_prod(sinus_omega_r[nb_dof_m], T2)*inner_prod(sinus_omega_r[nb_dof_n], T2)*sinus_omega(0) / pow(1.0
-                                - pow(sinus_omega(0), 2), 1.5);
+                        double s_m = inner_prod(sinus_omega_r[nb_dof_m], T2);
+                        double s_n = inner_prod(sinus_omega_r[nb_dof_n], T2);
+                        double s_mn = inner_prod(sinus_omega_rs, T2);
+                        phi_rs(n * 3 + i, m * 3 + j) = s_mn / sqrt(1.0 - pow(sinus_omega(0), 2))
+                            + s_m * s_n * sinus_omega(0) / pow(1.0 - pow(sinus_omega(0), 2), 1.5);
                     }
                 }
             }
@@ -5109,9 +5554,8 @@ namespace Kratos
         }
     }
 
-    void CouplingNitscheCondition::EquationIdVector(
-        EquationIdVectorType& rResult,
-        const ProcessInfo& rCurrentProcessInfo) const
+    void CouplingNitscheCondition::GetOwnEquationIdVector(
+        EquationIdVectorType& rResult) const
     {
         KRATOS_TRY;
 
@@ -5143,9 +5587,8 @@ namespace Kratos
         KRATOS_CATCH("")
     }
 
-    void CouplingNitscheCondition::GetDofList(
-        DofsVectorType& rElementalDofList,
-        const ProcessInfo& rCurrentProcessInfo) const
+    void CouplingNitscheCondition::GetOwnDofList(
+        DofsVectorType& rElementalDofList) const
     {
         KRATOS_TRY;
 
@@ -5170,6 +5613,58 @@ namespace Kratos
             rElementalDofList.push_back(r_node.pGetDof(DISPLACEMENT_X));
             rElementalDofList.push_back(r_node.pGetDof(DISPLACEMENT_Y));
             rElementalDofList.push_back(r_node.pGetDof(DISPLACEMENT_Z));
+        }
+
+        KRATOS_CATCH("")
+    }
+
+    // DOFs at a corner: own master, own slave, neighbour master, neighbour slave (same order as in CalculateAll)
+    void CouplingNitscheCondition::EquationIdVector(
+        EquationIdVectorType& rResult,
+        const ProcessInfo& rCurrentProcessInfo) const
+    {
+        KRATOS_TRY;
+
+        GetOwnEquationIdVector(rResult);
+
+        if (Has(NEIGHBOUR_CONDITIONS) && GetValue(NEIGHBOUR_CONDITIONS).size() != 0) {
+            const auto* p_neighbour = dynamic_cast<const CouplingNitscheCondition*>(
+                &GetValue(NEIGHBOUR_CONDITIONS)[0]);
+            KRATOS_ERROR_IF(p_neighbour == nullptr)
+                << "CouplingNitscheCondition " << Id()
+                << ": NEIGHBOUR_CONDITIONS[0] is not a CouplingNitscheCondition." << std::endl;
+
+            EquationIdVectorType neighbour_result;
+            p_neighbour->GetOwnEquationIdVector(neighbour_result);   // avoids recursion
+
+            const SizeType own_size = rResult.size();
+            rResult.resize(own_size + neighbour_result.size(), true);
+            for (SizeType i = 0; i < neighbour_result.size(); ++i)
+                rResult[own_size + i] = neighbour_result[i];
+        }
+
+        KRATOS_CATCH("")
+    }
+
+    void CouplingNitscheCondition::GetDofList(
+        DofsVectorType& rElementalDofList,
+        const ProcessInfo& rCurrentProcessInfo) const
+    {
+        KRATOS_TRY;
+
+        GetOwnDofList(rElementalDofList);
+
+        if (Has(NEIGHBOUR_CONDITIONS) && GetValue(NEIGHBOUR_CONDITIONS).size() != 0) {
+            const auto* p_neighbour = dynamic_cast<const CouplingNitscheCondition*>(
+                &GetValue(NEIGHBOUR_CONDITIONS)[0]);
+            KRATOS_ERROR_IF(p_neighbour == nullptr)
+                << "CouplingNitscheCondition " << Id()
+                << ": NEIGHBOUR_CONDITIONS[0] is not a CouplingNitscheCondition." << std::endl;
+
+            DofsVectorType neighbour_dofs;
+            p_neighbour->GetOwnDofList(neighbour_dofs);   // avoids recursion
+
+            rElementalDofList.insert(rElementalDofList.end(), neighbour_dofs.begin(), neighbour_dofs.end());
         }
 
         KRATOS_CATCH("")
