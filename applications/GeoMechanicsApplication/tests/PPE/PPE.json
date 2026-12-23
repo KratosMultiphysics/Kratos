@@ -27,6 +27,26 @@
       "color": "#d8c48a",
       "r_inter": 0.7,
       "interface_permeability": "Neutral"
+    },
+    {
+      "constitutive_law": "GeoLinearElasticPlaneStrain2DLaw",
+      "variables": {
+        "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+        "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+        "SATURATED_SATURATION": 1,
+        "RESIDUAL_SATURATION": 1e-10,
+        "YOUNG_MODULUS": 17142857.14,
+        "POISSON_RATIO": 0.15,
+        "DENSITY_SOLID": 1055.05,
+        "POROSITY": 0,
+        "K0_NC": 0.34
+      },
+      "tables": {},
+      "id": "mx2",
+      "name": "Holland peat",
+      "color": "#8fa86b",
+      "r_inter": 0.7,
+      "interface_permeability": "Neutral"
     }
   ],
   "layers": [],
@@ -1737,7 +1757,10 @@
       "deactivate": [],
       "phreatic_line": null,
       "soil_water": {},
-      "soil_material": {},
+      "soil_material": {
+        "drawn_1__part2": "mx2",
+        "drawn_1__part1": "mx2"
+      },
       "structure_section": {},
       "anchor_prestress": {},
       "condition_values": {},
