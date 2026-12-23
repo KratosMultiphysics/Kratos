@@ -1,0 +1,1214 @@
+{
+    "orchestrator": {
+        "name": "Orchestrators.KratosMultiphysics.SequentialOrchestrator",
+        "settings": {
+            "echo_level": 0,
+            "execution_list": [
+                "1_K0"
+            ],
+            "load_from_checkpoint": null,
+            "stage_checkpoints": false
+        }
+    },
+    "stages": {
+        "1_K0": {
+            "stage_preprocess": {
+                "modelers": [
+                    {
+                        "name": "Modelers.KratosMultiphysics.ImportMDPAModeler",
+                        "Parameters": {
+                            "input_filename": "PPE",
+                            "model_part_name": "PorousDomain"
+                        }
+                    }
+                ],
+                "operations": [
+                    {
+                        "name": "Operations.KratosMultiphysics.GeoMechanicsApplication.DeactivateModelPartOperation",
+                        "Parameters": {
+                            "model_part_name_list": [
+                                "PorousDomain.Sheet_pile_1",
+                                "PorousDomain.plaat",
+                                "PorousDomain.Anchor_1",
+                                "PorousDomain.Anchor_1_Grout",
+                                "PorousDomain.Anchor_1_Grout_Laag_1",
+                                "PorousDomain.Interface_1_Laag_2_Part_2",
+                                "PorousDomain.Interface_1_Laag_2_Part_3",
+                                "PorousDomain.Interface_1_Laag_3_Part_1",
+                                "PorousDomain.Interface_1_Laag_3_Part_2",
+                                "PorousDomain.Interface_1_Laag_3_Part_4",
+                                "PorousDomain.Interface_1_Laag_3_Part_3",
+                                "PorousDomain.Interface_1_Laag_4_Part_1",
+                                "PorousDomain.Interface_1_Laag_4_Part_2",
+                                "PorousDomain.Interface_1_Laag_8_Part_1",
+                                "PorousDomain.Interface_1_Laag_8_Part_2",
+                                "PorousDomain.Interface_1_laag_11_nieuw_Part_8",
+                                "PorousDomain.Interface_1_laag_11_nieuw_Part_3",
+                                "PorousDomain.Interface_1_laag_11_nieuw_Part_12",
+                                "PorousDomain.Interface_1_laag_11_nieuw_Part_4",
+                                "PorousDomain.Interface_1_laag_11_nieuw_Part_1",
+                                "PorousDomain.Interface_1_laag_11_nieuw_Part_2",
+                                "PorousDomain.Interface_1_laag_11_nieuw_Part_7",
+                                "PorousDomain.Interface_1_laag_11_nieuw_Part_6",
+                                "PorousDomain.Interface_1_Laag_1"
+                            ]
+                        }
+                    }
+                ]
+            },
+            "stage_settings": {
+                "analysis_stage": "Stages.KratosMultiphysics.GeoMechanicsApplication.GeoMechanicsAnalysis",
+                "problem_data": {
+                    "problem_name": "PPE_1_K0",
+                    "start_time": 0.0,
+                    "end_time": 1.0,
+                    "echo_level": 1,
+                    "parallel_type": "OpenMP",
+                    "number_of_threads": 1
+                },
+                "solver_settings": {
+                    "solver_type": "U_Pw",
+                    "model_part_name": "PorousDomain",
+                    "solution_type": "static",
+                    "convergence_criterion": "residual_criterion",
+                    "max_iterations": 15,
+                    "time_stepping": {
+                        "time_step": 1.0,
+                        "minimum_allowable_value": 0.0001,
+                        "max_delta_time_factor": 1000.0
+                    },
+                    "buffer_size": 2,
+                    "echo_level": 1,
+                    "reset_totals": false,
+                    "clear_storage": false,
+                    "strategy_type": "newton_raphson",
+                    "linear_solver_settings": {
+                        "solver_type": "LinearSolversApplication.sparse_lu",
+                        "scaling": true
+                    },
+                    "min_iterations": 6,
+                    "number_cycles": 1,
+                    "reduction_factor": 0.5,
+                    "increase_factor": 2.0,
+                    "block_builder": true,
+                    "reform_dofs_at_each_step": false,
+                    "compute_reactions": true,
+                    "move_mesh_flag": false,
+                    "domain_size": 2,
+                    "rotation_dofs": true,
+                    "model_import_settings": {
+                        "input_type": "use_input_model_part"
+                    },
+                    "material_import_settings": {
+                        "materials_filename": "initial_materials_stage_1.json"
+                    },
+                    "problem_domain_sub_model_part_list": [
+                        "Laag_2_Part_3",
+                        "Laag_2_Part_2",
+                        "Laag_3_Part_1",
+                        "Laag_3_Part_2",
+                        "Laag_3_Part_3",
+                        "Laag_3_Part_4",
+                        "Laag_4_Part_1",
+                        "Laag_4_Part_2",
+                        "Laag_5_Part_1",
+                        "Laag_5_Part_2",
+                        "Laag_8_Part_1",
+                        "Laag_8_Part_2",
+                        "laag_11_nieuw_Part_7",
+                        "laag_11_nieuw_Part_2",
+                        "laag_11_nieuw_Part_5",
+                        "laag_11_nieuw_Part_3",
+                        "laag_11_nieuw_Part_6",
+                        "laag_11_nieuw_Part_10",
+                        "laag_11_nieuw_Part_8",
+                        "laag_11_nieuw_Part_11",
+                        "laag_11_nieuw_Part_1",
+                        "laag_11_nieuw_Part_12",
+                        "laag_11_nieuw_Part_13",
+                        "laag_11_nieuw_Part_9",
+                        "laag_11_nieuw_Part_4",
+                        "Laag_1",
+                        "Laag_6",
+                        "Laag_7",
+                        "Laag_9",
+                        "laag_10_nieuw"
+                    ],
+                    "processes_sub_model_part_list": [
+                        "Bottom_Fixed",
+                        "Left_Edge",
+                        "Right_Edge",
+                        "laag_11_nieuw_Part_7",
+                        "laag_11_nieuw_Part_2",
+                        "laag_11_nieuw_Part_5",
+                        "laag_11_nieuw_Part_11",
+                        "laag_11_nieuw_Part_9",
+                        "laag_10_nieuw",
+                        "Laag_2_Part_3",
+                        "Laag_2_Part_2",
+                        "Laag_3_Part_3",
+                        "Laag_3_Part_4",
+                        "Laag_5_Part_2",
+                        "Laag_1",
+                        "Laag_3_Part_1",
+                        "Laag_3_Part_2",
+                        "Laag_4_Part_1",
+                        "Laag_4_Part_2",
+                        "Laag_5_Part_1",
+                        "Laag_8_Part_1",
+                        "Laag_8_Part_2",
+                        "laag_11_nieuw_Part_3",
+                        "laag_11_nieuw_Part_6",
+                        "laag_11_nieuw_Part_10",
+                        "laag_11_nieuw_Part_8",
+                        "laag_11_nieuw_Part_1",
+                        "laag_11_nieuw_Part_12",
+                        "laag_11_nieuw_Part_13",
+                        "laag_11_nieuw_Part_4",
+                        "Laag_6",
+                        "Laag_7",
+                        "Laag_9",
+                        "Interface_1_Master",
+                        "Interface_1_Slave"
+                    ],
+                    "body_domain_sub_model_part_list": [
+                        "Laag_2_Part_3",
+                        "Laag_2_Part_2",
+                        "Laag_3_Part_1",
+                        "Laag_3_Part_2",
+                        "Laag_3_Part_3",
+                        "Laag_3_Part_4",
+                        "Laag_4_Part_1",
+                        "Laag_4_Part_2",
+                        "Laag_5_Part_1",
+                        "Laag_5_Part_2",
+                        "Laag_8_Part_1",
+                        "Laag_8_Part_2",
+                        "laag_11_nieuw_Part_7",
+                        "laag_11_nieuw_Part_2",
+                        "laag_11_nieuw_Part_5",
+                        "laag_11_nieuw_Part_3",
+                        "laag_11_nieuw_Part_6",
+                        "laag_11_nieuw_Part_10",
+                        "laag_11_nieuw_Part_8",
+                        "laag_11_nieuw_Part_11",
+                        "laag_11_nieuw_Part_1",
+                        "laag_11_nieuw_Part_12",
+                        "laag_11_nieuw_Part_13",
+                        "laag_11_nieuw_Part_9",
+                        "laag_11_nieuw_Part_4",
+                        "Laag_1",
+                        "Laag_6",
+                        "Laag_7",
+                        "Laag_9",
+                        "laag_10_nieuw"
+                    ],
+                    "residual_relative_tolerance": 0.0001,
+                    "residual_absolute_tolerance": 1e-09
+                },
+                "processes": {
+                    "constraints_process_list": [
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Bottom_Fixed",
+                                "variable_name": "DISPLACEMENT",
+                                "active": [
+                                    true,
+                                    true,
+                                    false
+                                ],
+                                "is_fixed": [
+                                    true,
+                                    true,
+                                    false
+                                ],
+                                "value": [
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "table": [
+                                    0,
+                                    0,
+                                    0
+                                ]
+                            }
+                        },
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Left_Edge",
+                                "variable_name": "DISPLACEMENT",
+                                "active": [
+                                    true,
+                                    false,
+                                    false
+                                ],
+                                "is_fixed": [
+                                    true,
+                                    false,
+                                    false
+                                ],
+                                "value": [
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "table": [
+                                    0,
+                                    0,
+                                    0
+                                ]
+                            }
+                        },
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Right_Edge",
+                                "variable_name": "DISPLACEMENT",
+                                "active": [
+                                    true,
+                                    false,
+                                    false
+                                ],
+                                "is_fixed": [
+                                    true,
+                                    false,
+                                    false
+                                ],
+                                "value": [
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "table": [
+                                    0,
+                                    0,
+                                    0
+                                ]
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [
+                                    0,
+                                    0
+                                ],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [
+                                    -40.0,
+                                    95.0
+                                ],
+                                "y_coordinates": [
+                                    -0.5,
+                                    -0.5
+                                ],
+                                "z_coordinates": [
+                                    0.0,
+                                    0.0
+                                ],
+                                "specific_weight": 10000.0
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.laag_11_nieuw_Part_7",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [
+                                    -40.0,
+                                    -11.4,
+                                    0.0,
+                                    9.0,
+                                    21.5,
+                                    95.0
+                                ],
+                                "y_coordinates": [
+                                    0.44,
+                                    0.44,
+                                    3.0,
+                                    3.0,
+                                    -0.5,
+                                    -0.5
+                                ],
+                                "z_coordinates": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "specific_weight": 10000.0
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.laag_11_nieuw_Part_2",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [
+                                    -40.0,
+                                    -11.4,
+                                    0.0,
+                                    9.0,
+                                    21.5,
+                                    95.0
+                                ],
+                                "y_coordinates": [
+                                    0.44,
+                                    0.44,
+                                    3.0,
+                                    3.0,
+                                    -0.5,
+                                    -0.5
+                                ],
+                                "z_coordinates": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "specific_weight": 10000.0
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.laag_11_nieuw_Part_5",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [
+                                    -40.0,
+                                    -11.4,
+                                    0.0,
+                                    9.0,
+                                    21.5,
+                                    95.0
+                                ],
+                                "y_coordinates": [
+                                    0.44,
+                                    0.44,
+                                    3.0,
+                                    3.0,
+                                    -0.5,
+                                    -0.5
+                                ],
+                                "z_coordinates": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "specific_weight": 10000.0
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.laag_11_nieuw_Part_11",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [
+                                    -40.0,
+                                    -11.4,
+                                    0.0,
+                                    9.0,
+                                    21.5,
+                                    95.0
+                                ],
+                                "y_coordinates": [
+                                    0.44,
+                                    0.44,
+                                    3.0,
+                                    3.0,
+                                    -0.5,
+                                    -0.5
+                                ],
+                                "z_coordinates": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "specific_weight": 10000.0
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.laag_11_nieuw_Part_9",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [
+                                    -40.0,
+                                    -11.4,
+                                    0.0,
+                                    9.0,
+                                    21.5,
+                                    95.0
+                                ],
+                                "y_coordinates": [
+                                    0.44,
+                                    0.44,
+                                    3.0,
+                                    3.0,
+                                    -0.5,
+                                    -0.5
+                                ],
+                                "z_coordinates": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "specific_weight": 10000.0
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.laag_10_nieuw",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [
+                                    -40.0,
+                                    -11.4,
+                                    0.0,
+                                    9.0,
+                                    21.5,
+                                    95.0
+                                ],
+                                "y_coordinates": [
+                                    0.44,
+                                    0.44,
+                                    3.0,
+                                    3.0,
+                                    -0.5,
+                                    -0.5
+                                ],
+                                "z_coordinates": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "specific_weight": 10000.0
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_2_Part_3",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [
+                                    0,
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [
+                                    -40.0,
+                                    -11.4,
+                                    0.0,
+                                    90.0
+                                ],
+                                "y_coordinates": [
+                                    0.44,
+                                    0.44,
+                                    0.0,
+                                    -0.4
+                                ],
+                                "z_coordinates": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "specific_weight": 10000.0
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_2_Part_2",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [
+                                    0,
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [
+                                    -40.0,
+                                    -11.4,
+                                    0.0,
+                                    90.0
+                                ],
+                                "y_coordinates": [
+                                    0.44,
+                                    0.44,
+                                    0.0,
+                                    -0.4
+                                ],
+                                "z_coordinates": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "specific_weight": 10000.0
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_3_Part_3",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [
+                                    0,
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [
+                                    -40.0,
+                                    -11.4,
+                                    0.0,
+                                    90.0
+                                ],
+                                "y_coordinates": [
+                                    0.44,
+                                    0.44,
+                                    0.0,
+                                    -0.4
+                                ],
+                                "z_coordinates": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "specific_weight": 10000.0
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_3_Part_4",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [
+                                    0,
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [
+                                    -40.0,
+                                    -11.4,
+                                    0.0,
+                                    90.0
+                                ],
+                                "y_coordinates": [
+                                    0.44,
+                                    0.44,
+                                    0.0,
+                                    -0.4
+                                ],
+                                "z_coordinates": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "specific_weight": 10000.0
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_5_Part_2",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [
+                                    0,
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [
+                                    -40.0,
+                                    -11.4,
+                                    0.0,
+                                    90.0
+                                ],
+                                "y_coordinates": [
+                                    0.44,
+                                    0.44,
+                                    0.0,
+                                    -0.4
+                                ],
+                                "z_coordinates": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "specific_weight": 10000.0
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_1",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [
+                                    0,
+                                    0,
+                                    0,
+                                    0
+                                ],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [
+                                    -40.0,
+                                    -11.4,
+                                    0.0,
+                                    90.0
+                                ],
+                                "y_coordinates": [
+                                    0.44,
+                                    0.44,
+                                    0.0,
+                                    -0.4
+                                ],
+                                "z_coordinates": [
+                                    0.0,
+                                    0.0,
+                                    0.0,
+                                    0.0
+                                ],
+                                "specific_weight": 10000.0
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_3_Part_1",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_3_Part_2",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_4_Part_1",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_4_Part_2",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_5_Part_1",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_8_Part_1",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_8_Part_2",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.laag_11_nieuw_Part_3",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.laag_11_nieuw_Part_6",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.laag_11_nieuw_Part_10",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.laag_11_nieuw_Part_8",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.laag_11_nieuw_Part_1",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.laag_11_nieuw_Part_12",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.laag_11_nieuw_Part_13",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.laag_11_nieuw_Part_4",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_6",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_7",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Laag_9",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": 0,
+                                "fluid_pressure_type": "Interpolate_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2
+                            }
+                        },
+                        {
+                            "python_module": "assign_master_slave_constraints_to_neighbours_process",
+                            "kratos_module": "KratosMultiphysics",
+                            "process_name": "AssignMasterSlaveConstraintsToNeighboursUtility",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.porous_computational_model_part",
+                                "master_model_part_name": "PorousDomain.Interface_1_Master",
+                                "slave_model_part_name": "PorousDomain.Interface_1_Slave",
+                                "variable_names": [
+                                    "DISPLACEMENT",
+                                    "WATER_PRESSURE"
+                                ],
+                                "search_radius": 0.01,
+                                "minimum_number_of_neighbouring_nodes": 2,
+                                "reform_constraints_at_each_step": true
+                            }
+                        }
+                    ],
+                    "loads_process_list": [
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.porous_computational_model_part",
+                                "variable_name": "VOLUME_ACCELERATION",
+                                "active": [
+                                    false,
+                                    true,
+                                    false
+                                ],
+                                "value": [
+                                    0.0,
+                                    -9.81,
+                                    0.0
+                                ],
+                                "table": [
+                                    0,
+                                    0,
+                                    0
+                                ]
+                            }
+                        }
+                    ],
+                    "auxiliary_process_list": [
+                        {
+                            "python_module": "apply_k0_procedure_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "apply_k0_procedure_process",
+                            "Parameters": {
+                                "model_part_name_list": [
+                                    "PorousDomain.Laag_2_Part_3",
+                                    "PorousDomain.Laag_2_Part_2",
+                                    "PorousDomain.Laag_3_Part_1",
+                                    "PorousDomain.Laag_3_Part_2",
+                                    "PorousDomain.Laag_3_Part_3",
+                                    "PorousDomain.Laag_3_Part_4",
+                                    "PorousDomain.Laag_4_Part_1",
+                                    "PorousDomain.Laag_4_Part_2",
+                                    "PorousDomain.Laag_5_Part_1",
+                                    "PorousDomain.Laag_5_Part_2",
+                                    "PorousDomain.Laag_8_Part_1",
+                                    "PorousDomain.Laag_8_Part_2",
+                                    "PorousDomain.laag_11_nieuw_Part_7",
+                                    "PorousDomain.laag_11_nieuw_Part_2",
+                                    "PorousDomain.laag_11_nieuw_Part_5",
+                                    "PorousDomain.laag_11_nieuw_Part_3",
+                                    "PorousDomain.laag_11_nieuw_Part_6",
+                                    "PorousDomain.laag_11_nieuw_Part_10",
+                                    "PorousDomain.laag_11_nieuw_Part_8",
+                                    "PorousDomain.laag_11_nieuw_Part_11",
+                                    "PorousDomain.laag_11_nieuw_Part_1",
+                                    "PorousDomain.laag_11_nieuw_Part_12",
+                                    "PorousDomain.laag_11_nieuw_Part_13",
+                                    "PorousDomain.laag_11_nieuw_Part_9",
+                                    "PorousDomain.laag_11_nieuw_Part_4",
+                                    "PorousDomain.Laag_1",
+                                    "PorousDomain.Laag_6",
+                                    "PorousDomain.Laag_7",
+                                    "PorousDomain.Laag_9",
+                                    "PorousDomain.laag_10_nieuw"
+                                ],
+                                "use_standard_procedure": true
+                            }
+                        }
+                    ]
+                },
+                "output_processes": {
+                    "gid_output": [
+                        {
+                            "python_module": "gid_output_process",
+                            "kratos_module": "KratosMultiphysics",
+                            "process_name": "GiDOutputProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.porous_computational_model_part",
+                                "output_name": "PPE_1_K0",
+                                "postprocess_parameters": {
+                                    "result_file_configuration": {
+                                        "gidpost_flags": {
+                                            "WriteDeformedMeshFlag": "WriteUndeformed",
+                                            "WriteConditionsFlag": "WriteElementsOnly",
+                                            "GiDPostMode": "GiD_PostAscii",
+                                            "MultiFileFlag": "SingleFile"
+                                        },
+                                        "file_label": "step",
+                                        "output_control_type": "step",
+                                        "body_output": true,
+                                        "node_output": false,
+                                        "skin_output": false,
+                                        "plane_output": [],
+                                        "nodal_results": [
+                                            "DISPLACEMENT",
+                                            "TOTAL_DISPLACEMENT",
+                                            "WATER_PRESSURE",
+                                            "REACTION"
+                                        ],
+                                        "gauss_point_results": [
+                                            "CAUCHY_STRESS_TENSOR",
+                                            "HYDRAULIC_HEAD"
+                                        ]
+                                    },
+                                    "point_data_configuration": []
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        }
+    }
+}
