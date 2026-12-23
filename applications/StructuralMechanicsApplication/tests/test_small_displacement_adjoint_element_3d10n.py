@@ -56,6 +56,41 @@ class TestSmallDisplacementAdjointElement3D10N(KratosUnittest.TestCase):
         self.assertEqual(adjoint_lhs.Size1(), 30)
         self.assertMatrixAlmostEqual(primal_lhs, adjoint_lhs, 8)
 
+    def test_von_mises_displacement_derivative(self):
+        process_info = self.model_part.ProcessInfo
+        for node in self.model_part.Nodes:
+            node.X += 0.1 * node.Y0  # Make the current and reference configurations different.
+
+        settings = KratosMultiphysics.Parameters("""{
+            "gradient_mode"     : "semi_analytic",
+            "traced_element_id" : 1,
+            "stress_type"       : "VON_MISES_STRESS",
+            "stress_treatment"  : "mean"
+        }""")
+        StructuralMechanicsApplication.AdjointLocalStressResponseFunction(self.model_part, settings)
+        displacements = [list(node.GetSolutionStepValue(KratosMultiphysics.DISPLACEMENT)) for node in self.model_part.Nodes]
+        derivative = self.adjoint_element.Calculate(StructuralMechanicsApplication.STRESS_DISP_DERIV_ON_GP, process_info)
+        self.assertEqual((derivative.Size1(), derivative.Size2()), (30, 4))
+        for node, original in zip(self.model_part.Nodes, displacements):
+            self.assertEqual(list(node.GetSolutionStepValue(KratosMultiphysics.DISPLACEMENT)), original)
+
+        delta = 1e-6
+        stress = StructuralMechanicsApplication.VON_MISES_STRESS
+        components = (KratosMultiphysics.DISPLACEMENT_X,
+                      KratosMultiphysics.DISPLACEMENT_Y,
+                      KratosMultiphysics.DISPLACEMENT_Z)
+        for i, node in enumerate(self.primal_element.GetGeometry()):
+            for d, component in enumerate(components):
+                original = node.GetSolutionStepValue(component)
+                node.SetSolutionStepValue(component, original + delta)
+                plus = self.primal_element.CalculateOnIntegrationPoints(stress, process_info)
+                node.SetSolutionStepValue(component, original - delta)
+                minus = self.primal_element.CalculateOnIntegrationPoints(stress, process_info)
+                node.SetSolutionStepValue(component, original)
+                for k in range(4):
+                    reference = (plus[k] - minus[k]) / (2.0 * delta)
+                    self.assertAlmostEqual(derivative[3 * i + d, k], reference, delta=1e-5)
+
     def test_CalculateSensitivityMatrix_YoungModulus(self):
         h = 1e-6
         young_modulus = self.model_part.GetProperties()[1][KratosMultiphysics.YOUNG_MODULUS]
