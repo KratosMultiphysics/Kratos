@@ -3,14 +3,14 @@
   "layered_soil": true,
   "dimension": 2,
   "unit_system": "SI",
-  "section_offset": 0,
+  "section_offset": 0.0,
   "domain": {
-    "x0": 0,
-    "x1": 20,
-    "z0": -10,
-    "z1": 10,
-    "y_top": 0,
-    "y_bottom": -15
+    "x0": 0.0,
+    "x1": 20.0,
+    "z0": -10.0,
+    "z1": 10.0,
+    "y_top": 0.0,
+    "y_bottom": -15.0
   },
   "materials": [
     {
@@ -36,6 +36,7 @@
   "beams": [],
   "anchor_sections": [],
   "anchors": [],
+  "grout_sections": [],
   "interface_sections": [],
   "interfaces": [],
   "interface_sides": "screen",
@@ -43,6 +44,7 @@
   "normal_loads": [],
   "water": null,
   "fluid": {
+    "specific_weight": null,
     "bulk_modulus": null,
     "dynamic_viscosity": null
   },
@@ -121,6 +123,218 @@
         false,
         true
       ],
+      "active": true
+    },
+    {
+      "id": "waterline_1",
+      "name": "PL0",
+      "kind": "water_pressure",
+      "on": "domain",
+      "face": null,
+      "part": null,
+      "points": null,
+      "fluid_pressure_type": "Phreatic_Multi_Line",
+      "is_fixed": true,
+      "value": 0.0,
+      "reference_coordinate": null,
+      "x_coordinates": [
+        -40.0,
+        95.0
+      ],
+      "y_coordinates": [
+        -0.5,
+        -0.5
+      ],
+      "z_coordinates": null,
+      "pressure_tension_cut_off": 0.0,
+      "active": true
+    },
+    {
+      "id": "waterline_2",
+      "name": "PL1",
+      "kind": "water_pressure",
+      "on": "domain",
+      "face": null,
+      "part": null,
+      "points": null,
+      "fluid_pressure_type": "Head_Line",
+      "is_fixed": true,
+      "value": 0.0,
+      "reference_coordinate": null,
+      "x_coordinates": [
+        -40.0,
+        -11.4,
+        0.0,
+        9.0,
+        21.5,
+        95.0
+      ],
+      "y_coordinates": [
+        0.44,
+        0.44,
+        3.0,
+        3.0,
+        -0.5,
+        -0.5
+      ],
+      "z_coordinates": null,
+      "pressure_tension_cut_off": 0.0,
+      "active": true
+    },
+    {
+      "id": "waterline_3",
+      "name": "PL2",
+      "kind": "water_pressure",
+      "on": "domain",
+      "face": null,
+      "part": null,
+      "points": null,
+      "fluid_pressure_type": "Head_Line",
+      "is_fixed": true,
+      "value": 0.0,
+      "reference_coordinate": null,
+      "x_coordinates": [
+        -40.0,
+        -2.575,
+        0.0,
+        8.99,
+        9.0,
+        95.0
+      ],
+      "y_coordinates": [
+        3.97,
+        3.97,
+        3.9125,
+        3.9125,
+        2.0,
+        -0.5
+      ],
+      "z_coordinates": null,
+      "pressure_tension_cut_off": 0.0,
+      "active": true
+    },
+    {
+      "id": "waterline_4",
+      "name": "PL2_restprofiel",
+      "kind": "water_pressure",
+      "on": "domain",
+      "face": null,
+      "part": null,
+      "points": null,
+      "fluid_pressure_type": "Head_Line",
+      "is_fixed": true,
+      "value": 0.0,
+      "reference_coordinate": null,
+      "x_coordinates": [
+        -40.0,
+        -2.575,
+        0.0,
+        8.99,
+        9.0,
+        21.5,
+        95.0
+      ],
+      "y_coordinates": [
+        3.97,
+        3.97,
+        3.0,
+        3.0,
+        1.67,
+        -0.5,
+        -0.5
+      ],
+      "z_coordinates": null,
+      "pressure_tension_cut_off": 0.0,
+      "active": true
+    },
+    {
+      "id": "waterline_5",
+      "name": "PL2_restprofiel_2",
+      "kind": "water_pressure",
+      "on": "domain",
+      "face": null,
+      "part": null,
+      "points": null,
+      "fluid_pressure_type": "Head_Line",
+      "is_fixed": true,
+      "value": 0.0,
+      "reference_coordinate": null,
+      "x_coordinates": [
+        -40.0,
+        -2.575,
+        0.0,
+        9.0,
+        21.5,
+        95.0
+      ],
+      "y_coordinates": [
+        3.97,
+        3.97,
+        3.0,
+        1.67,
+        -0.5,
+        -0.5
+      ],
+      "z_coordinates": null,
+      "pressure_tension_cut_off": 0.0,
+      "active": true
+    },
+    {
+      "id": "waterline_6",
+      "name": "PL3",
+      "kind": "water_pressure",
+      "on": "domain",
+      "face": null,
+      "part": null,
+      "points": null,
+      "fluid_pressure_type": "Head_Line",
+      "is_fixed": true,
+      "value": 0.0,
+      "reference_coordinate": null,
+      "x_coordinates": [
+        -40.0,
+        -11.4,
+        0.0,
+        90.0
+      ],
+      "y_coordinates": [
+        0.44,
+        0.44,
+        0.0,
+        -0.4
+      ],
+      "z_coordinates": null,
+      "pressure_tension_cut_off": 0.0,
+      "active": true
+    },
+    {
+      "id": "waterline_7",
+      "name": "PL4",
+      "kind": "water_pressure",
+      "on": "domain",
+      "face": null,
+      "part": null,
+      "points": null,
+      "fluid_pressure_type": "Head_Line",
+      "is_fixed": true,
+      "value": 0.0,
+      "reference_coordinate": null,
+      "x_coordinates": [
+        -40.0,
+        -15.0,
+        21.5,
+        45.5,
+        95.0
+      ],
+      "y_coordinates": [
+        3.97,
+        3.97,
+        3.8,
+        3.8,
+        2.81
+      ],
+      "z_coordinates": null,
+      "pressure_tension_cut_off": 0.0,
       "active": true
     }
   ],
@@ -942,7 +1156,7 @@
         -0.5000001,
         -10.0000001,
         90.0000001,
-        1.0000000000000002e-7,
+        1.0000000000000002e-07,
         10.0000001
       ]
     },
@@ -1048,14 +1262,20 @@
       "loading": "Staged construction",
       "activate": [],
       "deactivate": [],
+      "phreatic_line": null,
+      "soil_water": {},
+      "soil_material": {},
+      "structure_section": {},
+      "anchor_prestress": {},
+      "condition_values": {},
       "reset_displacements": false,
       "convergence_criterion": "residual_criterion",
       "max_iterations": 15,
       "tolerated_error": 0.0001,
-      "absolute_tolerance": 1e-9,
-      "start_time": 0,
-      "duration": 1,
-      "time_step": 1,
+      "absolute_tolerance": 1e-09,
+      "start_time": 0.0,
+      "duration": 1.0,
+      "time_step": 1.0,
       "solver_settings": {}
     }
   ],
@@ -1079,7 +1299,14 @@
     "roller_left",
     "roller_right",
     "roller_front",
-    "roller_back"
+    "roller_back",
+    "waterline_1",
+    "waterline_2",
+    "waterline_3",
+    "waterline_4",
+    "waterline_5",
+    "waterline_6",
+    "waterline_7"
   ],
   "model_strategies": {}
 }
