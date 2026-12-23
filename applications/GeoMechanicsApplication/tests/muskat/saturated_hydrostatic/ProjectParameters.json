@@ -13,7 +13,7 @@
         "domain_size": 2,
         "model_import_settings": {
             "input_type": "mdpa",
-            "input_filename": "../common/column"
+            "input_filename": "../common_hydrostatic/column"
         },
         "material_import_settings": {
             "materials_filename": "MaterialParameters.json"
