@@ -43,7 +43,8 @@ class TestSellmeijersRuleValidation(KratosUnittest.TestCase):
         self.results = {}
 
     def tearDown(self):
-        self.latex_writer.filename = test_helper.get_file_path('test_compare_sellmeijer/test_compare_sellmeijer.tex')
+        self.latex_writer.filename = test_helper.get_file_path(
+            os.path.join('sellmeijers_rule', 'test_compare_sellmeijer', 'test_compare_sellmeijer.tex'))
         self.latex_writer.write_latex_file(self.results)
 
     def change_material_parameters(self, file_path, kappa, d70):
@@ -147,7 +148,7 @@ class TestSellmeijersRuleValidation(KratosUnittest.TestCase):
          ('7.35', 3.00E-04, 1.157E-10, 3.24, 3.7, 22.5, 'test_compare_sellmeijer/HeightAquiferD30L60line'),
          ('7.36', 3.00E-04, 1.157E-10, 4.61, 5.3, 27, 'test_compare_sellmeijer/HeightAquiferD30L90line')])
     def test_sellmeijers_rule_height_line(self, name, d70, kappa, h_c, h_n, length_n, test_name_line):
-        file_path = test_helper.get_file_path(os.path.join('./', test_name_line))
+        file_path = test_helper.get_file_path(os.path.join('sellmeijers_rule', test_name_line))
         initial_directory = os.getcwd()
         os.chdir(file_path)
         critical_head_found, length = self.critical_head_loop(file_path, kappa, d70, h_n, 'linear')
