@@ -30,108 +30,6 @@
     }
   ],
   "layers": [],
-  "bodies": [
-    {
-      "id": "part1",
-      "name": "Part 1",
-      "part": "drawn_1",
-      "point": [
-        -8.125,
-        -11.35
-      ],
-      "mat": "clay"
-    },
-    {
-      "id": "part2",
-      "name": "Part 2",
-      "part": "drawn_1",
-      "point": [
-        63.99999999999999,
-        -12.6
-      ],
-      "mat": "clay"
-    },
-    {
-      "id": "part1",
-      "name": "Part 1",
-      "part": "drawn_2",
-      "point": [
-        25.984848484848488,
-        -10.950000000000001
-      ],
-      "mat": "clay"
-    },
-    {
-      "id": "part2",
-      "name": "Part 2",
-      "part": "drawn_2",
-      "point": [
-        -13,
-        -11
-      ],
-      "mat": "clay"
-    },
-    {
-      "id": "part1",
-      "name": "Part 1",
-      "part": "drawn_3",
-      "point": [
-        32.625,
-        -6.050000000000001
-      ],
-      "mat": "clay"
-    },
-    {
-      "id": "part2",
-      "name": "Part 2",
-      "part": "drawn_3",
-      "point": [
-        -13,
-        -9.2
-      ],
-      "mat": "clay"
-    },
-    {
-      "id": "part1",
-      "name": "Part 1",
-      "part": "drawn_7",
-      "point": [
-        34.05555555555556,
-        -2.1
-      ],
-      "mat": "clay"
-    },
-    {
-      "id": "part2",
-      "name": "Part 2",
-      "part": "drawn_7",
-      "point": [
-        -13,
-        -6.95
-      ],
-      "mat": "clay"
-    },
-    {
-      "id": "part1",
-      "name": "Part 1",
-      "part": "drawn_10",
-      "point": [
-        19.25,
-        1.8
-      ],
-      "mat": "clay"
-    },
-    {
-      "id": "part2",
-      "name": "Part 2",
-      "part": "drawn_10",
-      "point": [
-        -13,
-        -2.75
-      ],
-      "mat": "clay"
-    }
-  ],
   "loads": [],
   "beam_sections": [
     {
@@ -150,29 +48,39 @@
     }
   ],
   "panel_sections": [],
-  "beams": [
+  "beams": [],
+  "anchor_sections": [
     {
-      "id": "beam_1",
-      "name": "Sheet pile 1",
-      "kind": "beam",
-      "section": "beamsection_1",
-      "points": [
-        [
-          9,
-          5
-        ],
-        [
-          9,
-          -17
-        ]
-      ],
-      "active": true,
-      "derived_from": null
+      "constitutive_law": "TrussConstitutiveLaw",
+      "variables": {
+        "YOUNG_MODULUS": 195000000000,
+        "CROSS_AREA": 0.0006,
+        "DENSITY": 7850
+      },
+      "tables": {},
+      "id": "tendon_1",
+      "name": "Anchor tendon",
+      "spacing": 2.5,
+      "tension_limit": 900000,
+      "compression_limit": null
     }
   ],
-  "anchor_sections": [],
   "anchors": [],
-  "grout_sections": [],
+  "grout_sections": [
+    {
+      "constitutive_law": "TrussConstitutiveLaw",
+      "variables": {
+        "YOUNG_MODULUS": 30000000000,
+        "DENSITY": 0
+      },
+      "tables": {},
+      "id": "grout_1",
+      "name": "Grout body",
+      "diameter": 0.15,
+      "interface": null,
+      "contact_law": "GeoIncrementalLinearElasticInterfaceLaw"
+    }
+  ],
   "interface_sections": [
     {
       "constitutive_law": "GeoIncrementalLinearElasticInterfaceLaw",
@@ -186,19 +94,7 @@
       "permeability": "Neutral"
     }
   ],
-  "interfaces": [
-    {
-      "id": "interface_1",
-      "name": "Interface 1",
-      "kind": "interface",
-      "section": "interfacesection_1",
-      "structure": "beam_1",
-      "points": null,
-      "side": "both",
-      "stretch": null,
-      "active": true
-    }
-  ],
+  "interfaces": [],
   "interface_sides": "screen",
   "drawn_phreatic_lines": "whole_soil",
   "normal_loads": [],
@@ -1325,7 +1221,7 @@
       "label": "laag 11 nieuw:",
       "color": "#d8c48a",
       "source": "gui",
-      "source_file": "C:\\Users\\faasse\\styxkratos\\.venv\\Lib\\site-packages\\.data\\31aad83fd99f48fcae1a6f8e5de57716.brep",
+      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\021b7d05900f4858886d5e37e339c525.brep",
       "recipe": {
         "kind": "polygon_extrude",
         "label": "laag 11 nieuw:",
@@ -1337,18 +1233,23 @@
             -10
           ],
           [
-            0,
+            -12.5,
             0,
             -10
           ],
           [
-            12.5,
+            0,
+            5,
+            -10
+          ],
+          [
+            9,
             5,
             -10
           ],
           [
             21.5,
-            5,
+            0,
             -10
           ],
           [
@@ -1440,61 +1341,21 @@
     }
   ],
   "deck": null,
-  "soil_body_keys": [
-    "drawn_1__part1",
-    "drawn_1__part2",
-    "drawn_2__part1",
-    "drawn_2__part2",
-    "drawn_3__part1",
-    "drawn_3__part2",
-    "drawn_7__part1",
-    "drawn_7__part2",
-    "drawn_10__part1",
-    "drawn_10__part2"
-  ],
-  "soil_body_labels": {
-    "drawn_1__part1": "Laag 2 · Part 1",
-    "drawn_1__part2": "Laag 2 · Part 2",
-    "drawn_2__part1": "Laag 3 · Part 1",
-    "drawn_2__part2": "Laag 3 · Part 2",
-    "drawn_3__part1": "Laag 4 · Part 1",
-    "drawn_3__part2": "Laag 4 · Part 2",
-    "drawn_7__part1": "Laag 8 · Part 1",
-    "drawn_7__part2": "Laag 8 · Part 2",
-    "drawn_10__part1": "laag 11 nieuw: · Part 1",
-    "drawn_10__part2": "laag 11 nieuw: · Part 2"
-  },
-  "soil_body_materials": {
-    "drawn_1__part1": "clay",
-    "drawn_1__part2": "clay",
-    "drawn_2__part1": "clay",
-    "drawn_2__part2": "clay",
-    "drawn_3__part1": "clay",
-    "drawn_3__part2": "clay",
-    "drawn_7__part1": "clay",
-    "drawn_7__part2": "clay",
-    "drawn_10__part1": "clay",
-    "drawn_10__part2": "clay"
-  },
+  "soil_body_keys": [],
+  "soil_body_labels": {},
+  "soil_body_materials": {},
   "stageable_parts": [
-    "drawn_1__part1",
-    "drawn_1__part2",
-    "drawn_2__part1",
-    "drawn_2__part2",
-    "drawn_3__part1",
-    "drawn_3__part2",
-    "drawn_7__part1",
-    "drawn_7__part2",
-    "drawn_10__part1",
-    "drawn_10__part2",
-    "beam_1",
-    "interface_1",
     "drawn_0",
+    "drawn_1",
+    "drawn_2",
+    "drawn_3",
     "drawn_4",
     "drawn_5",
     "drawn_6",
+    "drawn_7",
     "drawn_8",
     "drawn_9",
+    "drawn_10",
     "fixed_bottom",
     "roller_left",
     "roller_right",
