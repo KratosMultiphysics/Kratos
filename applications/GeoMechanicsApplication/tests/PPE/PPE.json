@@ -304,12 +304,12 @@
   ],
   "bodies": [
     {
-      "id": "part1",
-      "name": "Part 1",
+      "id": "part3",
+      "name": "Part 3",
       "part": "drawn_1",
       "point": [
-        -8.125,
-        -11.35
+        -16.607142857142858,
+        -11.95
       ],
       "mat": "clay"
     },
@@ -537,15 +537,29 @@
     {
       "constitutive_law": "TimoshenkoBeamElasticConstitutiveLaw",
       "variables": {
-        "YOUNG_MODULUS": 210000000000,
-        "POISSON_RATIO": 0.3,
-        "DENSITY": 7850,
-        "CROSS_AREA": 0.0198,
+        "YOUNG_MODULUS": 3270000000,
+        "POISSON_RATIO": 0,
+        "DENSITY": 1222,
+        "CROSS_AREA": 1,
         "I33": 0.000552
       },
       "tables": {},
       "id": "beamsection_1",
       "name": "Sheet pile section",
+      "spacing": 1
+    },
+    {
+      "constitutive_law": "TimoshenkoBeamElasticConstitutiveLaw",
+      "variables": {
+        "YOUNG_MODULUS": 1,
+        "POISSON_RATIO": 0,
+        "DENSITY": 0,
+        "CROSS_AREA": 1,
+        "I33": 0.000552
+      },
+      "tables": {},
+      "id": "beamsection_2",
+      "name": "Plate material",
       "spacing": 1
     }
   ],
@@ -592,15 +606,15 @@
     {
       "constitutive_law": "TrussConstitutiveLaw",
       "variables": {
-        "YOUNG_MODULUS": 195000000000,
-        "CROSS_AREA": 0.0006,
-        "DENSITY": 7850
+        "YOUNG_MODULUS": 1163000000,
+        "CROSS_AREA": 1,
+        "DENSITY": 0
       },
       "tables": {},
       "id": "tendon_1",
       "name": "Anchor tendon",
-      "spacing": 2.5,
-      "tension_limit": 900000,
+      "spacing": 2.8,
+      "tension_limit": null,
       "compression_limit": null
     }
   ],
@@ -630,13 +644,13 @@
     {
       "constitutive_law": "TrussConstitutiveLaw",
       "variables": {
-        "YOUNG_MODULUS": 30000000000,
+        "YOUNG_MODULUS": 210000000000,
         "DENSITY": 0
       },
       "tables": {},
       "id": "grout_1",
       "name": "Grout body",
-      "diameter": 0.15,
+      "diameter": 0.08397,
       "interface": null,
       "contact_law": "GeoIncrementalLinearElasticInterfaceLaw"
     }
@@ -1071,9 +1085,11 @@
       "label": "Laag 2",
       "color": "#d8c48a",
       "source": "gui",
-      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\5107c5fdb06a46f7a74a24617c6c237a.brep",
+      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\c4dbc6270718425ab7bae27432b67631.brep",
       "recipe": {
         "kind": "polygon_extrude",
+        "label": "Laag 2",
+        "material": "clay",
         "vertices": [
           [
             -35,
@@ -1082,7 +1098,7 @@
           ],
           [
             0,
-            -11,
+            -11.7,
             -10
           ],
           [
@@ -1166,8 +1182,7 @@
           0,
           20
         ],
-        "label": "Laag 2",
-        "material": "clay"
+        "replace": "drawn_1"
       },
       "imported_from": null,
       "mat": "clay",
@@ -1176,7 +1191,7 @@
         -13.0000001,
         -10.0000001,
         90.0000001,
-        -10.9999999,
+        -11.6999999,
         10.0000001
       ]
     },
@@ -1899,7 +1914,6 @@
       "soil_water": {},
       "soil_material": {
         "drawn_1__part2": "mx3",
-        "drawn_1__part1": "mx3",
         "drawn_7__part1": "mx2",
         "drawn_7__part2": "mx2",
         "drawn_2__part1": "mx4",
@@ -1923,9 +1937,12 @@
         "drawn_10__part11": "mx8",
         "drawn_10__part9": "mx8",
         "drawn_9": "mx1",
-        "drawn_10__part13": "mx8"
+        "drawn_10__part13": "mx8",
+        "drawn_1__part3": "mx3"
       },
-      "structure_section": {},
+      "structure_section": {
+        "beam_2": "beamsection_2"
+      },
       "anchor_prestress": {},
       "condition_values": {},
       "reset_displacements": false,
@@ -1941,7 +1958,7 @@
   ],
   "deck": null,
   "soil_body_keys": [
-    "drawn_1__part1",
+    "drawn_1__part3",
     "drawn_1__part2",
     "drawn_2__part1",
     "drawn_2__part2",
@@ -1964,7 +1981,7 @@
     "drawn_10__part4"
   ],
   "soil_body_labels": {
-    "drawn_1__part1": "Laag 2 · Part 1",
+    "drawn_1__part3": "Laag 2 · Part 3",
     "drawn_1__part2": "Laag 2 · Part 2",
     "drawn_2__part1": "Laag 3 · Part 1",
     "drawn_2__part2": "Laag 3 · Part 2",
@@ -1987,7 +2004,7 @@
     "drawn_10__part4": "laag 11 nieuw: · Part 4"
   },
   "soil_body_materials": {
-    "drawn_1__part1": "clay",
+    "drawn_1__part3": "clay",
     "drawn_1__part2": "clay",
     "drawn_2__part1": "clay",
     "drawn_2__part2": "clay",
@@ -2010,7 +2027,7 @@
     "drawn_10__part4": "clay"
   },
   "stageable_parts": [
-    "drawn_1__part1",
+    "drawn_1__part3",
     "drawn_1__part2",
     "drawn_2__part1",
     "drawn_2__part2",
