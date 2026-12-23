@@ -10,7 +10,7 @@ class KratosGeoMechanicsMohrCoulombWithTensionTests(KratosUnittest.TestCase):
     """
 
     def simulate_mohr_coulomb(self, test_name, dimension):
-        file_path = test_helper.get_file_path(os.path.join('test_mohr_coulomb_with_tension_cutoff', test_name))
+        file_path = test_helper.get_file_path(os.path.join('mohr_coulomb_with_tension_cutoff', test_name))
         simulation = test_helper.run_kratos(file_path)
         cauchy_stresses = test_helper.get_on_integration_points(simulation, Kratos.CAUCHY_STRESS_TENSOR)
         sig_integrationpoint1_element1 = cauchy_stresses[0][0]
@@ -88,7 +88,7 @@ class KratosGeoMechanicsMohrCoulombWithTensionTests(KratosUnittest.TestCase):
 
     def test_interface_coulomb_2plus2(self):
         test_name = "interface_coulomb_2plus2"
-        file_path = test_helper.get_file_path(os.path.join('test_mohr_coulomb_with_tension_cutoff', test_name))
+        file_path = test_helper.get_file_path(os.path.join('mohr_coulomb_with_tension_cutoff', test_name))
         simulation = test_helper.run_kratos(file_path)
         reaction = test_helper.get_nodal_variable(simulation, Kratos.REACTION)
         self.assertAlmostEqual(176.1686911267587877808, reaction[0][0])
