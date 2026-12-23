@@ -1183,6 +1183,7 @@ namespace Kratos
                 array_1d<double, 2> diff_phi;
 
                 CalculateRotationalShapeFunctions(point_number, phi_r, phi_rs, diff_phi);
+                double c = integration_weight * determinant_jacobian * -gammaTilde;
 
                 // Consistency term <M_ref> [[theta]] with the conjugate pair M_ref = M^{ab} n_a n_b, theta_r = -a3 . (du/dn)_r
                 double m_ref_master = 0.0, m_ref_slave = 0.0;
