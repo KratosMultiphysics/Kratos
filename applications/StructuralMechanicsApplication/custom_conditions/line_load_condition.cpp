@@ -101,6 +101,34 @@ LineLoadCondition<TDim>::~LineLoadCondition()
 /***********************************************************************************/
 
 template<std::size_t TDim>
+array_1d<double, 3> LineLoadCondition<TDim>::CalculateLineLoad(
+    const Matrix& rN,
+    IndexType PointNumber) const
+{
+    array_1d<double, 3> load = GetValue(LINE_LOAD);
+    const auto& r_loads = GetValue(LINE_LOADS_VECTOR);
+    if (r_loads.size() != 0) {
+        // LINE_LOADS_VECTOR stores (x, y, z) in integration point order, also in 2D.
+        KRATOS_ERROR_IF(r_loads.size() != 3 * rN.size1())
+            << "Expected " << 3 * rN.size1() << " entries in LINE_LOADS_VECTOR for condition "
+            << Id() << ", got " << r_loads.size() << std::endl;
+        for (IndexType d = 0; d < 3; ++d) {
+            load[d] += r_loads[3 * PointNumber + d];
+        }
+    }
+
+    const auto& r_geometry = GetGeometry();
+    for (IndexType i = 0; i < r_geometry.size(); ++i) {
+        if (r_geometry[i].SolutionStepsDataHas(LINE_LOAD)) {
+            noalias(load) += rN(PointNumber, i) * r_geometry[i].FastGetSolutionStepValue(LINE_LOAD);
+        } else if (r_geometry[i].Has(LINE_LOAD)) {
+            noalias(load) += rN(PointNumber, i) * r_geometry[i].GetValue(LINE_LOAD);
+        }
+    }
+    return load;
+}
+
+template<std::size_t TDim>
 void LineLoadCondition<TDim>::CalculateOnIntegrationPoints(
     const Variable<array_1d<double, 3>>& rVariable,
     std::vector< array_1d<double, 3>>& rOutput,
@@ -213,12 +241,6 @@ void LineLoadCondition<TDim>::CalculateAll(
         }
     }
 
-    // Vector with a loading applied to the elemnt
-    array_1d<double, 3 > line_load = ZeroVector(3);
-    if( this->Has( LINE_LOAD ) ) {
-        noalias(line_load) = this->GetValue( LINE_LOAD );
-    }
-
     // Declaring tangent and Jacobian
     array_1d<double, 3> tangent_xi, tangent_eta;
     Matrix J(TDim, 1);
@@ -262,14 +284,7 @@ void LineLoadCondition<TDim>::CalculateAll(
             }
         }
 
-        array_1d<double,3> gauss_load = line_load;
-        for (IndexType ii = 0; ii < number_of_nodes; ++ii) {
-            if( r_geometry[ii].SolutionStepsDataHas( LINE_LOAD ) ) {
-                noalias(gauss_load) += ( rNcontainer( point_number, ii )) * r_geometry[ii].FastGetSolutionStepValue( LINE_LOAD );
-            } else if( r_geometry[ii].Has( LINE_LOAD ) ) {
-                noalias(gauss_load) += ( rNcontainer( point_number, ii )) * r_geometry[ii].GetValue( LINE_LOAD );
-            }
-        }
+        const auto gauss_load = this->CalculateLineLoad(rNcontainer, point_number);
 
         for (IndexType ii = 0; ii < number_of_nodes; ++ii) {
             const IndexType base = ii * block_size;
