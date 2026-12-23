@@ -289,7 +289,7 @@ class KratosGeoMechanicsMuskatTests(KratosGeoUnittest.TestCase):
             ],
         }
         self._assert_muskat_results(
-            "muskat", "van_genuchten_hydrostatic", expected_results_for_variables
+            "muskat_tests", "van_genuchten_hydrostatic", expected_results_for_variables
         )
 
     def test_muskat_saturated_hydrostatic(self):
@@ -317,7 +317,7 @@ class KratosGeoMechanicsMuskatTests(KratosGeoUnittest.TestCase):
             ],
         }
         self._assert_muskat_results(
-            "muskat", "saturated_hydrostatic", expected_results_for_variables
+            "muskat_tests", "saturated_hydrostatic", expected_results_for_variables
         )
 
     def test_muskat_van_genuchten_with_seepage(self):
@@ -344,7 +344,7 @@ class KratosGeoMechanicsMuskatTests(KratosGeoUnittest.TestCase):
             ],
         }
         self._assert_muskat_results(
-            "muskat",
+            "muskat_tests",
             "van_genuchten_with_seepage",
             expected_results_for_variables,
             output_name="Muskat_Seepage",
