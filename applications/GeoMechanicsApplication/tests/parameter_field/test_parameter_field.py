@@ -29,7 +29,7 @@ class KratosGeoMechanicsParameterFieldTests(KratosUnittest.TestCase):
 
         """
 
-        test_name = os.path.join("test_parameter_field", "parameter_field_input_umat_parameters")
+        test_name = os.path.join("parameter_field", "parameter_field_input_umat_parameters")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -60,7 +60,7 @@ class KratosGeoMechanicsParameterFieldTests(KratosUnittest.TestCase):
         each individual element
 
         """
-        test_name = os.path.join("test_parameter_field", "parameter_field_python_umat_parameters")
+        test_name = os.path.join("parameter_field", "parameter_field_python_umat_parameters")
         file_path = test_helper.get_file_path(test_name)
 
         simulation = test_helper.run_kratos(file_path)
@@ -83,7 +83,7 @@ class KratosGeoMechanicsParameterFieldTests(KratosUnittest.TestCase):
         each individual element
 
         """
-        test_name = os.path.join("test_parameter_field", "parameter_field_json_umat_parameters")
+        test_name = os.path.join("parameter_field", "parameter_field_json_umat_parameters")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -107,7 +107,7 @@ class KratosGeoMechanicsParameterFieldTests(KratosUnittest.TestCase):
 
         """
 
-        test_name = os.path.join("test_parameter_field", "parameter_field_input")
+        test_name = os.path.join("parameter_field", "parameter_field_input")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -131,7 +131,7 @@ class KratosGeoMechanicsParameterFieldTests(KratosUnittest.TestCase):
         each individual element
 
         """
-        test_name = os.path.join("test_parameter_field", "parameter_field_python")
+        test_name = os.path.join("parameter_field", "parameter_field_python")
         file_path = test_helper.get_file_path(test_name)
 
         custom_script_name = "custom_field.py"
@@ -171,7 +171,7 @@ class KratosGeoMechanicsParameterFieldTests(KratosUnittest.TestCase):
         each individual element
 
         """
-        test_name = os.path.join("test_parameter_field", "parameter_field_json")
+        test_name = os.path.join("parameter_field", "parameter_field_json")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation
@@ -195,7 +195,7 @@ class KratosGeoMechanicsParameterFieldTests(KratosUnittest.TestCase):
         each individual element
 
         """
-        test_name = os.path.join("test_parameter_field", "invalid_parameter_field_json")
+        test_name = os.path.join("parameter_field", "invalid_parameter_field_json")
         file_path = test_helper.get_file_path(test_name)
 
         # run simulation and assert if correct exception is raised
