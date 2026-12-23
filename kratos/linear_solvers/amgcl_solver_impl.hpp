@@ -456,13 +456,15 @@ void AMGCLSolver<TSparse,TDense>::ProvideAdditionalData(SparseMatrixType& rA,
             << " Max: " << max_block_size << std::endl;
     }
 
-    if (mBlockSize.has_value()) {
+    // A detected block size is not kept between systems, as the same solver may be shared by systems with different block sizes
+    if (mBlockSize.has_value() && !mBlockSizeIsAutoDetected) {
         KRATOS_WARNING_IF("AMGCLSolver", mBlockSize.value() != detected_block_size)
             << "The user-specified block size (" << mBlockSize.value() << ") "
             << "does not match the detected block size (" << detected_block_size << "). "
             << "Continuing with the user-specified block size (" << mBlockSize.value() << ").\n";
     } else {
         mBlockSize = detected_block_size;
+        mBlockSizeIsAutoDetected = true;
     }
 
     KRATOS_INFO_IF("AMGCL Linear Solver", mVerbosity > 1)
@@ -523,6 +525,7 @@ void AMGCLSolver<TSparse,TDense>::InitializeSolutionStep(SparseMatrixType& rLhs,
             << "Defaulting to a block size of 1."
             << std::endl;
         mBlockSize = 1;
+        mBlockSizeIsAutoDetected = true;
     }
 
     KRATOS_TRY
