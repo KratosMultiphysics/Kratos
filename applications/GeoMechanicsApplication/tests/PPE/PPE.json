@@ -701,8 +701,8 @@
     {
       "constitutive_law": "TrussConstitutiveLaw",
       "variables": {
-        "YOUNG_MODULUS": 1163000000,
-        "CROSS_AREA": 1,
+        "YOUNG_MODULUS": 203000000000,
+        "CROSS_AREA": 0.005731,
         "DENSITY": 0
       },
       "tables": {},
@@ -884,7 +884,7 @@
       ],
       "z_coordinates": null,
       "pressure_tension_cut_off": 0,
-      "active": true
+      "active": false
     },
     {
       "id": "waterline_2",
@@ -916,7 +916,7 @@
       ],
       "z_coordinates": null,
       "pressure_tension_cut_off": 0,
-      "active": true
+      "active": false
     },
     {
       "id": "waterline_3",
@@ -948,7 +948,7 @@
       ],
       "z_coordinates": null,
       "pressure_tension_cut_off": 0,
-      "active": true
+      "active": false
     },
     {
       "id": "waterline_4",
@@ -982,7 +982,7 @@
       ],
       "z_coordinates": null,
       "pressure_tension_cut_off": 0,
-      "active": true
+      "active": false
     },
     {
       "id": "waterline_5",
@@ -1014,7 +1014,7 @@
       ],
       "z_coordinates": null,
       "pressure_tension_cut_off": 0,
-      "active": true
+      "active": false
     },
     {
       "id": "waterline_6",
@@ -1072,12 +1072,12 @@
       ],
       "z_coordinates": null,
       "pressure_tension_cut_off": 0,
-      "active": true
+      "active": false
     }
   ],
   "gravity_acceleration": 9.81,
   "mesh": {
-    "element_size": 2.5,
+    "element_size": 1,
     "order": 2,
     "algorithm_3d": "delaunay",
     "algorithm_2d": "frontal",
@@ -2078,6 +2078,90 @@
         "beam_2": "beamsection_2"
       },
       "anchor_prestress": {},
+      "condition_values": {},
+      "reset_displacements": false,
+      "convergence_criterion": "residual_criterion",
+      "max_iterations": 15,
+      "tolerated_error": 0.0001,
+      "absolute_tolerance": 1e-9,
+      "start_time": 0,
+      "duration": 1,
+      "time_step": 1,
+      "solver_settings": {}
+    },
+    {
+      "id": "stage_2",
+      "name": "Null step",
+      "parent": "initial",
+      "calculation": "mechanical",
+      "stress_initialisation": "none",
+      "time_integration": "static",
+      "loading": "Staged construction",
+      "activate": [],
+      "deactivate": [],
+      "phreatic_line": null,
+      "soil_water": {},
+      "soil_material": {},
+      "structure_section": {},
+      "anchor_prestress": {},
+      "condition_values": {},
+      "reset_displacements": false,
+      "convergence_criterion": "residual_criterion",
+      "max_iterations": 15,
+      "tolerated_error": 0.0001,
+      "absolute_tolerance": 1e-9,
+      "start_time": 0,
+      "duration": 1,
+      "time_step": 1,
+      "solver_settings": {}
+    },
+    {
+      "id": "stage_3",
+      "name": "Consolidation",
+      "parent": "stage_2",
+      "calculation": "mechanical",
+      "stress_initialisation": "none",
+      "time_integration": "static",
+      "loading": "Staged construction",
+      "activate": [],
+      "deactivate": [],
+      "phreatic_line": null,
+      "soil_water": {},
+      "soil_material": {},
+      "structure_section": {},
+      "anchor_prestress": {},
+      "condition_values": {},
+      "reset_displacements": false,
+      "convergence_criterion": "residual_criterion",
+      "max_iterations": 15,
+      "tolerated_error": 0.0001,
+      "absolute_tolerance": 1e-9,
+      "start_time": 0,
+      "duration": 1,
+      "time_step": 1,
+      "solver_settings": {}
+    },
+    {
+      "id": "stage_4",
+      "name": "Sheet pile installation",
+      "parent": "stage_3",
+      "calculation": "mechanical",
+      "stress_initialisation": "none",
+      "time_integration": "static",
+      "loading": "Staged construction",
+      "activate": [
+        "beam_1",
+        "interface_1",
+        "anchor_1"
+      ],
+      "deactivate": [],
+      "phreatic_line": null,
+      "soil_water": {},
+      "soil_material": {},
+      "structure_section": {},
+      "anchor_prestress": {
+        "anchor_1": 43620000
+      },
       "condition_values": {},
       "reset_displacements": false,
       "convergence_criterion": "residual_criterion",
