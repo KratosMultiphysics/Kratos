@@ -1,0 +1,106 @@
+GeoMechanics Python integration-test relocation handoff
+========================================================
+
+Batch six was committed as 156e39edfd (Co-locate GeoMechanics integration tests).
+Use this as a record of what was moved and as a checklist for the next batch.
+
+Batch-six packages and test classes
+-----------------------------------
+
+soil_weight/test_soil_weight.py
+  KratosGeoMechanicsSoilWeightTests
+  Six test_soil_weight_*.gid input folders
+
+dynamics/test_dynamics.py
+  KratosGeoMechanicsDynamicsTests
+  test_1d_wave_prop_drained_soil
+  test_1d_wave_prop_drained_soil_constant_mass_damping
+  test_load_on_block_2d_no_damping
+
+dynamics_long/test_dynamics_long.py
+  KratosGeoMechanicsDynamicsLongTests
+  test_constant_strip_load_2d
+  test_constant_point_load_2d_axi and test_constant_point_load_3d, formerly
+  under test_dynamic, plus its documentation_data assets
+
+elements/test_elements.py
+  KratosGeoMechanicsElementTypeTests
+  test_quad_4n.gid, test_quad_8n.gid, test_tetra_4n.gid, test_tetra_10n.gid,
+  test_triangle_3n.gid, test_triangle_3n_fic.gid, test_triangle_3n_rebuild_0.gid,
+  test_triangle_3n_static, test_triangle_6n.gid, test_triangle_10n.gid,
+  test_triangle_15n.gid
+
+steady_state_groundwater_flow/test_steady_state_groundwater_flow.py
+  KratosGeoMechanicsSteadyStateGroundWaterFlowTests
+  test_darcy_law.gid, test_pressure_in_confined_aquifer.gid, four
+  test_SteadyState_*.gid cases, flow_rate_heterogeneous_soil.gid, and three
+  former test_flow_under_dam cases
+
+transient_groundwater_flow/test_transient_groundwater_flow.py
+  KratosGeoMechanicsTransientGroundWaterFlowTests
+  Three test_Transient_Case_*.gid folders
+
+water_pressure/test_water_pressure.py
+  KratosGeoMechanicsWaterPressureTests
+  Six inclined-phreatic cases, test_inclinded_phreatic_line_smaller_line.gid,
+  four test_normal_load_*.gid folders, and interpolate_line_2.gid
+
+benchmark_set_1/test_benchmark_set_1.py
+  KratosGeoMechanicsBenchmarkSet1
+  Biaxialshearstresswithlinearelasticmodel.gid and test_tunnel.gid
+
+benchmark_set_2/test_benchmark_set_2.py
+  KratosGeoMechanicsBenchmarkSet2
+  Simple_Dike_Gravity_Loading test inputs
+
+interface_tests/test_interface.py
+  KratosGeoMechanicsInterfaceTests
+  Contents formerly under Interface, flattened beside the test module. The
+  interface_tests name avoids a case-only collision with the existing
+  Interface directory on Windows.
+
+Conventions and maintenance steps
+---------------------------------
+
+1. Before moving a candidate, inspect its test_helper.get_file_path calls and
+   search every Python test for the referenced input names. Do not duplicate
+   shared inputs; choose another candidate if a folder is shared.
+2. test_helper.get_file_path resolves from the tests directory, not from the
+   moved test module's directory. Keep test_helper imports unchanged and add
+   the new package directory to each input path (for example,
+   get_file_path(os.path.join('soil_weight', input_name))).
+3. Use git mv for scripts and input data. Add an __init__.py to each new
+   package and keep test class names and suite membership unchanged.
+4. Flatten redundant wrapper folders. Preserve subdirectories needed to
+   distinguish cases and pre-existing internal structure. Avoid destination
+   names that differ from an existing directory only by case; use a clear
+   suffix such as _tests when needed.
+5. Update imports in test_GeoMechanicsApplication.py and every affected
+   exceptions_for_json_formatting.txt path. Search for references in docs,
+   C++ comments, and README links as well.
+6. The GeoMechanics CMake install rule installs the tests directory
+   recursively while excluding source-file extensions, so nested Python
+   packages and input data are included without a new CMake rule.
+7. Verify moved paths exist, compare test classes/methods before and after,
+   check suite imports, search for stale old paths, run Python compilation
+   and git diff --check, then inspect git status and the full diff. Use
+   git log --follow on moved modules to verify history tracking.
+
+Batch-six validation and caveats
+--------------------------------
+
+Python compilation and path checks passed; all ten modules retained their
+original test methods, suite class references were unchanged, and the moved
+JSON formatting exception paths resolved. git diff --check passed.
+Compilation printed pre-existing invalid-escape warnings for \h in the
+steady-state groundwater test.
+
+Runtime tests were not run in this environment: pytest was not installed and
+no built GeoMechanics test runner was present. TeamCity validation was also
+not run.
+
+Review caveat for the next agent: benchmark_set_2 currently retains the
+Simple_Dike_Gravity_Loading wrapper directory around its two case folders.
+Check this against the no-unnecessary-subfolders rule before using the layout
+as a precedent; if flattening it, update the corresponding input paths and
+JSON-formatting exception paths together.
