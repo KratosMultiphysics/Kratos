@@ -2000,7 +2000,7 @@
       "name": "K0",
       "parent": null,
       "calculation": "mechanical",
-      "stress_initialisation": "gravity",
+      "stress_initialisation": "K0",
       "time_integration": "static",
       "loading": "Staged construction",
       "activate": [],
