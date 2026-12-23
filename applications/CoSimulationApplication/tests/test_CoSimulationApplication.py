@@ -24,6 +24,7 @@ from test_convergence_accelerators import TestConvergenceAcceleratorWrapper
 from test_array_backend import TestArrayBackendResolution
 from test_array_backend import TestHostArrayBoundaryDecorator
 from test_array_backend import TestConvergenceAcceleratorsWithBackendSetting
+from test_co_simulation_coupled_solver import TestGaussSeidelStrongCoupledSolver
 from test_co_simulation_coupled_solver import TestCoupledSolverGetSolver
 from test_co_simulation_coupled_solver import TestCoupledSolverModelAccess
 from test_co_simulation_coupled_solver import TestCoupledSolverPassingModel
@@ -70,6 +71,7 @@ def AssembleTestSuites():
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestSdofStaticSolver]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestConvergenceCriteria]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestConvergenceCriteriaWrapper]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestGaussSeidelStrongCoupledSolver]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestCoupledSolverGetSolver]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestCoupledSolverModelAccess]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TestCoupledSolverPassingModel]))
