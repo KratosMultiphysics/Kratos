@@ -231,41 +231,27 @@ public:
         if(this->IsNotConsistent(rA, rX, rB))
             return false;
 
-        VectorType scaling_vector(rX.size());
-
-        //obtain the scaling matrix
-        GetScalingWeights(rA,scaling_vector);
-
-        //scale system
-        if(mSymmetricScaling == false)
-        {
+        if (!mSymmetricScaling) {
             KRATOS_THROW_ERROR(std::logic_error,"not yet implemented","")
         }
-        else
-        {
-            IndexPartition<std::size_t>(scaling_vector.size()).for_each([&](std::size_t Index){
-                scaling_vector[Index] = sqrt(std::abs(scaling_vector[Index]));
-            });
 
-            SymmetricScaling(rA,scaling_vector);
-        }
-
-        //scale RHS
-        IndexPartition<std::size_t>(scaling_vector.size()).for_each([&](std::size_t Index){
-            rB[Index] /= scaling_vector[Index];
+        // Solve (D^-1 A D^-1) (D x) = D^-1 b on a copy so the system can be reused.
+        SparseMatrixType scaled_matrix(rA);
+        VectorType scaling_vector(rX.size());
+        VectorType scaled_x(rX.size());
+        VectorType scaled_rhs(rB.size());
+        GetScalingWeights(rA, scaling_vector);
+        IndexPartition<std::size_t>(scaling_vector.size()).for_each([&](std::size_t i){
+            scaling_vector[i] = std::sqrt(std::abs(scaling_vector[i]));
+            scaled_x[i] = rX[i] * scaling_vector[i];
+            scaled_rhs[i] = rB[i] / scaling_vector[i];
         });
+        SymmetricScaling(scaled_matrix, scaling_vector);
 
-        //solve the problem
-        bool is_solved = mpLinearSolver->Solve(rA,rX,rB);
-
-        //backscale the solution
-        if(mSymmetricScaling == true)
-        {
-            IndexPartition<std::size_t>(scaling_vector.size()).for_each([&](std::size_t Index){
-                rX[Index] /= scaling_vector[Index];
-            });
-        }
-
+        const bool is_solved = mpLinearSolver->Solve(scaled_matrix, scaled_x, scaled_rhs);
+        IndexPartition<std::size_t>(scaling_vector.size()).for_each([&](std::size_t i){
+            rX[i] = scaled_x[i] / scaling_vector[i];
+        });
         return is_solved;
     }
 

@@ -54,7 +54,7 @@ namespace Kratos::Future
  *          inside it.
  *          With "echo_level" > 0 a pinning summary is printed; with "echo_level" > 1
  *          each pinned DOF (dof id, node id, variable, coordinates) is listed.
- * @note The rows of A are modified in place (as ScalingSolver does): the matrix must be
+ * @note The rows of A are modified in place. The matrix must be
  *       re-assembled before the next call to InitializeSolutionStep.
  * @tparam TLinearAlgebra The version of the linear algebra to be used
  */
