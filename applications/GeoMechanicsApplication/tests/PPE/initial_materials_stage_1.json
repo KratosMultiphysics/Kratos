@@ -854,8 +854,8 @@
                     "name": "TrussConstitutiveLaw"
                 },
                 "Variables": {
-                    "YOUNG_MODULUS": 1163000000,
-                    "CROSS_AREA": 0.35714285714285715,
+                    "YOUNG_MODULUS": 203000000000,
+                    "CROSS_AREA": 0.0020467857142857145,
                     "DENSITY": 0,
                     "TRUSS_PRESTRESS_PK2": 0.0
                 },

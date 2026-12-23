@@ -1,0 +1,1204 @@
+{
+    "properties": [
+        {
+            "model_part_name": "PorousDomain.Laag_2_Part_3",
+            "properties_id": 109,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 13959981.39,
+                    "POISSON_RATIO": 0.15,
+                    "DENSITY_SOLID": 1107.03,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_2_Part_2",
+            "properties_id": 110,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 13959981.39,
+                    "POISSON_RATIO": 0.15,
+                    "DENSITY_SOLID": 1107.03,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_3_Part_1",
+            "properties_id": 111,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 94339622.64,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1573.9,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_3_Part_2",
+            "properties_id": 112,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 94339622.64,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1573.9,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_3_Part_3",
+            "properties_id": 113,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 94339622.64,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1573.9,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_3_Part_4",
+            "properties_id": 114,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 94339622.64,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1573.9,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_4_Part_1",
+            "properties_id": 115,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 11337868.48,
+                    "POISSON_RATIO": 0.15,
+                    "DENSITY_SOLID": 1208.97,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_4_Part_2",
+            "properties_id": 116,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 11337868.48,
+                    "POISSON_RATIO": 0.15,
+                    "DENSITY_SOLID": 1208.97,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_5_Part_1",
+            "properties_id": 117,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 10000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1936.8,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_5_Part_2",
+            "properties_id": 118,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 10000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1936.8,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_8_Part_1",
+            "properties_id": 119,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 13959981.39,
+                    "POISSON_RATIO": 0.15,
+                    "DENSITY_SOLID": 1055.05,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_8_Part_2",
+            "properties_id": 120,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 13959981.39,
+                    "POISSON_RATIO": 0.15,
+                    "DENSITY_SOLID": 1055.05,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.laag_11_nieuw_Part_7",
+            "properties_id": 121,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 100000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1880.73,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.laag_11_nieuw_Part_2",
+            "properties_id": 122,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 100000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1880.73,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.laag_11_nieuw_Part_5",
+            "properties_id": 123,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 100000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1880.73,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.laag_11_nieuw_Part_3",
+            "properties_id": 124,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 100000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1880.73,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.laag_11_nieuw_Part_6",
+            "properties_id": 125,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 100000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1880.73,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.laag_11_nieuw_Part_10",
+            "properties_id": 126,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 100000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1880.73,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.laag_11_nieuw_Part_8",
+            "properties_id": 127,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 100000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1880.73,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.laag_11_nieuw_Part_11",
+            "properties_id": 128,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 100000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1880.73,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.laag_11_nieuw_Part_1",
+            "properties_id": 129,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 100000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1880.73,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.laag_11_nieuw_Part_12",
+            "properties_id": 130,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 100000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1880.73,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.laag_11_nieuw_Part_13",
+            "properties_id": 131,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 100000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1880.73,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.laag_11_nieuw_Part_9",
+            "properties_id": 132,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 100000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1880.73,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.laag_11_nieuw_Part_4",
+            "properties_id": 133,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 100000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1880.73,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_1",
+            "properties_id": 134,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 35000000,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 2293.58,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0.2,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_6",
+            "properties_id": 135,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 94339622.64,
+                    "POISSON_RATIO": 0.2,
+                    "DENSITY_SOLID": 1573.9,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_7",
+            "properties_id": 136,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 19841269.84,
+                    "POISSON_RATIO": 0.15,
+                    "DENSITY_SOLID": 1414.88,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Laag_9",
+            "properties_id": 137,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 11337868.48,
+                    "POISSON_RATIO": 0.15,
+                    "DENSITY_SOLID": 1208.97,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.laag_10_nieuw",
+            "properties_id": 138,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoLinearElasticPlaneStrain2DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "YOUNG_MODULUS": 29411764.71,
+                    "POISSON_RATIO": 0.25,
+                    "DENSITY_SOLID": 1450.56,
+                    "DENSITY_WATER": 1019.367991845056,
+                    "POROSITY": 0,
+                    "BULK_MODULUS_SOLID": 10000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000000.0,
+                    "DYNAMIC_VISCOSITY": 0.001,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10,
+                    "MINIMUM_RELATIVE_PERMEABILITY": 0.0001
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Sheet_pile_1",
+            "properties_id": 139,
+            "Material": {
+                "constitutive_law": {
+                    "name": "TimoshenkoBeamElasticConstitutiveLaw"
+                },
+                "Variables": {
+                    "YOUNG_MODULUS": 3270000000,
+                    "POISSON_RATIO": 0,
+                    "DENSITY": 1222,
+                    "CROSS_AREA": 1.0,
+                    "I33": 0.000552,
+                    "AREA_EFFECTIVE_Y": 1.0
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.plaat",
+            "properties_id": 140,
+            "Material": {
+                "constitutive_law": {
+                    "name": "TimoshenkoBeamElasticConstitutiveLaw"
+                },
+                "Variables": {
+                    "YOUNG_MODULUS": 1,
+                    "POISSON_RATIO": 0,
+                    "DENSITY": 0,
+                    "CROSS_AREA": 1.0,
+                    "I33": 0.000552,
+                    "AREA_EFFECTIVE_Y": 1.0
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Anchor_1",
+            "properties_id": 141,
+            "Material": {
+                "constitutive_law": {
+                    "name": "TrussConstitutiveLaw"
+                },
+                "Variables": {
+                    "YOUNG_MODULUS": 203000000000,
+                    "CROSS_AREA": 0.0020467857142857145,
+                    "DENSITY": 0,
+                    "TRUSS_PRESTRESS_PK2": 43620000.0
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Anchor_1_Grout",
+            "properties_id": 142,
+            "Material": {
+                "constitutive_law": {
+                    "name": "TrussConstitutiveLaw"
+                },
+                "Variables": {
+                    "YOUNG_MODULUS": 210000000000,
+                    "CROSS_AREA": 0.001977789907516864,
+                    "DENSITY": 0,
+                    "TRUSS_PRESTRESS_PK2": 0.0
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_Laag_2_Part_2",
+            "properties_id": 143,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 60695571.26086957,
+                    "INTERFACE_SHEAR_STIFFNESS": 6069557.126086957,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_Laag_2_Part_3",
+            "properties_id": 144,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 60695571.26086957,
+                    "INTERFACE_SHEAR_STIFFNESS": 6069557.126086957,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_Laag_3_Part_1",
+            "properties_id": 145,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 393081761.0,
+                    "INTERFACE_SHEAR_STIFFNESS": 39308176.1,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_Laag_3_Part_2",
+            "properties_id": 146,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 393081761.0,
+                    "INTERFACE_SHEAR_STIFFNESS": 39308176.1,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_Laag_3_Part_4",
+            "properties_id": 147,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 393081761.0,
+                    "INTERFACE_SHEAR_STIFFNESS": 39308176.1,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_Laag_3_Part_3",
+            "properties_id": 148,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 393081761.0,
+                    "INTERFACE_SHEAR_STIFFNESS": 39308176.1,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_Laag_4_Part_1",
+            "properties_id": 149,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 49295080.34782609,
+                    "INTERFACE_SHEAR_STIFFNESS": 4929508.034782609,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_Laag_4_Part_2",
+            "properties_id": 150,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 49295080.34782609,
+                    "INTERFACE_SHEAR_STIFFNESS": 4929508.034782609,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_Laag_8_Part_1",
+            "properties_id": 151,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 60695571.26086957,
+                    "INTERFACE_SHEAR_STIFFNESS": 6069557.126086957,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_Laag_8_Part_2",
+            "properties_id": 152,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 60695571.26086957,
+                    "INTERFACE_SHEAR_STIFFNESS": 6069557.126086957,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_laag_11_nieuw_Part_8",
+            "properties_id": 153,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 416666666.66666675,
+                    "INTERFACE_SHEAR_STIFFNESS": 41666666.66666667,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_laag_11_nieuw_Part_3",
+            "properties_id": 154,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 416666666.66666675,
+                    "INTERFACE_SHEAR_STIFFNESS": 41666666.66666667,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_laag_11_nieuw_Part_12",
+            "properties_id": 155,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 416666666.66666675,
+                    "INTERFACE_SHEAR_STIFFNESS": 41666666.66666667,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_laag_11_nieuw_Part_4",
+            "properties_id": 156,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 416666666.66666675,
+                    "INTERFACE_SHEAR_STIFFNESS": 41666666.66666667,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_laag_11_nieuw_Part_1",
+            "properties_id": 157,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 416666666.66666675,
+                    "INTERFACE_SHEAR_STIFFNESS": 41666666.66666667,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_laag_11_nieuw_Part_2",
+            "properties_id": 158,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 416666666.66666675,
+                    "INTERFACE_SHEAR_STIFFNESS": 41666666.66666667,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_laag_11_nieuw_Part_7",
+            "properties_id": 159,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 416666666.66666675,
+                    "INTERFACE_SHEAR_STIFFNESS": 41666666.66666667,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_laag_11_nieuw_Part_6",
+            "properties_id": 160,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 416666666.66666675,
+                    "INTERFACE_SHEAR_STIFFNESS": 41666666.66666667,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Interface_1_Laag_1",
+            "properties_id": 161,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 145833333.33333334,
+                    "INTERFACE_SHEAR_STIFFNESS": 14583333.333333334,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        },
+        {
+            "model_part_name": "PorousDomain.Anchor_1_Grout_Laag_1",
+            "properties_id": 162,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoIncrementalLinearElasticInterfaceLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "CONSTANT_PW_FIELD",
+                    "INTERFACE_NORMAL_STIFFNESS": 145833333.33333334,
+                    "INTERFACE_SHEAR_STIFFNESS": 14583333.333333334,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "BIOT_COEFFICIENT": 0.0,
+                    "GEO_CONTACT_SURFACE_PERIMETER": 0.09421411968640533,
+                    "RETENTION_LAW": "SaturatedBelowPhreaticLevelLaw",
+                    "SATURATED_SATURATION": 1,
+                    "RESIDUAL_SATURATION": 1e-10
+                },
+                "Tables": {}
+            }
+        }
+    ]
+}

@@ -884,7 +884,7 @@
       ],
       "z_coordinates": null,
       "pressure_tension_cut_off": 0,
-      "active": false
+      "active": true
     },
     {
       "id": "waterline_2",
@@ -916,7 +916,7 @@
       ],
       "z_coordinates": null,
       "pressure_tension_cut_off": 0,
-      "active": false
+      "active": true
     },
     {
       "id": "waterline_3",
@@ -948,7 +948,7 @@
       ],
       "z_coordinates": null,
       "pressure_tension_cut_off": 0,
-      "active": false
+      "active": true
     },
     {
       "id": "waterline_4",
@@ -982,7 +982,7 @@
       ],
       "z_coordinates": null,
       "pressure_tension_cut_off": 0,
-      "active": false
+      "active": true
     },
     {
       "id": "waterline_5",
@@ -1014,7 +1014,7 @@
       ],
       "z_coordinates": null,
       "pressure_tension_cut_off": 0,
-      "active": false
+      "active": true
     },
     {
       "id": "waterline_6",
@@ -1072,7 +1072,7 @@
       ],
       "z_coordinates": null,
       "pressure_tension_cut_off": 0,
-      "active": false
+      "active": true
     }
   ],
   "gravity_acceleration": 9.81,
@@ -1997,7 +1997,7 @@
   "stages": [
     {
       "id": "initial",
-      "name": "K0",
+      "name": "1a K0",
       "parent": null,
       "calculation": "mechanical",
       "stress_initialisation": "K0",
@@ -2011,7 +2011,7 @@
         "interface_1",
         "load_1"
       ],
-      "phreatic_line": null,
+      "phreatic_line": "waterline_2",
       "soil_water": {
         "drawn_0": "waterline_6",
         "drawn_1__part2": "waterline_6",
@@ -2091,7 +2091,7 @@
     },
     {
       "id": "stage_2",
-      "name": "Null step",
+      "name": "1b Null step",
       "parent": "initial",
       "calculation": "mechanical",
       "stress_initialisation": "none",
@@ -2099,7 +2099,7 @@
       "loading": "Staged construction",
       "activate": [],
       "deactivate": [],
-      "phreatic_line": null,
+      "phreatic_line": "waterline_1",
       "soil_water": {},
       "soil_material": {},
       "structure_section": {},
@@ -2117,7 +2117,7 @@
     },
     {
       "id": "stage_3",
-      "name": "Consolidation",
+      "name": "1c Consolidation",
       "parent": "stage_2",
       "calculation": "mechanical",
       "stress_initialisation": "none",
@@ -2143,7 +2143,7 @@
     },
     {
       "id": "stage_4",
-      "name": "Sheet pile installation",
+      "name": "2a Sheet pile installation",
       "parent": "stage_3",
       "calculation": "mechanical",
       "stress_initialisation": "none",
@@ -2151,8 +2151,7 @@
       "loading": "Staged construction",
       "activate": [
         "beam_1",
-        "interface_1",
-        "anchor_1"
+        "interface_1"
       ],
       "deactivate": [],
       "phreatic_line": null,
@@ -2162,6 +2161,233 @@
       "anchor_prestress": {
         "anchor_1": 43620000
       },
+      "condition_values": {},
+      "reset_displacements": true,
+      "convergence_criterion": "residual_criterion",
+      "max_iterations": 15,
+      "tolerated_error": 0.0001,
+      "absolute_tolerance": 1e-9,
+      "start_time": 0,
+      "duration": 1,
+      "time_step": 1,
+      "solver_settings": {}
+    },
+    {
+      "id": "stage_5",
+      "name": "2b Anchor installation",
+      "parent": "stage_4",
+      "calculation": "mechanical",
+      "stress_initialisation": "none",
+      "time_integration": "static",
+      "loading": "Staged construction",
+      "activate": [
+        "anchor_1"
+      ],
+      "deactivate": [],
+      "phreatic_line": null,
+      "soil_water": {},
+      "soil_material": {},
+      "structure_section": {},
+      "anchor_prestress": {},
+      "condition_values": {},
+      "reset_displacements": true,
+      "convergence_criterion": "residual_criterion",
+      "max_iterations": 15,
+      "tolerated_error": 0.0001,
+      "absolute_tolerance": 1e-9,
+      "start_time": 0,
+      "duration": 1,
+      "time_step": 1,
+      "solver_settings": {}
+    },
+    {
+      "id": "stage_6",
+      "name": "3a Long term land subsidence",
+      "parent": "stage_5",
+      "calculation": "mechanical",
+      "stress_initialisation": "none",
+      "time_integration": "static",
+      "loading": "Staged construction",
+      "activate": [],
+      "deactivate": [],
+      "phreatic_line": null,
+      "soil_water": {},
+      "soil_material": {},
+      "structure_section": {},
+      "anchor_prestress": {},
+      "condition_values": {},
+      "reset_displacements": false,
+      "convergence_criterion": "residual_criterion",
+      "max_iterations": 15,
+      "tolerated_error": 0.0001,
+      "absolute_tolerance": 1e-9,
+      "start_time": 0,
+      "duration": 1,
+      "time_step": 1,
+      "solver_settings": {}
+    },
+    {
+      "id": "stage_7",
+      "name": "3b Long term land subsidence anchors",
+      "parent": "stage_6",
+      "calculation": "mechanical",
+      "stress_initialisation": "none",
+      "time_integration": "static",
+      "loading": "Staged construction",
+      "activate": [],
+      "deactivate": [],
+      "phreatic_line": null,
+      "soil_water": {},
+      "soil_material": {},
+      "structure_section": {},
+      "anchor_prestress": {},
+      "condition_values": {},
+      "reset_displacements": false,
+      "convergence_criterion": "residual_criterion",
+      "max_iterations": 15,
+      "tolerated_error": 0.0001,
+      "absolute_tolerance": 1e-9,
+      "start_time": 0,
+      "duration": 1,
+      "time_step": 1,
+      "solver_settings": {}
+    },
+    {
+      "id": "stage_8",
+      "name": "4a High water event",
+      "parent": "stage_7",
+      "calculation": "mechanical",
+      "stress_initialisation": "none",
+      "time_integration": "static",
+      "loading": "Staged construction",
+      "activate": [],
+      "deactivate": [
+        "drawn_10__part2",
+        "drawn_10__part6"
+      ],
+      "phreatic_line": "waterline_5",
+      "soil_water": {
+        "drawn_10__part5": "interpolate",
+        "drawn_10__part11": "waterline_4",
+        "drawn_10__part9": "waterline_4",
+        "drawn_9": "waterline_4",
+        "drawn_10__part10": "waterline_4",
+        "drawn_10__part7": "waterline_4",
+        "drawn_0": "waterline_7"
+      },
+      "soil_material": {},
+      "structure_section": {},
+      "anchor_prestress": {},
+      "condition_values": {},
+      "reset_displacements": false,
+      "convergence_criterion": "residual_criterion",
+      "max_iterations": 15,
+      "tolerated_error": 0.0001,
+      "absolute_tolerance": 1e-9,
+      "start_time": 0,
+      "duration": 1,
+      "time_step": 1,
+      "solver_settings": {}
+    },
+    {
+      "id": "stage_9",
+      "name": "4b Switch to Shansep",
+      "parent": "stage_8",
+      "calculation": "mechanical",
+      "stress_initialisation": "none",
+      "time_integration": "static",
+      "loading": "Staged construction",
+      "activate": [
+        "beam_2",
+        "load_1"
+      ],
+      "deactivate": [],
+      "phreatic_line": null,
+      "soil_water": {},
+      "soil_material": {},
+      "structure_section": {},
+      "anchor_prestress": {},
+      "condition_values": {},
+      "reset_displacements": false,
+      "convergence_criterion": "residual_criterion",
+      "max_iterations": 15,
+      "tolerated_error": 0.0001,
+      "absolute_tolerance": 1e-9,
+      "start_time": 0,
+      "duration": 1,
+      "time_step": 1,
+      "solver_settings": {}
+    },
+    {
+      "id": "stage_10",
+      "name": "5 Switch Shansep constructive test",
+      "parent": "stage_9",
+      "calculation": "mechanical",
+      "stress_initialisation": "none",
+      "time_integration": "static",
+      "loading": "Staged construction",
+      "activate": [],
+      "deactivate": [
+        "beam_2",
+        "load_1"
+      ],
+      "phreatic_line": null,
+      "soil_water": {},
+      "soil_material": {},
+      "structure_section": {},
+      "anchor_prestress": {},
+      "condition_values": {},
+      "reset_displacements": false,
+      "convergence_criterion": "residual_criterion",
+      "max_iterations": 15,
+      "tolerated_error": 0.0001,
+      "absolute_tolerance": 1e-9,
+      "start_time": 0,
+      "duration": 1,
+      "time_step": 1,
+      "solver_settings": {}
+    },
+    {
+      "id": "stage_11",
+      "name": "6a Remove point spring",
+      "parent": "stage_10",
+      "calculation": "mechanical",
+      "stress_initialisation": "none",
+      "time_integration": "static",
+      "loading": "Staged construction",
+      "activate": [],
+      "deactivate": [],
+      "phreatic_line": null,
+      "soil_water": {},
+      "soil_material": {},
+      "structure_section": {},
+      "anchor_prestress": {},
+      "condition_values": {},
+      "reset_displacements": false,
+      "convergence_criterion": "residual_criterion",
+      "max_iterations": 15,
+      "tolerated_error": 0.0001,
+      "absolute_tolerance": 1e-9,
+      "start_time": 0,
+      "duration": 1,
+      "time_step": 1,
+      "solver_settings": {}
+    },
+    {
+      "id": "stage_12",
+      "name": "6b Safety calculation",
+      "parent": "stage_11",
+      "calculation": "mechanical",
+      "stress_initialisation": "none",
+      "time_integration": "static",
+      "loading": "Staged construction",
+      "activate": [],
+      "deactivate": [],
+      "phreatic_line": null,
+      "soil_water": {},
+      "soil_material": {},
+      "structure_section": {},
+      "anchor_prestress": {},
       "condition_values": {},
       "reset_displacements": false,
       "convergence_criterion": "residual_criterion",
