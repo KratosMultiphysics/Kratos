@@ -3,14 +3,14 @@
   "layered_soil": true,
   "dimension": 2,
   "unit_system": "SI",
-  "section_offset": 0.0,
+  "section_offset": 0,
   "domain": {
-    "x0": 0.0,
-    "x1": 20.0,
-    "z0": -10.0,
-    "z1": 10.0,
-    "y_top": 0.0,
-    "y_bottom": -15.0
+    "x0": 0,
+    "x1": 20,
+    "z0": -10,
+    "z1": 10,
+    "y_top": 0,
+    "y_bottom": -15
   },
   "materials": [
     {
@@ -30,15 +30,175 @@
     }
   ],
   "layers": [],
+  "bodies": [
+    {
+      "id": "part1",
+      "name": "Part 1",
+      "part": "drawn_1",
+      "point": [
+        -8.125,
+        -11.35
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part2",
+      "name": "Part 2",
+      "part": "drawn_1",
+      "point": [
+        63.99999999999999,
+        -12.6
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part1",
+      "name": "Part 1",
+      "part": "drawn_2",
+      "point": [
+        25.984848484848488,
+        -10.950000000000001
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part2",
+      "name": "Part 2",
+      "part": "drawn_2",
+      "point": [
+        -13,
+        -11
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part1",
+      "name": "Part 1",
+      "part": "drawn_3",
+      "point": [
+        32.625,
+        -6.050000000000001
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part2",
+      "name": "Part 2",
+      "part": "drawn_3",
+      "point": [
+        -13,
+        -9.2
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part1",
+      "name": "Part 1",
+      "part": "drawn_7",
+      "point": [
+        34.05555555555556,
+        -2.1
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part2",
+      "name": "Part 2",
+      "part": "drawn_7",
+      "point": [
+        -13,
+        -6.95
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part1",
+      "name": "Part 1",
+      "part": "drawn_10",
+      "point": [
+        19.25,
+        1.8
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part2",
+      "name": "Part 2",
+      "part": "drawn_10",
+      "point": [
+        -13,
+        -2.75
+      ],
+      "mat": "clay"
+    }
+  ],
   "loads": [],
-  "beam_sections": [],
+  "beam_sections": [
+    {
+      "constitutive_law": "TimoshenkoBeamElasticConstitutiveLaw",
+      "variables": {
+        "YOUNG_MODULUS": 210000000000,
+        "POISSON_RATIO": 0.3,
+        "DENSITY": 7850,
+        "CROSS_AREA": 0.0198,
+        "I33": 0.000552
+      },
+      "tables": {},
+      "id": "beamsection_1",
+      "name": "Sheet pile section",
+      "spacing": 1
+    }
+  ],
   "panel_sections": [],
-  "beams": [],
+  "beams": [
+    {
+      "id": "beam_1",
+      "name": "Sheet pile 1",
+      "kind": "beam",
+      "section": "beamsection_1",
+      "points": [
+        [
+          9,
+          5
+        ],
+        [
+          9,
+          -17
+        ]
+      ],
+      "active": true,
+      "derived_from": null
+    }
+  ],
   "anchor_sections": [],
   "anchors": [],
   "grout_sections": [],
-  "interface_sections": [],
-  "interfaces": [],
+  "interface_sections": [
+    {
+      "constitutive_law": "GeoIncrementalLinearElasticInterfaceLaw",
+      "variables": {},
+      "tables": {},
+      "id": "interfacesection_1",
+      "name": "Interface",
+      "material": null,
+      "r_inter": null,
+      "virtual_thickness": 1,
+      "permeability": "Neutral"
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "interface_1",
+      "name": "Interface 1",
+      "kind": "interface",
+      "section": "interfacesection_1",
+      "structure": "beam_1",
+      "points": null,
+      "side": "both",
+      "stretch": null,
+      "active": true
+    }
+  ],
   "interface_sides": "screen",
   "drawn_phreatic_lines": "whole_soil",
   "normal_loads": [],
@@ -135,18 +295,18 @@
       "points": null,
       "fluid_pressure_type": "Phreatic_Multi_Line",
       "is_fixed": true,
-      "value": 0.0,
+      "value": 0,
       "reference_coordinate": null,
       "x_coordinates": [
-        -40.0,
-        95.0
+        -40,
+        95
       ],
       "y_coordinates": [
         -0.5,
         -0.5
       ],
       "z_coordinates": null,
-      "pressure_tension_cut_off": 0.0,
+      "pressure_tension_cut_off": 0,
       "active": true
     },
     {
@@ -159,26 +319,26 @@
       "points": null,
       "fluid_pressure_type": "Head_Line",
       "is_fixed": true,
-      "value": 0.0,
+      "value": 0,
       "reference_coordinate": null,
       "x_coordinates": [
-        -40.0,
+        -40,
         -11.4,
-        0.0,
-        9.0,
+        0,
+        9,
         21.5,
-        95.0
+        95
       ],
       "y_coordinates": [
         0.44,
         0.44,
-        3.0,
-        3.0,
+        3,
+        3,
         -0.5,
         -0.5
       ],
       "z_coordinates": null,
-      "pressure_tension_cut_off": 0.0,
+      "pressure_tension_cut_off": 0,
       "active": true
     },
     {
@@ -191,26 +351,26 @@
       "points": null,
       "fluid_pressure_type": "Head_Line",
       "is_fixed": true,
-      "value": 0.0,
+      "value": 0,
       "reference_coordinate": null,
       "x_coordinates": [
-        -40.0,
+        -40,
         -2.575,
-        0.0,
+        0,
         8.99,
-        9.0,
-        95.0
+        9,
+        95
       ],
       "y_coordinates": [
         3.97,
         3.97,
         3.9125,
         3.9125,
-        2.0,
+        2,
         -0.5
       ],
       "z_coordinates": null,
-      "pressure_tension_cut_off": 0.0,
+      "pressure_tension_cut_off": 0,
       "active": true
     },
     {
@@ -223,28 +383,28 @@
       "points": null,
       "fluid_pressure_type": "Head_Line",
       "is_fixed": true,
-      "value": 0.0,
+      "value": 0,
       "reference_coordinate": null,
       "x_coordinates": [
-        -40.0,
+        -40,
         -2.575,
-        0.0,
+        0,
         8.99,
-        9.0,
+        9,
         21.5,
-        95.0
+        95
       ],
       "y_coordinates": [
         3.97,
         3.97,
-        3.0,
-        3.0,
+        3,
+        3,
         1.67,
         -0.5,
         -0.5
       ],
       "z_coordinates": null,
-      "pressure_tension_cut_off": 0.0,
+      "pressure_tension_cut_off": 0,
       "active": true
     },
     {
@@ -257,26 +417,26 @@
       "points": null,
       "fluid_pressure_type": "Head_Line",
       "is_fixed": true,
-      "value": 0.0,
+      "value": 0,
       "reference_coordinate": null,
       "x_coordinates": [
-        -40.0,
+        -40,
         -2.575,
-        0.0,
-        9.0,
+        0,
+        9,
         21.5,
-        95.0
+        95
       ],
       "y_coordinates": [
         3.97,
         3.97,
-        3.0,
+        3,
         1.67,
         -0.5,
         -0.5
       ],
       "z_coordinates": null,
-      "pressure_tension_cut_off": 0.0,
+      "pressure_tension_cut_off": 0,
       "active": true
     },
     {
@@ -289,22 +449,22 @@
       "points": null,
       "fluid_pressure_type": "Head_Line",
       "is_fixed": true,
-      "value": 0.0,
+      "value": 0,
       "reference_coordinate": null,
       "x_coordinates": [
-        -40.0,
+        -40,
         -11.4,
-        0.0,
-        90.0
+        0,
+        90
       ],
       "y_coordinates": [
         0.44,
         0.44,
-        0.0,
+        0,
         -0.4
       ],
       "z_coordinates": null,
-      "pressure_tension_cut_off": 0.0,
+      "pressure_tension_cut_off": 0,
       "active": true
     },
     {
@@ -317,14 +477,14 @@
       "points": null,
       "fluid_pressure_type": "Head_Line",
       "is_fixed": true,
-      "value": 0.0,
+      "value": 0,
       "reference_coordinate": null,
       "x_coordinates": [
-        -40.0,
-        -15.0,
+        -40,
+        -15,
         21.5,
         45.5,
-        95.0
+        95
       ],
       "y_coordinates": [
         3.97,
@@ -334,7 +494,7 @@
         2.81
       ],
       "z_coordinates": null,
-      "pressure_tension_cut_off": 0.0,
+      "pressure_tension_cut_off": 0,
       "active": true
     }
   ],
@@ -1156,7 +1316,7 @@
         -0.5000001,
         -10.0000001,
         90.0000001,
-        1.0000000000000002e-07,
+        1.0000000000000002e-7,
         10.0000001
       ]
     },
@@ -1272,29 +1432,69 @@
       "convergence_criterion": "residual_criterion",
       "max_iterations": 15,
       "tolerated_error": 0.0001,
-      "absolute_tolerance": 1e-09,
-      "start_time": 0.0,
-      "duration": 1.0,
-      "time_step": 1.0,
+      "absolute_tolerance": 1e-9,
+      "start_time": 0,
+      "duration": 1,
+      "time_step": 1,
       "solver_settings": {}
     }
   ],
   "deck": null,
-  "soil_body_keys": [],
-  "soil_body_labels": {},
-  "soil_body_materials": {},
+  "soil_body_keys": [
+    "drawn_1__part1",
+    "drawn_1__part2",
+    "drawn_2__part1",
+    "drawn_2__part2",
+    "drawn_3__part1",
+    "drawn_3__part2",
+    "drawn_7__part1",
+    "drawn_7__part2",
+    "drawn_10__part1",
+    "drawn_10__part2"
+  ],
+  "soil_body_labels": {
+    "drawn_1__part1": "Laag 2 · Part 1",
+    "drawn_1__part2": "Laag 2 · Part 2",
+    "drawn_2__part1": "Laag 3 · Part 1",
+    "drawn_2__part2": "Laag 3 · Part 2",
+    "drawn_3__part1": "Laag 4 · Part 1",
+    "drawn_3__part2": "Laag 4 · Part 2",
+    "drawn_7__part1": "Laag 8 · Part 1",
+    "drawn_7__part2": "Laag 8 · Part 2",
+    "drawn_10__part1": "laag 11 nieuw: · Part 1",
+    "drawn_10__part2": "laag 11 nieuw: · Part 2"
+  },
+  "soil_body_materials": {
+    "drawn_1__part1": "clay",
+    "drawn_1__part2": "clay",
+    "drawn_2__part1": "clay",
+    "drawn_2__part2": "clay",
+    "drawn_3__part1": "clay",
+    "drawn_3__part2": "clay",
+    "drawn_7__part1": "clay",
+    "drawn_7__part2": "clay",
+    "drawn_10__part1": "clay",
+    "drawn_10__part2": "clay"
+  },
   "stageable_parts": [
+    "drawn_1__part1",
+    "drawn_1__part2",
+    "drawn_2__part1",
+    "drawn_2__part2",
+    "drawn_3__part1",
+    "drawn_3__part2",
+    "drawn_7__part1",
+    "drawn_7__part2",
+    "drawn_10__part1",
+    "drawn_10__part2",
+    "beam_1",
+    "interface_1",
     "drawn_0",
-    "drawn_1",
-    "drawn_2",
-    "drawn_3",
     "drawn_4",
     "drawn_5",
     "drawn_6",
-    "drawn_7",
     "drawn_8",
     "drawn_9",
-    "drawn_10",
     "fixed_bottom",
     "roller_left",
     "roller_right",
