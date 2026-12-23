@@ -2008,7 +2008,8 @@
         "anchor_1",
         "beam_1",
         "beam_2",
-        "interface_1"
+        "interface_1",
+        "load_1"
       ],
       "phreatic_line": null,
       "soil_water": {
