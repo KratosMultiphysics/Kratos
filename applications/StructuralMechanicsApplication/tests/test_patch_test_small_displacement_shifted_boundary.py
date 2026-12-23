@@ -1,3 +1,8 @@
+import json
+import math
+import os
+import tempfile
+
 import KratosMultiphysics
 
 from KratosMultiphysics.StructuralMechanicsApplication import structural_mechanics_analysis
@@ -181,6 +186,9 @@ class TestPatchTestShellShiftedBoundary(KratosUnittest.TestCase):
                 super().ModifyInitialGeometry()
                 for node in self._GetSolver().GetComputingModelPart().Nodes:
                     node.SetSolutionStepValue(KratosMultiphysics.DISTANCE, 0, node.X)
+                    if formulation_type == 2:
+                        # outward closest-point direction of the true boundary x = 0, required by Gap-SBM
+                        node.SetValue(KratosMultiphysics.NORMAL, [-1.0, 0.0, 0.0])
 
             def ApplyBoundaryConditions(self):
                 super().ApplyBoundaryConditions()
@@ -269,19 +277,129 @@ class TestPatchTestShellShiftedBoundary(KratosUnittest.TestCase):
 
     def testShellShiftedBoundaryGuidedSimplySupportedMLS(self):
         uz, exact_uz = self.__RunSBM(0)
-        self.__AssertRegression(uz, exact_uz, regression_value=0.0027105547, sanity_rel_tol=0.30)
+        self.__AssertRegression(uz, exact_uz, regression_value=0.0026194362, sanity_rel_tol=0.30)
 
     def testShellShiftedBoundaryGuidedSimplySupportedTaylor(self):
         uz, exact_uz = self.__RunSBM(1)
-        self.__AssertRegression(uz, exact_uz, regression_value=0.0026299507, sanity_rel_tol=0.30)
+        self.__AssertRegression(uz, exact_uz, regression_value=0.0026271520, sanity_rel_tol=0.30)
 
     def testShellShiftedBoundaryGuidedSimplySupportedGapSBM(self):
         uz, exact_uz = self.__RunSBM(2)
-        self.__AssertRegression(uz, exact_uz, regression_value=0.0026257076, sanity_rel_tol=0.30)
+        self.__AssertRegression(uz, exact_uz, regression_value=0.0031864778, sanity_rel_tol=0.05)
 
     def testShellShiftedBoundaryGuidedSimplySupportedNitsche(self):
         uz, exact_uz = self.__RunNitsche()
         self.__AssertRegression(uz, exact_uz, regression_value=0.0029875002, sanity_rel_tol=0.10)
+
+class TestShellShiftedBoundaryCurvedGap(KratosUnittest.TestCase):
+    """Simply supported spherical cap (sphere radius 1, rim at polar angle 0.6) under a surface load, immersed in a
+    background mesh projected onto the sphere. Gap-SBM with and without the jump terms; this exercises the curvature
+    coupling of the shift (nodal normals), the load on the element extensions (SURFACE_LOAD) and the jump terms."""
+
+    THETA_0 = 0.6
+    BOX = 0.68
+    CELLS = 10
+
+    @classmethod
+    def _WriteMesh(cls, path):
+        m = cls.CELLS
+        xs = [-cls.BOX + 2.0 * cls.BOX * i / m for i in range(m + 1)]
+        nodes = [(x, y, math.sqrt(1.0 - x * x - y * y)) for y in xs for x in xs]
+        nid = lambda i, j: j * (m + 1) + i
+        tris = []
+        for j in range(m):
+            for i in range(m):
+                a, b, c, d = nid(i, j), nid(i + 1, j), nid(i + 1, j + 1), nid(i, j + 1)
+                tris += [(a, b, c), (a, c, d)]
+        lines = ["Begin ModelPartData", "End ModelPartData", "Begin Properties 0", "End Properties", "Begin Nodes"]
+        lines += [f"{i + 1} {x:.14f} {y:.14f} {z:.14f}" for i, (x, y, z) in enumerate(nodes)]
+        lines += ["End Nodes", "Begin Elements ShellThickCorotationalShiftedBoundaryElement3D3N"]
+        lines += [f"{e + 1} 0 {a + 1} {b + 1} {c + 1}" for e, (a, b, c) in enumerate(tris)]
+        lines += ["End Elements", "Begin SubModelPart Parts_Solid_Structure", "Begin SubModelPartNodes"]
+        lines += [str(i + 1) for i in range(len(nodes))]
+        lines += ["End SubModelPartNodes", "Begin SubModelPartElements"]
+        lines += [str(e + 1) for e in range(len(tris))]
+        lines += ["End SubModelPartElements", "End SubModelPart"]
+        with open(path + ".mdpa", "w") as f:
+            f.write("\n".join(lines) + "\n")
+
+    def _Solve(self, jump, work_dir):
+        mesh = os.path.join(work_dir, "cap")
+        self._WriteMesh(mesh)
+        materials = os.path.join(work_dir, "materials.json")
+        with open(materials, "w") as f:
+            json.dump({"properties": [{"model_part_name": "Structure.Parts_Solid_Structure", "properties_id": 1,
+                       "Material": {"constitutive_law": {"name": "LinearElasticPlaneStress2DLaw"},
+                                    "Variables": {"THICKNESS": 0.05, "YOUNG_MODULUS": 200000.0, "POISSON_RATIO": 0.3,
+                                                  "DENSITY": 1.0, "PENALTY_COEFFICIENT": 10.0,
+                                                  "SHELL_SHEAR_FORMULATION": 0}, "Tables": {}}}]}, f)
+        parameters = KratosMultiphysics.Parameters(json.dumps({
+            "problem_data": {"problem_name": "curved_gap", "parallel_type": "OpenMP", "echo_level": 0,
+                             "start_time": 0.0, "end_time": 0.99},
+            "solver_settings": {"time_stepping": {"time_step": 1.0}, "solver_type": "static_shifted_boundary",
+                                "model_part_name": "Structure", "domain_size": 3, "echo_level": 0,
+                                "analysis_type": "linear",
+                                "model_import_settings": {"input_type": "mdpa", "input_filename": mesh},
+                                "material_import_settings": {"materials_filename": materials},
+                                "rotation_dofs": True, "volumetric_strain_dofs": False,
+                                "conforming_basis": True, "extension_operator_type": "MLS",
+                                "mls_extension_operator_order": 1,
+                                "sbm_interface_condition_name": "DisplacementShellShiftedBoundaryCondition"},
+            "processes": {"constraints_process_list": [], "loads_process_list": [], "list_other_processes": []},
+            "output_processes": {}}))
+        theta_0 = self.THETA_0
+
+        class Analysis(structural_mechanics_analysis.StructuralMechanicsAnalysis):
+            def ModifyInitialGeometry(self):
+                super().ModifyInitialGeometry()
+                for node in self._GetSolver().GetComputingModelPart().Nodes:
+                    rho = math.hypot(node.X, node.Y)
+                    theta = math.asin(min(rho, 1.0))
+                    phi = math.atan2(node.Y, node.X)
+                    # geodesic distance to the rim (positive inside) and outward closest-point direction
+                    node.SetSolutionStepValue(KratosMultiphysics.DISTANCE, 0, theta_0 - theta)
+                    node.SetValue(KratosMultiphysics.NORMAL, [math.cos(theta_0) * math.cos(phi),
+                                                              math.cos(theta_0) * math.sin(phi), -math.sin(theta_0)])
+
+            def ApplyBoundaryConditions(self):
+                super().ApplyBoundaryConditions()
+                mp = self._GetSolver().GetComputingModelPart()
+                for condition in mp.GetSubModelPart("shifted_boundary").Conditions:
+                    condition.SetValue(KratosMultiphysics.DISPLACEMENT, [0.0, 0.0, 0.0])
+                mp.GetProperties(1).SetValue(SMA.SBM_FORMULATION_TYPE, 2)
+                mp.GetProperties(1).SetValue(SMA.SBM_CONSTRAINED_DOFS, KratosMultiphysics.Vector([1.0, 1.0, 1.0, 0.0, 0.0, 0.0]))
+                if not mp.HasSubModelPart("Load"):
+                    # surface load on the surrogate domain, copied by the solver to the elements for the extension load
+                    load = mp.CreateSubModelPart("Load")
+                    active = [elem for elem in mp.Elements if elem.Is(KratosMultiphysics.ACTIVE)]
+                    load.AddNodes(sorted({node.Id for elem in active for node in elem.GetGeometry()}))
+                    next_id = max((c.Id for c in mp.GetRootModelPart().Conditions), default=0) + 1
+                    for elem in active:
+                        condition = load.CreateNewCondition("SurfaceLoadCondition3D3N", next_id,
+                                                            [node.Id for node in elem.GetGeometry()], mp.GetProperties(1))
+                        condition.SetValue(SMA.SURFACE_LOAD, [0.0, 0.0, -1.0])
+                        next_id += 1
+                if jump and not mp.HasSubModelPart("GapJumps"):
+                    SMA.CreateSbmGapJumpConditions(mp, mp.CreateSubModelPart("GapJumps"))
+
+        analysis = Analysis(KratosMultiphysics.Model(), parameters)
+        analysis.Run()
+        mp = analysis._GetSolver().GetComputingModelPart()
+        apex = min(mp.Nodes, key=lambda node: math.hypot(node.X0, node.Y0))
+        return apex.GetSolutionStepValue(KratosMultiphysics.DISPLACEMENT)[2]
+
+    def _Run(self, jump):
+        with tempfile.TemporaryDirectory() as work_dir:
+            return self._Solve(jump, work_dir)
+
+    def testShellShiftedBoundaryCurvedIncompleteGapSBM(self):
+        self.assertAlmostEqual(self._Run(False), -6.0629951616e-05, delta=1e-6 * 6.06e-05)
+
+    def testShellShiftedBoundaryCurvedGapSBM(self):
+        w_gap, w_igap = self._Run(True), self._Run(False)
+        self.assertAlmostEqual(w_gap, -6.1445487734e-05, delta=1e-6 * 6.14e-05)
+        # the jump terms must change the solution where the rotations are free on a curved boundary
+        self.assertGreater(abs(w_gap - w_igap), 0.005 * abs(w_igap))
 
 if __name__ == '__main__':
     # KratosMultiphysics.Logger.GetDefaultOutput().SetSeverity(KratosMultiphysics.Logger.Severity.WARNING)
