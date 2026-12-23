@@ -20,13 +20,13 @@ class KratosGeoMechanicsConditionTests(KratosUnittest.TestCase):
         pass
 
     def check_water_pressure(self, test_name, etalon_value):
-        file_path = test_helper.get_file_path(os.path.join('conditions', 'test_conditions', test_name))
+        file_path = test_helper.get_file_path(os.path.join('conditions', test_name))
         simulation = test_helper.run_kratos(file_path)
         pressure = test_helper.get_water_pressure(simulation)
         self.assertAlmostEqual(etalon_value, pressure[2])
 
     def check_displacement(self, test_name, etalon_value, node_index=2):
-        file_path = test_helper.get_file_path(os.path.join('conditions', 'test_conditions', test_name))
+        file_path = test_helper.get_file_path(os.path.join('conditions', test_name))
         simulation = test_helper.run_kratos(file_path)
         displacement = test_helper.get_displacement(simulation)
         self.assertAlmostEqual(etalon_value, displacement[node_index][1])

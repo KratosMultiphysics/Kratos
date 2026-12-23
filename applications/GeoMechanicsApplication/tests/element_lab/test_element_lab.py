@@ -7,7 +7,7 @@ import test_helper
 import KratosGeoUnittest
 from pathlib import Path
 
-test_element_lab_path = os.path.join('element_lab', 'test_element_lab')
+test_element_lab_path = 'element_lab'
 
 class KratosGeoMechanicsLabElementTests(KratosGeoUnittest.TestCase):
     """

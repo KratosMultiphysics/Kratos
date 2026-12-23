@@ -26,7 +26,7 @@ class KratosGeoMechanicsPartialSaturation(KratosUnittest.TestCase):
         n_stages = 2
         # get the parameter file names for all stages
         file_path = test_helper.get_file_path(
-            os.path.join("partial_saturation", "test_partially_saturated", test_name)
+            os.path.join("partial_saturation", test_name)
         )
         parameter_file_names = [
             os.path.join(file_path, f"ProjectParameters_stage{i+1}.json")
@@ -106,7 +106,7 @@ class KratosGeoMechanicsPartialSaturation(KratosUnittest.TestCase):
         # values above phreatic level give suction of an unchecked amount.
         file_path = test_helper.get_file_path(
             os.path.join(
-                "partial_saturation", "test_partially_saturated",
+                "partial_saturation",
                 "test_rising_falling_phreatic_level_pw_quad4N",
             )
         )
@@ -146,7 +146,7 @@ class KratosGeoMechanicsPartialSaturation(KratosUnittest.TestCase):
     def test_infiltration_from_top_boundary(self):
         file_path = test_helper.get_file_path(
             os.path.join(
-                "partial_saturation", "test_partially_saturated", "infiltration", "test_infiltration_pw"
+                "partial_saturation", "infiltration", "test_infiltration_pw"
             )
         )
         simulation = test_helper.run_kratos(file_path)
@@ -226,7 +226,7 @@ class KratosGeoMechanicsPartialSaturation(KratosUnittest.TestCase):
     def test_infiltration_from_top_boundary_B6(self):
         file_path = test_helper.get_file_path(
             os.path.join(
-                "partial_saturation", "test_partially_saturated",
+                "partial_saturation",
                 "infiltration",
                 "test_infiltration_pw_caseB6",
             )
@@ -294,7 +294,7 @@ class KratosGeoMechanicsPartialSaturation(KratosUnittest.TestCase):
     def test_infiltration_from_top_boundary_B10(self):
         file_path = test_helper.get_file_path(
             os.path.join(
-                "partial_saturation", "test_partially_saturated",
+                "partial_saturation",
                 "infiltration",
                 "test_infiltration_pw_caseB10",
             )
@@ -358,7 +358,7 @@ class KratosGeoMechanicsPartialSaturation(KratosUnittest.TestCase):
     def test_infiltration_from_top_boundary_O4(self):
         file_path = test_helper.get_file_path(
             os.path.join(
-                "partial_saturation", "test_partially_saturated",
+                "partial_saturation",
                 "infiltration",
                 "test_infiltration_pw_caseO4",
             )
@@ -426,7 +426,7 @@ class KratosGeoMechanicsPartialSaturation(KratosUnittest.TestCase):
     def test_infiltration_from_top_boundary_O6(self):
         file_path = test_helper.get_file_path(
             os.path.join(
-                "partial_saturation", "test_partially_saturated",
+                "partial_saturation",
                 "infiltration",
                 "test_infiltration_pw_caseO6",
             )

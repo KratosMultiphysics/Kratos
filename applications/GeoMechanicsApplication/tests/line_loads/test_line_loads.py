@@ -33,27 +33,27 @@ class KratosGeoMechanicsLineLoadTests(KratosUnittest.TestCase):
 
     def test_line_load_3D2N_hex(self):
         self._assert_single_node_y_displacement(
-            os.path.join('line_loads', 'line_load_tests'), 'line_load_3D2N_hex', 2, 0.00042943
+            'line_loads', 'line_load_3D2N_hex', 2, 0.00042943
         )
 
     def test_line_load_3D2N_tet(self):
         self._assert_single_node_y_displacement(
-            os.path.join('line_loads', 'line_load_tests'), 'line_load_3D2N_tet', 4, 0.00034701
+            'line_loads', 'line_load_3D2N_tet', 4, 0.00034701
         )
 
     def test_line_load_3D3N_hex(self):
         self._assert_single_node_y_displacement(
-            os.path.join('line_loads', 'line_load_tests'), 'line_load_3D3N_hex', 5, 0.0006958
+            'line_loads', 'line_load_3D3N_hex', 5, 0.0006958
         )
 
     def test_line_load_3D3N_tet(self):
         self._assert_single_node_y_displacement(
-            os.path.join('line_loads', 'line_load_tests'), 'line_load_3D3N_tet', 11, 0.00064506
+            'line_loads', 'line_load_3D3N_tet', 11, 0.00064506
         )
 
     def test_nonuniform_line_load(self):
         test_name = 'non-uniform_line_load'
-        parent_name = os.path.join('line_loads', 'line_load_tests')
+        parent_name = 'line_loads'
         file_path = test_helper.get_file_path(os.path.join(parent_name, test_name))
         simulation = test_helper.run_kratos(file_path)
 
@@ -80,7 +80,7 @@ class KratosGeoMechanicsLineLoadTests(KratosUnittest.TestCase):
 
     def test_line_loads_in_stages(self):
         test_name = 'line_loads_in_stages'
-        parent_name = os.path.join('line_loads', 'line_load_tests')
+        parent_name = 'line_loads'
         file_path = test_helper.get_file_path(os.path.join(parent_name, test_name, "Legacy"))
         comparison_data = [("test_stage1.post.res", 50.0, 1.0),
                            ("test_stage2.post.res", 100.0, 2.0)]
@@ -95,7 +95,7 @@ class KratosGeoMechanicsLineLoadTests(KratosUnittest.TestCase):
 
     def test_line_loads_with_orchestrator(self):
        test_name = 'line_loads_in_stages'
-       parent_name = os.path.join('line_loads', 'line_load_tests')
+       parent_name = 'line_loads'
        file_path = test_helper.get_file_path(os.path.join(parent_name, test_name, "Orchestrator"))
        comparison_data = [("test_stage1.post.res", 50.0, 1.0),
                           ("test_stage2.post.res", 100.0, 2.0)]
@@ -120,7 +120,7 @@ class KratosGeoMechanicsLineLoadTests(KratosUnittest.TestCase):
 
     def test_line_loads_with_orchestrator_started_from_checkpoint(self):
         test_name = 'line_loads_in_stages'
-        parent_name = os.path.join('line_loads', 'line_load_tests')
+        parent_name = 'line_loads'
         file_path = test_helper.get_file_path(os.path.join(parent_name, test_name, "Orchestrator"))
         comparison_data = [("test_stage_2_calculated_from_checkpoint.post.res", 100.0)] # only stage 2 is checked
 
