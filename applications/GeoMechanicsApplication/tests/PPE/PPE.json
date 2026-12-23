@@ -30,6 +30,118 @@
     }
   ],
   "layers": [],
+  "lines": [
+    {
+      "id": "line_1",
+      "name": "Line 1",
+      "points": [
+        [
+          -11.4,
+          0.44
+        ],
+        [
+          9,
+          -0.1429
+        ],
+        [
+          21.5,
+          -0.5
+        ]
+      ]
+    },
+    {
+      "id": "line_2",
+      "name": "Line 2",
+      "points": [
+        [
+          21.5,
+          -0.5
+        ],
+        [
+          34,
+          -0.5
+        ]
+      ]
+    },
+    {
+      "id": "line_3",
+      "name": "Line 3",
+      "points": [
+        [
+          -11.4,
+          0.44
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          9,
+          3
+        ],
+        [
+          21.5,
+          -0.5
+        ]
+      ]
+    },
+    {
+      "id": "line_4",
+      "name": "Line 4",
+      "points": [
+        [
+          -2.575,
+          3.97
+        ],
+        [
+          0,
+          3
+        ]
+      ]
+    },
+    {
+      "id": "line_5",
+      "name": "Line 5",
+      "points": [
+        [
+          9,
+          1.67
+        ],
+        [
+          21.5,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "line_6",
+      "name": "Line 6",
+      "points": [
+        [
+          9,
+          1.67
+        ],
+        [
+          21.5,
+          -0.5
+        ]
+      ]
+    },
+    {
+      "id": "line_7",
+      "name": "Line 7",
+      "points": [
+        [
+          9,
+          0
+        ],
+        [
+          21.5,
+          0
+        ]
+      ]
+    }
+  ],
   "bodies": [
     {
       "id": "part1",
@@ -112,12 +224,12 @@
       "mat": "clay"
     },
     {
-      "id": "part1",
-      "name": "Part 1",
+      "id": "part7",
+      "name": "Part 7",
       "part": "drawn_10",
       "point": [
-        -13,
-        -2.75
+        3.8562499999999993,
+        4.484999999999999
       ],
       "mat": "clay"
     },
@@ -130,9 +242,137 @@
         2.5
       ],
       "mat": "clay"
+    },
+    {
+      "id": "part5",
+      "name": "Part 5",
+      "part": "drawn_10",
+      "point": [
+        -6.949999999999999,
+        1.7199999999999998
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part3",
+      "name": "Part 3",
+      "part": "drawn_10",
+      "point": [
+        1.6500000000000008,
+        2.7200000000000006
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part6",
+      "name": "Part 6",
+      "part": "drawn_10",
+      "point": [
+        11.806160714285713,
+        1.42855
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part10",
+      "name": "Part 10",
+      "part": "drawn_10",
+      "point": [
+        13.019037546271814,
+        1.0631420765027322
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part8",
+      "name": "Part 8",
+      "part": "drawn_10",
+      "point": [
+        11.271174863387978,
+        1.0631420765027322
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part11",
+      "name": "Part 11",
+      "part": "drawn_10",
+      "point": [
+        19.345921155347384,
+        0.22814207650273222
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part1",
+      "name": "Part 1",
+      "part": "drawn_10",
+      "point": [
+        -13,
+        -2.75
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part12",
+      "name": "Part 12",
+      "part": "drawn_10",
+      "point": [
+        17.8607430875576,
+        -0.32145
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part13",
+      "name": "Part 13",
+      "part": "drawn_10",
+      "point": [
+        20.33352534562212,
+        -0.25
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part9",
+      "name": "Part 9",
+      "part": "drawn_10",
+      "point": [
+        26.80357142857143,
+        -0.25
+      ],
+      "mat": "clay"
+    },
+    {
+      "id": "part4",
+      "name": "Part 4",
+      "part": "drawn_10",
+      "point": [
+        18,
+        -2.1
+      ],
+      "mat": "clay"
     }
   ],
-  "loads": [],
+  "loads": [
+    {
+      "id": "load_1",
+      "name": "LineLoad_1",
+      "kind": "line",
+      "x0": 3.25,
+      "x1": 5.75,
+      "y": 5,
+      "y1": null,
+      "thickness": 0.15,
+      "components": [
+        0,
+        -13300
+      ],
+      "distribution": "Uniform",
+      "active": true,
+      "derived_from": null
+    }
+  ],
   "beam_sections": [
     {
       "constitutive_law": "TimoshenkoBeamElasticConstitutiveLaw",
@@ -1343,7 +1583,7 @@
       "label": "laag 10 nieuw",
       "color": "#d8c48a",
       "source": "gui",
-      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\5d4a4aa4122d488a86a3994a22cde009.brep",
+      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\e8bf1343507543589400f104427c52b3.brep",
       "recipe": {
         "kind": "polygon_extrude",
         "label": "laag 10 nieuw",
@@ -1365,7 +1605,7 @@
             -10
           ],
           [
-            32,
+            35,
             0,
             -10
           ]
@@ -1380,7 +1620,7 @@
       "imported_from": null,
       "mat": "clay",
       "bbox": [
-        31.9999999,
+        33.9999999,
         -0.5000001,
         -10.0000001,
         90.0000001,
@@ -1393,7 +1633,7 @@
       "label": "laag 11 nieuw:",
       "color": "#d8c48a",
       "source": "gui",
-      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\2f28e961280a4645ad1a65640fd64cee.brep",
+      "source_file": "C:\\checkouts\\Styx-Kratos-GUI\\.data\\50dcc7b3a9f544f484214020f248e067.brep",
       "recipe": {
         "kind": "polygon_extrude",
         "label": "laag 11 nieuw:",
@@ -1425,7 +1665,7 @@
             -10
           ],
           [
-            32,
+            35,
             0,
             -10
           ],
@@ -1478,7 +1718,7 @@
         -35.0000001,
         -5.900000100000001,
         -10.0000001,
-        34.0000001,
+        35.0000001,
         5.0000001,
         10.0000001
       ]
@@ -1522,8 +1762,19 @@
     "drawn_3__part2",
     "drawn_7__part1",
     "drawn_7__part2",
+    "drawn_10__part7",
+    "drawn_10__part2",
+    "drawn_10__part5",
+    "drawn_10__part3",
+    "drawn_10__part6",
+    "drawn_10__part10",
+    "drawn_10__part8",
+    "drawn_10__part11",
     "drawn_10__part1",
-    "drawn_10__part2"
+    "drawn_10__part12",
+    "drawn_10__part13",
+    "drawn_10__part9",
+    "drawn_10__part4"
   ],
   "soil_body_labels": {
     "drawn_1__part1": "Laag 2 · Part 1",
@@ -1534,8 +1785,19 @@
     "drawn_3__part2": "Laag 4 · Part 2",
     "drawn_7__part1": "Laag 8 · Part 1",
     "drawn_7__part2": "Laag 8 · Part 2",
+    "drawn_10__part7": "laag 11 nieuw: · Part 7",
+    "drawn_10__part2": "laag 11 nieuw: · Part 2",
+    "drawn_10__part5": "laag 11 nieuw: · Part 5",
+    "drawn_10__part3": "laag 11 nieuw: · Part 3",
+    "drawn_10__part6": "laag 11 nieuw: · Part 6",
+    "drawn_10__part10": "laag 11 nieuw: · Part 10",
+    "drawn_10__part8": "laag 11 nieuw: · Part 8",
+    "drawn_10__part11": "laag 11 nieuw: · Part 11",
     "drawn_10__part1": "laag 11 nieuw: · Part 1",
-    "drawn_10__part2": "laag 11 nieuw: · Part 2"
+    "drawn_10__part12": "laag 11 nieuw: · Part 12",
+    "drawn_10__part13": "laag 11 nieuw: · Part 13",
+    "drawn_10__part9": "laag 11 nieuw: · Part 9",
+    "drawn_10__part4": "laag 11 nieuw: · Part 4"
   },
   "soil_body_materials": {
     "drawn_1__part1": "clay",
@@ -1546,8 +1808,19 @@
     "drawn_3__part2": "clay",
     "drawn_7__part1": "clay",
     "drawn_7__part2": "clay",
+    "drawn_10__part7": "clay",
+    "drawn_10__part2": "clay",
+    "drawn_10__part5": "clay",
+    "drawn_10__part3": "clay",
+    "drawn_10__part6": "clay",
+    "drawn_10__part10": "clay",
+    "drawn_10__part8": "clay",
+    "drawn_10__part11": "clay",
     "drawn_10__part1": "clay",
-    "drawn_10__part2": "clay"
+    "drawn_10__part12": "clay",
+    "drawn_10__part13": "clay",
+    "drawn_10__part9": "clay",
+    "drawn_10__part4": "clay"
   },
   "stageable_parts": [
     "drawn_1__part1",
@@ -1558,8 +1831,19 @@
     "drawn_3__part2",
     "drawn_7__part1",
     "drawn_7__part2",
-    "drawn_10__part1",
+    "drawn_10__part7",
     "drawn_10__part2",
+    "drawn_10__part5",
+    "drawn_10__part3",
+    "drawn_10__part6",
+    "drawn_10__part10",
+    "drawn_10__part8",
+    "drawn_10__part11",
+    "drawn_10__part1",
+    "drawn_10__part12",
+    "drawn_10__part13",
+    "drawn_10__part9",
+    "drawn_10__part4",
     "beam_1",
     "beam_2",
     "anchor_1",
@@ -1570,6 +1854,7 @@
     "drawn_6",
     "drawn_8",
     "drawn_9",
+    "load_1",
     "fixed_bottom",
     "roller_left",
     "roller_right",
