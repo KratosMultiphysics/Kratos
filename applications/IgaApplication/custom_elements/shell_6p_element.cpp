@@ -596,7 +596,7 @@ namespace Kratos
 
                 // 3.3. Drilling stiffness part
                 Matrix b_drilling = ZeroMatrix(1, mat_size);
-                CalculateBDrilling(point_number, b_drilling, mJacobianInv[point_number][Gauss_index]);
+                CalculateBDrilling(point_number, b_drilling, mJacobianInv[point_number][Gauss_index], mNormalVector[point_number]);
 
                 // 3.4. Geometric stiffness part
                 Matrix b_geometric = ZeroMatrix(9, mat_size);
@@ -937,10 +937,11 @@ namespace Kratos
         noalias(rBNonlinearOperator) = prod(nonlinear_coefficient_matrix, rBGeometric);
     }
 
-    void Shell6pElement::CalculateBDrilling(                                                                                         
+    void Shell6pElement::CalculateBDrilling(
         const IndexType IntegrationPointIndex,
         Matrix& rBDrilling,
-        const Matrix& rJacobianInv) const
+        const Matrix& rJacobianInv,
+        const Vector& rNormalVector) const
     {
         const IndexType number_of_control_points = GetGeometry().size();
         const IndexType mat_size = number_of_control_points * 6;
@@ -963,9 +964,15 @@ namespace Kratos
         {
             IndexType index = i * 6;
 
-            rBDrilling(0, index)     = -0.5 * shape_functions_derivatives_global(i, 1);
-            rBDrilling(0, index + 1) = 0.5 * shape_functions_derivatives_global(i, 0);
-            rBDrilling(0, index + 5) = - r_N(IntegrationPointIndex, i);
+            // Rotation of the displacement field about the normal: 0.5 * curl(u) . n
+            const array_1d<double, 3> grad_N = row(shape_functions_derivatives_global, i);
+            array_1d<double, 3> n_cross_grad_N;
+            MathUtils<double>::CrossProduct(n_cross_grad_N, rNormalVector, grad_N);
+
+            for (IndexType k = 0; k < 3; ++k) {
+                rBDrilling(0, index + k) = 0.5 * n_cross_grad_N[k];
+                rBDrilling(0, index + 3 + k) = -r_N(IntegrationPointIndex, i) * rNormalVector[k];
+            }
         }
     }
 

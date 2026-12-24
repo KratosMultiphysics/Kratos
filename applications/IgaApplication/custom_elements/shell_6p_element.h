@@ -352,7 +352,8 @@ private:
     void CalculateBDrilling(
         const IndexType IntegrationPointIndex,
         Matrix& rBDrilling,
-        const Matrix& rJacobianInv) const;
+        const Matrix& rJacobianInv,
+        const Vector& rNormalVector) const;
 
     void CalculateBGeometric(
         const IndexType IntegrationPointIndex,
