@@ -6879,20 +6879,6 @@
                     ],
                     "auxiliary_process_list": [
                         {
-                            "python_module": "kratos_gui_carried_stress",
-                            "process_name": "MeasureCarriedStress",
-                            "Parameters": {
-                                "model_part_name_list": [
-                                    "PorousDomain.Anchor_1"
-                                ],
-                                "values": {
-                                    "PorousDomain.Anchor_1": {
-                                        "TRUSS_PRESTRESS_PK2": 0.0
-                                    }
-                                }
-                            }
-                        },
-                        {
                             "python_module": "apply_final_stresses_of_previous_stage_to_initial_state",
                             "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
                             "process_name": "ApplyFinalStressesOfPreviousStageToInitialState",
@@ -8157,20 +8143,6 @@
                         }
                     ],
                     "auxiliary_process_list": [
-                        {
-                            "python_module": "kratos_gui_carried_stress",
-                            "process_name": "MeasureCarriedStress",
-                            "Parameters": {
-                                "model_part_name_list": [
-                                    "PorousDomain.Anchor_1"
-                                ],
-                                "values": {
-                                    "PorousDomain.Anchor_1": {
-                                        "TRUSS_PRESTRESS_PK2": 0.0
-                                    }
-                                }
-                            }
-                        },
                         {
                             "python_module": "apply_final_stresses_of_previous_stage_to_initial_state",
                             "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
@@ -9457,20 +9429,6 @@
                         }
                     ],
                     "auxiliary_process_list": [
-                        {
-                            "python_module": "kratos_gui_carried_stress",
-                            "process_name": "MeasureCarriedStress",
-                            "Parameters": {
-                                "model_part_name_list": [
-                                    "PorousDomain.Anchor_1"
-                                ],
-                                "values": {
-                                    "PorousDomain.Anchor_1": {
-                                        "TRUSS_PRESTRESS_PK2": 0.0
-                                    }
-                                }
-                            }
-                        },
                         {
                             "python_module": "apply_final_stresses_of_previous_stage_to_initial_state",
                             "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
@@ -10778,20 +10736,6 @@
                     ],
                     "auxiliary_process_list": [
                         {
-                            "python_module": "kratos_gui_carried_stress",
-                            "process_name": "MeasureCarriedStress",
-                            "Parameters": {
-                                "model_part_name_list": [
-                                    "PorousDomain.Anchor_1"
-                                ],
-                                "values": {
-                                    "PorousDomain.Anchor_1": {
-                                        "TRUSS_PRESTRESS_PK2": 0.0
-                                    }
-                                }
-                            }
-                        },
-                        {
                             "python_module": "apply_final_stresses_of_previous_stage_to_initial_state",
                             "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
                             "process_name": "ApplyFinalStressesOfPreviousStageToInitialState",
@@ -12074,20 +12018,6 @@
                     ],
                     "auxiliary_process_list": [
                         {
-                            "python_module": "kratos_gui_carried_stress",
-                            "process_name": "MeasureCarriedStress",
-                            "Parameters": {
-                                "model_part_name_list": [
-                                    "PorousDomain.Anchor_1"
-                                ],
-                                "values": {
-                                    "PorousDomain.Anchor_1": {
-                                        "TRUSS_PRESTRESS_PK2": 0.0
-                                    }
-                                }
-                            }
-                        },
-                        {
                             "python_module": "apply_final_stresses_of_previous_stage_to_initial_state",
                             "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
                             "process_name": "ApplyFinalStressesOfPreviousStageToInitialState",
@@ -13355,20 +13285,6 @@
                     ],
                     "auxiliary_process_list": [
                         {
-                            "python_module": "kratos_gui_carried_stress",
-                            "process_name": "MeasureCarriedStress",
-                            "Parameters": {
-                                "model_part_name_list": [
-                                    "PorousDomain.Anchor_1"
-                                ],
-                                "values": {
-                                    "PorousDomain.Anchor_1": {
-                                        "TRUSS_PRESTRESS_PK2": 0.0
-                                    }
-                                }
-                            }
-                        },
-                        {
                             "python_module": "apply_final_stresses_of_previous_stage_to_initial_state",
                             "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
                             "process_name": "ApplyFinalStressesOfPreviousStageToInitialState",
@@ -14635,20 +14551,6 @@
                         }
                     ],
                     "auxiliary_process_list": [
-                        {
-                            "python_module": "kratos_gui_carried_stress",
-                            "process_name": "MeasureCarriedStress",
-                            "Parameters": {
-                                "model_part_name_list": [
-                                    "PorousDomain.Anchor_1"
-                                ],
-                                "values": {
-                                    "PorousDomain.Anchor_1": {
-                                        "TRUSS_PRESTRESS_PK2": 0.0
-                                    }
-                                }
-                            }
-                        },
                         {
                             "python_module": "apply_final_stresses_of_previous_stage_to_initial_state",
                             "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
