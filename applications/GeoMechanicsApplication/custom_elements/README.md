@@ -37,6 +37,16 @@ where the degrees of freedom are displacement $u$ and water pressure $p_w$, thei
 $M$ is the mass matrix, $D$ the damping matrix, $Q$ the coupling matrix, $C$ the compressibility matrix, $K$ the stiffness matrix
 and $H$ the permeability matrix. $f_u$ are forces on boundary and body and $f_p$ are fluxes on boundary and body.
 
+## T6 U-Pw diff order element
+
+The following schematic shows the local node numbering, DOFs, connections and three integration points of a T6 element:
+
+![T6 U-Pw diff order element schematic](t6_upw_diff_order.svg)
+
+Nodes 1–3 are corners with DOFs $u_x$, $u_y$ and $p_w$; midside nodes 4–6 have only $u_x$ and $u_y$. Displacement is interpolated quadratically over all six nodes, while pressure is interpolated linearly over the three corners. The edges connect nodes 1–4–2, 2–5–3 and 3–6–1. Node numbers are local positions in the element connectivity, not necessarily global node IDs.
+
+The `*` symbols represent the three `GI_GAUSS_2` integration points. For the reference triangle with corners 1 = $(0,0)$, 2 = $(1,0)$ and 3 = $(0,1)$, their local coordinates are $(1/6,1/6)$, $(2/3,1/6)$ and $(1/6,2/3)$.
+
 # U-Pw Interface Elements
 
 The `UPwInterfaceElement` models a interface between two domains, for instance a soil-structure contact or a discontinuity in the soil. Like the continuum elements, it takes into account the displacement field ($u$) and the pore water pressure field ($p_w$).
