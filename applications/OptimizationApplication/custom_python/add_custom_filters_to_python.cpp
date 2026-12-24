@@ -21,6 +21,7 @@
 #include "custom_utilities/filtering/explicit_damping.h"
 #include "custom_utilities/filtering/neareset_entity_explicit_damping.h"
 #include "custom_utilities/filtering/integrated_neareset_entity_explicit_damping.h"
+#include "custom_utilities/filtering/adaptive_filter_radius_utils.h"
 
 // Include base h
 #include "add_custom_filters_to_python.h"
@@ -39,7 +40,7 @@ void AddExplicitFilterUtils(
     namespace py = pybind11;
 
     py::class_<ExplicitFilterUtils<TContainerType>, typename ExplicitFilterUtils<TContainerType>::Pointer>(m, rName.c_str())
-        .def(py::init<const ModelPart&, const std::string&, const std::size_t, const std::size_t, bool, bool>(), py::arg("model_part"), py::arg("kernel_function_type"), py::arg("max_items_in_bucket") = 10, py::arg("echo_level") = 0, py::arg("node_cloud_mesh") = false, py::arg("store_filter_matrix") = false)
+        .def(py::init<const ModelPart&, const std::string&, const std::size_t, const std::size_t, bool, bool>(), py::arg("model_part"), py::arg("kernel_function_type"), py::arg("max_items_in_bucket") = 10, py::arg("echo_level") = 0, py::arg("exact_gradient") = false, py::arg("store_filter_matrix") = false)
         .def("SetRadius", &ExplicitFilterUtils<TContainerType>::SetRadius, py::arg("filter_radius"))
         .def("SetDamping", &ExplicitFilterUtils<TContainerType>::SetDamping, py::arg("damping"))
         .def("ForwardFilterField", &ExplicitFilterUtils<TContainerType>::ForwardFilterField, py::arg("mesh_independent_control_space_field"))
@@ -96,6 +97,10 @@ void AddCustomFiltersToPython(pybind11::module& m)
     Detail::AddExplicitFilterUtils<ModelPart::NodesContainerType>(m, "NodeExplicitFilterUtils");
     Detail::AddExplicitFilterUtils<ModelPart::ConditionsContainerType>(m, "ConditionExplicitFilterUtils");
     Detail::AddExplicitFilterUtils<ModelPart::ElementsContainerType>(m, "ElementExplicitFilterUtils");
+
+    m.def_submodule("AdaptiveFilterRadiusUtils")
+        .def("CalculateEntitySizes", &AdaptiveFilterRadiusUtils::CalculateEntitySizes, py::arg("model_part"), py::arg("data_location"), py::arg("size_measure"))
+        ;
 
 }
 
