@@ -544,8 +544,9 @@ public:
         IntegrationPointsArrayType& rIntegrationPoints,
         IntegrationInfo& rIntegrationInfo) const override
     {
-        const SizeType points_in_u = PolynomialDegreeU() + 1;
-        const SizeType points_in_v = PolynomialDegreeV() + 1;
+        // default info is p+1 per direction (GetDefaultIntegrationInfo); honour a user override
+        const SizeType points_in_u = rIntegrationInfo.GetNumberOfIntegrationPointsPerSpan(0);
+        const SizeType points_in_v = rIntegrationInfo.GetNumberOfIntegrationPointsPerSpan(1);
 
         CreateIntegrationPoints(
             rIntegrationPoints, points_in_u, points_in_v);

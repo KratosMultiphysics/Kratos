@@ -139,8 +139,9 @@ void NurbsCurveRefinementUtilities::KnotRefinement(
             --i;
         }
 
+        // copy the coordinates, not the pointer: a shared node would be divided by the weight twice below
         rPointsRefined(k - degree - 1) =
-            rPointsRefined(k - degree);
+            Kratos::make_intrusive<NodeType>(0, rPointsRefined[k - degree].Coordinates());
 
         rWeightsRefined[k - degree - 1] =
             rWeightsRefined[k - degree];
@@ -154,7 +155,7 @@ void NurbsCurveRefinementUtilities::KnotRefinement(
 
             if (std::abs(alpha) < 1.0e-7) {
                 rPointsRefined(index - 1) =
-                    rPointsRefined(index);
+                    Kratos::make_intrusive<NodeType>(0, rPointsRefined[index].Coordinates());
 
                 rWeightsRefined[index - 1] =
                     rWeightsRefined[index];
@@ -498,7 +499,7 @@ void NurbsCurveRefinementUtilities::DegreeElevation(
 
         for (IndexType j = left_bezier; j < right_bezier + 1; ++j) {
             rPointsRefined(control_point_index) =
-                elevate_bezier_points(j);
+                Kratos::make_intrusive<NodeType>(0, elevate_bezier_points[j].Coordinates());
 
             rWeightsRefined[control_point_index] =
                 elevate_bezier_points_weights[j];
@@ -508,7 +509,7 @@ void NurbsCurveRefinementUtilities::DegreeElevation(
 
         if (b < nb_knots_old) {
             for (IndexType j = 0; j < static_cast<IndexType>(r); ++j) {
-                bezier_points(j) = next_bezier_points(j);
+                bezier_points(j) = Kratos::make_intrusive<NodeType>(0, next_bezier_points[j].Coordinates());
                 bezier_points_weights[j] = next_bezier_points_weights[j];
             }
 
