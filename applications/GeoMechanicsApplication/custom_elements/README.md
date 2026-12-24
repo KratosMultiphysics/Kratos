@@ -39,20 +39,9 @@ and $H$ the permeability matrix. $f_u$ are forces on boundary and body and $f_p$
 
 ## T6 U-Pw diff order element
 
-The following schematic shows the local node numbering and the three integration points of a straight-sided T6 element:
+The following schematic shows the local node numbering, DOFs, connections and three integration points of a T6 element:
 
-```text
-        3
-        |\
-        | \
-        |  \
-        | * \
-        6    5
-        |     \
-        |      \
-        | *   * \
-        1---4----2
-```
+![T6 U-Pw diff order element schematic](t6_upw_diff_order.svg)
 
 Nodes 1–3 are corners with DOFs $u_x$, $u_y$ and $p_w$; midside nodes 4–6 have only $u_x$ and $u_y$. Displacement is interpolated quadratically over all six nodes, while pressure is interpolated linearly over the three corners. The edges connect nodes 1–4–2, 2–5–3 and 3–6–1. Node numbers are local positions in the element connectivity, not necessarily global node IDs.
 
