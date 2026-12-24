@@ -17,6 +17,10 @@
 #if !defined(KRATOS_NURBS_CURVE_ON_SURFACE_H_INCLUDED )
 #define  KRATOS_NURBS_CURVE_ON_SURFACE_H_INCLUDED
 
+// System includes
+#include <algorithm>
+#include <cmath>
+
 // Project includes
 #include "geometries/geometry.h"
 
@@ -297,6 +301,31 @@ public:
             *(mpNurbsCurve.get()), Start, End,
             surface_spans_u, surface_spans_v,
             1e-11);
+
+        // The knots of the curve are added, since the integrand is only piecewise smooth across them.
+        std::vector<double> curve_spans;
+        mpNurbsCurve->SpansLocalSpace(curve_spans, 0);
+        const double tolerance = 1e-12 * std::max(1.0, std::abs(End - Start));
+        const double lower = std::min(Start, End);
+        const double upper = std::max(Start, End);
+        for (const double t : curve_spans) {
+            if (t > lower + tolerance && t < upper - tolerance) {
+                rSpans.push_back(t);
+            }
+        }
+
+        const bool is_descending = rSpans.size() > 1 && rSpans.front() > rSpans.back();
+        std::sort(rSpans.begin(), rSpans.end());
+        std::vector<double> unique_spans;
+        for (const double t : rSpans) {
+            if (unique_spans.empty() || t - unique_spans.back() > tolerance) {
+                unique_spans.push_back(t);
+            }
+        }
+        if (is_descending) {
+            std::reverse(unique_spans.begin(), unique_spans.end());
+        }
+        rSpans = unique_spans;
     }
 
     /* @brief  Provides intersections of the nurbs curve with the knots of the surface in the SBM case.
@@ -625,10 +654,6 @@ public:
                 global_space_derivatives,
                 rIntegrationPoints[i],
                 1);
-            
-            // KRATOS_WATCH(rIntegrationPoints[i])
-            // KRATOS_WATCH(global_space_derivatives)
-            // KRATOS_WATCH(mpNurbsSurface->IsRational())
 
             if (mpNurbsSurface->IsRational()) {
                 shape_function_container.ComputeNurbsShapeFunctionValues(

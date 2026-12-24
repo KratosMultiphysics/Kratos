@@ -155,6 +155,11 @@ public:
             rOutput[1] = mLocalTangentsV;
             rOutput[2] = 0.0;
         }
+        else if (rVariable == DERIVATIVE_LOCAL_TANGENT)
+        {
+            // Second derivative of the parameter curve
+            this->GetGeometryParent(0).Calculate(rVariable, rOutput);
+        }
     }
 
     /// Calculate with Vector

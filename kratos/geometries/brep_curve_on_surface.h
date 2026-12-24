@@ -258,7 +258,7 @@ public:
         array_1d<double, 3>& rOutput
         ) const override
     {
-        if (rVariable == PARAMETER_2D_COORDINATES) {
+        if (rVariable == PARAMETER_2D_COORDINATES || rVariable == DERIVATIVE_LOCAL_TANGENT) {
             mpCurveOnSurface->Calculate(rVariable, rOutput);
         }
     }
