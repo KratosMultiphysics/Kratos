@@ -129,6 +129,17 @@ private:
         ModelPart& rModelPart,
         const Parameters rParameters) const;
 
+    /// creates the conditions for the corner terms of CouplingNitscheCondition, at interface ends on a free edge,
+    /// at corners of two interfaces and at junctions of three or more patches.
+    void IdentifyCouplingCorners(
+        ModelPart& rCadModelPart,
+        ModelPart& rModelPart) const;
+
+    /// creates the conditions for the corner terms of SupportNitscheCondition at the ends of the Dirichlet edges.
+    void IdentifySupportCorners(
+        ModelPart& rCadModelPart,
+        ModelPart& rModelPart) const;
+
     void CreateIntegrationDomainPerUnit(
         ModelPart& rCadModelPart,
         ModelPart& rModelPart,
