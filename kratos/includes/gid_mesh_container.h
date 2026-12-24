@@ -19,6 +19,8 @@
 #include <fstream>
 #include <sstream>
 #include <cstddef>
+#include <numeric>
+#include <vector>
 // External includes
 #include "gidpost/source/gidpost.h"
 // Project includes
@@ -128,15 +130,16 @@ public:
                     //create an appropriate name
                     std::stringstream current_layer_name (std::stringstream::in | std::stringstream::out);
                     current_layer_name << mMeshTitle << "_" << current_layer ;
+                    const auto gid_node_indices = GetGidNodeIndices(mMeshElements.begin()->GetGeometry().size());
                     if ( mMeshElements.begin()->GetGeometry().WorkingSpaceDimension() == 2 )
                     {
                         //std::cout << " -print element 2D mesh: layer ["<<current_layer<<"]-"<<std::endl;
-                        GiD_fBeginMesh ( MeshFile, (char *) (current_layer_name.str() ).c_str(), GiD_2D, mGidElementType,mMeshElements.begin()->GetGeometry().size() );
+                        GiD_fBeginMesh ( MeshFile, (char *) (current_layer_name.str() ).c_str(), GiD_2D, mGidElementType, gid_node_indices.size() );
                     }
                     else if ( mMeshElements.begin()->GetGeometry().WorkingSpaceDimension() == 3 )
                     {
                         //std::cout << " -print element 3D mesh: layer ["<<current_layer<<"]-"<<std::endl;
-                        GiD_fBeginMesh ( MeshFile, (char *) (current_layer_name.str() ).c_str(), GiD_3D, mGidElementType,mMeshElements.begin()->GetGeometry().size() );
+                        GiD_fBeginMesh ( MeshFile, (char *) (current_layer_name.str() ).c_str(), GiD_3D, mGidElementType, gid_node_indices.size() );
                     }
                     else
                         KRATOS_THROW_ERROR (std::logic_error,"check working space dimension of model","");
@@ -160,12 +163,12 @@ public:
                     }
                     //printing elements
                     GiD_fBeginElements(MeshFile);
-                    int* nodes_id = new int[mMeshElements.begin()->GetGeometry().size() + 1];
+                    int* nodes_id = new int[gid_node_indices.size() + 1];
                     for ( ModelPart::ElementsContainerType::iterator it = mMeshElements.begin();
                             it != mMeshElements.end(); ++it )
                     {
-                        for ( unsigned int i=0; i< (it)->GetGeometry().size(); i++ )
-                            nodes_id[i] = (it)->GetGeometry() [i].Id();
+                        for ( unsigned int i=0; i< gid_node_indices.size(); i++ )
+                            nodes_id[i] = (it)->GetGeometry() [gid_node_indices[i]].Id();
 
                         if (mGeometryType == GeometryData::KratosGeometryType::Kratos_Line2D3 || mGeometryType == GeometryData::KratosGeometryType::Kratos_Line3D3)
                         {
@@ -174,7 +177,7 @@ public:
                             nodes_id[2] = (it)->GetGeometry() [2].Id();
                         }
                         const unsigned int elem_layer = it->HasProperties() ? it->GetProperties().Id() : 0;
-                        nodes_id[ (it)->GetGeometry().size()]= elem_layer + 1;
+                        nodes_id[ gid_node_indices.size()]= elem_layer + 1;
 
                         if (it->IsActive())
                             if (elem_layer == current_layer)
@@ -215,18 +218,19 @@ public:
                 {
                     std::stringstream current_layer_name (std::stringstream::in | std::stringstream::out);
                     current_layer_name << mMeshTitle << "_" << current_layer ;
+                    const auto gid_node_indices = GetGidNodeIndices(mMeshConditions.begin()->GetGeometry().size());
 
                     if ( mMeshConditions.begin()->GetGeometry().WorkingSpaceDimension() == 2 )
                     {
                         //std::cout << " -print condition 2D mesh: layer ["<<current_layer<<"]-"<<std::endl;
                         GiD_fBeginMesh ( MeshFile, (char *) (current_layer_name.str() ).c_str(), GiD_2D, mGidElementType,
-                                        mMeshConditions.begin()->GetGeometry().size() );
+                                        gid_node_indices.size() );
                     }
                     else if ( mMeshConditions.begin()->GetGeometry().WorkingSpaceDimension() == 3 )
                     {
                         //std::cout << " -print condition 3D mesh: layer ["<<current_layer<<"]-"<<std::endl;
                         GiD_fBeginMesh ( MeshFile, (char *) (current_layer_name.str() ).c_str(), GiD_3D, mGidElementType,
-                                        mMeshConditions.begin()->GetGeometry().size() );
+                                        gid_node_indices.size() );
                     }
                     else
                         KRATOS_THROW_ERROR (std::logic_error,"check working space dimension of model","");
@@ -254,12 +258,12 @@ public:
                     }
                     //printing elements
                     GiD_fBeginElements(MeshFile);
-                    int* nodes_id = new int[mMeshConditions.begin()->GetGeometry().size() + 1];
+                    int* nodes_id = new int[gid_node_indices.size() + 1];
                     for ( ModelPart::ConditionsContainerType::iterator it = mMeshConditions.begin(  );
                             it != mMeshConditions.end(); ++it )
                     {
-                        for ( unsigned int i=0; i< (it)->GetGeometry().size(); i++ )
-                            nodes_id[i] = (it)->GetGeometry() [i].Id();
+                        for ( unsigned int i=0; i< gid_node_indices.size(); i++ )
+                            nodes_id[i] = (it)->GetGeometry() [gid_node_indices[i]].Id();
                         //workaround: reordering node ids for Hexahedra20 elements
                         if (mGeometryType == GeometryData::KratosGeometryType::Kratos_Hexahedra3D20)
                         {
@@ -273,7 +277,7 @@ public:
                             nodes_id[19] = (it)->GetGeometry() [15].Id();
                         }
                         const unsigned int cond_layer = it->HasProperties() ? it->GetProperties().Id() : 0;
-                        nodes_id[(it)->GetGeometry().size()]= cond_layer + 1;
+                        nodes_id[gid_node_indices.size()]= cond_layer + 1;
 
                         if (it->IsActive())
                             if (cond_layer == current_layer)
@@ -299,6 +303,23 @@ public:
         return mMeshNodes;
     }
 protected:
+    /// GiD supports only linear and quadratic lines and triangles, so cubic and quartic
+    /// geometries are written using their corner (and, if available, mid-edge) nodes.
+    std::vector<std::size_t> GetGidNodeIndices(std::size_t NumberOfNodes) const
+    {
+        switch (mGeometryType) {
+            case GeometryData::KratosGeometryType::Kratos_Triangle2D10: return {0, 1, 2};
+            case GeometryData::KratosGeometryType::Kratos_Triangle2D15: return {0, 1, 2, 4, 7, 10};
+            case GeometryData::KratosGeometryType::Kratos_Line2D4:      return {0, 1};
+            case GeometryData::KratosGeometryType::Kratos_Line2D5:      return {0, 1, 3};
+            default: {
+                std::vector<std::size_t> result(NumberOfNodes);
+                std::iota(result.begin(), result.end(), 0);
+                return result;
+            }
+        }
+    }
+
     ///member variables
     GeometryData::KratosGeometryType mGeometryType;
     GiD_ElementType mGidElementType;
