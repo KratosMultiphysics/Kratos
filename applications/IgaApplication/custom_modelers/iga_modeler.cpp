@@ -652,8 +652,28 @@ namespace
         }
 
         std::string quadrature_method = rParameters.Has("quadrature_method")
-            ? rParameters["integration_rule"].GetString()
+            ? rParameters["quadrature_method"].GetString()
             : "GAUSS";
+
+        // Integration of trimmed knot spans
+        using TrimmingMethod = IntegrationInfo::TrimmingMethod;
+        const std::map<std::string, TrimmingMethod> trimming_methods = {
+            {"ruled", TrimmingMethod::RULED},
+            {"gaussgreen", TrimmingMethod::GAUSS_GREEN},
+            {"kim", TrimmingMethod::KIM},
+            {"agip", TrimmingMethod::AGIP},
+            {"triangulation", TrimmingMethod::TRIANGULATION},
+            {"agip_original", TrimmingMethod::AGIP_ORIGINAL},
+            {"triangulation_original", TrimmingMethod::TRIANGULATION_ORIGINAL}};
+        const std::string trimming_method = rParameters.Has("trimming_method")
+            ? rParameters["trimming_method"].GetString()
+            : "ruled";
+        KRATOS_ERROR_IF(trimming_methods.find(trimming_method) == trimming_methods.end())
+            << "\"trimming_method\": \"" << trimming_method << "\" is not available. Available options are \"ruled\", \"gaussgreen\", "
+            << "\"kim\", \"agip\", \"triangulation\", \"agip_original\" and \"triangulation_original\"." << std::endl;
+        const bool compress_trimmed_integration_points = rParameters.Has("compress_trimmed_integration_points")
+            ? rParameters["compress_trimmed_integration_points"].GetBool()
+            : false;
 
         KRATOS_INFO_IF("CreateQuadraturePointGeometries", mEchoLevel > 0)
             << "Creating " << name << "s of type: " << type
@@ -676,6 +696,9 @@ namespace
                         << " is not available. Available options are \"GAUSS\" and \"GRID\". Default quadrature method is being considered." << std::endl;
                 }
             }
+
+            integration_info.SetTrimmingMethod(trimming_methods.at(trimming_method));
+            integration_info.SetCompressTrimmedIntegrationPoints(compress_trimmed_integration_points);
 
             if (rParameters.Has("number_of_integration_points_per_span")) {
                 for (IndexType i = 0; i < integration_info.LocalSpaceDimension(); ++i) {

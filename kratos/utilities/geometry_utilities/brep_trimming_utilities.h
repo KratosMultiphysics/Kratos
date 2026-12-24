@@ -10,6 +10,7 @@
 #pragma once
 
 // Std includes
+#include <array>
 #include <list>
 
 // System includes
@@ -92,7 +93,8 @@ namespace Kratos
         };
 
         //Triangulation 
-        static void Triangulate_OPT(const Clipper2Lib::Path64& polygon, std::vector<Matrix>& triangles, const double factor, const double span_area)
+        static void Triangulate_OPT(const Clipper2Lib::Path64& polygon, std::vector<Matrix>& triangles, const double factor, const double span_area,
+            const bool skip_small_triangles = false)
         {
             array_1d<double, 2> p1, p2, p3, p4;
             int best_vertex;
@@ -202,7 +204,9 @@ namespace Kratos
                         }
                     }
                     if (best_vertex == -1) {
-                        return;
+                        // this diagonal cannot be used
+                        dpstates(j, i).visible = false;
+                        continue;
                     }
 
                     dpstates(j, i).best_vertex = best_vertex;
@@ -231,12 +235,8 @@ namespace Kratos
                 triangle(2, 1) = BrepTrimmingUtilities::IntPointToDoublePoint(points[diagonal.index2], factor)[1];
 
                 double span_area_norm = span_area * factor * factor;
-                if (BrepTrimmingUtilities::GetAreaOfTriangle(triangle)/span_area_norm > 1e-5)
+                if (!skip_small_triangles || BrepTrimmingUtilities::GetAreaOfTriangle(triangle)/span_area_norm > 1e-5)
                     triangles.push_back(triangle);
-                else
-                {
-                    std::cout << "triangle with realtively small area: " << BrepTrimmingUtilities::GetAreaOfTriangle(triangle) << std::endl;
-                }
                 if (best_vertex > (diagonal.index1 + 1)) {
                     new_diagonal.index1 = diagonal.index1;
                     new_diagonal.index2 = best_vertex;
@@ -278,7 +278,7 @@ namespace Kratos
 
         static double Distance(array_1d<double, 2> point_1, array_1d<double, 2> point_2)
         {
-            return sqrt(point_1[0] * point_2[0] + point_1[1] * point_2[1]);
+            return std::sqrt((point_1[0] - point_2[0]) * (point_1[0] - point_2[0]) + (point_1[1] - point_2[1]) * (point_1[1] - point_2[1]));
         }
 
         static double GetAreaOfTriangle(const Matrix& triangle)
@@ -377,8 +377,109 @@ namespace Kratos
             IntegrationInfo& rIntegrationInfo,
             const double clip_area);
 
-        /////// AGIP
+        /////// Integration points of a trimmed knot span
+
+        /// Knot span or part of it: {u0, u1, v0, v1}
+        using CellType = std::array<double, 4>;
+
+        /// Scale between the parameter space and the integer coordinates of Clipper
+        static constexpr double ClipperFactor = 1e-10;
+
         enum orientation {od_none,od_north,od_east,od_south,od_west};
+
+        /// Polygons of the trimming loops: first the outer loop, then the inner loops
+        static Clipper2Lib::Paths64 TessellateLoops(
+            const DenseVector<BrepCurveOnSurfacePointerType>& rOuterLoop,
+            const DenseVector<DenseVector<BrepCurveOnSurfacePointerType>>& rInnerLoops,
+            const double Tolerance);
+
+        static bool IsInsideDomain(const Clipper2Lib::Paths64& rLoops, const double U, const double V);
+
+        /// Standard Gauss rule of an untrimmed cell
+        static void AddGaussPoints(
+            IntegrationPointsArrayType& rIntegrationPoints,
+            const CellType& rCell,
+            IntegrationInfo& rIntegrationInfo);
+
+        /// Ruled surfaces between the trimming curve and the opposite side (with quadtree). Returns false if not possible.
+        static bool AddRuledSurfacePoints(
+            IntegrationPointsArrayType& rIntegrationPoints,
+            const DenseVector<DenseVector<BrepCurveOnSurfacePointerType>>& rOuterLoops,
+            const DenseVector<DenseVector<BrepCurveOnSurfacePointerType>>& rInnerLoops,
+            const Clipper2Lib::Paths64& rLoops,
+            const CellType& rCell,
+            IntegrationInfo& rIntegrationInfo);
+
+        /// Gauss-Green rule on the exact trimming curves, reduced by moment fitting
+        static void AddGaussGreenPoints(
+            IntegrationPointsArrayType& rIntegrationPoints,
+            const DenseVector<DenseVector<BrepCurveOnSurfacePointerType>>& rOuterLoops,
+            const DenseVector<DenseVector<BrepCurveOnSurfacePointerType>>& rInnerLoops,
+            const Clipper2Lib::Paths64& rLoops,
+            const CellType& rCell,
+            IntegrationInfo& rIntegrationInfo);
+
+        /// Triangles with one curved side (Kim et al., 2009, with quadtree)
+        static void AddTriangleFanPoints(
+            IntegrationPointsArrayType& rIntegrationPoints,
+            const DenseVector<DenseVector<BrepCurveOnSurfacePointerType>>& rOuterLoops,
+            const DenseVector<DenseVector<BrepCurveOnSurfacePointerType>>& rInnerLoops,
+            const Clipper2Lib::Paths64& rLoops,
+            const CellType& rCell,
+            IntegrationInfo& rIntegrationInfo);
+
+        /// Reduces the points of a trimmed knot span by moment fitting
+        static void CompressSpanPoints(
+            IntegrationPointsArrayType& rIntegrationPoints,
+            const IndexType SpanPointsBegin,
+            const Clipper2Lib::Paths64& rLoops,
+            const CellType& rCell,
+            IntegrationInfo& rIntegrationInfo);
+
+        /// Methods on the polygon of the trimmed knot span: AGIP or triangulation
+        static void AddPolygonPoints(
+            IntegrationPointsArrayType& rIntegrationPoints,
+            const Clipper2Lib::Paths64& rClippedSpan,
+            const Clipper2Lib::Rect64& rRectangle,
+            const CellType& rCell,
+            const double ClipArea,
+            IntegrationInfo& rIntegrationInfo);
+
+        /// Polygon for AGIP. Returns false if AGIP cannot be used.
+        static bool CreateAgipPolygon(
+            const Clipper2Lib::Path64& rPiece,
+            const Clipper2Lib::Rect64& rRectangle,
+            std::list<c_vector<double, 2>>& rPolygon,
+            orientation& rReplacedBorder);
+
+        static void AddAgipPoints(
+            IntegrationPointsArrayType& rIntegrationPoints,
+            const std::list<c_vector<double, 2>>& rPolygon,
+            const double VBase,
+            IntegrationInfo& rIntegrationInfo);
+
+        static void AddOriginalAgipPoints(
+            IntegrationPointsArrayType& rIntegrationPoints,
+            std::list<c_vector<double, 2>>& rPolygon,
+            const orientation ReplacedBorder,
+            IntegrationInfo& rIntegrationInfo);
+
+        static void AddTriangulationPoints(
+            IntegrationPointsArrayType& rIntegrationPoints,
+            const Clipper2Lib::Paths64& rClippedSpan,
+            const IndexType PieceIndex,
+            const Clipper2Lib::Rect64& rRectangle,
+            const bool UseOriginal,
+            IntegrationInfo& rIntegrationInfo);
+
+        static void EliminateTriangulationPoints(
+            IntegrationPointsArrayType& rIntegrationPoints,
+            const IndexType PointsBegin,
+            const CellType& rCell,
+            const double ClipArea,
+            IntegrationInfo& rIntegrationInfo);
+
+        /////// AGIP
 
         //Computes all trimmed ranges and the max inclianation; evaluation points must have correct order
         static bool comp_heights_and_correction(std::list<c_vector<double,2> >& _polygon,
@@ -437,7 +538,7 @@ namespace Kratos
             ParametrizationPatchPointerType Surface;
             array_1d<double, 2> OppositeStart;
             array_1d<double, 2> OppositeEnd;
-            RawTrimCurve TrimCurve; // original (unrefined) trim curve, for exact derivatives
+            RawTrimCurve TrimCurve;
         };
 
         static RawTrimCurve ExtractRawCurve(const TrimCurveSegment& rSegment);
