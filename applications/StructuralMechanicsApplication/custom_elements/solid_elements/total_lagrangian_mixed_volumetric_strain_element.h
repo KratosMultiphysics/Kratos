@@ -437,7 +437,7 @@ private:
 
     Vector mMinShearModulusVector; /// Gauss pt. minimum historical shear modulus
 
-    IntegrationMethod mThisIntegrationMethod; /// Currently selected integration methods
+    IntegrationMethod mThisIntegrationMethod = GeometryData::IntegrationMethod::GI_GAUSS_2; /// Currently selected integration method
 
     std::vector<ConstitutiveLaw::Pointer> mConstitutiveLawVector; /// The vector containing the constitutive laws
 
