@@ -29,6 +29,21 @@
 
 namespace Kratos
 {
+
+namespace {
+
+// Shared validation of the declaration line that follows "Begin Constraints <Name>".
+// Its first word is the slave variable (mandatory); master variables are optional.
+void CheckConstraintDeclarationLine(
+    const std::vector<std::string>& rWords,
+    const std::string& rConstraintName,
+    const std::size_t NumberOfLines)
+{
+    KRATOS_ERROR_IF(rWords.empty()) << "Empty constraint declaration line for " << rConstraintName << ": the slave variable must be present (master variables are optional). [Line " << NumberOfLines << " ]" << std::endl;
+}
+
+} // namespace
+
 /// Constructor with  filenames.
 ModelPartIO::ModelPartIO(std::filesystem::path const& Filename, const Flags Options)
     : mNumberOfLines(1)
@@ -581,12 +596,12 @@ void ModelPartIO::WriteConstraints(MasterSlaveConstraintContainerType const& rCo
         check_same_type_vector.push_back(number_of_master_dofs);
         check_same_type_vector.push_back(number_of_slave_dofs);
 
-        for (IndexType i = 0; i < number_of_master_dofs; ++i) {
-            const auto& p_dof = master_dofs[i];
-            check_same_type_vector.push_back(p_dof->GetVariable().Key());
-        }
         for (IndexType i = 0; i < number_of_slave_dofs; ++i) {
             const auto& p_dof = slave_dofs[i];
+            check_same_type_vector.push_back(p_dof->GetVariable().Key());
+        }
+        for (IndexType i = 0; i < number_of_master_dofs; ++i) {
+            const auto& p_dof = master_dofs[i];
             check_same_type_vector.push_back(p_dof->GetVariable().Key());
         }
         for (IndexType i = 0; i < check_same_type_vector.size(); ++i) {
@@ -1357,6 +1372,7 @@ void ModelPartIO::FillNodalConnectivitiesFromConstraintBlockInList(
     std::string current_line;
     std::getline(*mpStream, current_line);
     const auto words = StringUtilities::SplitStringIntoAVector(current_line);
+    CheckConstraintDeclarationLine(words, constraint_name, mNumberOfLines);
 
     // The first word is the slave variable, the second and following ones are the master variables
     SizeType number_of_master_dofs = words.size() - 1;
@@ -2453,6 +2469,7 @@ void ModelPartIO::ReadConstraintsBlock(
     std::string current_line;
     std::getline(*mpStream, current_line);
     const auto words = StringUtilities::SplitStringIntoAVector(current_line);
+    CheckConstraintDeclarationLine(words, constraint_name, mNumberOfLines);
 
     // Read the slave variable
     const Variable<double>& r_slave_variable = KratosComponents<Variable<double>>::Get(words[0]);
@@ -2495,7 +2512,7 @@ void ModelPartIO::ReadConstraintsBlock(
         // The more general case is when the connectivity is 1xN
         master_variables.resize(number_of_master_dofs);
         for (SizeType i = 0; i < number_of_master_dofs; i++) {
-            master_variables[i] = &KratosComponents<Variable<double>>::Get(words[i]);
+            master_variables[i] = &KratosComponents<Variable<double>>::Get(words[i + 1]);
         }
     }
 
@@ -3556,6 +3573,7 @@ ModelPartIO::SizeType ModelPartIO::ReadConstraintsConnectivitiesBlock(Connectivi
     std::string current_line;
     std::getline(*mpStream, current_line);
     const auto words = StringUtilities::SplitStringIntoAVector(current_line);
+    CheckConstraintDeclarationLine(words, constraint_name, mNumberOfLines);
 
     // The first word is the slave variable, the second and following ones are the master variables
     SizeType number_of_master_dofs = words.size() - 1;
@@ -3860,6 +3878,7 @@ void ModelPartIO::FillNodalConnectivitiesFromConstraintBlock(ConnectivitiesConta
     std::string current_line;
     std::getline(*mpStream, current_line);
     const auto words = StringUtilities::SplitStringIntoAVector(current_line);
+    CheckConstraintDeclarationLine(words, constraint_name, mNumberOfLines);
 
     // The first word is the slave variable, the second and following ones are the master variables
     SizeType number_of_master_dofs = words.size() - 1;
@@ -5071,6 +5090,7 @@ void ModelPartIO::DivideConstraintsBlock(
     std::string current_line;
     std::getline(*mpStream, current_line);
     const auto words = StringUtilities::SplitStringIntoAVector(current_line);
+    CheckConstraintDeclarationLine(words, constraint_name, mNumberOfLines);
 
     std::string header = "Begin Constraints\t" +  constraint_name;
     for (const auto& var : words) {
