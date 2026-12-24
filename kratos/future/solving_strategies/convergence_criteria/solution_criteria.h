@@ -1,0 +1,370 @@
+//    |  /           |
+//    ' /   __| _` | __|  _ \   __|
+//    . \  |   (   | |   (   |\__ `
+//   _|\_\_|  \__,_|\__|\___/ ____/
+//                   Multi-Physics
+//
+//  License:         BSD License
+//                   Kratos default license: kratos/license.txt
+//
+//  Main authors:    Ruben Zorrilla
+//                   Riccardo Rossi
+//
+
+#pragma once
+
+// System includes
+
+// External includes
+
+// Project includes
+#include "includes/model_part.h"
+#include "utilities/parallel_utilities.h"
+#include "utilities/reduction_utilities.h"
+#ifdef KRATOS_USE_FUTURE
+#include "future/solving_strategies/convergence_criteria/convergence_criteria.h"
+#endif
+
+namespace Kratos::Future
+{
+///@name Kratos Globals
+///@{
+
+///@}
+///@name Type Definitions
+///@{
+
+///@}
+///@name  Enum's
+///@{
+
+///@}
+///@name  Functions
+///@{
+
+///@}
+///@name Kratos Classes
+///@{
+
+/**
+ * @class SolutionCriteria
+ * @ingroup KratosCore
+ * @brief This is a convergence criteria that considers the increment on the solution as criteria
+ * @details The reactions from the RHS are not computed in the solution
+ * @author Riccardo Rossi
+*/
+template<class TLinearAlgebra>
+class SolutionCriteria : public ConvergenceCriteria< TLinearAlgebra >
+{
+public:
+    ///@name Type Definitions
+    ///@{
+
+    /// Pointer definition of SolutionCriteria
+    KRATOS_CLASS_POINTER_DEFINITION( SolutionCriteria );
+
+    /// The definition of the base ConvergenceCriteria
+    using BaseType = ConvergenceCriteria< TLinearAlgebra >;
+
+    /// The definition of the current class
+    using ClassType = SolutionCriteria< TLinearAlgebra >;
+
+    /// The data type
+    using DataType = typename TLinearAlgebra::DataType;
+
+    /// The DOFs array type
+    using DofsArrayType = typename ModelPart::DofsArrayType;
+
+    /// The definition of the DOF type
+    using DofType = typename ModelPart::DofType;
+
+    ///@}
+    ///@name Life Cycle
+    ///@{
+
+    /// Default constructor
+    explicit SolutionCriteria()
+        : BaseType()
+    {
+    }
+
+    /// Constructor with Parameters
+    explicit SolutionCriteria(
+        ModelPart& rModelPart,
+        Kratos::Parameters ThisParameters)
+        : BaseType(rModelPart, ThisParameters)
+    {
+        // Validate and assign defaults
+        ThisParameters.ValidateAndAssignDefaults(this->GetDefaultParameters());
+        this->AssignSettings(ThisParameters);
+    }
+
+    /// Copy constructor
+    explicit SolutionCriteria( SolutionCriteria const& rOther ) = delete;
+
+    /// Destructor
+    ~SolutionCriteria() override = default;
+
+    ///@}
+    ///@name Operators
+    ///@{
+
+
+    ///@}
+    ///@name Operations
+    ///@{
+
+    typename BaseType::Pointer Create(
+        ModelPart& rModelPart,
+        Parameters ThisParameters) const override
+    {
+        return Kratos::make_shared<ClassType>(rModelPart, ThisParameters);
+    }
+
+    bool IsConverged(const ImplicitStrategyData<TLinearAlgebra> &rImplicitStrategyData) override
+    {
+        // Check if we are solving forsomething (i.e., not all DOFs are fixed)
+        const auto p_eff_lin_sys = rImplicitStrategyData.pGetEffectiveLinearSystem();
+        const auto p_eff_dx = p_eff_lin_sys->pGetVector(Future::LinearSystemTags::DenseVectorTag::Dx);
+        if (p_eff_dx->size() == 0) {
+            return true;
+        }
+
+        // Calculate the norm of the solution increment vector considering only the free DOFs
+        const auto norm_output = this->CalculateConvergenceVectorNorm(rImplicitStrategyData);
+        const DataType dx_norm = std::get<0>(norm_output);
+        const std::size_t n_free_dofs = std::get<1>(norm_output);
+
+        // Calculate the norm of the solution (reference norm)
+        const auto& r_eff_dof_set = *(rImplicitStrategyData.pGetEffectiveDofSet());
+        DataType sol_norm = CalculateSolutionNorm(r_eff_dof_set);
+        if (sol_norm < std::numeric_limits<DataType>::epsilon()) {
+            KRATOS_WARNING("SolutionCriteria") << "Zero solution norm detected. Setting reference norm to dx norm" << std::endl;
+            sol_norm = dx_norm;
+        }
+
+        // Calculate convergence ratio
+        auto& r_model_part = this->GetModelPart();
+        const DataType ratio = dx_norm < std::numeric_limits<DataType>::epsilon() ? 0.0 : dx_norm / sol_norm;
+        r_model_part.GetProcessInfo()[CONVERGENCE_RATIO] = ratio;
+
+        // Calculate absolute solution increment norm (dx / sqrt(ndof))
+        const DataType absolute_norm = (dx_norm / std::sqrt(static_cast<DataType>(n_free_dofs)));
+        r_model_part.GetProcessInfo()[RESIDUAL_NORM] = absolute_norm;
+
+        // Print current iteration information
+        const int rank = r_model_part.GetCommunicator().GetDataCommunicator().Rank();
+        KRATOS_INFO_IF("SolutionCriteria", this->GetEchoLevel() > 0 && rank == 0) << "[Obtained ratio = " << ratio << "; Expected ratio = " << mRelativeTolerance << "; Absolute norm = " << absolute_norm << "; Expected norm =  " << mAbsoluteTolerance << "]" << std::endl;
+
+        // Check convergence
+        const bool is_converged = ratio <= mRelativeTolerance || absolute_norm < mAbsoluteTolerance;
+        KRATOS_INFO_IF("SolutionCriteria", is_converged && this->GetEchoLevel() > 0 && rank == 0) << "Convergence achieved" << std::endl;
+
+        return is_converged;
+    }
+
+    /**
+     * @brief This method provides the defaults parameters to avoid conflicts between the different constructors
+     * @return The default parameters
+     */
+    Parameters GetDefaultParameters() const override
+    {
+        Parameters default_parameters = Parameters(R"(
+        {
+            "name" : "solution_criteria",
+            "variable_name" : "DISPLACEMENT",
+            "relative_tolerance" : 1.0e-4,
+            "absolute_tolerance" : 1.0e-9
+        })");
+
+        // Getting base class default parameters
+        default_parameters.RecursivelyAddMissingParameters(BaseType::GetDefaultParameters());
+        return default_parameters;
+    }
+
+    /**
+     * @brief Returns the name of the class as used in the settings (snake_case format)
+     * @return The name of the class
+     */
+    static std::string Name()
+    {
+        return "solution_criteria";
+    }
+
+    ///@}
+    ///@name Access
+    ///@{
+
+    ///@}
+    ///@name Inquiry
+    ///@{
+
+    bool RequiresBuild() const override
+    {
+        return false;
+    }
+
+    LinearSystemTags::DenseVectorTag GetConvergenceCheckVectorTag() const override
+    {
+        return LinearSystemTags::DenseVectorTag::Dx;
+    }
+
+    ///@}
+    ///@name Input and output
+    ///@{
+
+    /// Turn back information as a string.
+    std::string Info() const override
+    {
+        return "SolutionCriteria";
+    }
+
+    /// Print information about this object.
+    void PrintInfo(std::ostream& rOStream) const override
+    {
+        rOStream << Info();
+    }
+
+    /// Print object's data.
+    void PrintData(std::ostream& rOStream) const override
+    {
+        rOStream << Info();
+    }
+
+    ///@}
+    ///@name Friends
+    ///@{
+
+    ///@}
+protected:
+    ///@name Protected static Member Variables
+    ///@{
+
+    ///@}
+    ///@name Protected member Variables
+    ///@{
+
+    const VariableData* mpSolutionVariable = nullptr; /// Pointer to the variable to be checked
+
+    DataType mRelativeTolerance = DataType(); /// The ratio threshold for the norm of the solution increment (dx/x)
+
+    DataType mAbsoluteTolerance = DataType(); /// The absolute value threshold for the norm of the solution (dx/ndof)
+
+    ///@}
+    ///@name Protected Operators
+    ///@{
+
+    ///@}
+    ///@name Protected Operations
+    ///@{
+
+    /**
+     * @brief This method assigns settings to member variables
+     * @param ThisParameters Parameters that are assigned to the member variables
+     */
+    void AssignSettings(const Parameters ThisParameters) override
+    {
+        // Assign base class settings (e.g., echo level)
+        BaseType::AssignSettings(ThisParameters);
+
+        // Check variable type (scalar and array) and set solution variable pointer
+        const std::string variable_name = ThisParameters["variable_name"].GetString();
+        if (KratosComponents<Variable<double>>::Has(variable_name)) {
+            mpSolutionVariable = dynamic_cast<const VariableData*>(&KratosComponents<Variable<double>>::Get(variable_name));
+        } else if (KratosComponents<Variable<array_1d<double,3>>>::Has(variable_name)) {
+            mpSolutionVariable = dynamic_cast<const VariableData*>(&KratosComponents<Variable<array_1d<double, 3>>>::Get(variable_name));
+        } else {
+            KRATOS_ERROR << "Variable " << variable_name << " is not a valid solution variable. Note that only scalar and array variables are allowed." << std::endl;
+        }
+
+        // Assign tolerances
+        mRelativeTolerance = ThisParameters["relative_tolerance"].GetDouble();
+        mAbsoluteTolerance = ThisParameters["absolute_tolerance"].GetDouble();
+    }
+
+    ///@}
+    ///@name Protected  Access
+    ///@{
+
+    ///@}
+    ///@name Protected Inquiry
+    ///@{
+
+    ///@}
+    ///@name Protected LifeCycle
+    ///@{
+
+    ///@}
+private:
+    ///@name Static Member Variables
+    ///@{
+
+    ///@}
+    ///@name Member Variables
+    ///@{
+
+    ///@}
+    ///@name Private Operators
+    ///@{
+
+    ///@}
+    ///@name Private Operations
+    ///@{
+
+    /**
+     * @brief This method computes the reference norm from the DOFs solution values
+     * @details It checks if the DOFs are fixed
+     * @param rDofSet Reference to the container of the problem's degrees of freedom (stored by the BuilderAndSolver)
+     * @return The norm of the solution
+     */
+    DataType CalculateSolutionNorm(const DofsArrayType& rDofSet)
+    {
+        // Retrieve the data communicator
+        const auto& r_model_part = this->GetModelPart();
+        const auto& r_data_communicator = r_model_part.GetCommunicator().GetDataCommunicator();
+
+        // Check if the problem is distributed
+        DataType sol_norm;
+        if (r_data_communicator.IsDistributed()) {
+
+            // // The current MPI rank
+            // const int rank = r_data_communicator.Rank();
+
+            // // Auxiliary struct
+            // struct TLS {TDataType dof_value{};};
+
+            // const TDataType reference_disp_norm = block_for_each<SumReduction<TDataType>>(rDofSet, TLS(), [this, &rank](auto& rDof, TLS& rTLS) {
+            //     if (ClassType::IsFreeAndLocalDof(rDof, rank)) {
+            //         rTLS.dof_value = rDof.GetSolutionStepValue();
+            //         return std::pow(rTLS.dof_value, 2);
+            //     } else {
+            //         return TDataType();
+            //     }
+            // });
+            // mReferenceDispNorm = std::sqrt(r_data_communicator.SumAll(reference_disp_norm));
+        } else {
+            // Loop over Dofs and add the contribution of each free DOF to the norm
+            sol_norm = block_for_each<SumReduction<DataType>>(rDofSet, [](auto& rDof) {
+                if (rDof.IsFree()) {
+                    const DataType value = rDof.GetSolutionStepValue();
+                    return value * value;
+                } else {
+                    return DataType();
+                }
+            });
+        }
+
+        // Synchronize the norm among all processes and return
+        return std::sqrt(r_data_communicator.SumAll(sol_norm));
+    }
+
+    ///@}
+}; // class SolutionCriteria
+
+///@}
+///@name Type Definitions
+///@{
+
+///@}
+
+}  /* namespace Kratos.*/
