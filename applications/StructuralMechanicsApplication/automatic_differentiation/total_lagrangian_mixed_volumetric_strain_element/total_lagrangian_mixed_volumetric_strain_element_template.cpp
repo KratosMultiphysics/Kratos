@@ -12,6 +12,7 @@
 //
 
 // System includes
+#include <algorithm>
 
 // External includes
 
@@ -1246,6 +1247,40 @@ void TotalLagrangianMixedVolumetricStrainElement<TDim>::CalculateOnIntegrationPo
     } else {
         CalculateOnConstitutiveLaw(rVariable, rOutput, rCurrentProcessInfo);
     }
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+template<std::size_t TDim>
+void TotalLagrangianMixedVolumetricStrainElement<TDim>::CalculateOnIntegrationPoints(
+    const Variable<Matrix>& rVariable,
+    std::vector<Matrix>& rOutput,
+    const ProcessInfo&)
+{
+    KRATOS_TRY
+
+    KRATOS_ERROR_IF(mConstitutiveLawVector.empty())
+        << "Cannot output matrix " << rVariable.Name() << " because element " << Id()
+        << " has no initialized constitutive laws.";
+
+    const SizeType num_integration_points = GetGeometry().IntegrationPointsNumber(GetIntegrationMethod());
+    KRATOS_ERROR_IF(mConstitutiveLawVector.size() != num_integration_points)
+        << "Element " << Id() << " has " << mConstitutiveLawVector.size()
+        << " constitutive laws for " << num_integration_points << " integration points.";
+
+    for (IndexType i_gauss = 0; i_gauss < num_integration_points; ++i_gauss) {
+        const auto& p_law = mConstitutiveLawVector[i_gauss];
+        KRATOS_ERROR_IF_NOT(p_law && p_law->Has(rVariable))
+            << "Stored matrix " << rVariable.Name() << " is unavailable at integration point "
+            << i_gauss << " of element " << Id() << ".";
+    }
+
+    std::vector<Matrix> output(num_integration_points);
+    GetValueOnConstitutiveLaw(rVariable, output);
+    rOutput.swap(output);
+
+    KRATOS_CATCH("")
 }
 
 /***********************************************************************************/
