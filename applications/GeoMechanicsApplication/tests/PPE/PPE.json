@@ -1073,6 +1073,93 @@
       "z_coordinates": null,
       "pressure_tension_cut_off": 0,
       "active": true
+    },
+    {
+      "id": "waterpressure_1",
+      "name": "Intrusion layer pressure",
+      "kind": "water_pressure",
+      "on": "line",
+      "face": null,
+      "part": null,
+      "points": [
+        [
+          -35,
+          -11.2
+        ],
+        [
+          -12.5,
+          -11.2
+        ],
+        [
+          -2.575,
+          -11.2
+        ],
+        [
+          0,
+          -11.2
+        ],
+        [
+          5,
+          -11.9
+        ],
+        [
+          13,
+          -11.7
+        ],
+        [
+          20,
+          -11.4
+        ],
+        [
+          34,
+          -11.5
+        ],
+        [
+          50,
+          -11.9
+        ],
+        [
+          78,
+          -12
+        ],
+        [
+          90,
+          -12
+        ]
+      ],
+      "fluid_pressure_type": "Head_Line",
+      "is_fixed": true,
+      "value": -3970,
+      "reference_coordinate": null,
+      "x_coordinates": [
+        -35,
+        -12.5,
+        -2.575,
+        0,
+        5,
+        13,
+        20,
+        34,
+        50,
+        78,
+        90
+      ],
+      "y_coordinates": [
+        3.97,
+        3.97,
+        1.08,
+        1.08,
+        1.08,
+        1.08,
+        1.08,
+        1.08,
+        1.08,
+        1.08,
+        1.08
+      ],
+      "z_coordinates": null,
+      "pressure_tension_cut_off": 0,
+      "active": true
     }
   ],
   "gravity_acceleration": 9.81,
@@ -2100,7 +2187,9 @@
       "activate": [],
       "deactivate": [],
       "phreatic_line": "waterline_1",
-      "soil_water": {},
+      "soil_water": {
+        "drawn_1__part3": "waterline_6"
+      },
       "soil_material": {},
       "structure_section": {},
       "anchor_prestress": {},
@@ -2273,7 +2362,12 @@
         "drawn_9": "waterline_4",
         "drawn_10__part10": "waterline_4",
         "drawn_10__part7": "waterline_4",
-        "drawn_0": "waterline_7"
+        "drawn_0": "waterline_7",
+        "drawn_1__part3": "interpolate",
+        "drawn_2__part3": "interpolate",
+        "drawn_2__part4": "interpolate",
+        "drawn_1__part2": "interpolate",
+        "drawn_4__part2": "interpolate"
       },
       "soil_material": {},
       "structure_section": {},
@@ -2303,7 +2397,13 @@
       ],
       "deactivate": [],
       "phreatic_line": null,
-      "soil_water": {},
+      "soil_water": {
+        "drawn_1__part3": "interpolate",
+        "drawn_2__part3": "interpolate",
+        "drawn_2__part4": "interpolate",
+        "drawn_1__part2": "interpolate",
+        "drawn_4__part2": "interpolate"
+      },
       "soil_material": {},
       "structure_section": {},
       "anchor_prestress": {},
@@ -2332,7 +2432,13 @@
         "load_1"
       ],
       "phreatic_line": null,
-      "soil_water": {},
+      "soil_water": {
+        "drawn_2__part3": "interpolate",
+        "drawn_1__part3": "interpolate",
+        "drawn_1__part2": "interpolate",
+        "drawn_2__part4": "interpolate",
+        "drawn_4__part2": "interpolate"
+      },
       "soil_material": {},
       "structure_section": {},
       "anchor_prestress": {},
@@ -2358,7 +2464,13 @@
       "activate": [],
       "deactivate": [],
       "phreatic_line": null,
-      "soil_water": {},
+      "soil_water": {
+        "drawn_2__part3": "interpolate",
+        "drawn_1__part3": "interpolate",
+        "drawn_1__part2": "interpolate",
+        "drawn_2__part4": "interpolate",
+        "drawn_4__part2": "interpolate"
+      },
       "soil_material": {},
       "structure_section": {},
       "anchor_prestress": {},
@@ -2384,7 +2496,13 @@
       "activate": [],
       "deactivate": [],
       "phreatic_line": null,
-      "soil_water": {},
+      "soil_water": {
+        "drawn_2__part3": "interpolate",
+        "drawn_1__part3": "interpolate",
+        "drawn_2__part4": "interpolate",
+        "drawn_1__part2": "interpolate",
+        "drawn_4__part2": "interpolate"
+      },
       "soil_material": {},
       "structure_section": {},
       "anchor_prestress": {},
@@ -2529,7 +2647,8 @@
     "waterline_4",
     "waterline_5",
     "waterline_6",
-    "waterline_7"
+    "waterline_7",
+    "waterpressure_1"
   ],
   "model_strategies": {}
 }
