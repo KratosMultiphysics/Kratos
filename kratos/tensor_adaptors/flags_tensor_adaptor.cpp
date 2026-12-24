@@ -34,7 +34,7 @@ template<class TContainerPointerType>
 FlagsTensorAdaptor::FlagsTensorAdaptor(
     TContainerPointerType pContainer,
     const Flags& rFlags)
-    : BaseType(pContainer,  Kratos::make_shared<Storage>(DenseVector<unsigned int>(1, pContainer->size()))),
+    : BaseType(pContainer,  Kratos::make_shared<Storage>(CreateFilled<DenseVector<unsigned int>>(1, pContainer->size()))),
       mFlags(rFlags)
 {
 }

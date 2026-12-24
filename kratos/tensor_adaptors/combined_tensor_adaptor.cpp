@@ -215,7 +215,7 @@ void CombinedTensorAdaptor<TDataType>::Check() const
         IndexType axis_components = 0;
         for (const auto& p_sub_tensor_adaptor : mTensorAdaptors) {
             const auto& orig_sub_shape = p_sub_tensor_adaptor->Shape();
-            DenseVector<unsigned int> sub_shape(combined_shape.size(), 1);
+            DenseVector<unsigned int> sub_shape = CreateFilled<DenseVector<unsigned int>>(combined_shape.size(), 1);
             std::copy(orig_sub_shape.begin(), orig_sub_shape.end(), sub_shape.begin());
 
             KRATOS_ERROR_IF_NOT(combined_shape.size() == sub_shape.size())

@@ -106,7 +106,7 @@ namespace Kratos::Python
           }
         }));
 
-        matrix_binder.def(py::init<const DenseMatrix<double>::size_type, const DenseMatrix<double>::size_type, const DenseMatrix<double>::value_type >());
+        matrix_binder.def(py::init([](const DenseMatrix<double>::size_type Size1, const DenseMatrix<double>::size_type Size2, const DenseMatrix<double>::value_type Value) { return CreateFilled<DenseMatrix<double>>(Size1, Size2, Value); }));
         matrix_binder.def("fill", [](DenseMatrix<double>& self, const typename DenseMatrix<double>::value_type value) { noalias(self) = CreateFilled<DenseMatrix<double>>(self.size1(), self.size2(), value); });
         matrix_binder.def("fill_identity", [](DenseMatrix<double>& self) { noalias(self) = IdentityMatrix(self.size1()); });
         matrix_binder.def("transpose", [](DenseMatrix<double>& self) { return Matrix(trans(self)); });
@@ -235,7 +235,7 @@ namespace Kratos::Python
 
         py::implicitly_convertible<py::buffer, DenseMatrix<double>>();
 
-        cplx_matrix_binder.def(py::init<const ComplexMatrix::size_type, const ComplexMatrix::size_type, const ComplexMatrix::value_type >());
+        cplx_matrix_binder.def(py::init([](const ComplexMatrix::size_type Size1, const ComplexMatrix::size_type Size2, const ComplexMatrix::value_type Value) { return CreateFilled<ComplexMatrix>(Size1, Size2, Value); }));
         cplx_matrix_binder.def("fill", [](ComplexMatrix& self, const typename ComplexMatrix::value_type value) { noalias(self) = CreateFilled<ComplexMatrix>(self.size1(), self.size2(), value); });
         cplx_matrix_binder.def("fill_identity", [](ComplexMatrix& self) { noalias(self) = IdentityMatrix(self.size1()); });
         cplx_matrix_binder.def(py::init<const ComplexMatrix& >());
