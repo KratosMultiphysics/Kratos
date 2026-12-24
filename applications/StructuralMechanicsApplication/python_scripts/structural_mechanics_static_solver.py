@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 import KratosMultiphysics.StructuralMechanicsApplication as KratosStructural
 
@@ -19,6 +21,20 @@ class StaticMechanicalSolver(MechanicalSolver):
         # Construct the base solver.
         super().__init__(model, custom_settings)
         KratosMultiphysics.Logger.PrintInfo("::[StaticMechanicalSolver]:: ", "Construction finished")
+
+    @classmethod
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchemaString())
+        defaults["description"] = "Settings for the StaticMechanicalSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "enum": ["static", "Static"],
+                "description": "Type of the solver (used by the solver factory)."
+            }
+        })
+        return json.dumps(defaults)
 
     def _CreateScheme(self):
         scheme_settings = KratosMultiphysics.Parameters("""{

@@ -136,6 +136,47 @@ public:
      */
     const Parameters GetDefaultParameters() const override;
 
+    /**
+     * @brief Returns the JSON schema of the inner 'Parameters' block accepted by this process.
+     * @details It does NOT describe the outer process wrapper ('python_module', 'process_name',
+     * 'Parameters'), which is added by the process factory schema generator.
+     */
+    static std::string GetSchemaString()
+    {
+        return R"schema({
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
+            "title": "AssignScalarInputToEntitiesProcess",
+            "description": "Schema for the inner 'Parameters' block of the scalar input (external data file) assignment process.",
+            "type": "object",
+            "properties": {
+                "model_part_name": {
+                    "type": "string",
+                    "description": "Name of the target model part (use '.' to separate sub model parts)."
+                },
+                "variable_name": {
+                    "type": "string",
+                    "description": "Name of a registered scalar (double) Variable."
+                },
+                "file": {
+                    "type": "string",
+                    "description": "Path of the input data file (only '.txt' and '.json' extensions are supported).",
+                    "default": ""
+                },
+                "transfer_algorithm": {
+                    "type": "string",
+                    "description": "Transfer algorithm used to spread the input data onto the entities.",
+                    "default": "nearest_neighbour"
+                }
+            },
+            "required": ["model_part_name", "variable_name", "file"]
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
+    }
+
     ///@}
     ///@name Access
     ///@{

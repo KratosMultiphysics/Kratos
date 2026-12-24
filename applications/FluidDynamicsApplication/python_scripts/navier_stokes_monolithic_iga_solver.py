@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 
 # Import applications
@@ -22,6 +24,25 @@ class NavierStokesMonolithicIgaSolver(NavierStokesMonolithicSolver):
         }""")
         default_settings.AddMissingParameters(super().GetDefaultParameters())
         return default_settings
+
+    @classmethod
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchemaString())
+        defaults["description"] = "Settings for the NavierStokesMonolithicIgaSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "const": "monolithic_iga",
+                "description": "Type of the solver (used by the solver factory)."
+            },
+            "skip_entities_replace_and_check": {
+                "type": "boolean",
+                "default": False,
+                "description": "Skip the replacement and check of the elements and conditions of the fluid model part."
+            }
+        })
+        return json.dumps(defaults)
 
     def __init__(self, model, custom_settings):
         super().__init__(model, custom_settings)

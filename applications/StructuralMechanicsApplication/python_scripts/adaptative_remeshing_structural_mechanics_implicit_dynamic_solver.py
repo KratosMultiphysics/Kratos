@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 
 # Import applications
@@ -67,3 +69,32 @@ class AdaptativeRemeshingImplicitMechanicalSolver(structural_mechanics_implicit_
         this_defaults = adaptative_remeshing_structural_mechanics_utilities.AdaptativeRemeshingMechanicalUtilities().GetDefaultParameters()
         this_defaults.AddMissingParameters(super().GetDefaultParameters())
         return this_defaults
+
+    @classmethod
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchemaString())
+        defaults["description"] = "Settings for the AdaptativeRemeshingImplicitMechanicalSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "enum": ["dynamic", "Dynamic"],
+                "description": "Type of the solver (used by the solver factory)."
+            },
+            "compute_error_settings": {
+                "type": "object",
+                "default": {"error_mesh_tolerance": 0.005, "error_mesh_constant": 0.005, "compute_error_extra_parameters": {"stress_vector_variable": "CAUCHY_STRESS_VECTOR", "echo_level": 0}},
+                "description": "Settings of the error computation used to drive the adaptative remeshing."
+            },
+            "metric_error_parameters": {
+                "type": "object",
+                "default": {"minimal_size": 0.01, "maximal_size": 1.0, "error_strategy_parameters": {"target_error": 0.01, "set_target_number_of_elements": False, "target_number_of_elements": 1000, "perform_nodal_h_averaging": False}, "echo_level": 0},
+                "description": "Settings of the metric computation used to drive the adaptative remeshing."
+            },
+            "remeshing_parameters": {
+                "type": "object",
+                "default": {"filename": "out", "framework": "Lagrangian", "internal_variables_parameters": {"allocation_size": 1000, "bucket_size": 4, "search_factor": 2, "interpolation_type": "LST", "internal_variable_interpolation_list": []}, "save_external_files": False, "max_number_of_searchs": 1000, "echo_level": 0},
+                "description": "Settings of the meshing operation performed at each remeshing step."
+            }
+        })
+        return json.dumps(defaults)

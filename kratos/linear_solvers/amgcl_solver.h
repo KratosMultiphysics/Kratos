@@ -206,6 +206,123 @@ public:
         })");
     }
 
+    /**
+     * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
+     * @details The enumerated values mirror the options hard-validated by
+     * CheckIfSelectedOptionIsAvailable, SetSmootherType, SetIterativeSolverType and
+     * SetCoarseningType.
+     */
+    static std::string GetSchemaString()
+    {
+        return R"schema({
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
+            "title": "AMGCLSolver",
+            "description": "Schema for the settings of the AMGCL multigrid solver ('amgcl').",
+            "type": "object",
+            "properties": {
+                "solver_type": {
+                    "const": "amgcl"
+                },
+                "preconditioner_type": {
+                    "type": "string",
+                    "enum": ["amg", "relaxation", "dummy"],
+                    "default": "amg"
+                },
+                "smoother_type": {
+                    "type": "string",
+                    "enum": ["spai0", "spai1", "ilu0", "ilut", "iluk", "damped_jacobi", "gauss_seidel", "chebyshev"],
+                    "default": "ilu0"
+                },
+                "krylov_type": {
+                    "type": "string",
+                    "enum": ["gmres", "bicgstab", "cg", "bicgstabl", "lgmres", "fgmres", "idrs", "bicgstab_with_gmres_fallback"],
+                    "default": "gmres"
+                },
+                "coarsening_type": {
+                    "type": "string",
+                    "enum": ["ruge_stuben", "aggregation", "smoothed_aggregation", "smoothed_aggr_emin"],
+                    "default": "aggregation"
+                },
+                "max_iteration": {
+                    "type": "integer",
+                    "description": "Maximum number of iterations (also the Krylov space bound).",
+                    "default": 100
+                },
+                "provide_coordinates": {
+                    "type": "boolean",
+                    "description": "Provide node coordinates to the coarsening (required by smoothed-aggregation rotation null-space).",
+                    "default": false
+                },
+                "gmres_krylov_space_dimension": {
+                    "type": "integer",
+                    "description": "Krylov space size for GMRES-type Krylov solvers.",
+                    "default": 100
+                },
+                "verbosity": {
+                    "type": "integer",
+                    "description": "A number from 0 (no output) to 2 (maximal output).",
+                    "default": 1
+                },
+                "tolerance": {
+                    "type": "number",
+                    "description": "Convergence tolerance for the iterative solver.",
+                    "default": 1e-6
+                },
+                "scaling": {
+                    "type": "boolean",
+                    "description": "Enable scaling of the system before solving.",
+                    "default": false
+                },
+                "block_size": {
+                    "description": "Size of the DOF block: 'auto' to detect it, or an explicit positive integer.",
+                    "default": "auto",
+                    "anyOf": [
+                        {"type": "integer", "minimum": 1},
+                        {"const": "auto"}
+                    ]
+                },
+                "use_block_matrices_if_possible": {
+                    "type": "boolean",
+                    "default": true
+                },
+                "coarse_enough": {
+                    "type": "integer",
+                    "description": "Coarsen until the system has at most this number of unknowns.",
+                    "default": 1000
+                },
+                "max_levels": {
+                    "type": "integer",
+                    "description": "Maximum number of multigrid levels; a negative value lets AMGCL decide.",
+                    "default": -1
+                },
+                "pre_sweeps": {
+                    "type": "integer",
+                    "default": 1
+                },
+                "post_sweeps": {
+                    "type": "integer",
+                    "default": 1
+                },
+                "use_gpgpu": {
+                    "type": "boolean",
+                    "description": "Use the GPGPU backend, if available.",
+                    "default": false
+                },
+                "direct_settings": {
+                    "type": "object",
+                    "description": "Raw AMGCL configuration passed through verbatim. If non-empty, it takes precedence over the translated settings above.",
+                    "default": {}
+                }
+            },
+            "required": ["solver_type"]
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
+    }
+
     ///@}
     ///@name Input and output
     ///@{
