@@ -65,6 +65,18 @@ public:
         CUSTOM // Custom integration rule (e.g., integration points coming from QuESo)
     };
 
+    /// Integration of trimmed knot spans, see BrepTrimmingUtilities.
+    enum class TrimmingMethod
+    {
+        RULED, // Ruled surfaces on the exact trimming curves
+        GAUSS_GREEN, // Gauss-Green rule on the exact trimming curves with moment fitting
+        KIM, // Triangles with one curved side
+        AGIP, // Adaptive Gaussian integration procedure on the tessellated trimming curves
+        TRIANGULATION, // Triangulation of the tessellated trimming curves
+        AGIP_ORIGINAL, // AGIP with one height per Gauss point and area correction
+        TRIANGULATION_ORIGINAL // Triangulation with point elimination
+    };
+
     ///@}
     ///@name Life Cycle
     ///@{
@@ -109,6 +121,27 @@ public:
 
     void SetQuadratureMethod(IndexType DimensionIndex,
         QuadratureMethod ThisQuadratureMethod);
+
+    TrimmingMethod GetTrimmingMethod() const
+    {
+        return mTrimmingMethod;
+    }
+
+    void SetTrimmingMethod(TrimmingMethod ThisTrimmingMethod)
+    {
+        mTrimmingMethod = ThisTrimmingMethod;
+    }
+
+    /// If true, the integration points of trimmed knot spans are reduced by moment fitting.
+    bool GetCompressTrimmedIntegrationPoints() const
+    {
+        return mCompressTrimmedIntegrationPoints;
+    }
+
+    void SetCompressTrimmedIntegrationPoints(bool CompressTrimmedIntegrationPoints)
+    {
+        mCompressTrimmedIntegrationPoints = CompressTrimmedIntegrationPoints;
+    }
 
     /* returns the IntegrationMethod to
      * corresponding to the direction index.
@@ -172,6 +205,10 @@ private:
     std::vector<SizeType> mNumberOfIntegrationPointsPerSpanVector;
 
     std::vector<QuadratureMethod> mQuadratureMethodVector;
+
+    TrimmingMethod mTrimmingMethod = TrimmingMethod::RULED;
+
+    bool mCompressTrimmedIntegrationPoints = false;
 
     ///@}
 
