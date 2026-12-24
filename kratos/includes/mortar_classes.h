@@ -13,11 +13,16 @@
 #pragma once
 
 // System includes
+#include <cmath>
+#include <limits>
+#include <sstream>
+#include <type_traits>
 
 // External includes
 
 // Project includes
 #include "utilities/mortar_utilities.h"
+#include "utilities/math_utils.h"
 #include "includes/variables.h"
 #include "includes/mapping_variables.h"
 #include "includes/serializer.h"
@@ -38,8 +43,8 @@ namespace Kratos
 ///@name  Enum's
 ///@{
     /**
-    * @brief This enum defines a "hash" used to identify in which combination of cuts the point is found when the mortar segmentation is performed
-    */
+     * @brief This enum defines a "hash" used to identify in which combination of cuts the point is found when the mortar segmentation is performed
+     */
     enum class PointBelongs
     {
         Master = 0,      /// The point belongs to the master entity
@@ -48,8 +53,8 @@ namespace Kratos
     };
 
     /**
-    * @brief Case for 2D line intersected with another 2D line
-    */
+     * @brief Case for 2D line intersected with another 2D line
+     */
     enum class PointBelongsLine2D2N
     {
         SlaveLine2D2N0 = 0,       /// The point belongs to the first slave node of a 2D line element
@@ -60,8 +65,8 @@ namespace Kratos
     };
 
     /**
-    * @brief Case for 3D triangle intersected with another 3D triangle
-    */
+     * @brief Case for 3D triangle intersected with another 3D triangle
+     */
     enum class PointBelongsTriangle3D3N
     {
         SlaveTriangle3D3N0           = 0,
@@ -110,8 +115,8 @@ namespace Kratos
     };
 
     /**
-    * @brief Case for 3D quadrilateral intersected with another 3D quadrilateral
-    */
+     * @brief Case for 3D quadrilateral intersected with another 3D quadrilateral
+     */
     enum class PointBelongsQuadrilateral3D4N
     {
         SlaveQuadrilateral3D4N0           = 0,
@@ -190,8 +195,8 @@ namespace Kratos
     };
 
     /**
-    * @brief Case for 3D triangle intersected with quadrilateral 3D
-    */
+     * @brief Case for 3D quadrilateral slave intersected with 3D triangle master
+     */
     enum class PointBelongsQuadrilateral3D4NTriangle3D3N
     {
         SlaveQuadrilateral3D4N0                       = 0,
@@ -253,8 +258,8 @@ namespace Kratos
     };
 
     /**
-    * @brief Case for 3D quadrilateral intersected with triangle 3D
-    */
+     * @brief Case for 3D triangle slave intersected with 3D quadrilateral master
+     */
     enum class PointBelongsTriangle3D3NQuadrilateral3D4N
     {
         SlaveTriangle3D3N0                            = 0,
@@ -327,7 +332,7 @@ namespace Kratos
  * @class MortarKinematicVariables
  * @ingroup KratosCore
  * @brief MortarKinematicVariables
- * @details This is the definition of the kinematic variables used on the mortar operators assemble, which means three shape functions (one for the slave , one for the master and the third for the Lagrange Multipliers), and the jacobian in the corresponding Gauss point
+ * @details This is the definition of the kinematic variables used on the mortar operators assembly, which means three shape functions (one for the slave, one for the master and the third for the Lagrange Multipliers), and the Jacobian determinant in the corresponding Gauss point.
  * @author Vicente Mataix Ferrandiz
  * @tparam TNumNodes The number of nodes of the slave
  * @tparam TNumNodesMaster The number of nodes of the master
@@ -365,22 +370,27 @@ public:
     double DetjSlave = 0.0;
 
     ///@}
-    ///@name Operators
-    ///@{
-
-    ///@}
     ///@name Operations
     ///@{
 
     /**
-     * This method initialized the operators
+     * @brief Initializes the kinematic variables
      */
-    void Initialize()
+    virtual void Initialize()
     {
-        // Shape functions
-        noalias(NMaster)                = ZeroVector(TNumNodesMaster);
-        noalias(NSlave)                 = ZeroVector(TNumNodes);
-        noalias(PhiLagrangeMultipliers) = ZeroVector(TNumNodes);
+        if (NMaster.size() != TNumNodesMaster) {
+            NMaster.resize(TNumNodesMaster, false);
+        }
+        if (NSlave.size() != TNumNodes) {
+            NSlave.resize(TNumNodes, false);
+        }
+        if (PhiLagrangeMultipliers.size() != TNumNodes) {
+            PhiLagrangeMultipliers.resize(TNumNodes, false);
+        }
+
+        NMaster.clear();
+        NSlave.clear();
+        PhiLagrangeMultipliers.clear();
 
         // Jacobian of slave
         DetjSlave = 0.0;
@@ -401,16 +411,15 @@ public:
     /// Print information about this object.
     virtual void PrintInfo(std::ostream& rOStream) const
     {
-        rOStream << "MortarKinematicVariables with " << TNumNodes << " nodes (slave) and " << TNumNodesMaster << " nodes (master)" << std::endl;
+        rOStream << Info() << std::endl;
     }
 
     /// Print object's data.
     virtual void PrintData(std::ostream& rOStream) const
     {
-        // Print the base class data
-        rOStream << "NSlave:" << NSlave << "\n";
-        rOStream << "NMaster: " <<NMaster << "\n";
-        rOStream << "PhiLagrangeMultipliers: "<< PhiLagrangeMultipliers << "\n";
+        rOStream << "NSlave: " << NSlave << "\n";
+        rOStream << "NMaster: " << NMaster << "\n";
+        rOStream << "PhiLagrangeMultipliers: " << PhiLagrangeMultipliers << "\n";
         rOStream << "DetjSlave: " << DetjSlave << std::endl;
     }
 
@@ -444,7 +453,7 @@ private:
  * @class MortarKinematicVariablesWithDerivatives
  * @ingroup KratosCore
  * @brief MortarKinematicVariablesWithDerivatives
- * @details This class derives from MortarKinematicVariables and includes additionally to the variables of the previous class, the variables needed to define the directional derivatives of the mortar operators, like the gradients of the shape functions and the jacobians
+ * @details Derives from MortarKinematicVariables and includes the local gradients and surface Jacobians needed for directional derivatives of the mortar operators.
  * @author Vicente Mataix Ferrandiz
  * @tparam TDim The dimension of work
  * @tparam TNumNodes The number of nodes of the slave
@@ -461,7 +470,7 @@ public:
     /// Definition of the base class
     using BaseClassType = MortarKinematicVariables<TNumNodes, TNumNodesMaster>;
 
-    /// Counted pointer of MortarKinematicVariables
+    /// Counted pointer of MortarKinematicVariablesWithDerivatives
     KRATOS_CLASS_POINTER_DEFINITION( MortarKinematicVariablesWithDerivatives );
 
     ///@}
@@ -469,10 +478,10 @@ public:
     ///@{
 
     /// Default constructor
-    MortarKinematicVariablesWithDerivatives()= default;
+    MortarKinematicVariablesWithDerivatives() = default;
 
     /// Destructor
-    ~MortarKinematicVariablesWithDerivatives() override= default;
+    ~MortarKinematicVariablesWithDerivatives() override = default;
 
     ///@}
     ///@name Member Variables
@@ -482,36 +491,38 @@ public:
     Matrix DNDeMaster = ScalarMatrix(TNumNodesMaster, TDim - 1, 0.0);
     Matrix DNDeSlave = ScalarMatrix(TNumNodes, TDim - 1, 0.0);
 
-    /*
-    * Jacobians in current configuration on all integration points of slave segment
-    * Only those two variables contain info on all GP
-    * other variables contain info only on the currently-calculated GP
-    */
+    // Current-configuration Jacobians evaluated at the current Gauss point
     Matrix jSlave = ScalarMatrix(TDim, TDim - 1, 0.0);
     Matrix jMaster = ScalarMatrix(TDim, TDim - 1, 0.0);
-
-    ///@}
-    ///@name Operators
-    ///@{
 
     ///@}
     ///@name Operations
     ///@{
 
     /**
-     * @brief This method initialized the operators
+     * @brief Initializes the kinematic variables and their local derivative matrices
      */
-    void Initialize()
+    void Initialize() override
     {
         BaseClassType::Initialize();
 
-        // Shape functions local derivatives
-        noalias(DNDeMaster) = ZeroMatrix(TNumNodesMaster, TDim - 1);
-        noalias(DNDeSlave)  = ZeroMatrix(TNumNodes, TDim - 1);
+        if (DNDeMaster.size1() != TNumNodesMaster || DNDeMaster.size2() != TDim - 1) {
+            DNDeMaster.resize(TNumNodesMaster, TDim - 1, false);
+        }
+        if (DNDeSlave.size1() != TNumNodes || DNDeSlave.size2() != TDim - 1) {
+            DNDeSlave.resize(TNumNodes, TDim - 1, false);
+        }
+        if (jSlave.size1() != TDim || jSlave.size2() != TDim - 1) {
+            jSlave.resize(TDim, TDim - 1, false);
+        }
+        if (jMaster.size1() != TDim || jMaster.size2() != TDim - 1) {
+            jMaster.resize(TDim, TDim - 1, false);
+        }
 
-        // Jacobians on all integration points
-        noalias(jSlave)  = ZeroMatrix(TDim, TDim - 1);
-        noalias(jMaster) = ZeroMatrix(TDim, TDim - 1);
+        DNDeMaster.clear();
+        DNDeSlave.clear();
+        jSlave.clear();
+        jMaster.clear();
     }
 
     ///@}
@@ -522,23 +533,21 @@ public:
     std::string Info() const override
     {
         std::stringstream buffer;
-        buffer << "MortarKinematicVariablesWithDerivatives with " << TNumNodes << " nodes (slave) and " << TNumNodesMaster << " nodes (master)";
+        buffer << "MortarKinematicVariablesWithDerivatives in " << TDim << "D with " << TNumNodes << " nodes (slave) and " << TNumNodesMaster << " nodes (master)";
         return buffer.str();
     }
 
     /// Print information about this object.
     void PrintInfo(std::ostream& rOStream) const override
     {
-        rOStream << "MortarKinematicVariablesWithDerivatives with " << TNumNodes << " nodes (slave) and " << TNumNodesMaster << " nodes (master)" << std::endl;
+        rOStream << Info() << std::endl;
     }
 
     /// Print object's data.
     void PrintData(std::ostream& rOStream) const override
     {
-        // Print the base class data
         BaseClassType::PrintData(rOStream);
 
-        // Print the additional variables
         rOStream << "DNDeMaster: " << DNDeMaster << "\n";
         rOStream << "DNDeSlave: " << DNDeSlave << "\n";
         rOStream << "jSlave: " << jSlave << "\n";
@@ -554,7 +563,7 @@ private:
 
     void save(Serializer& rSerializer) const override
     {
-        KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, BaseClassType );
+        KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, BaseClassType);
         rSerializer.save("DNDeMaster", DNDeMaster);
         rSerializer.save("DNDeSlave", DNDeSlave);
         rSerializer.save("jSlave", jSlave);
@@ -563,7 +572,7 @@ private:
 
     void load(Serializer& rSerializer) override
     {
-        KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, BaseClassType );
+        KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, BaseClassType);
         rSerializer.load("DNDeMaster", DNDeMaster);
         rSerializer.load("DNDeSlave", DNDeSlave);
         rSerializer.load("jSlave", jSlave);
@@ -576,8 +585,7 @@ private:
 /**
  * @class DerivativeData
  * @ingroup KratosCore
- * @brief This data will be used to compute the derivatives.
- * @details This class includes different information that is used in order to compute the directional derivatives in the mortar contact conditions
+ * @brief Data container used to compute directional derivatives in mortar contact conditions.
  * @author Vicente Mataix Ferrandiz
  * @tparam TDim The dimension of work
  * @tparam TNumNodes The number of nodes of the slave
@@ -612,44 +620,46 @@ public:
     using VertexDerivativesMatrixType = typename std::conditional<TNumNodes == 2, DummyBoundedMatrixType, BoundedMatrix<double, 3, 3>>::type;
 
     // Auxiliary sizes
-    static const SizeType DummySize = 1;
+    static constexpr SizeType DummySize = 1;
 
-    static const SizeType DoFSizeSlaveGeometry = (TNumNodes * TDim);
+    static constexpr SizeType DoFSizeSlaveGeometry = (TNumNodes * TDim);
 
-    static const SizeType DoFSizeMasterGeometry = (TNumNodesMaster * TDim);
+    static constexpr SizeType DoFSizeMasterGeometry = (TNumNodesMaster * TDim);
 
-    static const SizeType DoFSizePairedGeometry = DoFSizeSlaveGeometry + DoFSizeMasterGeometry;
+    static constexpr SizeType DoFSizePairedGeometry = DoFSizeSlaveGeometry + DoFSizeMasterGeometry;
 
-    static const SizeType DoFSizeDerivativesDependence = (TDim == 2) ? DoFSizeSlaveGeometry : DoFSizePairedGeometry;
+    static constexpr SizeType DoFSizeDerivativesDependence = (TDim == 2) ? DoFSizeSlaveGeometry : DoFSizePairedGeometry;
 
-    static const SizeType DoFSizeDerivativesVertex = (TDim == 2) ? DummySize : DoFSizePairedGeometry;
+    static constexpr SizeType DoFSizeDerivativesVertex = (TDim == 2) ? DummySize : DoFSizePairedGeometry;
 
     ///@}
     ///@name Life Cycle
     ///@{
 
     /// Default constructor
-    DerivativeData()= default;
+    DerivativeData() = default;
 
     /// Destructor
-    virtual ~DerivativeData()= default;
+    virtual ~DerivativeData() = default;
 
     ///@}
     ///@name Member Variables
     ///@{
 
     /// The penalty parameter
-    array_1d<double, TNumNodes> PenaltyParameter;
+    array_1d<double, TNumNodes> PenaltyParameter = ZeroVector(TNumNodes);
     /// The scale factor
-    double ScaleFactor;
+    double ScaleFactor = 0.0;
 
     /// The normals of the nodes
-    GeometryDoFMatrixSlaveType NormalSlave;
-    GeometryDoFMatrixMasterType NormalMaster;
+    GeometryDoFMatrixSlaveType NormalSlave = ZeroMatrix(TNumNodes, TDim);
+    GeometryDoFMatrixMasterType NormalMaster = ZeroMatrix(TNumNodesMaster, TDim);
 
     /// Displacements and original coordinates
-    GeometryDoFMatrixSlaveType X1, u1;
-    GeometryDoFMatrixMasterType X2, u2;
+    GeometryDoFMatrixSlaveType X1 = ZeroMatrix(TNumNodes, TDim);
+    GeometryDoFMatrixSlaveType u1 = ZeroMatrix(TNumNodes, TDim);
+    GeometryDoFMatrixMasterType X2 = ZeroMatrix(TNumNodesMaster, TDim);
+    GeometryDoFMatrixMasterType u2 = ZeroMatrix(TNumNodesMaster, TDim);
 
     /// Jacobian derivatives
     array_1d<double, DoFSizeDerivativesDependence> DeltaDetjSlave;
@@ -666,18 +676,12 @@ public:
 
     /**
      * @brief Ae matrix.
-     * @details This matrix corresponds with a coefficient matrix that relates the standard shape functions with the dual shape function
-     * It is used to stabilize and for an assembling reduction
-     * The name is taken from Popp's work
+     * @details Coefficient matrix relating standard slave shape functions with dual shape functions (Popp's thesis).
      */
-    GeometryMatrixType Ae;
+    GeometryMatrixType Ae = ZeroMatrix(TNumNodes, TNumNodes);
 
-    /// Derivatives Ae
+    /// Derivatives of Ae
     array_1d<GeometryMatrixType, DoFSizeDerivativesDependence> DeltaAe;
-
-    ///@}
-    ///@name Operators
-    ///@{
 
     ///@}
     ///@name Operations
@@ -694,72 +698,58 @@ public:
         )
     {
         // The normals of the nodes
-        noalias(NormalSlave) = MortarUtilities::GetVariableMatrix<TDim,TNumNodes>(SlaveGeometry,  NORMAL, 0);
+        noalias(NormalSlave) = MortarUtilities::GetVariableMatrix<TDim, TNumNodes>(SlaveGeometry, NORMAL, 0);
 
-        // Displacements and velocities of the slave
+        // Displacements and coordinates of the slave
         const IndexType step = (rCurrentProcessInfo[STEP] == 1) ? 0 : 1;
-        noalias(u1) = step == 0 ?
-                      MortarUtilities::GetVariableMatrix<TDim,TNumNodes>(SlaveGeometry, DISPLACEMENT, 0) :
-                      MortarUtilities::GetVariableMatrix<TDim,TNumNodes>(SlaveGeometry, DISPLACEMENT, 0)
-                    - MortarUtilities::GetVariableMatrix<TDim,TNumNodes>(SlaveGeometry, DISPLACEMENT, 1);
-        noalias(X1) = MortarUtilities::GetCoordinates<TDim,TNumNodes>(SlaveGeometry, false, step);
+        noalias(u1) = (step == 0)
+            ? MortarUtilities::GetVariableMatrix<TDim, TNumNodes>(SlaveGeometry, DISPLACEMENT, 0)
+            : MortarUtilities::GetVariableMatrix<TDim, TNumNodes>(SlaveGeometry, DISPLACEMENT, 0)
+              - MortarUtilities::GetVariableMatrix<TDim, TNumNodes>(SlaveGeometry, DISPLACEMENT, 1);
+        noalias(X1) = MortarUtilities::GetCoordinates<TDim, TNumNodes>(SlaveGeometry, false, step);
 
-        // We get the ALM variables
-        for (IndexType i = 0; i < TNumNodes; ++i)
+        // ALM variables
+        for (IndexType i = 0; i < TNumNodes; ++i) {
             PenaltyParameter[i] = SlaveGeometry[i].GetValue(INITIAL_PENALTY);
+        }
         ScaleFactor = rCurrentProcessInfo[SCALE_FACTOR];
 
-        // We initialize the derivatives
-        const array_1d<double, TNumNodes> zero_vector_slave(TNumNodes, 0.0);
-        const array_1d<double, TNumNodesMaster> zero_vector_master(TNumNodesMaster, 0.0);
-        for (IndexType i = 0; i < DoFSizeSlaveGeometry; ++i) {
+        // Initialize derivatives across the full dependence range (slave in 2D, slave + master in 3D)
+        const GeometryArraySlaveType zero_vector_slave = ZeroVector(TNumNodes);
+        const GeometryArrayMasterType zero_vector_master = ZeroVector(TNumNodesMaster);
+        for (IndexType i = 0; i < DoFSizeDerivativesDependence; ++i) {
             DeltaDetjSlave[i] = 0.0;
             noalias(DeltaPhi[i]) = zero_vector_slave;
             noalias(DeltaN1[i]) = zero_vector_slave;
             noalias(DeltaN2[i]) = zero_vector_master;
         }
-        if constexpr (TDim == 3) {
-            for (IndexType i = 0; i < DoFSizeMasterGeometry; ++i) {
-                DeltaDetjSlave[i + DoFSizeSlaveGeometry] = 0.0;
-                noalias(DeltaPhi[i + DoFSizeSlaveGeometry]) = zero_vector_slave;
-                noalias(DeltaN1[i + DoFSizeSlaveGeometry]) = zero_vector_slave;
-                noalias(DeltaN2[i + DoFSizeSlaveGeometry]) = zero_vector_master;
-            }
-        }
     }
 
     /**
-     * @brief This method reset to zero the cell vertex derivatives
+     * @brief Resets to zero the cell vertex derivatives
      */
     virtual void ResetDerivatives()
     {
-        // Derivatives
-        if constexpr (TDim == 3) { // Derivative of the cell vertex
-            // Auxiliary zero matrix
+        if constexpr (TDim == 3) {
             const BoundedMatrix<double, 3, 3> aux_zero = ZeroMatrix(3, 3);
-            for (IndexType i = 0; i < TNumNodes * TDim; ++i) {
+            for (IndexType i = 0; i < DoFSizePairedGeometry; ++i) {
                 noalias(DeltaCellVertex[i]) = aux_zero;
-            }
-            for (IndexType i = 0; i < TNumNodesMaster * TDim; ++i) {
-                noalias(DeltaCellVertex[i + TNumNodes * TDim]) = aux_zero;
             }
         }
     }
 
     /**
-     * @brief Initialize the DeltaAe components
+     * @brief Initializes Ae and DeltaAe components to zero
      */
     void InitializeDeltaAeComponents()
     {
-        // Auxiliary zero matrix
         const GeometryMatrixType aux_zero = ZeroMatrix(TNumNodes, TNumNodes);
 
-        // Ae
         noalias(Ae) = aux_zero;
 
-        // Derivatives Ae
-        for (IndexType i = 0; i < DoFSizeDerivativesDependence; ++i)
+        for (IndexType i = 0; i < DoFSizeDerivativesDependence; ++i) {
             noalias(DeltaAe[i]) = aux_zero;
+        }
     }
 
     /**
@@ -772,15 +762,15 @@ public:
         const ProcessInfo& rCurrentProcessInfo
         )
     {
-        NormalMaster = MortarUtilities::GetVariableMatrix<TDim,TNumNodesMaster>(MasterGeometry,  NORMAL, 0);
+        noalias(NormalMaster) = MortarUtilities::GetVariableMatrix<TDim, TNumNodesMaster>(MasterGeometry, NORMAL, 0);
 
-        // Displacements, coordinates and normals of the master
+        // Displacements and coordinates of the master
         const IndexType step = (rCurrentProcessInfo[STEP] == 1) ? 0 : 1;
-        noalias(u2) = step == 0 ?
-                      MortarUtilities::GetVariableMatrix<TDim,TNumNodesMaster>(MasterGeometry, DISPLACEMENT, 0) :
-                      MortarUtilities::GetVariableMatrix<TDim,TNumNodesMaster>(MasterGeometry, DISPLACEMENT, 0)
-                    - MortarUtilities::GetVariableMatrix<TDim,TNumNodesMaster>(MasterGeometry, DISPLACEMENT, 1);
-        noalias(X2) = MortarUtilities::GetCoordinates<TDim,TNumNodesMaster>(MasterGeometry, false, step);
+        noalias(u2) = (step == 0)
+            ? MortarUtilities::GetVariableMatrix<TDim, TNumNodesMaster>(MasterGeometry, DISPLACEMENT, 0)
+            : MortarUtilities::GetVariableMatrix<TDim, TNumNodesMaster>(MasterGeometry, DISPLACEMENT, 0)
+              - MortarUtilities::GetVariableMatrix<TDim, TNumNodesMaster>(MasterGeometry, DISPLACEMENT, 1);
+        noalias(X2) = MortarUtilities::GetCoordinates<TDim, TNumNodesMaster>(MasterGeometry, false, step);
     }
 
     ///@}
@@ -798,13 +788,12 @@ public:
     /// Print information about this object.
     virtual void PrintInfo(std::ostream& rOStream) const
     {
-        rOStream << "DerivativeData " << TDim << "D with " << TNumNodes << " nodes (slave) and " << TNumNodesMaster << " nodes (master)" << std::endl;
+        rOStream << Info() << std::endl;
     }
 
-    /// Print object's data.
+    /// Print object's data (bounds-safe for mixed TNumNodes != TNumNodesMaster and 2D/3D).
     virtual void PrintData(std::ostream& rOStream) const
     {
-        // Print the base class data
         rOStream << "PenaltyParameter: " << PenaltyParameter << "\n";
         rOStream << "ScaleFactor: " << ScaleFactor << "\n";
         rOStream << "NormalSlave: " << NormalSlave << "\n";
@@ -813,18 +802,27 @@ public:
         rOStream << "u1: " << u1 << "\n";
         rOStream << "X2: " << X2 << "\n";
         rOStream << "u2: " << u2 << "\n";
-        for (IndexType i = 0; i < DoFSizeSlaveGeometry; ++i) {
+
+        for (IndexType i = 0; i < DoFSizeDerivativesDependence; ++i) {
             rOStream << "DeltaDetjSlave[" << i << "]: " << DeltaDetjSlave[i] << "\n";
             rOStream << "DeltaPhi[" << i << "]: " << DeltaPhi[i] << "\n";
             rOStream << "DeltaN1[" << i << "]: " << DeltaN1[i] << "\n";
             rOStream << "DeltaN2[" << i << "]: " << DeltaN2[i] << "\n";
-            rOStream << "DeltaNormalSlave[" << i << "]: " << DeltaNormalSlave[i] << "\n";
-            rOStream << "DeltaNormalMaster[" << i << "]: " << DeltaNormalMaster[i] << "\n";
-            rOStream << "DeltaCellVertex[" << i << "]: " << DeltaCellVertex[i] << "\n";
         }
-        rOStream << "Ae: "  << Ae  << "\n";
+        for (IndexType i = 0; i < DoFSizeSlaveGeometry; ++i) {
+            rOStream << "DeltaNormalSlave[" << i << "]: " << DeltaNormalSlave[i] << "\n";
+        }
+        for (IndexType i = 0; i < DoFSizeMasterGeometry; ++i) {
+            rOStream << "DeltaNormalMaster[" << i << "]: " << DeltaNormalMaster[i] << "\n";
+        }
+        if constexpr (TDim == 3) {
+            for (IndexType i = 0; i < DoFSizeDerivativesVertex; ++i) {
+                rOStream << "DeltaCellVertex[" << i << "]: " << DeltaCellVertex[i] << "\n";
+            }
+        }
+        rOStream << "Ae: " << Ae << "\n";
         for (IndexType i = 0; i < DoFSizeDerivativesDependence; ++i) {
-            rOStream <<"DeltaAe["<< i<<"]: "<< DeltaAe[i]  << " ";
+            rOStream << "DeltaAe[" << i << "]: " << DeltaAe[i] << " ";
         }
         rOStream << std::endl;
     }
@@ -879,13 +877,12 @@ private:
     }
 
     ///@}
-};  // Class DerivativeData
+}; // Class DerivativeData
 
 /**
  * @class DerivativeDataFrictional
  * @ingroup KratosCore
- * @brief This class is a derived class of DerivativeData
- * @details Includes additionally the derivatives necessary to compute the directional derivatives for the frictional conditions
+ * @brief Derived class of DerivativeData including frictional slip history and ALM tangent parameters.
  * @author Vicente Mataix Ferrandiz
  * @tparam TDim The dimension of work
  * @tparam TNumNodes The number of nodes of the slave
@@ -909,19 +906,17 @@ public:
     using GeometryDoFMatrixSlaveType = BoundedMatrix<double, TNumNodes, TDim>;
     using GeometryDoFMatrixMasterType = BoundedMatrix<double, TNumNodesMaster, TDim>;
 
-    // Size of DoFs of a not paired dependency
-    static const SizeType DoFSizeSlaveGeometry = (TNumNodes * TDim);
-    static const SizeType DoFSizeMasterGeometry = (TNumNodes * TDim);
-
-    /// Size of DoFs of a paired dependency
-    static const SizeType DoFSizePairedGeometry = DoFSizeSlaveGeometry + DoFSizeMasterGeometry;
+    // Inherit exact slave, master, and paired DoF sizes (fixes mixed TNumNodes != TNumNodesMaster bug)
+    static constexpr SizeType DoFSizeSlaveGeometry = BaseClassType::DoFSizeSlaveGeometry;
+    static constexpr SizeType DoFSizeMasterGeometry = BaseClassType::DoFSizeMasterGeometry;
+    static constexpr SizeType DoFSizePairedGeometry = BaseClassType::DoFSizePairedGeometry;
 
     ///@}
     ///@name Life Cycle
     ///@{
 
     /// Default constructor
-    DerivativeDataFrictional()= default;
+    DerivativeDataFrictional() = default;
 
     /// Destructor
     ~DerivativeDataFrictional() override = default;
@@ -933,13 +928,9 @@ public:
     /// The ALM parameters
     double TangentFactor = 0.0;
 
-    /// Displacements and velocities
-    GeometryDoFMatrixSlaveType u1old;
-    GeometryDoFMatrixMasterType u2old;
-
-    ///@}
-    ///@name Operators
-    ///@{
+    /// Previous step displacement increments
+    GeometryDoFMatrixSlaveType u1old = ZeroMatrix(TNumNodes, TDim);
+    GeometryDoFMatrixMasterType u2old = ZeroMatrix(TNumNodesMaster, TDim);
 
     ///@}
     ///@name Operations
@@ -959,7 +950,8 @@ public:
 
         TangentFactor = rCurrentProcessInfo[TANGENT_FACTOR];
 
-        noalias(u1old) = MortarUtilities::GetVariableMatrix<TDim,TNumNodes>(SlaveGeometry, DISPLACEMENT, 1) - MortarUtilities::GetVariableMatrix<TDim,TNumNodes>(SlaveGeometry, DISPLACEMENT, 2);
+        noalias(u1old) = MortarUtilities::GetVariableMatrix<TDim, TNumNodes>(SlaveGeometry, DISPLACEMENT, 1)
+                       - MortarUtilities::GetVariableMatrix<TDim, TNumNodes>(SlaveGeometry, DISPLACEMENT, 2);
     }
 
     /**
@@ -974,7 +966,8 @@ public:
     {
         BaseClassType::UpdateMasterPair(MasterGeometry, rCurrentProcessInfo);
 
-        noalias(u2old) = MortarUtilities::GetVariableMatrix<TDim,TNumNodesMaster>(MasterGeometry, DISPLACEMENT, 1) - MortarUtilities::GetVariableMatrix<TDim,TNumNodesMaster>(MasterGeometry, DISPLACEMENT, 2);
+        noalias(u2old) = MortarUtilities::GetVariableMatrix<TDim, TNumNodesMaster>(MasterGeometry, DISPLACEMENT, 1)
+                       - MortarUtilities::GetVariableMatrix<TDim, TNumNodesMaster>(MasterGeometry, DISPLACEMENT, 2);
     }
 
     ///@}
@@ -992,16 +985,14 @@ public:
     /// Print information about this object.
     void PrintInfo(std::ostream& rOStream) const override
     {
-        rOStream << "DerivativeDataFrictional " << TDim << "D with " << TNumNodes << " nodes (slave) and " << TNumNodesMaster << " nodes (master)" << std::endl;
+        rOStream << Info() << std::endl;
     }
 
     /// Print object's data.
     void PrintData(std::ostream& rOStream) const override
     {
-        // Print the base class data
         BaseClassType::PrintData(rOStream);
 
-        // Print the additional variables
         rOStream << "TangentFactor: " << TangentFactor << "\n";
         rOStream << "u1old: " << u1old << "\n";
         rOStream << "u2old: " << u2old << std::endl;
@@ -1016,7 +1007,7 @@ private:
 
     void save(Serializer& rSerializer) const override
     {
-        KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, BaseClassType );
+        KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, BaseClassType);
         rSerializer.save("TangentFactor", TangentFactor);
         rSerializer.save("u1old", u1old);
         rSerializer.save("u2old", u2old);
@@ -1024,24 +1015,19 @@ private:
 
     void load(Serializer& rSerializer) override
     {
-        KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, BaseClassType );
+        KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, BaseClassType);
         rSerializer.load("TangentFactor", TangentFactor);
         rSerializer.load("u1old", u1old);
         rSerializer.load("u2old", u2old);
     }
 
     ///@}
-};  // Class DerivativeDataFrictional
+}; // Class DerivativeDataFrictional
 
 /**
  * @class MortarOperator
  * @ingroup KratosCore
- * @brief  This is the definition of the mortar operator according to the work of Alexander Popp: https://www.lnm.mw.tum.de/staff/alexander-popp/
- * @details In particular the thesis of contact mechanics based in mortar method available at: https://mediatum.ub.tum.de/?id=1109994
- * These mortar operator are assembled as mass matrices in order to transfer information from the slave side to the master side.
- * The operators are DOperator for the slave side and MOperator for master respectively.
- * In order to compute these operators, the shape functions of both domains are necessary (using the slave side as reference), as well as the integration weight and jacobian in the integration point.
- * Popp thesis pge 50 and following
+ * @brief Definition of the mortar coupling operators D (slave) and M (master) following Popp's thesis (pp. 50-56).
  * @author Vicente Mataix Ferrandiz
  * @tparam TNumNodes The number of nodes of the slave
  * @tparam TNumNodesMaster The number of nodes of the master
@@ -1052,6 +1038,9 @@ class MortarOperator
 public:
     ///@name Type Definitions
     ///@{
+
+    /// The definition of the index type
+    using IndexType = std::size_t;
 
     /// The kinematic variables class
     using KinematicVariables = MortarKinematicVariables<TNumNodes, TNumNodesMaster>;
@@ -1077,30 +1066,25 @@ public:
     ///@name Member Variables
     ///@{
 
-    /// Mortar condition matrices - DOperator and MOperator
-    GeometryMatrixSlaveType DOperator;
-    GeometryMatrixMasterType MOperator;
-
-    ///@}
-    ///@name Operators
-    ///@{
+    /// Mortar condition matrices - DOperator (slave x slave) and MOperator (slave x master)
+    GeometryMatrixSlaveType DOperator = ZeroMatrix(TNumNodes, TNumNodes);
+    GeometryMatrixMasterType MOperator = ZeroMatrix(TNumNodes, TNumNodesMaster);
 
     ///@}
     ///@name Operations
     ///@{
 
     /**
-     * @brief This method initialized the operators
+     * @brief Initializes the D and M mortar operators to zero
      */
-    void Initialize()
+    virtual void Initialize()
     {
-        // We initialize the D and M operators
         noalias(DOperator) = ZeroMatrix(TNumNodes, TNumNodes);
         noalias(MOperator) = ZeroMatrix(TNumNodes, TNumNodesMaster);
     }
 
     /**
-     * @brief It calculates the mortar operators. Popp thesis page 56, equation 3.31 and 3.32
+     * @brief Accumulates the mortar operators at the current Gauss point (Popp thesis p. 56, eqs. 3.31-3.32)
      * @param rKinematicVariables Corresponds with the kinematic variables
      * @param rIntegrationWeight The corresponding integration weight
      */
@@ -1109,37 +1093,51 @@ public:
         const double rIntegrationWeight
         )
     {
-        /* DEFINITIONS */
-        const double det_j_slave = rKinematicVariables.DetjSlave;
+        const double weight_det_j = rKinematicVariables.DetjSlave * rIntegrationWeight;
         const Vector& phi_vector  = rKinematicVariables.PhiLagrangeMultipliers;
         const Vector& n1_vector   = rKinematicVariables.NSlave;
         const Vector& n2_vector   = rKinematicVariables.NMaster;
 
         for (IndexType i_slave = 0; i_slave < TNumNodes; ++i_slave) {
-            const double phi = phi_vector[i_slave];
+            const double weighted_phi = weight_det_j * phi_vector[i_slave];
             for (IndexType j_slave = 0; j_slave < TNumNodes; ++j_slave) {
-                DOperator(i_slave, j_slave) += det_j_slave * rIntegrationWeight * phi * n1_vector[j_slave];
+                DOperator(i_slave, j_slave) += weighted_phi * n1_vector[j_slave];
             }
-            for (IndexType j_slave = 0; j_slave < TNumNodesMaster; ++j_slave) {
-                MOperator(i_slave, j_slave) += det_j_slave * rIntegrationWeight * phi * n2_vector[j_slave];
+            for (IndexType j_master = 0; j_master < TNumNodesMaster; ++j_master) {
+                MOperator(i_slave, j_master) += weighted_phi * n2_vector[j_master];
             }
         }
     }
 
     /**
-     * @brief It calculates the POperator (Inverse(D x M))
-     * @details Popp thesis page 83 equation 3.88
+     * @brief Calculates the projection operator P = D^{-1} * M (Popp thesis p. 83, eq. 3.88)
+     * @details Includes singularity protection for partially active or zero-overlap slave elements.
      */
-    GeometryMatrixMasterType ComputePOperator()
+    GeometryMatrixMasterType ComputePOperator() const
     {
-        // We calculate the inverse of D operator
-        double auxdet;
-        GeometryMatrixSlaveType inv_D_operator;
-        MathUtils<double>::InvertMatrix(DOperator, inv_D_operator, auxdet);
+        const double tolerance = std::numeric_limits<double>::epsilon();
+        const double norm_D = norm_frobenius(DOperator);
 
-        // We calculate the P operator
-        const GeometryMatrixMasterType POperator = prod(inv_D_operator, MOperator);
+        if (norm_D <= tolerance) {
+            KRATOS_WARNING("MortarOperator")
+                << "Attempted ComputePOperator() with zero DOperator norm. Returning zero matrix." << std::endl;
+            return ZeroMatrix(TNumNodes, TNumNodesMaster);
+        }
 
+        const GeometryMatrixSlaveType normalized_D = DOperator / norm_D;
+        double auxdet = 0.0;
+        GeometryMatrixSlaveType normalized_inv_D;
+        MathUtils<double>::InvertMatrix(normalized_D, normalized_inv_D, auxdet, -1.0);
+
+        if (std::abs(auxdet) <= tolerance) {
+            KRATOS_WARNING("MortarOperator")
+                << "Singular DOperator encountered in ComputePOperator() (normalized det = "
+                << auxdet << "). Returning zero matrix." << std::endl;
+            return ZeroMatrix(TNumNodes, TNumNodesMaster);
+        }
+
+        GeometryMatrixMasterType POperator;
+        noalias(POperator) = (1.0 / norm_D) * prod(normalized_inv_D, MOperator);
         return POperator;
     }
 
@@ -1158,13 +1156,12 @@ public:
     /// Print information about this object.
     virtual void PrintInfo(std::ostream& rOStream) const
     {
-        rOStream << "MortarOperator with " << TNumNodes << " nodes (slave) and " << TNumNodesMaster << " nodes (master)" << std::endl;
+        rOStream << Info() << std::endl;
     }
 
     /// Print object's data.
     virtual void PrintData(std::ostream& rOStream) const
     {
-        // Print the base class data
         rOStream << "DOperator: " << DOperator << "\n";
         rOStream << "MOperator: " << MOperator << std::endl;
     }
@@ -1194,8 +1191,7 @@ private:
 /**
  * @class MortarOperatorWithDerivatives
  * @ingroup KratosCore
- * @brief  This class derives from the MortarOperator class and it includes the derived operators.
- * @details The derived operators are defined in each DoF of each domain, which means TNumNodes x TDim x 2 derivatives definitions in order to compute all the necessary derivatives. Popp thesis page 102 and following
+ * @brief Derives from MortarOperator and includes directional derivatives of D and M across all paired DoFs (Popp thesis p. 102+).
  * @author Vicente Mataix Ferrandiz
  * @tparam TDim The dimension of work
  * @tparam TNumNodes The number of nodes of the slave
@@ -1223,10 +1219,10 @@ public:
     using DerivativeDataFrictionalType = DerivativeDataFrictional<TDim, TNumNodes, TNumNodesMaster>;
 
     /// The type for frictionless derivative data
-    using DerivativeFrictionalessDataType = DerivativeData<TDim, TNumNodes, TNumNodesMaster>;
+    using DerivativeFrictionlessDataType = DerivativeData<TDim, TNumNodes, TNumNodesMaster>;
 
     /// The type for derivative data, determined by the presence of friction
-    using DerivativeDataType = typename std::conditional<TFrictional, DerivativeDataFrictionalType, DerivativeFrictionalessDataType>::type;
+    using DerivativeDataType = typename std::conditional<TFrictional, DerivativeDataFrictionalType, DerivativeFrictionlessDataType>::type;
 
     /// The bounded matrix employed class for slave geometry
     using GeometryMatrixSlaveType = BoundedMatrix<double, TNumNodes, TNumNodes>;
@@ -1235,12 +1231,10 @@ public:
     using GeometryMatrixMasterType = BoundedMatrix<double, TNumNodes, TNumNodesMaster>;
 
     // Auxiliary sizes
-    static const SizeType DoFSizeSlaveGeometry = (TNumNodes * TDim);
-    static const SizeType DoFSizeMasterGeometry = (TNumNodesMaster * TDim);
-
-    static const SizeType DoFSizePairedGeometry = DoFSizeSlaveGeometry + DoFSizeMasterGeometry;
-
-    static const SizeType DoFSizeDerivativesDependence = (TDim == 2) ? DoFSizeSlaveGeometry : DoFSizePairedGeometry;
+    static constexpr SizeType DoFSizeSlaveGeometry = (TNumNodes * TDim);
+    static constexpr SizeType DoFSizeMasterGeometry = (TNumNodesMaster * TDim);
+    static constexpr SizeType DoFSizePairedGeometry = DoFSizeSlaveGeometry + DoFSizeMasterGeometry;
+    static constexpr SizeType DoFSizeDerivativesDependence = (TDim == 2) ? DoFSizeSlaveGeometry : DoFSizePairedGeometry;
 
     /// Counted pointer of MortarOperatorWithDerivatives
     KRATOS_CLASS_POINTER_DEFINITION( MortarOperatorWithDerivatives );
@@ -1264,39 +1258,29 @@ public:
     array_1d<GeometryMatrixMasterType, DoFSizePairedGeometry> DeltaMOperator;
 
     ///@}
-    ///@name Operators
-    ///@{
-
-    ///@}
     ///@name Operations
     ///@{
 
     /**
-     * @brief This method initialized the operators
+     * @brief Initializes D, M, DeltaD, and DeltaM operators to zero
      */
-    void Initialize()
+    void Initialize() override
     {
         BaseClassType::Initialize();
 
-        // Auxiliary zero matrix
         const GeometryMatrixSlaveType aux_zero_slave = ZeroMatrix(TNumNodes, TNumNodes);
         const GeometryMatrixMasterType aux_zero_master = ZeroMatrix(TNumNodes, TNumNodesMaster);
 
-        // We initialize the D and M derivatives operators
-        for (IndexType i = 0; i < DoFSizeSlaveGeometry; ++i) {
+        for (IndexType i = 0; i < DoFSizePairedGeometry; ++i) {
             noalias(DeltaDOperator[i]) = aux_zero_slave;
             noalias(DeltaMOperator[i]) = aux_zero_master;
-        }
-        for (IndexType i = 0; i < DoFSizeMasterGeometry; ++i) {
-            noalias(DeltaDOperator[i + DoFSizeSlaveGeometry]) = aux_zero_slave;
-            noalias(DeltaMOperator[i + DoFSizeSlaveGeometry]) = aux_zero_master;
         }
     }
 
     /**
-     * @brief It calculates the mortar operators
-     * @details Popp thesis page 102 equation equation 4.32 and 4.33 / 4.37 and 4.38
+     * @brief Accumulates the mortar operators and their directional derivatives (Popp thesis p. 102, eqs. 4.32-4.38)
      * @param rKinematicVariables Corresponds with the kinematic variables
+     * @param rDerivativeData Directional derivative data
      * @param rIntegrationWeight The corresponding integration weight
      */
     void CalculateDeltaMortarOperators(
@@ -1305,55 +1289,47 @@ public:
         const double rIntegrationWeight
         )
     {
-        /* DEFINITIONS */
         const double det_j_slave = rKinematicVariables.DetjSlave;
+        const double weight_det_j = det_j_slave * rIntegrationWeight;
         const Vector& vector_phi = rKinematicVariables.PhiLagrangeMultipliers;
         const Vector& vector_n1  = rKinematicVariables.NSlave;
         const Vector& vector_n2  = rKinematicVariables.NMaster;
 
         // Derivatives
-        const array_1d<double, DoFSizeDerivativesDependence>& delta_det_j_slave = rDerivativeData.DeltaDetjSlave;
-        const array_1d<array_1d<double, TNumNodes >, DoFSizeDerivativesDependence>& delta_phi = rDerivativeData.DeltaPhi;
-        const array_1d<array_1d<double, TNumNodes >, DoFSizeDerivativesDependence>& delta_n1  = rDerivativeData.DeltaN1;
-        const array_1d<array_1d<double, TNumNodesMaster >, DoFSizeDerivativesDependence>& delta_n2  = rDerivativeData.DeltaN2;
+        const auto& delta_det_j_slave = rDerivativeData.DeltaDetjSlave;
+        const auto& delta_phi         = rDerivativeData.DeltaPhi;
+        const auto& delta_n1          = rDerivativeData.DeltaN1;
+        const auto& delta_n2          = rDerivativeData.DeltaN2;
 
         for (IndexType i_node = 0; i_node < TNumNodes; ++i_node) {
             const double phi = vector_phi[i_node];
+            const double w_phi = weight_det_j * phi;
 
             for (IndexType j_node = 0; j_node < TNumNodes; ++j_node) {
                 const double n1 = vector_n1[j_node];
+                const double phi_n1 = phi * n1;
 
-                BaseClassType::DOperator(i_node, j_node) += det_j_slave * rIntegrationWeight * phi * n1;
+                BaseClassType::DOperator(i_node, j_node) += w_phi * n1;
 
-                for (IndexType i = 0; i < DoFSizeSlaveGeometry; ++i) {
-                    DeltaDOperator[i](i_node, j_node) += delta_det_j_slave[i] * rIntegrationWeight * phi* n1
-                                                       + det_j_slave * rIntegrationWeight * delta_phi[i][i_node] * n1
-                                                       + det_j_slave * rIntegrationWeight * phi* delta_n1[i][j_node];
-                }
-                if constexpr (TDim == 3) {
-                    for (IndexType i = DoFSizeSlaveGeometry; i < DoFSizePairedGeometry; ++i) {
-                        DeltaDOperator[i](i_node, j_node) += det_j_slave * rIntegrationWeight * phi * delta_n1[i][j_node];
-                        DeltaDOperator[i](i_node, j_node) += delta_det_j_slave[i] * rIntegrationWeight * phi * n1;
-                        DeltaDOperator[i](i_node, j_node) += det_j_slave * rIntegrationWeight * delta_phi[i][i_node] * n1;
-                    }
+                for (IndexType i = 0; i < DoFSizeDerivativesDependence; ++i) {
+                    DeltaDOperator[i](i_node, j_node) += rIntegrationWeight * (
+                        delta_det_j_slave[i] * phi_n1
+                        + det_j_slave * (delta_phi[i][i_node] * n1 + phi * delta_n1[i][j_node])
+                    );
                 }
             }
-            for (IndexType j_node = 0; j_node < TNumNodesMaster; ++j_node) {
-                const double n2 = vector_n2[j_node];
 
-                BaseClassType::MOperator(i_node, j_node) += det_j_slave * rIntegrationWeight * phi * n2;
+            for (IndexType j_master = 0; j_master < TNumNodesMaster; ++j_master) {
+                const double n2 = vector_n2[j_master];
+                const double phi_n2 = phi * n2;
 
-                for (IndexType i = 0; i < DoFSizeSlaveGeometry; ++i) {
-                    DeltaMOperator[i](i_node, j_node) += delta_det_j_slave[i] * rIntegrationWeight * phi* n2
-                                                       + det_j_slave * rIntegrationWeight * delta_phi[i][i_node] * n2
-                                                       + det_j_slave * rIntegrationWeight * phi* delta_n2[i][j_node];
-                }
-                if constexpr (TDim == 3) {
-                    for (IndexType i = DoFSizeSlaveGeometry; i < DoFSizePairedGeometry; ++i) {
-                        DeltaMOperator[i](i_node, j_node) += det_j_slave * rIntegrationWeight * phi * delta_n2[i][j_node];
-                        DeltaMOperator[i](i_node, j_node) += delta_det_j_slave[i] * rIntegrationWeight * phi * n2;
-                        DeltaMOperator[i](i_node, j_node) += det_j_slave * rIntegrationWeight * delta_phi[i][i_node] * n2;
-                    }
+                BaseClassType::MOperator(i_node, j_master) += w_phi * n2;
+
+                for (IndexType i = 0; i < DoFSizeDerivativesDependence; ++i) {
+                    DeltaMOperator[i](i_node, j_master) += rIntegrationWeight * (
+                        delta_det_j_slave[i] * phi_n2
+                        + det_j_slave * (delta_phi[i][i_node] * n2 + phi * delta_n2[i][j_master])
+                    );
                 }
             }
         }
@@ -1374,18 +1350,16 @@ public:
     /// Print information about this object.
     void PrintInfo(std::ostream& rOStream) const override
     {
-        rOStream << "MortarOperatorWithDerivatives in " << TDim << "D with " << TNumNodes << " nodes (slave) and " << TNumNodesMaster << " nodes (master)" << std::endl;
+        rOStream << Info() << std::endl;
     }
 
     /// Print object's data.
     void PrintData(std::ostream& rOStream) const override
     {
-        // Print the base class data
         BaseClassType::PrintData(rOStream);
 
-        // Print the additional variables
-        for (IndexType i = 0; i < TNumNodes * TDim; ++i) {
-            rOStream << "DeltaDOperator_" << i << ": " << DeltaDOperator[i] << std::endl;
+        for (IndexType i = 0; i < DoFSizePairedGeometry; ++i) {
+            rOStream << "DeltaDOperator_" << i << ": " << DeltaDOperator[i] << "\n";
             rOStream << "DeltaMOperator_" << i << ": " << DeltaMOperator[i] << std::endl;
         }
     }
@@ -1399,14 +1373,14 @@ private:
 
     void save(Serializer& rSerializer) const override
     {
-        KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, BaseClassType );
+        KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, BaseClassType);
         rSerializer.save("DeltaDOperator", DeltaDOperator);
         rSerializer.save("DeltaMOperator", DeltaMOperator);
     }
 
     void load(Serializer& rSerializer) override
     {
-        KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, BaseClassType );
+        KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, BaseClassType);
         rSerializer.load("DeltaDOperator", DeltaDOperator);
         rSerializer.load("DeltaMOperator", DeltaMOperator);
     }
@@ -1417,10 +1391,9 @@ private:
 /**
  * @class DualLagrangeMultiplierOperators
  * @ingroup KratosCore
- * @brief  This is the definition dual lagrange multiplier operators according to the work of Alexander Popp: https://www.lnm.mw.tum.de/staff/alexander-popp/
- * @details In particular the thesis of contact mechanics based in mortar method available at: https://mediatum.ub.tum.de/?id=1109994
- * In order to compute the dual LM shape function the Ae operator must be computed, which depends of the Me and De operators. Phi = Ae * NSlave.  In a similar way to the mortar operators, the De corresponds with a diagonal operator and Me with a sparse operator respectively. Ae = De * inv(Me)
- * Popp thesis page 69 and following
+ * @brief Dual Lagrange Multiplier operators De, Me, and Ae = De * Me^{-1} following Popp's thesis (p. 69+).
+ * @details Both De and Me act strictly on the slave shape function space (TNumNodes x TNumNodes), even when
+ *          paired with a master geometry of different node count TNumNodesMaster.
  * @author Vicente Mataix Ferrandiz
  * @tparam TNumNodes The number of nodes of the slave
  * @tparam TNumNodesMaster The number of nodes of the master
@@ -1438,7 +1411,7 @@ public:
     /// The kinematic variables class
     using KinematicVariables = MortarKinematicVariables<TNumNodes, TNumNodesMaster>;
 
-    /// The bounded matrix employed class
+    /// Slave-side square matrix type (TNumNodes x TNumNodes)
     using GeometryMatrixType = BoundedMatrix<double, TNumNodes, TNumNodes>;
 
     /// Counted pointer of DualLagrangeMultiplierOperators
@@ -1458,30 +1431,25 @@ public:
     ///@name Member Variables
     ///@{
 
-    /// The auxiliary operators needed to build the dual LM Ae operator
-    GeometryMatrixType Me, De;
-
-    ///@}
-    ///@name Operators
-    ///@{
+    /// Auxiliary slave-side operators needed to build Ae = De * inv(Me) (both MUST be TNumNodes x TNumNodes)
+    GeometryMatrixType De = ZeroMatrix(TNumNodes, TNumNodes);
+    GeometryMatrixType Me = ZeroMatrix(TNumNodes, TNumNodes);
 
     ///@}
     ///@name Operations
     ///@{
 
     /**
-     * @brief This method initialized the operators
+     * @brief Initializes the De and Me slave operators to zero
      */
-    void Initialize()
+    virtual void Initialize()
     {
-        // We initialize the De and Me operators
         noalias(Me) = ZeroMatrix(TNumNodes, TNumNodes);
         noalias(De) = ZeroMatrix(TNumNodes, TNumNodes);
     }
 
     /**
-     * @brief Calculates the Ae components necessary to compute the Phi_LagrangeMultipliers shape functions.
-     * @details For that it integrates De and Me. Popp thesis page 70 eq. 3.65
+     * @brief Accumulates De and Me on the slave integration segment (Popp thesis p. 70, eq. 3.65)
      * @param rKinematicVariables The kinematic variables
      * @param rIntegrationWeight The integration weight considered
      */
@@ -1490,38 +1458,46 @@ public:
         const double rIntegrationWeight
         )
     {
-        /* DEFINITIONS */
         const Vector& n1 = rKinematicVariables.NSlave;
-        const double det_j = rKinematicVariables.DetjSlave;
+        const double weight_det_j = rIntegrationWeight * rKinematicVariables.DetjSlave;
 
-        noalias(De) += rIntegrationWeight * (ComputeDe(n1, det_j));
-        noalias(Me) += rIntegrationWeight * det_j * outer_prod(n1, n1);
+        for (IndexType i = 0; i < TNumNodes; ++i) {
+            const double n1_i = n1[i];
+            const double w_n1_i = weight_det_j * n1_i;
+            De(i, i) += w_n1_i;
+            Me(i, i) += w_n1_i * n1_i;
+            for (IndexType j = i + 1; j < TNumNodes; ++j) {
+                const double val = w_n1_i * n1[j];
+                Me(i, j) += val;
+                Me(j, i) += val;
+            }
+        }
     }
 
     /**
-     * @brief Calculates the matrix Ae. To avoid problems in the inversion the matrix is normalized
-     * @details Popp thesis page 70. Equation 3.65
-     * @param Ae The dual Lagrange Multiplier operator
+     * @brief Calculates the dual transformation matrix Ae = De * Me^{-1} with Frobenius normalization.
+     * @details Falls back to IdentityMatrix(TNumNodes) (standard Lagrange multipliers) and returns false
+     *          if Me is zero or poorly conditioned.
+     * @param Ae Output dual Lagrange Multiplier coefficient matrix
      */
-    bool CalculateAe(GeometryMatrixType& Ae)
+    bool CalculateAe(GeometryMatrixType& Ae) const
     {
         const double tolerance = std::numeric_limits<double>::epsilon();
-
-        // We compute the norm
         const double norm_me = norm_frobenius(Me);
 
-        // Now we normalize the matrix
         if (norm_me >= tolerance) {
-            const GeometryMatrixType normalized_Me = Me/norm_me;
+            const GeometryMatrixType normalized_Me = Me / norm_me;
 
-            // We compute the normalized inverse
-            double aux_det;
+            double aux_det = 0.0;
             GeometryMatrixType normalized_inv_Me;
             MathUtils<double>::InvertMatrix(normalized_Me, normalized_inv_Me, aux_det, -1.0);
-            const bool good_condition_number = MathUtils<double>::CheckConditionNumber(normalized_Me, normalized_inv_Me, tolerance, false);
-            if (good_condition_number) {
-                noalias(Ae) = (1.0/norm_me) * prod(De, normalized_inv_Me);
-                return true;
+            if (std::abs(aux_det) >= tolerance) {
+                const bool good_condition_number = MathUtils<double>::CheckConditionNumber(
+                    normalized_Me, normalized_inv_Me, tolerance, false);
+                if (good_condition_number) {
+                    noalias(Ae) = (1.0 / norm_me) * prod(De, normalized_inv_Me);
+                    return true;
+                }
             }
         }
 
@@ -1530,9 +1506,9 @@ public:
     }
 
     /**
-     * @brief Calculates the matrix De
-     * @param N1 The shape function
-     * @param detJ The jacobian of the geometry
+     * @brief Helper to compute diagonal matrix De = diag(detJ * N1)
+     * @param N1 The slave shape function vector
+     * @param detJ The Jacobian determinant of the slave geometry
      */
     template<class TArray>
     GeometryMatrixType ComputeDe(
@@ -1540,16 +1516,11 @@ public:
         const double detJ
         ) const
     {
-        GeometryMatrixType De;
-
+        GeometryMatrixType de_mat = ZeroMatrix(TNumNodes, TNumNodes);
         for (IndexType i = 0; i < TNumNodes; ++i) {
-            for (IndexType j = 0; j < TNumNodes; ++j) {
-                if (i == j) De(i,i) = detJ * N1[i];
-                else De(i,j) = 0.0;
-            }
+            de_mat(i, i) = detJ * N1[i];
         }
-
-        return De;
+        return de_mat;
     }
 
     ///@}
@@ -1567,14 +1538,13 @@ public:
     /// Print information about this object.
     virtual void PrintInfo(std::ostream& rOStream) const
     {
-        rOStream << "DualLagrangeMultiplierOperators with " << TNumNodes << " nodes (slave) and " << TNumNodesMaster << " nodes (master)" << std::endl;
+        rOStream << Info() << std::endl;
     }
 
     /// Print object's data.
-    virtual void PrintData(std::ostream& rOStream) const 
+    virtual void PrintData(std::ostream& rOStream) const
     {
-        // Print the base class data
-        rOStream << "Me: " << Me << std::endl;
+        rOStream << "Me: " << Me << "\n";
         rOStream << "De: " << De << std::endl;
     }
 
@@ -1598,14 +1568,12 @@ private:
     }
 
     ///@}
-
 }; // Class DualLagrangeMultiplierOperators
 
 /**
  * @class DualLagrangeMultiplierOperatorsWithDerivatives
  * @ingroup KratosCore
- * @brief  This is the definition dual lagrange multiplier operators including the derivatives.
- * @details It is based in the same work as the previous class. In this case it computes the derivatives in order to compute the directionald erivative of the dual shape functions. Popp thesis page 111 and following
+ * @brief Dual Lagrange Multiplier operators including directional derivatives DeltaDe, DeltaMe, and DeltaAe (Popp thesis p. 111+).
  * @author Vicente Mataix Ferrandiz
  * @tparam TDim The dimension of work
  * @tparam TNumNodes The number of nodes of the slave
@@ -1633,22 +1601,19 @@ public:
     using DerivativeDataFrictionalType = DerivativeDataFrictional<TDim, TNumNodes, TNumNodesMaster>;
 
     /// The type for frictionless derivative data
-    using DerivativeFrictionalessDataType = DerivativeData<TDim, TNumNodes, TNumNodesMaster>;
+    using DerivativeFrictionlessDataType = DerivativeData<TDim, TNumNodes, TNumNodesMaster>;
 
     /// The type for derivative data, determined by the presence of friction
-    using DerivativeDataType = typename std::conditional<TFrictional, DerivativeDataFrictionalType, DerivativeFrictionalessDataType>::type;
+    using DerivativeDataType = typename std::conditional<TFrictional, DerivativeDataFrictionalType, DerivativeFrictionlessDataType>::type;
 
-    /// The bounded matrix employed class for geometry
+    /// Slave-side square matrix type (TNumNodes x TNumNodes)
     using GeometryMatrixType = BoundedMatrix<double, TNumNodes, TNumNodes>;
 
     // Auxiliary sizes
-    static const SizeType DoFSizeSlaveGeometry = (TNumNodes * TDim);
-
-    static const SizeType DoFSizeMasterGeometry = (TNumNodesMaster * TDim);
-
-    static const SizeType DoFSizePairedGeometry = DoFSizeSlaveGeometry + DoFSizeMasterGeometry;
-
-    static const SizeType DoFSizeDerivativesDependence = (TDim == 2) ? DoFSizeSlaveGeometry : DoFSizePairedGeometry;
+    static constexpr SizeType DoFSizeSlaveGeometry = (TNumNodes * TDim);
+    static constexpr SizeType DoFSizeMasterGeometry = (TNumNodesMaster * TDim);
+    static constexpr SizeType DoFSizePairedGeometry = DoFSizeSlaveGeometry + DoFSizeMasterGeometry;
+    static constexpr SizeType DoFSizeDerivativesDependence = (TDim == 2) ? DoFSizeSlaveGeometry : DoFSizePairedGeometry;
 
     /// Counted pointer of DualLagrangeMultiplierOperatorsWithDerivatives
     KRATOS_CLASS_POINTER_DEFINITION( DualLagrangeMultiplierOperatorsWithDerivatives );
@@ -1667,26 +1632,22 @@ public:
     ///@name Member Variables
     ///@{
 
-    // Derivatives matrices
-    array_1d<GeometryMatrixType, DoFSizeDerivativesDependence> DeltaMe, DeltaDe;
-
-    ///@}
-    ///@name Operators
-    ///@{
+    // Directional derivative matrices of Me and De (each TNumNodes x TNumNodes)
+    array_1d<GeometryMatrixType, DoFSizeDerivativesDependence> DeltaMe;
+    array_1d<GeometryMatrixType, DoFSizeDerivativesDependence> DeltaDe;
 
     ///@}
     ///@name Operations
     ///@{
 
     /**
-     * @brief This method initialized the operators
+     * @brief Initializes Me, De, DeltaMe, and DeltaDe to zero
      */
-    void Initialize()
+    void Initialize() override
     {
         BaseClassType::Initialize();
 
-        // Derivatives matrices
-	    const BoundedMatrix<double, TNumNodes, TNumNodes> zeromatrix = ZeroMatrix(TNumNodes, TNumNodes);
+        const GeometryMatrixType zeromatrix = ZeroMatrix(TNumNodes, TNumNodes);
         for (IndexType i = 0; i < DoFSizeDerivativesDependence; ++i) {
             noalias(DeltaMe[i]) = zeromatrix;
             noalias(DeltaDe[i]) = zeromatrix;
@@ -1694,8 +1655,7 @@ public:
     }
 
     /**
-     * @brief Calculates the Ae components and its derivatives necessary to compute the Phi_LagrangeMultipliers shape functions.
-     * @details Popp thesis page 112 eq. 4.59
+     * @brief Accumulates De, Me, DeltaDe, and DeltaMe at the current Gauss point (Popp thesis p. 112, eq. 4.59)
      * @param rKinematicVariables The kinematic variables
      * @param rDerivativeData The data containing the derivatives
      * @param rIntegrationWeight The integration weight considered
@@ -1706,57 +1666,76 @@ public:
         const double rIntegrationWeight
         )
     {
-        /* DEFINITIONS */
         const double det_j_slave = rKinematicVariables.DetjSlave;
+        const double weight_det_j = rIntegrationWeight * det_j_slave;
         const Vector& n1 = rKinematicVariables.NSlave;
 
         BaseClassType::CalculateAeComponents(rKinematicVariables, rIntegrationWeight);
 
-        for (IndexType i = 0; i < DoFSizeDerivativesDependence; ++i) {
-            const double delta_det_j = rDerivativeData.DeltaDetjSlave[i];
-            const array_1d<double, TNumNodes>& delta_n1 = rDerivativeData.DeltaN1[i];
+        for (IndexType d = 0; d < DoFSizeDerivativesDependence; ++d) {
+            const double w_delta_det_j = rIntegrationWeight * rDerivativeData.DeltaDetjSlave[d];
+            const array_1d<double, TNumNodes>& delta_n1 = rDerivativeData.DeltaN1[d];
+            GeometryMatrixType& r_delta_de = DeltaDe[d];
+            GeometryMatrixType& r_delta_me = DeltaMe[d];
 
-            noalias(DeltaDe[i]) += rIntegrationWeight * this->ComputeDe( n1, delta_det_j )
-                                +  rIntegrationWeight * this->ComputeDe( delta_n1, det_j_slave );
+            for (IndexType a = 0; a < TNumNodes; ++a) {
+                const double n1_a = n1[a];
+                const double dn1_a = delta_n1[a];
 
-            noalias(DeltaMe[i]) += rIntegrationWeight * delta_det_j * outer_prod(n1, n1)
-                                +  rIntegrationWeight * det_j_slave * (outer_prod(delta_n1, n1) + outer_prod(n1, delta_n1));
+                r_delta_de(a, a) += w_delta_det_j * n1_a + weight_det_j * dn1_a;
+                r_delta_me(a, a) += w_delta_det_j * n1_a * n1_a + 2.0 * weight_det_j * dn1_a * n1_a;
+
+                for (IndexType b = a + 1; b < TNumNodes; ++b) {
+                    const double val = w_delta_det_j * n1_a * n1[b]
+                                     + weight_det_j * (dn1_a * n1[b] + n1_a * delta_n1[b]);
+                    r_delta_me(a, b) += val;
+                    r_delta_me(b, a) += val;
+                }
+            }
         }
     }
 
     /**
-     * @brief Calculates the matrix DeltaAe.
-     * @details Popp thesis page 112 equation 4.58
-     * @param rDerivativeData The data containing the derivatives
+     * @brief Calculates Ae and DeltaAe (Popp thesis p. 112, eq. 4.58)
+     * @details Protects against zero-overlap division by zero and resets Ae = I, DeltaAe = 0 if Me is singular.
+     * @param rDerivativeData The data containing Ae and DeltaAe
      */
-    bool CalculateDeltaAe(DerivativeDataType& rDerivativeData)
+    bool CalculateDeltaAe(DerivativeDataType& rDerivativeData) const
     {
         const double tolerance = std::numeric_limits<double>::epsilon();
-
-        // We compute the norm
         const double norm_Me = norm_frobenius(BaseClassType::Me);
 
-        // Now we normalize the matrix
-        const GeometryMatrixType normalized_Me = BaseClassType::Me/norm_Me;
+        const auto set_fallback_identity = [&rDerivativeData]() {
+            noalias(rDerivativeData.Ae) = IdentityMatrix(TNumNodes);
+            const GeometryMatrixType zero_mat = ZeroMatrix(TNumNodes, TNumNodes);
+            for (IndexType i = 0; i < DoFSizeDerivativesDependence; ++i) {
+                noalias(rDerivativeData.DeltaAe[i]) = zero_mat;
+            }
+        };
 
-        // We compute the normalized inverse
-        double aux_det;
-        GeometryMatrixType normalized_inv_Me;
-        MathUtils<double>::InvertMatrix(normalized_Me, normalized_inv_Me, aux_det, -1.0);
-        const bool good_condition_number = MathUtils<double>::CheckConditionNumber(normalized_Me, normalized_inv_Me, tolerance, false);
-        if (!good_condition_number) {
+        if (norm_Me < tolerance) {
+            set_fallback_identity();
             return false;
         }
 
-        // Now we compute the inverse
-        const GeometryMatrixType inv_Me = normalized_inv_Me/norm_Me;
+        const GeometryMatrixType normalized_Me = BaseClassType::Me / norm_Me;
 
+        double aux_det = 0.0;
+        GeometryMatrixType normalized_inv_Me;
+        MathUtils<double>::InvertMatrix(normalized_Me, normalized_inv_Me, aux_det, -1.0);
+        if (std::abs(aux_det) < tolerance ||
+            !MathUtils<double>::CheckConditionNumber(normalized_Me, normalized_inv_Me, tolerance, false)) {
+            set_fallback_identity();
+            return false;
+        }
+
+        const GeometryMatrixType inv_Me = normalized_inv_Me / norm_Me;
         noalias(rDerivativeData.Ae) = prod(BaseClassType::De, inv_Me);
 
-        array_1d<GeometryMatrixType , DoFSizeDerivativesDependence>& delta_Ae = rDerivativeData.DeltaAe;
-
+        auto& delta_Ae = rDerivativeData.DeltaAe;
+        GeometryMatrixType aux_matrix;
         for (IndexType i = 0; i < DoFSizeDerivativesDependence; ++i) {
-            const GeometryMatrixType aux_matrix = DeltaDe[i] - prod(rDerivativeData.Ae, DeltaMe[i]);
+            noalias(aux_matrix) = DeltaDe[i] - prod(rDerivativeData.Ae, DeltaMe[i]);
             noalias(delta_Ae[i]) = prod(aux_matrix, inv_Me);
         }
 
@@ -1778,18 +1757,16 @@ public:
     /// Print information about this object.
     void PrintInfo(std::ostream& rOStream) const override
     {
-        rOStream << "DualLagrangeMultiplierOperatorsWithDerivatives in " << TDim << "D with " << TNumNodes << " nodes (slave) and " << TNumNodesMaster << " nodes (master). Frictional: " << TFrictional << std::endl;
+        rOStream << Info() << std::endl;
     }
 
     /// Print object's data.
     void PrintData(std::ostream& rOStream) const override
     {
-        // Print the base class data
         BaseClassType::PrintData(rOStream);
 
-        // Derivatives matrices
         for (IndexType i = 0; i < DoFSizeDerivativesDependence; ++i) {
-            rOStream << "DeltaMe_" << i << ": " << DeltaMe[i] << std::endl;
+            rOStream << "DeltaMe_" << i << ": " << DeltaMe[i] << "\n";
             rOStream << "DeltaDe_" << i << ": " << DeltaDe[i] << std::endl;
         }
     }
@@ -1803,27 +1780,25 @@ private:
 
     void save(Serializer& rSerializer) const override
     {
-        KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, BaseClassType );
+        KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, BaseClassType);
         rSerializer.save("DeltaMe", DeltaMe);
         rSerializer.save("DeltaDe", DeltaDe);
     }
 
     void load(Serializer& rSerializer) override
     {
-        KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, BaseClassType );
+        KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, BaseClassType);
         rSerializer.load("DeltaMe", DeltaMe);
         rSerializer.load("DeltaDe", DeltaDe);
     }
 
     ///@}
-
 }; // Class DualLagrangeMultiplierOperatorsWithDerivatives
 
 /**
  * @class PointBelong
  * @ingroup KratosCore
- * @brief Custom Point container to be used by the mapper
- * @details This point which is a derived class of the standard point, contains the variable mBelongs. This variable is a "hash" that can be used to determine where in which intersections the point belongs
+ * @brief Custom Point container storing the intersection belonging hash used during 2D/3D mortar segmentation.
  * @author Vicente Mataix Ferrandiz
  * @tparam TNumNodes The number of nodes of the slave
  * @tparam TNumNodesMaster The number of nodes of the master
@@ -1836,8 +1811,16 @@ public:
     ///@name Type Definitions
     ///@{
 
-    /// The belonging type
-    using BelongType = typename std::conditional<TNumNodes == 2, PointBelongsLine2D2N, typename std::conditional<TNumNodes == 3, typename std::conditional<TNumNodesMaster == 3, PointBelongsTriangle3D3N, PointBelongsTriangle3D3NQuadrilateral3D4N>::type, typename std::conditional<TNumNodesMaster == 3, PointBelongsQuadrilateral3D4NTriangle3D3N, PointBelongsQuadrilateral3D4N>::type>::type>::type;
+    /// The belonging enum type selected from (TNumNodes, TNumNodesMaster)
+    using BelongType = typename std::conditional<
+        TNumNodes == 2,
+        PointBelongsLine2D2N,
+        typename std::conditional<
+            TNumNodes == 3,
+            typename std::conditional<TNumNodesMaster == 3, PointBelongsTriangle3D3N, PointBelongsTriangle3D3NQuadrilateral3D4N>::type,
+            typename std::conditional<TNumNodesMaster == 3, PointBelongsQuadrilateral3D4NTriangle3D3N, PointBelongsQuadrilateral3D4N>::type
+        >::type
+    >::type;
 
     /// Counted pointer of PointBelong
     KRATOS_CLASS_POINTER_DEFINITION( PointBelong );
@@ -1846,35 +1829,31 @@ public:
     ///@name Life Cycle
     ///@{
 
-    /// Default constructors
-    PointBelong():
-        Point()
+    /// Default constructor
+    PointBelong()
+        : Point()
     {}
 
     /// Constructor with coordinates
-    PointBelong(const array_1d<double, 3> Coords):
-        Point(Coords)
+    explicit PointBelong(const array_1d<double, 3>& Coords)
+        : Point(Coords)
     {}
 
     /// Constructor with coordinates and belonging type
-    PointBelong(const array_1d<double, 3> Coords, const BelongType& ThisBelongs):
-        Point(Coords),
-        mBelongs(ThisBelongs)
+    PointBelong(const array_1d<double, 3>& Coords, const BelongType& ThisBelongs)
+        : Point(Coords),
+          mBelongs(ThisBelongs)
     {}
 
-    /// Destructor.
-    ~PointBelong() override= default;
-
-    ///@}
-    ///@name Operators
-    ///@{
+    /// Destructor
+    ~PointBelong() override = default;
 
     ///@}
     ///@name Operations
     ///@{
 
     /**
-     * @brief This method allows to set where the point belongs
+     * @brief Sets where the point belongs
      */
     void SetBelong(BelongType ThisBelongs)
     {
@@ -1882,7 +1861,7 @@ public:
     }
 
     /**
-     * @brief This method recovers where the point belongs
+     * @brief Recovers where the point belongs
      */
     BelongType GetBelong() const
     {
@@ -1904,17 +1883,14 @@ public:
     /// Print information about this object.
     void PrintInfo(std::ostream& rOStream) const override
     {
-        rOStream << "PointBelong with " << TNumNodes << " nodes (slave) and " << TNumNodesMaster << " nodes (master)" << std::endl;
+        rOStream << Info() << std::endl;
     }
 
     /// Print object's data.
     void PrintData(std::ostream& rOStream) const override
     {
-        // Print the base class data
         Point::PrintData(rOStream);
-
-        // Print the belonging type
-        rOStream << "BelongType:" << static_cast<int>(mBelongs) << std::endl;
+        rOStream << "BelongType: " << static_cast<int>(mBelongs) << std::endl;
     }
 
     ///@}
@@ -1922,7 +1898,7 @@ private:
     ///@name Member Variables
     ///@{
 
-    BelongType mBelongs; /// To know if the point belongs to the master/slave/intersection (just 3D) side
+    BelongType mBelongs{}; /// To know if the point belongs to the master/slave/intersection (3D) side
 
     ///@}
 }; // Class PointBelong
@@ -1936,13 +1912,15 @@ private:
 /// input stream function
 template< const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
 inline std::istream& operator >> (std::istream& rIStream,
-                                  MortarKinematicVariables<TNumNodes,TNumNodesMaster>& rThis)
-                                  {return rIStream;};
+                                  MortarKinematicVariables<TNumNodes, TNumNodesMaster>& rThis)
+{
+    return rIStream;
+}
 
 /// output stream function
 template< const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
 inline std::ostream& operator << (std::ostream& rOStream,
-                                  const MortarKinematicVariables<TNumNodes,TNumNodesMaster>& rThis)
+                                  const MortarKinematicVariables<TNumNodes, TNumNodesMaster>& rThis)
 {
     rThis.PrintInfo(rOStream);
     rOStream << std::endl;
@@ -1951,18 +1929,20 @@ inline std::ostream& operator << (std::ostream& rOStream,
     return rOStream;
 }
 
-// MortarKinematicVariablesWithDerivatives class
+// MortarKinematicVariablesWithDerivatives class (fixed missing TDim template parameter)
 
 /// input stream function
-template< const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
+template< const SizeType TDim, const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
 inline std::istream& operator >> (std::istream& rIStream,
-                                  MortarKinematicVariablesWithDerivatives<TNumNodes,TNumNodesMaster>& rThis)
-                                  {return rIStream;};
+                                  MortarKinematicVariablesWithDerivatives<TDim, TNumNodes, TNumNodesMaster>& rThis)
+{
+    return rIStream;
+}
 
 /// output stream function
-template< const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
+template< const SizeType TDim, const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
 inline std::ostream& operator << (std::ostream& rOStream,
-                                  const MortarKinematicVariablesWithDerivatives<TNumNodes,TNumNodesMaster>& rThis)
+                                  const MortarKinematicVariablesWithDerivatives<TDim, TNumNodes, TNumNodesMaster>& rThis)
 {
     rThis.PrintInfo(rOStream);
     rOStream << std::endl;
@@ -1976,13 +1956,15 @@ inline std::ostream& operator << (std::ostream& rOStream,
 /// input stream function
 template< const SizeType TDim, const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
 inline std::istream& operator >> (std::istream& rIStream,
-                                  DerivativeData<TDim,TNumNodes,TNumNodesMaster>& rThis)
-                                  {return rIStream;};
+                                  DerivativeData<TDim, TNumNodes, TNumNodesMaster>& rThis)
+{
+    return rIStream;
+}
 
 /// output stream function
 template< const SizeType TDim, const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
 inline std::ostream& operator << (std::ostream& rOStream,
-                                  const DerivativeData<TDim,TNumNodes,TNumNodesMaster>& rThis)
+                                  const DerivativeData<TDim, TNumNodes, TNumNodesMaster>& rThis)
 {
     rThis.PrintInfo(rOStream);
     rOStream << std::endl;
@@ -1996,13 +1978,15 @@ inline std::ostream& operator << (std::ostream& rOStream,
 /// input stream function
 template< const SizeType TDim, const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
 inline std::istream& operator >> (std::istream& rIStream,
-                                  DerivativeDataFrictional<TDim,TNumNodes,TNumNodesMaster>& rThis)
-                                  {return rIStream;};
+                                  DerivativeDataFrictional<TDim, TNumNodes, TNumNodesMaster>& rThis)
+{
+    return rIStream;
+}
 
 /// output stream function
 template< const SizeType TDim, const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
 inline std::ostream& operator << (std::ostream& rOStream,
-                                  const DerivativeDataFrictional<TDim,TNumNodes,TNumNodesMaster>& rThis)
+                                  const DerivativeDataFrictional<TDim, TNumNodes, TNumNodesMaster>& rThis)
 {
     rThis.PrintInfo(rOStream);
     rOStream << std::endl;
@@ -2016,13 +2000,15 @@ inline std::ostream& operator << (std::ostream& rOStream,
 /// input stream function
 template< const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
 inline std::istream& operator >> (std::istream& rIStream,
-                                  MortarOperator<TNumNodes,TNumNodesMaster>& rThis)
-                                  {return rIStream;};
+                                  MortarOperator<TNumNodes, TNumNodesMaster>& rThis)
+{
+    return rIStream;
+}
 
 /// output stream function
 template< const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
 inline std::ostream& operator << (std::ostream& rOStream,
-                                  const MortarOperator<TNumNodes,TNumNodesMaster>& rThis)
+                                  const MortarOperator<TNumNodes, TNumNodesMaster>& rThis)
 {
     rThis.PrintInfo(rOStream);
     rOStream << std::endl;
@@ -2036,13 +2022,15 @@ inline std::ostream& operator << (std::ostream& rOStream,
 /// input stream function
 template< const SizeType TDim, const SizeType TNumNodes, bool TFrictional, const SizeType TNumNodesMaster = TNumNodes>
 inline std::istream& operator >> (std::istream& rIStream,
-                                  MortarOperatorWithDerivatives<TDim,TNumNodes,TFrictional,TNumNodesMaster>& rThis)
-                                  {return rIStream;};
+                                  MortarOperatorWithDerivatives<TDim, TNumNodes, TFrictional, TNumNodesMaster>& rThis)
+{
+    return rIStream;
+}
 
 /// output stream function
 template< const SizeType TDim, const SizeType TNumNodes, bool TFrictional, const SizeType TNumNodesMaster = TNumNodes>
 inline std::ostream& operator << (std::ostream& rOStream,
-                                  const MortarOperatorWithDerivatives<TDim,TNumNodes,TFrictional,TNumNodesMaster>& rThis)
+                                  const MortarOperatorWithDerivatives<TDim, TNumNodes, TFrictional, TNumNodesMaster>& rThis)
 {
     rThis.PrintInfo(rOStream);
     rOStream << std::endl;
@@ -2056,13 +2044,15 @@ inline std::ostream& operator << (std::ostream& rOStream,
 /// input stream function
 template< const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
 inline std::istream& operator >> (std::istream& rIStream,
-                                  DualLagrangeMultiplierOperators<TNumNodes,TNumNodesMaster>& rThis)
-                                  {return rIStream;};
+                                  DualLagrangeMultiplierOperators<TNumNodes, TNumNodesMaster>& rThis)
+{
+    return rIStream;
+}
 
 /// output stream function
 template< const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
 inline std::ostream& operator << (std::ostream& rOStream,
-                                  const DualLagrangeMultiplierOperators<TNumNodes,TNumNodesMaster>& rThis)
+                                  const DualLagrangeMultiplierOperators<TNumNodes, TNumNodesMaster>& rThis)
 {
     rThis.PrintInfo(rOStream);
     rOStream << std::endl;
@@ -2076,13 +2066,15 @@ inline std::ostream& operator << (std::ostream& rOStream,
 /// input stream function
 template< const SizeType TDim, const SizeType TNumNodes, bool TFrictional, const SizeType TNumNodesMaster = TNumNodes>
 inline std::istream& operator >> (std::istream& rIStream,
-                                  DualLagrangeMultiplierOperatorsWithDerivatives<TDim,TNumNodes,TFrictional,TNumNodesMaster>& rThis)
-                                  {return rIStream;};
+                                  DualLagrangeMultiplierOperatorsWithDerivatives<TDim, TNumNodes, TFrictional, TNumNodesMaster>& rThis)
+{
+    return rIStream;
+}
 
 /// output stream function
 template< const SizeType TDim, const SizeType TNumNodes, bool TFrictional, const SizeType TNumNodesMaster = TNumNodes>
 inline std::ostream& operator << (std::ostream& rOStream,
-                                  const DualLagrangeMultiplierOperatorsWithDerivatives  <TDim,TNumNodes,TFrictional,TNumNodesMaster>& rThis)
+                                  const DualLagrangeMultiplierOperatorsWithDerivatives<TDim, TNumNodes, TFrictional, TNumNodesMaster>& rThis)
 {
     rThis.PrintInfo(rOStream);
     rOStream << std::endl;
@@ -2096,13 +2088,15 @@ inline std::ostream& operator << (std::ostream& rOStream,
 /// input stream function
 template< const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
 inline std::istream& operator >> (std::istream& rIStream,
-                                  PointBelong<TNumNodes,TNumNodesMaster>& rThis)
-                                  {return rIStream;};
+                                  PointBelong<TNumNodes, TNumNodesMaster>& rThis)
+{
+    return rIStream;
+}
 
 /// output stream function
 template< const SizeType TNumNodes, const SizeType TNumNodesMaster = TNumNodes>
 inline std::ostream& operator << (std::ostream& rOStream,
-                                  const PointBelong<TNumNodes,TNumNodesMaster>& rThis)
+                                  const PointBelong<TNumNodes, TNumNodesMaster>& rThis)
 {
     rThis.PrintInfo(rOStream);
     rOStream << std::endl;
@@ -2112,4 +2106,4 @@ inline std::ostream& operator << (std::ostream& rOStream,
 }
 ///@}
 
-}// namespace Kratos.
+} // namespace Kratos.

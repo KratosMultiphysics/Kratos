@@ -1557,12 +1557,14 @@ private:
     ///@name Private Operations
     ///@{
 
-    /**
-     * @brief Returns the local coordinates of a given arbitrary point
-     * @param rResult The vector containing the local coordinates of the point
-     * @param rPoint The point in global coordinates
-     * @param IsInside The flag that checks if we are computing IsInside (is common for search to have the nodes outside the geometry)
-     * @return The vector containing the local coordinates of the point
+/**
+     * @brief Returns the local coordinates of a given arbitrary point (orthogonal projection onto
+     *        the 3D bilinear surface when rPoint lies off the manifold).
+     * @param rResult  The vector containing the local coordinates of the point
+     * @param rPoint   The point in global coordinates
+     * @param IsInside Flag indicating if called from IsInside / spatial search (suppresses warnings
+     *                 and enables early far-field exit for points far outside the quad)
+     * @return Reference to rResult containing the local coordinates of the point
      */
     CoordinatesArrayType& PointLocalCoordinatesImplementation(
         CoordinatesArrayType& rResult,
@@ -1570,67 +1572,271 @@ private:
         const bool IsInside = false
         ) const
     {
-        BoundedMatrix<double,3,4> X;
-        BoundedMatrix<double,3,2> DN;
-        for(IndexType i=0; i<this->size();i++) {
-            X(0, i) = this->GetPoint( i ).X();
-            X(1, i) = this->GetPoint( i ).Y();
-            X(2, i) = this->GetPoint( i ).Z();
+        static constexpr std::size_t MaxIterations      = 35;
+        static constexpr std::size_t MaxLineSearchSteps = 6;
+        static constexpr double TolParametricStep       = 1.0e-10;
+        static constexpr double RelTolResidual          = 1.0e-10;
+        static constexpr double RelTolGradient          = 1.0e-10;
+        static constexpr double MaxParametricStep       = 2.0;
+        static constexpr double MaxNormIsInside         = 10.0;
+        static constexpr double MaxNormGeneral          = 300.0;
+        static constexpr double FallbackDamping         = 1.0e-6;
+
+        // Fetch nodal coordinates once into registers / stack arrays
+        // Standard Kratos Quadrilateral3D4 local node ordering:
+        // Node 0: (-1, -1), Node 1: ( 1, -1), Node 2: ( 1,  1), Node 3: (-1,  1)
+        const auto& p0 = this->GetPoint(0);
+        const auto& p1 = this->GetPoint(1);
+        const auto& p2 = this->GetPoint(2);
+        const auto& p3 = this->GetPoint(3);
+
+        const double x0 = p0.X(), y0 = p0.Y(), z0 = p0.Z();
+        const double x1 = p1.X(), y1 = p1.Y(), z1 = p1.Z();
+        const double x2 = p2.X(), y2 = p2.Y(), z2 = p2.Z();
+        const double x3 = p3.X(), y3 = p3.Y(), z3 = p3.Z();
+
+        const double px = rPoint[0];
+        const double py = rPoint[1];
+        const double pz = rPoint[2];
+
+        // Characteristic element size squared from diagonals (scale-invariant tolerances)
+        const double d02x = x2 - x0, d02y = y2 - y0, d02z = z2 - z0;
+        const double d13x = x3 - x1, d13y = y3 - y1, d13z = z3 - z1;
+        const double char_len_sq = std::max(
+            0.5 * (d02x*d02x + d02y*d02y + d02z*d02z + d13x*d13x + d13y*d13y + d13z*d13z),
+            1.0e-30
+        );
+        const double abs_res_tol_sq = (RelTolResidual * RelTolResidual) * char_len_sq;
+        const double abs_grad_tol   = RelTolGradient * char_len_sq;
+
+        // Precompute bilinear polynomial coefficients:
+        // x(xi, eta) = c0 + c1*xi + c2*eta + c3*(xi*eta)
+        const double c0x = 0.25 * ( x0 + x1 + x2 + x3);
+        const double c0y = 0.25 * ( y0 + y1 + y2 + y3);
+        const double c0z = 0.25 * ( z0 + z1 + z2 + z3);
+
+        const double c1x = 0.25 * (-x0 + x1 + x2 - x3);
+        const double c1y = 0.25 * (-y0 + y1 + y2 - y3);
+        const double c1z = 0.25 * (-z0 + z1 + z2 - z3);
+
+        const double c2x = 0.25 * (-x0 - x1 + x2 + x3);
+        const double c2y = 0.25 * (-y0 - y1 + y2 + y3);
+        const double c2z = 0.25 * (-z0 - z1 + z2 + z3);
+
+        // Mixed second derivative d^2 x / (dxi deta) = c3 (non-zero when quad is warped in 3D)
+        const double c3x = 0.25 * ( x0 - x1 + x2 - x3);
+        const double c3y = 0.25 * ( y0 - y1 + y2 - y3);
+        const double c3z = 0.25 * ( z0 - z1 + z2 - z3);
+
+        // Smart initial guess: test center (0, 0) against the 4 corners
+        double xi  = 0.0;
+        double eta = 0.0;
+        double rx  = px - c0x;
+        double ry  = py - c0y;
+        double rz  = pz - c0z;
+        double best_dist_sq = rx*rx + ry*ry + rz*rz;
+
+        auto test_corner = [&](double c_xi, double c_eta, double nx, double ny, double nz) {
+            const double dx = px - nx;
+            const double dy = py - ny;
+            const double dz = pz - nz;
+            const double d2 = dx*dx + dy*dy + dz*dz;
+            if (d2 < best_dist_sq) {
+                best_dist_sq = d2;
+                xi  = c_xi;
+                eta = c_eta;
+                rx  = dx;
+                ry  = dy;
+                rz  = dz;
+            }
+        };
+
+        test_corner(-1.0, -1.0, x0, y0, z0);
+        test_corner( 1.0, -1.0, x1, y1, z1);
+        test_corner( 1.0,  1.0, x2, y2, z2);
+        test_corner(-1.0,  1.0, x3, y3, z3);
+
+        rResult[2] = 0.0;
+
+        // Immediate return if rPoint coincides with center or one of the 4 nodes
+        if (best_dist_sq <= abs_res_tol_sq) {
+            rResult[0] = xi;
+            rResult[1] = eta;
+            return rResult;
         }
 
-        static constexpr double MaxNormPointLocalCoordinates = 300.0;
-        static constexpr std::size_t MaxIteratioNumberPointLocalCoordinates = 500;
-        static constexpr double MaxTolerancePointLocalCoordinates = 1.0e-8;
+        double cost   = 0.5 * best_dist_sq;
+        double lambda = 0.0;
+        const double max_norm_sq = IsInside
+            ? (MaxNormIsInside * MaxNormIsInside)
+            : (MaxNormGeneral  * MaxNormGeneral);
 
-        Matrix J = ZeroMatrix( 2, 2 );
-        Matrix invJ = ZeroMatrix( 2, 2 );
+        bool converged = false;
 
-        // Starting with xi = 0
-        rResult.clear();
-        array_1d<double, 2> DeltaXi;
-        DeltaXi.clear();
-        array_1d<double, 3> CurrentGlobalCoords;
-        array_1d<double, 2> res;
-
-        //Newton iteration:
-        for ( IndexType k = 0; k < MaxIteratioNumberPointLocalCoordinates; k++ ) {
-            CurrentGlobalCoords.clear();
-            this->GlobalCoordinates( CurrentGlobalCoords, rResult );
-
-            noalias( CurrentGlobalCoords ) = rPoint - CurrentGlobalCoords;
-
-            // Derivatives of shape functions
-            Matrix shape_functions_gradients;
-            shape_functions_gradients = ShapeFunctionsLocalGradients(shape_functions_gradients, rResult );
-            noalias(DN) = prod(X,shape_functions_gradients);
-
-            noalias(J) = prod(trans(DN),DN);
-            noalias(res) = prod(trans(DN), CurrentGlobalCoords);
-
-            // Deteminant of Jacobian
-            const double det_j = J(0, 0) * J(1, 1) - J(0, 1) * J(1, 0);
-            const double inv_det_j = 1.0 / det_j;
-
-            // Filling matrix
-            invJ(0, 0) = (J(1, 1)) * inv_det_j;
-            invJ(1, 0) = -(J(1, 0)) * inv_det_j;
-            invJ(0, 1) = -(J(0, 1)) * inv_det_j;
-            invJ(1, 1) = (J(0, 0)) * inv_det_j;
-
-            DeltaXi[0] = invJ(0, 0) * res[0] + invJ(0, 1) * res[1];
-            DeltaXi[1] = invJ(1, 0) * res[0] + invJ(1, 1) * res[1];
-
-            rResult[0] += DeltaXi[0];
-            rResult[1] += DeltaXi[1];
-
-            if ( norm_2( DeltaXi ) > MaxNormPointLocalCoordinates ) {
-                KRATOS_WARNING_IF("Quadrilateral3D4", IsInside == false && k > 0) << "detJ =\t" << det_j << " DeltaX =\t" << DeltaXi << " stopping calculation. Iteration:\t" << k << std::endl;
+        // Damped Exact-Hessian Newton / Gauss-Newton fallback loop
+        for (std::size_t k = 0; k < MaxIterations; ++k) {
+            if (2.0 * cost <= abs_res_tol_sq) {
+                converged = true;
                 break;
             }
 
-            if ( norm_2( DeltaXi ) < MaxTolerancePointLocalCoordinates )
+            // Tangent vectors: t_xi = dx/dxi = c1 + c3*eta, t_eta = dx/deta = c2 + c3*xi
+            const double t1x = c1x + c3x * eta;
+            const double t1y = c1y + c3y * eta;
+            const double t1z = c1z + c3z * eta;
+
+            const double t2x = c2x + c3x * xi;
+            const double t2y = c2y + c3y * xi;
+            const double t2z = c2z + c3z * xi;
+
+            // Negative gradient of 0.5*||x(xi,eta) - p||^2: g = J^T * r
+            const double g0 = t1x*rx + t1y*ry + t1z*rz;
+            const double g1 = t2x*rx + t2y*ry + t2z*rz;
+
+            const double grad_inf = std::max(std::abs(g0), std::abs(g1));
+            if (grad_inf <= abs_grad_tol) {
+                // Residual is strictly orthogonal to both surface tangents
+                converged = true;
                 break;
+            }
+
+            // First fundamental form (Gauss-Newton metric J^T * J)
+            const double m00 = t1x*t1x + t1y*t1y + t1z*t1z;
+            const double m11 = t2x*t2x + t2y*t2y + t2z*t2z;
+            const double m01 = t1x*t2x + t1y*t2y + t1z*t2z;
+
+            // Second-order warping curvature contribution: -r . (d^2 x / dxi deta)
+            // Note: d^2 x / dxi^2 = 0 and d^2 x / deta^2 = 0 identically for bilinear quads!
+            const double curv01 = -(rx*c3x + ry*c3y + rz*c3z);
+
+            const double reg_scale = std::max(0.5 * (m00 + m11), 1.0e-30);
+
+            // Try exact Newton Hessian first (H = J^T*J + curv + lambda*I);
+            // if strong curvature + large normal gap makes H indefinite, fall back to Gauss-Newton metric + LM
+            double h00 = m00 + lambda * reg_scale;
+            double h11 = m11 + lambda * reg_scale;
+            double h01 = m01 + curv01;
+
+            double det = h00 * h11 - h01 * h01;
+            const double min_det = 1.0e-12 * reg_scale * reg_scale;
+
+            if (h00 <= 0.0 || h11 <= 0.0 || det <= min_det) {
+                // Exact Hessian is indefinite or folded -> drop non-convex curvature term & apply LM damping
+                const double eff_lambda = std::max(lambda, FallbackDamping);
+                h00 = m00 + eff_lambda * reg_scale;
+                h11 = m11 + eff_lambda * reg_scale;
+                h01 = m01;
+                det = h00 * h11 - h01 * h01;
+            }
+
+            double dxi  = 0.0;
+            double deta = 0.0;
+            if (det > min_det) {
+                const double inv_det = 1.0 / det;
+                dxi  = ( h11 * g0 - h01 * g1) * inv_det;
+                deta = (-h01 * g0 + h00 * g1) * inv_det;
+            } else {
+                // Degenerate/collinear tangents -> scaled steepest-descent step
+                const double inv_scale = 1.0 / reg_scale;
+                dxi  = g0 * inv_scale;
+                deta = g1 * inv_scale;
+            }
+
+            // Guarantee descent direction on 0.5*||r||^2 (g^T * delta > 0)
+            double dir_deriv = g0 * dxi + g1 * deta;
+            if (dir_deriv <= 0.0) {
+                const double inv_scale = 1.0 / reg_scale;
+                dxi  = g0 * inv_scale;
+                deta = g1 * inv_scale;
+                dir_deriv = g0 * dxi + g1 * deta;
+                lambda = std::max(lambda * 10.0, FallbackDamping);
+            }
+
+            double step_norm = std::sqrt(dxi*dxi + deta*deta);
+
+            // Trust-region cap to prevent huge catapult steps near outer fold loci
+            if (step_norm > MaxParametricStep) {
+                const double scale = MaxParametricStep / step_norm;
+                dxi       *= scale;
+                deta      *= scale;
+                dir_deriv *= scale;
+                step_norm  = MaxParametricStep;
+            }
+
+            if (step_norm <= TolParametricStep) {
+                converged = true;
+                break;
+            }
+
+            // Armijo backtracking line search
+            double alpha = 1.0;
+            double trial_xi = xi, trial_eta = eta;
+            double trial_rx = rx, trial_ry = ry, trial_rz = rz;
+            double trial_cost = cost;
+            bool accepted = false;
+
+            for (std::size_t ls = 0; ls < MaxLineSearchSteps; ++ls) {
+                trial_xi  = xi  + alpha * dxi;
+                trial_eta = eta + alpha * deta;
+                const double xi_eta = trial_xi * trial_eta;
+
+                const double gx = c0x + c1x*trial_xi + c2x*trial_eta + c3x*xi_eta;
+                const double gy = c0y + c1y*trial_xi + c2y*trial_eta + c3y*xi_eta;
+                const double gz = c0z + c1z*trial_xi + c2z*trial_eta + c3z*xi_eta;
+
+                trial_rx = px - gx;
+                trial_ry = py - gy;
+                trial_rz = pz - gz;
+                trial_cost = 0.5 * (trial_rx*trial_rx + trial_ry*trial_ry + trial_rz*trial_rz);
+
+                if (trial_cost <= cost - 1.0e-4 * alpha * dir_deriv) {
+                    accepted = true;
+                    break;
+                }
+                alpha *= 0.5;
+            }
+
+            if (accepted) {
+                xi   = trial_xi;
+                eta  = trial_eta;
+                rx   = trial_rx;
+                ry   = trial_ry;
+                rz   = trial_rz;
+                cost = trial_cost;
+
+                if (alpha == 1.0 && lambda > 0.0) {
+                    lambda *= 0.25;
+                    if (lambda < 1.0e-12) lambda = 0.0;
+                }
+
+                const double xi_norm_sq = xi*xi + eta*eta;
+                if (xi_norm_sq > max_norm_sq) {
+                    KRATOS_WARNING_IF("Quadrilateral3D4", !IsInside && k > 0)
+                        << "PointLocalCoordinates diverged outside domain (xi = " << xi
+                        << ", eta = " << eta << ") at iteration " << k << "." << std::endl;
+                    break;
+                }
+
+                if (alpha * step_norm <= TolParametricStep) {
+                    converged = true;
+                    break;
+                }
+            } else {
+                lambda = std::max(lambda * 10.0, FallbackDamping);
+                if (lambda > 1.0e6) {
+                    converged = (grad_inf <= 1.0e-6 * char_len_sq);
+                    break;
+                }
+            }
         }
+
+        rResult[0] = xi;
+        rResult[1] = eta;
+
+        KRATOS_WARNING_IF("Quadrilateral3D4", !IsInside && !converged)
+            << "PointLocalCoordinates did not reach full tolerance within " << MaxIterations
+            << " iterations. Final residual = " << std::sqrt(2.0 * cost)
+            << ", local coords = (" << xi << ", " << eta << ")." << std::endl;
 
         return rResult;
     }
