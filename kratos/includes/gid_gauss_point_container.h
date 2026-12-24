@@ -27,6 +27,7 @@
 // Project includes
 #include "includes/define.h"
 #include "geometries/geometry_data.h"
+#include "integration/triangle_gauss_legendre_integration_points.h"
 
 #define tet10_a 0.108103018168070
 #define tet10_b 0.445948490915965
@@ -549,6 +550,14 @@ public:
                 GiD_fWriteGaussPoint2D( MeshFile, 1.0/6.0, 1.0/6.0 );
                 GiD_fWriteGaussPoint2D( MeshFile, 2.0/3.0, 1.0/6.0 );
                 GiD_fWriteGaussPoint2D( MeshFile, 1.0/6.0, 2.0/3.0 );
+                GiD_fEndGaussPoint(MeshFile);
+            }
+            else if ( mGidElementFamily == GiD_Triangle && mSize == 12 )
+            {
+                // GiD has no internal 12-point rule for triangles, so the Kratos GI_GAUSS_5 points are given explicitly
+                GiD_fBeginGaussPoint( MeshFile, mGPTitle, GiD_Triangle, NULL, 12, 0, 0 );
+                for (const auto& r_point : TriangleGaussLegendreIntegrationPoints5::IntegrationPoints())
+                    GiD_fWriteGaussPoint2D( MeshFile, r_point.X(), r_point.Y() );
                 GiD_fEndGaussPoint(MeshFile);
             }
             else if ( mGidElementFamily == GiD_Prism  && mSize > 1)
