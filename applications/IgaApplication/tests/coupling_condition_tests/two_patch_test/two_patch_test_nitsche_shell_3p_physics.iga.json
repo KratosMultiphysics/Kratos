@@ -22,7 +22,7 @@
         "parameters": {
             "type": "condition",
             "name": "CouplingNitscheCondition",
-            "shape_function_derivatives_order": 2,
+            "shape_function_derivatives_order": 4,
             "variables": []
         }
     }, {

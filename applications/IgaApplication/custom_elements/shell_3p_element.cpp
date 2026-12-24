@@ -222,7 +222,7 @@ namespace Kratos
                 {
                     rOutput[point_number] = bending_stress_cau_car[0] * pow(thickness, 3) / 12;
                 }
-                else if (rVariable==INTERNAL_MOMENT_XX)
+                else if (rVariable==INTERNAL_MOMENT_YY)
                 {
                     rOutput[point_number] = bending_stress_cau_car[1] * pow(thickness, 3) / 12;
                 }
@@ -1004,7 +1004,7 @@ namespace Kratos
         T_car_to_cov = trans(m_T_vector[IntegrationPointIndex]);
         for (IndexType i = 0; i < 3; i++)
         {
-            T_car_to_cov(2, i) = T_car_to_cov(i, 2) / 2;
+            T_car_to_cov(2, i) = m_T_vector[IntegrationPointIndex](i, 2) / 2;
         }
 
         // Compute Transformation matrix T from covariant basis to local cartesian coordinate system            
@@ -1120,17 +1120,11 @@ namespace Kratos
         T_car_to_cov = trans(m_T_vector[IntegrationPointIndex]);
         for (IndexType i = 0; i < 3; i++)
         {
-            T_car_to_cov(2, i) = T_car_to_cov(i, 2) / 2;
+            T_car_to_cov(2, i) = m_T_vector[IntegrationPointIndex](i, 2) / 2;
         }
 
         Dm_cov_Dalpha[0] = prod(T_car_to_cov, Dm_car_Dalpha[0]) + prod(DT_car_to_cov_init_Dalpha[0], m_car);
         Dm_cov_Dalpha[1] = prod(T_car_to_cov, Dm_car_Dalpha[1]) + prod(DT_car_to_cov_init_Dalpha[1], m_car);
-
-        array_1d<double, 2> q_pk2_cov;
-        q_pk2_cov[0] = Dm_cov_Dalpha[0](0) / std::sqrt(kinematic_variables.a_ab_covariant[0]) + Dm_cov_Dalpha[1](2) / std::sqrt(kinematic_variables.a_ab_covariant[1]);
-        q_pk2_cov[1] = Dm_cov_Dalpha[1](1) / std::sqrt(kinematic_variables.a_ab_covariant[1]) + Dm_cov_Dalpha[0](2) / std::sqrt(kinematic_variables.a_ab_covariant[0]);
-        double detF = kinematic_variables.dA / m_dA_vector[IntegrationPointIndex];
-        array_1d<double, 2> q_cau_cov = q_pk2_cov / detF;
 
         //Contravariant metric g_ab_con
         double inv_det_g_ab = 1.0 /
@@ -1143,7 +1137,41 @@ namespace Kratos
         a_ab_contravariant[2] = -inv_det_g_ab * kinematic_variables.a_ab_covariant[2];
 
         //Contravariant base vectors
+        array_1d<double, 3> a_contravariant_1 = kinematic_variables.a1*a_ab_contravariant[0] + kinematic_variables.a2*a_ab_contravariant[2];
         array_1d<double, 3> a_contravariant_2 = kinematic_variables.a1*a_ab_contravariant[2] + kinematic_variables.a2*a_ab_contravariant[1];
+
+        // derivatives of ln(dA) at initial configuration
+        const Matrix& r_DN_De = GetGeometry().ShapeFunctionLocalGradient(IntegrationPointIndex);
+        array_1d<double, 3> A1 = ZeroVector(3);
+        array_1d<double, 3> A2 = ZeroVector(3);
+        for (IndexType k = 0; k < number_of_points; k++)
+        {
+            A1 += r_DN_De(k, 0) * GetGeometry()[k].GetInitialPosition().Coordinates();
+            A2 += r_DN_De(k, 1) * GetGeometry()[k].GetInitialPosition().Coordinates();
+        }
+        const array_1d<double, 3> DA1_D1 = column(H_initial, 0);
+        const array_1d<double, 3> DA2_D2 = column(H_initial, 1);
+        const array_1d<double, 3> DA1_D2 = column(H_initial, 2);
+
+        array_1d<double, 3> A3_tilde, cross1, cross2;
+        MathUtils<double>::CrossProduct(A3_tilde, A1, A2);
+        MathUtils<double>::CrossProduct(cross1, DA1_D1, A2);
+        MathUtils<double>::CrossProduct(cross2, A1, DA1_D2);
+        const double Dln_dA_D1 = inner_prod(A3_tilde, cross1 + cross2) / inner_prod(A3_tilde, A3_tilde);
+        MathUtils<double>::CrossProduct(cross1, DA1_D2, A2);
+        MathUtils<double>::CrossProduct(cross2, A1, DA2_D2);
+        const double Dln_dA_D2 = inner_prod(A3_tilde, cross1 + cross2) / inner_prod(A3_tilde, A3_tilde);
+
+        // shear force as covariant divergence of the moment: q^a = m^ab_,b + Gamma^a_bc m^bc + m^ab ln(dA)_,b
+        // m^bc a_b,c is computed first, Gamma^a_bc m^bc is its product with the contravariant base vector a^a
+        const array_1d<double, 3> m_cov = prod(T_car_to_cov, m_car);
+        const array_1d<double, 3> m_Da = column(H_actual, 0) * m_cov[0] + column(H_actual, 1) * m_cov[1] + 2.0 * column(H_actual, 2) * m_cov[2];
+
+        array_1d<double, 2> q_pk2_cov;
+        q_pk2_cov[0] = Dm_cov_Dalpha[0](0) + Dm_cov_Dalpha[1](2) + inner_prod(a_contravariant_1, m_Da) + m_cov[0] * Dln_dA_D1 + m_cov[2] * Dln_dA_D2;
+        q_pk2_cov[1] = Dm_cov_Dalpha[0](2) + Dm_cov_Dalpha[1](1) + inner_prod(a_contravariant_2, m_Da) + m_cov[2] * Dln_dA_D1 + m_cov[1] * Dln_dA_D2;
+        double detF = kinematic_variables.dA / m_dA_vector[IntegrationPointIndex];
+        array_1d<double, 2> q_cau_cov = q_pk2_cov / detF;
 
         //Local cartesian coordinates
         double l_a1 = norm_2(kinematic_variables.a1);
@@ -1151,7 +1179,7 @@ namespace Kratos
         double l_a_contravariant_2 = norm_2(a_contravariant_2);
         array_1d<double, 3> e2 = a_contravariant_2 / l_a_contravariant_2;
 
-        rq[0] = inner_prod(e1, kinematic_variables.a1) * q_cau_cov[0];
+        rq[0] = inner_prod(e1, kinematic_variables.a1) * q_cau_cov[0] + inner_prod(e1, kinematic_variables.a2) * q_cau_cov[1];
         rq[1] = inner_prod(e2, kinematic_variables.a2) * q_cau_cov[1];
     }
 
@@ -1220,11 +1248,11 @@ namespace Kratos
 
         MathUtils<double>::CrossProduct(cross1, Da1_D1, a2);
         MathUtils<double>::CrossProduct(cross2, a1, Da1_D2);
-        array_1d<double, 3> Da3_D1 = (m_dA_vector[IntegrationPointIndex] * (cross1 + cross2) - a3_tilde * inner_prod(a3,(cross1 + cross2))/m_dA_vector[IntegrationPointIndex]) 
+        array_1d<double, 3> Da3_D1 = (m_dA_vector[IntegrationPointIndex] * (cross1 + cross2) - a3_tilde * inner_prod(a3_tilde,(cross1 + cross2))/m_dA_vector[IntegrationPointIndex]) 
             / pow(m_dA_vector[IntegrationPointIndex], 2);
         MathUtils<double>::CrossProduct(cross1, Da1_D2, a2);
         MathUtils<double>::CrossProduct(cross2, a1, Da2_D2);
-        array_1d<double, 3> Da3_D2 = (m_dA_vector[IntegrationPointIndex] * (cross1 + cross2) - a3_tilde * inner_prod(a3,(cross1 + cross2))/m_dA_vector[IntegrationPointIndex])
+        array_1d<double, 3> Da3_D2 = (m_dA_vector[IntegrationPointIndex] * (cross1 + cross2) - a3_tilde * inner_prod(a3_tilde,(cross1 + cross2))/m_dA_vector[IntegrationPointIndex])
             / pow(m_dA_vector[IntegrationPointIndex], 2);
         rDCurvature_D1[0] = inner_prod(DDa1_DD11, a3) + inner_prod(Da1_D1, Da3_D1);
         rDCurvature_D1[1] = inner_prod(DDa2_DD21, a3) + inner_prod(Da2_D2, Da3_D1);
@@ -1346,7 +1374,7 @@ namespace Kratos
         double bar_tilde_t2 = norm_2(tilde_t2);
         array_1d<double, 3> tilde_t2_1 = Da1_D2_init - (inner_prod(Da1_D2_init, e1) + inner_prod(a2,De1_D1)) * e1 
             - inner_prod(a2, e1) * De1_D1;
-        array_1d<double, 3> De2_D1 = tilde_t2_1 / bar_tilde_t2 + inner_prod(e2, tilde_t2_1) * e2 / bar_tilde_t2;
+        array_1d<double, 3> De2_D1 = tilde_t2_1 / bar_tilde_t2 - inner_prod(e2, tilde_t2_1) * e2 / bar_tilde_t2;
 
 
         //derivative of covariant base vectors
@@ -1360,8 +1388,8 @@ namespace Kratos
             - pow(inv_det_g_ab, 2) * (m_A_ab_covariant_vector[IntegrationPointIndex][1] * a1 - m_A_ab_covariant_vector[IntegrationPointIndex][2] * a2) * A_1;
         array_1d<double, 3> Da2_con_D1 = inv_det_g_ab
             * (-(inner_prod(Da1_D2_init, a1) + inner_prod(a2, Da1_D1_init)) * a1 
-            + m_A_ab_covariant_vector[IntegrationPointIndex][2] * Da1_D1_init + 2.0 * inner_prod(Da1_D1_init, a1) * a2 
-            - m_A_ab_covariant_vector[IntegrationPointIndex][0] * Da1_D2_init) - pow(inv_det_g_ab, 2) 
+            - m_A_ab_covariant_vector[IntegrationPointIndex][2] * Da1_D1_init + 2.0 * inner_prod(Da1_D1_init, a1) * a2 
+            + m_A_ab_covariant_vector[IntegrationPointIndex][0] * Da1_D2_init) - pow(inv_det_g_ab, 2) 
             * (-m_A_ab_covariant_vector[IntegrationPointIndex][2] * a1 + m_A_ab_covariant_vector[IntegrationPointIndex][0] * a2) * A_1;
   
         double eG11 = inner_prod(e1, a_contravariant_1);
@@ -1396,10 +1424,10 @@ namespace Kratos
         rDTransCartToCov_Dalpha_init[0](2,2) = eG11_d1 * eG22 + eG21_d1 * eG12 + eG11 * eG22_d1 + eG21 * eG12_d1;
 
         // in 2.direction
-        array_1d<double, 3> De1_D2 = Da1_D2_init / l_a1 + inner_prod(e1, Da1_D2_init) * e1 / l_a1;
+        array_1d<double, 3> De1_D2 = Da1_D2_init / l_a1 - inner_prod(e1, Da1_D2_init) * e1 / l_a1;
         array_1d<double, 3> tilde_t2_2 = Da2_D2_init - (inner_prod(Da2_D2_init, e1) + inner_prod(a2, De1_D2)) * e1 
             - inner_prod(a2, e1) * De1_D2;
-        array_1d<double, 3> De2_D2 = tilde_t2_2 / bar_tilde_t2 + inner_prod(e2, tilde_t2_2) * e2 / bar_tilde_t2;
+        array_1d<double, 3> De2_D2 = tilde_t2_2 / bar_tilde_t2 - inner_prod(e2, tilde_t2_2) * e2 / bar_tilde_t2;
   
         //derivative of covariant base vectors
         double A_2 = 2.0 * inner_prod(Da1_D2_init, a1) * m_A_ab_covariant_vector[IntegrationPointIndex][1] 
@@ -1410,8 +1438,8 @@ namespace Kratos
             + inner_prod(a1, Da2_D2_init)) * a2 - m_A_ab_covariant_vector[IntegrationPointIndex][2] * Da2_D2_init) 
             - pow(inv_det_g_ab, 2) * (m_A_ab_covariant_vector[IntegrationPointIndex][1] * a1 - m_A_ab_covariant_vector[IntegrationPointIndex][2] * a2) * A_2;
         array_1d<double, 3> Da2_con_D2 = inv_det_g_ab * (-(inner_prod(Da2_D2_init, a1) 
-            + inner_prod(a2, Da1_D2_init)) * a1 + m_A_ab_covariant_vector[IntegrationPointIndex][2] * Da1_D2_init 
-            + 2.0 * inner_prod(Da1_D2_init, a1) * a2 - m_A_ab_covariant_vector[IntegrationPointIndex][0] * Da2_D2_init) 
+            + inner_prod(a2, Da1_D2_init)) * a1 - m_A_ab_covariant_vector[IntegrationPointIndex][2] * Da1_D2_init 
+            + 2.0 * inner_prod(Da1_D2_init, a1) * a2 + m_A_ab_covariant_vector[IntegrationPointIndex][0] * Da2_D2_init) 
             - pow(inv_det_g_ab, 2) * (-m_A_ab_covariant_vector[IntegrationPointIndex][2] * a1 + m_A_ab_covariant_vector[IntegrationPointIndex][0] * a2) * A_2;
 
         double eG11_d2 = inner_prod(De1_D2, a_contravariant_1) + inner_prod(e1, Da1_con_D2);
