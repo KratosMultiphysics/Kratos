@@ -23,6 +23,7 @@ from test_symbolic_generation import TestSymbolicGeneration                   as
 from test_double_curvature_integration import TestDoubleCurvatureIntegration as TTestDoubleCurvatureIntegration
 from test_dynamic_search import TestDynamicSearch                            as TTestDynamicSearch
 from test_mortar_mapper import TestMortarMapperCore                          as TTestMortarMapperCore
+from test_mixed_ulm_rigid_body_pinning import TestMixedULMRigidBodyPinning   as TTestMixedULMRigidBodyPinning
 
 # Mesh tying tests
 from SmallTests import SimplePatchTestTwoDMeshTying            as TSimplePatchTestTwoDMeshTying
@@ -210,6 +211,9 @@ def AssembleTestSuites():
 
         # Test symbolic generation of the conditions (requires sympy)
         smallSuite.addTest(TTestSymbolicGeneration('test_alm_frictionless_2d2n'))
+
+        # MixedULM condensation with rigid-body-mode pinning of the condensed block
+        smallSuite.addTest(TTestMixedULMRigidBodyPinning('test_mixed_ulm_pinning'))
 
         # Mesh tying tests
         smallSuite.addTest(TSimplePatchTestTwoDMeshTying('test_execution'))

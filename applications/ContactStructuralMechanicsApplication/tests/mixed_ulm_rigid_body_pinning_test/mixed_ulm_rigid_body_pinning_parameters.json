@@ -1,0 +1,157 @@
+{
+    "problem_data": {
+        "problem_name": "contact",
+        "parallel_type": "OpenMP",
+        "echo_level": 1,
+        "start_time": 0.0,
+        "end_time": 1.0
+    },
+    "solver_settings": {
+        "time_stepping": {
+            "time_step_table": [
+                [
+                    0.0,
+                    0.1
+                ]
+            ]
+        },
+        "solver_type": "Static",
+        "model_part_name": "Structure",
+        "domain_size": 3,
+        "echo_level": 0,
+        "analysis_type": "non_linear",
+        "material_import_settings": {
+            "materials_filename": "mixed_ulm_rigid_body_pinning_test/mixed_ulm_rigid_body_pinning_materials.json"
+        },
+        "line_search": false,
+        "convergence_criterion": "contact_residual_criterion",
+        "displacement_relative_tolerance": 0.0001,
+        "displacement_absolute_tolerance": 1e-09,
+        "residual_relative_tolerance": 0.0001,
+        "residual_absolute_tolerance": 1e-09,
+        "max_iteration": 10,
+        "use_old_stiffness_in_first_iteration": false,
+        "use_mixed_ulm_solver": true,
+        "contact_settings": {
+            "mortar_type": "ALMContactFrictionlessComponents"
+        },
+        "model_import_settings": {
+            "input_type": "use_input_model_part"
+        },
+        "rotation_dofs": false,
+        "strain_dofs": false,
+        "volumetric_strain_dofs": false,
+        "linear_solver_settings": {
+            "solver_type": "rigid_body_mode_pinning",
+            "inner_solver_settings": {
+                "solver_type": "skyline_lu_factorization"
+            },
+            "echo_level": 1,
+            "residual_tolerance": 1e-06
+        }
+    },
+    "processes": {
+        "constraints_process_list": [
+            {
+                "python_module": "assign_vector_variable_process",
+                "kratos_module": "KratosMultiphysics",
+                "process_name": "AssignVectorVariableProcess",
+                "Parameters": {
+                    "model_part_name": "Structure.Displacement_Auto1",
+                    "variable_name": "DISPLACEMENT",
+                    "interval": [
+                        0.0,
+                        "End"
+                    ],
+                    "constrained": [
+                        true,
+                        true,
+                        true
+                    ],
+                    "value": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ]
+                }
+            }
+        ],
+        "contact_process_list": [
+            {
+                "python_module": "alm_contact_process",
+                "kratos_module": "KratosMultiphysics.ContactStructuralMechanicsApplication",
+                "process_name": "ALMContactProcess",
+                "Parameters": {
+                    "model_part_name": "Structure",
+                    "contact_model_part": {
+                        "0": [
+                            "Contact_slave_Auto1",
+                            "Contact_master_Auto1"
+                        ]
+                    },
+                    "assume_master_slave": {
+                        "0": [
+                            "Contact_slave_Auto1"
+                        ]
+                    },
+                    "contact_type": "FrictionlessComponents"
+                }
+            }
+        ],
+        "loads_process_list": [
+            {
+                "python_module": "assign_vector_by_direction_to_condition_process",
+                "kratos_module": "KratosMultiphysics",
+                "check": "DirectorVectorNonZero direction",
+                "process_name": "AssignVectorByDirectionToConditionProcess",
+                "Parameters": {
+                    "model_part_name": "Structure.Load_on_surfaces_Auto1",
+                    "variable_name": "SURFACE_LOAD",
+                    "interval": [
+                        0.0,
+                        "End"
+                    ],
+                    "modulus": 1000.0,
+                    "direction": [
+                        0.0,
+                        -1,
+                        0.0
+                    ]
+                }
+            }
+        ],
+        "list_other_processes": []
+    },
+    "output_processes": {},
+    "modelers": [
+        {
+            "name": "Modelers.KratosMultiphysics.ImportMDPAModeler",
+            "parameters": {
+                "input_filename": "mixed_ulm_rigid_body_pinning_test/mixed_ulm_rigid_body_pinning",
+                "model_part_name": "Structure"
+            }
+        },
+        {
+            "name": "Modelers.KratosMultiphysics.CreateEntitiesFromGeometriesModeler",
+            "parameters": {
+                "elements_list": [
+                    {
+                        "model_part_name": "Structure.Solid_Auto1",
+                        "element_name": "TotalLagrangianElement3D4N"
+                    },
+                    {
+                        "model_part_name": "Structure.Solid_Auto2",
+                        "element_name": "TotalLagrangianElement3D4N"
+                    }
+                ],
+                "conditions_list": [
+                    {
+                        "model_part_name": "Structure.Load_on_surfaces_Auto1",
+                        "condition_name": "SurfaceLoadCondition3D3N"
+                    }
+                ]
+            }
+        }
+    ],
+    "analysis_stage": "KratosMultiphysics.StructuralMechanicsApplication.structural_mechanics_analysis"
+}
