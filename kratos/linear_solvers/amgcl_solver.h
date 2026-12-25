@@ -192,7 +192,7 @@ public:
             "max_iteration"                  : 100,
             "provide_coordinates"            : false,
             "gmres_krylov_space_dimension"   : 100,
-            "verbosity"                      : 1,
+            "echo_level"                     : 1,
             "tolerance"                      : 1e-6,
             "scaling"                        : false,
             "block_size"                     : "auto",
@@ -259,6 +259,7 @@ protected:
     IndexType mMaxIterationsNumber;                 //< The maximum number of iterations considered
     int mVerbosity;                                 //< The versoisty level
     std::optional<int> mBlockSize;                  //< The size of the dof block
+    bool mBlockSizeIsAutoDetected = false;          //< If the block size was detected (and not user-defined), so it is re-detected for every system
     SizeType mGMRESSize;                            //< The size of the GMRES
     SizeType mCoarseEnough;                         //< The level of coarsening allowed
     bool mFallbackToGMRES;                          //< Of consider GMRES as fallback (TODO: Local flag?)

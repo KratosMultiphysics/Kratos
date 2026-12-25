@@ -211,6 +211,7 @@ AMGCLSolver<TSparse,TDense>::AMGCLSolver(const std::string& rSmootherName,
     settings.AddString("smoother_type", rSmootherName);
     settings.AddString("krylov_type", rSolverName);
     settings.AddString("coarsening_type", "aggregation");
+    settings.AddInt("echo_level", Verbosity);
     this->ApplySettings(settings);
     KRATOS_CATCH("")
 }
@@ -241,6 +242,7 @@ AMGCLSolver<TSparse,TDense>::AMGCLSolver(const std::string& rSmootherName,
     settings.AddString("smoother_type", rSmootherName);
     settings.AddString("krylov_type", rSolverName);
     settings.AddString("coarsening_type", rCoarseningName);
+    settings.AddInt("echo_level", Verbosity);
     this->ApplySettings(settings);
     KRATOS_CATCH("")
 }
@@ -259,6 +261,13 @@ void AMGCLSolver<TSparse,TDense>::ApplySettings(Parameters Settings) {
     const bool direct_configuration = Settings.Has("direct_settings") && Settings["direct_settings"].begin() != Settings["direct_settings"].end();
 
     Parameters default_parameters = this->GetDefaultParameters();
+    // Accept the legacy key without inserting a competing default into the caller's settings.
+    if (Settings.Has("verbosity")) {
+        default_parameters.AddValue("verbosity", default_parameters["echo_level"]);
+        if (!Settings.Has("echo_level")) {
+            default_parameters.RemoveValue("echo_level");
+        }
+    }
     // Optionally set the a user-defined block size.
     KRATOS_TRY
         if (Settings.Has("block_size")) {
@@ -279,6 +288,11 @@ void AMGCLSolver<TSparse,TDense>::ApplySettings(Parameters Settings) {
         }
     KRATOS_CATCH("")
 
+    KRATOS_TRY
+        Settings.ValidateAndAssignDefaults(default_parameters);
+        mVerbosity = Settings[Settings.Has("echo_level") ? "echo_level" : "verbosity"].GetInt();
+    KRATOS_CATCH("")
+
     // Settings can be defined in two distinct methods:
     // - using a translation layer through Kratos, or
     // - configuration directly passed on to AMGCL.
@@ -290,10 +304,6 @@ void AMGCLSolver<TSparse,TDense>::ApplySettings(Parameters Settings) {
     // to a boost one, and passing it on to AMGCL.
     if (!direct_configuration) {
         // Configuration through a Kratos translation layer.
-        KRATOS_TRY
-            Settings.ValidateAndAssignDefaults(default_parameters);
-        KRATOS_CATCH("")
-
         KRATOS_TRY
         CheckIfSelectedOptionIsAvailable(Settings,
                                         "preconditioner_type",
@@ -361,8 +371,6 @@ void AMGCLSolver<TSparse,TDense>::ApplySettings(Parameters Settings) {
 
     // Apply common settings.
     KRATOS_TRY
-        Settings.ValidateAndAssignDefaults(default_parameters);
-        mVerbosity=Settings["verbosity"].GetInt();
         mTolerance = Settings["tolerance"].GetDouble();
         mMaxIterationsNumber = Settings["max_iteration"].GetInt();
         mProvideCoordinates = Settings["provide_coordinates"].GetBool();
@@ -448,13 +456,15 @@ void AMGCLSolver<TSparse,TDense>::ProvideAdditionalData(SparseMatrixType& rA,
             << " Max: " << max_block_size << std::endl;
     }
 
-    if (mBlockSize.has_value()) {
+    // A detected block size is not kept between systems, as the same solver may be shared by systems with different block sizes
+    if (mBlockSize.has_value() && !mBlockSizeIsAutoDetected) {
         KRATOS_WARNING_IF("AMGCLSolver", mBlockSize.value() != detected_block_size)
             << "The user-specified block size (" << mBlockSize.value() << ") "
             << "does not match the detected block size (" << detected_block_size << "). "
             << "Continuing with the user-specified block size (" << mBlockSize.value() << ").\n";
     } else {
         mBlockSize = detected_block_size;
+        mBlockSizeIsAutoDetected = true;
     }
 
     KRATOS_INFO_IF("AMGCL Linear Solver", mVerbosity > 1)
@@ -515,6 +525,7 @@ void AMGCLSolver<TSparse,TDense>::InitializeSolutionStep(SparseMatrixType& rLhs,
             << "Defaulting to a block size of 1."
             << std::endl;
         mBlockSize = 1;
+        mBlockSizeIsAutoDetected = true;
     }
 
     KRATOS_TRY
