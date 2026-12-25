@@ -179,11 +179,11 @@ void MassConservationCheckProcess::ComputeVolumesAndInterface( double& positiveV
         else if ( 0 < pt_count_neg && 0 < pt_count_pos ){
             // element is cut by the surface (splitting)
             Kratos::unique_ptr<ModifiedShapeFunctions> p_modified_sh_func = nullptr;
-            Vector w_gauss_pos_side(3, 0.0);
-            Vector w_gauss_neg_side(3, 0.0);
-            Vector w_gauss_interface(3, 0.0);
+            Vector w_gauss_pos_side = ZeroVector(3);
+            Vector w_gauss_neg_side = ZeroVector(3);
+            Vector w_gauss_interface = ZeroVector(3);
 
-            Vector Distance( rGeom.PointsNumber(), 0.0 );
+            Vector Distance = ZeroVector(rGeom.PointsNumber());
             for (unsigned int i = 0; i < rGeom.PointsNumber(); i++){
                 // Control mechanism to avoid 0.0 ( is necessary because "distance_modification" possibly not yet executed )
                 double& r_dist = rGeom[i].FastGetSolutionStepValue(DISTANCE);
@@ -285,9 +285,9 @@ double MassConservationCheckProcess::ComputeInterfaceArea(){
         else {
             // element is cut by the surface (splitting)
             Kratos::unique_ptr<ModifiedShapeFunctions> p_modified_sh_func = nullptr;
-            Vector w_gauss_interface(3, 0.0);
+            Vector w_gauss_interface = ZeroVector(3);
 
-            Vector Distance( rGeom.PointsNumber(), 0.0 );
+            Vector Distance = ZeroVector(rGeom.PointsNumber());
             for (unsigned int i = 0; i < rGeom.PointsNumber(); i++){
                 Distance[i] = rGeom[i].FastGetSolutionStepValue(DISTANCE);
             }
@@ -349,9 +349,9 @@ double MassConservationCheckProcess::ComputeNegativeVolume(){
         else {
             // element is cut by the surface (splitting)
             Kratos::unique_ptr<ModifiedShapeFunctions> p_modified_sh_func = nullptr;
-            Vector w_gauss_neg_side(3, 0.0);
+            Vector w_gauss_neg_side = ZeroVector(3);
 
-            Vector Distance( rGeom.PointsNumber(), 0.0 );
+            Vector Distance = ZeroVector(rGeom.PointsNumber());
             for (unsigned int i = 0; i < rGeom.PointsNumber(); i++){
                 Distance[i] = rGeom[i].FastGetSolutionStepValue(DISTANCE);
             }
@@ -413,9 +413,9 @@ double MassConservationCheckProcess::ComputePositiveVolume(){
         else {
             // element is cut by the surface (splitting)
             Kratos::unique_ptr<ModifiedShapeFunctions> p_modified_sh_func = nullptr;
-            Vector w_gauss_pos_side(3, 0.0);
+            Vector w_gauss_pos_side = ZeroVector(3);
 
-            Vector Distance( rGeom.PointsNumber(), 0.0 );
+            Vector Distance = ZeroVector(rGeom.PointsNumber());
             for (unsigned int i = 0; i < rGeom.PointsNumber(); i++){
                 Distance[i] = rGeom[i].FastGetSolutionStepValue(DISTANCE);
             }
@@ -458,7 +458,7 @@ double MassConservationCheckProcess::ComputeFlowOverBoundary( const Kratos::Flag
 
             const auto& rGeom = p_condition->GetGeometry();
             const int dim = rGeom.PointsNumber();
-            Vector distance( rGeom.PointsNumber(), 0.0 );
+            Vector distance = ZeroVector(rGeom.PointsNumber());
 
             unsigned int neg_count = 0;
             unsigned int pos_count = 0;

@@ -94,7 +94,7 @@ void ComputeBeamVectorsProcess::ComputeT0AndN0(
     array_1d<double, 3>& rN0)
 {
     array_1d<double, 3> V = ZeroVector(3);
-    array_1d<double, 3> up = ZeroVector(3);
+    [[maybe_unused]] array_1d<double, 3> up = ZeroVector(3);
 
     // Evaluate at the start of the beam
     array_1d<double, 3> local_coordinates = ZeroVector(3);

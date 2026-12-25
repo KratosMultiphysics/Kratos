@@ -374,7 +374,8 @@ public:
     {
         KRATOS_TRY
 
-        TSystemVectorType tmp(A.size1(), 0.0);
+        TSystemVectorType tmp(A.size1());
+        TSparseSpace::SetToZero(tmp);
         this->Build(pScheme, rModelPart, A, tmp);
 
         KRATOS_CATCH("")

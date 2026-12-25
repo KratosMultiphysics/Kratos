@@ -29,7 +29,7 @@
 // Project includes
 #include "includes/kratos_flags.h"
 #include "includes/model_part.h"
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 #include "includes/variables.h"
 #include "input_output/logger.h"
 #include "utilities/parallel_utilities.h"
@@ -759,7 +759,7 @@ private:
             }
         }
 
-        DenseVector<std::size_t> root_to_comp(n, npos);
+        DenseVector<std::size_t> root_to_comp = CreateFilled<DenseVector<std::size_t>>(n, npos);
         mDofComponent.resize(n, false);
         std::fill(mDofComponent.begin(), mDofComponent.end(), std::size_t(0));
         std::size_t num_comps = 0;
