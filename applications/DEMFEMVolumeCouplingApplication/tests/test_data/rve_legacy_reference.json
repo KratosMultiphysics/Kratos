@@ -1,0 +1,31 @@
+{
+    "reference_revision": "7fea1fe62a662772b4f49174cd4b6aaba1b27c19",
+    "description": "500-step short RVE run through the pre-refactor mapper and coupling-operation path",
+    "time_step": 1e-05,
+    "steps": 500,
+    "platen_speed": 0.4,
+    "threads": 2,
+    "cases": {
+        "yielding": {
+            "platen_displacement": -0.0020000000000000157,
+            "platen_contact_force": 31.089468725643627,
+            "minimum_axial_stress": -4731.967959244153,
+            "maximum_absolute_axial_stress": 4731.967959244153,
+            "maximum_plastic_strain": 0.0032521475075946798
+        },
+        "elastic": {
+            "platen_displacement": -0.0020000000000000157,
+            "platen_contact_force": 31.091912590169127,
+            "minimum_axial_stress": -4972.117401545138,
+            "maximum_absolute_axial_stress": 4972.117401545138,
+            "maximum_plastic_strain": 0.0
+        },
+        "zero_penalty": {
+            "platen_displacement": -0.0020000000000000157,
+            "platen_contact_force": 30.17582454897655,
+            "minimum_axial_stress": 0.0,
+            "maximum_absolute_axial_stress": 0.0,
+            "maximum_plastic_strain": 0.0
+        }
+    }
+}
