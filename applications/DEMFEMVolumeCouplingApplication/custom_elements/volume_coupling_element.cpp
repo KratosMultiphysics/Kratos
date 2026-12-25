@@ -81,6 +81,23 @@ VolumeCouplingElement::~VolumeCouplingElement()
     // Custom destructor code here
 }
 
+void VolumeCouplingElement::CalculateAll(
+    MatrixType& rLeftHandSideMatrix,
+    VectorType& rRightHandSideVector,
+    const ProcessInfo& rCurrentProcessInfo,
+    const bool CalculateStiffnessMatrixFlag,
+    const bool CalculateResidualVectorFlag)
+{
+    SmallDisplacement::CalculateAll(rLeftHandSideMatrix, rRightHandSideVector, rCurrentProcessInfo,
+        CalculateStiffnessMatrixFlag, CalculateResidualVectorFlag);
+    if (CalculateResidualVectorFlag && Has(ELEMENTAL_DEMFEM_VOLUME_COUPLING_FORCE)) {
+        const auto& r_force = GetValue(ELEMENTAL_DEMFEM_VOLUME_COUPLING_FORCE);
+        if (r_force.size() != 0) {
+            noalias(rRightHandSideVector) += r_force;
+        }
+    }
+}
+
 double VolumeCouplingElement::GetIntegrationWeight(const GeometryType::IntegrationPointsArrayType& rThisIntegrationPoints,
                                                    const IndexType PointNumber,
                                                    const double detJ) const 

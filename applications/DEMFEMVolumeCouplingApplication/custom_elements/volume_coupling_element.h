@@ -59,7 +59,13 @@ public:
     const ProcessInfo& rCurrentProcessInfo
     ) override;
     
-    // Other declarations can be added here as needed
+protected:
+    void CalculateAll(
+        MatrixType& rLeftHandSideMatrix,
+        VectorType& rRightHandSideVector,
+        const ProcessInfo& rCurrentProcessInfo,
+        bool CalculateStiffnessMatrixFlag,
+        bool CalculateResidualVectorFlag) override;
 
 };
 

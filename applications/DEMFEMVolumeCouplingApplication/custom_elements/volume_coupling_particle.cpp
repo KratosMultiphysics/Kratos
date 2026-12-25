@@ -74,6 +74,20 @@ void VolumeCouplingParticle::ComputeBallToRigidFaceContactForceAndMoment(
         //  }
 }
 
+void VolumeCouplingParticle::ComputeAdditionalForces(
+    array_1d<double, 3>& rExternallyAppliedForce,
+    array_1d<double, 3>& rExternallyAppliedMoment,
+    const ProcessInfo& rCurrentProcessInfo,
+    const array_1d<double, 3>& rGravity)
+{
+    SphericParticle::ComputeAdditionalForces(rExternallyAppliedForce, rExternallyAppliedMoment,
+        rCurrentProcessInfo, rGravity);
+    const auto& r_node = GetGeometry()[0];
+    if (r_node.SolutionStepsDataHas(DEMFEM_VOLUME_COUPLING_FORCE)) {
+        noalias(rExternallyAppliedForce) += r_node.FastGetSolutionStepValue(DEMFEM_VOLUME_COUPLING_FORCE);
+    }
+}
+
 double VolumeCouplingParticle::GetMass ()
   { 
     double Pparticle_weight = this->GetGeometry()[0].FastGetSolutionStepValue(PARTICLE_COUPLING_WEIGHT); 

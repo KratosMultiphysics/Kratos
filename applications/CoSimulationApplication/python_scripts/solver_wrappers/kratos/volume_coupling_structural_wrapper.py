@@ -3,6 +3,10 @@ import KratosMultiphysics
 
 class VolumeCouplingStructuralWrapper(structural_mechanics_wrapper.StructuralMechanicsWrapper):
 
+    def RequireDisplacementHistoryForCoupling(self):
+        buffer_size = self._analysis_stage._GetSolver().settings["buffer_size"]
+        buffer_size.SetInt(max(3, buffer_size.GetInt()))
+
     def Initialize(self):
         # Set ACTIVATION_LEVEL to 0 at the start
         self._analysis_stage._solver.main_model_part.ProcessInfo.SetValue(KratosMultiphysics.ACTIVATION_LEVEL,0)
