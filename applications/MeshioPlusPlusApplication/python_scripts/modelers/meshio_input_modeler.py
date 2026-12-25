@@ -15,7 +15,7 @@ class MeshioInputModeler(KratosMultiphysics.Modeler):
     (default false) downgrades an unrepresentable mdpa/med construct to a
     warning instead of an error; "openfoam_region" (default "") selects one
     region of a multi-region OpenFOAM case. A partitioned file (vtkhdf, pvtu,
-    pvtp, pvd, vtm) is read whole unless "select_piece" (default false) picks
+    pvtp, pvd, vtm, vtpd) is read whole unless "select_piece" (default false) picks
     piece "piece" (default 0, negative counts from the end); "ghosts" ("keep"
     or "drop") removes the halo cells of a pvtu/pvtp/pvd. "mfem_grid_functions" and
     "patran_result_files" ({"name", "path"} lists) read fields stored next to an

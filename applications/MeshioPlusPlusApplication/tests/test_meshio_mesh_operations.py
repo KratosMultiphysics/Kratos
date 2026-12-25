@@ -102,7 +102,14 @@ class TestMeshioPlusPlusMeshOperations(KratosUnittest.TestCase):
                          "metric_from_hessian", "adapt", "discretize_levelset", "mesh_domain", "move",
                          "parameterize", "geodesic_distance", "laplacian_eigenmodes", "morph", "untangle",
                          "prepare_metric", "convert_coordinates", "convex_hull", "delaunay_2d",
-                         "estimate_normals", "reconstruct_surface"):
+                         "estimate_normals", "reconstruct_surface",
+                         "adapt_volume", "check_tetrahedra", "clip", "cut", "flip_normals",
+                         "offset_surface", "remesh_quads", "remove_islands", "subdivide_surface",
+                         "thicken", "adapt_surface", "delaunay_3d", "diagnose", "fill_holes",
+                         "fix_cell_orientation", "recognize_holes", "remove_degenerate_faces",
+                         "repair_ladder", "resolve_self_intersections", "split_non_manifold",
+                         "stitch", "wrap", "constrain_primitives", "fit_cad_iterate",
+                         "fit_curves", "profile_solid"):
             self.assertIn(expected, operations)
 
     def test_unknown_operation_raises(self):
@@ -955,6 +962,8 @@ class TestMeshioPlusPlusMeshOperations(KratosUnittest.TestCase):
         self.assertEqual(destination.NumberOfElements(), self.source.NumberOfElements())
 
     def test_fit_cad_builds_a_solid_from_a_cube_skin(self):
+        if not KratosMeshioPlusPlus.MeshioPlusPlusMeshOperations.GetCapabilities()["occt"].GetBool():
+            self.skipTest("meshio++ was built without OpenCASCADE")
         skin = self.model.CreateModelPart("CadCubeSkin")
         _CreateClosedCubeSkin(skin)
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -963,12 +972,7 @@ class TestMeshioPlusPlusMeshOperations(KratosUnittest.TestCase):
             settings = KratosMultiphysics.Parameters("{}")
             settings.AddString("cad_step_path", step_path)
             settings.AddString("cad_json_path", json_path)
-            try:
-                destination, report = self._Execute("fit_cad", settings, skin)
-            except RuntimeError as error:
-                if "OpenCASCADE" in str(error):
-                    self.skipTest("meshio++ was built without OpenCASCADE")
-                raise
+            destination, report = self._Execute("fit_cad", settings, skin)
             self.assertTrue(report["valid"].GetBool())
             self.assertEqual(report["number_of_faces"].GetInt(), 6)
             self.assertEqual(report["planes"].GetInt(), 6)
@@ -1252,6 +1256,160 @@ class TestMeshioPlusPlusMeshOperations(KratosUnittest.TestCase):
         with self.assertRaises(RuntimeError):
             KratosMeshioPlusPlus.MeshioPlusPlusMeshOperations.BlendSteps(
                 self.source, square, 0.5, KratosMultiphysics.Parameters("{}"), destination)
+
+    def test_v22_diagnose_repair_steps_and_ladder(self):
+        skin = self.model.CreateModelPart("DiagSkin")
+        _CreateClosedCubeSkin(skin)
+
+        _, diag = self._Execute("diagnose", source=skin)
+        self.assertEqual(diag["verdict"].GetString(), "clean")
+        self.assertTrue(diag["surface"]["is_watertight"].GetBool())
+
+        for op in ("stitch", "fill_holes", "remove_degenerate_faces",
+                   "split_non_manifold", "resolve_self_intersections"):
+            dest, rep = self._Execute(op, source=skin)
+            self.assertFalse(rep["defects_remain"].GetBool())
+            self.assertEqual(dest.NumberOfElements(), skin.NumberOfElements())
+
+        dest_orient, rep_orient = self._Execute("fix_cell_orientation")
+        self.assertFalse(rep_orient["defects_remain"].GetBool())
+        self.assertEqual(dest_orient.NumberOfElements(), self.source.NumberOfElements())
+
+        dest_wrap, rep_wrap = self._Execute(
+            "wrap", KratosMultiphysics.Parameters('{"wrap_cell_size" : 0.25}'), skin)
+        self.assertGreater(dest_wrap.NumberOfElements(), 0)
+        self.assertFalse(rep_wrap["defects_remain"].GetBool())
+
+        dest_ladder, rep_ladder = self._Execute("repair_ladder", source=skin)
+        self.assertTrue(rep_ladder["fully_repaired"].GetBool())
+        self.assertEqual(dest_ladder.NumberOfElements(), skin.NumberOfElements())
+
+    def test_v22_recognize_holes_and_intrinsic_delaunay(self):
+        skin = self.model.CreateModelPart("HolesSkin")
+        _CreateClosedCubeSkin(skin)
+        _, holes_report = self._Execute("recognize_holes", source=skin)
+        self.assertEqual(holes_report["number_of_holes"].GetInt(), 0)
+
+        _, geo_report = self._Execute(
+            "geodesic_distance",
+            KratosMultiphysics.Parameters('{"geodesic_sources" : [1], "geodesic_intrinsic_delaunay" : true}'),
+            skin)
+        self.assertTrue(geo_report["converged"].GetBool())
+
+        _, eig_report = self._Execute(
+            "laplacian_eigenmodes",
+            KratosMultiphysics.Parameters('{"eigen_number_of_modes" : 3, "eigen_intrinsic_delaunay" : true}'),
+            skin)
+        self.assertTrue(eig_report["converged"].GetBool())
+
+    def test_v23_generators_and_updated_options(self):
+        skin = self.model.CreateModelPart("V23Skin")
+        _CreateClosedCubeSkin(skin)
+
+        # adapt_surface
+        adapted, adapt_rep = self._Execute(
+            "adapt_surface", KratosMultiphysics.Parameters('{"adapt_surface_hmax" : 0.4}'), skin)
+        self.assertGreater(adapt_rep["triangles_after"].GetInt(), adapt_rep["triangles_before"].GetInt())
+        self.assertGreater(adapted.NumberOfElements(), skin.NumberOfElements())
+
+        # delaunay_3d
+        d3, d3_rep = self._Execute("delaunay_3d", source=skin)
+        self.assertGreaterEqual(d3_rep["number_of_tetrahedra"].GetInt(), 5)
+        self.assertAlmostEqual(d3_rep["volume"].GetDouble(), 1.0, 9)
+        self.assertGreaterEqual(d3.NumberOfElements(), 5)
+
+        # delaunay_2d with options
+        square = self.model.CreateModelPart("V23Square")
+        _CreateTriangulatedSquare(square)
+        d2, d2_rep = self._Execute(
+            "delaunay_2d", KratosMultiphysics.Parameters('{"delaunay_max_size" : 0.6}'), square)
+        self.assertGreater(d2_rep["number_of_triangles"].GetInt(), 2)
+        self.assertGreater(d2.NumberOfElements(), 2)
+
+        # tetrahedralize with native backend
+        tet, tet_rep = self._Execute(
+            "tetrahedralize", KratosMultiphysics.Parameters('{"tet_backend" : "native"}'), skin)
+        self.assertEqual(tet_rep["backend"].GetString(), "native")
+        self.assertGreater(tet_rep["number_of_tetrahedra"].GetInt(), 0)
+        self.assertAlmostEqual(tet_rep["volume"].GetDouble(), 1.0, 6)
+        self.assertGreater(tet.NumberOfElements(), 0)
+
+        # remesh_volume with stuffing
+        stuff, stuff_rep = self._Execute(
+            "remesh_volume",
+            KratosMultiphysics.Parameters('{"remesh_volume_method" : "stuffing", "resolution" : [4, 4, 4]}'),
+            skin)
+        self.assertGreater(stuff_rep["number_of_tets"].GetInt(), 0)
+        self.assertGreater(stuff_rep["min_dihedral"].GetDouble(), 0.0)
+        self.assertGreater(stuff.NumberOfElements(), 0)
+
+        # isosurface with dual contouring
+        for node in self.source.Nodes:
+            node.SetValue(KratosMultiphysics.TEMPERATURE, node.X)
+        iso, _ = self._Execute(
+            "isosurface",
+            KratosMultiphysics.Parameters(
+                '{"array_name" : "TEMPERATURE", "isovalues" : [0.5], "isosurface_method" : "dual", '
+                '"nodal_data_value_variables" : ["TEMPERATURE"]}'))
+        self.assertGreater(iso.NumberOfElements() + iso.NumberOfConditions(), 0)
+
+        # clean rtol + untangle quadratic report + optimize_volume insertion/reconnect
+        _, clean_rep = self._Execute(
+            "clean", KratosMultiphysics.Parameters('{"weld" : true, "clean_rtol" : 1e-6}'))
+        self.assertGreater(clean_rep["weld_tolerance"].GetDouble(), 0.0)
+
+        _, untangle_rep = self._Execute("untangle")
+        self.assertEqual(untangle_rep["quadratic_checked"].GetInt(), 0)
+        self.assertEqual(untangle_rep["quadratic_invalid"].GetInt(), 0)
+
+        _, opt_rep = self._Execute(
+            "optimize_volume",
+            KratosMultiphysics.Parameters('{"optimize_insert_vertices" : true, "optimize_reconnect" : true}'))
+        self.assertGreaterEqual(opt_rep["number_of_inserted"].GetInt(), 0)
+        self.assertGreaterEqual(opt_rep["number_of_reconnected"].GetInt(), 0)
+
+    def test_cad_reverse_engineering_and_deviation(self):
+        skin = self.model.CreateModelPart("CadReSkin")
+        _CreateClosedCubeSkin(skin)
+
+        # constrain_primitives
+        _, con_rep = self._Execute("constrain_primitives", source=skin)
+        self.assertGreaterEqual(con_rep["number_of_relations"].GetInt(), 0)
+        self.assertEqual(con_rep["number_unmet"].GetInt(), 0)
+
+        # fit_cad_iterate
+        _, iter_rep = self._Execute(
+            "fit_cad_iterate",
+            KratosMultiphysics.Parameters('{"fit_cad_iterate_max_rounds" : 1}'),
+            skin)
+        self.assertEqual(iter_rep["number_of_faces"].GetInt(), 6)
+        self.assertGreaterEqual(iter_rep["number_of_rounds"].GetInt(), 1)
+
+        # fit_curves on a z=0.5 cross-section of the cube skin (4 line segments)
+        slice_params = '{"origin" : [0.5, 0.5, 0.5], "normal" : [0.0, 0.0, 1.0]}'
+        _, curves_rep = self._Execute("fit_curves", KratosMultiphysics.Parameters(slice_params), skin)
+        self.assertEqual(curves_rep["number_of_lines"].GetInt(), 4)
+
+        # profile_solid: runs if a provider is available, otherwise raises cleanly
+        caps = KratosMeshioPlusPlus.MeshioPlusPlusMeshOperations.GetCapabilities()
+        profile_params = KratosMultiphysics.Parameters(
+            '{"origin" : [0.5, 0.5, 0.5], "normal" : [0.0, 0.0, 1.0], "profile_features" : "extrude 1.0"}')
+        if len(caps["profile_solid_providers"].GetStringArray()) > 0:
+            solid, solid_rep = self._Execute("profile_solid", profile_params, skin)
+            self.assertAlmostEqual(solid_rep["volume"].GetDouble(), 1.0, 5)
+            self.assertGreater(solid.NumberOfNodes(), 0)
+        else:
+            with self.assertRaises(RuntimeError):
+                self._Execute("profile_solid", profile_params, skin)
+
+        # Deviation of a cube skin against itself
+        dev_dest = self.model.CreateModelPart("CadDeviation")
+        dev_rep = KratosMeshioPlusPlus.MeshioPlusPlusMeshOperations.Deviation(
+            skin, skin, KratosMultiphysics.Parameters('{"output" : "DISTANCE"}'), dev_dest)
+        self.assertEqual(dev_rep["number_measured"].GetInt(), skin.NumberOfNodes())
+        self.assertAlmostEqual(dev_rep["rms"].GetDouble(), 0.0, 12)
+        for node in dev_dest.Nodes:
+            self.assertAlmostEqual(node.GetValue(KratosMultiphysics.DISTANCE), 0.0, 12)
 
 
 if __name__ == "__main__":

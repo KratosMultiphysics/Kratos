@@ -185,6 +185,7 @@ public:
         CODE_ASTER,       /// Code_Aster native mesh .mail
         DEX,              /// Dexelas .dex
         DOLFIN,           /// DOLFIN XML .xml
+        DXF,              /// AutoCAD DXF .dxf (2D/3D CAD entities and sketches)
         ELMER,            /// Elmer mesh directory (mesh.header, mesh.nodes, ...; no extension - write with an explicit "format")
         ENSIGHT,          /// EnSight Gold .case/.geo
         EXODUS,           /// Exodus II .e/.exo (requires netCDF)
@@ -225,6 +226,7 @@ public:
         OBJ,              /// Wavefront .obj
         OFF,              /// Object File Format .off
         OPENFOAM,         /// OpenFOAM polyMesh (ascii or binary, see "openfoam_label_bits"/"openfoam_scalar_bits")
+        OPENSCAD,         /// OpenSCAD .scad/.csg (read only, requires OpenCASCADE)
         PATRAN,           /// Patran neutral .pat/.out (see "patran_result_files")
         PCD,              /// PCL point cloud .pcd (see "pcd_compressed"/"pcd_float64_points")
         PERMAS,           /// PERMAS .post/.dato
@@ -251,6 +253,7 @@ public:
         VTKHDF,           /// VTK HDF5 .vtkhdf/.hdf (requires HDF5; transient output appends to one file)
         VTM,              /// VTK XML MultiBlock .vtm (an index plus one .vtu piece per cell block, read back as named Cell regions)
         VTP,              /// VTK PolyData XML .vtp
+        VTPD,             /// VTK XML PartitionedDataSet .vtpd (an index plus one piece per partition)
         VTR,              /// VTK XML RectilinearGrid .vtr (reads any graded lattice; writing needs a uniform lattice mesh)
         VTS,              /// VTK XML StructuredGrid .vts (a lattice with explicit points; writing needs a lattice mesh)
         VTU,              /// VTK unstructured XML .vtu

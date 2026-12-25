@@ -49,6 +49,7 @@
 #include "meshioplusplus/formats/nastran_h5.hpp"
 #include "meshioplusplus/formats/nastran_op2.hpp"
 #include "meshioplusplus/formats/openfoam.hpp"
+#include "meshioplusplus/formats/openscad.hpp"
 #include "meshioplusplus/formats/patran.hpp"
 #include "meshioplusplus/formats/pcd.hpp"
 #include "meshioplusplus/formats/ply.hpp"
@@ -67,6 +68,7 @@
 #include "meshioplusplus/formats/vtk.hpp"
 #include "meshioplusplus/formats/vtm.hpp"
 #include "meshioplusplus/formats/vtp.hpp"
+#include "meshioplusplus/formats/vtpd.hpp"
 #include "meshioplusplus/formats/vtr.hpp"
 #include "meshioplusplus/formats/vts.hpp"
 #include "meshioplusplus/formats/vtu.hpp"
@@ -144,6 +146,7 @@ bool IsSeriesFormat(const std::string& rFormatName)
     X(CODE_ASTER, "code_aster")             \
     X(DEX, "dex")                           \
     X(DOLFIN, "dolfin")                     \
+    X(DXF, "dxf")                           \
     X(ELMER, "elmer")                       \
     X(ENSIGHT, "ensight")                   \
     X(EXODUS, "exodus")                     \
@@ -184,6 +187,7 @@ bool IsSeriesFormat(const std::string& rFormatName)
     X(OBJ, "obj")                           \
     X(OFF, "off")                           \
     X(OPENFOAM, "openfoam")                 \
+    X(OPENSCAD, "openscad")                 \
     X(PATRAN, "patran")                     \
     X(PCD, "pcd")                           \
     X(PERMAS, "permas")                     \
@@ -210,6 +214,7 @@ bool IsSeriesFormat(const std::string& rFormatName)
     X(VTKHDF, "vtkhdf")                     \
     X(VTM, "vtm")                           \
     X(VTP, "vtp")                           \
+    X(VTPD, "vtpd")                         \
     X(VTR, "vtr")                           \
     X(VTS, "vts")                           \
     X(VTU, "vtu")                           \
@@ -453,6 +458,10 @@ bool WriteWithFileFormatOverride(
     }
     if (rFormatName == "vtm") {
         mio::write_vtm(path, rMesh, Binary, /*zlib=*/Binary);
+        return true;
+    }
+    if (rFormatName == "vtpd") {
+        mio::write_vtpd(path, rMesh, Binary, /*zlib=*/Binary);
         return true;
     }
     if (rFormatName == "pvtu") {
@@ -1170,7 +1179,7 @@ void MeshioPlusPlusIO::ReadModelPart(ModelPart& rThisModelPart)
         }
         // "keep_brep" reads the NURBS formats through their B-rep overloads, so GetBrepInfo()
         // reports the exact geometry the sampled mesh was cut from.
-        if (mParameters["keep_brep"].GetBool() && (format_name == "cad_json" || format_name == "step" || format_name == "iges")) {
+        if (mParameters["keep_brep"].GetBool() && (format_name == "cad_json" || format_name == "step" || format_name == "iges" || format_name == "openscad")) {
             mBrepInfoRead = true;
             if (format_name == "cad_json") {
                 return mio::read_cad_json(mFileName.string(), mBrepInfo);
@@ -1178,6 +1187,11 @@ void MeshioPlusPlusIO::ReadModelPart(ModelPart& rThisModelPart)
             mio::CadReadOptions cad_options;
             cad_options.mDeflection = mParameters["cad_deflection"].GetDouble();
             cad_options.mAngularDeflection = mParameters["cad_angular_deflection"].GetDouble();
+            if (format_name == "openscad") {
+                mio::OpenScadReadOptions scad_options;
+                scad_options.mCad = cad_options;
+                return mio::read_openscad(mFileName.string(), mBrepInfo, scad_options);
+            }
             return format_name == "step" ? mio::read_step(mFileName.string(), mBrepInfo, cad_options)
                                          : mio::read_iges(mFileName.string(), mBrepInfo, cad_options);
         }

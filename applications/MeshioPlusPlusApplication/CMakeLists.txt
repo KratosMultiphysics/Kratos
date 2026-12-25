@@ -16,9 +16,9 @@ include(pybind11Tools)
 #         -DBUILD_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=Release
 #   cmake --build build && cmake --install build --prefix <prefix>
 #
-# Upgrading from a meshio++ older than v16.16.0 requires rebuilding this application once: the
+# Upgrading from a meshio++ older than v23.0.0 requires rebuilding this application once: the
 # C++ variants' SOVERSION is the ABI version, so the library this application needs is
-# libmeshioplusplus_core_kratos.so.49 rather than an earlier .so.N.
+# libmeshioplusplus_core_kratos.so.51 rather than an earlier .so.N.
 #
 # then point this configure at it with -Dmeshioplusplus_DIR=<prefix>/lib/cmake/meshioplusplus
 #
@@ -129,7 +129,20 @@ include(pybind11Tools)
 # member. 43 grows FitPrimitivesOptions and FitPrimitivesResult; 44 to 46 (v20.0.0-v20.1.0) grow
 # OpenFoamWriteOptions, RepairOptions, OctreeMeshOptions, OctreeMeshResult, FitCadOptions,
 # FitCadResult and CadKernelProvider; 47 and 48 (v21.0.0) grow ExodusInfo and NurbsInfo; and 49
-# (v21.1.0) appends CadKernelProvider::mReadCsg for the OpenSCAD reader. v21.2.0 holds ABI 49 (the GUI package and speed/memory work only).
+# (v21.1.0) appends CadKernelProvider::mReadCsg for the OpenSCAD reader. v21.2.0 and v21.3.0 hold ABI 49 (the GUI package and speed/memory work only).
+#
+# ABI 49 -> 51 (v21.2.0 -> v23.0.0) is a rebuild, not a relink. 50 (v22.0.0) grows CleanOptions,
+# CleanResult, RepairOptions, EigenmodeOptions, GeodesicOptions, MeshOperatorOptions,
+# SpectralDescriptorsOptions and UntangleResult (intrinsic Delaunay Laplacian option, weld rtol /
+# point_data_merge, repair orient / max_hole_size / refine_holes, quadratic untangle counts), and
+# adds the vtpd format, the diagnose / repair ladder suite (stitch, fill_holes,
+# remove_degenerate_faces, split_non_manifold, resolve_self_intersections, fix_cell_orientation,
+# wrap, repair_ladder) and recognize_holes. 51 (v23.0.0) grows TetrahedralizeOptions /
+# TetrahedralizeResult (Native CDT backend and strict boundary), OptimizeVolumeOptions /
+# OptimizeVolumeResult and AdaptVolumeOptions / AdaptVolumeResult (vertex insertion and cavity
+# reconnection), OctreeMeshOptions / OctreeMeshResult (hex retries and balance), and
+# RemeshVolumeResult (stuffing dihedral / warp-refused counts), and adds adapt_surface,
+# delaunay_3d, Delaunay2dOptions, RemeshVolumeMethod::Stuffing and IsosurfaceMethod::Dual.
 #
 # A single ABI rather than a window, deliberately. Supporting several meant a
 # MESHIOPLUSPLUS_VERSION_AT_LEAST guard per feature, and the operations this application now
@@ -157,16 +170,16 @@ include(pybind11Tools)
 find_package(Threads)
 find_package(meshioplusplus CONFIG REQUIRED COMPONENTS CXX)
 
-if(NOT MESHIOPLUSPLUS_ABI_VERSION EQUAL 49)
+if(NOT MESHIOPLUSPLUS_ABI_VERSION EQUAL 51)
     message(FATAL_ERROR
-        "MeshioPlusPlusApplication needs meshio++ ABI 49, but the install at "
+        "MeshioPlusPlusApplication needs meshio++ ABI 51, but the install at "
         "'${meshioplusplus_DIR}' reports ABI ${MESHIOPLUSPLUS_ABI_VERSION} "
-        "(release ${meshioplusplus_VERSION}). ABI 49 is meshio++ v21.1.0.")
+        "(release ${meshioplusplus_VERSION}). ABI 51 is meshio++ v23.0.0.")
 endif()
 
-if(meshioplusplus_VERSION VERSION_LESS 21.2.0)
+if(meshioplusplus_VERSION VERSION_LESS 23.0.0)
     message(FATAL_ERROR
-        "MeshioPlusPlusApplication needs meshio++ v21.2.0 or newer, but the install at "
+        "MeshioPlusPlusApplication needs meshio++ v23.0.0 or newer, but the install at "
         "'${meshioplusplus_DIR}' is "
         "release ${meshioplusplus_VERSION}.")
 endif()

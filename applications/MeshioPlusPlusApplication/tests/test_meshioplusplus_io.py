@@ -176,12 +176,18 @@ class TestMeshioPlusPlusIO(KratosUnittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Unknown format"):
             KratosMeshioPlusPlus.MeshioPlusPlusIO.FormatFromString("not_a_format")
 
-        # vti/vts/vtr/vtm (meshio++ v11.6.0's VTK XML structured/multiblock family)
+        # vti/vts/vtr/vtm/vtpd (VTK XML structured/multiblock/partitioned family)
         for name, format_value in (("vti", Format.VTI), ("vts", Format.VTS),
-                                   ("vtr", Format.VTR), ("vtm", Format.VTM)):
+                                   ("vtr", Format.VTR), ("vtm", Format.VTM),
+                                   ("vtpd", Format.VTPD)):
             self.assertEqual(KratosMeshioPlusPlus.MeshioPlusPlusIO.FormatFromString(name), format_value)
             self.assertEqual(KratosMeshioPlusPlus.MeshioPlusPlusIO.FormatName(format_value), name)
         self.assertEqual(KratosMeshioPlusPlus.MeshioPlusPlusIO.ResolveFormat("mesh.vtm"), Format.VTM)
+        self.assertEqual(KratosMeshioPlusPlus.MeshioPlusPlusIO.ResolveFormat("mesh.vtpd"), Format.VTPD)
+        self.assertEqual(KratosMeshioPlusPlus.MeshioPlusPlusIO.FormatFromString("dxf"), Format.DXF)
+        self.assertEqual(KratosMeshioPlusPlus.MeshioPlusPlusIO.ResolveFormat("sketch.dxf"), Format.DXF)
+        self.assertEqual(KratosMeshioPlusPlus.MeshioPlusPlusIO.FormatFromString("openscad"), Format.OPENSCAD)
+        self.assertEqual(KratosMeshioPlusPlus.MeshioPlusPlusIO.ResolveFormat("part.scad"), Format.OPENSCAD)
 
     def testWriteReadRoundTripVtu(self):
         self._RunWriteReadRoundTrip(".vtu")
@@ -217,6 +223,28 @@ class TestMeshioPlusPlusIO(KratosUnittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temp_dir:
             file_name = str(Path(temp_dir) / "round_trip.vtm")
+            write_settings = KratosMultiphysics.Parameters("""{"time_series" : "single_file"}""")
+            KratosMeshioPlusPlus.MeshioPlusPlusIO(file_name, write_settings).WriteModelPart(write_model_part)
+            KratosMeshioPlusPlus.MeshioPlusPlusIO(file_name).ReadModelPart(read_model_part)
+
+        self.assertEqual(write_model_part.NumberOfNodes(), read_model_part.NumberOfNodes())
+        self.assertEqual(write_model_part.NumberOfElements(), read_model_part.NumberOfElements())
+
+    def testWriteReadRoundTripVtpd(self):
+        """vtpd (VTK XML PartitionedDataSet, meshio++ v22.0.0) round-trip."""
+        write_model_part = self.model.CreateModelPart("write_vtpd")
+        read_model_part = self.model.CreateModelPart("read_vtpd")
+        properties = write_model_part.CreateNewProperties(1)
+        write_model_part.CreateNewNode(1, 0.0, 0.0, 0.0)
+        write_model_part.CreateNewNode(2, 1.0, 0.0, 0.0)
+        write_model_part.CreateNewNode(3, 0.0, 1.0, 0.0)
+        write_model_part.CreateNewNode(4, 0.0, 0.0, 1.0)
+        write_model_part.CreateNewNode(5, 1.0, 1.0, 1.0)
+        write_model_part.CreateNewElement("Element3D4N", 1, [1, 2, 3, 4], properties)
+        write_model_part.CreateNewElement("Element3D4N", 2, [2, 3, 4, 5], properties)
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            file_name = str(Path(temp_dir) / "round_trip.vtpd")
             write_settings = KratosMultiphysics.Parameters("""{"time_series" : "single_file"}""")
             KratosMeshioPlusPlus.MeshioPlusPlusIO(file_name, write_settings).WriteModelPart(write_model_part)
             KratosMeshioPlusPlus.MeshioPlusPlusIO(file_name).ReadModelPart(read_model_part)
@@ -1052,7 +1080,7 @@ End SubModelPart
             KratosMeshioPlusPlus.MeshioPlusPlusIO(step_name, KratosMultiphysics.Parameters('{"time_series" : "single_file"}')).WriteModelPart(write_model_part)
             self.assertIn("ISO-10303-21", Path(step_name).read_text()[:200])
             read_model_part = self.model.CreateModelPart("read_step")
-            if "iges" not in read_formats:
+            if not KratosMeshioPlusPlus.MeshioPlusPlusMeshOperations.GetCapabilities()["occt"].GetBool():
                 with self.assertRaisesRegex(RuntimeError, "OpenCASCADE|OCCT"):
                     KratosMeshioPlusPlus.MeshioPlusPlusIO(step_name).ReadModelPart(read_model_part)
                 return

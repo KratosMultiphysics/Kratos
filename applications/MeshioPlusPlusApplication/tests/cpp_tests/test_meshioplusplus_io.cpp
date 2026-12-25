@@ -205,6 +205,19 @@ KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusIOFormatIntrospection, KratosMeshioPlusP
     KRATOS_EXPECT_EQ(MeshioPlusPlusIO::FormatName(MeshioPlusPlusIO::Format::VTM), "vtm");
     KRATOS_EXPECT_EQ(static_cast<int>(MeshioPlusPlusIO::ResolveFormat("mesh.vtm")),
                      static_cast<int>(MeshioPlusPlusIO::Format::VTM));
+    KRATOS_EXPECT_EQ(static_cast<int>(MeshioPlusPlusIO::FormatFromString("vtpd")),
+                     static_cast<int>(MeshioPlusPlusIO::Format::VTPD));
+    KRATOS_EXPECT_EQ(MeshioPlusPlusIO::FormatName(MeshioPlusPlusIO::Format::VTPD), "vtpd");
+    KRATOS_EXPECT_EQ(static_cast<int>(MeshioPlusPlusIO::ResolveFormat("mesh.vtpd")),
+                     static_cast<int>(MeshioPlusPlusIO::Format::VTPD));
+    KRATOS_EXPECT_EQ(static_cast<int>(MeshioPlusPlusIO::FormatFromString("dxf")),
+                     static_cast<int>(MeshioPlusPlusIO::Format::DXF));
+    KRATOS_EXPECT_EQ(static_cast<int>(MeshioPlusPlusIO::ResolveFormat("sketch.dxf")),
+                     static_cast<int>(MeshioPlusPlusIO::Format::DXF));
+    KRATOS_EXPECT_EQ(static_cast<int>(MeshioPlusPlusIO::FormatFromString("openscad")),
+                     static_cast<int>(MeshioPlusPlusIO::Format::OPENSCAD));
+    KRATOS_EXPECT_EQ(static_cast<int>(MeshioPlusPlusIO::ResolveFormat("part.scad")),
+                     static_cast<int>(MeshioPlusPlusIO::Format::OPENSCAD));
 
     // Extension resolution
     KRATOS_EXPECT_EQ(static_cast<int>(MeshioPlusPlusIO::ResolveFormat("mesh.vtu")),

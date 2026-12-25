@@ -20,14 +20,18 @@ class MeshioOperationModeler(KratosMultiphysics.Modeler):
     "metric_from_hessian" and the MMG remeshers "adapt", "discretize_levelset", "mesh_domain"
     and "move", and since v18.1.0 "parameterize", "geodesic_distance", "laplacian_eigenmodes",
     "morph", "untangle", "prepare_metric", "convert_coordinates", "convex_hull", "delaunay_2d",
-    "estimate_normals" and "reconstruct_surface", and since v21.1.0 "adapt_volume",
+    "estimate_normals" and "reconstruct_surface", since v21.1.0 "adapt_volume",
     "remesh_quads", "check_tetrahedra", "subdivide_surface", "offset_surface", "thicken",
-    "remove_islands", "flip_normals", "clip" and "cut". Query what this build supports with
+    "remove_islands", "flip_normals", "clip" and "cut", since v22.0.0 "diagnose", "stitch",
+    "fill_holes", "remove_degenerate_faces", "split_non_manifold", "resolve_self_intersections",
+    "fix_cell_orientation", "wrap", "repair_ladder", "recognize_holes",
+    "constrain_primitives", "fit_cad_iterate", "fit_curves", "profile_solid", and since v23.0.0
+    "adapt_surface" and "delaunay_3d". Query what this build supports with
     KratosMeshioPlusPlus.MeshioPlusPlusMeshOperations.GetSupportedOperations(), and the
     available settings with GetDefaultParameters(). "interpolate" is not reachable here - it
     needs two source model parts; see MeshioInterpolateModeler. Nor are "Grid" (no source at
     all), "Primitive" (no source either), "DistanceToSurface", "Shrinkwrap", "FindIntersections",
-    "Thickness", "RegisterRigid", "MeshBoolean" (all two sources), "Adjacency" (a graph) and "CheckSurfaceWatertight"
+    "Thickness", "Deviation", "RegisterRigid", "MeshBoolean" (all two sources), "Adjacency" (a graph) and "CheckSurfaceWatertight"
     (report-only); call those on MeshioPlusPlusMeshOperations directly.
 
     Field data (nodal/elemental/conditional variables, flags and ids) can be carried through

@@ -94,6 +94,17 @@ namespace Kratos
  * leaves the destination untouched. Its inverse, `poly_to_tet`, is the "poly_to_tet" read
  * setting of @ref MeshioPlusPlusIO, since a polyhedral mesh can only come from a file.
  *
+ * @note Since meshio++ v22.0.0: "diagnose" (report-only), "stitch", "fill_holes",
+ * "remove_degenerate_faces", "split_non_manifold", "resolve_self_intersections",
+ * "fix_cell_orientation", "wrap", "repair_ladder" and "recognize_holes" (which segments and fits
+ * primitives first, as "fit_cad" does), plus intrinsic Delaunay Laplacian options on
+ * "geodesic_distance" and "laplacian_eigenmodes".
+ *
+ * @note Since meshio++ v23.0.0: "adapt_surface" and "delaunay_3d", plus the built-in "native"
+ * CDT backend of "tetrahedralize", "stuffing" in "remesh_volume", "dual" contouring in
+ * "isosurface", options on "delaunay_2d", hex retries/balance in "octree_mesh", and vertex
+ * insertion / cavity reconnection in "optimize_volume" and "adapt_volume".
+ *
  * @ref Execute optionally carries field data through the operation, using the same
  * "nodal_solution_step_data_variables" / "nodal_data_value_variables" / "nodal_flags" /
  * "element_data_value_variables" / "element_flags" / "condition_data_value_variables" /
@@ -354,6 +365,26 @@ public:
     static Parameters Thickness(
         const ModelPart& rSource,
         const ModelPart& rTarget,
+        Parameters Settings,
+        ModelPart& rDestination
+        );
+
+    /**
+     * @brief Signed deviation of a scan mesh or point cloud from a reference surface.
+     * @details Not reachable through @ref Execute because it takes two meshes. Settings:
+     * "deviation_tolerance", "deviation_bins", "deviation_range_min", "deviation_range_max",
+     * "deviation_max_normal_angle", "deviation_reference_region", "deviation_register", plus
+     * "output" (renames "deviation:distance" to a registered scalar variable so it reaches the
+     * destination's nodes) and the shared field data settings.
+     * @param rScan The scan mesh or point cloud.
+     * @param rReference The reference surface (a volume contributes its skin).
+     * @param Settings The settings.
+     * @param rDestination The model part receiving the scan with attached deviation data.
+     * @return The deviation statistics (min, max, mean, rms, sigma, share_within, ...).
+     */
+    static Parameters Deviation(
+        const ModelPart& rScan,
+        const ModelPart& rReference,
         Parameters Settings,
         ModelPart& rDestination
         );

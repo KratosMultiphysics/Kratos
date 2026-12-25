@@ -114,6 +114,23 @@
 #include "meshioplusplus/operations/segment.hpp"
 #include "meshioplusplus/operations/shrinkwrap.hpp"
 #include "meshioplusplus/operations/slice.hpp"
+#include "meshioplusplus/operations/adapt_surface.hpp"
+#include "meshioplusplus/operations/diagnose.hpp"
+#include "meshioplusplus/operations/fill_holes.hpp"
+#include "meshioplusplus/operations/fix_cell_orientation.hpp"
+#include "meshioplusplus/operations/recognize_holes.hpp"
+#include "meshioplusplus/operations/remove_degenerate_faces.hpp"
+#include "meshioplusplus/operations/repair_ladder.hpp"
+#include "meshioplusplus/operations/resolve_self_intersections.hpp"
+#include "meshioplusplus/operations/split_non_manifold.hpp"
+#include "meshioplusplus/operations/stitch.hpp"
+#include "meshioplusplus/operations/wrap.hpp"
+#include "meshioplusplus/formats/openscad.hpp"
+#include "meshioplusplus/operations/constrain_primitives.hpp"
+#include "meshioplusplus/operations/deviation.hpp"
+#include "meshioplusplus/operations/fit_cad_loop.hpp"
+#include "meshioplusplus/operations/fit_curves.hpp"
+#include "meshioplusplus/operations/profile_solid.hpp"
 #include "meshioplusplus/operations/smooth.hpp"
 #include "meshioplusplus/operations/sobolev_deform.hpp"
 #include "meshioplusplus/operations/split.hpp"
@@ -158,7 +175,11 @@ const std::vector<std::string>& OperationNames()
             "laplacian_eigenmodes", "morph", "parameterize", "prepare_metric", "reconstruct_surface",
             "untangle",
             "adapt_volume", "check_tetrahedra", "clip", "cut", "flip_normals", "offset_surface",
-            "remesh_quads", "remove_islands", "subdivide_surface", "thicken"
+            "remesh_quads", "remove_islands", "subdivide_surface", "thicken",
+            "adapt_surface", "delaunay_3d", "diagnose", "fill_holes", "fix_cell_orientation",
+            "recognize_holes", "remove_degenerate_faces", "repair_ladder",
+            "resolve_self_intersections", "split_non_manifold", "stitch", "wrap",
+            "constrain_primitives", "fit_cad_iterate", "fit_curves", "profile_solid"
         };
         std::sort(sorted_names.begin(), sorted_names.end());
         return sorted_names;
@@ -625,6 +646,9 @@ mio::AdaptVolumeOptions ReadAdaptVolumeOptions(Parameters Settings)
     options.mEnableSwap = Settings["adapt_volume_swap"].GetBool();
     options.mEnableSmooth = Settings["adapt_volume_smooth"].GetBool();
     options.mBoundarySizing = mio::adapt_volume_boundary_sizing_from_name(Settings["adapt_volume_boundary_sizing"].GetString());
+    options.mInsertVertices = Settings["adapt_volume_insert_vertices"].GetBool();
+    options.mReconnect = Settings["adapt_volume_reconnect"].GetBool();
+    options.mImproveBelow = Settings["adapt_volume_improve_below"].GetDouble();
     return options;
 }
 
@@ -642,6 +666,8 @@ Parameters AdaptVolumeReport(const mio::AdaptVolumeResult& rResult)
     report.AddInt("split", static_cast<int>(rResult.mNumSplit));
     report.AddInt("swapped", static_cast<int>(rResult.mNumSwapped));
     report.AddInt("smoothed", static_cast<int>(rResult.mNumSmoothed));
+    report.AddInt("number_of_inserted", static_cast<int>(rResult.mNumInserted));
+    report.AddInt("number_of_reconnected", static_cast<int>(rResult.mNumReconnected));
     report.AddDouble("min_dihedral_before", rResult.mMinDihedralBefore);
     report.AddDouble("min_dihedral_after", rResult.mMinDihedralAfter);
     report.AddDouble("max_dihedral_before", rResult.mMaxDihedralBefore);
@@ -653,6 +679,185 @@ Parameters AdaptVolumeReport(const mio::AdaptVolumeResult& rResult)
     report.AddDouble("volume_after", rResult.mVolumeAfter);
     report.AddInt("iterations", rResult.mIterations);
     report.AddStringArray("warnings", rResult.mWarnings);
+    return report;
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+mio::StitchOptions ReadStitchOptions(Parameters Settings)
+{
+    mio::StitchOptions options;
+    options.mTolerance = Settings["stitch_tolerance"].GetDouble();
+    options.mRelative = Settings["stitch_relative"].GetBool();
+    options.mTJunctions = Settings["stitch_t_junctions"].GetBool();
+    options.mOnlyWithinComponent = Settings["stitch_only_within_component"].GetBool();
+    options.mRecordParentIds = Settings["stitch_record_parent_ids"].GetBool();
+    return options;
+}
+
+mio::FillHolesOptions ReadFillHolesOptions(Parameters Settings)
+{
+    mio::FillHolesOptions options;
+    options.mMaxHoleEdges = static_cast<std::int64_t>(Settings["fill_holes_max_edges"].GetInt());
+    options.mMaxHoleSize = Settings["fill_holes_max_size"].GetDouble();
+    options.mRelative = Settings["fill_holes_relative"].GetBool();
+    options.mFillStyle = mio::repair_fill_style_from_name(Settings["fill_holes_style"].GetString());
+    options.mRefine = Settings["fill_holes_refine"].GetBool();
+    options.mDensity = Settings["fill_holes_density"].GetDouble();
+    options.mKeepBoundaries = Settings["fill_holes_keep_boundaries"].GetStringArray();
+    options.mRegionForNewCells = Settings["fill_holes_region"].GetString();
+    options.mRecordParentIds = Settings["fill_holes_record_parent_ids"].GetBool();
+    return options;
+}
+
+mio::RemoveDegenerateFacesOptions ReadRemoveDegenerateFacesOptions(Parameters Settings)
+{
+    mio::RemoveDegenerateFacesOptions options;
+    options.mNeedleRatio = Settings["degenerate_needle_ratio"].GetDouble();
+    options.mCapAngle = Settings["degenerate_cap_angle"].GetDouble();
+    options.mMaxIterations = Settings["degenerate_max_iterations"].GetInt();
+    options.mPreserveBoundary = Settings["degenerate_preserve_boundary"].GetBool();
+    options.mPreserveFeatures = Settings["degenerate_preserve_features"].GetBool();
+    options.mFeatureAngle = Settings["degenerate_feature_angle"].GetDouble();
+    options.mRecordParentIds = Settings["degenerate_record_parent_ids"].GetBool();
+    return options;
+}
+
+mio::ResolveSelfIntersectionsOptions ReadResolveSelfIntersectionsOptions(Parameters Settings)
+{
+    mio::ResolveSelfIntersectionsOptions options;
+    options.mRing = Settings["resolve_intersections_ring"].GetInt();
+    options.mMaxIterations = Settings["resolve_intersections_max_iterations"].GetInt();
+    options.mMaxHoleEdges = static_cast<std::int64_t>(Settings["resolve_intersections_max_hole_edges"].GetInt());
+    options.mRegionForNewCells = Settings["resolve_intersections_region"].GetString();
+    options.mRecordParentIds = Settings["resolve_intersections_record_parent_ids"].GetBool();
+    return options;
+}
+
+mio::WrapOptions ReadWrapOptions(Parameters Settings)
+{
+    mio::WrapOptions options;
+    options.mCellSize = Settings["wrap_cell_size"].GetDouble();
+    options.mOffset = Settings["wrap_offset"].GetDouble();
+    options.mRelative = Settings["wrap_relative"].GetBool();
+    options.mIsovalue = Settings["wrap_isovalue"].GetDouble();
+    options.mProject = Settings["wrap_project"].GetBool();
+    options.mMaxCells = static_cast<std::int64_t>(Settings["wrap_max_cells"].GetInt());
+    options.mSharpEdges = Settings["wrap_sharp_edges"].GetBool();
+    options.mFeatureAngle = Settings["wrap_feature_angle"].GetDouble();
+    options.mCloseGaps = Settings["wrap_close_gaps"].GetDouble();
+    options.mTransferData = Settings["wrap_transfer_data"].GetBool();
+    options.mLocal = Settings["wrap_local"].GetBool();
+    options.mRings = Settings["wrap_rings"].GetInt();
+    options.mMaxHoleSize = Settings["wrap_max_hole_size"].GetDouble();
+    options.mKeepBoundaries = Settings["wrap_keep_boundaries"].GetStringArray();
+    return options;
+}
+
+Parameters RepairStepReportToParameters(const mio::RepairStepReport& rReport)
+{
+    Parameters report(R"({})");
+    report.AddBool("unchanged", rReport.mUnchanged);
+    report.AddBool("defects_remain", rReport.mDefectsRemain);
+    report.AddString("summary", mio::repair_step_summary(rReport));
+    Parameters counts(R"({})");
+    for (const auto& [name, value] : rReport.mCounts) {
+        counts.AddInt(name, static_cast<int>(value));
+    }
+    report.AddValue("counts", counts);
+    Parameters skipped(R"([])");
+    for (const auto& r_skip : rReport.mSkipped) {
+        Parameters entry(R"({})");
+        entry.AddString("what", r_skip.mWhat);
+        entry.AddString("reason", r_skip.mReason);
+        skipped.Append(entry);
+    }
+    report.AddValue("skipped", skipped);
+    report.AddStringArray("warnings", rReport.mWarnings);
+    return report;
+}
+
+Parameters DiagnoseReportToParameters(const mio::DiagnoseReport& rReport)
+{
+    Parameters report(R"({})");
+    report.AddString("verdict", mio::diagnose_verdict_name(rReport.mVerdict));
+    report.AddString("summary", mio::diagnose_summary(rReport));
+    if (rReport.mSurface.has_value()) {
+        const auto& r_s = *rReport.mSurface;
+        Parameters surface(R"({})");
+        surface.AddInt("number_of_points", static_cast<int>(r_s.mNumPoints));
+        surface.AddInt("number_of_cells", static_cast<int>(r_s.mNumCells));
+        surface.AddInt("unreferenced_points", static_cast<int>(r_s.mNumUnreferencedPoints));
+        surface.AddInt("duplicate_points", static_cast<int>(r_s.mNumDuplicatePoints));
+        surface.AddInt("degenerate_cells", static_cast<int>(r_s.mNumDegenerateCells));
+        surface.AddInt("zero_area_cells", static_cast<int>(r_s.mNumZeroAreaCells));
+        surface.AddInt("needles", static_cast<int>(r_s.mNumNeedles));
+        surface.AddInt("caps", static_cast<int>(r_s.mNumCaps));
+        surface.AddInt("duplicate_cells", static_cast<int>(r_s.mNumDuplicateCells));
+        surface.AddInt("edges", static_cast<int>(r_s.mNumEdges));
+        surface.AddInt("boundary_edges", static_cast<int>(r_s.mNumBoundaryEdges));
+        surface.AddInt("boundary_loops", static_cast<int>(r_s.mNumBoundaryLoops));
+        surface.AddInt("non_manifold_edges", static_cast<int>(r_s.mNumNonManifoldEdges));
+        surface.AddInt("non_manifold_vertices", static_cast<int>(r_s.mNumNonManifoldVertices));
+        surface.AddInt("inconsistent_edges", static_cast<int>(r_s.mNumInconsistentEdges));
+        surface.AddInt("components", static_cast<int>(r_s.mNumComponents));
+        surface.AddInt("unorientable_components", static_cast<int>(r_s.mNumUnorientableComponents));
+        surface.AddInt("euler_characteristic", static_cast<int>(r_s.mEulerCharacteristic));
+        if (r_s.mGenus.has_value()) {
+            surface.AddInt("genus", static_cast<int>(*r_s.mGenus));
+        }
+        surface.AddBool("is_manifold", r_s.mIsManifold);
+        surface.AddBool("is_oriented", r_s.mIsOriented);
+        surface.AddBool("is_watertight", r_s.mIsWatertight);
+        if (r_s.mSignedVolume.has_value()) {
+            surface.AddDouble("signed_volume", *r_s.mSignedVolume);
+        }
+        surface.AddInt("inside_out_components", static_cast<int>(r_s.mNumInsideOutComponents));
+        if (r_s.mNumSelfIntersectingPairs.has_value()) {
+            surface.AddInt("self_intersecting_pairs", static_cast<int>(*r_s.mNumSelfIntersectingPairs));
+        }
+        surface.AddInt("t_junctions", static_cast<int>(r_s.mNumTJunctions));
+        report.AddValue("surface", surface);
+    }
+    if (rReport.mVolume.has_value()) {
+        const auto& r_v = *rReport.mVolume;
+        Parameters volume(R"({})");
+        volume.AddInt("number_of_cells", static_cast<int>(r_v.mNumCells));
+        std::int64_t total_inverted = 0;
+        for (const auto& [type, count] : r_v.mNumInvertedCells) {
+            (void) type;
+            total_inverted += count;
+        }
+        volume.AddInt("inverted_cells", static_cast<int>(total_inverted));
+        volume.AddInt("tangled_cells", static_cast<int>(r_v.mNumTangledCells));
+        volume.AddInt("zero_volume_cells", static_cast<int>(r_v.mNumZeroVolumeCells));
+        volume.AddInt("non_conforming_faces", static_cast<int>(r_v.mNumNonConformingFaces));
+        volume.AddInt("unwelded_faces", static_cast<int>(r_v.mNumUnweldedFaces));
+        volume.AddInt("hanging_nodes", static_cast<int>(r_v.mNumHangingNodes));
+        bool has_min_jac = false;
+        double min_jac = 0.0;
+        for (const auto& [type, val] : r_v.mMinScaledJacobian) {
+            (void) type;
+            if (val.has_value() && (!has_min_jac || *val < min_jac)) {
+                min_jac = *val;
+                has_min_jac = true;
+            }
+        }
+        if (has_min_jac) {
+            volume.AddDouble("min_scaled_jacobian", min_jac);
+        }
+        report.AddValue("volume", volume);
+    }
+    Parameters skipped(R"([])");
+    for (const auto& r_skip : rReport.mSkipped) {
+        Parameters entry(R"({})");
+        entry.AddString("what", r_skip.mWhat);
+        entry.AddString("reason", r_skip.mReason);
+        skipped.Append(entry);
+    }
+    report.AddValue("skipped", skipped);
+    report.AddStringArray("warnings", rReport.mWarnings);
     return report;
 }
 
@@ -1011,6 +1216,8 @@ Parameters MeshioPlusPlusMeshOperations::GetCapabilities()
     capabilities.AddBool("cutcells", mio::cut_has_cutcells());
     capabilities.AddStringArray("graph_partitioners", mio::graph_partitioner_names());
     capabilities.AddBool("crs", mio::crs_provider() != nullptr);
+    capabilities.AddBool("openscad", mio::openscad_available());
+    capabilities.AddStringArray("profile_solid_providers", mio::profile_solid_provider_names());
     return capabilities;
 }
 
@@ -1581,7 +1788,161 @@ Parameters MeshioPlusPlusMeshOperations::GetDefaultParameters()
         "cut_degree"                                   : 2,
         "cut_triangulate"                              : false,
         "cut_order"                                    : 2,
-        "cut_record_parent_ids"                        : true
+        "cut_record_parent_ids"                        : true,
+
+        "clean_rtol"                                   : 0.0,
+        "clean_degenerate_area"                        : -1.0,
+        "clean_point_data_merge"                       : "first",
+
+        "repair_orient"                                : "",
+        "repair_max_hole_size"                         : 0.0,
+        "repair_refine_holes"                          : true,
+
+        "geodesic_intrinsic_delaunay"                  : false,
+        "eigen_intrinsic_delaunay"                     : false,
+
+        "tet_strict_boundary"                          : false,
+
+        "optimize_insert_vertices"                     : false,
+        "optimize_reconnect"                           : false,
+        "optimize_improve_below"                       : 20.0,
+
+        "adapt_volume_insert_vertices"                 : false,
+        "adapt_volume_reconnect"                       : false,
+        "adapt_volume_improve_below"                   : 20.0,
+
+        "octree_mesh_hex_retries"                      : 4,
+        "octree_mesh_hex_balance"                      : "strong",
+
+        "remesh_volume_method"                         : "cut",
+
+        "isosurface_method"                            : "tetra",
+        "isosurface_gradient"                          : "",
+
+        "delaunay_alpha"                               : 0.0,
+        "delaunay_constraints"                         : false,
+        "delaunay_min_angle"                           : 0.0,
+        "delaunay_max_size"                            : 0.0,
+        "delaunay_max_points"                          : 1000000,
+
+        "adapt_surface_hmin"                           : 0.0,
+        "adapt_surface_hmax"                           : 0.0,
+        "adapt_surface_hgrad"                          : 1.3,
+        "adapt_surface_hausd"                          : 0.0,
+        "adapt_surface_hausd_relative"                 : false,
+        "adapt_surface_sizing"                         : "geometry",
+        "adapt_surface_min_angle"                      : 30.0,
+        "adapt_surface_feature_angle"                  : 30.0,
+        "adapt_surface_corner_angle"                   : 30.0,
+        "adapt_surface_max_normal_deviation"           : 30.0,
+        "adapt_surface_preserve_boundary"              : false,
+        "adapt_surface_preserve_features"              : true,
+        "adapt_surface_max_iterations"                 : 10,
+        "adapt_surface_material_arrays"                : [],
+        "adapt_surface_collapse"                       : true,
+        "adapt_surface_split"                          : true,
+        "adapt_surface_swap"                           : true,
+        "adapt_surface_smooth"                         : true,
+
+        "diagnose_tolerance"                           : 1e-9,
+        "diagnose_relative"                            : true,
+        "diagnose_check_intersections"                 : true,
+        "diagnose_quality"                             : true,
+        "diagnose_needle_ratio"                        : 0.01,
+        "diagnose_cap_angle"                           : 177.0,
+        "diagnose_max_listed"                          : 100,
+
+        "stitch_tolerance"                             : 1e-6,
+        "stitch_relative"                              : true,
+        "stitch_t_junctions"                           : true,
+        "stitch_only_within_component"                 : false,
+        "stitch_record_parent_ids"                     : false,
+
+        "fill_holes_max_edges"                         : 100,
+        "fill_holes_max_size"                          : 0.1,
+        "fill_holes_relative"                          : true,
+        "fill_holes_style"                             : "curved",
+        "fill_holes_refine"                            : true,
+        "fill_holes_density"                           : 1.4142135623730951,
+        "fill_holes_keep_boundaries"                   : [],
+        "fill_holes_region"                            : "",
+        "fill_holes_record_parent_ids"                 : false,
+
+        "degenerate_needle_ratio"                      : 0.01,
+        "degenerate_cap_angle"                         : 177.0,
+        "degenerate_max_iterations"                    : 10,
+        "degenerate_preserve_boundary"                 : true,
+        "degenerate_preserve_features"                 : true,
+        "degenerate_feature_angle"                     : 30.0,
+        "degenerate_record_parent_ids"                 : false,
+
+        "split_non_manifold_vertices"                  : true,
+        "split_non_manifold_edges"                     : true,
+        "split_non_manifold_record_parent_ids"         : false,
+
+        "resolve_intersections_ring"                   : 1,
+        "resolve_intersections_max_iterations"         : 10,
+        "resolve_intersections_max_hole_edges"         : 100,
+        "resolve_intersections_region"                 : "",
+        "resolve_intersections_record_parent_ids"      : false,
+
+        "fix_orientation_types"                        : [],
+
+        "wrap_cell_size"                               : 0.01,
+        "wrap_offset"                                  : 0.0,
+        "wrap_relative"                                : true,
+        "wrap_isovalue"                                : 0.5,
+        "wrap_project"                                 : true,
+        "wrap_max_cells"                               : 20000000,
+        "wrap_sharp_edges"                             : false,
+        "wrap_feature_angle"                           : 30.0,
+        "wrap_close_gaps"                              : 0.0,
+        "wrap_transfer_data"                           : false,
+        "wrap_local"                                   : false,
+        "wrap_rings"                                   : 1,
+        "wrap_max_hole_size"                           : 0.1,
+        "wrap_keep_boundaries"                         : [],
+
+        "repair_ladder_steps"                          : [],
+        "repair_ladder_max_rounds"                     : 3,
+        "repair_ladder_weld_tolerance"                 : 1e-9,
+        "repair_ladder_relative"                       : true,
+        "repair_ladder_check_intersections"            : true,
+        "repair_ladder_resolve_self_intersections"     : false,
+        "repair_ladder_remove_islands"                 : false,
+        "repair_ladder_fallback"                       : "none",
+        "repair_ladder_record_parent_ids"              : false,
+
+        "recognize_holes_tolerance"                    : 0.0,
+        "recognize_holes_angle_tolerance"              : 1.0,
+        "recognize_holes_units"                        : "",
+
+        "fit_cad_iterate_segment_tolerance"            : 0.0,
+        "fit_cad_iterate_fit_tolerance"                : 0.0,
+        "fit_cad_iterate_target_within"                : 0.0,
+        "fit_cad_iterate_target_explained"             : 0.0,
+        "fit_cad_iterate_part_class"                   : "any",
+        "fit_cad_iterate_max_rounds"                   : 4,
+        "fit_cad_iterate_worst_faces"                  : 3,
+        "fit_cad_iterate_refine_factor"                : 0.25,
+        "fit_cad_iterate_min_patch_cells"              : 1,
+        "fit_cad_iterate_support_tolerance"            : 0.0,
+        "fit_cad_iterate_measured_share"               : 0.9,
+        "fit_cad_iterate_inferred_share"               : 0.1,
+
+        "fit_curves_tolerance"                         : 0.0,
+        "fit_curves_snap_angle"                        : 0.0,
+        "fit_curves_min_arc_points"                    : 4,
+        "fit_curves_min_arc_sweep"                     : 5.0,
+
+        "profile_features"                             : "extrude 1.0",
+        "profile_provider"                             : "",
+        "profile_deflection"                           : 0.0,
+
+        "constrain_face_tolerance"                     : 0.0,
+        "constrain_angle_tolerance"                    : -1.0,
+        "constrain_distance_tolerance"                 : -1.0,
+        "constrain_min_fraction"                       : -1.0
     })");
 
     return params;
@@ -1635,11 +1996,15 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         options.remove_orphans = Settings["remove_orphans"].GetBool();
         options.drop_degenerate = Settings["drop_degenerate"].GetBool();
         options.drop_duplicate_cells = Settings["drop_duplicate_cells"].GetBool();
+        options.rtol = Settings["clean_rtol"].GetDouble();
+        options.degenerate_area = Settings["clean_degenerate_area"].GetDouble();
+        options.point_data_merge = Settings["clean_point_data_merge"].GetString();
         mio::CleanResult result = mio::clean(mesh, options);
         report.AddInt("points_welded", static_cast<int>(result.mPointsWelded));
         report.AddInt("points_removed_orphan", static_cast<int>(result.mPointsRemovedOrphan));
         report.AddInt("cells_dropped_degenerate", static_cast<int>(result.mCellsDroppedDegenerate));
         report.AddInt("cells_dropped_duplicate", static_cast<int>(result.mCellsDroppedDuplicate));
+        report.AddDouble("weld_tolerance", result.mWeldTolerance);
         StoreResult(result.mMesh, rDestination);
 
     } else if (operation == "transform") {
@@ -1793,11 +2158,17 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         ReadLatticeSettings(Settings, options);
         options.mMaxTets = static_cast<std::int64_t>(Settings["max_tets"].GetInt());
         options.mWarpFraction = Settings["warp_fraction"].GetDouble();
-        mio::RemeshVolumeResult result = mio::remesh_volume(mesh, options);
+        const mio::RemeshVolumeMethod method =
+            mio::remesh_volume_method_from_name(Settings["remesh_volume_method"].GetString());
+        mio::RemeshVolumeResult result = mio::remesh_volume(mesh, options, method);
         report.AddInt("number_of_tets", static_cast<int>(result.mNumTets));
         report.AddInt("number_of_vertices_warped", static_cast<int>(result.mNumVerticesWarped));
         report.AddInt("number_of_tets_rejected", static_cast<int>(result.mNumTetsRejected));
         report.AddInt("number_of_non_manifold_edges", static_cast<int>(result.mNumNonManifoldEdges));
+        report.AddInt("warps_refused", static_cast<int>(result.mNumWarpRefused));
+        report.AddDouble("min_dihedral", result.mMinDihedral);
+        report.AddDouble("max_dihedral", result.mMaxDihedral);
+        report.AddStringArray("warnings", result.mWarnings);
         report.AddValue("surface_quality", SurfaceQualityReport(result.mQuality));
         StoreResult(result.mMesh, rDestination);
 
@@ -1817,6 +2188,9 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         // never lowers it; "energy" is the former behaviour, byte for byte.
         options.mObjective = mio::optimize_volume_objective_from_name(Settings["optimize_objective"].GetString());
         options.mMaxRingSize = Settings["max_ring_size"].GetInt();
+        options.mInsertVertices = Settings["optimize_insert_vertices"].GetBool();
+        options.mReconnect = Settings["optimize_reconnect"].GetBool();
+        options.mImproveBelow = Settings["optimize_improve_below"].GetDouble();
         mio::OptimizeVolumeResult result = mio::optimize_volume(mesh, options);
         report.AddInt("number_of_flips", static_cast<int>(result.mNumFlips));
         report.AddInt("number_of_2_3_flips", static_cast<int>(result.mNum23Flips));
@@ -1825,6 +2199,8 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         report.AddInt("number_of_multi_face_removals", static_cast<int>(result.mNumMultiFaceRemovals));
         report.AddInt("number_of_worst_smoothed", static_cast<int>(result.mNumWorstSmoothed));
         report.AddInt("number_of_vertices_moved", static_cast<int>(result.mNumVerticesMoved));
+        report.AddInt("number_of_inserted", static_cast<int>(result.mNumInserted));
+        report.AddInt("number_of_reconnected", static_cast<int>(result.mNumReconnected));
         report.AddInt("number_of_tets", static_cast<int>(result.mNumTets));
         report.AddDouble("min_quality_before", result.mMinQualityBefore);
         report.AddDouble("min_quality_after", result.mMinQualityAfter);
@@ -1862,6 +2238,9 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         options.mRecordProvenance = Settings["repair_record_provenance"].GetBool();
         options.mMaxHoleEdges = static_cast<std::int64_t>(Settings["max_hole_edges"].GetInt());
         options.mWeldTolerance = Settings["weld_tolerance"].GetDouble();
+        options.mOrient = Settings["repair_orient"].GetString();
+        options.mMaxHoleSize = Settings["repair_max_hole_size"].GetDouble();
+        options.mRefineHoles = Settings["repair_refine_holes"].GetBool();
         mio::RepairResult result = mio::repair(mesh, options);
         report.AddValue("surface_quality_before", SurfaceQualityReport(result.mQualityBefore));
         report.AddValue("surface_quality_after", SurfaceQualityReport(result.mQualityAfter));
@@ -2370,7 +2749,12 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         const Vector isovalues = Settings["isovalues"].GetVector();
         options.mIsovalues.assign(isovalues.begin(), isovalues.end());
         options.mRecordParentIds = Settings["record_parent_ids"].GetBool();
-        mio::Mesh result = mio::isosurface(mesh, options);
+        const mio::IsosurfaceMethod method =
+            mio::isosurface_method_from_name(Settings["isosurface_method"].GetString());
+        const std::string gradient = Settings["isosurface_gradient"].GetString();
+        mio::Mesh result = (method == mio::IsosurfaceMethod::Tetra && gradient.empty())
+            ? mio::isosurface(mesh, options)
+            : mio::isosurface(mesh, options, method, gradient);
         StoreResult(result, rDestination);
 
     } else if (operation == "attach_quality") {
@@ -2545,6 +2929,8 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
             options.mBackend = mio::TetrahedralizeBackend::Netgen;
         } else if (backend == "octree") {
             options.mBackend = mio::TetrahedralizeBackend::Octree;
+        } else if (backend == "native") {
+            options.mBackend = mio::TetrahedralizeBackend::Native;
         } else {
             // A registered mesher ("tetgen", "gmsh", "ftetwild", a plugin's): meshio++ refuses
             // an unknown or uninstalled one by name.
@@ -2558,6 +2944,7 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         options.mOptimizeSteps = Settings["tet_optimize_steps"].GetInt();
         options.mMaxCells = Settings["tet_max_cells"].GetInt();
         options.mFaceArray = Settings["tet_face_array"].GetString();
+        options.mStrictBoundary = Settings["tet_strict_boundary"].GetBool();
         mio::TetrahedralizeResult result = mio::tetrahedralize(mesh, options);
         report.AddString("backend", result.mBackend);
         report.AddInt("number_of_tetrahedra", static_cast<int>(result.mNumTetrahedra));
@@ -2566,6 +2953,8 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         report.AddInt("number_of_regions", static_cast<int>(result.mNumRegions));
         report.AddInt("number_of_boundary_triangles", static_cast<int>(result.mNumBoundaryTriangles));
         report.AddBool("boundary_preserved", result.mBoundaryPreserved);
+        report.AddBool("boundary_subdivided", result.mBoundarySubdivided);
+        report.AddInt("boundary_points_added", static_cast<int>(result.mNumBoundaryPointsAdded));
         report.AddDouble("hausdorff_to_surface", result.mHausdorffToSurface);
         report.AddDouble("min_dihedral", result.mMinDihedralDeg);
         report.AddDouble("max_dihedral", result.mMaxDihedralDeg);
@@ -2752,6 +3141,8 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         options.mCrossingGap = Settings["octree_mesh_crossing_gap"].GetDouble();
         options.mPostAdapt = Settings["octree_mesh_post_adapt"].GetBool();
         options.mAdapt = ReadAdaptVolumeOptions(Settings);
+        options.mHexRetries = static_cast<std::int64_t>(Settings["octree_mesh_hex_retries"].GetInt());
+        options.mHexBalance = mio::octree_mesh_hex_balance_from_name(Settings["octree_mesh_hex_balance"].GetString());
         mio::OctreeMeshResult result = mio::octree_mesh(mesh, options);
         report.AddString("output", mio::octree_mesh_output_name(result.mOutput));
         report.AddVector("origin", ToVector(result.mOrigin));
@@ -2804,6 +3195,7 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         report.AddInt("untangled", static_cast<int>(result.mNumUntangled));
         report.AddInt("reordered", static_cast<int>(result.mNumReordered));
         report.AddInt("overlaps", static_cast<int>(result.mNumOverlaps));
+        report.AddInt("hex_retries", static_cast<int>(result.mNumHexRetries));
         report.AddBool("adapted", result.mAdapted);
         if (result.mAdapted) {
             report.AddValue("adapt", AdaptVolumeReport(result.mAdapt));
@@ -3217,6 +3609,7 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         options.mTimeFactor = Settings["geodesic_time_factor"].GetDouble();
         options.mTolerance = Settings["geodesic_tolerance"].GetDouble();
         options.mMaxIterations = Settings["geodesic_max_iterations"].GetInt();
+        options.mIntrinsicDelaunay = Settings["geodesic_intrinsic_delaunay"].GetBool();
         mio::GeodesicResult result = mio::geodesic_distance(mesh, options);
         report.AddInt("number_of_sources", static_cast<int>(result.mNumSources));
         report.AddInt("number_unreached", static_cast<int>(result.mNumUnreached));
@@ -3238,6 +3631,7 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         options.mNumModes = Settings["eigen_number_of_modes"].GetInt();
         options.mTolerance = Settings["eigen_tolerance"].GetDouble();
         options.mMaxIterations = Settings["eigen_max_iterations"].GetInt();
+        options.mIntrinsicDelaunay = Settings["eigen_intrinsic_delaunay"].GetBool();
         mio::EigenmodeResult result = mio::laplacian_eigenmodes(mesh, options);
         Vector eigenvalues(result.mEigenvalues.size());
         for (std::size_t i = 0; i < result.mEigenvalues.size(); ++i) {
@@ -3297,6 +3691,8 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         report.AddDouble("min_quality_after", result.mMinQualityAfter);
         report.AddInt("sweeps", static_cast<int>(result.mSweeps));
         report.AddInt("moves", static_cast<int>(result.mMoves));
+        report.AddInt("quadratic_checked", static_cast<int>(result.mNumQuadraticChecked));
+        report.AddInt("quadratic_invalid", static_cast<int>(result.mNumQuadraticInvalid));
         StoreResult(result.mMesh, rDestination);
 
     } else if (operation == "prepare_metric") {
@@ -3369,11 +3765,36 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
 
     } else if (operation == "delaunay_2d") {
         // The Delaunay triangulation of the nodes' x and y, keeping every node and its z.
-        mio::Delaunay2dResult result = mio::delaunay_2d(mesh);
-        report.AddInt("number_of_triangles", static_cast<int>(result.mNumTriangles));
-        report.AddInt("number_of_duplicates", static_cast<int>(result.mNumDuplicates));
-        report.AddInt("number_of_boundary_edges", static_cast<int>(result.mNumBoundary));
-        StoreResult(result.mMesh, rDestination);
+        mio::Delaunay2dOptions options;
+        options.mAlpha = Settings["delaunay_alpha"].GetDouble();
+        options.mConstraints = Settings["delaunay_constraints"].GetBool();
+        options.mMinAngle = Settings["delaunay_min_angle"].GetDouble();
+        options.mMaxSize = Settings["delaunay_max_size"].GetDouble();
+        options.mMaxPoints = static_cast<std::int64_t>(Settings["delaunay_max_points"].GetInt());
+        const bool has_options = options.mAlpha > 0.0 || options.mConstraints
+            || options.mMinAngle > 0.0 || options.mMaxSize > 0.0;
+        if (has_options) {
+            mio::Delaunay2dOptionsResult result = mio::delaunay_2d(mesh, options);
+            report.AddInt("number_of_triangles", static_cast<int>(result.mNumTriangles));
+            report.AddInt("number_of_duplicates", static_cast<int>(result.mNumDuplicates));
+            report.AddInt("number_of_boundary_edges", static_cast<int>(result.mNumBoundary));
+            report.AddInt("number_trimmed", static_cast<int>(result.mNumTrimmed));
+            report.AddInt("number_unused", static_cast<int>(result.mNumUnused));
+            report.AddInt("constraint_edges", static_cast<int>(result.mNumConstraintEdges));
+            report.AddInt("points_added", static_cast<int>(result.mNumAdded));
+            report.AddInt("number_forced", static_cast<int>(result.mNumForced));
+            report.AddInt("number_unresolved", static_cast<int>(result.mNumUnresolved));
+            report.AddDouble("least_angle", result.mLeastAngle);
+            report.AddDouble("longest_edge", result.mLongestEdge);
+            report.AddStringArray("warnings", result.mWarnings);
+            StoreResult(result.mMesh, rDestination);
+        } else {
+            mio::Delaunay2dResult result = mio::delaunay_2d(mesh);
+            report.AddInt("number_of_triangles", static_cast<int>(result.mNumTriangles));
+            report.AddInt("number_of_duplicates", static_cast<int>(result.mNumDuplicates));
+            report.AddInt("number_of_boundary_edges", static_cast<int>(result.mNumBoundary));
+            StoreResult(result.mMesh, rDestination);
+        }
 
     } else if (operation == "estimate_normals") {
         // Normals of a point cloud from a plane fitted to each node's "normals_k" nearest
@@ -3413,6 +3834,351 @@ Parameters MeshioPlusPlusMeshOperations::Execute(
         report.AddInt("number_of_triangles", static_cast<int>(result.mNumTriangles));
         report.AddInt("number_of_components", static_cast<int>(result.mNumComponents));
         report.AddBool("estimated_normals", result.mEstimatedNormals);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "adapt_surface") {
+        // Native isotropic surface remeshing towards a graded size field under a Hausdorff bound.
+        mio::AdaptSurfaceOptions options;
+        options.mHmin = Settings["adapt_surface_hmin"].GetDouble();
+        options.mHmax = Settings["adapt_surface_hmax"].GetDouble();
+        options.mHgrad = Settings["adapt_surface_hgrad"].GetDouble();
+        options.mHausd = Settings["adapt_surface_hausd"].GetDouble();
+        options.mHausdRelative = Settings["adapt_surface_hausd_relative"].GetBool();
+        options.mSizeArray = Settings["size_array"].GetString();
+        options.mSizing = mio::adapt_surface_sizing_from_name(Settings["adapt_surface_sizing"].GetString());
+        options.mMinAngle = Settings["adapt_surface_min_angle"].GetDouble();
+        options.mFeatureAngle = Settings["adapt_surface_feature_angle"].GetDouble();
+        options.mCornerAngle = Settings["adapt_surface_corner_angle"].GetDouble();
+        options.mMaxNormalDeviation = Settings["adapt_surface_max_normal_deviation"].GetDouble();
+        options.mPreserveBoundary = Settings["adapt_surface_preserve_boundary"].GetBool();
+        options.mPreserveFeatures = Settings["adapt_surface_preserve_features"].GetBool();
+        options.mMaxIterations = Settings["adapt_surface_max_iterations"].GetInt();
+        options.mFrozen = ReadFrozenFlags(Settings["frozen"]);
+        options.mMaterialArrays = Settings["adapt_surface_material_arrays"].GetStringArray();
+        options.mEnableCollapse = Settings["adapt_surface_collapse"].GetBool();
+        options.mEnableSplit = Settings["adapt_surface_split"].GetBool();
+        options.mEnableSwap = Settings["adapt_surface_swap"].GetBool();
+        options.mEnableSmooth = Settings["adapt_surface_smooth"].GetBool();
+        mio::AdaptSurfaceResult result = mio::adapt_surface(mesh, options);
+        report.AddInt("triangles_before", static_cast<int>(result.mNumTrianglesBefore));
+        report.AddInt("triangles_after", static_cast<int>(result.mNumTrianglesAfter));
+        report.AddInt("points_before", static_cast<int>(result.mNumPointsBefore));
+        report.AddInt("points_after", static_cast<int>(result.mNumPointsAfter));
+        report.AddInt("collapsed", static_cast<int>(result.mNumCollapsed));
+        report.AddInt("split", static_cast<int>(result.mNumSplit));
+        report.AddInt("swapped", static_cast<int>(result.mNumSwapped));
+        report.AddInt("smoothed", static_cast<int>(result.mNumSmoothed));
+        report.AddDouble("min_angle_before", result.mMinAngleBefore);
+        report.AddDouble("min_angle_after", result.mMinAngleAfter);
+        report.AddDouble("max_angle_before", result.mMaxAngleBefore);
+        report.AddDouble("max_angle_after", result.mMaxAngleAfter);
+        report.AddDouble("mean_min_angle_before", result.mMeanMinAngleBefore);
+        report.AddDouble("mean_min_angle_after", result.mMeanMinAngleAfter);
+        report.AddInt("below_min_angle", static_cast<int>(result.mNumBelowMinAngle));
+        report.AddDouble("max_deviation", result.mMaxDeviation);
+        report.AddDouble("area_before", result.mAreaBefore);
+        report.AddDouble("area_after", result.mAreaAfter);
+        report.AddInt("iterations", result.mIterations);
+        report.AddStringArray("warnings", result.mWarnings);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "delaunay_3d") {
+        // The 3-D Delaunay tetrahedralization of the nodes, with optional alpha-shape filtering.
+        mio::Delaunay3dOptions options;
+        options.mAlpha = Settings["delaunay_alpha"].GetDouble();
+        mio::Delaunay3dResult result = mio::delaunay_3d(mesh, options);
+        report.AddInt("number_of_tetrahedra", static_cast<int>(result.mNumTetrahedra));
+        report.AddInt("number_of_duplicates", static_cast<int>(result.mNumDuplicates));
+        report.AddInt("number_trimmed", static_cast<int>(result.mNumTrimmed));
+        report.AddInt("number_unused", static_cast<int>(result.mNumUnused));
+        report.AddInt("hull_facets", static_cast<int>(result.mNumHullFacets));
+        report.AddInt("boundary_facets", static_cast<int>(result.mNumBoundaryFacets));
+        report.AddInt("open_edges", static_cast<int>(result.mNumOpenEdges));
+        report.AddInt("non_manifold_edges", static_cast<int>(result.mNumNonManifoldEdges));
+        report.AddDouble("volume", result.mVolume);
+        report.AddStringArray("warnings", result.mWarnings);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "diagnose") {
+        // Report-only: comprehensive surface and volume defect diagnosis.
+        mio::DiagnoseOptions options;
+        options.mTolerance = Settings["diagnose_tolerance"].GetDouble();
+        options.mRelative = Settings["diagnose_relative"].GetBool();
+        options.mCheckIntersections = Settings["diagnose_check_intersections"].GetBool();
+        options.mQuality = Settings["diagnose_quality"].GetBool();
+        options.mNeedleRatio = Settings["diagnose_needle_ratio"].GetDouble();
+        options.mCapAngle = Settings["diagnose_cap_angle"].GetDouble();
+        options.mMaxListed = static_cast<std::int64_t>(Settings["diagnose_max_listed"].GetInt());
+        const mio::DiagnoseReport result = mio::diagnose(mesh, options);
+        return DiagnoseReportToParameters(result);
+
+    } else if (operation == "stitch") {
+        mio::RepairStepResult result = mio::stitch(mesh, ReadStitchOptions(Settings));
+        report = RepairStepReportToParameters(result);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "fill_holes") {
+        mio::RepairStepResult result = mio::fill_holes(mesh, ReadFillHolesOptions(Settings));
+        report = RepairStepReportToParameters(result);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "remove_degenerate_faces") {
+        mio::RepairStepResult result = mio::remove_degenerate_faces(mesh, ReadRemoveDegenerateFacesOptions(Settings));
+        report = RepairStepReportToParameters(result);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "split_non_manifold") {
+        mio::SplitNonManifoldOptions options;
+        options.mVertices = Settings["split_non_manifold_vertices"].GetBool();
+        options.mEdges = Settings["split_non_manifold_edges"].GetBool();
+        options.mRecordParentIds = Settings["split_non_manifold_record_parent_ids"].GetBool();
+        mio::RepairStepResult result = mio::split_non_manifold(mesh, options);
+        report = RepairStepReportToParameters(result);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "resolve_self_intersections") {
+        mio::RepairStepResult result = mio::resolve_self_intersections(mesh, ReadResolveSelfIntersectionsOptions(Settings));
+        report = RepairStepReportToParameters(result);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "fix_cell_orientation") {
+        mio::FixCellOrientationOptions options;
+        options.mTypes = Settings["fix_orientation_types"].GetStringArray();
+        mio::RepairStepResult result = mio::fix_cell_orientation(mesh, options);
+        report = RepairStepReportToParameters(result);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "wrap") {
+        mio::WrapResult result = mio::wrap(mesh, ReadWrapOptions(Settings));
+        report = RepairStepReportToParameters(result);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "repair_ladder") {
+        mio::RepairLadderOptions options;
+        options.mSteps = Settings["repair_ladder_steps"].GetStringArray();
+        options.mMaxRounds = Settings["repair_ladder_max_rounds"].GetInt();
+        options.mWeldTolerance = Settings["repair_ladder_weld_tolerance"].GetDouble();
+        options.mRelative = Settings["repair_ladder_relative"].GetBool();
+        options.mCheckIntersections = Settings["repair_ladder_check_intersections"].GetBool();
+        options.mResolveSelfIntersections = Settings["repair_ladder_resolve_self_intersections"].GetBool();
+        options.mRemoveIslands = Settings["repair_ladder_remove_islands"].GetBool();
+        options.mStitch = ReadStitchOptions(Settings);
+        options.mFillHoles = ReadFillHolesOptions(Settings);
+        options.mDegenerate = ReadRemoveDegenerateFacesOptions(Settings);
+        options.mIntersections = ReadResolveSelfIntersectionsOptions(Settings);
+        options.mIslands.mConnectivity = mio::island_connectivity_from_name(Settings["islands_connectivity"].GetString());
+        options.mIslands.mMinDiagonal = Settings["islands_min_diagonal"].GetDouble();
+        options.mIslands.mMinArea = Settings["islands_min_area"].GetDouble();
+        options.mIslands.mMinCells = Settings["islands_min_cells"].GetInt();
+        options.mIslands.mRelative = Settings["islands_relative"].GetBool();
+        options.mIslands.mDryRun = Settings["islands_dry_run"].GetBool();
+        options.mFallback = mio::repair_fallback_from_name(Settings["repair_ladder_fallback"].GetString());
+        options.mWrap = ReadWrapOptions(Settings);
+        options.mRecordParentIds = Settings["repair_ladder_record_parent_ids"].GetBool();
+        mio::RepairLadderResult result = mio::repair_ladder(mesh, options);
+        report.AddBool("fully_repaired", result.mFullyRepaired);
+        report.AddInt("rounds", result.mRounds);
+        report.AddString("summary", mio::repair_ladder_summary(result));
+        report.AddValue("before", DiagnoseReportToParameters(result.mBefore));
+        report.AddValue("after", DiagnoseReportToParameters(result.mAfter));
+        Parameters steps(R"([])");
+        for (const auto& r_step : result.mSteps) {
+            Parameters step_entry = RepairStepReportToParameters(r_step);
+            step_entry.AddInt("round", r_step.mRound);
+            step_entry.AddString("name", r_step.mName);
+            steps.Append(step_entry);
+        }
+        report.AddValue("steps", steps);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "recognize_holes") {
+        // Recognizes drilled holes and grid/circular hole patterns on a surface skin.
+        // Needs segment:patch and fit:patch_* (colon-namespaced arrays a ModelPart cannot hold),
+        // so segment + fit_primitives run first using their own settings.
+        const mio::SegmentResult segmented = mio::segment(mesh, ReadSegmentOptions(Settings));
+        mio::FitPrimitivesOptions fit_options;
+        fit_options.mPatchData = mio::kSegmentPatchName;
+        fit_options.mTolerance = Settings["fit_tolerance"].GetDouble();
+        fit_options.mRelative = Settings["fit_relative"].GetBool();
+        fit_options.mMinInlierFraction = Settings["min_inlier_fraction"].GetDouble();
+        fit_options.mTypes = ReadFitTypes(Settings, "fit_types");
+        fit_options.mMaxIterations = Settings["fit_max_iterations"].GetInt();
+        const mio::FitPrimitivesResult fitted = mio::fit_primitives(segmented.mMesh, fit_options);
+        mio::RecognizeHolesOptions options;
+        options.mTolerance = Settings["recognize_holes_tolerance"].GetDouble();
+        options.mAngleToleranceDeg = Settings["recognize_holes_angle_tolerance"].GetDouble();
+        options.mUnits = Settings["recognize_holes_units"].GetString();
+        mio::RecognizeHolesResult result = mio::recognize_holes(fitted.mMesh, options);
+        report.AddInt("number_of_holes", static_cast<int>(result.mHoles.size()));
+        report.AddInt("number_classified", static_cast<int>(result.mNumClassified));
+        report.AddInt("number_of_bosses", static_cast<int>(result.mNumBosses));
+        report.AddInt("number_of_patterns", static_cast<int>(result.mPatterns.size()));
+        report.AddDouble("tolerance", result.mTolerance);
+        report.AddString("units", result.mUnits);
+        Parameters holes(R"([])");
+        for (const auto& r_hole : result.mHoles) {
+            Parameters entry(R"({})");
+            entry.AddString("kind", mio::hole_kind_name(r_hole.mKind));
+            entry.AddString("reason", mio::hole_reason_name(r_hole.mReason));
+            entry.AddBool("through", r_hole.mThrough);
+            entry.AddDouble("diameter", r_hole.mDiameter);
+            entry.AddDouble("depth", r_hole.mDepth);
+            entry.AddDouble("residual", r_hole.mResidual);
+            entry.AddString("support", mio::hole_support_name(r_hole.mSupport));
+            entry.AddInt("pattern", static_cast<int>(r_hole.mPattern));
+            holes.Append(entry);
+        }
+        report.AddValue("holes", holes);
+        Parameters patterns(R"([])");
+        for (const auto& r_pattern : result.mPatterns) {
+            Parameters entry(R"({})");
+            entry.AddString("model", mio::hole_pattern_model_name(r_pattern.mModel));
+            entry.AddDouble("diameter", r_pattern.mDiameter);
+            entry.AddDouble("depth", r_pattern.mDepth);
+            entry.AddDouble("residual", r_pattern.mResidual);
+            entry.AddInt("number_of_members", static_cast<int>(r_pattern.mMembers.size()));
+            entry.AddInt("number_of_outliers", static_cast<int>(r_pattern.mOutliers.size()));
+            patterns.Append(entry);
+        }
+        report.AddValue("patterns", patterns);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "fit_cad_iterate") {
+        // Iterative scan-to-CAD refitting loop (meshio++'s fit_cad_iterate): refines segmentation
+        // on worst-supported faces until target_within / target_explained or max_rounds is reached.
+        mio::FitCadIterateOptions options;
+        const auto backend = ReadEnum<mio::FitCadBackend>(Settings, "cad_backend",
+            {{"auto", mio::FitCadBackend::Auto}, {"occt", mio::FitCadBackend::Occt},
+             {"native", mio::FitCadBackend::Native}});
+        KRATOS_ERROR_IF(backend == mio::FitCadBackend::Occt && !mio::fit_cad_has_occt())
+            << "The \"fit_cad_iterate\" operation with \"cad_backend\" : \"occt\" needs a meshio++ "
+            << "built with OpenCASCADE (-DMESHIOPLUSPLUS_WITH_OCCT=ON)" << std::endl;
+        options.mFitCad.mBackend = backend;
+        options.mFitCad.mTolerance = Settings["cad_tolerance"].GetDouble();
+        options.mFitCad.mExactEdges = Settings["cad_exact_edges"].GetBool();
+        options.mFitCad.mTypes = ReadFitTypes(Settings, "fit_types");
+        options.mFitCad.mMeshDeflection = Settings["cad_mesh_deflection"].GetDouble();
+        options.mFitCad.mFreeform = Settings["cad_freeform"].GetBool();
+        options.mFitCad.mFillets = Settings["cad_fillets"].GetBool();
+        options.mFitCad.mThreads = Settings["cad_threads"].GetBool();
+        options.mFitCad.mMergeFaces = Settings["cad_merge_faces"].GetBool();
+        options.mFitCad.mConstrainPrimitives = Settings["cad_constrain_primitives"].GetBool();
+        options.mSegmentTolerance = Settings["fit_cad_iterate_segment_tolerance"].GetDouble();
+        options.mFitTolerance = Settings["fit_cad_iterate_fit_tolerance"].GetDouble();
+        options.mTargetWithin = Settings["fit_cad_iterate_target_within"].GetDouble();
+        options.mTargetExplained = Settings["fit_cad_iterate_target_explained"].GetDouble();
+        options.mPartClass = mio::fit_cad_part_class_from_name(Settings["fit_cad_iterate_part_class"].GetString());
+        options.mMaxRounds = static_cast<std::int64_t>(Settings["fit_cad_iterate_max_rounds"].GetInt());
+        options.mWorstFaces = static_cast<std::int64_t>(Settings["fit_cad_iterate_worst_faces"].GetInt());
+        options.mRefineFactor = Settings["fit_cad_iterate_refine_factor"].GetDouble();
+        options.mMinPatchCells = static_cast<std::int64_t>(Settings["fit_cad_iterate_min_patch_cells"].GetInt());
+        options.mSupport.mTolerance = Settings["fit_cad_iterate_support_tolerance"].GetDouble();
+        options.mSupport.mMeasuredShare = Settings["fit_cad_iterate_measured_share"].GetDouble();
+        options.mSupport.mInferredShare = Settings["fit_cad_iterate_inferred_share"].GetDouble();
+        mio::FitCadIterateResult result = mio::fit_cad_iterate(mesh, Settings["cad_step_path"].GetString(), options);
+        const std::string cad_json_path = Settings["cad_json_path"].GetString();
+        if (!cad_json_path.empty()) {
+            mio::write_cad_json(cad_json_path, result.mFit.mMesh, result.mFit.mBrep);
+        }
+        report.AddInt("best_round", static_cast<int>(result.mBestRound));
+        report.AddInt("number_of_rounds", static_cast<int>(result.mRounds.size()));
+        report.AddDouble("target_within", result.mTargetWithin);
+        report.AddBool("target_met", result.mTargetMet);
+        report.AddString("stop_reason", result.mStopReason);
+        report.AddBool("valid", result.mFit.mValid);
+        report.AddInt("number_of_faces", static_cast<int>(result.mFit.mCounts.mNumFaces));
+        report.AddDouble("share_within", result.mSupport.mShareWithin);
+        report.AddInt("measured_faces", static_cast<int>(result.mSupport.mNumMeasured));
+        report.AddInt("partial_faces", static_cast<int>(result.mSupport.mNumPartial));
+        report.AddInt("inferred_faces", static_cast<int>(result.mSupport.mNumInferred));
+        StoreResult(result.mFit.mMesh, rDestination);
+
+    } else if (operation == "fit_curves") {
+        // Slices a surface mesh along ("origin", "normal") with chaining enabled (section:chain
+        // is colon-namespaced and cannot survive a ModelPart), then fits lines, arcs and circles.
+        mio::SliceOptions slice_options;
+        slice_options.mOrigin = ReadVector3(Settings, "origin");
+        slice_options.mNormal = ReadVector3(Settings, "normal");
+        slice_options.mChain = true;
+        const mio::Mesh chained = mio::slice(mesh, slice_options);
+        mio::FitCurvesOptions options;
+        options.mTolerance = Settings["fit_curves_tolerance"].GetDouble();
+        options.mSnapAngleDeg = Settings["fit_curves_snap_angle"].GetDouble();
+        options.mMinArcPoints = static_cast<std::int64_t>(Settings["fit_curves_min_arc_points"].GetInt());
+        options.mMinArcSweepDeg = Settings["fit_curves_min_arc_sweep"].GetDouble();
+        mio::FitCurvesResult result = mio::fit_curves(chained, options);
+        report.AddInt("number_of_lines", static_cast<int>(result.mNumLines));
+        report.AddInt("number_of_arcs", static_cast<int>(result.mNumArcs));
+        report.AddInt("number_of_circles", static_cast<int>(result.mNumCircles));
+        report.AddInt("number_of_pieces", static_cast<int>(result.mPieces.size()));
+        report.AddDouble("max_residual", result.mMaxResidual);
+        report.AddDouble("tolerance", result.mTolerance);
+        report.AddStringArray("warnings", result.mWarnings);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "profile_solid") {
+        // Slices a surface mesh along ("origin", "normal"), fits curves, then extrudes/revolves
+        // the closed planar sketch into a CAD solid through a registered provider.
+        mio::SliceOptions slice_options;
+        slice_options.mOrigin = ReadVector3(Settings, "origin");
+        slice_options.mNormal = ReadVector3(Settings, "normal");
+        slice_options.mChain = true;
+        const mio::Mesh chained = mio::slice(mesh, slice_options);
+        mio::FitCurvesOptions curve_options;
+        curve_options.mTolerance = Settings["fit_curves_tolerance"].GetDouble();
+        curve_options.mSnapAngleDeg = Settings["fit_curves_snap_angle"].GetDouble();
+        curve_options.mMinArcPoints = static_cast<std::int64_t>(Settings["fit_curves_min_arc_points"].GetInt());
+        curve_options.mMinArcSweepDeg = Settings["fit_curves_min_arc_sweep"].GetDouble();
+        const mio::FitCurvesResult sketch = mio::fit_curves(chained, curve_options);
+        mio::ProfileSolidOptions options;
+        options.mFeatures = mio::profile_features_from_text(Settings["profile_features"].GetString());
+        options.mProvider = Settings["profile_provider"].GetString();
+        options.mDeflection = Settings["profile_deflection"].GetDouble();
+        mio::ProfileSolidResult result = mio::profile_solid(
+            sketch.mMesh, Settings["cad_step_path"].GetString(), options);
+        report.AddBool("valid", result.mValid);
+        report.AddDouble("volume", result.mVolume);
+        report.AddDouble("area", result.mArea);
+        report.AddInt("number_of_faces", static_cast<int>(result.mNumFaces));
+        report.AddString("provider", result.mProvider);
+        report.AddStringArray("warnings", result.mWarnings);
+        StoreResult(result.mMesh, rDestination);
+
+    } else if (operation == "constrain_primitives") {
+        // Fits related primitives (coaxial, parallel, perpendicular, equal radius) together.
+        // Runs segment + fit_primitives first (colon-namespaced arrays cannot survive a ModelPart).
+        const mio::SegmentResult segmented = mio::segment(mesh, ReadSegmentOptions(Settings));
+        mio::FitPrimitivesOptions fit_options;
+        fit_options.mPatchData = mio::kSegmentPatchName;
+        fit_options.mTolerance = Settings["fit_tolerance"].GetDouble();
+        fit_options.mRelative = Settings["fit_relative"].GetBool();
+        fit_options.mMinInlierFraction = Settings["min_inlier_fraction"].GetDouble();
+        fit_options.mTypes = ReadFitTypes(Settings, "fit_types");
+        fit_options.mMaxIterations = Settings["fit_max_iterations"].GetInt();
+        const mio::FitPrimitivesResult fitted = mio::fit_primitives(segmented.mMesh, fit_options);
+        mio::ConstrainPrimitivesOptions options;
+        options.mFaceTolerance = Settings["constrain_face_tolerance"].GetDouble();
+        options.mAngleToleranceDeg = Settings["constrain_angle_tolerance"].GetDouble();
+        options.mDistanceTolerance = Settings["constrain_distance_tolerance"].GetDouble();
+        options.mMinFraction = Settings["constrain_min_fraction"].GetDouble();
+        mio::ConstrainPrimitivesResult result = mio::constrain_primitives(fitted.mMesh, options);
+        report.AddInt("number_constrained", static_cast<int>(result.mNumConstrained));
+        report.AddInt("number_of_groups", static_cast<int>(result.mNumGroups));
+        report.AddInt("number_of_relations", static_cast<int>(result.mRelations.size()));
+        report.AddInt("number_unmet", static_cast<int>(result.mUnmet.size()));
+        report.AddDouble("face_tolerance", result.mFaceTolerance);
+        Parameters relations(R"([])");
+        for (const auto& r_rel : result.mRelations) {
+            Parameters entry(R"({})");
+            entry.AddInt("patch_a", static_cast<int>(r_rel.mPatchA));
+            entry.AddInt("patch_b", static_cast<int>(r_rel.mPatchB));
+            entry.AddString("kind", mio::primitive_relation_name(r_rel.mKind));
+            entry.AddDouble("angle_deg", r_rel.mAngleDeg);
+            entry.AddDouble("distance", r_rel.mDistance);
+            entry.AddBool("forced", r_rel.mForced);
+            relations.Append(entry);
+        }
+        report.AddValue("relations", relations);
         StoreResult(result.mMesh, rDestination);
 
     } else {
@@ -3744,6 +4510,67 @@ Parameters MeshioPlusPlusMeshOperations::Thickness(
     mio::ThicknessResult result = mio::thickness(source, target, ReadThicknessOptions(Settings));
     Parameters report = ThicknessReport(result);
     RenameResultArray(result.mMesh, mio::DataLocation::Cell, mio::kThicknessDistanceName,
+                      Settings["output"].GetString());
+    StoreResult(result.mMesh, rDestination);
+    return report;
+
+    KRATOS_CATCH("")
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+Parameters MeshioPlusPlusMeshOperations::Deviation(
+    const ModelPart& rScan,
+    const ModelPart& rReference,
+    Parameters Settings,
+    ModelPart& rDestination
+    )
+{
+    KRATOS_TRY
+
+    KRATOS_ERROR_IF(rScan.IsDistributed() || rReference.IsDistributed())
+        << "The meshio++ operations do not support distributed model parts" << std::endl;
+
+    Settings.ValidateAndAssignDefaults(Parameters(R"({
+        "deviation_tolerance"        : 0.0,
+        "deviation_bins"             : 20,
+        "deviation_range_min"        : 0.0,
+        "deviation_range_max"        : 0.0,
+        "deviation_max_normal_angle" : 90.0,
+        "deviation_reference_region" : "",
+        "deviation_register"         : false,
+        "output"                     : ""
+    })"));
+
+    const mio::Mesh scan = Internals::ModelPartToMesh(rScan);
+    const mio::Mesh reference = Internals::ModelPartToMesh(rReference);
+    mio::DeviationOptions options;
+    options.mTolerance = Settings["deviation_tolerance"].GetDouble();
+    options.mBins = static_cast<std::int64_t>(Settings["deviation_bins"].GetInt());
+    options.mRangeMin = Settings["deviation_range_min"].GetDouble();
+    options.mRangeMax = Settings["deviation_range_max"].GetDouble();
+    options.mMaxNormalAngleDeg = Settings["deviation_max_normal_angle"].GetDouble();
+    options.mReferenceRegion = Settings["deviation_reference_region"].GetString();
+    options.mAttach = true;
+    options.mRegister = Settings["deviation_register"].GetBool();
+    mio::DeviationResult result = mio::deviation(scan, reference, options);
+    Parameters report(R"({})");
+    report.AddInt("number_of_points", static_cast<int>(result.mNumPoints));
+    report.AddInt("number_measured", static_cast<int>(result.mNumMeasured));
+    report.AddDouble("min", result.mMin);
+    report.AddDouble("max", result.mMax);
+    report.AddDouble("mean", result.mMean);
+    report.AddDouble("rms", result.mRms);
+    report.AddDouble("sigma", result.mSigma);
+    report.AddInt("outside_range", static_cast<int>(result.mNumOutsideRange));
+    report.AddDouble("share_within", result.mShareWithin);
+    report.AddDouble("suggested_range", result.mSuggestedRange);
+    report.AddInt("without_normal", static_cast<int>(result.mNumWithoutNormal));
+    report.AddBool("registered", result.mRegistered);
+    report.AddDouble("registration_rms", result.mRegistrationRms);
+    report.AddStringArray("warnings", result.mWarnings);
+    RenameResultArray(result.mMesh, mio::DataLocation::Point, mio::kDeviationDistanceName,
                       Settings["output"].GetString());
     StoreResult(result.mMesh, rDestination);
     return report;

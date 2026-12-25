@@ -110,6 +110,12 @@ void AddCustomUtilitiesToPython(pybind11::module& m)
             "The clearance from every facet of source_model_part to target_model_part, by a ray "
             "along each facet's normal. Set \"output\" to a registered Variable name to get the "
             "per-element distance back: meshio++ names it \"thickness:distance\".")
+        .def_static("Deviation", &MeshioPlusPlusMeshOperations::Deviation,
+            py::arg("scan_model_part"), py::arg("reference_model_part"), py::arg("settings"),
+            py::arg("destination_model_part"),
+            "Signed deviation of scan_model_part against reference_model_part. Set \"output\" to "
+            "a registered scalar Variable name to get the per-node distance back: meshio++ names "
+            "it \"deviation:distance\".")
         .def_static("GetCapabilities", &MeshioPlusPlusMeshOperations::GetCapabilities,
             "Which optional meshio++ backends this build can use: \"occt\" (STEP/IGES reading, "
             "fit_cad's OpenCASCADE backend), \"netgen\" (tetrahedralize), \"mmg\" (adapt, "

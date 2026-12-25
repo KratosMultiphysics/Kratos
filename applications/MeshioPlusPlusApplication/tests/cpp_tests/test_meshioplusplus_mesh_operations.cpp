@@ -156,10 +156,14 @@ KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsGetSupportedOperations, Kr
                                    "parameterize", "prepare_metric", "reconstruct_surface", "untangle",
                                    "adapt_volume", "check_tetrahedra", "clip", "cut", "flip_normals",
                                    "offset_surface", "remesh_quads", "remove_islands", "subdivide_surface",
-                                   "thicken"}) {
+                                   "thicken", "adapt_surface", "delaunay_3d", "diagnose", "fill_holes",
+                                   "fix_cell_orientation", "recognize_holes", "remove_degenerate_faces",
+                                   "repair_ladder", "resolve_self_intersections", "split_non_manifold",
+                                   "stitch", "wrap", "constrain_primitives", "fit_cad_iterate",
+                                   "fit_curves", "profile_solid"}) {
         KRATOS_EXPECT_TRUE(std::find(operations.begin(), operations.end(), name) != operations.end());
     }
-    KRATOS_EXPECT_EQ(operations.size(), 89);
+    KRATOS_EXPECT_EQ(operations.size(), 105);
     KRATOS_EXPECT_TRUE(std::is_sorted(operations.begin(), operations.end()));
 }
 
@@ -2495,7 +2499,9 @@ KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsFitCad, KratosMeshioPlusPl
     KRATOS_EXPECT_EQ(report["number_of_faces"].GetInt(), 6);
     KRATOS_EXPECT_EQ(report["planes"].GetInt(), 6);
     KRATOS_EXPECT_EQ(report["solids"].GetInt(), 1);
-    KRATOS_EXPECT_NEAR(report["volume"].GetDouble(), 1.0, 1e-6);
+    if (meshioplusplus::fit_cad_has_occt()) {
+        KRATOS_EXPECT_NEAR(report["volume"].GetDouble(), 1.0, 1e-6);
+    }
     KRATOS_EXPECT_GT(r_destination.NumberOfNodes(), 0);
 }
 
@@ -3756,6 +3762,108 @@ KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsConvertCoordinatesCrs, Kra
     MeshioPlusPlusMeshOperations::Execute(r_source, settings, r_destination);
     // Web Mercator: one degree at the equator is about 111.3 km
     KRATOS_EXPECT_NEAR(r_destination.GetNode(2).X(), 111319.49, 1.0);
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsDiagnoseAndRepairLadder, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_skin = model.CreateModelPart("skin");
+    PopulateClosedCubeSkin(r_skin);
+    auto& r_unused = model.CreateModelPart("unused");
+    const Parameters diag = MeshioPlusPlusMeshOperations::Execute(
+        r_skin, OperationSettings("diagnose"), r_unused);
+    KRATOS_EXPECT_EQ(diag["verdict"].GetString(), "clean");
+    KRATOS_EXPECT_TRUE(diag["surface"]["is_watertight"].GetBool());
+
+    auto& r_laddered = model.CreateModelPart("laddered");
+    const Parameters ladder = MeshioPlusPlusMeshOperations::Execute(
+        r_skin, OperationSettings("repair_ladder"), r_laddered);
+    KRATOS_EXPECT_TRUE(ladder["fully_repaired"].GetBool());
+    KRATOS_EXPECT_EQ(r_laddered.NumberOfElements(), r_skin.NumberOfElements());
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsV23Generators, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_skin = model.CreateModelPart("skin");
+    PopulateClosedCubeSkin(r_skin);
+
+    // adapt_surface
+    auto& r_adapted = model.CreateModelPart("adapted");
+    const Parameters adapt_report = MeshioPlusPlusMeshOperations::Execute(
+        r_skin, OperationSettings("adapt_surface", R"({"adapt_surface_hmax" : 0.4})"), r_adapted);
+    KRATOS_EXPECT_GT(adapt_report["triangles_after"].GetInt(), adapt_report["triangles_before"].GetInt());
+    KRATOS_EXPECT_GT(r_adapted.NumberOfElements(), r_skin.NumberOfElements());
+
+    // delaunay_3d
+    auto& r_d3 = model.CreateModelPart("d3");
+    const Parameters d3_report = MeshioPlusPlusMeshOperations::Execute(
+        r_skin, OperationSettings("delaunay_3d"), r_d3);
+    KRATOS_EXPECT_GE(d3_report["number_of_tetrahedra"].GetInt(), 5);
+    KRATOS_EXPECT_NEAR(d3_report["volume"].GetDouble(), 1.0, 1e-9);
+
+    // tetrahedralize with native CDT backend
+    auto& r_tet = model.CreateModelPart("tet_native");
+    const Parameters tet_report = MeshioPlusPlusMeshOperations::Execute(
+        r_skin, OperationSettings("tetrahedralize", R"({"tet_backend" : "native"})"), r_tet);
+    KRATOS_EXPECT_EQ(tet_report["backend"].GetString(), "native");
+    KRATOS_EXPECT_GT(tet_report["number_of_tetrahedra"].GetInt(), 0);
+    KRATOS_EXPECT_NEAR(tet_report["volume"].GetDouble(), 1.0, 1e-6);
+
+    // remesh_volume with stuffing method
+    auto& r_stuff = model.CreateModelPart("stuff");
+    const Parameters stuff_report = MeshioPlusPlusMeshOperations::Execute(
+        r_skin, OperationSettings("remesh_volume",
+            R"({"remesh_volume_method" : "stuffing", "resolution" : [4, 4, 4]})"), r_stuff);
+    KRATOS_EXPECT_GT(stuff_report["number_of_tets"].GetInt(), 0);
+    KRATOS_EXPECT_GT(stuff_report["min_dihedral"].GetDouble(), 0.0);
+}
+
+/***********************************************************************************/
+/***********************************************************************************/
+
+KRATOS_TEST_CASE_IN_SUITE(MeshioPlusPlusMeshOperationsCadReverseEngineering, KratosMeshioPlusPlusFastSuite)
+{
+    Model model;
+    auto& r_skin = model.CreateModelPart("skin");
+    PopulateClosedCubeSkin(r_skin);
+
+    // constrain_primitives on cube
+    auto& r_constrained = model.CreateModelPart("constrained");
+    const Parameters con_report = MeshioPlusPlusMeshOperations::Execute(
+        r_skin, OperationSettings("constrain_primitives"), r_constrained);
+    KRATOS_EXPECT_GE(con_report["number_of_relations"].GetInt(), 0);
+    KRATOS_EXPECT_EQ(con_report["number_unmet"].GetInt(), 0);
+
+    // fit_cad_iterate on cube
+    auto& r_iter = model.CreateModelPart("iter");
+    const Parameters iter_report = MeshioPlusPlusMeshOperations::Execute(
+        r_skin, OperationSettings("fit_cad_iterate", R"({"fit_cad_iterate_max_rounds" : 1})"), r_iter);
+    KRATOS_EXPECT_EQ(iter_report["number_of_faces"].GetInt(), 6);
+    KRATOS_EXPECT_GE(iter_report["number_of_rounds"].GetInt(), 1);
+
+    // fit_curves on a z=0.5 cross-section of the cube skin (4 line segments)
+    auto& r_curves = model.CreateModelPart("curves");
+    const Parameters curves_report = MeshioPlusPlusMeshOperations::Execute(
+        r_skin, OperationSettings("fit_curves",
+            R"({"origin" : [0.5, 0.5, 0.5], "normal" : [0.0, 0.0, 1.0]})"), r_curves);
+    KRATOS_EXPECT_EQ(curves_report["number_of_lines"].GetInt(), 4);
+
+    // Deviation of cube against itself is zero
+    auto& r_dev = model.CreateModelPart("deviation");
+    const Parameters dev_report = MeshioPlusPlusMeshOperations::Deviation(
+        r_skin, r_skin, Parameters(R"({"output" : "DISTANCE"})"), r_dev);
+    KRATOS_EXPECT_EQ(dev_report["number_measured"].GetInt(), static_cast<int>(r_skin.NumberOfNodes()));
+    KRATOS_EXPECT_NEAR(dev_report["rms"].GetDouble(), 0.0, 1e-12);
+    for (const auto& r_node : r_dev.Nodes()) {
+        KRATOS_EXPECT_NEAR(r_node.GetValue(DISTANCE), 0.0, 1e-12);
+    }
 }
 
 } // namespace Kratos::Testing
