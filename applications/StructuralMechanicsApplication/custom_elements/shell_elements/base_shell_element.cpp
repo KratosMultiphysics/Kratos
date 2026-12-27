@@ -434,7 +434,7 @@ void BaseShellElement<TCoordinateTransformation>::CalculateMassMatrix(MatrixType
             const GeometryType::IntegrationPointsArrayType& integration_points = GetGeometry().IntegrationPoints(this->mIntegrationMethod);
 
             // Setup matrix of shape functions
-            Matrix N = Matrix(6, 24, 0.0);
+            Matrix N = ZeroMatrix(6, 24);
 
             // Gauss loop
             for (SizeType gauss_point = 0; gauss_point < 4; gauss_point++) {

@@ -356,17 +356,17 @@ void TotalLagrangian::CalculateAxisymmetricB(Matrix& rB,
 
     const SizeType number_of_nodes = this->GetGeometry().PointsNumber();
     const SizeType dimension = this->GetGeometry().WorkingSpaceDimension();
-    double radius = 0.0;
-    radius = StructuralMechanicsMathUtilities::CalculateRadius(rN, this->GetGeometry());
+    const double initial_radius = StructuralMechanicsMathUtilities::CalculateRadius(
+        rN, this->GetGeometry(), Initial);
     for (IndexType i = 0; i < number_of_nodes; ++i)
     {
         const SizeType index = dimension * i;
 
         rB(0, index + 0) = rF(0, 0) * rDN_DX(i, 0);
         rB(0, index + 1) = rF(1, 0) * rDN_DX(i, 0);
-        rB(1, index + 1) = rF(0, 1) * rDN_DX(i, 1);
+        rB(1, index + 0) = rF(0, 1) * rDN_DX(i, 1);
         rB(1, index + 1) = rF(1, 1) * rDN_DX(i, 1);
-        rB(2, index + 0) = rN[i] / radius;
+        rB(2, index + 0) = rF(2, 2) * rN[i] / initial_radius;
         rB(3, index + 0) = rF(0, 0) * rDN_DX(i, 1) + rF(0, 1) * rDN_DX(i, 0);
         rB(3, index + 1) = rF(1, 0) * rDN_DX(i, 1) + rF(1, 1) * rDN_DX(i, 0);
     }

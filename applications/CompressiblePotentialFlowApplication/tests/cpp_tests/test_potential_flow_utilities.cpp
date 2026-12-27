@@ -183,7 +183,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeLocalSpeedofSoundSquared, CompressiblePotential
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     const double local_velocity_squared = PotentialFlowUtilities::ComputeVelocityMagnitude<2, 3>(local_mach_number_squared, r_current_process_info);
 
-    array_1d<double, 2> velocity(2, 0.0);
+    array_1d<double, 2> velocity = ZeroVector(2);
     velocity[0] = std::sqrt(local_velocity_squared);
 
     const double local_speed_sound_squared = PotentialFlowUtilities::ComputeLocalSpeedofSoundSquared<2,3>(velocity, r_current_process_info);
@@ -222,7 +222,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeLocalMachNumberSquared, CompressiblePotentialAp
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     const double local_velocity_squared = PotentialFlowUtilities::ComputeVelocityMagnitude<2, 3>(reference_local_mach_squared, r_current_process_info);
 
-    array_1d<double, 2> velocity(2, 0.0);
+    array_1d<double, 2> velocity = ZeroVector(2);
     velocity[0] = std::sqrt(local_velocity_squared);
 
     // computes mach number with clamping
@@ -244,7 +244,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeDerivativeLocalMachSquaredWRTVelocitySquaredTra
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     const double local_velocity_squared = PotentialFlowUtilities::ComputeVelocityMagnitude<2, 3>(local_mach_number_squared, r_current_process_info);
 
-    array_1d<double, 2> velocity(2, 0.0);
+    array_1d<double, 2> velocity = ZeroVector(2);
     velocity[0] = std::sqrt(local_velocity_squared);
 
     // performs clamping on mach number
@@ -271,7 +271,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeDerivativeLocalMachSquaredWRTVelocitySquaredSup
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     const double local_velocity_squared = PotentialFlowUtilities::ComputeVelocityMagnitude<2, 3>(local_mach_number_squared, r_current_process_info);
 
-    array_1d<double, 2> velocity(2, 0.0);
+    array_1d<double, 2> velocity = ZeroVector(2);
     velocity[0] = std::sqrt(local_velocity_squared);
 
     // performs clamping on mach number
@@ -405,7 +405,7 @@ KRATOS_TEST_CASE_IN_SUITE(SelectMaxUpwindFactor, CompressiblePotentialApplicatio
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     const double local_velocity_squared = PotentialFlowUtilities::ComputeVelocityMagnitude<2, 3>(local_mach_number_squared, r_current_process_info);
 
-    array_1d<double, 2> current_velocity(2, 0.0);
+    array_1d<double, 2> current_velocity = ZeroVector(2);
     current_velocity[0] = std::sqrt(local_velocity_squared);
 
     const double upwind_mach_number_squared = 0.7 * 0.7;
@@ -413,7 +413,7 @@ KRATOS_TEST_CASE_IN_SUITE(SelectMaxUpwindFactor, CompressiblePotentialApplicatio
     // velocity corresponding to mach number 0.7
     const double upwind_velocity_squared = PotentialFlowUtilities::ComputeVelocityMagnitude<2, 3>(upwind_mach_number_squared, r_current_process_info);
 
-    array_1d<double, 2> upwind_velocity(2, 0.0);
+    array_1d<double, 2> upwind_velocity = ZeroVector(2);
     upwind_velocity[0] = std::sqrt(upwind_velocity_squared);
 
     // find max of current element upwind factor, upwind element upwind factor, and 0
@@ -429,7 +429,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeUpwindFactorCase0, CompressiblePotentialApplica
 
     AssignFreeStreamValues(model_part);
 
-    array_1d<double, 3> upwind_factor_options(3, 0.0);
+    array_1d<double, 3> upwind_factor_options = ZeroVector(3);
 
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     upwind_factor_options[1] = PotentialFlowUtilities::ComputeUpwindFactor<2, 3>(0.35, r_current_process_info);
@@ -447,7 +447,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeUpwindFactorCase1, CompressiblePotentialApplica
 
     AssignFreeStreamValues(model_part);
 
-    array_1d<double, 3> upwind_factor_options(3, 0.0);
+    array_1d<double, 3> upwind_factor_options = ZeroVector(3);
 
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     upwind_factor_options[1] = PotentialFlowUtilities::ComputeUpwindFactor<2, 3>(3.0, r_current_process_info);
@@ -465,7 +465,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeUpwindFactorCase2, CompressiblePotentialApplica
 
     AssignFreeStreamValues(model_part);
 
-    array_1d<double, 3> upwind_factor_options(3, 0.0);
+    array_1d<double, 3> upwind_factor_options = ZeroVector(3);
 
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     upwind_factor_options[1] = PotentialFlowUtilities::ComputeUpwindFactor<2, 3>(1.3, r_current_process_info);
@@ -483,7 +483,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeUpwindFactorCaseSubsonicElement, CompressiblePo
 
     AssignFreeStreamValues(model_part);
 
-    array_1d<double, 3> upwind_factor_options(3, 0.0);
+    array_1d<double, 3> upwind_factor_options = ZeroVector(3);
 
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     upwind_factor_options[1] = PotentialFlowUtilities::ComputeUpwindFactor<2, 3>(0.49, r_current_process_info);
@@ -522,7 +522,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeUpwindFactorDerivativeWRTVelocitySquared, Compr
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     const double local_velocity_squared = PotentialFlowUtilities::ComputeVelocityMagnitude<2, 3>(local_mach_number_squared, r_current_process_info);
 
-    array_1d<double, 2> current_velocity(2, 0.0);
+    array_1d<double, 2> current_velocity = ZeroVector(2);
     current_velocity[0] = std::sqrt(local_velocity_squared);
 
     const double upwind_factor_derivative = PotentialFlowUtilities::ComputeUpwindFactorDerivativeWRTVelocitySquared<2,3>(current_velocity, r_current_process_info);
@@ -561,7 +561,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeUpwindedDensity, CompressiblePotentialApplicati
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     const double local_velocity_squared = PotentialFlowUtilities::ComputeVelocityMagnitude<2, 3>(local_mach_number_squared, r_current_process_info);
 
-    array_1d<double, 2> current_velocity(2, 0.0);
+    array_1d<double, 2> current_velocity = ZeroVector(2);
     current_velocity[0] = std::sqrt(local_velocity_squared);
 
     const double upwind_mach_number_squared = 0.7 * 0.7;
@@ -569,7 +569,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeUpwindedDensity, CompressiblePotentialApplicati
     // velocity corresponding to mach number 0.7
     const double upwind_velocity_squared = PotentialFlowUtilities::ComputeVelocityMagnitude<2, 3>(upwind_mach_number_squared, r_current_process_info);
 
-    array_1d<double, 2> upwind_velocity(2, 0.0);
+    array_1d<double, 2> upwind_velocity = ZeroVector(2);
     upwind_velocity[0] = std::sqrt(upwind_velocity_squared);
 
     const double upwinded_density = PotentialFlowUtilities::ComputeUpwindedDensity<2,3>(current_velocity, upwind_velocity, r_current_process_info);
@@ -605,7 +605,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeUpwindedDensityDerivativeWRTVelocitySquaredSupe
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     const double local_velocity_squared = PotentialFlowUtilities::ComputeVelocityMagnitude<2, 3>(local_mach_number_squared, r_current_process_info);
 
-    array_1d<double, 2> current_velocity(2, 0.0);
+    array_1d<double, 2> current_velocity = ZeroVector(2);
     current_velocity[0] = std::sqrt(local_velocity_squared);
 
     const double upwind_mach_number_squared = 0.7 * 0.7;
@@ -669,7 +669,7 @@ KRATOS_TEST_CASE_IN_SUITE(ComputeUpwindedDensityDerivativeWRTUpwindVelocitySquar
     const ProcessInfo& r_current_process_info = model_part.GetProcessInfo();
     const double upwind_velocity_squared = PotentialFlowUtilities::ComputeVelocityMagnitude<2, 3>(upwind_mach_number_squared, r_current_process_info);
 
-    array_1d<double, 2> upwind_velocity(2, 0.0);
+    array_1d<double, 2> upwind_velocity = ZeroVector(2);
     upwind_velocity[0] = std::sqrt(upwind_velocity_squared);
 
     const double density_derivative_deaccel = PotentialFlowUtilities::ComputeUpwindedDensityDerivativeWRTUpwindVelocitySquaredSupersonicDeaccelerating<2,3>(

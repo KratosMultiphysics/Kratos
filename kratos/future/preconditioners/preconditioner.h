@@ -100,23 +100,11 @@ public:
     ///@{
 
     /**
-     * @brief Initialize the preconditioner with the linear operator.
-     * This method is called once at the beginning of the solve to set up the preconditioner.
-     * Note that a LinearOperator (@see LinearOperator) enables both matrix-free and matrix-based implementations.
+     * @brief Initialize the preconditioner for the current solution.
+     * This method is designed to be called before the solution is performed.
      * @param rpLinearOperator Unique pointer to the linear operator representing the system matrix.
      */
-    virtual void Initialize(const typename LinearOperatorType::UniquePointer& rpLinearOperator)
-    {
-    }
-
-    /**
-     * @brief Initialize the preconditioner for the current solution step.
-     * This method is called every time the coefficients change in the system, for example at the beginning of each solve.
-     * For example, if we are implementing a direct solver, this is the place to do the factorization
-     * so that then the backward substitution can be performed effectively more than once.
-     * @param rpLinearOperator Unique pointer to the linear operator representing the system matrix.
-     */
-    virtual void InitializeSolutionStep(const typename LinearOperatorType::UniquePointer& rpLinearOperator)
+    virtual void InitializeSolution(const typename LinearOperatorType::UniquePointer& rpLinearOperator)
     {
     }
 
@@ -147,11 +135,11 @@ public:
     }
 
     /**
-     * @brief Finalizes the preconditioner for the current solution step.
-     * This method is designed to be called at the end of the step.
+     * @brief Finalizes the preconditioner for the current solution.
+     * This method is designed to be called after the solution is complete.
      * @param rpLinearOperator Unique pointer to the linear operator representing the system matrix.
      */
-    virtual void FinalizeSolutionStep(const typename LinearOperatorType::UniquePointer& rpLinearOperator)
+    virtual void FinalizeSolution(const typename LinearOperatorType::UniquePointer& rpLinearOperator)
     {
     }
 

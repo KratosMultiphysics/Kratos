@@ -60,15 +60,14 @@ protected:
 
         // Master residuals are included only for Quasi-Newton; slave residuals are always excluded.
         for (const auto& r_constraint : rModelPart.MasterSlaveConstraints()) {
-            if (r_constraint.IsActive()) {
-                if (!mUseMasterResiduals) {
-                    for (const auto& p_master_dof : r_constraint.GetMasterDofsVector()) {
-                        this->mActiveDofs[p_master_dof->EquationId()] = 0;
-                    }
+            if (!r_constraint.IsActive()) continue;
+            if (!mUseMasterResiduals) {
+                for (const auto& p_master_dof : r_constraint.GetMasterDofsVector()) {
+                    this->mActiveDofs[p_master_dof->EquationId()] = 0;
                 }
-                for (const auto& p_slave_dof : r_constraint.GetSlaveDofsVector()) {
-                    this->mActiveDofs[p_slave_dof->EquationId()] = 0;
-                }
+            }
+            for (const auto& p_slave_dof : r_constraint.GetSlaveDofsVector()) {
+                this->mActiveDofs[p_slave_dof->EquationId()] = 0;
             }
         }
     }

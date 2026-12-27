@@ -691,7 +691,7 @@ void SmallDisplacementMixedVolumetricStrainOssElement::CalculateOnIntegrationPoi
                     for (IndexType k = 0;  k < strain_size; ++k) {
                         B_i(k,d) = kinematic_variables.B(k, i * dim + d);
                     }
-                    disp_i[d] = kinematic_variables.Displacements(i*n_nodes + d);
+                    disp_i[d] = kinematic_variables.Displacements(i * dim + d);
                 }
                 noalias(psi_i) = prod(trans(voigt_identity), Matrix(prod(GetAnisotropyTensor(), B_i)));
                 const double eps_vol_i = kinematic_variables.N[i] * kinematic_variables.VolumetricNodalStrains[i];
@@ -725,7 +725,7 @@ void SmallDisplacementMixedVolumetricStrainOssElement::CalculateOnIntegrationPoi
         rOutput.resize(n_gauss);
     }
 
-    else if (rVariable == DISPLACEMENT_SUBSCALE) {
+    if (rVariable == DISPLACEMENT_SUBSCALE) {
         // Create the kinematics container and fill the nodal data
         KinematicVariables kinematic_variables(strain_size, dim, n_nodes);
         for (IndexType i_node = 0; i_node < n_nodes; ++i_node) {
@@ -745,19 +745,15 @@ void SmallDisplacementMixedVolumetricStrainOssElement::CalculateOnIntegrationPoi
         r_cons_law_options.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, true);
 
         // Calculate the Gauss points displacement subscale values
-        Vector m_T;
-        Vector voigt_identity;
-        if (IsDynamic()) {
-            voigt_identity =  ZeroVector(strain_size);
-            for (IndexType d = 0; d < dim; ++d) {
-                voigt_identity[d] = 1.0;
-            }
-            m_T = prod(voigt_identity, GetAnisotropyTensor());
+        Vector voigt_identity = ZeroVector(strain_size);
+        for (IndexType d = 0; d < dim; ++d) {
+            voigt_identity[d] = 1.0;
         }
+        const Vector m_T = prod(voigt_identity, GetAnisotropyTensor());
 
         Vector aux_u_s(dim);
         Vector grad_eps(dim);
-        array_1d<double, 3> body_force;
+        Vector body_force(dim);
         array_1d<double, 3> u_proj_gauss;
         for (IndexType i_gauss = 0; i_gauss < mConstitutiveLawVector.size(); ++i_gauss) {
             // Recompute the kinematics

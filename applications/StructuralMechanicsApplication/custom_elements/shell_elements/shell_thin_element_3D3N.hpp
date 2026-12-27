@@ -254,7 +254,7 @@ private:
         MatrixType BTD; /*!< auxiliary matrix to store the product B'*D */
 
         VectorType generalizedStrains;  /*!< generalized strain vector at the current integration point */
-        VectorType generalizedStresses; /*!< generalized stress vector at the current integration point */
+        VectorType generalizedStresses = ZeroVector(6); /*!< generalized stress vector at the current integration point */
         std::vector<VectorType> rlaminateStrains;	/*!< laminate strain vector at all surfaces at the current integration point */
         std::vector<VectorType> rlaminateStresses;	/*!< laminate stress vector at all surfaces at the current integration point */
 

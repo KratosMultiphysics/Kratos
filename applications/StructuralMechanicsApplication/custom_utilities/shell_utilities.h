@@ -20,6 +20,7 @@
 #include "includes/define.h"
 #include "includes/properties.h"
 #include "containers/array_1d.h"
+#include "utilities/quaternion.h"
 
 namespace Kratos {
 
@@ -29,6 +30,41 @@ namespace ShellUtilities {
 
 using SizeType = std::size_t;
 using IndexType = std::size_t;
+
+// A restored mode changes the nodal DOFs without moving the mesh.
+template<SizeType TNumNodes>
+inline auto GetPositionsForOutput(const Geometry<Node>& rGeometry)
+{
+    array_1d<array_1d<double, 3>, TNumNodes> positions;
+    for (IndexType i = 0; i < TNumNodes; ++i) {
+        noalias(positions[i]) = rGeometry[i].GetInitialPosition() + rGeometry[i].FastGetSolutionStepValue(DISPLACEMENT);
+    }
+    return positions;
+}
+
+template<class TLocalCoordinateSystem, SizeType TNumNodes>
+inline Vector CalculateLocalDisplacementsForOutput(
+    const Geometry<Node>& rGeometry,
+    const TLocalCoordinateSystem& rReference,
+    const TLocalCoordinateSystem& rCurrent,
+    const array_1d<array_1d<double, 3>, TNumNodes>& rLastRotations,
+    const array_1d<Quaternion<double>, TNumNodes>& rOrientations)
+{
+    const auto reference_inverse = Quaternion<double>::FromRotationMatrix(rReference.Orientation()).conjugate();
+    const auto current = Quaternion<double>::FromRotationMatrix(rCurrent.Orientation());
+    Vector result(6 * TNumNodes);
+    for (IndexType i = 0; i < TNumNodes; ++i) {
+        const IndexType offset = 6 * i;
+        noalias(subrange(result, offset, offset + 3)) = rCurrent.Nodes()[i] - rReference.Nodes()[i];
+
+        // Apply the pending increment as in FinalizeNonLinearIteration, leaving the stored orientation intact.
+        const array_1d<double, 3> increment = rGeometry[i].FastGetSolutionStepValue(ROTATION) - rLastRotations[i];
+        const auto orientation = Quaternion<double>::FromRotationVector(increment) * rOrientations[i];
+        const auto local = current * orientation * reference_inverse;
+        local.ToRotationVector(result[offset + 3], result[offset + 4], result[offset + 5]);
+    }
+    return result;
+}
 
 /** \brief JacobianOperator
  *

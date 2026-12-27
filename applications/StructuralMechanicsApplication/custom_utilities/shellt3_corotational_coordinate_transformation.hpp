@@ -13,6 +13,7 @@
 #define  KRATOS_SHELLT3_COROTATIONAL_COORDINATE_TRANSFORMATION_H_INCLUDED
 
 #include "EICR.hpp"
+#include "shell_utilities.h"
 #include "shellt3_coordinate_transformation.hpp"
 
 #define COROT_POLAR_DECOMPOSITION
@@ -141,15 +142,31 @@ public:
 
     ShellT3_LocalCoordinateSystem CreateLocalCoordinateSystem()const override
     {
-        const GeometryType& geom = GetGeometry();
+        return CreateLocalCoordinateSystem(GetGeometry());
+    }
 
+    ShellT3_LocalCoordinateSystem CreateLocalCoordinateSystemForOutput() const
+    {
+        return CreateLocalCoordinateSystem(ShellUtilities::GetPositionsForOutput<3>(GetGeometry()));
+    }
+
+    VectorType CalculateLocalDisplacementsForOutput(const ShellT3_LocalCoordinateSystem& rCurrent) const
+    {
+        return ShellUtilities::CalculateLocalDisplacementsForOutput(
+            GetGeometry(), CreateReferenceCoordinateSystem(), rCurrent, mRV, mQN);
+    }
+
+private:
+    template<class TPoints>
+    ShellT3_LocalCoordinateSystem CreateLocalCoordinateSystem(const TPoints& rPositions) const
+    {
 #ifdef COROT_POLAR_DECOMPOSITION
 
         // reference coordinate system
         ShellT3_LocalCoordinateSystem a(CreateReferenceCoordinateSystem());
 
         // current coordinate system using the 1-2 side alignment
-        ShellT3_LocalCoordinateSystem b(geom[0], geom[1], geom[2]);
+        ShellT3_LocalCoordinateSystem b(rPositions[0], rPositions[1], rPositions[2]);
 
         double aX1 = a.X1();
         double aY1 = a.Y1();
@@ -180,16 +197,17 @@ public:
 
         // this final coordinate system is the one in which
         // the deformation gradient is equal to the stretch tensor
-        return ShellT3_LocalCoordinateSystem(geom[0], geom[1], geom[2], alpha);
+        return ShellT3_LocalCoordinateSystem(rPositions[0], rPositions[1], rPositions[2], alpha);
 
 #else
 
-        return ShellT3_LocalCoordinateSystem(geom[0], geom[1], geom[2]);
+        return ShellT3_LocalCoordinateSystem(rPositions[0], rPositions[1], rPositions[2]);
 
 #endif // COROT_POLAR_DECOMPOSITION
 
     }
 
+public:
     VectorType CalculateLocalDisplacements(const ShellT3_LocalCoordinateSystem& LCS,
                                            const VectorType& globalDisplacements) override
     {
@@ -301,7 +319,7 @@ public:
         // At this point 'LHS' contains also this term of the Geometric stiffness
         // (Ke = (P' * Km * H * P) - (G' * Fn' * P))
 
-        MatrixType Fnm(18, 3, 0.0);
+        MatrixType Fnm = CreateFilled<MatrixType>(18, 3, 0.0);
 
         EICR::Spin_AtRow(projectedLocalForces, Fnm, 0);
         EICR::Spin_AtRow(projectedLocalForces, Fnm, 6);
@@ -387,7 +405,7 @@ public:
 #ifdef COROT_POLAR_DECOMPOSITION
     inline MatrixType RotationGradient(const ShellT3_LocalCoordinateSystem& LCS)
     {
-        Matrix G(3, 18, 0.0);
+        Matrix G = CreateFilled<Matrix>(3, 18, 0.0);
         //const GeometryType & geom = GetGeometry();
 
         ShellT3_LocalCoordinateSystem a(CreateReferenceCoordinateSystem());   // REF coordinate system

@@ -545,35 +545,45 @@ public:
     ///@name Operations
     ///@{
 
-    //TODO: This Solve method should be split into Initialize, InitializeSolutionStep, SolveSolutionStep, FinalizeSolutionStep, ...
-    bool PerformSolutionStep(LinearSystemType& rLinearSystem) override
+    void InitializeSolution(LinearSystemType& rLinearSystem) override
+    {
+        auto& r_lin_op = *rLinearSystem.pGetLinearOperator(SparseMatrixTag::LHS);
+        KRATOS_ERROR_IF(r_lin_op.IsMatrixFree()) << "SkylineLUFactorizationSolver cannot be used with matrix-free linear operators." << std::endl;
+
+        // Copy the matrix into skyline format and factorize it
+        const auto& r_A = *(r_lin_op.pGetMatrix());
+        mFactorization.copyFromCSRMatrix(r_A);
+        mFactorization.factorize();
+
+        mFactorized = true;
+    }
+
+    //TODO: This Solve method should be split into InitializeSolution, SolveSolution, FinalizeSolution ...
+    bool PerformSolution(LinearSystemType& rLinearSystem) override
     {
         if (!rLinearSystem.IsConsistent(SparseMatrixTag::LHS, DenseVectorTag::RHS, DenseVectorTag::Dx)) {
+            KRATOS_WARNING("SkylineLUFactorizationSolver") << "Linear system is not consistent. PerformSolution cannot be performed." << std::endl;
             return false;
         }
 
-        auto& r_lin_op = *(rLinearSystem.pGetLinearOperator(SparseMatrixTag::LHS));
+        KRATOS_ERROR_IF_NOT(mFactorized)
+            << "SkylineLUFactorizationSolver: InitializeSolution must be called before PerformSolution (the LHS matrix is not factorized)." << std::endl;
+            
+        // Call the factorization to back solve
         auto& rX = *rLinearSystem.pGetVector(DenseVectorTag::Dx);
         auto& rB = *rLinearSystem.pGetVector(DenseVectorTag::RHS);
-
         const int size = rX.size();
-
-        // define an object to store skyline matrix and factorization
-        //TODO: We should add a setting to decide if the factorization is done each iteration or only once per time step
-        LUSkylineFactorization<MatrixType, VectorType> myFactorization;
-
-        // copy myMatrix into skyline format
-        KRATOS_ERROR_IF(r_lin_op.IsMatrixFree()) << "SkylineLUFactorizationSolver cannot be used with matrix-free linear operators." << std::endl;
-        const auto& r_A = *(r_lin_op.pGetMatrix());
-        myFactorization.copyFromCSRMatrix(r_A);
-
-        // factorize it
-        myFactorization.factorize();
-
-        // and back solve
-        myFactorization.backForwardSolve(size, rB, rX);
+        mFactorization.backForwardSolve(size, rB, rX);
 
         return true;
+    }
+
+    void FinalizeSolution(LinearSystemType& rLinearSystem) override
+    {
+        // Reset the factorization flag
+        if (mFactorizeAtEachStep) {
+            mFactorized = false;
+        }
     }
 
     //TODO: This Solve method should be split into Initialize, InitializeSolutionStep, SolveSolutionStep, FinalizeSolutionStep, ...
@@ -713,6 +723,10 @@ private:
     ///@{
 
     bool mFactorizeAtEachStep;
+
+    bool mFactorized = false; /// True once the LHS matrix has been factorized
+
+    LUSkylineFactorization<MatrixType, VectorType> mFactorization;
 
     ///@}
     ///@name Private Operators

@@ -222,7 +222,7 @@ public:
         int node_iter = 0;
         for (auto& node_i : p_elem->GetGeometry())
         {
-            array_3d gradient_contribution(3, 0.0);
+            array_3d gradient_contribution = ZeroVector(3);
             Vector RHS_perturbed = Vector(RHS.size());
             Vector derived_RHS = Vector(RHS.size());
 
@@ -293,7 +293,7 @@ public:
         int node_iter = 0;
         for (auto& node_i : p_cond->GetGeometry())
         {
-            array_3d gradient_contribution(3, 0.0);
+            array_3d gradient_contribution = ZeroVector(3);
             Vector RHS_perturbed = Vector(RHS.size());
             Vector derived_RHS = Vector(RHS.size());
 
