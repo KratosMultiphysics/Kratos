@@ -172,6 +172,7 @@ namespace Kratos
 
     // for custom solvers
     KRATOS_DEFINE_APPLICATION_VARIABLE(OPTIMIZATION_APPLICATION, double, CUSTOM_DESIGN_VARIABLE);
+    KRATOS_DEFINE_APPLICATION_VARIABLE(OPTIMIZATION_APPLICATION, double, CVAR_THRESHOLD);
 
     // do not expose the following variables to python. They are used
     // as temporary data holders. They can be changed

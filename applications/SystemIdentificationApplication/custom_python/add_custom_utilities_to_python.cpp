@@ -24,6 +24,7 @@
 #include "custom_utilities/mask_utils.h"
 #include "custom_utilities/sensor_utils.h"
 #include "custom_utilities/distance_matrix.h"
+#include "custom_utilities/spatial_crowding_kernel.h"
 #include "custom_utilities/sensor_mask_status.h"
 #include "custom_utilities/sensor_mask_status_kd_tree.h"
 #include "custom_utilities/point_data_interpolation_utils.h"
@@ -70,6 +71,20 @@ void AddCustomUtilitiesToPython(pybind11::module& m)
         .def("GetNumberOfItems", &DistanceMatrix::GetNumberOfItems)
         .def("GetDistances", &DistanceMatrix::GetDistances)
         .def("__str__", PrintObject<DistanceMatrix>)
+        ;
+
+    py::class_<SpatialCrowdingKernel, SpatialCrowdingKernel::Pointer>(m, "SpatialCrowdingKernel")
+        .def(py::init<const DistanceMatrix&, const double, const std::string&>(),
+            py::arg("distance_matrix"),
+            py::arg("crowding_radius"),
+            py::arg("kernel_function_type") = "linear")
+        .def("GetNumberOfItems", &SpatialCrowdingKernel::GetNumberOfItems)
+        .def("GetCrowdingRadius", &SpatialCrowdingKernel::GetCrowdingRadius)
+        .def("GetKernelFunctionType", &SpatialCrowdingKernel::GetKernelFunctionType)
+        .def("GetCrowdingNeighborOffsets", &SpatialCrowdingKernel::GetCrowdingNeighborOffsets)
+        .def("GetCrowdingNeighborIndices", &SpatialCrowdingKernel::GetCrowdingNeighborIndices)
+        .def("GetCrowdingNeighborWeights", &SpatialCrowdingKernel::GetCrowdingNeighborWeights)
+        .def("__str__", PrintObject<SpatialCrowdingKernel>)
         ;
 
     py::class_<SensorMaskStatus, SensorMaskStatus::Pointer>(m, "SensorMaskStatus")

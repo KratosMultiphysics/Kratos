@@ -81,4 +81,9 @@ class OptimizationProblemHDF5OutputProcess(OptimizationProblemFieldOutputProcess
         )
 
     def _CreateTensorAdaptorOutput(self, tensor_adaptor_data: TensorAdaptorData) -> TensorAdaptorOutput:
-        return TensorAdaptorHDF5Output(Kratos.ModelPartUtils.GetModelPart(self.model, tensor_adaptor_data.GetContainer()), self.parameters.Clone(), self.optimization_problem)
+        model_part = Kratos.ModelPartUtils.GetModelPart(self.model, tensor_adaptor_data.GetContainer())
+        if model_part is not None:
+            return TensorAdaptorHDF5Output(model_part, self.parameters.Clone(), self.optimization_problem)
+        else:
+            Kratos.Logger.PrintWarning(self.__class__.__name__, f"Skipping HDF5 output for \"{tensor_adaptor_data.GetTensorAdaptorName()}\": no model part found for its container.")
+            return None

@@ -39,17 +39,22 @@ namespace Kratos {
 
 namespace {
 
+// Computes softplus-clamped normalized dissimilarity x_tilde = 1 - eps * ln(1 + exp((1 - p / K) / eps)),
+// cluster weight w(x_tilde; alpha) = (exp(-alpha * x_tilde) - exp(-alpha)) / (1 - exp(-alpha))
+// (limit 1 - x_tilde at alpha = 0), and its negative derivative -dw/dp, returning {w, -dw/dp}.
+// Alpha is the exponential shape/decay parameter controlling how fast w drops from 1 to 0 over [0, 1]
+// (alpha > 0: rapid/convex decay; alpha = 0: linear 1 - x_tilde; alpha < 0: slow/concave decay).
 inline std::pair<double, double> EvaluateClampedWeightAndNegDerivative(
     const double Distance,
     const double InvRequiredSensors,
     const double Alpha,
     const double Epsilon)
 {
-    // Normalize distance by required_number_of_sensors: x = p_kj / K.
+    // Normalized distance x = p / K and shifted argument u = (1 - x) / eps.
     const double x = Distance * InvRequiredSensors;
     const double u = (1.0 - x) / Epsilon;
 
-    // Softplus upper clamp: t = 1 - x_tilde = eps * ln(1 + exp(u)), dx_tilde/dx = sigma(u).
+    // Softplus upper clamp: t = 1 - x_tilde = eps * ln(1 + exp(u)), x_tilde = 1 - t ≈ min(x, 1), dx_tilde/dx = sigma(u) = 1 / (1 + exp(-u)).
     double t = 0.0;
     double dx_tilde_dx = 0.0;
     if (u >= 0.0) {
@@ -63,21 +68,21 @@ inline std::pair<double, double> EvaluateClampedWeightAndNegDerivative(
     }
     const double x_tilde = 1.0 - t;
 
-    // Evaluate w(x_tilde; alpha) and -dw/dx_tilde with overflow/cancellation-safe branches.
+    // Kernel w(x_tilde; alpha) = (exp(-alpha * x_tilde) - exp(-alpha)) / (1 - exp(-alpha)), -dw/dx_tilde = alpha * exp(-alpha * x_tilde) / (1 - exp(-alpha)).
     double w = 0.0;
     double neg_dw_dx_tilde = 0.0;
     if (std::abs(Alpha) <= 1e-10) {
-        // Limit as alpha -> 0: w = 1 - x_tilde = t.
+        // Limit alpha -> 0: w = 1 - x_tilde = t, -dw/dx_tilde = 1.
         w = t;
         neg_dw_dx_tilde = 1.0;
     } else if (Alpha > 0.0) {
-        // Factor out exp(-alpha * x_tilde) so expm1(-alpha * t) has non-positive argument.
+        // Overflow-safe form for alpha > 0: w = exp(-alpha * x_tilde) * (1 - exp(-alpha * t)) / (1 - exp(-alpha)).
         const double denom = -std::expm1(-Alpha);
         const double exp_ax = std::exp(-Alpha * x_tilde);
         w = exp_ax * (-std::expm1(-Alpha * t)) / denom;
         neg_dw_dx_tilde = Alpha * exp_ax / denom;
     } else {
-        // For alpha < 0 (beta = -alpha > 0), keep exp arguments <= 0.
+        // Overflow-safe form for alpha < 0 (beta = -alpha > 0): w = (1 - exp(-beta * t)) / (1 - exp(-beta)), -dw/dx_tilde = beta * exp(-beta * t) / (1 - exp(-beta)).
         const double beta = -Alpha;
         const double denom = -std::expm1(-beta);
         w = (-std::expm1(-beta * t)) / denom;
@@ -122,7 +127,7 @@ CrowdDiscountedSensorLocalizationResponseUtils::CrowdDiscountedSensorLocalizatio
     KRATOS_ERROR_IF(mCrowdingFactor > 0.0 && mCrowdingRadius <= 0.0)
         << "CrowdingRadius must be positive when CrowdingFactor > 0 [ crowding_radius = " << mCrowdingRadius << " ].\n";
 
-    // Validate kernel function type up-front even when crowding_factor == 0.
+    // Spatial crowding kernel K(d): K(d) = S(1 - d / R) (smooth_clamper) or f(R, d) (FilterFunction) for d < R, else 0; K_ii = 0, K_il = K_li.
     std::function<double(const double)> compute_kernel;
     if (rKernelFunctionType == "smooth_clamper") {
         SmoothClamper clamper(0.0, 1.0);
@@ -142,7 +147,7 @@ CrowdDiscountedSensorLocalizationResponseUtils::CrowdDiscountedSensorLocalizatio
         mpSensorMaskStatus->Update();
     }
 
-    // Compute normalized element/condition domain-size ratios across MPI ranks.
+    // Normalized domain-size ratio: omega_k = |Omega_k| / sum_j |Omega_j| (sum_k omega_k = 1).
     std::visit([&](const auto& pContainer) {
         const auto& r_container = *pContainer;
         using container_type = BareType<decltype(r_container)>;
@@ -200,7 +205,7 @@ CrowdDiscountedSensorLocalizationResponseUtils::CrowdDiscountedSensorLocalizatio
         }
     });
 
-    // Deduplicate identical binary mask rows and accumulate their domain-size ratios.
+    // Deduplicate identical binary mask rows M_{k,:} = U_{u,:} in {0, 1}^{N_s} and sum ratios omega_hat_u = sum_{k: u(k)=u} omega_k.
     mElementToUniqueIndex.resize(n_elements);
     struct RowKey {
         const std::uint8_t* pRow;
@@ -294,7 +299,7 @@ double CrowdDiscountedSensorLocalizationResponseUtils::CalculateValue(const doub
 {
     KRATOS_TRY
 
-    // Cutoff beyond which softplus-clamped weights vanish (~exp(-40)).
+    // Cutoff radius p_max = K * (1 + 40 * eps): for p > p_max, u < -40 so w ≈ 0.
     const double inv_required_sensors = 1.0 / mRequiredNumberOfSensors;
     const double search_radius = mRequiredNumberOfSensors * (1.0 + 40.0 * mEpsilon);
 
@@ -317,7 +322,7 @@ double CrowdDiscountedSensorLocalizationResponseUtils::CalculateValue(const doub
             << ", sensor_status = " << sensor_status[i_sensor] << " ].\n";
     }
 
-    // Compute crowd-discounted denominators D_i and effective weights tilde_phi_i.
+    // Crowd-discounted weights: D_i = 1 + gamma * sum_{l != i} K_{il} * phi_l, tilde_phi_i = phi_i / D_i (D_i = 1, tilde_phi_i = phi_i when gamma = 0).
     if (mCrowdingFactor > 0.0) {
         IndexPartition<IndexType>(number_of_sensors).for_each([&](const auto i_sensor) {
             double crowd_sum = 0.0;
@@ -337,7 +342,8 @@ double CrowdDiscountedSensorLocalizationResponseUtils::CalculateValue(const doub
         });
     }
 
-    // Evaluate weighted binary Hamming distances p_uv = r_u + r_v - 2 (U * diag(tilde_phi) * U^T)_uv.
+    // Weighted binary Hamming distance (U_{u,i}, U_{v,i} in {0, 1}): |U_{u,i} - U_{v,i}| = U_{u,i} + U_{v,i} - 2 * U_{u,i} * U_{v,i},
+    // so p_uv = r_u + r_v - 2 * (U * diag(tilde_phi) * U^T)_{uv} where r_u = sum_i tilde_phi_i * U_{u,i}.
     Eigen::Map<const Eigen::VectorXd> w_eff_vec(mEffectiveWeights.data(), number_of_sensors);
     mWorkSensMatrix.resize(n_unique, number_of_sensors);
     mWorkSensMatrix.noalias() = mUniqueMasksEigen * w_eff_vec.asDiagonal();
@@ -351,7 +357,7 @@ double CrowdDiscountedSensorLocalizationResponseUtils::CalculateValue(const doub
     const double* p_u_weights = mUniqueDomainSizeRatio.data();
     double* p_work = mWorkMatrix.data();
 
-    // Accumulate unique cluster size ratios and store -dw/dp in-place in mWorkMatrix.
+    // Cluster size ratios: C_hat_u = sum_v omega_hat_v * w(p_uv; alpha, eps) and store -dw/dp(p_uv) in-place in mWorkMatrix.
     IndexPartition<IndexType>(n_unique).for_each([&](const auto i_unique) {
         const double ru = p_r[i_unique];
         double* p_row = p_work + i_unique * n_unique;
@@ -372,7 +378,8 @@ double CrowdDiscountedSensorLocalizationResponseUtils::CalculateValue(const doub
         unique_cluster_sizes[i_unique] = cluster_size;
     });
 
-    // Scatter unique cluster ratios to elements/conditions and evaluate Boltzmann objective.
+    // Scatter C_k = C_hat_{u(k)} = sum_j omega_j * w(p_kj; alpha, eps) and evaluate Boltzmann objective:
+    // J = sum_k (C_k * exp(beta * C_k)) / sum_k exp(beta * C_k), g_k = dJ/dC_k = p_k * (1 + beta * (C_k - J)), p_k = exp(beta * C_k) / sum_j exp(beta * C_j).
     std::visit([&](const auto& pContainer) {
         const auto& r_container = *pContainer;
         using container_type = BareType<decltype(r_container)>;
@@ -392,14 +399,14 @@ double CrowdDiscountedSensorLocalizationResponseUtils::CalculateValue(const doub
     auto p_boltzmann_operator_gradient = mBoltzmannOperator.CalculateGradient();
     auto boltzmann_operator_gradient_view = p_boltzmann_operator_gradient->ViewData();
 
-    // Group element Boltzmann gradients by unique mask and compute dJ/d(tilde_phi) via one GEMM.
+    // Grouped unique gradient: g_hat_u = sum_{k: u(k)=u} dJ/dC_k.
     std::vector<double> grouped_grad(n_unique, 0.0);
     for (IndexType i_element = 0; i_element < number_of_elements; ++i_element) {
         grouped_grad[mElementToUniqueIndex[i_element]] += boltzmann_operator_gradient_view[i_element];
     }
 
     Eigen::VectorXd u_row(n_unique);
-    // Scale -dw/dp by grouped Boltzmann gradients and domain weights in-place.
+    // Form W_uv = g_hat_u * omega_hat_v * (-dw/dp(p_uv)) in-place and row sum u_row[u] = sum_v W_uv.
     IndexPartition<IndexType>(n_unique).for_each([&](const auto i_unique) {
         const double scale = grouped_grad[i_unique];
         double* p_row = p_work + i_unique * n_unique;
@@ -413,6 +420,8 @@ double CrowdDiscountedSensorLocalizationResponseUtils::CalculateValue(const doub
         u_row[i_unique] = row_sum;
     });
 
+    // Effective-weight gradient: uv[u] = sum_v (W_uv + W_vu),
+    // dJ/d(tilde_phi_i) = -sum_{u,v} W_uv * (U_{u,i} + U_{v,i} - 2 * U_{u,i} * U_{v,i}) = -(uv^T U_{:,i} - 2 * U_{:,i}^T (W * U)_{:,i}).
     const Eigen::VectorXd uv = u_row + mWorkMatrix.colwise().sum().transpose();
     mWorkSensMatrix.noalias() = mWorkMatrix * mUniqueMasksEigen;
 
@@ -421,7 +430,8 @@ double CrowdDiscountedSensorLocalizationResponseUtils::CalculateValue(const doub
         effective_grad[i_sensor] = -(uv.dot(mUniqueMasksEigen.col(i_sensor)) - 2.0 * mUniqueMasksEigen.col(i_sensor).dot(mWorkSensMatrix.col(i_sensor)));
     });
 
-    // Chain rule from effective weights tilde_phi to physical statuses phi via sparse CSR kernel K.
+    // Physical-status chain rule: d(tilde_phi_i)/d(phi_j) = delta_{ij} / D_i - gamma * (tilde_phi_i / D_i) * K_{ij}.
+    // With q_i = (dJ/d(tilde_phi_i)) * tilde_phi_i / D_i and K_{ij} = K_{ji}: dJ/d(phi_j) = (dJ/d(tilde_phi_j)) / D_j - gamma * sum_{i != j} K_{ji} * q_i.
     auto sensitivity_data = mpSensitivities->ViewData();
     if (mCrowdingFactor > 0.0) {
         std::vector<double> q_vec(number_of_sensors, 0.0);

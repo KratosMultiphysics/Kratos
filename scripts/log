@@ -1,0 +1,3899 @@
+===== Compiling kratos using "gcc" and "g++" in "Release".
+ 
+:: initializing oneAPI environment ...
+   configure.sh: BASH_VERSION = 5.3.20(1)-release
+   args: Using "$@" for setvars.sh arguments: intel64
+:: compiler -- latest
+:: mkl -- latest
+:: tbb -- latest
+:: tcm -- latest
+:: oneAPI environment initialized ::
+ 
+[H[2J[3JThe -H option is deprecated.  Use -S instead.
+-- The C compiler identification is GNU 16.2.1
+-- The CXX compiler identification is GNU 16.2.1
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/gcc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- No KRATOS_SOURCE_DIR is defined, using: /software/kratos/dev
+-- No KRATOS_BINARY_DIR is defined, using: /software/kratos/dev/build/gcc_Release
+-- No CMAKE_INSTALL_MESSAGE is defined. Setting to NEVER
+-- Found Git: /usr/bin/git (found version "2.98.0")
+-- Additional default options were set for GCC
+-- CMAKE_SYSTEM_NAME = Linux
+-- CMAKE_CXX_COMPILER_ID = GNU
+-- CMAKE_CXX_FLAGS =  -funroll-loops -Wall -Wl,--no-as-needed -ldl -Wsuggest-override -Wno-template-id-cdtor
+-- CMAKE_C_FLAGS =  -funroll-loops -Wall -Wl,--no-as-needed -ldl
+CMake Warning (deprecated) at build/gcc_Release/_deps/googletest-src/CMakeLists.txt:4 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at build/gcc_Release/_deps/googletest-src/googlemock/CMakeLists.txt:39 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at build/gcc_Release/_deps/googletest-src/googletest/CMakeLists.txt:49 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- Found Python: /software/python_venv/dev_gcc_Release/bin/python3.14 (found version "3.14.10") found components: Interpreter
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  CMakeLists.txt:421 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  CMakeLists.txt:421 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- Found PythonInterp: python (found suitable version "3.14.10", minimum required is "3.6")
+-- Found PythonLibs: /usr/lib/libpython3.14.so
+-- LTO is Disabled
+-- AR VERSION: /usr/bin/ar
+-- Python version used for the interface will be 3.14
+-- User defined install dir /software/python_venv/dev_gcc_Release/lib/python3.14/site-packages
+-- "KRATOS_SHARED_MEMORY_PARALLELIZATION" not defined, defaulting to "OpenMP"
+-- Found OpenMP_C: -fopenmp (found version "5.2")
+-- Found OpenMP_CXX: -fopenmp (found version "5.2")
+-- Found OpenMP: TRUE (found version "5.2")
+-- Using OpenMP for shared memory parallelization
+-- Found Boost: /opt/cuda/lib/cmake/Boost-1.92.0/BoostConfig.cmake (found version "1.92.0")
+-- Boost include directory found with find_package
+-- Boost library deduced from root directory
+-- Boost include directory: /usr/include
+-- Boost library directory: /lib
+-- Found MPI_C: /usr/lib/libmpi.so (found version "3.1")
+-- Found MPI_CXX: /usr/lib/libmpi.so (found version "3.1")
+-- Found MPI: TRUE (found version "3.1")
+-- Enabled Kokkos devices: SERIAL
+CMake Error at /opt/cuda/lib/cmake/TeuchosCore/TeuchosCoreConfig.cmake:151 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosCore/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Teuchos/TeuchosConfig.cmake:146 (include)
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosCore/TeuchosCoreConfig.cmake:154 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosCore/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Teuchos/TeuchosConfig.cmake:146 (include)
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosNumerics/TeuchosNumericsConfig.cmake:149 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosNumerics/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Teuchos/TeuchosConfig.cmake:158 (include)
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosNumerics/TeuchosNumericsConfig.cmake:152 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosNumerics/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Teuchos/TeuchosConfig.cmake:158 (include)
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosKokkosComm/TeuchosKokkosCommConfig.cmake:151 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosKokkosComm/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Teuchos/TeuchosConfig.cmake:167 (include)
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Epetra/EpetraConfig.cmake:128 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Epetra/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:129 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Epetra/EpetraConfig.cmake:131 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Epetra/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:129 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Epetra/EpetraConfig.cmake:137 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Epetra/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:129 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/EpetraExt/EpetraExtConfig.cmake:143 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/EpetraExt/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:135 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/KokkosKernels/KokkosKernelsConfig.cmake:119 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/KokkosKernels/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TpetraCore/TpetraCoreConfig.cmake:214 (include)
+  /opt/cuda/lib/cmake/Tpetra/TpetraConfig.cmake:157 (include)
+  /opt/cuda/lib/cmake/Belos/BelosConfig.cmake:122 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:121 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/KokkosKernels/KokkosKernelsConfig.cmake:122 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/KokkosKernels/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TpetraCore/TpetraCoreConfig.cmake:214 (include)
+  /opt/cuda/lib/cmake/Tpetra/TpetraConfig.cmake:157 (include)
+  /opt/cuda/lib/cmake/Belos/BelosConfig.cmake:122 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:121 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TpetraCore/TpetraCoreConfig.cmake:226 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TpetraCore/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Tpetra/TpetraConfig.cmake:157 (include)
+  /opt/cuda/lib/cmake/Belos/BelosConfig.cmake:122 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:121 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Xpetra/XpetraConfig.cmake:129 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Xpetra/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Belos/BelosConfig.cmake:125 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:121 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Xpetra/XpetraConfig.cmake:132 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Xpetra/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Belos/BelosConfig.cmake:125 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:121 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Ifpack/IfpackConfig.cmake:141 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Ifpack/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:127 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Zoltan/ZoltanConfig.cmake:121 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Zoltan/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Isorropia/IsorropiaConfig.cmake:113 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:130 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ML/MLConfig.cmake:143 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ML/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:133 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ML/MLConfig.cmake:146 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ML/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:133 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ML/MLConfig.cmake:176 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ML/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:133 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:170 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/MueLu/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:173 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/MueLu/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_NodeTacho/ShyLU_NodeTachoConfig.cmake:122 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_NodeTacho/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Amesos2/Amesos2Config.cmake:155 (include)
+  /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:179 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_NodeTacho/ShyLU_NodeTachoConfig.cmake:125 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_NodeTacho/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Amesos2/Amesos2Config.cmake:155 (include)
+  /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:179 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Amesos2/Amesos2Config.cmake:158 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Amesos2/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:179 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Amesos2/Amesos2Config.cmake:161 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Amesos2/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:179 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_NodeHTS/ShyLU_NodeHTSConfig.cmake:108 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_NodeHTS/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Ifpack2/Ifpack2Config.cmake:158 (include)
+  /opt/cuda/lib/cmake/Stratimikos/StratimikosConfig.cmake:133 (include)
+  /opt/cuda/lib/cmake/Teko/TekoConfig.cmake:125 (include)
+  /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:188 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Ifpack2/Ifpack2Config.cmake:164 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Ifpack2/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Stratimikos/StratimikosConfig.cmake:133 (include)
+  /opt/cuda/lib/cmake/Teko/TekoConfig.cmake:125 (include)
+  /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:188 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:221 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/MueLu/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/NOX/NOXConfig.cmake:164 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/NOX/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:139 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/NOX/NOXConfig.cmake:167 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/NOX/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:139 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Stokhos/StokhosConfig.cmake:201 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Stokhos/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:142 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Adelus/AdelusConfig.cmake:120 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Adelus/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/PanzerDofMgr/PanzerDofMgrConfig.cmake:134 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/PanzerDofMgr/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:113 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/PanzerDiscFE/PanzerDiscFEConfig.cmake:165 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/PanzerDiscFE/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:116 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus/SEACASExodusConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACASAprepro_lib/SEACASAprepro_libConfig.cmake:111 (include)
+  /opt/cuda/lib/cmake/STKUtil/STKUtilConfig.cmake:109 (include)
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus/SEACASExodusConfig.cmake:118 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACASAprepro_lib/SEACASAprepro_libConfig.cmake:111 (include)
+  /opt/cuda/lib/cmake/STKUtil/STKUtilConfig.cmake:109 (include)
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus/SEACASExodusConfig.cmake:121 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACASAprepro_lib/SEACASAprepro_libConfig.cmake:111 (include)
+  /opt/cuda/lib/cmake/STKUtil/STKUtilConfig.cmake:109 (include)
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKUtil/STKUtilConfig.cmake:112 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKUtil/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKUtil/STKUtilConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKUtil/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKMesh/STKMeshConfig.cmake:120 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKMesh/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:132 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKMesh/STKMeshConfig.cmake:123 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKMesh/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:132 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Pamgen/PamgenConfig.cmake:103 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Pamgen/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACASIoss/SEACASIossConfig.cmake:127 (include)
+  /opt/cuda/lib/cmake/STKIO/STKIOConfig.cmake:106 (include)
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:135 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASIoss/SEACASIossConfig.cmake:136 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASIoss/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/STKIO/STKIOConfig.cmake:106 (include)
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:135 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASIoss/SEACASIossConfig.cmake:139 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASIoss/../../external_packages/DLlib/DLlibConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/STKIO/STKIOConfig.cmake:106 (include)
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:135 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ROL/ROLConfig.cmake:168 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ROL/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Piro/PiroConfig.cmake:135 (include)
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:144 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKSearch/STKSearchConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKSearch/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:156 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/PanzerMiniEM/PanzerMiniEMConfig.cmake:141 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/PanzerMiniEM/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:122 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/PanzerMiniEM/PanzerMiniEMConfig.cmake:141 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/PanzerMiniEM/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/PanzerDiscFE/PanzerDiscFEConfig.cmake:165 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/PanzerDiscFE/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/PanzerDofMgr/PanzerDofMgrConfig.cmake:134 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/PanzerDofMgr/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ROL/ROLConfig.cmake:168 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ROL/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Stokhos/StokhosConfig.cmake:201 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Stokhos/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_DDFROSch/ShyLU_DDFROSchConfig.cmake:126 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_DDFROSch/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/ShyLU_DD/ShyLU_DDConfig.cmake:103 (include)
+  /opt/cuda/lib/cmake/ShyLU/ShyLUConfig.cmake:102 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_DDCore/ShyLU_DDCoreConfig.cmake:141 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_DDCore/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/ShyLU_DD/ShyLU_DDConfig.cmake:106 (include)
+  /opt/cuda/lib/cmake/ShyLU/ShyLUConfig.cmake:102 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_DDCore/ShyLU_DDCoreConfig.cmake:141 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_DDCore/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_DDFROSch/ShyLU_DDFROSchConfig.cmake:126 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_DDFROSch/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:170 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/MueLu/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:173 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/MueLu/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:221 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/MueLu/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/NOX/NOXConfig.cmake:164 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/NOX/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/NOX/NOXConfig.cmake:167 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/NOX/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASNemesis/SEACASNemesisConfig.cmake:119 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASNemesis/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/STKBalance/STKBalanceConfig.cmake:122 (include)
+  /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:128 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASNemesis/SEACASNemesisConfig.cmake:122 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASNemesis/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/STKBalance/STKBalanceConfig.cmake:122 (include)
+  /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:128 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASNemesis/SEACASNemesisConfig.cmake:125 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASNemesis/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/STKBalance/STKBalanceConfig.cmake:122 (include)
+  /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:128 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKBalance/STKBalanceConfig.cmake:152 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKBalance/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:128 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKBalance/STKBalanceConfig.cmake:155 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKBalance/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:128 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKEmend/STKEmendConfig.cmake:107 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKEmend/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:152 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:158 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Krino/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:161 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Krino/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKCoupling/STKCouplingConfig.cmake:107 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKCoupling/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/STK/STKConfig.cmake:132 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STK/STKConfig.cmake:180 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STK/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKBalance/STKBalanceConfig.cmake:152 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKBalance/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKBalance/STKBalanceConfig.cmake:155 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKBalance/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKMesh/STKMeshConfig.cmake:120 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKMesh/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKMesh/STKMeshConfig.cmake:123 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKMesh/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKSearch/STKSearchConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKSearch/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKCoupling/STKCouplingConfig.cmake:107 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKCoupling/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKEmend/STKEmendConfig.cmake:107 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKEmend/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKUtil/STKUtilConfig.cmake:112 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKUtil/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKUtil/STKUtilConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKUtil/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Compadre/CompadreConfig.cmake:114 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Compadre/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Ifpack2/Ifpack2Config.cmake:164 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Ifpack2/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus_for/SEACASExodus_forConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus_for/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACAS/SEACASConfig.cmake:159 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExoIIv2for32/SEACASExoIIv2for32Config.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExoIIv2for32/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACAS/SEACASConfig.cmake:162 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASSVDI/SEACASSVDIConfig.cmake:111 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASSVDI/../../external_packages/X11/X11Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACAS/SEACASConfig.cmake:189 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExo2mat/SEACASExo2matConfig.cmake:123 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExo2mat/../../external_packages/Matio/MatioConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACAS/SEACASConfig.cmake:216 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASMat2exo/SEACASMat2exoConfig.cmake:123 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASMat2exo/../../external_packages/Matio/MatioConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACAS/SEACASConfig.cmake:261 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACAS/SEACASConfig.cmake:288 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACAS/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASMat2exo/SEACASMat2exoConfig.cmake:123 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASMat2exo/../../external_packages/Matio/MatioConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExo2mat/SEACASExo2matConfig.cmake:123 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExo2mat/../../external_packages/Matio/MatioConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASSVDI/SEACASSVDIConfig.cmake:111 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASSVDI/../../external_packages/X11/X11Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASIoss/SEACASIossConfig.cmake:136 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASIoss/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASIoss/SEACASIossConfig.cmake:139 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASIoss/../../external_packages/DLlib/DLlibConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASNemesis/SEACASNemesisConfig.cmake:119 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASNemesis/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASNemesis/SEACASNemesisConfig.cmake:122 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASNemesis/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASNemesis/SEACASNemesisConfig.cmake:125 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASNemesis/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExoIIv2for32/SEACASExoIIv2for32Config.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExoIIv2for32/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus_for/SEACASExodus_forConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus_for/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus/SEACASExodusConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus/SEACASExodusConfig.cmake:118 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus/SEACASExodusConfig.cmake:121 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Amesos2/Amesos2Config.cmake:158 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Amesos2/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Amesos2/Amesos2Config.cmake:161 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Amesos2/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_NodeTacho/ShyLU_NodeTachoConfig.cmake:122 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_NodeTacho/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_NodeTacho/ShyLU_NodeTachoConfig.cmake:125 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_NodeTacho/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_NodeHTS/ShyLU_NodeHTSConfig.cmake:108 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_NodeHTS/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ML/MLConfig.cmake:143 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ML/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ML/MLConfig.cmake:146 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ML/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ML/MLConfig.cmake:176 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ML/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Ifpack/IfpackConfig.cmake:141 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Ifpack/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Pamgen/PamgenConfig.cmake:103 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Pamgen/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Xpetra/XpetraConfig.cmake:129 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Xpetra/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Xpetra/XpetraConfig.cmake:132 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Xpetra/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TpetraCore/TpetraCoreConfig.cmake:226 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TpetraCore/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/EpetraExt/EpetraExtConfig.cmake:143 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/EpetraExt/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Zoltan/ZoltanConfig.cmake:121 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Zoltan/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Epetra/EpetraConfig.cmake:128 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Epetra/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Epetra/EpetraConfig.cmake:131 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Epetra/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Epetra/EpetraConfig.cmake:137 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Epetra/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/KokkosKernels/KokkosKernelsConfig.cmake:119 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/KokkosKernels/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/KokkosKernels/KokkosKernelsConfig.cmake:122 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/KokkosKernels/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosKokkosComm/TeuchosKokkosCommConfig.cmake:151 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosKokkosComm/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosNumerics/TeuchosNumericsConfig.cmake:149 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosNumerics/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosNumerics/TeuchosNumericsConfig.cmake:152 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosNumerics/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosCore/TeuchosCoreConfig.cmake:151 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosCore/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosCore/TeuchosCoreConfig.cmake:154 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosCore/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+-- Enabled Kokkos devices: SERIAL
+-- EPETRA_INCLUDE_PATH: /usr/include
+STATUS,"EPETRA_LIBRARY: "/usr/lib/libepetra.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (EPETRA)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:162 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found EPETRA: /usr/lib/libepetra.so
+-- TEUCHOS_INCLUDE_PATH: /usr/include
+-- TEUCHOS_LIBRARIES: /usr/lib/libteuchoscomm.so/usr/lib/libteuchoscore.so/usr/lib/libteuchosnumerics.so/usr/lib/libteuchosparameterlist.so/usr/lib/libteuchosremainder.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (TEUCHOS)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:175 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found TEUCHOS: /usr/lib/libteuchoscomm.so
+-- TRIUTILS_INCLUDE_PATH: /usr/include
+-- TRIUTILS_LIBRARY: /usr/lib/libtriutils.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (TRIUTILS)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:185 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found TRIUTILS: /usr/lib/libtriutils.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (AMESOS)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:191 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found AMESOS: /usr/lib/libamesos.so
+-- AMESOS_INCLUDE_PATH: /usr/include
+-- AMESOS_LIBRARY: /usr/lib/libamesos.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (AMESOS2)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:200 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found AMESOS2: /usr/lib/libamesos2.so
+-- AMESOS2_INCLUDE_PATH: /usr/include
+-- AMESOS2_LIBRARY: /usr/lib/libamesos2.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (AZTECOO)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:209 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found AZTECOO: /usr/lib/libaztecoo.so
+-- AZTECOO_INCLUDE_PATH: /usr/include
+-- AZTECOO_LIBRARY: /usr/lib/libaztecoo.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (IFPACK)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:218 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found IFPACK: /usr/lib/libifpack.so
+-- IFPACK_INCLUDE_PATH: /usr/include
+-- IFPACK_LIBRARY: /usr/lib/libifpack.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (LOCA) does
+  not match the name of the calling package (TRILINOS).  This can lead to
+  problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:227 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found LOCA: /usr/lib/libloca.so
+-- LOCA_INCLUDE_PATH: /usr/include
+-- LOCA_LIBRARY: /usr/lib/libloca.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (ML) does
+  not match the name of the calling package (TRILINOS).  This can lead to
+  problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:236 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found ML: /usr/lib/libml.so
+-- ML_INCLUDE_PATH: /usr/include
+-- ML_LIBRARY: /usr/lib/libml.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (NOX) does
+  not match the name of the calling package (TRILINOS).  This can lead to
+  problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:245 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found NOX: /usr/lib/libnox.so
+-- NOX_INCLUDE_PATH: /usr/include
+-- NOX_EPETRA_LIBRARY: /usr/lib/libnoxepetra.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (EPETRAEXT)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:254 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found EPETRAEXT: /usr/lib/libepetraext.so
+-- EPETRAEXT_INCLUDE_PATH: /usr/include
+-- EPETRAEXT_LIBRARY: /usr/lib/libepetraext.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (ZOLTAN)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:282 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found ZOLTAN: /usr/lib/libzoltan.so
+-- ZOLTAN_INCLUDE_PATH: /usr/include
+-- ZOLTAN_LIBRARY: /usr/lib/libzoltan.so
+-- TPETRA_INCLUDE_PATH: /usr/include
+-- TPETRA_LIBRARY: /usr/lib/libtpetra.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (TPETRA)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:296 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found TPETRA: /usr/lib/libtpetra.so
+-- KOKKOS_INCLUDE_PATH: /usr/include/kokkos
+-- KOKKOS_CORE_LIBRARY: /usr/lib64/libkokkoscore.so
+-- KOKKOS_KERNELS_LIBRARY: /usr/lib64/libkokkoscore.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (KOKKOS)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:355 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found KOKKOS: /usr/lib64/libkokkoscore.so;/usr/lib64/libkokkoscore.so
+-- TPETRAEXT_INCLUDE_PATH: /usr/include
+-- TPETRAEXT_LIBRARY: /usr/lib64/libtpetraext.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (BELOS) does
+  not match the name of the calling package (TRILINOS).  This can lead to
+  problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:414 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found BELOS: /usr/lib/libbelos.so
+-- BELOS_INCLUDE_PATH: /usr/include
+-- BELOS_LIBRARY: /usr/lib/libbelos.so
+-- BELOSTPETRA_LIBRARY: /usr/lib/libbelostpetra.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (IFPACK2)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:431 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found IFPACK2: /usr/lib/libifpack2.so
+-- IFPACK2_INCLUDE_PATH: /usr/include
+-- IFPACK2_LIBRARY: /usr/lib/libifpack2.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (MUELU) does
+  not match the name of the calling package (TRILINOS).  This can lead to
+  problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:459 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- Found MUELU: /usr/lib/libmuelu.so
+-- MUELU_INCLUDE_PATH: /usr/include
+-- MUELU_LIBRARY: /usr/lib/libmuelu.so
+-- Trilinos packages found.
+-- TRILINOS_INCLUDE_DIR: /usr/include;/usr/include;/usr/include;/usr/include/kokkos;/usr/include;/usr/include;/usr/include;/usr/include
+-- TRILINOS_LIBRARIES: /usr/lib/libepetra.so;/usr/lib/libteuchoscomm.so;/usr/lib/libteuchoscore.so;/usr/lib/libteuchosnumerics.so;/usr/lib/libteuchosparameterlist.so;/usr/lib/libteuchosremainder.so;/usr/lib/libtriutils.so;/usr/lib/libamesos.so;/usr/lib/libamesos2.so;/usr/lib/libaztecoo.so;/usr/lib/libifpack.so;/usr/lib/libloca.so;/usr/lib/libml.so;/usr/lib/libnox.so;/usr/lib/libnoxepetra.so;/usr/lib/libepetraext.so;/usr/lib/libzoltan.so;/usr/lib/libtpetra.so;/usr/lib64/libkokkoscore.so;/usr/lib64/libkokkoscore.so;/usr/lib64/libtpetraext.so;/usr/lib/libbelos.so;/usr/lib/libbelostpetra.so;/usr/lib/libifpack2.so;/usr/lib/libifpack2-adapters.so;/usr/lib/libmuelu.so;/usr/lib/libmuelu-adapters.so;/usr/lib/libxpetra.so
+-- Found ZLIB: /software/siemens/18.06.007-R8/STAR-View+18.06.007/bin/libz.so (found version "1.4")
+
+-- CMAKE_BUILD_TYPE ........ Release
+
+-- Eigen not found on the system. Downloading Eigen 5.0.0 ...
+-- -- /software/kratos/dev/build/gcc_Release/external_libraries/eigen3/eigen-5.0.0.tar.gz found. unpacking...
+-- Eigen include directory (downloaded): /software/kratos/dev/build/gcc_Release/external_libraries/eigen3/eigen-5.0.0
+-- Found ZLIB by find_package(): /usr/include
+-- Kernel version: 7.3.10-arch1-1
+-- * Configuring gidpost library
+**** configuring Kratos to be compiled with MPI-Support ****
+-- Configuring applications (ENV):
+	Adding application '/software/kratos/dev/scripts/../applications/StructuralMechanicsApplication'
+**** configuring KratosStructuralMechanicsApplication ****
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  applications/StructuralMechanicsApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  applications/StructuralMechanicsApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+	Adding application '/software/kratos/dev/scripts/../applications/ConstitutiveLawsApplication'
+**** configuring KratosConstitutiveLawsApplication ****
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  applications/ConstitutiveLawsApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  applications/ConstitutiveLawsApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+	Adding application '/software/kratos/dev/scripts/../applications/LinearSolversApplication'
+**** configuring KratosLinearSolversApplication ****
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  applications/LinearSolversApplication/CMakeLists.txt:28 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  applications/LinearSolversApplication/CMakeLists.txt:28 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- Found CHOLMOD: /usr/include/suitesparse
+-- Found SPQR: /usr/include/suitesparse
+-- Found UMFPACK: /usr/include/suitesparse
+	Adding application '/software/kratos/dev/scripts/../applications/OptimizationApplication'
+**** configuring KratosOptimizationApplication ****
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  applications/OptimizationApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  applications/OptimizationApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+	Adding application '/software/kratos/dev/scripts/../applications/MeshMovingApplication'
+**** configuring KratosMeshMovingApplication ****
+Enabling trilinos extension for KratosMeshMovingApplication
+-- [Info] Adding dependency TrilinosApplication
+**** Configuring KratosTrilinosApplication ****
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  applications/TrilinosApplication/CMakeLists.txt:5 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  applications/TrilinosApplication/CMakeLists.txt:5 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+**** WARNING: Manually disabled Amesos2-Solver ****
+-- Trilinos libs to be installed: /usr/lib/libepetra.so/usr/lib/libepetra.so.16/usr/lib/libepetra.so.16.1.0/usr/lib/libteuchoscomm.so/usr/lib/libteuchoscomm.so.16/usr/lib/libteuchoscomm.so.16.1.0/usr/lib/libteuchoscore.so/usr/lib/libteuchoscore.so.16/usr/lib/libteuchoscore.so.16.1.0/usr/lib/libteuchosnumerics.so/usr/lib/libteuchosnumerics.so.16/usr/lib/libteuchosnumerics.so.16.1.0/usr/lib/libteuchosparameterlist.so/usr/lib/libteuchosparameterlist.so.16/usr/lib/libteuchosparameterlist.so.16.1.0/usr/lib/libteuchosremainder.so/usr/lib/libteuchosremainder.so.16/usr/lib/libteuchosremainder.so.16.1.0/usr/lib/libtriutils.so/usr/lib/libtriutils.so.16/usr/lib/libtriutils.so.16.1.0/usr/lib/libamesos.so/usr/lib/libamesos.so.16/usr/lib/libamesos.so.16.1.0/usr/lib/libamesos2.so/usr/lib/libamesos2.so.16/usr/lib/libamesos2.so.16.1.0/usr/lib/libaztecoo.so/usr/lib/libaztecoo.so.16/usr/lib/libaztecoo.so.16.1.0/usr/lib/libifpack.so/usr/lib/libifpack.so.16/usr/lib/libifpack.so.16.1.0/usr/lib/libloca.so/usr/lib/libloca.so.16/usr/lib/libloca.so.16.1.0/usr/lib/libml.so/usr/lib/libml.so.16/usr/lib/libml.so.16.1.0/usr/lib/libnox.so/usr/lib/libnox.so.16/usr/lib/libnox.so.16.1.0/usr/lib/libnoxepetra.so/usr/lib/libnoxepetra.so.16/usr/lib/libnoxepetra.so.16.1.0/usr/lib/libepetraext.so/usr/lib/libepetraext.so.16/usr/lib/libepetraext.so.16.1.0/usr/lib/libzoltan.so/usr/lib/libzoltan.so.16/usr/lib/libzoltan.so.16.1.0/usr/lib/libtpetra.so/usr/lib/libtpetra.so.16/usr/lib/libtpetra.so.16.1.0/usr/lib64/libkokkoscore.so/usr/lib64/libkokkoscore.so.4.5/usr/lib64/libkokkoscore.so.4.5.1/usr/lib64/libtpetraext.so/usr/lib64/libtpetraext.so.16/usr/lib64/libtpetraext.so.16.1.0/usr/lib/libbelos.so/usr/lib/libbelos.so.16/usr/lib/libbelos.so.16.1.0/usr/lib/libbelostpetra.so/usr/lib/libbelostpetra.so.16/usr/lib/libbelostpetra.so.16.1.0/usr/lib/libifpack2.so/usr/lib/libifpack2.so.16/usr/lib/libifpack2.so.16.1.0/usr/lib/libifpack2-adapters.so/usr/lib/libifpack2-adapters.so.16/usr/lib/libifpack2-adapters.so.16.1.0/usr/lib/libmuelu.so/usr/lib/libmuelu.so.16/usr/lib/libmuelu.so.16.1.0/usr/lib/libmuelu-adapters.so/usr/lib/libmuelu-adapters.so.16/usr/lib/libmuelu-adapters.so.16.1.0/usr/lib/libxpetra.so/usr/lib/libxpetra.so.16/usr/lib/libxpetra.so.16.1.0
+	Adding application '/software/kratos/dev/scripts/../applications/SystemIdentificationApplication'
+**** configuring KratosSystemIdentificationApplication ****
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  applications/SystemIdentificationApplication/CMakeLists.txt:8 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  applications/SystemIdentificationApplication/CMakeLists.txt:8 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+	Adding application '/software/kratos/dev/scripts/../applications/HDF5Application'
+**** configuring KratosHDF5Application ****
+-- Searching for parallel HDF5 libraries.
+-- Found HDF5: hdf5-shared (found version "2.3.0") found components: C
+-- Using parallel HDF5 libraries.
+	Adding application '/software/kratos/dev/scripts/../applications/MedApplication'
+**** configuring KratosMedApplication ****
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  applications/MedApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  applications/MedApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- MED found!
+-- MED includes: /usr/include
+-- MED libraries: /usr/lib/libmedC.so
+
+***********************************************************************
+
+        LIST OF APPLICATIONS THAT ARE GOING TO BE COMPILED:
+
+        StructuralMechanicsApplication
+        ConstitutiveLawsApplication
+        LinearSolversApplication
+        OptimizationApplication
+        MeshMovingApplication
+        SystemIdentificationApplication
+        HDF5Application
+        MedApplication
+
+        APPLICATIONS ADDED TO COMPILATION THROUGH DEPENDENCIES:
+
+        TrilinosApplication
+
+***********************************************************************
+
+
+List of upcoming API-breaking and behavior changes:
+	 Behavior change of Testing. Please ensure you use KRATOS_EXPECT for testing instead of KRATOS_CHECK
+	 Removal of misused EXTENDED_GAUSS integration rules and unification across geometries: https://github.com/KratosMultiphysics/Kratos/pull/13444
+-- clipper : /software/kratos/dev/external_libraries/clipper
+-- tinyexpr : /software/kratos/dev/external_libraries/tinyexpr/tinyexpr/
+-- Configuring incomplete, errors occurred!
+-- No KRATOS_SOURCE_DIR is defined, using: /software/kratos/dev
+-- No KRATOS_BINARY_DIR is defined, using: /software/kratos/dev/build/gcc_Release
+-- No CMAKE_INSTALL_MESSAGE is defined. Setting to NEVER
+-- Additional default options were set for GCC
+-- CMAKE_SYSTEM_NAME = Linux
+-- CMAKE_CXX_COMPILER_ID = GNU
+-- CMAKE_CXX_FLAGS =  -funroll-loops -Wall -Wl,--no-as-needed -ldl -Wsuggest-override -Wno-template-id-cdtor
+-- CMAKE_C_FLAGS =  -funroll-loops -Wall -Wl,--no-as-needed -ldl
+CMake Warning (deprecated) at build/gcc_Release/_deps/googletest-src/CMakeLists.txt:4 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at build/gcc_Release/_deps/googletest-src/googlemock/CMakeLists.txt:39 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at build/gcc_Release/_deps/googletest-src/googletest/CMakeLists.txt:49 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  CMakeLists.txt:421 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  CMakeLists.txt:421 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- LTO is Disabled
+-- AR VERSION: /usr/bin/ar
+-- Python version used for the interface will be 3.14
+-- User defined install dir /software/python_venv/dev_gcc_Release/lib/python3.14/site-packages
+-- "KRATOS_SHARED_MEMORY_PARALLELIZATION" not defined, defaulting to "OpenMP"
+-- Using OpenMP for shared memory parallelization
+-- Boost include directory found with find_package
+-- Boost library deduced from root directory
+-- Boost include directory: /usr/include
+-- Boost library directory: /lib
+-- Enabled Kokkos devices: SERIAL
+CMake Error at /opt/cuda/lib/cmake/TeuchosCore/TeuchosCoreConfig.cmake:151 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosCore/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Teuchos/TeuchosConfig.cmake:146 (include)
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosCore/TeuchosCoreConfig.cmake:154 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosCore/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Teuchos/TeuchosConfig.cmake:146 (include)
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosNumerics/TeuchosNumericsConfig.cmake:149 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosNumerics/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Teuchos/TeuchosConfig.cmake:158 (include)
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosNumerics/TeuchosNumericsConfig.cmake:152 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosNumerics/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Teuchos/TeuchosConfig.cmake:158 (include)
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosKokkosComm/TeuchosKokkosCommConfig.cmake:151 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosKokkosComm/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Teuchos/TeuchosConfig.cmake:167 (include)
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Epetra/EpetraConfig.cmake:128 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Epetra/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:129 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Epetra/EpetraConfig.cmake:131 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Epetra/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:129 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Epetra/EpetraConfig.cmake:137 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Epetra/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:129 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/EpetraExt/EpetraExtConfig.cmake:143 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/EpetraExt/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Amesos/AmesosConfig.cmake:135 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:115 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/KokkosKernels/KokkosKernelsConfig.cmake:119 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/KokkosKernels/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TpetraCore/TpetraCoreConfig.cmake:214 (include)
+  /opt/cuda/lib/cmake/Tpetra/TpetraConfig.cmake:157 (include)
+  /opt/cuda/lib/cmake/Belos/BelosConfig.cmake:122 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:121 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/KokkosKernels/KokkosKernelsConfig.cmake:122 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/KokkosKernels/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TpetraCore/TpetraCoreConfig.cmake:214 (include)
+  /opt/cuda/lib/cmake/Tpetra/TpetraConfig.cmake:157 (include)
+  /opt/cuda/lib/cmake/Belos/BelosConfig.cmake:122 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:121 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TpetraCore/TpetraCoreConfig.cmake:226 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TpetraCore/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Tpetra/TpetraConfig.cmake:157 (include)
+  /opt/cuda/lib/cmake/Belos/BelosConfig.cmake:122 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:121 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Xpetra/XpetraConfig.cmake:129 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Xpetra/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Belos/BelosConfig.cmake:125 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:121 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Xpetra/XpetraConfig.cmake:132 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Xpetra/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Belos/BelosConfig.cmake:125 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:121 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Ifpack/IfpackConfig.cmake:141 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Ifpack/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:127 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Zoltan/ZoltanConfig.cmake:121 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Zoltan/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Isorropia/IsorropiaConfig.cmake:113 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:130 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ML/MLConfig.cmake:143 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ML/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:133 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ML/MLConfig.cmake:146 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ML/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:133 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ML/MLConfig.cmake:176 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ML/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:133 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:170 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/MueLu/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:173 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/MueLu/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_NodeTacho/ShyLU_NodeTachoConfig.cmake:122 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_NodeTacho/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Amesos2/Amesos2Config.cmake:155 (include)
+  /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:179 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_NodeTacho/ShyLU_NodeTachoConfig.cmake:125 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_NodeTacho/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Amesos2/Amesos2Config.cmake:155 (include)
+  /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:179 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Amesos2/Amesos2Config.cmake:158 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Amesos2/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:179 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Amesos2/Amesos2Config.cmake:161 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Amesos2/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:179 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_NodeHTS/ShyLU_NodeHTSConfig.cmake:108 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_NodeHTS/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Ifpack2/Ifpack2Config.cmake:158 (include)
+  /opt/cuda/lib/cmake/Stratimikos/StratimikosConfig.cmake:133 (include)
+  /opt/cuda/lib/cmake/Teko/TekoConfig.cmake:125 (include)
+  /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:188 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Ifpack2/Ifpack2Config.cmake:164 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Ifpack2/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Stratimikos/StratimikosConfig.cmake:133 (include)
+  /opt/cuda/lib/cmake/Teko/TekoConfig.cmake:125 (include)
+  /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:188 (include)
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:221 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/MueLu/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:136 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/NOX/NOXConfig.cmake:164 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/NOX/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:139 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/NOX/NOXConfig.cmake:167 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/NOX/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:139 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Stokhos/StokhosConfig.cmake:201 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Stokhos/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/TrilinosCouplings/TrilinosCouplingsConfig.cmake:142 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Adelus/AdelusConfig.cmake:120 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Adelus/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/PanzerDofMgr/PanzerDofMgrConfig.cmake:134 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/PanzerDofMgr/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:113 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/PanzerDiscFE/PanzerDiscFEConfig.cmake:165 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/PanzerDiscFE/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:116 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus/SEACASExodusConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACASAprepro_lib/SEACASAprepro_libConfig.cmake:111 (include)
+  /opt/cuda/lib/cmake/STKUtil/STKUtilConfig.cmake:109 (include)
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus/SEACASExodusConfig.cmake:118 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACASAprepro_lib/SEACASAprepro_libConfig.cmake:111 (include)
+  /opt/cuda/lib/cmake/STKUtil/STKUtilConfig.cmake:109 (include)
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus/SEACASExodusConfig.cmake:121 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACASAprepro_lib/SEACASAprepro_libConfig.cmake:111 (include)
+  /opt/cuda/lib/cmake/STKUtil/STKUtilConfig.cmake:109 (include)
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKUtil/STKUtilConfig.cmake:112 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKUtil/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKUtil/STKUtilConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKUtil/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:126 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKMesh/STKMeshConfig.cmake:120 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKMesh/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:132 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKMesh/STKMeshConfig.cmake:123 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKMesh/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:132 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Pamgen/PamgenConfig.cmake:103 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Pamgen/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACASIoss/SEACASIossConfig.cmake:127 (include)
+  /opt/cuda/lib/cmake/STKIO/STKIOConfig.cmake:106 (include)
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:135 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASIoss/SEACASIossConfig.cmake:136 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASIoss/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/STKIO/STKIOConfig.cmake:106 (include)
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:135 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASIoss/SEACASIossConfig.cmake:139 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASIoss/../../external_packages/DLlib/DLlibConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/STKIO/STKIOConfig.cmake:106 (include)
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:135 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ROL/ROLConfig.cmake:168 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ROL/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Piro/PiroConfig.cmake:135 (include)
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:144 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKSearch/STKSearchConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKSearch/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/PanzerAdaptersSTK/PanzerAdaptersSTKConfig.cmake:156 (include)
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:119 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/PanzerMiniEM/PanzerMiniEMConfig.cmake:141 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/PanzerMiniEM/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Panzer/PanzerConfig.cmake:122 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/PanzerMiniEM/PanzerMiniEMConfig.cmake:141 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/PanzerMiniEM/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/PanzerDiscFE/PanzerDiscFEConfig.cmake:165 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/PanzerDiscFE/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/PanzerDofMgr/PanzerDofMgrConfig.cmake:134 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/PanzerDofMgr/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ROL/ROLConfig.cmake:168 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ROL/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Stokhos/StokhosConfig.cmake:201 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Stokhos/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_DDFROSch/ShyLU_DDFROSchConfig.cmake:126 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_DDFROSch/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/ShyLU_DD/ShyLU_DDConfig.cmake:103 (include)
+  /opt/cuda/lib/cmake/ShyLU/ShyLUConfig.cmake:102 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_DDCore/ShyLU_DDCoreConfig.cmake:141 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_DDCore/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/ShyLU_DD/ShyLU_DDConfig.cmake:106 (include)
+  /opt/cuda/lib/cmake/ShyLU/ShyLUConfig.cmake:102 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_DDCore/ShyLU_DDCoreConfig.cmake:141 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_DDCore/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_DDFROSch/ShyLU_DDFROSchConfig.cmake:126 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_DDFROSch/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:170 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/MueLu/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:173 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/MueLu/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/MueLu/MueLuConfig.cmake:221 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/MueLu/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/NOX/NOXConfig.cmake:164 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/NOX/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/NOX/NOXConfig.cmake:167 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/NOX/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASNemesis/SEACASNemesisConfig.cmake:119 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASNemesis/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/STKBalance/STKBalanceConfig.cmake:122 (include)
+  /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:128 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASNemesis/SEACASNemesisConfig.cmake:122 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASNemesis/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/STKBalance/STKBalanceConfig.cmake:122 (include)
+  /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:128 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASNemesis/SEACASNemesisConfig.cmake:125 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASNemesis/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/STKBalance/STKBalanceConfig.cmake:122 (include)
+  /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:128 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKBalance/STKBalanceConfig.cmake:152 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKBalance/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:128 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKBalance/STKBalanceConfig.cmake:155 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKBalance/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:128 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKEmend/STKEmendConfig.cmake:107 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKEmend/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:152 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:158 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Krino/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Krino/KrinoConfig.cmake:161 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Krino/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKCoupling/STKCouplingConfig.cmake:107 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKCoupling/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/STK/STKConfig.cmake:132 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STK/STKConfig.cmake:180 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STK/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKBalance/STKBalanceConfig.cmake:152 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKBalance/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKBalance/STKBalanceConfig.cmake:155 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKBalance/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKMesh/STKMeshConfig.cmake:120 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKMesh/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKMesh/STKMeshConfig.cmake:123 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKMesh/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKSearch/STKSearchConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKSearch/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKCoupling/STKCouplingConfig.cmake:107 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKCoupling/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKEmend/STKEmendConfig.cmake:107 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKEmend/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKUtil/STKUtilConfig.cmake:112 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKUtil/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/STKUtil/STKUtilConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/STKUtil/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Compadre/CompadreConfig.cmake:114 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Compadre/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Ifpack2/Ifpack2Config.cmake:164 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Ifpack2/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus_for/SEACASExodus_forConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus_for/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACAS/SEACASConfig.cmake:159 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExoIIv2for32/SEACASExoIIv2for32Config.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExoIIv2for32/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACAS/SEACASConfig.cmake:162 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASSVDI/SEACASSVDIConfig.cmake:111 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASSVDI/../../external_packages/X11/X11Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACAS/SEACASConfig.cmake:189 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExo2mat/SEACASExo2matConfig.cmake:123 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExo2mat/../../external_packages/Matio/MatioConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACAS/SEACASConfig.cmake:216 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASMat2exo/SEACASMat2exoConfig.cmake:123 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASMat2exo/../../external_packages/Matio/MatioConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/SEACAS/SEACASConfig.cmake:261 (include)
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACAS/SEACASConfig.cmake:288 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACAS/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASMat2exo/SEACASMat2exoConfig.cmake:123 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASMat2exo/../../external_packages/Matio/MatioConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExo2mat/SEACASExo2matConfig.cmake:123 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExo2mat/../../external_packages/Matio/MatioConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASSVDI/SEACASSVDIConfig.cmake:111 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASSVDI/../../external_packages/X11/X11Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASIoss/SEACASIossConfig.cmake:136 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASIoss/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASIoss/SEACASIossConfig.cmake:139 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASIoss/../../external_packages/DLlib/DLlibConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASNemesis/SEACASNemesisConfig.cmake:119 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASNemesis/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASNemesis/SEACASNemesisConfig.cmake:122 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASNemesis/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASNemesis/SEACASNemesisConfig.cmake:125 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASNemesis/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExoIIv2for32/SEACASExoIIv2for32Config.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExoIIv2for32/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus_for/SEACASExodus_forConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus_for/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus/SEACASExodusConfig.cmake:115 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus/../../external_packages/Netcdf/NetcdfConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus/SEACASExodusConfig.cmake:118 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/SEACASExodus/SEACASExodusConfig.cmake:121 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/SEACASExodus/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Amesos2/Amesos2Config.cmake:158 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Amesos2/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Amesos2/Amesos2Config.cmake:161 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Amesos2/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_NodeTacho/ShyLU_NodeTachoConfig.cmake:122 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_NodeTacho/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_NodeTacho/ShyLU_NodeTachoConfig.cmake:125 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_NodeTacho/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ShyLU_NodeHTS/ShyLU_NodeHTSConfig.cmake:108 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ShyLU_NodeHTS/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ML/MLConfig.cmake:143 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ML/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ML/MLConfig.cmake:146 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ML/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/ML/MLConfig.cmake:176 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/ML/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Ifpack/IfpackConfig.cmake:141 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Ifpack/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Pamgen/PamgenConfig.cmake:103 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Pamgen/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Xpetra/XpetraConfig.cmake:129 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Xpetra/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Xpetra/XpetraConfig.cmake:132 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Xpetra/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TpetraCore/TpetraCoreConfig.cmake:226 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TpetraCore/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/EpetraExt/EpetraExtConfig.cmake:143 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/EpetraExt/../../external_packages/HDF5/HDF5Config.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Zoltan/ZoltanConfig.cmake:121 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Zoltan/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Epetra/EpetraConfig.cmake:128 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Epetra/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Epetra/EpetraConfig.cmake:131 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Epetra/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/Epetra/EpetraConfig.cmake:137 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/Epetra/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/KokkosKernels/KokkosKernelsConfig.cmake:119 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/KokkosKernels/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/KokkosKernels/KokkosKernelsConfig.cmake:122 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/KokkosKernels/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosKokkosComm/TeuchosKokkosCommConfig.cmake:151 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosKokkosComm/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosNumerics/TeuchosNumericsConfig.cmake:149 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosNumerics/../../external_packages/BLAS/BLASConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosNumerics/TeuchosNumericsConfig.cmake:152 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosNumerics/../../external_packages/LAPACK/LAPACKConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosCore/TeuchosCoreConfig.cmake:151 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosCore/../../external_packages/Boost/BoostConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+CMake Error at /opt/cuda/lib/cmake/TeuchosCore/TeuchosCoreConfig.cmake:154 (include):
+  include could not find requested file:
+
+    /opt/cuda/lib/cmake/TeuchosCore/../../external_packages/MPI/MPIConfig.cmake
+Call Stack (most recent call first):
+  /opt/cuda/lib/cmake/Trilinos/TrilinosConfig.cmake:92 (include)
+  cmake_modules/FindTRILINOS.cmake:26 (FIND_PACKAGE)
+  CMakeLists.txt:616 (find_package)
+
+
+-- Enabled Kokkos devices: SERIAL
+-- EPETRA_INCLUDE_PATH: /usr/include
+STATUS,"EPETRA_LIBRARY: "/usr/lib/libepetra.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (EPETRA)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:162 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- TEUCHOS_INCLUDE_PATH: /usr/include
+-- TEUCHOS_LIBRARIES: /usr/lib/libteuchoscomm.so/usr/lib/libteuchoscore.so/usr/lib/libteuchosnumerics.so/usr/lib/libteuchosparameterlist.so/usr/lib/libteuchosremainder.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (TEUCHOS)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:175 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- TRIUTILS_INCLUDE_PATH: /usr/include
+-- TRIUTILS_LIBRARY: /usr/lib/libtriutils.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (TRIUTILS)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:185 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (AMESOS)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:191 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- AMESOS_INCLUDE_PATH: /usr/include
+-- AMESOS_LIBRARY: /usr/lib/libamesos.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (AMESOS2)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:200 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- AMESOS2_INCLUDE_PATH: /usr/include
+-- AMESOS2_LIBRARY: /usr/lib/libamesos2.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (AZTECOO)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:209 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- AZTECOO_INCLUDE_PATH: /usr/include
+-- AZTECOO_LIBRARY: /usr/lib/libaztecoo.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (IFPACK)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:218 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- IFPACK_INCLUDE_PATH: /usr/include
+-- IFPACK_LIBRARY: /usr/lib/libifpack.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (LOCA) does
+  not match the name of the calling package (TRILINOS).  This can lead to
+  problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:227 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- LOCA_INCLUDE_PATH: /usr/include
+-- LOCA_LIBRARY: /usr/lib/libloca.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (ML) does
+  not match the name of the calling package (TRILINOS).  This can lead to
+  problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:236 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- ML_INCLUDE_PATH: /usr/include
+-- ML_LIBRARY: /usr/lib/libml.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (NOX) does
+  not match the name of the calling package (TRILINOS).  This can lead to
+  problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:245 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- NOX_INCLUDE_PATH: /usr/include
+-- NOX_EPETRA_LIBRARY: /usr/lib/libnoxepetra.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (EPETRAEXT)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:254 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- EPETRAEXT_INCLUDE_PATH: /usr/include
+-- EPETRAEXT_LIBRARY: /usr/lib/libepetraext.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (ZOLTAN)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:282 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- ZOLTAN_INCLUDE_PATH: /usr/include
+-- ZOLTAN_LIBRARY: /usr/lib/libzoltan.so
+-- TPETRA_INCLUDE_PATH: /usr/include
+-- TPETRA_LIBRARY: /usr/lib/libtpetra.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (TPETRA)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:296 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- KOKKOS_INCLUDE_PATH: /usr/include/kokkos
+-- KOKKOS_CORE_LIBRARY: /usr/lib64/libkokkoscore.so
+-- KOKKOS_KERNELS_LIBRARY: /usr/lib64/libkokkoscore.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (KOKKOS)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:355 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- TPETRAEXT_INCLUDE_PATH: /usr/include
+-- TPETRAEXT_LIBRARY: /usr/lib64/libtpetraext.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (BELOS) does
+  not match the name of the calling package (TRILINOS).  This can lead to
+  problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:414 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- BELOS_INCLUDE_PATH: /usr/include
+-- BELOS_LIBRARY: /usr/lib/libbelos.so
+-- BELOSTPETRA_LIBRARY: /usr/lib/libbelostpetra.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (IFPACK2)
+  does not match the name of the calling package (TRILINOS).  This can lead
+  to problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:431 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- IFPACK2_INCLUDE_PATH: /usr/include
+-- IFPACK2_LIBRARY: /usr/lib/libifpack2.so
+CMake Warning (author) at /usr/share/cmake/Modules/FindPackageHandleStandardArgs.cmake:493 (message):
+  The package name passed to find_package_handle_standard_args() (MUELU) does
+  not match the name of the calling package (TRILINOS).  This can lead to
+  problems in calling code that expects find_package() result variables
+  (e.g., `_FOUND`) to follow a certain pattern.
+Call Stack (most recent call first):
+  cmake_modules/FindTRILINOS.cmake:459 (find_package_handle_standard_args)
+  CMakeLists.txt:616 (find_package)
+This warning is for project developers.  Use -Wno-author to suppress it.
+
+-- MUELU_INCLUDE_PATH: /usr/include
+-- MUELU_LIBRARY: /usr/lib/libmuelu.so
+-- Trilinos packages found.
+-- TRILINOS_INCLUDE_DIR: /usr/include;/usr/include;/usr/include;/usr/include/kokkos;/usr/include;/usr/include;/usr/include;/usr/include
+-- TRILINOS_LIBRARIES: /usr/lib/libepetra.so;/usr/lib/libteuchoscomm.so;/usr/lib/libteuchoscore.so;/usr/lib/libteuchosnumerics.so;/usr/lib/libteuchosparameterlist.so;/usr/lib/libteuchosremainder.so;/usr/lib/libtriutils.so;/usr/lib/libamesos.so;/usr/lib/libamesos2.so;/usr/lib/libaztecoo.so;/usr/lib/libifpack.so;/usr/lib/libloca.so;/usr/lib/libml.so;/usr/lib/libnox.so;/usr/lib/libnoxepetra.so;/usr/lib/libepetraext.so;/usr/lib/libzoltan.so;/usr/lib/libtpetra.so;/usr/lib64/libkokkoscore.so;/usr/lib64/libkokkoscore.so;/usr/lib64/libtpetraext.so;/usr/lib/libbelos.so;/usr/lib/libbelostpetra.so;/usr/lib/libifpack2.so;/usr/lib/libifpack2-adapters.so;/usr/lib/libmuelu.so;/usr/lib/libmuelu-adapters.so;/usr/lib/libxpetra.so
+
+-- CMAKE_BUILD_TYPE ........ Release
+
+-- Eigen not found on the system. Downloading Eigen 5.0.0 ...
+-- -- /software/kratos/dev/build/gcc_Release/external_libraries/eigen3/eigen-5.0.0.tar.gz found. unpacking...
+-- Eigen include directory (downloaded): /software/kratos/dev/build/gcc_Release/external_libraries/eigen3/eigen-5.0.0
+-- Found ZLIB by find_package(): /usr/include
+-- Kernel version: 7.3.10-arch1-1
+-- * Configuring gidpost library
+**** configuring Kratos to be compiled with MPI-Support ****
+-- Configuring applications (ENV):
+	Adding application '/software/kratos/dev/scripts/../applications/StructuralMechanicsApplication'
+**** configuring KratosStructuralMechanicsApplication ****
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  applications/StructuralMechanicsApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  applications/StructuralMechanicsApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+	Adding application '/software/kratos/dev/scripts/../applications/ConstitutiveLawsApplication'
+**** configuring KratosConstitutiveLawsApplication ****
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  applications/ConstitutiveLawsApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  applications/ConstitutiveLawsApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+	Adding application '/software/kratos/dev/scripts/../applications/LinearSolversApplication'
+**** configuring KratosLinearSolversApplication ****
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  applications/LinearSolversApplication/CMakeLists.txt:28 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  applications/LinearSolversApplication/CMakeLists.txt:28 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+	Adding application '/software/kratos/dev/scripts/../applications/OptimizationApplication'
+**** configuring KratosOptimizationApplication ****
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  applications/OptimizationApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  applications/OptimizationApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+	Adding application '/software/kratos/dev/scripts/../applications/MeshMovingApplication'
+**** configuring KratosMeshMovingApplication ****
+Enabling trilinos extension for KratosMeshMovingApplication
+-- [Info] Adding dependency TrilinosApplication
+**** Configuring KratosTrilinosApplication ****
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  applications/TrilinosApplication/CMakeLists.txt:5 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  applications/TrilinosApplication/CMakeLists.txt:5 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+**** WARNING: Manually disabled Amesos2-Solver ****
+-- Trilinos libs to be installed: /usr/lib/libepetra.so/usr/lib/libepetra.so.16/usr/lib/libepetra.so.16.1.0/usr/lib/libteuchoscomm.so/usr/lib/libteuchoscomm.so.16/usr/lib/libteuchoscomm.so.16.1.0/usr/lib/libteuchoscore.so/usr/lib/libteuchoscore.so.16/usr/lib/libteuchoscore.so.16.1.0/usr/lib/libteuchosnumerics.so/usr/lib/libteuchosnumerics.so.16/usr/lib/libteuchosnumerics.so.16.1.0/usr/lib/libteuchosparameterlist.so/usr/lib/libteuchosparameterlist.so.16/usr/lib/libteuchosparameterlist.so.16.1.0/usr/lib/libteuchosremainder.so/usr/lib/libteuchosremainder.so.16/usr/lib/libteuchosremainder.so.16.1.0/usr/lib/libtriutils.so/usr/lib/libtriutils.so.16/usr/lib/libtriutils.so.16.1.0/usr/lib/libamesos.so/usr/lib/libamesos.so.16/usr/lib/libamesos.so.16.1.0/usr/lib/libamesos2.so/usr/lib/libamesos2.so.16/usr/lib/libamesos2.so.16.1.0/usr/lib/libaztecoo.so/usr/lib/libaztecoo.so.16/usr/lib/libaztecoo.so.16.1.0/usr/lib/libifpack.so/usr/lib/libifpack.so.16/usr/lib/libifpack.so.16.1.0/usr/lib/libloca.so/usr/lib/libloca.so.16/usr/lib/libloca.so.16.1.0/usr/lib/libml.so/usr/lib/libml.so.16/usr/lib/libml.so.16.1.0/usr/lib/libnox.so/usr/lib/libnox.so.16/usr/lib/libnox.so.16.1.0/usr/lib/libnoxepetra.so/usr/lib/libnoxepetra.so.16/usr/lib/libnoxepetra.so.16.1.0/usr/lib/libepetraext.so/usr/lib/libepetraext.so.16/usr/lib/libepetraext.so.16.1.0/usr/lib/libzoltan.so/usr/lib/libzoltan.so.16/usr/lib/libzoltan.so.16.1.0/usr/lib/libtpetra.so/usr/lib/libtpetra.so.16/usr/lib/libtpetra.so.16.1.0/usr/lib64/libkokkoscore.so/usr/lib64/libkokkoscore.so.4.5/usr/lib64/libkokkoscore.so.4.5.1/usr/lib64/libtpetraext.so/usr/lib64/libtpetraext.so.16/usr/lib64/libtpetraext.so.16.1.0/usr/lib/libbelos.so/usr/lib/libbelos.so.16/usr/lib/libbelos.so.16.1.0/usr/lib/libbelostpetra.so/usr/lib/libbelostpetra.so.16/usr/lib/libbelostpetra.so.16.1.0/usr/lib/libifpack2.so/usr/lib/libifpack2.so.16/usr/lib/libifpack2.so.16.1.0/usr/lib/libifpack2-adapters.so/usr/lib/libifpack2-adapters.so.16/usr/lib/libifpack2-adapters.so.16.1.0/usr/lib/libmuelu.so/usr/lib/libmuelu.so.16/usr/lib/libmuelu.so.16.1.0/usr/lib/libmuelu-adapters.so/usr/lib/libmuelu-adapters.so.16/usr/lib/libmuelu-adapters.so.16.1.0/usr/lib/libxpetra.so/usr/lib/libxpetra.so.16/usr/lib/libxpetra.so.16.1.0
+	Adding application '/software/kratos/dev/scripts/../applications/SystemIdentificationApplication'
+**** configuring KratosSystemIdentificationApplication ****
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  applications/SystemIdentificationApplication/CMakeLists.txt:8 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  applications/SystemIdentificationApplication/CMakeLists.txt:8 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+	Adding application '/software/kratos/dev/scripts/../applications/HDF5Application'
+**** configuring KratosHDF5Application ****
+-- Searching for parallel HDF5 libraries.
+-- Using parallel HDF5 libraries.
+	Adding application '/software/kratos/dev/scripts/../applications/MedApplication'
+**** configuring KratosMedApplication ****
+CMake Warning (deprecated) at cmake_modules/pybind11Tools.cmake:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+Call Stack (most recent call first):
+  applications/MedApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at cmake_modules/FindPythonLibsNew.cmake:55 (cmake_policy):
+  The OLD behavior for policy CMP0148 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  cmake_modules/pybind11Tools.cmake:16 (find_package)
+  applications/MedApplication/CMakeLists.txt:6 (include)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- MED found!
+-- MED includes: /usr/include
+-- MED libraries: /usr/lib/libmedC.so
+
+***********************************************************************
+
+        LIST OF APPLICATIONS THAT ARE GOING TO BE COMPILED:
+
+        StructuralMechanicsApplication
+        ConstitutiveLawsApplication
+        LinearSolversApplication
+        OptimizationApplication
+        MeshMovingApplication
+        SystemIdentificationApplication
+        HDF5Application
+        MedApplication
+
+        APPLICATIONS ADDED TO COMPILATION THROUGH DEPENDENCIES:
+
+        TrilinosApplication
+
+***********************************************************************
+
+
+List of upcoming API-breaking and behavior changes:
+	 Behavior change of Testing. Please ensure you use KRATOS_EXPECT for testing instead of KRATOS_CHECK
+	 Removal of misused EXTENDED_GAUSS integration rules and unification across geometries: https://github.com/KratosMultiphysics/Kratos/pull/13444
+-- clipper : /software/kratos/dev/external_libraries/clipper
+-- tinyexpr : /software/kratos/dev/external_libraries/tinyexpr/tinyexpr/
+-- Configuring incomplete, errors occurred!
+make: *** [Makefile:870: cmake_check_build_system] Error 1

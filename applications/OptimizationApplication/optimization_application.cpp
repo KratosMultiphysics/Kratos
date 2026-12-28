@@ -201,6 +201,7 @@ namespace Kratos
         KRATOS_REGISTER_VARIABLE(POISSON_RATIO_SENSITIVITY);
 
         KRATOS_REGISTER_VARIABLE(CUSTOM_DESIGN_VARIABLE);
+        KRATOS_REGISTER_VARIABLE(CVAR_THRESHOLD);
 
         // do not expose the following variables to python. They are used
         // as temporary data holders. They can be changed

@@ -158,6 +158,7 @@ namespace Kratos
     KRATOS_CREATE_VARIABLE(double, POISSON_RATIO_SENSITIVITY);
 
     KRATOS_CREATE_VARIABLE(double, CUSTOM_DESIGN_VARIABLE);
+    KRATOS_CREATE_VARIABLE(double, CVAR_THRESHOLD);
 
     // do not expose the following variables to python. They are used
     // as temporary data holders. They can be changed

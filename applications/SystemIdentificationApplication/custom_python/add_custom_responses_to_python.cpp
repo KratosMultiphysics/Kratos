@@ -22,6 +22,7 @@
 #include "custom_responses/sensor_coverage_response_utils.h"
 #include "custom_responses/sensor_localization_response_utils.h"
 #include "custom_responses/crowd_discounted_sensor_localization_response_utils.h"
+#include "custom_responses/real_mask_crowd_discounted_sensor_localization_response_utils.h"
 #include "custom_responses/inverse_distance_discounted_sensor_localization_response_utils.h"
 #include "custom_responses/sensor_isolation_response_utils.h"
 #include "custom_responses/sensor_inverse_distance_summation_response_utils.h"
@@ -81,6 +82,37 @@ void AddCustomResponsesToPython(pybind11::module& m)
         .def("GetClusterSizes", &CrowdDiscountedSensorLocalizationResponseUtils::GetClusterSizes,
             "Returns element/condition cluster size ratios from the latest evaluation.")
         .def("GetEffectiveSensorWeights", &CrowdDiscountedSensorLocalizationResponseUtils::GetEffectiveSensorWeights,
+            "Returns crowd-discounted effective sensor weights from the latest evaluation.")
+        ;
+
+    py::class_<RealMaskCrowdDiscountedSensorLocalizationResponseUtils, RealMaskCrowdDiscountedSensorLocalizationResponseUtils::Pointer>(responses_module, "RealMaskCrowdDiscountedSensorLocalizationResponseUtils")
+        .def(py::init<SensorMaskStatus::Pointer, SpatialCrowdingKernel::Pointer, const double, const double, const double, const double, const IndexType>(),
+            py::arg("sensor_mask_status"),
+            py::arg("spatial_crowding_kernel"),
+            py::arg("boltzmann_beta"),
+            py::arg("required_number_of_sensors"),
+            py::arg("crowding_factor") = 1.0,
+            py::arg("epsilon") = 0.02,
+            py::arg("echo_level") = 0,
+            "Initializes real-valued-mask localization utility with a shared spatial crowding kernel.")
+        .def(py::init<SensorMaskStatus::Pointer, const DistanceMatrix&, const double, const double, const double, const double, const std::string&, const double, const IndexType>(),
+            py::arg("sensor_mask_status"),
+            py::arg("distance_matrix"),
+            py::arg("boltzmann_beta"),
+            py::arg("required_number_of_sensors"),
+            py::arg("crowding_radius"),
+            py::arg("crowding_factor") = 1.0,
+            py::arg("kernel_function_type") = "linear",
+            py::arg("epsilon") = 0.02,
+            py::arg("echo_level") = 0,
+            "Initializes real-valued-mask localization utility with crowd-discounted sensor weights.")
+        .def("CalculateValue", &RealMaskCrowdDiscountedSensorLocalizationResponseUtils::CalculateValue, py::arg("alpha"),
+            "Evaluates real-valued-mask crowd-discounted localization response value and updates sensitivities.")
+        .def("CalculateGradient", &RealMaskCrowdDiscountedSensorLocalizationResponseUtils::CalculateGradient, py::arg("alpha"),
+            "Returns sensor status gradient tensor adaptor from the latest evaluation.")
+        .def("GetClusterSizes", &RealMaskCrowdDiscountedSensorLocalizationResponseUtils::GetClusterSizes,
+            "Returns element/condition cluster size ratios from the latest evaluation.")
+        .def("GetEffectiveSensorWeights", &RealMaskCrowdDiscountedSensorLocalizationResponseUtils::GetEffectiveSensorWeights,
             "Returns crowd-discounted effective sensor weights from the latest evaluation.")
         ;
 

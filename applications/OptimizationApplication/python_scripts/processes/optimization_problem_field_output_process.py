@@ -98,10 +98,11 @@ class OptimizationProblemFieldOutputProcess(Kratos.OutputProcess):
 
         if not found_output:
             tensor_adaptor_output = self._CreateTensorAdaptorOutput(tensor_adaptor_data)
-            tensor_adaptor_output.AddTensorAdaptorData(tensor_adaptor_data)
-            self.list_of_tensor_adaptor_outputs.append(tensor_adaptor_output)
-            if self.echo_level > 0:
-                Kratos.Logger.PrintInfo(self.__class__.__name__, f"Created tensor adaptor output {tensor_adaptor_output}.")
+            if tensor_adaptor_output is not None:
+                tensor_adaptor_output.AddTensorAdaptorData(tensor_adaptor_data)
+                self.list_of_tensor_adaptor_outputs.append(tensor_adaptor_output)
+                if self.echo_level > 0:
+                    Kratos.Logger.PrintInfo(self.__class__.__name__, f"Created tensor adaptor output {tensor_adaptor_output}.")
 
     def _CreateTensorAdaptorOutput(self, _: TensorAdaptorData) -> TensorAdaptorOutput:
         raise NotImplementedError("_CreateTensorAdaptorOutput needs to be implemented in the derived class")

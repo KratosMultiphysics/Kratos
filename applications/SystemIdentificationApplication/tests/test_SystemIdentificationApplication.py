@@ -12,11 +12,13 @@ import responses.test_sensor_count_response
 import responses.test_sensor_coverage_response
 import responses.test_sensor_localization_response
 import responses.test_crowd_discounted_sensor_localization_response
+import responses.test_real_mask_crowd_discounted_sensor_localization_response
 import responses.test_inverse_distance_discounted_sensor_localization_response
 import responses.test_sensor_isolation_response
 import responses.test_sensor_inverse_distance_summation_response
 import responses.test_sensor_resolution_matrix_response
 import responses.test_mask_aggregation_response
+import responses.test_mask_cvar_response
 import test_mask_utils
 import test_sensor_utils
 import test_distance_matrix
@@ -58,11 +60,13 @@ def AssembleTestSuites():
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_sensor_coverage_response.TestSensorCoverageResponse]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_sensor_localization_response.TestSensorLocalizationResponse]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_crowd_discounted_sensor_localization_response.TestCrowdDiscountedSensorLocalizationResponse]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_real_mask_crowd_discounted_sensor_localization_response.TestRealMaskCrowdDiscountedSensorLocalizationResponse]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_inverse_distance_discounted_sensor_localization_response.TestInverseDistanceDiscountedSensorLocalizationResponse]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_sensor_isolation_response.TestSensorIsolationResponse]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_sensor_inverse_distance_summation_response.TestSensorInverseDistanceSummationResponse]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_sensor_resolution_matrix_response.TestSensorResolutionMatrixResponse]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_mask_aggregation_response.TestMaskAggregationResponse]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([responses.test_mask_cvar_response.TestMaskCVaRResponse]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([test_srf_sensor_placement_pipeline.TestSpatialRandomFieldGeneratorAnalysis]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([test_srf_sensor_placement_pipeline.TestThreeStepSRFSensorPlacementPipeline]))
 
