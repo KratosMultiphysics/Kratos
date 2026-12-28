@@ -713,7 +713,27 @@ private:
             if (rEntityRotatedResidualDerivatives.size1() != derivatives_size || rEntityRotatedResidualDerivatives.size2() != residuals_size) {
                 rEntityRotatedResidualDerivatives.resize(derivatives_size, residuals_size, false);
             }
-            noalias(rEntityRotatedResidualDerivatives) = rEntityResidualDerivatives;
+            rEntityRotatedResidualDerivatives.clear();
+
+            // The adjoint equations of SLIP nodes are in the rotated (normal, tangential) frame, with the normal
+            // momentum equation replaced by the slip condition (as in the primal). The residual derivatives must be
+            // transformed the same way (as done above for SHAPE_SENSITIVITY), otherwise they are multiplied with
+            // adjoint values of a different frame. For non-shape design variables the rotation matrix does not depend
+            // on the design variable, and the slip condition (u - u_mesh) . n = 0 does not either (a design velocity
+            // at the SLIP node itself only occurs at fixed nodes, whose adjoint values are zero), so:
+            //    rotated momentum block = R * dR_node/ds,  normal column = 0,  other dofs (p, k, omega) unchanged.
+            for (IndexType a = 0; a < number_of_nodes; ++a) {
+                const auto& r_node = r_geometry[a];
+                const IndexType block_index = a * mBlockSize;
+                if (r_node.Is(SLIP)) {
+                    AddNodalRotatedResidualDerivatives(rEntityRotatedResidualDerivatives, rEntityResidualDerivatives, block_index, r_node);
+                    for (IndexType c = 0; c < rEntityRotatedResidualDerivatives.size1(); ++c) {
+                        rEntityRotatedResidualDerivatives(c, block_index) = 0.0;
+                    }
+                } else {
+                    AddNodalResidualDerivatives(rEntityRotatedResidualDerivatives, rEntityResidualDerivatives, block_index);
+                }
+            }
         }
 
         KRATOS_CATCH("");
@@ -864,6 +884,49 @@ private:
                          std::pow(normal_magnitude, 3);
 
                 rOutput(derivative_node_index + k, NodeStartIndex) = value;
+            }
+        }
+
+        KRATOS_CATCH("");
+    }
+
+    void AddNodalRotatedResidualDerivatives(
+        Matrix& rOutput,
+        const Matrix& rResidualDerivatives,
+        const IndexType NodeStartIndex,
+        const NodeType& rNode) const
+    {
+        if (mDimension == 2) {
+            TemplatedAddNodalRotatedResidualDerivatives<2>(rOutput, rResidualDerivatives, NodeStartIndex, rNode);
+        } else {
+            TemplatedAddNodalRotatedResidualDerivatives<3>(rOutput, rResidualDerivatives, NodeStartIndex, rNode);
+        }
+    }
+
+    // rotated residual derivatives of a SLIP node for design variables which do not move the
+    // rotation (all non-shape variables): rOutput(c, node momentum dofs) += R * dR_node/ds_c,
+    // remaining dofs of the node block copied unchanged.
+    template<unsigned int TDim>
+    void TemplatedAddNodalRotatedResidualDerivatives(
+        Matrix& rOutput,
+        const Matrix& rResidualDerivatives,
+        const IndexType NodeStartIndex,
+        const NodeType& rNode) const
+    {
+        KRATOS_TRY
+
+        BoundedVector<double, TDim> residual_derivative, aux_vector;
+        BoundedMatrix<double, TDim, TDim> rotation_matrix;
+        mRotationalTool.LocalRotationOperatorPure(rotation_matrix, rNode);
+
+        for (IndexType c = 0; c < rResidualDerivatives.size1(); ++c) {
+            FluidCalculationUtilities::ReadSubVector<TDim>(
+                residual_derivative, row(rResidualDerivatives, c), NodeStartIndex);
+            noalias(aux_vector) = prod(rotation_matrix, residual_derivative);
+            FluidCalculationUtilities::AddSubVector<TDim>(
+                rOutput, aux_vector, c, NodeStartIndex);
+            for (IndexType a = TDim; a < mBlockSize; ++a) {
+                rOutput(c, NodeStartIndex + a) += rResidualDerivatives(c, NodeStartIndex + a);
             }
         }
 
