@@ -1,0 +1,238 @@
+% Structure of the GPU vectorized solvers. Build: lualatex GPU_architecture.tex (twice)
+\documentclass[10pt]{article}
+\usepackage[paperwidth=29.7cm,paperheight=21cm,margin=1.5cm]{geometry}
+\usepackage{fontspec}
+\setmainfont{Lato}
+\setsansfont{Lato}
+\setmonofont{DejaVu Sans Mono}[Scale=0.84]
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\usepackage[hidelinks,pdftitle={Structure of the GPU vectorized solvers}]{hyperref}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\frenchspacing
+
+% Colour = physics, the same on the three pages. Grey = shared by every physics
+\definecolor{ink}{HTML}{1F2933}
+\definecolor{soft}{HTML}{52606D}
+\definecolor{rule}{HTML}{7B8794}
+\definecolor{panel}{HTML}{F4F6F8}
+\definecolor{shared}{HTML}{DDE3E9}
+\definecolor{thermal}{HTML}{B4460F}
+\definecolor{thermalbg}{HTML}{FBE6DA}
+\definecolor{fluid}{HTML}{1B5E9B}
+\definecolor{fluidbg}{HTML}{DDEBF8}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\tikzset{
+  every picture/.style={line cap=round, line join=round, text=ink},
+  txt/.style={anchor=north west, inner sep=0pt, align=left},
+  own/.style={draw=ink, line width=1.1pt},
+  use/.style={draw=rule, line width=0.9pt, dashed, -{Stealth[length=2.4mm]}},
+  flow/.style={draw=ink, line width=0.9pt, -{Stealth[length=2.4mm]}},
+  derive/.style={draw=ink, line width=0.9pt, -{Triangle[open,length=3mm,width=3mm]}},
+  box/.style={draw=rule, line width=0.7pt, rounded corners=2pt, fill=white},
+  planned/.style={draw=rule, line width=0.8pt, dash pattern=on 3pt off 2.2pt, rounded corners=2pt, fill=white},
+  grp/.style={fill=panel, rounded corners=4pt},
+}
+% \Block{style}{x0}{y0}{x1}{y1}{title}{text}: box with a title and a description
+\newcommand{\Block}[7]{%
+  \path[#1] (#2,#3) rectangle (#4,#5);
+  \node[align=center, text width={(#4-#2)*1cm-0.3cm}, inner sep=0pt] at ({(#2+#4)/2},{(#3+#5)/2}) {{\bfseries #6}\\[2pt]{\fontsize{8.8}{11}\selectfont #7}};}
+\newcommand{\Page}[2]{%
+  \node[txt, font=\fontsize{20}{24}\selectfont\bfseries] at (1.5,19.75) {#1};
+  \node[txt, font=\fontsize{11}{14.5}\selectfont, text=soft, text width=26.5cm] at (1.5,18.75) {#2};}
+\newcommand{\Foot}[1]{\node[anchor=south east, inner sep=0pt, text=soft, font=\fontsize{8.5}{10}\selectfont] at (28.2,0.9) {#1 / 3};
+  \node[anchor=south west, inner sep=0pt, text=soft, font=\fontsize{8.5}{10}\selectfont] at (1.5,0.9) {State of the code: 17 December 2026};}
+
+\begin{document}
+%------------------------------------------------------------------ 1. Ownership
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+\Page{Ownership: VectorizedSimulation owns every object}{Every object is allocated once, at the initialization. Afterwards the objects only keep references to each other.}
+
+\path[fill=ink, rounded corners=3pt] (9.35,15.85) rectangle (20.35,17.55);
+\node[align=center, text=white] at (14.85,16.7) {{\fontsize{13}{16}\selectfont\bfseries VectorizedSimulation}\\[2pt]{\fontsize{9.5}{12}\selectfont allocates everything and runs the time loop}};
+\node[anchor=west, text=soft, align=left, font=\fontsize{8.8}{11}\selectfont] at (20.65,16.7) {derives from the Kratos \code{AnalysisStage}\\(Kratos reads the mdpa and runs the processes)};
+
+% ownership lines
+\draw[own] (14.85,15.85) -- (14.85,15.2);
+\draw[own] (7.35,14.5) -- (7.35,15.2) -- (23.7,15.2) -- (23.7,14.5);
+\draw[own] (16.2,15.2) -- (16.2,14.5);
+
+% --- physics solvers
+\path[grp] (1.5,2.5) rectangle (13.2,14.5);
+\node[txt] at (1.95,14.1) {{\bfseries\fontsize{11.5}{14}\selectfont physics\_solvers}\\[1pt]{\fontsize{9}{11}\selectfont\color{soft} one solver per physics, with its RHS and its own matrices}};
+\path[box] (1.95,10.75) rectangle (12.75,12.75);
+\node[align=center, text width=10.4cm, inner sep=0pt] at (7.35,11.75) {{\bfseries PhysicsSolver}\ \ {\fontsize{8.8}{11}\selectfont\color{soft}(base class)}\\[3pt]{\fontsize{8.8}{11.5}\selectfont \code{ComputeRHS}: advective, diffusive, pressure, source and stabilization terms,\\then $M^{-1}$, then Dirichlet. A term does nothing until a solver overrides it.}};
+\draw[derive] (4.35,9.75) -- (4.35,10.75);
+\draw[derive] (8.425,9.75) -- (8.425,10.75);
+\draw[derive] (11.4,9.75) -- (11.4,10.75);
+\path[box, draw=thermal, fill=thermalbg] (1.95,8.35) rectangle (6.75,9.75);
+\node[align=center] at (4.35,9.05) {{\bfseries ThermalSolver}\\[1pt]{\fontsize{8.8}{11}\selectfont advection and diffusion of $T$}};
+\path[planned, draw=fluid] (7.1,8.35) rectangle (9.75,9.75);
+\node[align=center] at (8.425,9.05) {{\bfseries Fluid solver}\\[1pt]{\fontsize{8.8}{11}\selectfont planned}};
+\path[planned] (10.05,8.35) rectangle (12.75,9.75);
+\node[align=center] at (11.4,9.05) {{\bfseries Next physics}\\[1pt]{\fontsize{8.8}{11}\selectfont any explicit PDE}};
+% owned by the thermal solver
+\draw[own] (2.35,8.35) -- (2.35,3.7);
+\foreach \y in {7.2,5.95,4.95,3.7} \draw[own] (2.35,\y) -- (2.8,\y);
+\path[box, draw=thermal] (2.8,6.65) rectangle (6.75,7.75);
+\node[align=center] at (4.775,7.2) {{\fontsize{9.3}{11}\selectfont\bfseries SparseOperators}\\{\fontsize{8.5}{10.5}\selectfont assembly and products}};
+\path[box, draw=thermal] (2.8,5.55) rectangle (6.75,6.35);
+\node at (4.775,5.95) {\fontsize{8.8}{11}\selectfont advection matrix $C$};
+\path[box, draw=thermal] (2.8,4.55) rectangle (6.75,5.35);
+\node at (4.775,4.95) {\fontsize{8.8}{11}\selectfont diffusion matrix $K$};
+\path[box, draw=thermal] (2.8,3.1) rectangle (6.75,4.25);
+\node[align=center] at (4.775,3.675) {{\fontsize{9.3}{11}\selectfont\bfseries ThermalStabilizer}\\{\fontsize{8.5}{10.5}\selectfont VMS matrix $K_{stab}$}};
+% owned by the fluid solver (planned)
+\draw[own, draw=rule, dash pattern=on 3pt off 2.2pt] (7.4,8.35) -- (7.4,5.4);
+\draw[own, draw=rule, dash pattern=on 3pt off 2.2pt] (7.4,7.2) -- (7.8,7.2) (7.4,5.4) -- (7.8,5.4);
+\path[planned, draw=fluid] (7.8,6.65) rectangle (12.75,7.75);
+\node[align=center] at (10.275,7.2) {{\fontsize{8.8}{11}\selectfont its matrices, e.g. pressure $L$}};
+\path[planned, draw=fluid] (7.8,4.75) rectangle (12.75,6.05);
+\node[align=center] at (10.275,5.4) {{\fontsize{8.8}{11}\selectfont pressure solve, in}\\[1pt]{\fontsize{8.8}{11}\selectfont\code{ComputeProjectionStep}}};
+
+% --- shared services
+\path[grp] (13.6,2.5) rectangle (18.8,14.5);
+\node[txt] at (13.95,14.1) {{\bfseries\fontsize{11.5}{14}\selectfont Shared objects}\\[1pt]{\fontsize{9}{11}\selectfont\color{soft} one of each, for all physics}};
+\Block{box, fill=shared}{13.95}{10.65}{18.45}{12.75}{ComputationalUtilities}{CPU or GPU, float size}
+\Block{box, fill=shared}{13.95}{8.15}{18.45}{10.25}{TimeKeeper}{time, end time, CFL and\\one $\Delta t$ for all}
+\Block{box, fill=shared}{13.95}{5.65}{18.45}{7.75}{MeshManager}{one \code{PhysicsMesh}\\per physics}
+\Block{box, fill=shared}{13.95}{3.1}{18.45}{5.25}{ExplicitRungeKutta}{advances every explicit variable of every physics}
+
+% --- data container
+\path[grp] (19.2,2.5) rectangle (28.2,14.5);
+\node[txt] at (19.6,14.1) {{\bfseries\fontsize{11.5}{14}\selectfont DataContainer}\\[1pt]{\fontsize{9}{11}\selectfont\color{soft} every nodal array, by physics and variable}};
+\foreach \n/\x in {BASE/24.67,OLD/25.54,NEW/26.41,RHS/27.28}
+  \node[font=\fontsize{7.8}{9}\selectfont, text=soft] at (\x+0.06,12.55) {\n};
+\newcommand{\DataRow}[7]{% y, name, role, number of buffers flags..., colour
+  \node[anchor=base west, inner sep=0pt] at (19.8,#1-0.1) {\fontsize{9}{11}\selectfont\code{#2}};
+  \node[anchor=base west, inner sep=0pt, text=soft] at (22.75,#1-0.1) {\fontsize{8}{10}\selectfont #3};
+  \foreach \on/\x in {#4} {
+    \ifnum\on=1 \path[fill=#5, draw=white, line width=1pt] (\x,#1-0.27) rectangle (\x+0.85,#1+0.27);
+    \else \path[draw=rule!45, line width=0.4pt] (\x+0.04,#1-0.23) rectangle (\x+0.81,#1+0.23);\fi}}
+% thermal
+\path[box, draw=thermal] (19.6,8.45) rectangle (27.85,12.3);
+\node[anchor=west, inner sep=0pt, text=thermal] at (19.8,11.9) {\bfseries THERMAL};
+\DataRow{11.25}{TEMPERATURE}{explicit}{1/24.3,1/25.17,1/26.04,1/26.91}{thermal}{}{}
+\DataRow{10.5}{VELOCITY}{data}{1/24.3,0/25.17,0/26.04,0/26.91}{thermal}{}{}
+\DataRow{9.75}{HEAT\_FLUX}{data}{1/24.3,0/25.17,0/26.04,0/26.91}{thermal}{}{}
+\DataRow{9.0}{FACE\_HEAT\_FLUX}{data}{1/24.3,0/25.17,0/26.04,0/26.91}{thermal}{}{}
+% fluid
+\path[box, draw=fluid] (19.6,4.3) rectangle (27.85,8.15);
+\node[anchor=west, inner sep=0pt, text=fluid] at (19.8,7.75) {{\bfseries FLUID}\ \ {\fontsize{8.5}{10}\selectfont\color{soft}declared, its solver is planned}};
+\DataRow{7.1}{VELOCITY}{explicit}{1/24.3,1/25.17,1/26.04,1/26.91}{fluid}{}{}
+\DataRow{6.35}{PRESSURE}{implicit}{1/24.3,0/25.17,1/26.04,0/26.91}{fluid}{}{}
+\DataRow{5.6}{BODY\_FORCE}{data}{1/24.3,0/25.17,0/26.04,0/26.91}{fluid}{}{}
+\DataRow{4.85}{NORMAL}{data}{1/24.3,0/25.17,0/26.04,0/26.91}{fluid}{}{}
+\node[txt, text width=8.2cm, font=\fontsize{8.8}{11.5}\selectfont] at (19.6,3.95) {Filled = allocated. The role of the variable decides its buffers. Only the physics given in the JSON are allocated.};
+
+% legend
+\begin{scope}[font=\fontsize{8.8}{11}\selectfont]
+\draw[own] (1.5,1.7) -- (2.5,1.7); \node[anchor=west] at (2.55,1.7) {owns};
+\draw[derive] (4.1,1.7) -- (5.1,1.7); \node[anchor=west] at (5.15,1.7) {derives from};
+\path[planned] (7.7,1.5) rectangle (8.6,1.9); \node[anchor=west] at (8.65,1.7) {planned, not written yet};
+\node[anchor=west, text=soft] at (13.5,1.7) {Also planned: CouplingManager and interface mesh (two physics), LinearSolver (Poisson)};
+\end{scope}
+\Foot{1}
+\end{tikzpicture}
+\newpage
+%------------------------------------------------------------------ 2. One row per physics
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+\Page{Data: each physics has its own mesh, its own arrays and its own solver}{The enum \code{Physics} is the key of every container. The solver of a physics only works on the mesh and the arrays of its own row.}
+
+\begin{scope}[yshift=0.55cm]
+% column headers (owner of each column)
+\newcommand{\Head}[4]{\node[align=center, text width={(#2-#1)*1cm}, inner sep=0pt, anchor=base] at ({(#1+#2)/2},16.3) {{\fontsize{11}{13}\selectfont\bfseries #3}\strut\\[1pt]{\fontsize{9}{11}\selectfont\color{soft}#4\strut}};}
+\Head{4.3}{9.0}{Kratos model part}{owner: \code{KM.Model}}
+\Head{10.2}{15.1}{PhysicsMesh}{owner: MeshManager}
+\Head{16.3}{21.4}{Nodal arrays}{owner: DataContainer}
+\Head{22.6}{27.85}{Solver}{owner: VectorizedSimulation}
+
+% rows
+\path[fill=thermalbg!55, rounded corners=4pt] (1.5,11.15) rectangle (28.2,15.2);
+\path[fill=fluidbg!55, rounded corners=4pt] (1.5,6.35) rectangle (28.2,10.4);
+\node[rotate=0, anchor=west, text=thermal, font=\fontsize{12}{14}\selectfont\bfseries] at (1.75,13.2) {THERMAL};
+\node[anchor=west, text=fluid, font=\fontsize{12}{14}\selectfont\bfseries] at (1.75,8.4) {FLUID};
+
+\newcommand{\Cell}[6]{\path[#1] (#2,#4) rectangle (#3,#5);
+  \node[align=center, text width={(#3-#2)*1cm-0.3cm}, inner sep=0pt, font=\fontsize{9.3}{12.5}\selectfont] at ({(#2+#3)/2},{(#4+#5)/2}) {#6};}
+\Cell{box, draw=thermal}{4.3}{9.0}{11.65}{14.7}{its own \code{.mdpa}\\its own materials \code{.json}\\[3pt]\color{soft}boundary and initial values\\from the Kratos processes}
+\Cell{box, draw=thermal}{10.2}{15.1}{11.65}{14.7}{connectivity, $\nabla N$, volumes,\\$h$, $M^{-1}$, boundary faces\\[3pt]\color{soft}local nodes $0 \ldots n-1$}
+\Cell{box, draw=thermal}{16.3}{21.4}{11.65}{14.7}{\code{TEMPERATURE}\\[2pt]\code{VELOCITY}, \code{HEAT\_FLUX},\\\code{FACE\_HEAT\_FLUX}\\[3pt]\color{soft}size from its mesh, values\\from the Kratos nodes}
+\Cell{box, draw=thermal, fill=thermalbg}{22.6}{27.85}{11.65}{14.7}{{\bfseries ThermalSolver}\\[3pt]$\partial_t T = -M^{-1}\,(C + K + K_{stab})\,T$}
+\Cell{box, draw=fluid}{4.3}{9.0}{6.85}{9.9}{its own \code{.mdpa}\\its own materials \code{.json}}
+\Cell{box, draw=fluid}{10.2}{15.1}{6.85}{9.9}{same content, for the\\mesh of the fluid}
+\Cell{box, draw=fluid}{16.3}{21.4}{6.85}{9.9}{\code{VELOCITY}, \code{PRESSURE}\\[2pt]\code{BODY\_FORCE}, \code{NORMAL}}
+\Cell{planned, draw=fluid}{22.6}{27.85}{6.85}{9.9}{{\bfseries Fluid solver} (planned)\\[3pt]RHS of the velocity,\\then the pressure projection}
+
+\foreach \y in {13.175,8.375}{
+  \draw[flow] (9.0,\y) -- (10.2,\y);
+  \draw[flow] (15.1,\y) -- (16.3,\y);}
+\foreach \y in {13.175,8.375}
+  \draw[flow, {Stealth[length=2.4mm]}-{Stealth[length=2.4mm]}] (21.4,\y) -- (22.6,\y);
+\node[align=center, font=\fontsize{8.3}{10}\selectfont, text=soft] at (9.6,13.55) {read};
+\node[align=center, font=\fontsize{8.3}{10}\selectfont, text=soft] at (15.7,13.55) {size};
+\node[align=center, font=\fontsize{8.3}{10}\selectfont, text=soft] at (22.0,13.55) {$\phi$, RHS};
+\node[font=\fontsize{9.3}{11.5}\selectfont, anchor=center] at (14.85,10.775) {No array is shared between rows. The exchange at an interface will be the job of the CouplingManager (planned).};
+
+% shared band
+\path[fill=shared, rounded corners=4pt] (1.5,2.55) rectangle (28.2,5.6);
+\node[anchor=west, align=left, font=\fontsize{12}{14}\selectfont\bfseries] at (1.75,4.075) {All\\physics};
+\Cell{box}{4.3}{15.1}{2.95}{5.2}{{\bfseries TimeKeeper}\\[3pt]$\Delta t = \mathrm{CFL}\cdot\min(\tau_{\mathrm{THERMAL}},\,\tau_{\mathrm{FLUID}},\,\ldots)$ in \code{FIXED\_CFL}, the same for every row}
+\Cell{box}{16.3}{27.85}{2.95}{5.2}{{\bfseries ExplicitRungeKutta}\\[3pt]loops over the physics, then over their explicit variables\\(\code{TEMPERATURE} of THERMAL, \code{VELOCITY} of FLUID)}
+\node[txt, font=\fontsize{9.3}{11.5}\selectfont, text=soft] at (1.5,2.0) {The same name can exist twice: (THERMAL, \code{VELOCITY}) is the given advection velocity and (FLUID, \code{VELOCITY}) is the unknown of the fluid.};
+\end{scope}
+\Foot{2}
+\end{tikzpicture}
+\newpage
+%------------------------------------------------------------------ 3. Strategy
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+\Page{Strategy: each class takes one decision}{The solver knows the physics, the integrator knows the time scheme and the TimeKeeper knows the time step.}
+
+% left: one time step
+\node[txt, font=\fontsize{12.5}{15}\selectfont\bfseries] at (1.5,17.25) {One time step};
+\path[grp] (1.5,7.65) rectangle (15.6,13.35);
+\node[anchor=west, font=\fontsize{9.3}{11}\selectfont\bfseries, text=soft] at (1.75,12.95) {for every Runge--Kutta stage $s$ (SSPRK3: 3 stages)};
+% \Step{y0}{y1}{fill}{number}{who}{what}
+\newcommand{\Step}[6]{\path[box, fill=#3] (2.0,#1) rectangle (15.1,#2);
+  \node[circle, fill=ink, text=white, inner sep=0pt, minimum size=0.6cm, font=\fontsize{9.5}{11}\selectfont\bfseries] at (2.6,{(#1+#2)/2}) {#4};
+  \node[anchor=west, align=left, text width=3.9cm, inner sep=0pt, font=\fontsize{10}{12}\selectfont\bfseries] at (3.2,{(#1+#2)/2}) {#5};
+  \node[anchor=west, align=left, text width=7.5cm, inner sep=0pt, font=\fontsize{9.3}{12.5}\selectfont] at (7.3,{(#1+#2)/2}) {#6};}
+\Step{15.2}{16.4}{white}{1}{Every solver}{\code{ComputeCharacteristicTime}: its own $\tau$}
+\Step{13.65}{14.85}{shared}{2}{TimeKeeper}{one $\Delta t$ from the smallest $\tau$; advances the time}
+\Step{10.35}{12.55}{white}{3}{Every solver}{\code{ComputeRHS}: its terms, $M^{-1}$ and Dirichlet\\[2pt]{\color{soft}reads $\phi^s$, writes the RHS buffer}}
+\Step{7.95}{9.95}{shared}{4}{ExplicitRungeKutta}{$\phi^{s+1} = a\,\phi^n + w\,(\phi^s + \Delta t\,\mathrm{RHS})$\\[2pt]{\color{soft}reads $\phi^n$, $\phi^s$ and RHS, writes NEW, clears RHS}}
+\Step{5.75}{7.15}{white}{5}{Every solver}{\code{ComputeProjectionStep}, on the NEW buffer\\[2pt]{\color{soft}pressure of the fluid; nothing for thermal}}
+\Step{4.1}{5.35}{shared}{6}{ExplicitRungeKutta}{\code{FinalizeStep}: swaps NEW and BASE, no copy}
+\foreach \a/\b in {15.2/14.85,13.65/12.55,10.35/9.95,7.95/7.15,5.75/5.35} \draw[flow] (11.4,\a) -- (11.4,\b);
+\draw[flow] (15.1,8.95) -- (15.35,8.95) -- (15.35,11.45) -- (15.1,11.45);
+\path[box] (1.5,2.95) rectangle (2.1,3.35); \node[anchor=west, font=\fontsize{8.8}{11}\selectfont] at (2.15,3.15) {one call per physics};
+\path[box, fill=shared] (6.0,2.95) rectangle (6.6,3.35); \node[anchor=west, font=\fontsize{8.8}{11}\selectfont] at (6.65,3.15) {one call for all physics together};
+\node[txt, font=\fontsize{9.3}{12}\selectfont, text=soft, text width=14cm] at (1.5,2.35) {VectorizedSimulation only calls these steps in order. It contains no model and no formula.};
+
+% right: what to edit
+\node[txt, font=\fontsize{12.5}{15}\selectfont\bfseries] at (16.7,17.25) {To change one thing, edit one place};
+\newcommand{\Row}[4]{\draw[rule!55, line width=0.5pt] (16.7,#1) -- (28.2,#1);
+  \node[txt, text width=4.2cm, font=\fontsize{9.6}{12.5}\selectfont\bfseries] at (16.7,#1-0.2) {#2};
+  \node[txt, text width=7.0cm, font=\fontsize{9.3}{12.5}\selectfont] at (21.2,#1-0.2) {#3\\{\color{soft}#4}};}
+\Row{16.4}{CPU or GPU, float size}{only the JSON}{\code{parallel\_type}, \code{precision}}
+\Row{15.1}{Time scheme}{JSON to choose it, \code{SHU\_OSHER} to add one}{\code{time\_integrator\_definition.py}}
+\Row{13.8}{Time step rule}{JSON to choose it, \code{TimeKeeper} to add one}{\code{time\_keeper.py}}
+\Row{12.5}{Terms of one PDE}{the solver of that physics}{\code{application/.../thermal\_solver.py}}
+\Row{11.2}{Stabilization}{the stabilizer of that physics}{\code{application/.../thermal\_stabilizer.py}}
+\draw[rule!55, line width=0.5pt] (16.7,9.9) -- (28.2,9.9);
+
+\path[grp] (16.7,2.0) rectangle (28.2,9.35);
+\node[txt, font=\fontsize{11.5}{14}\selectfont\bfseries] at (17.1,8.95) {To add a new physics};
+\newcommand{\Todo}[4]{\node[circle, draw=ink, line width=0.8pt, inner sep=0pt, minimum size=0.52cm, font=\fontsize{8.8}{10}\selectfont\bfseries] at (17.4,#1-0.14) {#2};
+  \node[txt, text width=9.9cm, font=\fontsize{9.3}{12.5}\selectfont] at (17.95,#1) {#3\\{\color{soft}\code{#4}}};}
+\Todo{8.1}{1}{Declare its name, its variables and their roles}{problem\_variables.py}
+\Todo{6.95}{2}{Declare its boundaries}{mesh\_variable\_definition.py}
+\Todo{5.8}{3}{Write its solver, derived from \code{PhysicsSolver}}{application/<physics>/}
+\Todo{4.65}{4}{Add one line to the solver table}{physics\_solver\_definition.py}
+\node[txt, text width=10.7cm, font=\fontsize{9.3}{12.5}\selectfont] at (17.1,3.4) {VectorizedSimulation, DataContainer, MeshManager,\\ExplicitRungeKutta and TimeKeeper do not change.};
+\Foot{3}
+\end{tikzpicture}
+\end{document}
