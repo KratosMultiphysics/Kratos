@@ -1,5 +1,6 @@
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.SystemIdentificationApplication as KratosSI
+import KratosMultiphysics.RANSApplication as KratosRANS
 
 from KratosMultiphysics.OptimizationApplication.utilities.optimization_problem import OptimizationProblem
 from KratosMultiphysics.OptimizationApplication.utilities.helper_utilities import WorkFolderScope
@@ -53,7 +54,8 @@ class SystemIdentificationRANSAnalysis(ResponseSensitivityAnalysis):
     def __init__(self, model: Kratos.Model, settings: Kratos.Parameters, optimization_problem: OptimizationProblem, p_coefficient: float):
         default_settings = Kratos.Parameters("""{
             "execution_policy_name"               : "",
-            "adjoint_project_parameters_file_name": ""
+            "adjoint_project_parameters_file_name": "",
+            "add_inlet_k_omega_chain_rule"        : false
         }""")
 
         self.model = model
@@ -64,6 +66,7 @@ class SystemIdentificationRANSAnalysis(ResponseSensitivityAnalysis):
 
         self.execution_policy = self.optimization_problem.GetExecutionPolicy(settings["execution_policy_name"].GetString())
         self.adjoint_project_parameters_file_name = settings["adjoint_project_parameters_file_name"].GetString()
+        self.add_inlet_k_omega_chain_rule = settings["add_inlet_k_omega_chain_rule"].GetBool()
 
         self.analysis = None
         self.sensor_group_name = ""
@@ -85,12 +88,57 @@ class SystemIdentificationRANSAnalysis(ResponseSensitivityAnalysis):
             with open(self.adjoint_project_parameters_file_name, "r") as file_input:
                 parameters = Kratos.Parameters(file_input.read())
 
+            if self.add_inlet_k_omega_chain_rule:
+                # the chain rule needs dJ/dk and dJ/domega on the inlet
+                sensitivity_variables = parameters["solver_settings"]["sensitivity_settings"]["nodal_solution_step_sensitivity_variables"]
+                names = sensitivity_variables.GetStringArray()
+                for name in ["TURBULENT_KINETIC_ENERGY_SENSITIVITY", "TURBULENT_SPECIFIC_ENERGY_DISSIPATION_RATE_SENSITIVITY"]:
+                    if name not in names:
+                        names.append(name)
+                sensitivity_variables.SetStringArray(names)
+
             self.analysis = SensorSensitivityAdjointRansAnalysis(model, parameters, self.sensor_group_name, self.p_coefficient, self.list_of_sensors)
             self.analysis.Run()
 
-    def GetGradient(self, sensitivity_variable: SupportedSensitivityFieldVariableTypes, gradient_tensor_adaptor: Kratos.TensorAdaptors.DoubleTensorAdaptor) -> None:
+            if self.add_inlet_k_omega_chain_rule:
+                self.__AddInletKOmegaChainRule()
+
+    def __GetSensitivityModelPart(self) -> Kratos.ModelPart:
         sub_model_part_name = self.analysis.project_parameters["solver_settings"]["sensitivity_settings"]["sensitivity_model_part_name"].GetString()
-        model_part = self.analysis._GetSolver().main_model_part.GetSubModelPart(sub_model_part_name)
+        return self.analysis._GetSolver().main_model_part.GetSubModelPart(sub_model_part_name)
+
+    def __AddInletKOmegaChainRule(self) -> None:
+        """Adds the effect of the inlet k and omega to VELOCITY_SENSITIVITY on the sensitivity (inlet) model part.
+
+        In the primal, the inlet k and omega follow the inlet velocity u
+        (KTurbulentIntensityInletProcess, OmegaTurbulentMixingLengthInletProcess):
+            k = 1.5 (I |u|)^2,        omega = sqrt(k) / (C_mu^0.25 L)
+        The adjoint holds k and omega fixed on the inlet, so VELOCITY_SENSITIVITY misses the chain term:
+            dJ/du = dJ/du|_(k, omega fixed) + dJ/dk dk/du + dJ/domega domega/du
+        with
+            dk/du     = 3 I^2 u                = 2 k u / |u|^2
+            domega/du = omega / (2 k) dk/du    = omega u / |u|^2
+        so that
+            dJ/du += u (2 k dJ/dk + omega dJ/domega) / |u|^2
+        The right-hand forms need only the nodal values, not I, L or C_mu.
+        Assumes that both processes act on the sensitivity model part and that k, omega are above the processes' min values.
+        """
+        for node in self.__GetSensitivityModelPart().Nodes:
+            u = node.GetSolutionStepValue(Kratos.VELOCITY)
+            u_squared = u[0] ** 2 + u[1] ** 2 + u[2] ** 2
+            if u_squared == 0.0:
+                continue
+            k = node.GetSolutionStepValue(KratosRANS.TURBULENT_KINETIC_ENERGY)
+            omega = node.GetSolutionStepValue(KratosRANS.TURBULENT_SPECIFIC_ENERGY_DISSIPATION_RATE)
+            dJ_dk = node.GetSolutionStepValue(KratosRANS.TURBULENT_KINETIC_ENERGY_SENSITIVITY)
+            dJ_domega = node.GetSolutionStepValue(KratosRANS.TURBULENT_SPECIFIC_ENERGY_DISSIPATION_RATE_SENSITIVITY)
+
+            factor = (2.0 * k * dJ_dk + omega * dJ_domega) / u_squared
+            dJ_du = node.GetSolutionStepValue(KratosRANS.VELOCITY_SENSITIVITY)
+            node.SetSolutionStepValue(KratosRANS.VELOCITY_SENSITIVITY, dJ_du + u * factor)
+
+    def GetGradient(self, sensitivity_variable: SupportedSensitivityFieldVariableTypes, gradient_tensor_adaptor: Kratos.TensorAdaptors.DoubleTensorAdaptor) -> None:
+        model_part = self.__GetSensitivityModelPart()
 
         if isinstance(gradient_tensor_adaptor.GetContainer(), Kratos.NodesArray):
             temp_ta = Kratos.TensorAdaptors.HistoricalVariableTensorAdaptor(model_part.Nodes, sensitivity_variable)
