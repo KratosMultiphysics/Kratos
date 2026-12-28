@@ -26,10 +26,6 @@
 
 namespace Kratos {
 
-namespace {
-    std::once_flag flag_once;
-}
-
 
 int ParallelUtilities::GetNumThreads()
 {
@@ -124,30 +120,13 @@ int ParallelUtilities::InitializeNumberOfThreads()
 
 LockObject& ParallelUtilities::GetGlobalLock()
 {
-    if (!mspGlobalLock) {
-        std::call_once(flag_once, [](){
-            static LockObject global_lock;
-            mspGlobalLock = &global_lock;
-        });
-    }
-
-    return *mspGlobalLock;
+    static LockObject global_lock;
+    return global_lock;
 }
 int& ParallelUtilities::GetNumberOfThreads()
 {
-    if (!mspNumThreads) {
-        KRATOS_CRITICAL_SECTION
-        if (!mspNumThreads) {
-            static int num_threads;
-            num_threads = InitializeNumberOfThreads();
-            mspNumThreads = &num_threads;
-        }
-    }
-
-    return *mspNumThreads;
+    static int num_threads = InitializeNumberOfThreads();
+    return num_threads;
 }
-
-LockObject* ParallelUtilities::mspGlobalLock = nullptr;
-int* ParallelUtilities::mspNumThreads = nullptr;
 
 }  // namespace Kratos.
