@@ -500,7 +500,7 @@ void TwoEquationTurbulenceModelAdjointElement<TDim, TNumNodes, TAdjointElementDa
 
         // now need to take a sub set of this matrix
         for (IndexType i_node = 0; i_node < TNumNodes; ++i_node) {
-            const BoundedVector<double, TElementLocalSize>& row_values = row(lhs, i_node * TBlockSize + TDim);
+            const BoundedVector<double, TElementLocalSize>& row_values = row(lhs, i_node * TBlockSize + TDim + 1); // block = [u (TDim), p, k, omega]: k row is TDim + 1 (TDim is p)
             AssembleSubVectorToMatrix(rOutput, i_node , 0, row_values);
         }
         KRATOS_WATCH(rSensitivityVariable)
@@ -520,7 +520,7 @@ void TwoEquationTurbulenceModelAdjointElement<TDim, TNumNodes, TAdjointElementDa
 
         // now need to take a sub set of this matrix
         for (IndexType i_node = 0; i_node < TNumNodes; ++i_node) {
-            const BoundedVector<double, TElementLocalSize>& row_values = row(lhs, i_node * TBlockSize + TDim + 1);
+            const BoundedVector<double, TElementLocalSize>& row_values = row(lhs, i_node * TBlockSize + TDim + 2); // block = [u (TDim), p, k, omega]: omega row is TDim + 2
             AssembleSubVectorToMatrix(rOutput, i_node , 0, row_values);
         }
         KRATOS_WATCH(rSensitivityVariable)
