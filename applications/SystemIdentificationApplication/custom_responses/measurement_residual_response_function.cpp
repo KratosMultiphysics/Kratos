@@ -101,6 +101,11 @@ void MeasurementResidualResponseFunction::AddSensor(Sensor::Pointer pSensor)
     KRATOS_ERROR_IF_NOT(pSensor->GetNode()->Has(SENSOR_MEASURED_VALUE))
         << pSensor->GetName() << " does not have the SENSOR_MEASURED_VALUE defined.\n";
 
+    // the residuals are divided by the normalization factor, hence no normalization means 1.0
+    if (!pSensor->GetNode()->Has(SENSOR_NORMALIZATION_FACTOR)) {
+        pSensor->GetNode()->SetValue(SENSOR_NORMALIZATION_FACTOR, 1.0);
+    }
+
     mpSensorsList.push_back(pSensor);
 
     KRATOS_CATCH("");
@@ -156,10 +161,7 @@ double MeasurementResidualResponseFunction::CalculateValue(ModelPart& rModelPart
         p_sensor->GetNode()->SetValue(SENSOR_ERROR, current_sensor_error);
         p_sensor->GetNode()->SetValue(SENSOR_RELATIVE_ERROR, current_sensor_error / p_sensor->GetNode()->GetValue(SENSOR_MEASURED_VALUE));
 
-        // unnormalized
-        sum += ( std::pow( 0.5 * pow(current_sensor_error, 2) * p_sensor->GetWeight(), mPCoefficient ) );
-        // normalized
-        //sum += ( std::pow( 0.5 * pow(current_sensor_error / p_sensor->GetNode()->GetValue(SENSOR_NORMALIZATION_FACTOR), 2) * p_sensor->GetWeight(), mPCoefficient ) );
+        sum += ( std::pow( 0.5 * pow(current_sensor_error / p_sensor->GetNode()->GetValue(SENSOR_NORMALIZATION_FACTOR), 2) * p_sensor->GetWeight(), mPCoefficient ) );
     }
 
     mC1 = std::pow( sum, 1 / mPCoefficient - 1 ) / std::pow(2, mPCoefficient - 1);
@@ -187,11 +189,7 @@ void MeasurementResidualResponseFunction::CalculateDerivative(
 
     for (auto& p_sensor : mpSensorsList) {
         TCalculationType::Calculate(*p_sensor, local_sensor_response_gradient, rResidualGradient, rArgs...);
-        // unnormalized
-        noalias(rResponseGradient) += local_sensor_response_gradient * mC1 * (std::pow(p_sensor->GetWeight(), mPCoefficient) * std::pow(p_sensor->GetNode()->GetValue(SENSOR_ERROR), mPCoefficient * 2 - 1 ) );
-        // normalized
-        //noalias(rResponseGradient) += local_sensor_response_gradient * mC1 * (std::pow(p_sensor->GetWeight(), mPCoefficient) * (1 / std::pow( p_sensor->GetNode()->GetValue(SENSOR_NORMALIZATION_FACTOR), 2 * mPCoefficient )) * std::pow(p_sensor->GetNode()->GetValue(SENSOR_ERROR), mPCoefficient * 2 - 1 ) );
-        //KRATOS_WATCH(p_sensor->GetNode()->GetValue(SENSOR_NORMALIZATION_FACTOR))
+        noalias(rResponseGradient) += local_sensor_response_gradient * mC1 * (std::pow(p_sensor->GetWeight(), mPCoefficient) * (1 / std::pow( p_sensor->GetNode()->GetValue(SENSOR_NORMALIZATION_FACTOR), 2 * mPCoefficient )) * std::pow(p_sensor->GetNode()->GetValue(SENSOR_ERROR), mPCoefficient * 2 - 1 ) );
     }
 
     KRATOS_CATCH("");

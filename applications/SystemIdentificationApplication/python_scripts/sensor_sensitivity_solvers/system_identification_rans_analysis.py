@@ -27,6 +27,7 @@ class SensorSensitivityAdjointRANSSolver(AdjointRANSSolver):
 
         for i, sensor in enumerate(temp_list_of_sensors):
             sensor.GetNode().SetValue(KratosSI.SENSOR_MEASURED_VALUE, self.list_of_sensors[i].GetNode().GetValue(KratosSI.SENSOR_MEASURED_VALUE))
+            sensor.GetNode().SetValue(KratosSI.SENSOR_NORMALIZATION_FACTOR, self.list_of_sensors[i].GetNode().GetValue(KratosSI.SENSOR_NORMALIZATION_FACTOR))
             measurement_residual.AddSensor(sensor)
 
         super().Initialize()
