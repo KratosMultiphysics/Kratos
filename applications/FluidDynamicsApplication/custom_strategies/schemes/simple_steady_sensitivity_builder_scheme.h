@@ -706,7 +706,10 @@ private:
                 }
             }
         } else {
-            const IndexType derivatives_size = number_of_nodes * mDimension;
+            // rows = number of design values of this entity: nodes * dim for vector variables (e.g. VELOCITY_SENSITIVITY),
+            // nodes for scalar variables (e.g. TURBULENT_KINETIC_ENERGY_SENSITIVITY). Was number_of_nodes * mDimension for all,
+            // which left uninitialized rows for scalar variables and scrambled their assembly (data_size = 2 instead of 1).
+            const IndexType derivatives_size = rEntityResidualDerivatives.size1();
             if (rEntityRotatedResidualDerivatives.size1() != derivatives_size || rEntityRotatedResidualDerivatives.size2() != residuals_size) {
                 rEntityRotatedResidualDerivatives.resize(derivatives_size, residuals_size, false);
             }
