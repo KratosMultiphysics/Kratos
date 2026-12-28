@@ -259,6 +259,7 @@ protected:
     IndexType mMaxIterationsNumber;                 //< The maximum number of iterations considered
     int mVerbosity;                                 //< The versoisty level
     std::optional<int> mBlockSize;                  //< The size of the dof block
+    bool mBlockSizeIsAutoDetected = false;          //< If the block size was detected (and not user-defined), so it is re-detected for every system
     SizeType mGMRESSize;                            //< The size of the GMRES
     SizeType mCoarseEnough;                         //< The level of coarsening allowed
     bool mFallbackToGMRES;                          //< Of consider GMRES as fallback (TODO: Local flag?)

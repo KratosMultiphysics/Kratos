@@ -46,8 +46,8 @@ template <typename TGeometry>
 Element::Pointer Create3DDiffOrderElement(std::size_t NumberOfNodes)
 {
     return make_intrusive<SmallStrainUPwDiffOrderElement>(
-        1, std::make_shared<TGeometry>(CreateDummyNodes(NumberOfNodes)), std::make_shared<Properties>(0),
-        std::make_unique<ThreeDimensionalStressState>(), nullptr);
+        1, std::make_shared<TGeometry>(CreateDummyNodes(NumberOfNodes)),
+        std::make_shared<Properties>(0), std::make_unique<ThreeDimensionalStressState>(), nullptr);
 }
 
 } // namespace
@@ -73,13 +73,15 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Values(
         std::make_tuple(ElementSetupUtilities::Create2D3NElement(), GeometryData::IntegrationMethod::GI_GAUSS_2),
         std::make_tuple(ElementSetupUtilities::Create2D6NElement(), GeometryData::IntegrationMethod::GI_GAUSS_2),
-        std::make_tuple(ElementSetupUtilities::Create2D8NElement(CreateDummyNodes(8), std::make_shared<Properties>(0)),
+        std::make_tuple(ElementSetupUtilities::Create2D8NElement(CreateDummyNodes(8),
+                                                                 std::make_shared<Properties>(0)),
                         GeometryData::IntegrationMethod::GI_GAUSS_2),
         std::make_tuple(Create2D9NDiffOrderElement(), GeometryData::IntegrationMethod::GI_GAUSS_3),
         std::make_tuple(ElementSetupUtilities::Create2D10NElement(), GeometryData::IntegrationMethod::GI_GAUSS_4),
         std::make_tuple(ElementSetupUtilities::Create2D15NElement(), GeometryData::IntegrationMethod::GI_GAUSS_5),
         std::make_tuple(ElementSetupUtilities::Create3D10NElement(), GeometryData::IntegrationMethod::GI_GAUSS_2),
         std::make_tuple(Create3DDiffOrderElement<Hexahedra3D20<Node>>(20), GeometryData::IntegrationMethod::GI_GAUSS_2),
-        std::make_tuple(Create3DDiffOrderElement<Hexahedra3D27<Node>>(27), GeometryData::IntegrationMethod::GI_GAUSS_3)));
+        std::make_tuple(Create3DDiffOrderElement<Hexahedra3D27<Node>>(27),
+                        GeometryData::IntegrationMethod::GI_GAUSS_3)));
 
 } // namespace Kratos::Testing
