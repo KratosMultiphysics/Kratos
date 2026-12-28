@@ -23,6 +23,28 @@ def FilterRadiusFactory(model_part: Kratos.ModelPart, container_type: Kratos.Glo
             return Kratos.TensorAdaptors.DoubleTensorAdaptor(model_part.Elements, Kratos.DoubleNDData([model_part.NumberOfElements()], filter_radius_settings["filter_radius"].GetDouble()), copy=False)
         else:
             raise RuntimeError(f"Unsupported container_type.")
+    elif filter_radius_type == "adaptive" and filter_radius_settings.Has("filter_radius_profile") and filter_radius_settings["filter_radius_profile"].GetString() == "linear":
+        # radius grows linearly from filter_radius_min at y = 0 to filter_radius_max at the highest node
+        defaults = Kratos.Parameters("""{
+            "filter_radius_type": "adaptive",
+            "filter_radius_profile": "linear",
+            "adaptive_filter_settings":{
+                "filter_radius_min": 1e-8,
+                "filter_radius_max": 1e-6
+            }
+        }""")
+        filter_radius_settings.ValidateAndAssignDefaults(defaults)
+        adaptive_filter_settings = filter_radius_settings["adaptive_filter_settings"]
+        adaptive_filter_settings.ValidateAndAssignDefaults(defaults["adaptive_filter_settings"])
+        filter_radius_min = adaptive_filter_settings["filter_radius_min"].GetDouble()
+        filter_radius_max = adaptive_filter_settings["filter_radius_max"].GetDouble()
+
+        if container_type == Kratos.Globals.DataLocation.NodeHistorical or container_type == Kratos.Globals.DataLocation.NodeNonHistorical:
+            y = np.array([node.Y for node in model_part.Nodes])
+            radius_vector = filter_radius_min + (filter_radius_max - filter_radius_min) * y / y.max()
+            return Kratos.TensorAdaptors.DoubleTensorAdaptor(model_part.Nodes, Kratos.DoubleNDData(radius_vector), copy=False)
+        else:
+            raise RuntimeError(f"Unsupported container_type = \"{container_type}\" for adaptive filter radius. Currently only supports NodeHistorical and NodeNonHistorical.")
     elif filter_radius_type == "adaptive":
         defaults = Kratos.Parameters("""{
             "filter_radius_type": "adaptive",
@@ -36,7 +58,7 @@ def FilterRadiusFactory(model_part: Kratos.ModelPart, container_type: Kratos.Glo
         }""")
         filter_radius_settings.ValidateAndAssignDefaults(defaults)
         if filter_radius_settings["filter_radius_profile"].GetString() != "ABL":
-            raise RuntimeError(f"Unsupported filter_radius_profile = \"{filter_radius_settings['filter_radius_profile'].GetString()}\". Currently only \"ABL\" is supported.")
+            raise RuntimeError(f"Unsupported filter_radius_profile = \"{filter_radius_settings['filter_radius_profile'].GetString()}\". Supported profiles are \"ABL\" and \"linear\".")
         adaptive_filter_settings = filter_radius_settings["adaptive_filter_settings"]
         adaptive_filter_settings.ValidateAndAssignDefaults(defaults["adaptive_filter_settings"])
         filter_radius_exponent = adaptive_filter_settings["filter_radius_exponent"].GetDouble()
