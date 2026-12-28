@@ -503,8 +503,6 @@ void TwoEquationTurbulenceModelAdjointElement<TDim, TNumNodes, TAdjointElementDa
             const BoundedVector<double, TElementLocalSize>& row_values = row(lhs, i_node * TBlockSize + TDim + 1); // block = [u (TDim), p, k, omega]: k row is TDim + 1 (TDim is p)
             AssembleSubVectorToMatrix(rOutput, i_node , 0, row_values);
         }
-        KRATOS_WATCH(rSensitivityVariable)
-        KRATOS_WATCH(rOutput)
     } else if (rSensitivityVariable == TURBULENT_SPECIFIC_ENERGY_DISSIPATION_RATE_SENSITIVITY) {
         if (rOutput.size1() != TNumNodes || rOutput.size2() != TElementLocalSize) {
             rOutput.resize(TNumNodes, TElementLocalSize, false);
@@ -523,8 +521,6 @@ void TwoEquationTurbulenceModelAdjointElement<TDim, TNumNodes, TAdjointElementDa
             const BoundedVector<double, TElementLocalSize>& row_values = row(lhs, i_node * TBlockSize + TDim + 2); // block = [u (TDim), p, k, omega]: omega row is TDim + 2
             AssembleSubVectorToMatrix(rOutput, i_node , 0, row_values);
         }
-        KRATOS_WATCH(rSensitivityVariable)
-        KRATOS_WATCH(rOutput)
     }
      else {
         KRATOS_ERROR << "Sensitivity variable " << rSensitivityVariable
@@ -554,9 +550,6 @@ void TwoEquationTurbulenceModelAdjointElement<TDim, TNumNodes, TAdjointElementDa
         if (rOutput.size1() != TCoordLocalSize || rOutput.size2() != TElementLocalSize) {
             rOutput.resize(TCoordLocalSize, TElementLocalSize, false);
         }
-        KRATOS_WATCH(TDim)
-        KRATOS_WATCH(TCoordLocalSize)
-        KRATOS_WATCH(TElementLocalSize)
 
         rOutput.clear();
 
