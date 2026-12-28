@@ -45,17 +45,17 @@ class ImposeWaterLoadsConditionProcess(KratosMultiphysics.Process):
                 model_part, joint_model_part, self._UpliftProcessSettings(settings))
             self.components_process_list.append(uplift_process)
 
-            coupling_settings = self._CreateUpliftCouplingSettings(settings)
-            if coupling_settings["enabled"].GetBool():
-                self.uplift_coupling_data.append(
-                    {
-                        "process": uplift_process,
-                        "model_part": model_part,
-                        "variable": KratosMultiphysics.KratosGlobals.GetVariable(
-                            settings["variable_name"].GetString()),
-                        "settings": coupling_settings,
-                    }
-                )
+            coupling_settings, coupling_mode = self._CreateUpliftCouplingSettings(settings)
+            self.uplift_coupling_data.append(
+                {
+                    "process": uplift_process,
+                    "model_part": model_part,
+                    "variable": KratosMultiphysics.KratosGlobals.GetVariable(
+                        settings["variable_name"].GetString()),
+                    "settings": coupling_settings,
+                    "mode": coupling_mode,
+                }
+            )
 
         if "CircularUpliftSurfacePressure3D" in settings["model_part_name"].GetString():
 
@@ -79,11 +79,13 @@ class ImposeWaterLoadsConditionProcess(KratosMultiphysics.Process):
 
     @staticmethod
     def _CreateUpliftCouplingSettings(settings):
-        """Return the coupling settings with defaults applied.
+        """Return the coupling settings and how ``enabled`` was selected.
 
-        The coupling is enabled by default. It requires a quasi-static
-        Newton-Raphson mechanical solve (dynamic and arc-length are rejected)
-        and all straight uplift processes must share identical settings.
+        A missing coupling block, or a block without ``enabled``, uses the
+        automatic policy: the analysis enables coupling only for supported
+        configurations and otherwise keeps one-way uplift pressure. An
+        explicit ``enabled`` value is never overridden. All straight uplift
+        processes must share identical effective settings.
         """
         coupling_settings = KratosMultiphysics.Parameters(
             """
@@ -98,11 +100,16 @@ class ImposeWaterLoadsConditionProcess(KratosMultiphysics.Process):
                 "echo_level"                      : 0
             }
             """)
+        coupling_mode = "automatic"
         if settings.Has("hydro_mechanical_coupling"):
             user_settings = settings["hydro_mechanical_coupling"]
+            if user_settings.Has("enabled"):
+                coupling_mode = (
+                    "enabled" if user_settings["enabled"].GetBool()
+                    else "disabled")
             user_settings.ValidateAndAssignDefaults(coupling_settings)
             coupling_settings = user_settings
-        return coupling_settings
+        return coupling_settings, coupling_mode
 
     def GetUpliftCouplingData(self):
         """Return the description of the straight-uplift processes that must be

@@ -289,7 +289,8 @@ class DamThermoMechanicSolver(object):
         """
         from KratosMultiphysics.DamApplication import dam_uplift_coupling_utility
         dam_uplift_coupling_utility.ValidateMechanicalSettings(
-            self.settings["mechanical_solver_settings"])
+            self.settings["mechanical_solver_settings"],
+            self.settings["solver_type"].GetString())
 
         if self.settings["thermal_solver_settings"]["clear_storage"].GetBool():
             self.Thermal_Solver.Clear()
@@ -299,7 +300,8 @@ class DamThermoMechanicSolver(object):
         self.Thermal_Solver.Solve()
 
         return dam_uplift_coupling_utility.SolveMechanicalStepWithUpliftCoupling(
-            self.Mechanical_Solver, update_uplift, coupling_settings)
+            self.Mechanical_Solver, update_uplift, coupling_settings,
+            self.main_model_part.ProcessInfo[KratosMultiphysics.TIME])
 
     # solve :: sequential calls
 

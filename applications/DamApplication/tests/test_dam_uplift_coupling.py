@@ -1,5 +1,7 @@
 import math
+import json
 import os
+import tempfile
 
 import KratosMultiphysics as KM
 import KratosMultiphysics.PoromechanicsApplication as KratosPoro
@@ -18,6 +20,135 @@ _WATER_LOAD = 1000.0    # per unit length, downstream
 _WATER_LEVEL = 0.2      # specific weight 10000 -> p0 = 2000 Pa
 _SPECIFIC_WEIGHT = 10000.0
 _LENGTH = 4.0
+
+
+def _WriteTwoRegionModel(file_name):
+    """Write two disconnected 4x2 dam blocks with independent joints.
+
+    Region A is at y in [0, 2]; region B is at y in [5, 7] so both keep the
+    same local upstream x=0 used by the fixture. Each block has its own joint
+    element group (JointA/JointB) and its own uplift line group.
+    """
+    lines = []
+
+    def add(text=""):
+        lines.append(text)
+
+    add("Begin ModelPartData")
+    add("End ModelPartData")
+    add("Begin Properties 0")
+    add("End Properties")
+    add("Begin Properties 1")
+    add("DENSITY 0.0")
+    add("YOUNG_MODULUS 1.0e7")
+    add("POISSON_RATIO 0.0")
+    add("CONSTITUTIVE_LAW_NAME LinearElasticPlaneStrain2DLaw")
+    add("End Properties")
+    add("Begin Properties 2")
+    add("NORMAL_STIFFNESS 3.0e5")
+    add("SHEAR_STIFFNESS 3.0e5")
+    add("PENALTY_STIFFNESS 1.0e6")
+    add("INITIAL_JOINT_WIDTH 0.0")
+    add("THICKNESS 1.0")
+    add("CONSTITUTIVE_LAW_NAME ElasticCohesive2DLaw")
+    add("End Properties")
+
+    add("Begin Nodes")
+    for y_offset, base, fixed_base in [(0.0, 1, 101), (5.0, 21, 201)]:
+        for row in range(3):
+            for column in range(5):
+                node_id = base + row * 5 + column
+                add("{} {:.10f} {:.10f} 0.0".format(
+                    node_id, float(column), y_offset + row))
+        for column in range(5):
+            add("{} {:.10f} {:.10f} 0.0".format(
+                fixed_base + column, float(column), y_offset))
+    add("End Nodes")
+
+    add("Begin Elements SmallDisplacementThermoMechanicElement2D4N // Dam")
+    for base, element_base in [(1, 1), (21, 11)]:
+        for row in range(2):
+            for column in range(4):
+                n1 = base + row * 5 + column
+                add("{} 1 {} {} {} {}".format(
+                    element_base + row * 4 + column, n1, n1 + 1, n1 + 6, n1 + 5))
+    add("End Elements")
+
+    add("Begin Elements SmallDisplacementInterfaceElement2D4N // Joint")
+    for base, fixed_base, element_base in [(1, 101, 21), (21, 201, 31)]:
+        for column in range(4):
+            add("{} 2 {} {} {} {}".format(
+                element_base + column, fixed_base + column,
+                fixed_base + column + 1, base + column + 1, base + column))
+    add("End Elements")
+
+    add("Begin Conditions LineLoadCondition2D2N // Uplift")
+    for base, condition_base in [(1, 501), (21, 511)]:
+        for column in range(4):
+            add("{} 0 {} {}".format(
+                condition_base + column, base + column + 1, base + column))
+    add("End Conditions")
+
+    add("Begin Conditions LineLoadCondition2D2N // Top load")
+    for top_base, condition_base in [(11, 301), (31, 311)]:
+        for column in range(4):
+            add("{} 0 {} {}".format(
+                condition_base + column, top_base + column, top_base + column + 1))
+    add("End Conditions")
+
+    add("Begin Conditions LineLoadCondition2D2N // Upstream water load")
+    for base, condition_base in [(1, 401), (21, 411)]:
+        add("{} 0 {} {}".format(condition_base, base, base + 5))
+        add("{} 0 {} {}".format(condition_base + 1, base + 5, base + 10))
+    add("End Conditions")
+
+    add("Begin SubModelPart Parts_Dam")
+    add("Begin SubModelPartNodes")
+    lines.extend(str(node) for node in list(range(1, 16)) + list(range(21, 36)))
+    add("End SubModelPartNodes")
+    add("Begin SubModelPartElements")
+    lines.extend(str(element) for element in list(range(1, 9)) + list(range(11, 19)))
+    add("End SubModelPartElements")
+    add("End SubModelPart")
+
+    for name, nodes, elements in [
+            ("Parts_JointA", list(range(1, 6)) + list(range(101, 106)),
+             list(range(21, 25))),
+            ("Parts_JointB", list(range(21, 26)) + list(range(201, 206)),
+             list(range(31, 35)))]:
+        add("Begin SubModelPart " + name)
+        add("Begin SubModelPartNodes")
+        lines.extend(str(node) for node in nodes)
+        add("End SubModelPartNodes")
+        add("Begin SubModelPartElements")
+        lines.extend(str(element) for element in elements)
+        add("End SubModelPartElements")
+        add("End SubModelPart")
+
+    sub_model_parts = [
+        ("DISPLACEMENT_Fixed", list(range(101, 106)) + list(range(201, 206)), []),
+        ("StraightUpliftLinePressure2D_A", list(range(1, 6)),
+         list(range(501, 505))),
+        ("StraightUpliftLinePressure2D_B", list(range(21, 26)),
+         list(range(511, 515))),
+        ("LineLoad2D_TopLoad", list(range(11, 16)) + list(range(31, 36)),
+         list(range(301, 305)) + list(range(311, 315))),
+        ("LineLoad2D_WaterLoad", [1, 6, 11, 21, 26, 31],
+         [401, 402, 411, 412]),
+    ]
+    for name, nodes, conditions in sub_model_parts:
+        add("Begin SubModelPart " + name)
+        add("Begin SubModelPartNodes")
+        lines.extend(str(node) for node in nodes)
+        add("End SubModelPartNodes")
+        if conditions:
+            add("Begin SubModelPartConditions")
+            lines.extend(str(condition) for condition in conditions)
+            add("End SubModelPartConditions")
+        add("End SubModelPart")
+
+    with open(file_name, "w") as mdpa_file:
+        mdpa_file.write("\n".join(lines) + "\n")
 
 
 class _RecordingDamAnalysis(DamAnalysis):
@@ -84,6 +215,53 @@ class _ThermalCountingAnalysis(_RecordingDamAnalysis):
             self.solver.Thermal_Solver, self)
 
 
+class _ControlledProcessInfo:
+    def __init__(self, time, delta_time):
+        self._values = {
+            KM.TIME: time,
+            KM.DELTA_TIME: delta_time,
+        }
+
+    def __getitem__(self, key):
+        return self._values[key]
+
+
+class _ControlledModelPart:
+    def __init__(self, time, delta_time):
+        self.ProcessInfo = _ControlledProcessInfo(time, delta_time)
+
+
+class _ControlledMechanicalStrategy:
+    """Minimal Python strategy double for coupling controller tests."""
+
+    def __init__(self, outcomes, time=2.0, delta_time=0.5):
+        self._outcomes = list(outcomes)
+        self._model_part = _ControlledModelPart(time, delta_time)
+        self.events = []
+        self.solve_calls = 0
+        self.finalize_calls = 0
+
+    def GetModelPart(self):
+        return self._model_part
+
+    def InitializeSolutionStep(self):
+        self.events.append("InitializeSolutionStep")
+
+    def Predict(self):
+        self.events.append("Predict")
+
+    def SolveSolutionStep(self):
+        self.events.append("SolveSolutionStep")
+        self.solve_calls += 1
+        if not self._outcomes:
+            raise RuntimeError("No controlled mechanical outcome left")
+        return self._outcomes.pop(0)
+
+    def FinalizeSolutionStep(self):
+        self.events.append("FinalizeSolutionStep")
+        self.finalize_calls += 1
+
+
 class TestDamUpliftCoupling(KratosUnittest.TestCase):
     """Hydro-mechanical coupling between joint opening and uplift pressure.
 
@@ -144,6 +322,17 @@ class TestDamUpliftCoupling(KratosUnittest.TestCase):
                 coupling[name].SetInt(value)
             else:
                 coupling[name].SetDouble(value)
+            return
+        raise RuntimeError("No uplift process found")
+
+    def _RemoveCouplingBlock(self, parameters):
+        for i in range(parameters["loads_process_list"].size()):
+            process = parameters["loads_process_list"][i]
+            if "Uplift" not in process["process_name"].GetString():
+                continue
+            if process["Parameters"].Has("hydro_mechanical_coupling"):
+                process["Parameters"].RemoveValue(
+                    "hydro_mechanical_coupling")
             return
         raise RuntimeError("No uplift process found")
 
@@ -375,6 +564,144 @@ class TestDamUpliftCoupling(KratosUnittest.TestCase):
         message = str(context.exception)
         self.assertIn("did not converge", message)
         self.assertIn("NOT advanced", message)
+        self.assertIn("NOT called", message)
+
+    def test_mechanical_non_convergence_is_reported_without_finalizing(self):
+        from KratosMultiphysics.DamApplication.dam_uplift_coupling_utility import (
+            SolveMechanicalStepWithUpliftCoupling,
+        )
+
+        settings = KM.Parameters(
+            '{"max_iterations": 5, "echo_level": 0}')
+        strategy = _ControlledMechanicalStrategy(
+            [False], time=2.0, delta_time=0.5)
+        update_calls = []
+
+        def update_uplift(iteration):
+            update_calls.append(iteration)
+            return True, "hydraulic converged"
+
+        with self.assertRaises(RuntimeError) as context:
+            SolveMechanicalStepWithUpliftCoupling(
+                strategy, update_uplift, settings)
+
+        message = str(context.exception)
+        self.assertIn("mechanical convergence failure", message)
+        self.assertIn("mechanical", message)
+        self.assertIn("did not converge", message)
+        self.assertIn("physical time 2", message)
+        self.assertIn("delta_time 0.5", message)
+        self.assertIn("coupling iteration 1", message)
+        self.assertIn("FinalizeSolutionStep() was NOT called", message)
+        self.assertIn("constitutive history was not committed", message)
+        self.assertEqual(update_calls, [])
+        self.assertEqual(strategy.solve_calls, 1)
+        self.assertEqual(strategy.finalize_calls, 0)
+        self.assertNotIn("FinalizeSolutionStep", strategy.events)
+
+    def test_mechanical_failure_after_hydraulic_iteration_does_not_finalize(self):
+        from KratosMultiphysics.DamApplication.dam_uplift_coupling_utility import (
+            SolveMechanicalStepWithUpliftCoupling,
+        )
+
+        settings = KM.Parameters(
+            '{"max_iterations": 5, "echo_level": 0}')
+        strategy = _ControlledMechanicalStrategy(
+            [True, False], time=3.0, delta_time=1.0)
+        update_calls = []
+
+        def update_uplift(iteration):
+            update_calls.append(iteration)
+            return False, "hydraulic not converged"
+
+        with self.assertRaises(RuntimeError) as context:
+            SolveMechanicalStepWithUpliftCoupling(
+                strategy, update_uplift, settings)
+
+        message = str(context.exception)
+        self.assertIn("mechanical", message)
+        self.assertIn("coupling iteration 2", message)
+        self.assertIn("physical time 3", message)
+        self.assertEqual(update_calls, [1])
+        self.assertEqual(strategy.solve_calls, 2)
+        self.assertEqual(strategy.finalize_calls, 0)
+
+    def test_hydraulic_non_convergence_message_and_no_finalize(self):
+        from KratosMultiphysics.DamApplication.dam_uplift_coupling_utility import (
+            SolveMechanicalStepWithUpliftCoupling,
+        )
+
+        settings = KM.Parameters(
+            '{"max_iterations": 2, "echo_level": 0}')
+        strategy = _ControlledMechanicalStrategy(
+            [True, True], time=4.0, delta_time=2.0)
+        update_calls = []
+
+        def update_uplift(iteration):
+            update_calls.append(iteration)
+            return False, "hydraulic not converged"
+
+        with self.assertRaises(RuntimeError) as context:
+            SolveMechanicalStepWithUpliftCoupling(
+                strategy, update_uplift, settings)
+
+        message = str(context.exception)
+        self.assertIn("hydraulic convergence failure", message)
+        self.assertIn("hydro-mechanical uplift coupling did not converge", message)
+        self.assertIn("physical time 4", message)
+        self.assertIn("delta_time 2", message)
+        self.assertIn("after 2 coupling iterations", message)
+        self.assertIn("NOT advanced", message)
+        self.assertEqual(update_calls, [1, 2])
+        self.assertEqual(strategy.finalize_calls, 0)
+
+    def test_converged_mechanical_and_hydraulic_loop_finalizes_once(self):
+        from KratosMultiphysics.DamApplication.dam_uplift_coupling_utility import (
+            SolveMechanicalStepWithUpliftCoupling,
+        )
+
+        settings = KM.Parameters(
+            '{"max_iterations": 5, "echo_level": 0}')
+        strategy = _ControlledMechanicalStrategy(
+            [True, True], time=5.0, delta_time=1.0)
+        update_results = [
+            (False, "dp=1.0 (tol 1e-6)"),
+            (True, "dp=0.0 (tol 1e-6)"),
+        ]
+
+        def update_uplift(iteration):
+            return update_results[iteration - 1]
+
+        iterations, metrics = SolveMechanicalStepWithUpliftCoupling(
+            strategy, update_uplift, settings)
+        self.assertEqual(iterations, 2)
+        self.assertEqual(metrics, "dp=0.0 (tol 1e-6)")
+        self.assertEqual(strategy.solve_calls, 2)
+        self.assertEqual(strategy.finalize_calls, 1)
+        self.assertEqual(
+            strategy.events,
+            ["InitializeSolutionStep", "Predict", "SolveSolutionStep",
+             "SolveSolutionStep", "FinalizeSolutionStep"])
+
+    def test_mechanical_non_convergence_is_reported_for_mechanical_and_thermo(self):
+        for parameter_file in (
+                "ProjectParameters.json",
+                "ProjectParameters_thermo.json"):
+            parameters = self._LoadParameters(parameter_file)
+            parameters["solver_settings"]["mechanical_solver_settings"][
+                "max_iteration"].SetInt(1)
+            with KratosUnittest.WorkFolderScope(_FIXTURE_DIR, __file__):
+                analysis = _RecordingDamAnalysis(KM.Model(), parameters)
+                with self.assertRaises(RuntimeError) as context:
+                    analysis.Run()
+            message = str(context.exception)
+            self.assertIn("mechanical", message)
+            self.assertIn("did not converge", message)
+            self.assertIn("physical time 1", message)
+            self.assertIn("coupling iteration 1", message)
+            self.assertIn("FinalizeSolutionStep() was NOT called", message)
+            self.assertEqual(analysis.coupled_history, [])
+            self.assertEqual(analysis.GetLastUpliftCouplingIterations(), 0)
 
     # ------------------------------------------------------------------
     # Benchmark F: pressure relaxation
@@ -534,12 +861,14 @@ class TestDamUpliftCoupling(KratosUnittest.TestCase):
         parameters = self._BaselineParameters()
         parameters["solver_settings"]["mechanical_solver_settings"][
             "solution_type"].SetString("Dynamic")
+        self._SetCouplingSetting(parameters, "enabled", True)
 
         with KratosUnittest.WorkFolderScope(_FIXTURE_DIR, __file__):
             with self.assertRaises(RuntimeError) as context:
                 self._Run(parameters)
 
         message = str(context.exception)
+        self.assertIn("explicitly enabled", message)
         self.assertIn("Quasi-Static", message)
         self.assertIn("Dynamic", message)
 
@@ -552,14 +881,334 @@ class TestDamUpliftCoupling(KratosUnittest.TestCase):
         mechanical.AddEmptyValue("desired_iterations").SetInt(4)
         mechanical.AddEmptyValue("max_radius_factor").SetDouble(20.0)
         mechanical.AddEmptyValue("min_radius_factor").SetDouble(0.5)
+        self._SetCouplingSetting(parameters, "enabled", True)
 
         with KratosUnittest.WorkFolderScope(_FIXTURE_DIR, __file__):
             with self.assertRaises(RuntimeError) as context:
                 self._Run(parameters)
 
         message = str(context.exception)
+        self.assertIn("explicitly enabled", message)
         self.assertIn("Newton-Raphson", message)
         self.assertIn("Arc-Length", message)
+
+    # ------------------------------------------------------------------
+    # Compatibility policy: missing block / omitted enabled = Automatic
+    # ------------------------------------------------------------------
+
+    def test_quasi_static_without_coupling_block_uses_automatic_coupled_path(self):
+        parameters = self._BaselineParameters()
+        self._RemoveCouplingBlock(parameters)
+
+        with KratosUnittest.WorkFolderScope(_FIXTURE_DIR, __file__):
+            analysis = self._Run(parameters, _RecordingDamAnalysis)
+
+        self.assertTrue(analysis._use_uplift_coupling)
+        self.assertEqual(len(analysis.uplift_coupling_data), 1)
+        self.assertTrue(
+            analysis.uplift_coupling_data[0]["settings"]["enabled"].GetBool())
+
+        state = analysis.coupled_history[-1]
+        self.assertAlmostEqual(state["front"], 3.0, delta=1.0e-12)
+        for actual, reference in zip(
+                state["pressures"], [2000.0, 2000.0, 2000.0, 2000.0, 0.0]):
+            self.assertAlmostEqual(actual, reference, delta=1.0e-9)
+        self.assertGreaterEqual(state["iterations"], 2)
+        self._AssertAnalysisConsistent(analysis, 3.0)
+
+    def test_thermo_mechanical_without_coupling_block_uses_automatic_coupled_path(self):
+        parameters = self._LoadParameters("ProjectParameters_thermo.json")
+        parameters["problem_data"]["end_time"].SetDouble(3.0)
+        parameters["problem_data"]["time_step"].SetDouble(1.0)
+        self._RemoveCouplingBlock(parameters)
+
+        with KratosUnittest.WorkFolderScope(_FIXTURE_DIR, __file__):
+            analysis = self._Run(parameters, _ThermalCountingAnalysis)
+
+        self.assertTrue(analysis._use_uplift_coupling)
+        self.assertEqual(len(analysis.uplift_coupling_data), 1)
+        self.assertEqual(analysis.thermal_solve_count, 3)
+        state = analysis.coupled_history[-1]
+        self.assertAlmostEqual(state["front"], 3.0, delta=1.0e-12)
+        for actual, reference in zip(
+                state["pressures"], [2000.0, 2000.0, 2000.0, 2000.0, 0.0]):
+            self.assertAlmostEqual(actual, reference, delta=1.0e-9)
+        self._AssertAnalysisConsistent(analysis, 3.0)
+
+    def _RunDynamicAutomaticCase(self, parameters):
+        mechanical = parameters["solver_settings"]["mechanical_solver_settings"]
+        mechanical["solution_type"].SetString("Dynamic")
+        mechanical["scheme_type"].SetString("Bossak")
+        with KratosUnittest.WorkFolderScope(_FIXTURE_DIR, __file__):
+            analysis = self._Run(parameters, _RecordingDamAnalysis)
+        self.assertFalse(analysis._use_uplift_coupling)
+        self.assertEqual(analysis.uplift_coupling_data, [])
+        self.assertEqual(analysis.GetLastUpliftCouplingIterations(), 0)
+        return analysis
+
+    def test_dynamic_without_coupling_block_uses_automatic_one_way(self):
+        parameters = self._BaselineParameters()
+        self._RemoveCouplingBlock(parameters)
+        analysis = self._RunDynamicAutomaticCase(parameters)
+        state = analysis._CoupledState()
+        self.assertIsNone(state["front"])
+        for actual, reference in zip(
+                state["pressures"], [2000.0, 1500.0, 1000.0, 500.0, 0.0]):
+            self.assertAlmostEqual(actual, reference, delta=1.0e-9)
+
+    def test_dynamic_with_block_without_enabled_uses_automatic_one_way(self):
+        parameters = self._BaselineParameters()
+        # The fixture block omits 'enabled': it must follow the automatic
+        # policy just like a completely missing coupling block.
+        self.assertFalse(
+            parameters["loads_process_list"][2]["Parameters"][
+                "hydro_mechanical_coupling"].Has("enabled"))
+        analysis = self._RunDynamicAutomaticCase(parameters)
+        state = analysis._CoupledState()
+        self.assertIsNone(state["front"])
+        for actual, reference in zip(
+                state["pressures"], [2000.0, 1500.0, 1000.0, 500.0, 0.0]):
+            self.assertAlmostEqual(actual, reference, delta=1.0e-9)
+
+    def test_explicitly_disabled_coupling_uses_one_way_formulation(self):
+        parameters = self._BaselineParameters()
+        self._SetCouplingSetting(parameters, "enabled", False)
+
+        with KratosUnittest.WorkFolderScope(_FIXTURE_DIR, __file__):
+            analysis = self._Run(parameters, _RecordingDamAnalysis)
+
+        self.assertFalse(analysis._use_uplift_coupling)
+        self.assertEqual(analysis.uplift_coupling_data, [])
+        self.assertEqual(analysis.GetLastUpliftCouplingIterations(), 0)
+        state = analysis._CoupledState()
+        self.assertIsNone(state["front"])
+        for actual, reference in zip(
+                state["pressures"], [2000.0, 1500.0, 1000.0, 500.0, 0.0]):
+            self.assertAlmostEqual(actual, reference, delta=1.0e-9)
+
+    def test_multiple_straight_uplift_processes_with_consistent_effective_settings(self):
+        parameters = self._BaselineParameters()
+        duplicate = None
+        for i in range(parameters["loads_process_list"].size()):
+            process = parameters["loads_process_list"][i]
+            if "Uplift" in process["process_name"].GetString():
+                duplicate = KM.Parameters(process.WriteJsonString())
+                break
+        self.assertIsNotNone(duplicate)
+        # One process keeps the fixture block without 'enabled' (Automatic),
+        # the duplicate has no block at all (also Automatic). Both must
+        # resolve to the same effective coupled settings in a QS analysis.
+        duplicate["Parameters"].RemoveValue("hydro_mechanical_coupling")
+        parameters["loads_process_list"].Append(duplicate)
+
+        with KratosUnittest.WorkFolderScope(_FIXTURE_DIR, __file__):
+            analysis = self._Run(parameters, _RecordingDamAnalysis)
+
+        self.assertTrue(analysis._use_uplift_coupling)
+        self.assertEqual(len(analysis.uplift_coupling_data), 2)
+        reference = analysis.uplift_coupling_data[0]["settings"].WriteJsonString()
+        for entry in analysis.uplift_coupling_data:
+            self.assertTrue(entry["settings"]["enabled"].GetBool())
+            self.assertEqual(
+                entry["settings"].WriteJsonString(), reference)
+        state = analysis.coupled_history[-1]
+        self.assertAlmostEqual(state["front"], 3.0, delta=1.0e-12)
+        for actual, reference_pressure in zip(
+                state["pressures"], [2000.0, 2000.0, 2000.0, 2000.0, 0.0]):
+            self.assertAlmostEqual(actual, reference_pressure, delta=1.0e-9)
+        self._AssertAnalysisConsistent(analysis, 3.0)
+
+    def test_two_independent_uplift_regions_use_their_joint_groups(self):
+        fixture = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), _FIXTURE_DIR,
+            "ProjectParameters.json")
+        with open(fixture) as fixture_file:
+            settings = json.load(fixture_file)
+
+        settings["problem_data"]["problem_name"] = "two_regions"
+        settings["solver_settings"]["model_import_settings"][
+            "input_filename"] = "two_regions"
+        settings["solver_settings"]["processes_sub_model_part_list"] = [
+            "DISPLACEMENT_Fixed",
+            "StraightUpliftLinePressure2D_A",
+            "StraightUpliftLinePressure2D_B",
+            "LineLoad2D_TopLoad",
+            "LineLoad2D_WaterLoad",
+        ]
+        mechanical = settings["solver_settings"]["mechanical_solver_settings"]
+        mechanical["problem_domain_sub_model_part_list"] = [
+            "Parts_Dam", "Parts_JointA", "Parts_JointB"]
+        mechanical["body_domain_sub_model_part_list"] = [
+            "Parts_Dam", "Parts_JointA", "Parts_JointB"]
+        mechanical["mechanical_loads_sub_model_part_list"] = [
+            "StraightUpliftLinePressure2D_A",
+            "StraightUpliftLinePressure2D_B",
+            "LineLoad2D_TopLoad",
+            "LineLoad2D_WaterLoad",
+        ]
+
+        top_load, water_load, uplift_a = settings["loads_process_list"][:3]
+        top_load["Parameters"]["model_part_name"] = (
+            "MainModelPart.LineLoad2D_TopLoad")
+        water_load["Parameters"]["model_part_name"] = (
+            "MainModelPart.LineLoad2D_WaterLoad")
+        uplift_a["Parameters"]["model_part_name"] = (
+            "MainModelPart.StraightUpliftLinePressure2D_A")
+        uplift_a["Parameters"]["joint_group_name"] = "JointA"
+
+        uplift_b = json.loads(json.dumps(uplift_a))
+        uplift_b["Parameters"]["model_part_name"] = (
+            "MainModelPart.StraightUpliftLinePressure2D_B")
+        uplift_b["Parameters"]["joint_group_name"] = "JointB"
+        uplift_b["Parameters"]["Water_level"] = 0.08
+        uplift_b["Parameters"][
+            "Reservoir_Bottom_Coordinate_in_Gravity_Direction"] = 5.0
+        settings["loads_process_list"].append(uplift_b)
+
+        with tempfile.TemporaryDirectory() as working_directory:
+            _WriteTwoRegionModel(
+                os.path.join(working_directory, "two_regions.mdpa"))
+            with KratosUnittest.WorkFolderScope(working_directory, __file__):
+                analysis = self._Run(KM.Parameters(json.dumps(settings)))
+
+        self.assertTrue(analysis._use_uplift_coupling)
+        self.assertEqual(len(analysis.uplift_coupling_data), 2)
+        entries = {}
+        for entry in analysis.uplift_coupling_data:
+            name = entry["model_part"].Name
+            if name.endswith("_A"):
+                entries["A"] = entry
+            elif name.endswith("_B"):
+                entries["B"] = entry
+        self.assertEqual(sorted(entries), ["A", "B"])
+
+        reference = entries["A"]["settings"].WriteJsonString()
+        for label in ("A", "B"):
+            self.assertTrue(entries[label]["settings"]["enabled"].GetBool())
+            self.assertEqual(
+                entries[label]["settings"].WriteJsonString(), reference)
+
+        model_part = analysis.main_model_part
+        node_ids = {"A": list(range(1, 6)), "B": list(range(21, 26))}
+        element_ids = {"A": range(21, 25), "B": range(31, 35)}
+        fixed_ids = {"A": range(101, 106), "B": range(201, 206)}
+
+        pressures = {
+            label: [
+                model_part.GetNode(node_id).GetSolutionStepValue(
+                    KM.POSITIVE_FACE_PRESSURE)
+                for node_id in node_ids[label]
+            ]
+            for label in ("A", "B")
+        }
+        expected_pressures = {
+            "A": [2000.0, 2000.0, 2000.0, 2000.0, 0.0],
+            # Water level 0.08 with reservoir datum 5.0 -> p0 = 800 Pa;
+            # its crack front is at x=2 instead of x=3.
+            "B": [800.0, 800.0, 800.0, 400.0, 0.0],
+        }
+        for label in ("A", "B"):
+            for actual, expected in zip(
+                    pressures[label], expected_pressures[label]):
+                self.assertAlmostEqual(actual, expected, delta=1.0e-9)
+
+        fronts = {
+            label: entries[label]["process"].GetJointPosition()
+            for label in ("A", "B")
+        }
+        self.assertAlmostEqual(fronts["A"], 3.0, delta=1.0e-12)
+        self.assertAlmostEqual(fronts["B"], 2.0, delta=1.0e-12)
+
+        opening_max = {}
+        for label in ("A", "B"):
+            widths = []
+            for element_id in element_ids[label]:
+                widths.extend(model_part.GetElement(
+                    element_id).CalculateOnIntegrationPoints(
+                        KratosPoro.JOINT_WIDTH, model_part.ProcessInfo))
+            opening_max[label] = max(widths)
+        self.assertGreater(opening_max["A"], 0.0)
+        self.assertGreater(opening_max["B"], 0.0)
+        self.assertNotAlmostEqual(
+            opening_max["A"], opening_max["B"], delta=1.0e-5)
+
+        x_coordinates = [0.0, 1.0, 2.0, 3.0, 4.0]
+        top_load_per_block = _TOP_LOAD * _LENGTH
+        for label in ("A", "B"):
+            reaction_y = sum(
+                model_part.GetNode(node_id).GetSolutionStepValue(KM.REACTION_Y)
+                for node_id in fixed_ids[label])
+            uplift = self._Resultant({
+                "pressures": pressures[label], "x": x_coordinates})
+            self.assertAlmostEqual(
+                reaction_y + uplift - top_load_per_block, 0.0, delta=1.0e-7)
+
+        # Re-evaluating one uplift process must not modify the other region's
+        # pressure field; both stored fields must remain fixed-point values.
+        entries["A"]["process"].ExecuteInitializeSolutionStep()
+        after_a = [
+            model_part.GetNode(node_id).GetSolutionStepValue(
+                KM.POSITIVE_FACE_PRESSURE)
+            for node_id in node_ids["A"]
+        ]
+        after_b = [
+            model_part.GetNode(node_id).GetSolutionStepValue(
+                KM.POSITIVE_FACE_PRESSURE)
+            for node_id in node_ids["B"]
+        ]
+        for actual, expected in zip(after_a, pressures["A"]):
+            self.assertAlmostEqual(actual, expected, delta=1.0e-9)
+        for actual, expected in zip(after_b, pressures["B"]):
+            self.assertAlmostEqual(actual, expected, delta=1.0e-9)
+
+        entries["B"]["process"].ExecuteInitializeSolutionStep()
+        for label in ("A", "B"):
+            current = [
+                model_part.GetNode(node_id).GetSolutionStepValue(
+                    KM.POSITIVE_FACE_PRESSURE)
+                for node_id in node_ids[label]
+            ]
+            for actual, expected in zip(current, pressures[label]):
+                self.assertAlmostEqual(actual, expected, delta=1.0e-9)
+        self.assertAlmostEqual(
+            entries["A"]["process"].GetJointPosition(), 3.0, delta=1.0e-12)
+        self.assertAlmostEqual(
+            entries["B"]["process"].GetJointPosition(), 2.0, delta=1.0e-12)
+
+    def test_circular_uplift_process_does_not_register_hydro_mechanical_coupling(self):
+        from KratosMultiphysics.DamApplication.impose_water_loads_condition_process import (
+            ImposeWaterLoadsConditionProcess,
+        )
+
+        model = KM.Model()
+        main_model_part = model.CreateModelPart("MainModelPart")
+        main_model_part.CreateSubModelPart("Parts_Joint")
+        main_model_part.CreateSubModelPart(
+            "Parts_CircularUpliftSurfacePressure3D")
+        settings = KM.Parameters("""
+        {
+            "model_part_name": "MainModelPart.Parts_CircularUpliftSurfacePressure3D",
+            "variable_name": "POSITIVE_FACE_PRESSURE",
+            "interval": [0.0, 1.0],
+            "Modify": true,
+            "joint_group_name": "Joint",
+            "Gravity_Direction": "Y",
+            "Reservoir_Bottom_Coordinate_in_Gravity_Direction": 0.0,
+            "Upstream_Coordinate_first_bracket": [0.0, 0.0, 0.0],
+            "Downstream_Coordinate_first_bracket": [1.0, 0.0, 0.0],
+            "Focus": [0.0, 0.0, 0.0],
+            "Spe_weight": 10000.0,
+            "Water_level": 1.0,
+            "Drains": false,
+            "Height_drain": 0.0,
+            "Distance": 0.0,
+            "Effectiveness": 0.0,
+            "table": 0
+        }
+        """)
+        process = ImposeWaterLoadsConditionProcess(model, settings)
+        self.assertEqual(len(process.components_process_list), 1)
+        self.assertEqual(process.GetUpliftCouplingData(), [])
 
     def test_conflicting_uplift_coupling_settings_are_rejected(self):
         parameters = self._BaselineParameters()

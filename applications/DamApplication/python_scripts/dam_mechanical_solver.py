@@ -208,13 +208,15 @@ class DamMechanicalSolver(object):
         pressure until the hydro-mechanical state is consistent."""
         from KratosMultiphysics.DamApplication import dam_uplift_coupling_utility
         dam_uplift_coupling_utility.ValidateMechanicalSettings(
-            self.settings["mechanical_solver_settings"])
+            self.settings["mechanical_solver_settings"],
+            self.settings["solver_type"].GetString())
 
         if self.settings["mechanical_solver_settings"]["clear_storage"].GetBool():
             self.Clear()
 
         return dam_uplift_coupling_utility.SolveMechanicalStepWithUpliftCoupling(
-            self.Solver, update_uplift, coupling_settings)
+            self.Solver, update_uplift, coupling_settings,
+            self.main_model_part.ProcessInfo[KratosMultiphysics.TIME])
 
     # solve :: sequential calls
 

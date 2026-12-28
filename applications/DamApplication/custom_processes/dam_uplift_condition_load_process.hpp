@@ -287,8 +287,6 @@ class DamUpliftConditionLoadProcess : public Process
 
         // Computing the rotation matrix accoding with the introduced points by the user
         this->CalculateRotationMatrix(RotationMatrix);
-        array_1d<double, 3> newCoordinate;
-        array_1d<double, 3> auxiliar_vector;
         array_1d<double, 3> reference_vector;
 
         // Gravity direction for computing the hydrostatic pressure
@@ -304,13 +302,15 @@ class DamUpliftConditionLoadProcess : public Process
         // Computing the reference vector (coordinates)
         reference_vector = prod(RotationMatrix, mX0);
 
-        // Locate Old Gauss Points in cells
+        // Locate Gauss points in the reference geometry.
         GaussPoint MyGaussPoint;
         GeometryData::IntegrationMethod MyIntegrationMethod;
         const ProcessInfo& CurrentProcessInfo = mrModelPart.GetProcessInfo();
-        array_1d<double,3> AuxLocalCoordinates;
 
         double JointPosition = 0.0;
+        bool IsFullyOpen = false;
+        unsigned int TotalJointGPs = 0;
+        unsigned int OpenJointGPs = 0;
         double ref_water_level = mReferenceCoordinate + mWaterLevel;
         std::vector<double> current_joint_widths;
 
@@ -326,6 +326,7 @@ class DamUpliftConditionLoadProcess : public Process
                 MyIntegrationMethod = GeometryData::IntegrationMethod::GI_GAUSS_1;
                 const Element::GeometryType::IntegrationPointsArrayType& IntegrationPoints = rGeom.IntegrationPoints(MyIntegrationMethod);
                 unsigned int NumGPoints = IntegrationPoints.size();
+                const Matrix& r_shape_function_values = rGeom.ShapeFunctionsValues(MyIntegrationMethod);
                 Vector detJContainer(NumGPoints);
                 rGeom.DeterminantOfJacobian(detJContainer,MyIntegrationMethod);
 
@@ -345,11 +346,19 @@ class DamUpliftConditionLoadProcess : public Process
                 // Loop through GaussPoints
                 for ( unsigned int GPoint = 0; GPoint < NumGPoints; GPoint++ )
                 {
-                    // GaussPoint Coordinates
-                    AuxLocalCoordinates[0] = IntegrationPoints[GPoint][0];
-                    AuxLocalCoordinates[1] = IntegrationPoints[GPoint][1];
-                    AuxLocalCoordinates[2] = IntegrationPoints[GPoint][2];
-                    rGeom.GlobalCoordinates(MyGaussPoint.Coordinates,AuxLocalCoordinates); //Note: these are the CURRENT global coordinates
+                    // Use the reference geometry for the hydraulic crack-front
+                    // position. Upstream/Downstream coordinates define mBaseDam
+                    // in that same reference configuration; current/deformed
+                    // coordinates may cross the downstream endpoint when the
+                    // joint opens and must not toggle a fully open joint state.
+                    array_1d<double, 3> reference_gauss_coordinates = ZeroVector(3);
+                    for (unsigned int i_node = 0; i_node < rGeom.size(); ++i_node)
+                    {
+                        noalias(reference_gauss_coordinates) +=
+                            r_shape_function_values(GPoint, i_node) *
+                            rGeom[i_node].GetInitialPosition().Coordinates();
+                    }
+                    MyGaussPoint.Coordinates = reference_gauss_coordinates;
 
                     // GaussPoint mechanical state
                     MyGaussPoint.JointWidth = 0.0;
@@ -357,16 +366,31 @@ class DamUpliftConditionLoadProcess : public Process
                         MyGaussPoint.JointWidth = JointWidthVector[GPoint];
 
                     current_joint_widths.push_back(MyGaussPoint.JointWidth);
+                    ++TotalJointGPs;
 
                     if (has_initial_joint_width && MyGaussPoint.JointWidth > InitialJointWidth) // Open point (aperture > initial width)
                     {
-                        if (MyGaussPoint.Coordinates[0] > JointPosition)
+                        ++OpenJointGPs;
+                        array_1d<double, 3> rotated_gauss_coordinates;
+                        noalias(rotated_gauss_coordinates) = prod(RotationMatrix, MyGaussPoint.Coordinates);
+                        const double projected_coordinate = rotated_gauss_coordinates[0] - reference_vector[0];
+                        if (projected_coordinate > JointPosition)
                         {
-                            JointPosition = MyGaussPoint.Coordinates[0];
+                            JointPosition = projected_coordinate;
                         }
                     }
                 }
             }
+        }
+
+        // Explicit fully open state from the relevant integration-point
+        // apertures. It takes precedence over the discrete front position:
+        // the crack front is at the downstream endpoint and no remaining
+        // ligament exists even if coordinates are perturbed around the toe.
+        IsFullyOpen = (TotalJointGPs > 0 && OpenJointGPs == TotalJointGPs);
+        if (IsFullyOpen)
+        {
+            JointPosition = mBaseDam;
         }
 
         // Track the evolution of the mechanical aperture between two calls so
@@ -388,37 +412,50 @@ class DamUpliftConditionLoadProcess : public Process
         {
             // Remaining ligament in front of the joint. It vanishes when the
             // joint reaches the downstream end.
-            const double ligament_length = mBaseDam - (JointPosition - reference_vector(0));
+            const double ligament_length = std::max(mBaseDam - JointPosition, 0.0);
 
             block_for_each(mrModelPart.GetMesh(0).Nodes(), [&](auto& rNode){
 
-                // Node Global Coordinates
-                noalias(auxiliar_vector) = rNode.Coordinates();
-
-                newCoordinate = prod(RotationMatrix, auxiliar_vector);
+                // Crack-front comparisons use the reference configuration,
+                // consistently with mBaseDam and Upstream/Downstream. Keep the
+                // temporary buffers local to each node: this lambda runs in
+                // parallel and must not share mutable scratch storage.
+                array_1d<double, 3> auxiliar_vector;
+                noalias(auxiliar_vector) = rNode.GetInitialPosition().Coordinates();
+                array_1d<double, 3> newCoordinate;
+                noalias(newCoordinate) = prod(RotationMatrix, auxiliar_vector);
+                const double projected_coordinate = newCoordinate[0] - reference_vector[0];
+                const double hydrostatic_pressure = mSpecific * (ref_water_level - (rNode.Coordinates()[direction]));
 
                 double uplift_pressure = 0.0;
 
-                if (ligament_length <= 0.0 || newCoordinate(0) < (reference_vector(0) + JointPosition)) // Open part (upstream of the open front)
+                if (IsFullyOpen || projected_coordinate < JointPosition) // Open part (upstream of the open front)
                 {
-                    uplift_pressure = mSpecific * (ref_water_level - (rNode.Coordinates()[direction]));
+                    uplift_pressure = hydrostatic_pressure;
                 }
                 else // Closed ligament downstream of the open front
                 {
-                    if (mDrain == true && JointPosition < (reference_vector(0) + mDistanceDrain)) // Drain downstream of the open front (front has not reached the drain)
+                    if (mDrain == true && JointPosition < mDistanceDrain) // Drain downstream of the open front (front has not reached the drain)
                     {
-                        if (newCoordinate(0) < (reference_vector(0) + mDistanceDrain)) // Upstream of the drain
+                        if (projected_coordinate < mDistanceDrain) // Upstream of the drain
                         {
-                            uplift_pressure = mSpecific * (ref_water_level - (rNode.Coordinates()[direction])) * (1.0 - 0.8 * ((1.0 / ((reference_vector(0) + mDistanceDrain) - JointPosition)) * (fabs(newCoordinate(0) - JointPosition))));
+                            uplift_pressure = hydrostatic_pressure * (1.0 - 0.8 * ((1.0 / (mDistanceDrain - JointPosition)) * (fabs(projected_coordinate - JointPosition))));
                         }
                         else // Downstream of the drain
                         {
-                            uplift_pressure = 0.2 * mSpecific * (ref_water_level - (rNode.Coordinates()[direction])) * (1.0 - ((1.0 / (mBaseDam - mDistanceDrain)) * (fabs(newCoordinate(0) - (reference_vector(0) + mDistanceDrain)))));
+                            uplift_pressure = 0.2 * hydrostatic_pressure * (1.0 - ((1.0 / (mBaseDam - mDistanceDrain)) * (fabs(projected_coordinate - mDistanceDrain))));
                         }
                     }
-                    else // No drain, or the open front is beyond the drain
+                    else if (ligament_length > 0.0) // No drain, or the open front is beyond the drain
                     {
-                        uplift_pressure = mSpecific * (ref_water_level - (rNode.Coordinates()[direction])) * (1.0 - ((1.0 / ligament_length) * (fabs(newCoordinate(0) - JointPosition))));
+                        uplift_pressure = hydrostatic_pressure * (1.0 - ((1.0 / ligament_length) * (fabs(projected_coordinate - JointPosition))));
+                    }
+                    else
+                    {
+                        // A partially open joint without positive ligament (for
+                        // example non-monotonic apertures) must not be promoted
+                        // to the fully open branch. Keep the closed side unloaded.
+                        uplift_pressure = 0.0;
                     }
                 }
 

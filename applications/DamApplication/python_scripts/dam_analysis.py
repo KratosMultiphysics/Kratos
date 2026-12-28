@@ -163,12 +163,63 @@ class DamAnalysis(AnalysisStage):
         self.list_of_processes += KratosMultiphysics.process_factory.KratosProcessFactory(self.model).ConstructListOfProcesses( self.project_parameters["loads_process_list"] )
         self.list_of_processes += KratosMultiphysics.process_factory.KratosProcessFactory(self.model).ConstructListOfProcesses( self.project_parameters["temperature_by_device_list"] )
 
-        # Hydro-mechanical uplift coupling. It is active only when a straight
-        # uplift process is configured with coupling enabled.
-        self.uplift_coupling_data = []
+        # Hydro-mechanical uplift coupling. Straight uplift processes with a
+        # missing block (or without 'enabled') use the automatic policy: the
+        # coupling is enabled only for supported configurations. An explicit
+        # 'enabled' value is never overridden.
+        from KratosMultiphysics.DamApplication import dam_uplift_coupling_utility
+        raw_uplift_coupling_data = []
         for process in self.list_of_processes:
             if hasattr(process, "GetUpliftCouplingData"):
-                self.uplift_coupling_data.extend(process.GetUpliftCouplingData())
+                raw_uplift_coupling_data.extend(process.GetUpliftCouplingData())
+
+        self.uplift_coupling_data = []
+        if raw_uplift_coupling_data:
+            solver_type = self.project_parameters["solver_settings"]["solver_type"].GetString()
+            mechanical_settings = None
+            if self.solver.settings.Has("mechanical_solver_settings"):
+                mechanical_settings = self.solver.settings[
+                    "mechanical_solver_settings"]
+            supported, reason = dam_uplift_coupling_utility.GetUpliftCouplingCompatibility(
+                mechanical_settings, solver_type)
+            reference_settings = None
+            for entry in raw_uplift_coupling_data:
+                mode = entry.get("mode", "automatic")
+                effective_settings = KratosMultiphysics.Parameters(
+                    entry["settings"].WriteJsonString())
+                if mode == "automatic":
+                    effective_settings["enabled"].SetBool(supported)
+                    if not supported:
+                        KratosMultiphysics.Logger.PrintWarning(
+                            "DamUpliftCoupling",
+                            "Automatic uplift coupling is disabled because it "
+                            "is not supported for {}; using one-way uplift "
+                            "pressure.".format(reason))
+                elif mode == "enabled":
+                    if not supported:
+                        raise RuntimeError(
+                            "DamApplication: hydro-mechanical uplift coupling "
+                            "is explicitly enabled but is not supported for "
+                            "{}.".format(reason))
+                    effective_settings["enabled"].SetBool(True)
+                elif mode == "disabled":
+                    effective_settings["enabled"].SetBool(False)
+                else:
+                    raise RuntimeError(
+                        "DamApplication: unknown uplift coupling mode '{}'.".format(mode))
+
+                settings_json = effective_settings.WriteJsonString()
+                if reference_settings is None:
+                    reference_settings = settings_json
+                elif settings_json != reference_settings:
+                    raise RuntimeError(
+                        "DamApplication: multiple straight uplift processes "
+                        "have different 'hydro_mechanical_coupling' settings. "
+                        "Use identical coupling settings for all of them.")
+                entry["settings"] = effective_settings
+                if effective_settings["enabled"].GetBool():
+                    self.uplift_coupling_data.append(entry)
+
         self._use_uplift_coupling = len(self.uplift_coupling_data) > 0
         if self._use_uplift_coupling:
             if not hasattr(self.solver, "SolveWithUpliftCoupling"):
@@ -176,17 +227,9 @@ class DamAnalysis(AnalysisStage):
                     "DamApplication: the selected solver does not support the "
                     "hydro-mechanical uplift coupling required by the straight "
                     "uplift process.")
-            from KratosMultiphysics.DamApplication import dam_uplift_coupling_utility
             dam_uplift_coupling_utility.ValidateMechanicalSettings(
-                self.solver.settings["mechanical_solver_settings"])
+                self.solver.settings["mechanical_solver_settings"], solver_type)
             self._uplift_coupling_settings = self.uplift_coupling_data[0]["settings"]
-            reference_settings = self._uplift_coupling_settings.WriteJsonString()
-            for entry in self.uplift_coupling_data[1:]:
-                if entry["settings"].WriteJsonString() != reference_settings:
-                    raise RuntimeError(
-                        "DamApplication: multiple straight uplift processes "
-                        "have different 'hydro_mechanical_coupling' settings. "
-                        "Use identical coupling settings for all of them.")
 
         initial_state_import_processes = [
             process for process in self.list_of_processes

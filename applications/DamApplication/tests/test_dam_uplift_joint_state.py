@@ -42,13 +42,15 @@ class TestDamUpliftJointState(KratosUnittest.TestCase):
     # Model construction helpers
     # ------------------------------------------------------------------
 
-    def _BuildMainModelPart(self, model):
+    def _BuildMainModelPart(self, model, n_elem=None, x_offset=0.0):
+        if n_elem is None:
+            n_elem = self._n_elem
         main = model.CreateModelPart("Uplift")
         main.AddNodalSolutionStepVariable(KM.POSITIVE_FACE_PRESSURE)
         main.ProcessInfo[KratosDam.TIME_UNIT_CONVERTER] = 1.0
 
-        for i in range(self._n_elem + 1):
-            x = self._length * i / self._n_elem
+        for i in range(n_elem + 1):
+            x = x_offset + self._length * i / n_elem
             main.CreateNewNode(100 + i, x, 0.0, 0.0)
 
         return main
@@ -64,14 +66,16 @@ class TestDamUpliftJointState(KratosUnittest.TestCase):
         props.SetValue(KM.THICKNESS, 1.0)
         return props
 
-    def _BuildJoint2D(self, model, constitutive_law):
+    def _BuildJoint2D(self, model, constitutive_law, n_elem=None, x_offset=0.0):
+        if n_elem is None:
+            n_elem = self._n_elem
         joint = model.CreateModelPart("Joint")
         joint.AddNodalSolutionStepVariable(KM.DISPLACEMENT)
 
         lower = []
         upper = []
-        for i in range(self._n_elem + 1):
-            x = self._length * i / self._n_elem
+        for i in range(n_elem + 1):
+            x = x_offset + self._length * i / n_elem
             node_lower = joint.CreateNewNode(2 * i + 1, x, 0.0, 0.0)
             node_upper = joint.CreateNewNode(2 * i + 2, x, 0.0, 0.0)
             for node in (node_lower, node_upper):
@@ -81,7 +85,7 @@ class TestDamUpliftJointState(KratosUnittest.TestCase):
             upper.append(node_upper)
 
         props = self._CreateJointProperties(joint, constitutive_law)
-        for e in range(self._n_elem):
+        for e in range(n_elem):
             joint.CreateNewElement(
                 "SmallDisplacementInterfaceElement2D4N",
                 e + 1,
@@ -141,10 +145,10 @@ class TestDamUpliftJointState(KratosUnittest.TestCase):
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _SetVerticalOpening(upper, x_front, opening):
+    def _SetVerticalOpening(upper, x_front, opening, x_offset=0.0):
         for node in upper:
             displacement = KM.Array3(0.0)
-            if node.X <= x_front + 1.0e-12:
+            if node.X - x_offset <= x_front + 1.0e-12:
                 displacement[1] = opening
             node.SetSolutionStepValue(KM.DISPLACEMENT, displacement)
 
@@ -156,7 +160,7 @@ class TestDamUpliftJointState(KratosUnittest.TestCase):
                 displacement[2] = opening
             node.SetSolutionStepValue(KM.DISPLACEMENT, displacement)
 
-    def _CreateProcess(self, main, joint):
+    def _CreateProcess(self, main, joint, drains=False, distance=0.0, x_offset=0.0):
         settings = KM.Parameters(
             """
             {
@@ -165,16 +169,21 @@ class TestDamUpliftJointState(KratosUnittest.TestCase):
                 "joint_group_name"                                 : "Joint",
                 "Gravity_Direction"                                : "Y",
                 "Reservoir_Bottom_Coordinate_in_Gravity_Direction" : 0.0,
-                "Upstream_Coordinate"                              : [0.0, 0.0, 0.0],
+                "Upstream_Coordinate"                              : [%.15g, 0.0, 0.0],
                 "Downstream_Coordinate"                            : [%.15g, 0.0, 0.0],
-                "Upstream_Longitudinal_Coordinate"                 : [0.0, 1.0, 0.0],
+                "Upstream_Longitudinal_Coordinate"                 : [%.15g, 1.0, 0.0],
                 "Spe_weight"                                       : %.15g,
                 "Water_level"                                      : %.15g,
                 "Water_Table"                                      : 0,
-                "Drains"                                           : false
+                "Drains"                                           : %s,
+                "Height_drain"                                     : 0.0,
+                "Distance"                                         : %.15g,
+                "Effectiveness"                                    : 0.0
             }
             """
-            % (self._length, self._gamma, self._water_level)
+            % (x_offset, x_offset + self._length, x_offset,
+               self._gamma, self._water_level,
+               "true" if drains else "false", distance)
         )
         return KratosDam.DamUpliftConditionLoadProcess(main, joint, settings)
 
@@ -203,11 +212,11 @@ class TestDamUpliftJointState(KratosUnittest.TestCase):
             for i in range(len(xs) - 1)
         )
 
-    def _CheckAnalyticalDistribution(self, main, x_front):
+    def _CheckAnalyticalDistribution(self, main, x_front, x_offset=0.0):
         for node in main.Nodes:
             self.assertAlmostEqual(
                 node.GetSolutionStepValue(KM.POSITIVE_FACE_PRESSURE),
-                self._ExpectedPressure(node.X, x_front),
+                self._ExpectedPressure(node.X - x_offset, x_front),
                 delta=1.0e-9,
             )
 
@@ -361,6 +370,118 @@ class TestDamUpliftJointState(KratosUnittest.TestCase):
         self.assertTrue(states)
         for state in states:
             self.assertAlmostEqual(state, 1.0, delta=1.0e-15)
+
+    def test_fully_open_joint_stays_full_under_downstream_perturbations(self):
+        """Fully open joint pressure must not switch when endpoint coordinates move."""
+        model = KM.Model()
+        main = self._BuildMainModelPart(model)
+        joint, lower, upper = self._BuildJoint2D(
+            model, KratosPoro.ElasticCohesive2DLaw())
+
+        self._SetVerticalOpening(upper, self._length, self._opening)
+        process = self._CreateProcess(main, joint, drains=True, distance=0.5)
+        process.ExecuteBeforeSolutionLoop()
+        self._CheckAnalyticalDistribution(main, self._length)
+        self.assertAlmostEqual(
+            process.GetJointPosition(), self._length, delta=1.0e-12)
+
+        # The mesh may move/deform near the downstream endpoint while all
+        # integration points remain mechanically open. The initial positions
+        # and the reference base length stay unchanged; current coordinates
+        # oscillating around the endpoint must not toggle the pressure.
+        for delta in (1.0e-3, -1.0e-3, 2.0e-2, -2.0e-2):
+            for node in (lower[-1], upper[-1]):
+                node.X = self._length + delta
+            process.ExecuteInitializeSolutionStep()
+            self.assertAlmostEqual(
+                process.GetJointPosition(), self._length, delta=1.0e-12)
+            self._CheckAnalyticalDistribution(main, self._length)
+
+    def test_partially_open_joint_near_downstream_endpoint_keeps_ligament(self):
+        """A small positive ligament must not be mistaken for a full opening."""
+        n_elem = 40
+        model = KM.Model()
+        main = self._BuildMainModelPart(model, n_elem)
+        joint, _, upper = self._BuildJoint2D(
+            model, KratosPoro.ElasticCohesive2DLaw(), n_elem)
+
+        x_front = 0.95
+        self._SetVerticalOpening(upper, x_front, self._opening)
+        process = self._CreateProcess(main, joint)
+        process.ExecuteBeforeSolutionLoop()
+
+        self.assertAlmostEqual(process.GetJointPosition(), x_front,
+                               delta=1.0e-12)
+        self._CheckAnalyticalDistribution(main, x_front)
+        self.assertAlmostEqual(
+            main.GetNode(100 + 39).GetSolutionStepValue(
+                KM.POSITIVE_FACE_PRESSURE),
+            0.5 * self._full_pressure, delta=1.0e-9)
+        self.assertAlmostEqual(
+            main.GetNode(100 + 40).GetSolutionStepValue(
+                KM.POSITIVE_FACE_PRESSURE),
+            0.0, delta=1.0e-9)
+
+    def test_offset_reference_coordinates_keep_consistent_front_and_pressure(self):
+        """Reference coordinates must use the same upstream-relative frame."""
+        x_offset = 10.0
+        model = KM.Model()
+        main = self._BuildMainModelPart(model, x_offset=x_offset)
+        joint, _, upper = self._BuildJoint2D(
+            model, KratosPoro.ElasticCohesive2DLaw(), x_offset=x_offset)
+
+        self._SetVerticalOpening(upper, 0.5, self._opening,
+                                 x_offset=x_offset)
+        process = self._CreateProcess(main, joint, x_offset=x_offset)
+        process.ExecuteBeforeSolutionLoop()
+
+        self.assertAlmostEqual(process.GetJointPosition(), 0.5, delta=1.0e-12)
+        self._CheckAnalyticalDistribution(main, 0.5, x_offset=x_offset)
+        self.assertAlmostEqual(
+            main.GetNode(100).GetSolutionStepValue(
+                KM.POSITIVE_FACE_PRESSURE),
+            self._full_pressure, delta=1.0e-9)
+
+        self._SetVerticalOpening(upper, self._length, self._opening,
+                                 x_offset=x_offset)
+        process.ExecuteInitializeSolutionStep()
+        self.assertAlmostEqual(
+            process.GetJointPosition(), self._length, delta=1.0e-12)
+        self._CheckAnalyticalDistribution(
+            main, self._length, x_offset=x_offset)
+
+    def test_fully_open_joint_closing_and_reopening_sequence(self):
+        """Closing and reopening must pass through the expected states."""
+        model = KM.Model()
+        main = self._BuildMainModelPart(model)
+        joint, _, upper = self._BuildJoint2D(
+            model, KratosPoro.ElasticCohesive2DLaw())
+        process = self._CreateProcess(main, joint)
+
+        self._SetVerticalOpening(upper, -1.0, self._opening)
+        process.ExecuteBeforeSolutionLoop()
+        self._CheckAnalyticalDistribution(main, 0.0)
+
+        self._SetVerticalOpening(upper, 0.5, self._opening)
+        process.ExecuteInitializeSolutionStep()
+        self._CheckAnalyticalDistribution(main, 0.5)
+
+        self._SetVerticalOpening(upper, self._length, self._opening)
+        process.ExecuteInitializeSolutionStep()
+        self._CheckAnalyticalDistribution(main, self._length)
+        self.assertAlmostEqual(
+            process.GetJointPosition(), self._length, delta=1.0e-12)
+
+        self._SetVerticalOpening(upper, -1.0, self._opening)
+        process.ExecuteInitializeSolutionStep()
+        self._CheckAnalyticalDistribution(main, 0.0)
+        self.assertAlmostEqual(process.GetJointPosition(), 0.0, delta=1.0e-12)
+
+        self._SetVerticalOpening(upper, self._length, self._opening)
+        process.ExecuteInitializeSolutionStep()
+        self._CheckAnalyticalDistribution(main, self._length)
+        self.assertAlmostEqual(
+            process.GetJointPosition(), self._length, delta=1.0e-12)
 
     def test_uplift_detection_is_constitutive_law_independent(self):
         """Test E: laws without STATE_VARIABLE give the same uplift."""
