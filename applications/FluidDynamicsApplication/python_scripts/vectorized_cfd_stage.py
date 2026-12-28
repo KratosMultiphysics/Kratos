@@ -755,15 +755,23 @@ class VectorizedCFDStage(analysis_stage.AnalysisStage):
             raise ValueError(f"Output array has incompatible shape {out.shape}, expected {(self.nnodes,self.dim)}")
         pi_press = out
 
-        # Solve (w,pi) = (w,∇p)
-        # Calculate the elemental pressure gradient projection contributions
-        pi_press_el = self.cfd_utils.ComputeNDN(self.N, self.DN, p_elemental, out=self.pool.Get(0,self.DN.shape)) # shape (num_elements, num_nodes_per_element, dim)
-        pi_press_el *= self.elemental_volumes[:,xp.newaxis,xp.newaxis]
+        if cfd_utils.USE_CUPY:
+            # Fused NDN + volume scaling + assembly writes directly into pi_press
+            # without allocating/acquiring the pi_press_el element tensor.
+            pi_press.fill(0.0)
+            cfd_utils._apply_pressure_projection_gpu(
+                self.N, self.DN, p_elemental, self.elemental_volumes,
+                self.connectivity, pi_press)
+        else:
+            # Solve (w,pi) = (w,∇p)
+            # Calculate the elemental pressure gradient projection contributions
+            pi_press_el = self.cfd_utils.ComputeNDN(self.N, self.DN, p_elemental, out=self.pool.Get(0,self.DN.shape)) # shape (num_elements, num_nodes_per_element, dim)
+            pi_press_el *= self.elemental_volumes[:,xp.newaxis,xp.newaxis]
 
-        # Do the nodal assembly of the projection elemental contributions
-        pi_press.fill(0.0)
-        self.cfd_utils.AssembleVector(self.connectivity, pi_press_el, pi_press)
-        self.pool.Release(pi_press_el)
+            # Do the nodal assembly of the projection elemental contributions
+            pi_press.fill(0.0)
+            self.cfd_utils.AssembleVector(self.connectivity, pi_press_el, pi_press)
+            self.pool.Release(pi_press_el)
 
         # Solve with the lumped mass matrix to get the nodal values of the projection
         pi_press *= self.Minv[:, None]    # broadcast over the dim axis (same values as the tiled Minv)

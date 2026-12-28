@@ -1229,12 +1229,187 @@ extern "C" __global__ void divergence_projection_assemble(
            (dn, v_elemental, shape_functions, volumes, connectivity, out, n_elem))
 
 
+def _apply_ndn_gpu(shape_functions, dn, pel, out):
+    """Fused pressure gradient + N[I] weighting writing directly into out (no pool scratch)."""
+    _require_contiguous(shape_functions, dn, pel, out)
+    if dn.ndim != 3 or pel.shape != dn.shape[:2] or out.shape != dn.shape:
+        raise ValueError("DN, pel and out must match (n_elem,n_node,dim), (n_elem,n_node) and (n_elem,n_node,dim).")
+    n_elem, n_node, n_dim = dn.shape
+    if shape_functions.shape != (n_node,):
+        raise ValueError("shape_functions must have shape (n_node,).")
+    if (dn.dtype.kind != "f" or shape_functions.dtype != dn.dtype or
+        pel.dtype != dn.dtype or out.dtype != dn.dtype):
+        raise ValueError("NDN kernel requires matching floating-point dtypes.")
+    dtype_name = _dtype_name(dn.dtype)
+    kernel = _get_gpu_kernel("ndn_fused", r"""
+extern "C" __global__ void ndn_fused(
+    const DTYPE* __restrict__ N,
+    const DTYPE* __restrict__ DN,
+    const DTYPE* __restrict__ pel,
+    DTYPE* __restrict__ out,
+    int n_elem)
+{
+    const int e = blockIdx.x * blockDim.x + threadIdx.x;
+    if (e >= n_elem) return;
+    DTYPE g[N_DIM];
+    #pragma unroll
+    for (int k = 0; k < N_DIM; ++k) {
+        double s = 0.0;
+        #pragma unroll
+        for (int J = 0; J < N_NODE; ++J) {
+            s += (double)DN[(e * N_NODE + J) * N_DIM + k] * (double)pel[e * N_NODE + J];
+        }
+        g[k] = (DTYPE)s;
+    }
+    #pragma unroll
+    for (int I = 0; I < N_NODE; ++I) {
+        #pragma unroll
+        for (int k = 0; k < N_DIM; ++k) {
+            out[(e * N_NODE + I) * N_DIM + k] = N[I] * g[k];
+        }
+    }
+}
+""", dtype_name, N_NODE=n_node, N_DIM=n_dim)
+    kernel(((n_elem + 255) // 256,), (256,), (shape_functions, dn, pel, out, np.int32(n_elem)))
+
+
+def _apply_dnn_gpu(shape_functions, dn, pel, out):
+    """Fused ComputeDNN writing directly into out (no pool scratch)."""
+    _require_contiguous(shape_functions, dn, pel, out)
+    if dn.ndim != 3 or pel.shape != dn.shape[:2] or out.shape != dn.shape:
+        raise ValueError("DN, pel and out must match (n_elem,n_node,dim), (n_elem,n_node) and (n_elem,n_node,dim).")
+    n_elem, n_node, n_dim = dn.shape
+    if shape_functions.shape != (n_node,):
+        raise ValueError("shape_functions must have shape (n_node,).")
+    if (dn.dtype.kind != "f" or shape_functions.dtype != dn.dtype or
+        pel.dtype != dn.dtype or out.dtype != dn.dtype):
+        raise ValueError("DNN kernel requires matching floating-point dtypes.")
+    dtype_name = _dtype_name(dn.dtype)
+    kernel = _get_gpu_kernel("dnn_fused_set", r"""
+extern "C" __global__ void dnn_fused_set(
+    const DTYPE* __restrict__ N,
+    const DTYPE* __restrict__ DN,
+    const DTYPE* __restrict__ pel,
+    DTYPE* __restrict__ out,
+    int n_elem)
+{
+    const int e = blockIdx.x * blockDim.x + threadIdx.x;
+    if (e >= n_elem) return;
+    double s = 0.0;
+    #pragma unroll
+    for (int J = 0; J < N_NODE; ++J) {
+        s += (double)pel[e * N_NODE + J] * (double)N[J];
+    }
+    const DTYPE sd = (DTYPE)s;
+    #pragma unroll
+    for (int I = 0; I < N_NODE; ++I) {
+        #pragma unroll
+        for (int k = 0; k < N_DIM; ++k) {
+            const int p = (e * N_NODE + I) * N_DIM + k;
+            out[p] = DN[p] * sd;
+        }
+    }
+}
+""", dtype_name, N_NODE=n_node, N_DIM=n_dim)
+    kernel(((n_elem + 255) // 256,), (256,), (shape_functions, dn, pel, out, np.int32(n_elem)))
+
+
+def _apply_pressure_projection_gpu(shape_functions, dn, pel, volumes,
+                                   connectivity, out):
+    """Fused NDN + float64 volume scaling + atomic assembly directly into out."""
+    _require_contiguous(shape_functions, dn, pel, volumes, connectivity, out)
+    if dn.ndim != 3 or pel.shape != dn.shape[:2]:
+        raise ValueError("DN must be 3D and pel must match its element/node dimensions.")
+    n_elem, n_node, n_dim = dn.shape
+    if (connectivity.shape != (n_elem, n_node) or volumes.shape != (n_elem,) or
+        shape_functions.shape != (n_node,)):
+        raise ValueError("connectivity, volumes and N shapes must match DN.")
+    if out.ndim != 2 or out.shape[1] != n_dim:
+        raise ValueError("out must have shape (n_nodes, dim).")
+    if (dn.dtype.kind != "f" or shape_functions.dtype != dn.dtype or
+        pel.dtype != dn.dtype or out.dtype != dn.dtype or volumes.dtype.kind != "f"):
+        raise ValueError("Pressure projection requires matching floating dtypes and floating volumes.")
+    conn_type = "int" if connectivity.dtype.itemsize == 4 else "long long"
+    idx_type = "int" if connectivity.dtype.itemsize == 4 else "long long"
+    n_elem_arg = np.int32(n_elem) if idx_type == "int" else np.int64(n_elem)
+    dtype_name = _dtype_name(dn.dtype)
+    vol_type = _dtype_name(volumes.dtype)
+    kernel = _get_gpu_kernel("pressure_projection_assemble", r"""
+extern "C" __global__ void pressure_projection_assemble(
+    const DTYPE* __restrict__ N,
+    const DTYPE* __restrict__ DN,
+    const DTYPE* __restrict__ pel,
+    const VOL_TYPE* __restrict__ vol,
+    const CONN_TYPE* __restrict__ conn,
+    DTYPE* __restrict__ out,
+    IDX_TYPE n_elem)
+{
+    const IDX_TYPE idx = (IDX_TYPE)blockIdx.x * (IDX_TYPE)blockDim.x + (IDX_TYPE)threadIdx.x;
+    const int k = (int)(idx % N_DIM);
+    const IDX_TYPE e = idx / N_DIM;
+    if (e >= n_elem) return;
+    double g = 0.0;
+    #pragma unroll
+    for (int J = 0; J < N_NODE; ++J) {
+        g += (double)DN[(e * N_NODE + J) * N_DIM + k] * (double)pel[e * N_NODE + J];
+    }
+    const DTYPE grad = (DTYPE)g;
+    const double ve = (double)vol[e];
+    #pragma unroll
+    for (int I = 0; I < N_NODE; ++I) {
+        const DTYPE value = N[I] * grad;
+        const DTYPE scaled = (DTYPE)((double)value * ve);
+        const CONN_TYPE node = conn[e * N_NODE + I];
+        atomicAdd(&out[node * N_DIM + k], scaled);
+    }
+}
+""", dtype_name, N_NODE=n_node, N_DIM=n_dim, CONN_TYPE=conn_type,
+       IDX_TYPE=idx_type, VOL_TYPE=vol_type)
+    n_threads = n_elem * n_dim
+    kernel(((n_threads + 255) // 256,), (256,),
+           (shape_functions, dn, pel, volumes, connectivity, out, n_elem_arg))
+
+
+def _assemble_csr_values_gpu(LHSel, csr_indices, A_data):
+    """Scatter-add flattened local matrix entries into CSR data at precomputed positions.
+
+    Uses 64-bit indexing only when csr_indices itself is int64.
+    """
+    _require_contiguous(LHSel, csr_indices, A_data)
+    if A_data.ndim != 1 or csr_indices.size != LHSel.size:
+        raise ValueError("csr_indices must map one-to-one to flattened LHSel entries and A_data must be 1D.")
+    if csr_indices.dtype.kind != "i" or csr_indices.dtype.itemsize not in (4, 8):
+        raise ValueError("csr_indices must be an int32 or int64 index array.")
+    if LHSel.dtype.kind != "f" or A_data.dtype != LHSel.dtype:
+        raise ValueError("LHSel and A_data must share the same floating-point dtype.")
+    dtype_name = _dtype_name(LHSel.dtype)
+    n_entries = int(LHSel.size)
+    if csr_indices.dtype.itemsize == 4:
+        idx_type, conn_type, n_arg = "int", "int", np.int32(n_entries)
+    else:
+        idx_type, conn_type, n_arg = "long long", "long long", np.int64(n_entries)
+    kernel = _get_gpu_kernel("assemble_csr_values_atomic", r"""
+extern "C" __global__ void assemble_csr_values_atomic(
+    const CONN_TYPE* __restrict__ pos,
+    const DTYPE* __restrict__ values,
+    DTYPE* __restrict__ A_data,
+    IDX_TYPE n_entries)
+{
+    const IDX_TYPE idx = (IDX_TYPE)blockIdx.x * (IDX_TYPE)blockDim.x + (IDX_TYPE)threadIdx.x;
+    if (idx >= n_entries) return;
+    atomicAdd(&A_data[pos[idx]], values[idx]);
+}
+""", dtype_name, CONN_TYPE=conn_type, IDX_TYPE=idx_type)
+    kernel(((n_entries + 255) // 256,), (256,), (csr_indices, LHSel, A_data, n_arg))
+
+
 class CFDUtils:
 
     def __init__(self):
         if not _configured:
             raise RuntimeError("Backend not set. Call 'configure()' first.")
         self._pool = None
+        self._mass_matrix_cache = {}
 
     # Scratch buffer indices within the internal pool (see allocate_temporaries).
     # Only two buffers exist: every kernel needs at most two live temporaries at
@@ -1314,22 +1489,26 @@ class CFDUtils:
         return N
 
     def GetElementalMassMatrix(self, dim):
-        if dim == 2:
-            M_e = xp.array([
-                [2.0/12.0, 1.0/12.0, 1.0/12.0],
-                [1.0/12.0, 2.0/12.0, 1.0/12.0],
-                [1.0/12.0, 1.0/12.0, 2.0/12.0]
-            ], dtype=PRECISION)
-        elif dim == 3:
-            M_e = xp.array([
-                [2.0/20.0, 1.0/20.0, 1.0/20.0, 1.0/20.0],
-                [1.0/20.0, 2.0/20.0, 1.0/20.0, 1.0/20.0],
-                [1.0/20.0, 1.0/20.0, 2.0/20.0, 1.0/20.0],
-                [1.0/20.0, 1.0/20.0, 1.0/20.0, 2.0/20.0]
-            ], dtype=PRECISION)
-        else:
-            raise Exception(f"Dimension {dim} not supported.")
-
+        # At most one constant matrix per dimension is cached on this instance.
+        # Callers treat M_e as read-only.
+        M_e = self._mass_matrix_cache.get(dim)
+        if M_e is None or M_e.dtype != PRECISION:
+            if dim == 2:
+                M_e = xp.array([
+                    [2.0/12.0, 1.0/12.0, 1.0/12.0],
+                    [1.0/12.0, 2.0/12.0, 1.0/12.0],
+                    [1.0/12.0, 1.0/12.0, 2.0/12.0]
+                ], dtype=PRECISION)
+            elif dim == 3:
+                M_e = xp.array([
+                    [2.0/20.0, 1.0/20.0, 1.0/20.0, 1.0/20.0],
+                    [1.0/20.0, 2.0/20.0, 1.0/20.0, 1.0/20.0],
+                    [1.0/20.0, 1.0/20.0, 2.0/20.0, 1.0/20.0],
+                    [1.0/20.0, 1.0/20.0, 1.0/20.0, 2.0/20.0]
+                ], dtype=PRECISION)
+            else:
+                raise Exception(f"Dimension {dim} not supported.")
+            self._mass_matrix_cache[dim] = M_e
         return M_e
 
     def GetWallMassMatrix(self, dim):
@@ -1561,18 +1740,20 @@ class CFDUtils:
         if pel.shape != (nelem, n_in_el):
             raise ValueError("pel must have shape (nelem, n_in_el) for scalar case. Current shape is:",pel.shape)
 
-        self._ensure_temporaries(nelem, n_in_el, dim)
-
         if out is None:
             out = xp.empty((nelem, n_in_el, dim), dtype=DN.dtype)
 
-        # Step 1: grad_p[e,k] = sum_J DN[e,J,k] * pel[e,J]
-        t_ed = self._pool.Get(self.TMP_B, (nelem, dim))
-        xp.matmul(DN.swapaxes(1, 2), pel[:, :, None], out=t_ed[:, :, None])
+        if USE_CUPY:
+            _apply_ndn_gpu(N, DN, pel, out)
+        else:
+            self._ensure_temporaries(nelem, n_in_el, dim)
+            # Step 1: grad_p[e,k] = sum_J DN[e,J,k] * pel[e,J]
+            t_ed = self._pool.Get(self.TMP_B, (nelem, dim))
+            xp.matmul(DN.swapaxes(1, 2), pel[:, :, None], out=t_ed[:, :, None])
 
-        # Step 2: out[e,I,k] = N[I] * grad_p[e,k]
-        xp.multiply(N[None, :, None], t_ed[:, None, :], out=out)
-        self._pool.Release(self.TMP_B)
+            # Step 2: out[e,I,k] = N[I] * grad_p[e,k]
+            xp.multiply(N[None, :, None], t_ed[:, None, :], out=out)
+            self._pool.Release(self.TMP_B)
 
         return out
 
@@ -1596,18 +1777,21 @@ class CFDUtils:
         # Original einsum:
         # return xp.einsum("eIk,J,eJ->eIk", DN, N, pel, optimize=opt_type)
         nelem, n_in_el, dim = DN.shape
-        self._ensure_temporaries(nelem, n_in_el, dim)
 
         if out is None:
             out = xp.empty((nelem, n_in_el, dim), dtype=DN.dtype)
 
-        # Step 1: s[e] = sum_J pel[e,J] * N[J]  — dot product per element
-        t_e = self._pool.Get(self.TMP_B, (nelem,))
-        xp.dot(pel, N, out=t_e)
+        if USE_CUPY:
+            _apply_dnn_gpu(N, DN, pel, out)
+        else:
+            self._ensure_temporaries(nelem, n_in_el, dim)
+            # Step 1: s[e] = sum_J pel[e,J] * N[J]  — dot product per element
+            t_e = self._pool.Get(self.TMP_B, (nelem,))
+            xp.dot(pel, N, out=t_e)
 
-        # Step 2: out[e,I,k] = DN[e,I,k] * s[e]
-        xp.multiply(DN, t_e[:, None, None], out=out)
-        self._pool.Release(self.TMP_B)
+            # Step 2: out[e,I,k] = DN[e,I,k] * s[e]
+            xp.multiply(DN, t_e[:, None, None], out=out)
+            self._pool.Release(self.TMP_B)
 
         return out
 
@@ -2344,7 +2528,7 @@ class CFDUtils:
     def AssembleScalarMatrixByCSRIndices(self, LHSel, csr_indices, A):
         if USE_CUPY:
             A.data.fill(0.0)
-            self.AssembleVector(csr_indices.ravel(), LHSel.ravel(), A.data)
+            _assemble_csr_values_gpu(LHSel, csr_indices, A.data)
         else:
             A.value_data().fill(0.0)
             self.AssembleVector(csr_indices.ravel(), LHSel.ravel(), A.value_data())
