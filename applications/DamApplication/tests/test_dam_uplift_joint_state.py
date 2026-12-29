@@ -21,13 +21,9 @@ _FRICTION_COEFFICIENT = KM.KratosGlobals.GetVariable("FRICTION_COEFFICIENT")
 class TestDamUpliftJointState(KratosUnittest.TestCase):
     """Uplift pressure must follow the current mechanical aperture.
 
-    The uplift process used to read STATE_VARIABLE from the joint elements and
-    treat a value of exactly 1.0 as "broken". The Dam interface element did not
-    provide that output at all, so every joint was seen as closed. On top of
-    that, STATE_VARIABLE is a constitutive loading-history (damage) measure in
-    the laws that expose it, not the current aperture. These tests pin the
-    mechanical-aperture criterion: a joint point is open when its current
-    aperture exceeds the initial joint width.
+    STATE_VARIABLE is a constitutive loading-history (damage) measure in the
+    laws that expose it, not the current aperture. A joint integration point
+    is open when its current aperture exceeds the initial joint width.
     """
 
     _length = 1.0

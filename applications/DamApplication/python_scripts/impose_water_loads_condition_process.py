@@ -117,7 +117,7 @@ class ImposeWaterLoadsConditionProcess(KratosMultiphysics.Process):
                         "'Constant'; adaptive relaxation is not supported "
                         "(got '{}'). Use 'relaxation_factor' in (0, 1]."
                         .format(legacy_method))
-                # Experimental projects stored the constant method explicitly.
+                # Older project files may store the constant method explicitly.
                 # Accept them with the original constant-relaxation behavior.
                 user_settings.RemoveValue("relaxation_method")
             if user_settings.Has("enabled"):
