@@ -226,7 +226,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedSystemVectorCopyAfterBeginAssemble, KratosM
     DistributedSystemVector<double, IndexType> b2(b1);
 
     for(const auto& c : connectivities) {
-        Vector vdata(c.size(),1.0);
+        Vector vdata = ScalarVector(c.size(), 1.0);
         b1.Assemble(vdata,c);
         b2.Assemble(vdata,c);
     }
@@ -275,7 +275,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedSystemVectorAddEntriesManualAssemble, Krato
     }
 
     v.BeginAssemble();
-    Vector contributions(target_ids.size(), 2.5);
+    Vector contributions = ScalarVector(target_ids.size(), 2.5);
     v.Assemble(contributions, target_ids);
     v.FinalizeAssemble();
 

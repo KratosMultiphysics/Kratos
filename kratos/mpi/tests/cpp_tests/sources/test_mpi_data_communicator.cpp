@@ -2917,7 +2917,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorBroadcastVectorVector, KratosMPICor
         // One of the ranks has a different size
         if (world_rank == 0) {
             send.resize(3);
-            send[2] = Vector(4, -1);
+            send[2] = CreateFilled<Vector>(4, -1);
         }
         KRATOS_EXPECT_EXCEPTION_IS_THROWN(mpi_world_communicator.Broadcast(send, send_rank),"Input error in call to MPI_Bcast");
     }
@@ -2961,7 +2961,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorBroadcastMatrixVector, KratosMPICor
         // One of the ranks has a different size
         if (world_rank == 0) {
             send.resize(3);
-            send[2] = Matrix(2, 2, -1);
+            send[2] = CreateFilled<Matrix>(2, 2, -1);
         }
         KRATOS_EXPECT_EXCEPTION_IS_THROWN(mpi_world_communicator.Broadcast(send, send_rank),"Input error in call to MPI_Bcast");
     }
@@ -3195,14 +3195,14 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorScatterVector, KratosMPICoreFastSui
     if (mpi_world_communicator.Size() > 1) {
         // One of the ranks has a different size
         if (world_rank == 0) {
-            recv_buffer.resize(3, Vector(4, -1));
+            recv_buffer.resize(3, CreateFilled<Vector>(4, -1));
         }
         KRATOS_EXPECT_EXCEPTION_IS_THROWN(mpi_world_communicator.Scatter(send_buffer, recv_buffer, send_rank),"Error");
     }
     // send rank has wrong size
     if (world_rank == send_rank) {
-        recv_buffer.resize(2, Vector(4, -1));
-        send_buffer = {Vector(4, -1)};
+        recv_buffer.resize(2, CreateFilled<Vector>(4, -1));
+        send_buffer = {CreateFilled<Vector>(4, -1)};
     }
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(mpi_world_communicator.Scatter(send_buffer, recv_buffer, send_rank),"Error");
     #endif
@@ -3249,14 +3249,14 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorScatterMatrix, KratosMPICoreFastSui
     if (mpi_world_communicator.Size() > 1) {
         // One of the ranks has a different size
         if (world_rank == 0) {
-            recv_buffer.resize(3, Matrix(2, 2, -1));
+            recv_buffer.resize(3, CreateFilled<Matrix>(2, 2, -1));
         }
         KRATOS_EXPECT_EXCEPTION_IS_THROWN(mpi_world_communicator.Scatter(send_buffer, recv_buffer, send_rank),"Error");
     }
     // send rank has wrong size
     if (world_rank == send_rank) {
         recv_buffer.resize(2, Matrix(2, 2 -1));
-        send_buffer = {Matrix(2, 2, -1)};
+        send_buffer = {CreateFilled<Matrix>(2, 2, -1)};
     }
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(mpi_world_communicator.Scatter(send_buffer, recv_buffer, send_rank),"Error");
     #endif
@@ -4045,14 +4045,14 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGatherVector, KratosMPICoreFastSuit
     #ifdef KRATOS_DEBUG
     if (mpi_world_communicator.Size() > 1) {
         // One of the ranks has a different size
-        std::vector<Vector> wrong_buffer(2, Vector(4, -1));
+        std::vector<Vector> wrong_buffer(2, CreateFilled<Vector>(4, -1));
         if (world_rank == 0) {
-            wrong_buffer.push_back(Vector(4, -1));
+            wrong_buffer.push_back(CreateFilled<Vector>(4, -1));
         }
         KRATOS_EXPECT_EXCEPTION_IS_THROWN(mpi_world_communicator.Gather(wrong_buffer, recv_buffer, recv_rank),"Error");
     }
     // recv rank has wrong size
-    recv_buffer.push_back(Vector(4, -1));
+    recv_buffer.push_back(CreateFilled<Vector>(4, -1));
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(mpi_world_communicator.Gather(send_buffer, recv_buffer, recv_rank),"Error");
     #endif
 }
@@ -4105,14 +4105,14 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGatherMatrix, KratosMPICoreFastSuit
     #ifdef KRATOS_DEBUG
     if (mpi_world_communicator.Size() > 1) {
         // One of the ranks has a different size
-        std::vector<Matrix> wrong_buffer(2, Matrix(2, 2, -1));
+        std::vector<Matrix> wrong_buffer(2, CreateFilled<Matrix>(2, 2, -1));
         if (world_rank == 0) {
-            wrong_buffer.push_back(Matrix(2, 2, -1));
+            wrong_buffer.push_back(CreateFilled<Matrix>(2, 2, -1));
         }
         KRATOS_EXPECT_EXCEPTION_IS_THROWN(mpi_world_communicator.Gather(wrong_buffer, recv_buffer, recv_rank),"Error");
     }
     // recv rank has wrong size
-    recv_buffer.push_back(Matrix(2, 2, -1));
+    recv_buffer.push_back(CreateFilled<Matrix>(2, 2, -1));
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(mpi_world_communicator.Gather(send_buffer, recv_buffer, recv_rank),"Error");
     #endif
 }
@@ -4563,7 +4563,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGathervVector, KratosMPICoreFastSui
     // recv message is too small
     std::vector<Vector> wrong_recv_message;
     if (world_rank == recv_size) {
-        wrong_recv_message.resize(recv_buffer.size()-1, Vector(4, -1));
+        wrong_recv_message.resize(recv_buffer.size()-1, CreateFilled<Vector>(4, -1));
     }
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         mpi_world_communicator.Gatherv(send_buffer, wrong_recv_message, recv_sizes, recv_offsets, recv_rank),
@@ -4679,7 +4679,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorGathervMatrix, KratosMPICoreFastSui
     // recv message is too small
     std::vector<Matrix> wrong_recv_message;
     if (world_rank == recv_size) {
-        wrong_recv_message.resize(recv_buffer.size()-1, Matrix(2, 2, -1));
+        wrong_recv_message.resize(recv_buffer.size()-1, CreateFilled<Matrix>(2, 2, -1));
     }
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         mpi_world_communicator.Gatherv(send_buffer, wrong_recv_message, recv_sizes, recv_offsets, recv_rank),
@@ -4922,16 +4922,16 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGatherVector, KratosMPICoreFastS
     #ifdef KRATOS_DEBUG
     if (mpi_world_communicator.Size() > 1) {
         // One of the ranks has a different size
-        std::vector<Vector> wrong_send(2, Vector(4, -1));
+        std::vector<Vector> wrong_send(2, CreateFilled<Vector>(4, -1));
         if (world_rank == 0) {
-            wrong_send.push_back(Vector(4, -1));
+            wrong_send.push_back(CreateFilled<Vector>(4, -1));
         }
         KRATOS_EXPECT_EXCEPTION_IS_THROWN(
             mpi_world_communicator.AllGather(wrong_send, recv_buffer),
             "Input error in call to MPI_Allgather");
     }
     // recv rank has wrong size
-    recv_buffer.push_back(Vector(4, -1));
+    recv_buffer.push_back(CreateFilled<Vector>(4, -1));
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         mpi_world_communicator.AllGather(send_buffer, recv_buffer),
         "Input error in call to MPI_Allgather");
@@ -4987,16 +4987,16 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGatherMatrix, KratosMPICoreFastS
     #ifdef KRATOS_DEBUG
     if (mpi_world_communicator.Size() > 1) {
         // One of the ranks has a different size
-        std::vector<Matrix> wrong_send(2, Matrix(2, 2, -1));
+        std::vector<Matrix> wrong_send(2, CreateFilled<Matrix>(2, 2, -1));
         if (world_rank == 0) {
-            wrong_send.push_back(Matrix(2, 2, -1));
+            wrong_send.push_back(CreateFilled<Matrix>(2, 2, -1));
         }
         KRATOS_EXPECT_EXCEPTION_IS_THROWN(
             mpi_world_communicator.AllGather(wrong_send, recv_buffer),
             "Input error in call to MPI_Allgather");
     }
     // recv rank has wrong size
-    recv_buffer.push_back(Matrix(2, 2, -1));
+    recv_buffer.push_back(CreateFilled<Matrix>(2, 2, -1));
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         mpi_world_communicator.AllGather(send_buffer, recv_buffer),
         "Input error in call to MPI_Allgather");
@@ -5385,7 +5385,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGathervVector, KratosMPICoreFast
 
     // recv message is too small
     std::vector<Vector> wrong_recv_message;
-    wrong_recv_message.resize(recv_buffer.size()-1, Vector(4, -1));
+    wrong_recv_message.resize(recv_buffer.size()-1, CreateFilled<Vector>(4, -1));
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         mpi_world_communicator.AllGatherv(send_buffer, wrong_recv_message, recv_sizes, recv_offsets),
         "Error");
@@ -5489,7 +5489,7 @@ KRATOS_TEST_CASE_IN_SUITE(MPIDataCommunicatorAllGathervMatrix, KratosMPICoreFast
 
     // recv message is too small
     std::vector<Matrix> wrong_recv_message;
-    wrong_recv_message.resize(recv_buffer.size()-1, Matrix(2, 2, -1));
+    wrong_recv_message.resize(recv_buffer.size()-1, CreateFilled<Matrix>(2, 2, -1));
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(
         mpi_world_communicator.AllGatherv(send_buffer, wrong_recv_message, recv_sizes, recv_offsets),
         "Error");

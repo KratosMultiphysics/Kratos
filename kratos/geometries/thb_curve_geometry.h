@@ -368,7 +368,7 @@ public:
     {
         const SizeType num_eval_pts = rTValues.size();
         const SizeType num_active_cps = this->PointsNumber();
-        Matrix result(num_eval_pts, num_active_cps, 0.0);
+        Matrix result = ZeroMatrix(num_eval_pts, num_active_cps);
 
         THBCurveShapeFunction shape_function_container(mLevels.back().Degree, 0);
         for (SizeType i = 0; i < num_eval_pts; ++i) {
@@ -772,7 +772,7 @@ private:
         }
 
         // Start with the num_cps_coarse × num_cps_coarse identity; grow by inserting knots.
-        Matrix M(num_cps_coarse, num_cps_coarse, 0.0);
+        Matrix M = ZeroMatrix(num_cps_coarse, num_cps_coarse);
         for (SizeType i = 0; i < num_cps_coarse; ++i) M(i, i) = 1.0;
 
         std::vector<double> current_knots = ext_coarse;
@@ -785,7 +785,7 @@ private:
                 if (current_knots[i] <= t + 1e-10) knot_span_index = i;
 
             // insertion_matrix: (num_current_cps+1) × num_current_cps
-            Matrix insertion_matrix(num_current_cps + 1, num_current_cps, 0.0);
+            Matrix insertion_matrix = ZeroMatrix(num_current_cps + 1, num_current_cps);
             const int span_index = static_cast<int>(knot_span_index);
             const int degree     = static_cast<int>(polynomial_degree);
             for (int i = 0; i <= static_cast<int>(num_current_cps); ++i) {
@@ -1054,7 +1054,7 @@ private:
         // For each segment s, p+1 input CPs → p+2 output CPs via the elevation formula:
         //   out[j] = ((p+1-j)/(p+1)) * in[j] + (j/(p+1)) * in[j-1]
         const SizeType n_elev_bezier = n_spans * p1 + 1;
-        Matrix E(n_elev_bezier, n_bezier, 0.0);
+        Matrix E = ZeroMatrix(n_elev_bezier, n_bezier);
         for (SizeType s = 0; s < n_spans; ++s) {
             const SizeType out_base = s * p1;
             const SizeType in_base  = s * p;
@@ -1085,18 +1085,18 @@ private:
         const Matrix M_ins = ComputeRefinementMatrix1D(fine_knots, elev_bezier_knots, p1);
 
         // Pseudoinverse M_pseudo_inv = (M_ins^T M_ins)^{-1} M_ins^T  (n_fine × n_elev_bezier).
-        Matrix MtM(n_fine, n_fine, 0.0);
+        Matrix MtM = ZeroMatrix(n_fine, n_fine);
         noalias(MtM) = prod(trans(M_ins), M_ins);
         Matrix MtM_inv(n_fine, n_fine);
         double det = 0.0;
         MathUtils<double>::InvertMatrix(MtM, MtM_inv, det);
-        Matrix M_pseudo_inv(n_fine, n_elev_bezier, 0.0);
+        Matrix M_pseudo_inv = ZeroMatrix(n_fine, n_elev_bezier);
         noalias(M_pseudo_inv) = prod(MtM_inv, trans(M_ins));
 
         // Full elevation matrix M = M_pseudo_inv * E * M_bezier_decomp  (n_fine × n_coarse).
-        Matrix E_M_bezier_decomp(n_elev_bezier, n_coarse, 0.0);
+        Matrix E_M_bezier_decomp = ZeroMatrix(n_elev_bezier, n_coarse);
         noalias(E_M_bezier_decomp) = prod(E, M_bezier_decomp);
-        Matrix M(n_fine, n_coarse, 0.0);
+        Matrix M = ZeroMatrix(n_fine, n_coarse);
         noalias(M) = prod(M_pseudo_inv, E_M_bezier_decomp);
 
         return {fine_knots, M};
@@ -1145,7 +1145,7 @@ private:
         const SizeType num_cps_fine = M_h.size1();
 
         // Step 4: combined matrix M_k = M_h * M_p  (n_fine × n_coarse).
-        Matrix M_k(num_cps_fine, num_cps_coarse, 0.0);
+        Matrix M_k = ZeroMatrix(num_cps_fine, num_cps_coarse);
         noalias(M_k) = prod(M_h, M_p);
 
         AppendRefinedLevel(M_k, p + 1, bisected_knots, CreateNode, NextNodeId);

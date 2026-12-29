@@ -92,9 +92,9 @@ public:
         TotalDerivativeUtil(
             const std::size_t NumberOfDimensions,
             const std::size_t NumberOfNodes)
-            : Value          {NumberOfNodes, 0.0},
-              TimeDerivative {NumberOfNodes, 0.0},
-              Flux           {NumberOfNodes, NumberOfDimensions, 0.0}
+            : Value          {ZeroVector(NumberOfNodes)},
+              TimeDerivative {ZeroVector(NumberOfNodes)},
+              Flux           {ZeroMatrix(NumberOfNodes, NumberOfDimensions)}
         {
         }
 
