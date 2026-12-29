@@ -29,6 +29,12 @@
 namespace Kratos
 {
 
+namespace
+{
+// Legacy binary archives store the integration method at the marker position.
+constexpr int mixed_volumetric_shear_history_format = 0x4d565301;
+} // namespace
+
 /***********************************************************************************/
 /***********************************************************************************/
 
@@ -241,6 +247,9 @@ void TotalLagrangianMixedVolumetricStrainElement<TDim>::Initialize(const Process
 
         // Allocate the minimum shear modulus vector
         mMinShearModulusVector = Vector(r_integration_points.size(), std::numeric_limits<double>::max());
+    } else {
+        KRATOS_ERROR_IF(mMinShearModulusVector.size() != GetGeometry().IntegrationPointsNumber(GetIntegrationMethod()))
+            << "Missing or incompatible minimum shear modulus history for restarted element " << Id() << ".";
     }
 
     KRATOS_CATCH( "" )
@@ -1298,9 +1307,11 @@ template<std::size_t TDim>
 void TotalLagrangianMixedVolumetricStrainElement<TDim>::save(Serializer& rSerializer) const
 {
     KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, TotalLagrangianMixedVolumetricStrainElement::BaseType);
-    int IntMethod = int(this->GetIntegrationMethod());
-    rSerializer.save("IntegrationMethod",IntMethod);
+    rSerializer.save("MixedVolumetricShearHistoryFormat", mixed_volumetric_shear_history_format);
+    const int integration_method = static_cast<int>(GetIntegrationMethod());
+    rSerializer.save("IntegrationMethod", integration_method);
     rSerializer.save("ConstitutiveLawVector", mConstitutiveLawVector);
+    rSerializer.save("MinShearModulusVector", mMinShearModulusVector);
 }
 
 /***********************************************************************************/
@@ -1309,11 +1320,22 @@ void TotalLagrangianMixedVolumetricStrainElement<TDim>::save(Serializer& rSerial
 template<std::size_t TDim>
 void TotalLagrangianMixedVolumetricStrainElement<TDim>::load(Serializer& rSerializer)
 {
+    KRATOS_TRY
+
     KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, TotalLagrangianMixedVolumetricStrainElement::BaseType);
-    int IntMethod;
-    rSerializer.load("IntegrationMethod",IntMethod);
-    mThisIntegrationMethod = IntegrationMethod(IntMethod);
+    int format = 0;
+    rSerializer.load("MixedVolumetricShearHistoryFormat", format);
+    KRATOS_ERROR_IF(format != mixed_volumetric_shear_history_format)
+        << "Incompatible restart archive for TotalLagrangianMixedVolumetricStrainElement. "
+        << "The archive must contain the minimum shear modulus history.";
+
+    int integration_method = 0;
+    rSerializer.load("IntegrationMethod", integration_method);
+    mThisIntegrationMethod = static_cast<IntegrationMethod>(integration_method);
     rSerializer.load("ConstitutiveLawVector", mConstitutiveLawVector);
+    rSerializer.load("MinShearModulusVector", mMinShearModulusVector);
+
+    KRATOS_CATCH("")
 }
 
 /***********************************************************************************/
