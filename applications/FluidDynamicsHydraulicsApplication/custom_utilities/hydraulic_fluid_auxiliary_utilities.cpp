@@ -556,7 +556,7 @@ std::size_t HydraulicFluidAuxiliaryUtilities::ImposeOutletPressure(
         const bool is_dry_below_level = rNode.FastGetSolutionStepValue(DISTANCE) > 0.0 && rNode.Coordinates()[vertical_component] < ImposedLevel;
         return is_dry_below_level ? std::size_t(1) : std::size_t(0);
     });
-    return r_communicator.GetDataCommunicator().SumAll(dry_nodes);
+    return r_communicator.GetDataCommunicator().SumAll(static_cast<unsigned int>(dry_nodes));
 }
 
 } // namespace Kratos
