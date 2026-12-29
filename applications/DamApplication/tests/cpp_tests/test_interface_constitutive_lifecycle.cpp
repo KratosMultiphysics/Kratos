@@ -49,6 +49,7 @@ JointElement CreateJoint(Model& rModel,
 {
     ModelPart& r_model_part = rModel.CreateModelPart(rModelPartName);
     r_model_part.AddNodalSolutionStepVariable(DISPLACEMENT);
+    r_model_part.AddNodalSolutionStepVariable(VOLUME_ACCELERATION);
     r_model_part.AddNodalSolutionStepVariable(INITIAL_STRESS_TENSOR);
     r_model_part.AddNodalSolutionStepVariable(NODAL_JOINT_WIDTH);
     r_model_part.AddNodalSolutionStepVariable(NODAL_JOINT_AREA);

@@ -68,7 +68,6 @@
             "loads_variable_list": []
         }
     },
-    "output_configuration": {},
     "constraints_process_list": [
         {
             "python_module": "apply_constraint_vector_dam_table_process",

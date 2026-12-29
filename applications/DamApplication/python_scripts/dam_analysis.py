@@ -4,6 +4,7 @@ print(timer.ctime())
 initial_time = timer.perf_counter()
 
 import os
+import math
 
 # Importing Kratos Core, Applications and Dependencies
 import KratosMultiphysics
@@ -555,21 +556,47 @@ class DamAnalysis(AnalysisStage):
             for node in model_part.Nodes
         }
 
+    def _CheckFiniteCouplingQuantity(self, quantity, value, iteration):
+        """Reject non-finite values before reductions or convergence checks."""
+        try:
+            is_finite = math.isfinite(value)
+        except TypeError:
+            is_finite = False
+        if is_finite:
+            return
+        try:
+            physical_time = self.main_model_part.ProcessInfo[
+                KratosMultiphysics.TIME]
+            time_text = "{:g}".format(physical_time)
+        except Exception:
+            time_text = "unknown"
+        iteration_text = (
+            "unknown" if iteration is None else str(iteration))
+        raise RuntimeError(
+            "DamApplication: non-finite {} ({!r}) detected at physical time {} "
+            "during hydro-mechanical coupling iteration {}. "
+            "FinalizeSolutionStep() was NOT called; the time step is NOT "
+            "advanced.".format(
+                quantity, value, time_text, iteration_text))
+
     def _SolveWithUpliftCoupling(self):
         """Iterate the mechanical solve and the uplift pressure of the step."""
         self._uplift_coupling_pressure_history = []
         state = []
         for entry in self.uplift_coupling_data:
-            state.append(
-                {
-                    "pressure": self._SnapshotNodalValues(
-                        entry["model_part"], entry["variable"]),
-                    "front": entry["process"].GetJointPosition(),
-                }
-            )
+            pressure = self._SnapshotNodalValues(
+                entry["model_part"], entry["variable"])
+            for node_id, value in pressure.items():
+                self._CheckFiniteCouplingQuantity(
+                    "initial uplift pressure at node {}".format(node_id),
+                    value, 0)
+            front = entry["process"].GetJointPosition()
+            self._CheckFiniteCouplingQuantity(
+                "initial crack-front position", front, 0)
+            state.append({"pressure": pressure, "front": front})
 
         def update_uplift(iteration):
-            return self._UpdateUpliftCoupling(state)
+            return self._UpdateUpliftCoupling(state, iteration)
 
         (self._last_uplift_coupling_iterations,
          self._last_uplift_coupling_metrics) = self.solver.SolveWithUpliftCoupling(
@@ -589,7 +616,7 @@ class DamAnalysis(AnalysisStage):
         """
         return getattr(self, "_uplift_coupling_pressure_history", [])
 
-    def _UpdateUpliftCoupling(self, state):
+    def _UpdateUpliftCoupling(self, state, iteration=None):
         settings = self._uplift_coupling_settings
         pressure_rtol = settings["pressure_relative_tolerance"].GetDouble()
         pressure_atol = settings["pressure_absolute_tolerance"].GetDouble()
@@ -598,7 +625,8 @@ class DamAnalysis(AnalysisStage):
         relaxation = settings["relaxation_factor"].GetDouble()
         store_history = settings["echo_level"].GetInt() > 1
 
-        if relaxation <= 0.0 or relaxation > 1.0:
+        if (not math.isfinite(relaxation) or
+                relaxation <= 0.0 or relaxation > 1.0):
             raise RuntimeError(
                 "DamApplication: 'hydro_mechanical_coupling.relaxation_factor' "
                 "must be in (0, 1].")
@@ -622,15 +650,46 @@ class DamAnalysis(AnalysisStage):
             old_pressure = state[index]["pressure"]
 
             for node_id, value in new_pressure.items():
-                pressure_change = max(
-                    pressure_change, abs(value - old_pressure[node_id]))
+                self._CheckFiniteCouplingQuantity(
+                    "calculated uplift pressure at node {}".format(node_id),
+                    value, iteration)
+                previous_value = old_pressure[node_id]
+                self._CheckFiniteCouplingQuantity(
+                    "applied uplift pressure at node {}".format(node_id),
+                    previous_value, iteration)
+                residual = value - previous_value
+                self._CheckFiniteCouplingQuantity(
+                    "uplift pressure residual at node {}".format(node_id),
+                    residual, iteration)
+                pressure_change = max(pressure_change, abs(residual))
                 pressure_norm = max(pressure_norm, abs(value))
+
+            last_opening_change = process.GetMaxJointWidthChange()
+            self._CheckFiniteCouplingQuantity(
+                "joint aperture change", last_opening_change, iteration)
+            opening_change = max(opening_change, last_opening_change)
+
+            front = process.GetJointPosition()
+            self._CheckFiniteCouplingQuantity(
+                "crack-front position", front, iteration)
+            previous_front = state[index]["front"]
+            self._CheckFiniteCouplingQuantity(
+                "previous crack-front position", previous_front, iteration)
+            front_delta = front - previous_front
+            self._CheckFiniteCouplingQuantity(
+                "crack-front change", front_delta, iteration)
+            front_change = max(front_change, abs(front_delta))
+            front_scale = max(front_scale, abs(front), abs(previous_front))
+            state[index]["front"] = front
 
             if relaxation < 1.0:
                 used_pressure = {}
                 for node in model_part.Nodes:
                     value = ((1.0 - relaxation) * old_pressure[node.Id] +
                              relaxation * new_pressure[node.Id])
+                    self._CheckFiniteCouplingQuantity(
+                        "relaxed uplift pressure at node {}".format(node.Id),
+                        value, iteration)
                     node.SetSolutionStepValue(variable, value)
                     used_pressure[node.Id] = value
                 state[index]["pressure"] = used_pressure
@@ -644,20 +703,18 @@ class DamAnalysis(AnalysisStage):
                     (dict(old_pressure), dict(new_pressure),
                      dict(applied_pressure)))
 
-            opening_change = max(
-                opening_change, process.GetMaxJointWidthChange())
-
-            front = process.GetJointPosition()
-            previous_front = state[index]["front"]
-            front_change = max(front_change, abs(front - previous_front))
-            front_scale = max(front_scale, abs(front), abs(previous_front))
-            state[index]["front"] = front
-
         if store_history:
             self._uplift_coupling_pressure_history.append(history_record)
 
         pressure_tolerance = pressure_atol + pressure_rtol * pressure_norm
         front_tolerance = front_rtol * front_scale
+        for quantity, value in (
+                ("maximum uplift pressure residual", pressure_change),
+                ("uplift pressure convergence tolerance", pressure_tolerance),
+                ("maximum joint aperture change", opening_change),
+                ("maximum crack-front change", front_change),
+                ("crack-front convergence tolerance", front_tolerance)):
+            self._CheckFiniteCouplingQuantity(quantity, value, iteration)
 
         is_converged = (
             pressure_change <= pressure_tolerance and

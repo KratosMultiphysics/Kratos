@@ -320,6 +320,8 @@ class TestDamUpliftCoupling(KratosUnittest.TestCase):
                 coupling[name].SetBool(value)
             elif isinstance(value, int):
                 coupling[name].SetInt(value)
+            elif isinstance(value, str):
+                coupling[name].SetString(value)
             else:
                 coupling[name].SetDouble(value)
             return
@@ -794,6 +796,189 @@ class TestDamUpliftCoupling(KratosUnittest.TestCase):
         message = str(context.exception)
         self.assertIn("did not converge", message)
         self.assertIn("NOT advanced", message)
+
+    def test_invalid_relaxation_factor_is_rejected(self):
+        for invalid_factor in (0.0, -0.5, 1.1):
+            parameters = self._BaselineParameters()
+            self._SetCouplingSetting(
+                parameters, "relaxation_factor", invalid_factor)
+            with KratosUnittest.WorkFolderScope(_FIXTURE_DIR, __file__):
+                with self.assertRaises(RuntimeError) as context:
+                    self._Run(parameters)
+            message = str(context.exception)
+            self.assertIn("relaxation_factor", message)
+            self.assertIn("in (0, 1]", message)
+
+        # Non-finite values are rejected before the factor is used.
+        for invalid_factor in (float("nan"), float("inf")):
+            analysis, state = self._CreateCouplingUpdateAnalysis("valid")
+            analysis._uplift_coupling_settings["relaxation_factor"].SetDouble(
+                invalid_factor)
+            with self.assertRaises(RuntimeError) as context:
+                analysis._UpdateUpliftCoupling(state, iteration=1)
+            message = str(context.exception)
+            self.assertIn("relaxation_factor", message)
+            self.assertIn("in (0, 1]", message)
+
+    def test_legacy_constant_relaxation_method_is_accepted(self):
+        parameters = self._BaselineParameters()
+        self._SetCouplingSetting(parameters, "relaxation_method", "Constant")
+        self._SetCouplingSetting(parameters, "relaxation_factor", 0.5)
+        self._SetCouplingSetting(parameters, "echo_level", 2)
+
+        with KratosUnittest.WorkFolderScope(_FIXTURE_DIR, __file__):
+            analysis = self._Run(parameters, _RecordingDamAnalysis)
+
+        self.assertFalse(
+            analysis._uplift_coupling_settings.Has("relaxation_method"))
+        self.assertAlmostEqual(
+            analysis._uplift_coupling_settings["relaxation_factor"].GetDouble(),
+            0.5)
+        history = analysis.GetUpliftCouplingPressureHistory()
+        used, raw, applied = history[0][0]
+        self.assertAlmostEqual(applied[2], 0.5 * used[2] + 0.5 * raw[2],
+                               delta=1.0e-12)
+        state = analysis.coupled_history[-1]
+        self.assertAlmostEqual(state["front"], 3.0, delta=1.0e-9)
+        settings = analysis.uplift_coupling_data[0]["settings"]
+        pressure_tolerance = (
+            settings["pressure_absolute_tolerance"].GetDouble() +
+            settings["pressure_relative_tolerance"].GetDouble() * 2000.0)
+        self._AssertAnalysisConsistent(
+            analysis, 3.0, pressure_delta=pressure_tolerance)
+
+    def test_legacy_automatic_relaxation_method_is_rejected(self):
+        parameters = self._BaselineParameters()
+        self._SetCouplingSetting(parameters, "relaxation_method", "Automatic")
+
+        with KratosUnittest.WorkFolderScope(_FIXTURE_DIR, __file__):
+            with self.assertRaises(RuntimeError) as context:
+                self._Run(parameters)
+
+        message = str(context.exception)
+        self.assertIn("relaxation_method", message)
+        self.assertIn("Automatic", message)
+        self.assertIn("not supported", message)
+        self.assertIn("relaxation_factor", message)
+
+    def _CreateCouplingUpdateAnalysis(self, scenario):
+        analysis = DamAnalysis.__new__(DamAnalysis)
+
+        class _Node:
+            def __init__(self, node_id, initial_value):
+                self.Id = node_id
+                self.value = initial_value
+
+            def GetSolutionStepValue(self, variable):
+                return self.value
+
+            def SetSolutionStepValue(self, variable, value):
+                self.value = value
+
+        class _ModelPart:
+            def __init__(self):
+                initial = -1.0e308 if scenario == "residual" else 100.0
+                if scenario == "applied_pressure":
+                    initial = float("nan")
+                self.Nodes = [_Node(1, initial), _Node(2, initial)]
+
+        class _Process:
+            def __init__(self, model_part):
+                self.model_part = model_part
+                self.new_value = 200.0
+                if scenario == "residual":
+                    self.new_value = 1.0e308
+
+            def ExecuteInitializeSolutionStep(self):
+                for node in self.model_part.Nodes:
+                    if scenario == "pressure":
+                        value = float("nan")
+                    else:
+                        value = self.new_value
+                    node.SetSolutionStepValue(KM.POSITIVE_FACE_PRESSURE, value)
+
+            def GetMaxJointWidthChange(self):
+                if scenario == "opening":
+                    return float("nan")
+                return 0.0
+
+            def GetJointPosition(self):
+                if scenario == "front":
+                    return float("nan")
+                return 0.0
+
+        model_part = _ModelPart()
+        analysis.main_model_part = _ControlledModelPart(86400.0, 3600.0)
+        analysis.uplift_coupling_data = [{
+            "process": _Process(model_part),
+            "variable": KM.POSITIVE_FACE_PRESSURE,
+            "model_part": model_part,
+        }]
+        analysis._uplift_coupling_settings = KM.Parameters(
+            '{"max_iterations": 5,'
+            ' "pressure_relative_tolerance": 1.0e-8,'
+            ' "pressure_absolute_tolerance": 1.0e-4,'
+            ' "joint_width_absolute_tolerance": 1.0e-7,'
+            ' "front_relative_tolerance": 1.0e-6,'
+            ' "relaxation_factor": 1.0,'
+            ' "echo_level": 0}')
+        analysis._uplift_coupling_pressure_history = []
+        state = [{
+            "pressure": {
+                node.Id: node.GetSolutionStepValue(
+                    KM.POSITIVE_FACE_PRESSURE)
+                for node in model_part.Nodes
+            },
+            "front": 0.0,
+        }]
+        return analysis, state
+
+    def test_non_finite_coupling_quantities_are_rejected(self):
+        expected = {
+            "pressure": "calculated uplift pressure at node 1",
+            "applied_pressure": "applied uplift pressure at node 1",
+            "residual": "uplift pressure residual at node 1",
+            "opening": "joint aperture change",
+            "front": "crack-front position",
+        }
+        for scenario, expected_quantity in expected.items():
+            with self.subTest(scenario=scenario):
+                analysis, state = self._CreateCouplingUpdateAnalysis(scenario)
+                with self.assertRaises(RuntimeError) as context:
+                    analysis._UpdateUpliftCoupling(state, iteration=3)
+                message = str(context.exception)
+                self.assertIn("non-finite", message)
+                self.assertIn(expected_quantity, message)
+                self.assertIn("physical time 86400", message)
+                self.assertIn("coupling iteration 3", message)
+                self.assertIn("FinalizeSolutionStep() was NOT called", message)
+                self.assertIn("NOT advanced", message)
+
+    def test_non_finite_coupling_aborts_without_finalizing(self):
+        from KratosMultiphysics.DamApplication.dam_uplift_coupling_utility import (
+            SolveMechanicalStepWithUpliftCoupling,
+        )
+
+        analysis, state = self._CreateCouplingUpdateAnalysis("pressure")
+        strategy = _ControlledMechanicalStrategy(
+            [True], time=86400.0, delta_time=3600.0)
+        settings = KM.Parameters(
+            '{"max_iterations": 3, "echo_level": 0}')
+
+        def update_uplift(iteration):
+            return analysis._UpdateUpliftCoupling(state, iteration)
+
+        with self.assertRaises(RuntimeError) as context:
+            SolveMechanicalStepWithUpliftCoupling(
+                strategy, update_uplift, settings)
+
+        message = str(context.exception)
+        self.assertIn("non-finite calculated uplift pressure", message)
+        self.assertIn("coupling iteration 1", message)
+        self.assertEqual(strategy.finalize_calls, 0)
+        self.assertEqual(
+            strategy.events,
+            ["InitializeSolutionStep", "Predict", "SolveSolutionStep"])
 
     # ------------------------------------------------------------------
     # Benchmark G: thermo-mechanical path

@@ -103,6 +103,23 @@ class ImposeWaterLoadsConditionProcess(KratosMultiphysics.Process):
         coupling_mode = "automatic"
         if settings.Has("hydro_mechanical_coupling"):
             user_settings = settings["hydro_mechanical_coupling"]
+            if user_settings.Has("relaxation_method"):
+                if not user_settings["relaxation_method"].IsString():
+                    raise RuntimeError(
+                        "DamApplication: legacy "
+                        "'hydro_mechanical_coupling.relaxation_method' must be "
+                        "the string 'Constant'.")
+                legacy_method = user_settings["relaxation_method"].GetString()
+                if legacy_method != "Constant":
+                    raise RuntimeError(
+                        "DamApplication: 'hydro_mechanical_coupling."
+                        "relaxation_method' only accepts the legacy value "
+                        "'Constant'; adaptive relaxation is not supported "
+                        "(got '{}'). Use 'relaxation_factor' in (0, 1]."
+                        .format(legacy_method))
+                # Experimental projects stored the constant method explicitly.
+                # Accept them with the original constant-relaxation behavior.
+                user_settings.RemoveValue("relaxation_method")
             if user_settings.Has("enabled"):
                 coupling_mode = (
                     "enabled" if user_settings["enabled"].GetBool()
