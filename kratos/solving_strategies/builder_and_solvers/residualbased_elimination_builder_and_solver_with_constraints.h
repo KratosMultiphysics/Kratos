@@ -38,7 +38,7 @@ namespace Kratos
 ///@{
 
 ///@}
-///@name  Enum's
+///@name Enum's
 ///@{
 
 ///@}
