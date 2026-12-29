@@ -73,7 +73,7 @@ class ImposeWaterLoadsConditionProcess(KratosMultiphysics.Process):
         # schema. Pass a copy without them.
         if not settings.Has("hydro_mechanical_coupling"):
             return settings
-        uplift_settings = KratosMultiphysics.Parameters(settings.WriteJsonString())
+        uplift_settings = settings.Clone()
         uplift_settings.RemoveValue("hydro_mechanical_coupling")
         return uplift_settings
 

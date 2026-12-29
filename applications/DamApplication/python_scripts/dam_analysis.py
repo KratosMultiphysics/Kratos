@@ -186,8 +186,7 @@ class DamAnalysis(AnalysisStage):
             reference_settings = None
             for entry in raw_uplift_coupling_data:
                 mode = entry.get("mode", "automatic")
-                effective_settings = KratosMultiphysics.Parameters(
-                    entry["settings"].WriteJsonString())
+                effective_settings = entry["settings"].Clone()
                 if mode == "automatic":
                     effective_settings["enabled"].SetBool(supported)
                     if not supported:
