@@ -180,9 +180,16 @@ void SmallStrainUPwDiffOrderElement::FinalizeSolutionStep(const ProcessInfo& rCu
         // Compute constitutive tensor and/or stresses
         noalias(Variables.StressVector) = mStressVector[GPoint];
         ConstitutiveParameters.SetStressVector(Variables.StressVector);
-        mConstitutiveLawVector[GPoint]->FinalizeMaterialResponseCauchy(ConstitutiveParameters);
-        mStateVariablesFinalized[GPoint] =
-            mConstitutiveLawVector[GPoint]->GetValue(STATE_VARIABLES, mStateVariablesFinalized[GPoint]);
+        auto& r_law = *mConstitutiveLawVector[GPoint];
+        r_law.FinalizeMaterialResponseCauchy(ConstitutiveParameters);
+
+        // Displacement convergence can leave the element stress at the previous
+        // iterate. Transfer the stress and history from the same accepted state.
+        if (r_law.Has(CAUCHY_STRESS_VECTOR)) {
+            r_law.GetValue(CAUCHY_STRESS_VECTOR, mStressVector[GPoint]);
+        }
+        auto& r_history = mStateVariablesFinalized[GPoint];
+        r_history       = r_law.GetValue(STATE_VARIABLES, r_history);
     }
 
     // Assign pressure values to the intermediate nodes for post-processing

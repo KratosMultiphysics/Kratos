@@ -1,0 +1,83 @@
+{
+    "problem_data": {
+        "problem_name": "K0",
+        "start_time": 0.0,
+        "end_time": 1.0,
+        "echo_level": 0,
+        "parallel_type": "OpenMP",
+        "number_of_threads": 1
+    },
+    "solver_settings": {
+        "solver_type": "U_Pw",
+        "model_part_name": "Domain",
+        "domain_size": 3,
+        "model_import_settings": {"input_type": "use_input_model_part"},
+        "material_import_settings": {"materials_filename": "MaterialParameters.json"},
+        "time_stepping": {
+            "time_step": 1.0,
+            "max_delta_time_factor": 1.0,
+            "minimum_allowable_value": 0.001
+        },
+        "compute_reactions": true,
+        "reset_totals": true,
+        "move_mesh_flag": false,
+        "solution_type": "Quasi-Static",
+        "scheme_type": "Backward_Euler",
+        "strategy_type": "newton_raphson",
+        "convergence_criterion": "residual_criterion",
+        "residual_relative_tolerance": 1e-07,
+        "residual_absolute_tolerance": 1e-10,
+        "max_iterations": 25,
+        "number_cycles": 10,
+        "reduction_factor": 0.5,
+        "increase_factor": 2.0,
+        "min_iterations": 7,
+        "linear_solver_settings": {
+            "solver_type": "amgcl",
+            "tolerance": 1e-10,
+            "max_iteration": 500,
+            "smoother_type": "ilu0",
+            "krylov_type": "gmres"
+        },
+        "problem_domain_sub_model_part_list": ["Sand", "Clay"],
+        "body_domain_sub_model_part_list": ["Sand", "Clay"]
+    },
+    "processes": {
+        "auxiliary_process_list": [
+            {
+                "python_module": "apply_k0_procedure_process",
+                "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                "process_name": "ApplyK0ProcedureProcess",
+                "Parameters": {"model_part_name": "Domain.porous_computational_model_part"}
+            }
+        ],
+        "loads_process_list": [
+            {
+                "python_module": "apply_vector_constraint_table_process",
+                "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                "process_name": "ApplyVectorConstraintTableProcess",
+                "Parameters": {
+                    "model_part_name": "Domain.Surcharge",
+                    "variable_name": "SURFACE_LOAD",
+                    "active": [false, false, true],
+                    "value": [0.0, 0.0, 0.0],
+                    "table": [0, 0, 0],
+                    "fluid_pressure_type": "Uniform"
+                }
+            },
+            {
+                "python_module": "apply_normal_load_table_process",
+                "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                "process_name": "ApplyNormalLoadTableProcess",
+                "Parameters": {
+                    "model_part_name": "Domain.Footing",
+                    "variable_name": "NORMAL_CONTACT_STRESS",
+                    "active": [true, false],
+                    "table": [0, 0],
+                    "value": [0.0, 0.0],
+                    "fluid_pressure_type": "Uniform"
+                }
+            }
+        ]
+    }
+}

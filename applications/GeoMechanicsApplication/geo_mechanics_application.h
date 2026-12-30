@@ -107,6 +107,7 @@
 #include "custom_elements/three_dimensional_stress_state.h"
 
 // constitutive models
+#include "custom_constitutive/hardening_soil_law.h"
 #include "custom_constitutive/incremental_linear_elastic_interface_law.h"
 #include "custom_constitutive/incremental_linear_elastic_law.h"
 #include "custom_constitutive/interface_coulomb_law.h"
@@ -1002,6 +1003,9 @@ private:
         std::make_unique<InterfacePlaneStrain>()};
     const GeoIncrementalLinearElasticInterfaceLaw mIncrementalLinearElasticInterface3DSurfaceLaw{
         std::make_unique<InterfaceThreeDimensionalSurface>()};
+
+    const HardeningSoilLaw mHardeningSoilLawPlaneStrain{std::make_unique<PlaneStrain>()};
+    const HardeningSoilLaw mHardeningSoilLaw3D{std::make_unique<ThreeDimensional>()};
 
     const MohrCoulombLaw mMohrCoulombLawPlaneStrain{std::make_unique<PlaneStrain>()};
     const MohrCoulombLaw mMohrCoulombLaw3D{std::make_unique<ThreeDimensional>()};

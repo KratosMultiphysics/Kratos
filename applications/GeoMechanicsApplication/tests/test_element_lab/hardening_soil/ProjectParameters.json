@@ -1,0 +1,51 @@
+{
+    "problem_data": {
+        "problem_name": "hardening_soil_stages",
+        "parallel_type": "OpenMP",
+        "echo_level": 0,
+        "start_time": 0.0,
+        "end_time": 1.0
+    },
+    "solver_settings": {
+        "model_part_name": "PorousDomain",
+        "domain_size": 2,
+        "solver_type": "U_Pw",
+        "solution_type": "Quasi-Static",
+        "scheme_type": "Backward_Euler",
+        "strategy_type": "newton_raphson",
+        "time_stepping": {
+            "time_step": 1.0,
+            "max_delta_time_factor": 1.0
+        },
+        "number_cycles": 1,
+        "reduction_factor": 1.0,
+        "compute_reactions": true,
+        "convergence_criterion": "residual_criterion",
+        "residual_relative_tolerance": 1.0e-10,
+        "residual_absolute_tolerance": 1.0e-11,
+        "model_import_settings": {
+            "input_type": "mdpa",
+            "input_filename": ""
+        },
+        "material_import_settings": {
+            "materials_filename": ""
+        },
+        "problem_domain_sub_model_part_list": ["Soil"],
+        "body_domain_sub_model_part_list": ["Soil"],
+        "linear_solver_settings": {
+            "solver_type": "LinearSolversApplication.sparse_lu",
+            "scaling": true
+        }
+    },
+    "processes": {
+        "auxiliary_process_list": [{
+            "python_module": "apply_k0_procedure_process",
+            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+            "process_name": "ApplyK0ProcedureProcess",
+            "Parameters": {
+                "model_part_name": "PorousDomain.Soil",
+                "use_standard_procedure": false
+            }
+        }]
+    }
+}
