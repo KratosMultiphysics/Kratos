@@ -115,6 +115,7 @@
 #include "custom_constitutive/linear_elastic_2D_interface_law.h"
 #include "custom_constitutive/linear_elastic_3D_interface_law.h"
 #include "custom_constitutive/mohr_coulomb_law.h"
+#include "custom_constitutive/soft_soil/soft_soil_law.h"
 #include "custom_constitutive/piecewise_linear_moment_capacity_plane_strain_constitutive_law.h"
 #include "custom_constitutive/plane_strain.h"
 #include "custom_constitutive/small_strain_udsm_2D_interface_law.h"
@@ -1005,6 +1006,13 @@ private:
 
     const MohrCoulombLaw mMohrCoulombLawPlaneStrain{std::make_unique<PlaneStrain>()};
     const MohrCoulombLaw mMohrCoulombLaw3D{std::make_unique<ThreeDimensional>()};
+
+    const SoftSoilLaw mSoftSoilLawPlaneStrain{SoftSoilLaw::Model::RateIndependent, SoftSoilLaw::Dimension::PlaneStrain};
+    const SoftSoilLaw mSoftSoilLawAxisymmetric{SoftSoilLaw::Model::RateIndependent, SoftSoilLaw::Dimension::Axisymmetric};
+    const SoftSoilLaw mSoftSoilLaw3D{SoftSoilLaw::Model::RateIndependent, SoftSoilLaw::Dimension::ThreeD};
+    const SoftSoilLaw mSoftSoilCreepLawPlaneStrain{SoftSoilLaw::Model::Creep, SoftSoilLaw::Dimension::PlaneStrain};
+    const SoftSoilLaw mSoftSoilCreepLawAxisymmetric{SoftSoilLaw::Model::Creep, SoftSoilLaw::Dimension::Axisymmetric};
+    const SoftSoilLaw mSoftSoilCreepLaw3D{SoftSoilLaw::Model::Creep, SoftSoilLaw::Dimension::ThreeD};
 
     const InterfaceCoulombLaw mInterfaceCoulombLawPlaneStrain{std::make_unique<InterfacePlaneStrain>()};
 

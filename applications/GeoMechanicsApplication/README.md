@@ -7,6 +7,8 @@ The Geo-Mechanics Application contains features needed for common geotechnical/g
 
 - Staged analysis
 
+- [Soft Soil and Soft Soil Creep](custom_constitutive/soft_soil/README.md) for small-strain effective-stress analyses in plane strain, axisymmetry and 3D
+
 - Automatic time stepping
 
 - 2D (plane strain and axisymmetric) and 3D UPw small displacement element for saturated and partially saturated porous media (with
