@@ -1,0 +1,635 @@
+{
+    "orchestrator": {
+        "name": "Orchestrators.KratosMultiphysics.SequentialOrchestrator",
+        "settings": {
+            "echo_level": 0,
+            "execution_list": ["1_K0_stage", "2_Null_stage", "5_WBN"],
+            "load_from_checkpoint": null,
+            "stage_checkpoints": ["5_WBN"],
+            "stage_checkpoints_folder": "checkpoints"
+        }
+    },
+    "stages": {
+        "1_K0_stage": {
+            "stage_preprocess": {
+                "modelers": [
+                    {
+                        "name": "Modelers.KratosMultiphysics.ImportMDPAModeler",
+                        "Parameters": {
+                            "input_filename": "../common/levee_cphi",
+                            "model_part_name": "PorousDomain"
+                        }
+                    }
+                ]
+            },
+            "stage_settings": {
+                "analysis_stage": "Stages.KratosMultiphysics.GeoMechanicsApplication.GeoMechanicsAnalysis",
+                "problem_data": {
+                    "problem_name": "levee_cphi_1_K0_stage",
+                    "start_time": 0.0,
+                    "end_time": 1.0,
+                    "echo_level": 1,
+                    "parallel_type": "OpenMP",
+                    "number_of_threads": 1
+                },
+                "solver_settings": {
+                    "solver_type": "U_Pw",
+                    "model_part_name": "PorousDomain",
+                    "solution_type": "static",
+                    "convergence_criterion": "residual_criterion",
+                    "max_iterations": 150,
+                    "time_stepping": {
+                        "time_step": 1.0,
+                        "minimum_allowable_value": 1.0e-04,
+                        "max_delta_time_factor": 1.0e+03
+                    },
+                    "buffer_size": 2,
+                    "echo_level": 1,
+                    "reset_totals": false,
+                    "clear_storage": false,
+                    "strategy_type": "line_search",
+                    "linear_solver_settings": {
+                        "solver_type": "LinearSolversApplication.sparse_lu",
+                        "scaling": true
+                    },
+                    "min_iterations": 6,
+                    "number_cycles": 5,
+                    "reduction_factor": 0.5,
+                    "increase_factor": 2.0,
+                    "block_builder": true,
+                    "reform_dofs_at_each_step": false,
+                    "compute_reactions": true,
+                    "move_mesh_flag": false,
+                    "domain_size": 2,
+                    "rotation_dofs": false,
+                    "model_import_settings": {
+                        "input_type": "use_input_model_part"
+                    },
+                    "material_import_settings": {
+                        "materials_filename": "../common/initial_materials.json"
+                    },
+                    "problem_domain_sub_model_part_list": [
+                        "Sand_foundation",
+                        "Polygon_8_river_cap",
+                        "Polygon_7_river_core",
+                        "Polygon_3_outer_levee",
+                        "Polygon_4_core",
+                        "Polygon_2_clay"
+                    ],
+                    "body_domain_sub_model_part_list": [
+                        "Sand_foundation",
+                        "Polygon_8_river_cap",
+                        "Polygon_7_river_core",
+                        "Polygon_3_outer_levee",
+                        "Polygon_4_core",
+                        "Polygon_2_clay"
+                    ],
+                    "residual_relative_tolerance": 1.0e-02,
+                    "residual_absolute_tolerance": 1.0e-09
+                },
+                "processes": {
+                    "constraints_process_list": [
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Bottom_Fixed",
+                                "variable_name": "DISPLACEMENT",
+                                "active": [true, true, false],
+                                "is_fixed": [true, true, false],
+                                "value": [0.0, 0.0, 0.0],
+                                "table": [0, 0, 0]
+                            }
+                        },
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Left_Edge",
+                                "variable_name": "DISPLACEMENT",
+                                "active": [true, false, false],
+                                "is_fixed": [true, false, false],
+                                "value": [0.0, 0.0, 0.0],
+                                "table": [0, 0, 0]
+                            }
+                        },
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Right_Edge",
+                                "variable_name": "DISPLACEMENT",
+                                "active": [true, false, false],
+                                "is_fixed": [true, false, false],
+                                "value": [0.0, 0.0, 0.0],
+                                "table": [0, 0, 0]
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [0, 0, 0, 0, 0, 0],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [-36.0, -12.0, -4.0, 14.8888888888889, 23.0, 104.0],
+                                "y_coordinates": [2.0, 2.0, 1.0, 1.0, -1.0, -1.0],
+                                "z_coordinates": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                                "specific_weight": 1.0e+04
+                            }
+                        }
+                    ],
+                    "loads_process_list": [
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.porous_computational_model_part",
+                                "variable_name": "VOLUME_ACCELERATION",
+                                "active": [false, true, false],
+                                "value": [0.0, -9.81, 0.0],
+                                "table": [0, 0, 0]
+                            }
+                        },
+                        {
+                            "python_module": "apply_normal_load_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyNormalLoadTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Initial_water_level_on_surface",
+                                "variable_name": "NORMAL_CONTACT_STRESS",
+                                "active": [true, false],
+                                "fluid_pressure_type": "Phreatic_Line",
+                                "value": [0.0, 0.0],
+                                "table": [0, 0],
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "first_reference_coordinate": [-36.0, 2.0, 0.0],
+                                "second_reference_coordinate": [-12.0, 2.0, 0.0],
+                                "specific_weight": 1.0e+04
+                            }
+                        }
+                    ],
+                    "auxiliary_process_list": [
+                        {
+                            "python_module": "apply_k0_procedure_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "apply_k0_procedure_process",
+                            "Parameters": {
+                                "model_part_name_list": [
+                                    "PorousDomain.Sand_foundation",
+                                    "PorousDomain.Polygon_8_river_cap",
+                                    "PorousDomain.Polygon_7_river_core",
+                                    "PorousDomain.Polygon_3_outer_levee",
+                                    "PorousDomain.Polygon_4_core",
+                                    "PorousDomain.Polygon_2_clay"
+                                ],
+                                "use_standard_procedure": false
+                            }
+                        }
+                    ]
+                },
+                "output_processes": {
+                    "gid_output": [
+                        {
+                            "python_module": "gid_output_process",
+                            "kratos_module": "KratosMultiphysics",
+                            "process_name": "GiDOutputProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.porous_computational_model_part",
+                                "output_name": "levee_cphi_1_K0_stage",
+                                "postprocess_parameters": {
+                                    "result_file_configuration": {
+                                        "gidpost_flags": {
+                                            "WriteDeformedMeshFlag": "WriteUndeformed",
+                                            "WriteConditionsFlag": "WriteElementsOnly",
+                                            "GiDPostMode": "GiD_PostAscii",
+                                            "MultiFileFlag": "SingleFile"
+                                        },
+                                        "file_label": "step",
+                                        "output_control_type": "step",
+                                        "body_output": true,
+                                        "node_output": false,
+                                        "skin_output": false,
+                                        "plane_output": [],
+                                        "nodal_results": [
+                                            "DISPLACEMENT",
+                                            "TOTAL_DISPLACEMENT",
+                                            "INCREMENTAL_DISPLACEMENT",
+                                            "WATER_PRESSURE",
+                                            "REACTION",
+                                            "NORMAL_CONTACT_STRESS"
+                                        ],
+                                        "gauss_point_results": [
+                                            "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_STRAIN_TENSOR",
+                                            "ENGINEERING_VON_MISES_STRAIN",
+                                            "CAUCHY_STRESS_TENSOR",
+                                            "HYDRAULIC_HEAD"
+                                        ]
+                                    },
+                                    "point_data_configuration": []
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        },
+        "2_Null_stage": {
+            "stage_settings": {
+                "analysis_stage": "Stages.KratosMultiphysics.GeoMechanicsApplication.GeoMechanicsAnalysis",
+                "problem_data": {
+                    "problem_name": "levee_cphi_2_Null_stage",
+                    "start_time": 1.0,
+                    "end_time": 2.0,
+                    "echo_level": 1,
+                    "parallel_type": "OpenMP",
+                    "number_of_threads": 1
+                },
+                "solver_settings": {
+                    "solver_type": "U_Pw",
+                    "model_part_name": "PorousDomain",
+                    "solution_type": "static",
+                    "convergence_criterion": "residual_criterion",
+                    "max_iterations": 350,
+                    "time_stepping": {
+                        "time_step": 1.0e-03,
+                        "minimum_allowable_value": 1.0e-05,
+                        "max_delta_time_factor": 1.0e+03
+                    },
+                    "buffer_size": 2,
+                    "echo_level": 1,
+                    "reset_totals": false,
+                    "clear_storage": false,
+                    "strategy_type": "line_search",
+                    "linear_solver_settings": {
+                        "solver_type": "LinearSolversApplication.sparse_lu",
+                        "scaling": true
+                    },
+                    "min_iterations": 6,
+                    "number_cycles": 10,
+                    "reduction_factor": 0.5,
+                    "increase_factor": 2.0,
+                    "block_builder": true,
+                    "reform_dofs_at_each_step": false,
+                    "compute_reactions": true,
+                    "move_mesh_flag": false,
+                    "domain_size": 2,
+                    "rotation_dofs": false,
+                    "model_import_settings": {
+                        "input_type": "use_input_model_part"
+                    },
+                    "material_import_settings": {
+                        "materials_filename": "../common/MaterialParameters.json"
+                    },
+                    "problem_domain_sub_model_part_list": [],
+                    "body_domain_sub_model_part_list": [],
+                    "residual_relative_tolerance": 1.0e-02,
+                    "residual_absolute_tolerance": 1.0e-09
+                },
+                "processes": {
+                    "constraints_process_list": [
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Bottom_Fixed",
+                                "variable_name": "DISPLACEMENT",
+                                "active": [true, true, false],
+                                "is_fixed": [true, true, false],
+                                "value": [0.0, 0.0, 0.0],
+                                "table": [0, 0, 0]
+                            }
+                        },
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Left_Edge",
+                                "variable_name": "DISPLACEMENT",
+                                "active": [true, false, false],
+                                "is_fixed": [true, false, false],
+                                "value": [0.0, 0.0, 0.0],
+                                "table": [0, 0, 0]
+                            }
+                        },
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Right_Edge",
+                                "variable_name": "DISPLACEMENT",
+                                "active": [true, false, false],
+                                "is_fixed": [true, false, false],
+                                "value": [0.0, 0.0, 0.0],
+                                "table": [0, 0, 0]
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [0, 0, 0, 0, 0, 0],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [-36.0, -12.0, -4.0, 14.8888888888889, 23.0, 104.0],
+                                "y_coordinates": [2.0, 2.0, 1.0, 1.0, -1.0, -1.0],
+                                "z_coordinates": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                                "specific_weight": 1.0e+04
+                            }
+                        }
+                    ],
+                    "loads_process_list": [
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.porous_computational_model_part",
+                                "variable_name": "VOLUME_ACCELERATION",
+                                "active": [false, true, false],
+                                "value": [0.0, -9.81, 0.0],
+                                "table": [0, 0, 0]
+                            }
+                        },
+                        {
+                            "python_module": "apply_normal_load_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyNormalLoadTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Initial_water_level_on_surface",
+                                "variable_name": "NORMAL_CONTACT_STRESS",
+                                "active": [true, false],
+                                "fluid_pressure_type": "Phreatic_Line",
+                                "value": [0.0, 0.0],
+                                "table": [0, 0],
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "first_reference_coordinate": [-36.0, 2.0, 0.0],
+                                "second_reference_coordinate": [-12.0, 2.0, 0.0],
+                                "specific_weight": 1.0e+04
+                            }
+                        }
+                    ]
+                },
+                "output_processes": {
+                    "gid_output": [
+                        {
+                            "python_module": "gid_output_process",
+                            "kratos_module": "KratosMultiphysics",
+                            "process_name": "GiDOutputProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.porous_computational_model_part",
+                                "output_name": "levee_cphi_2_Null_stage",
+                                "postprocess_parameters": {
+                                    "result_file_configuration": {
+                                        "gidpost_flags": {
+                                            "WriteDeformedMeshFlag": "WriteUndeformed",
+                                            "WriteConditionsFlag": "WriteElementsOnly",
+                                            "GiDPostMode": "GiD_PostAscii",
+                                            "MultiFileFlag": "SingleFile"
+                                        },
+                                        "file_label": "step",
+                                        "output_control_type": "step",
+                                        "body_output": true,
+                                        "node_output": false,
+                                        "skin_output": false,
+                                        "plane_output": [],
+                                        "nodal_results": [
+                                            "DISPLACEMENT",
+                                            "TOTAL_DISPLACEMENT",
+                                            "INCREMENTAL_DISPLACEMENT",
+                                            "WATER_PRESSURE",
+                                            "REACTION",
+                                            "NORMAL_CONTACT_STRESS"
+                                        ],
+                                        "gauss_point_results": [
+                                            "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_STRAIN_TENSOR",
+                                            "ENGINEERING_VON_MISES_STRAIN",
+                                            "CAUCHY_STRESS_TENSOR",
+                                            "HYDRAULIC_HEAD"
+                                        ]
+                                    },
+                                    "point_data_configuration": []
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        },
+        "5_WBN": {
+            "stage_settings": {
+                "analysis_stage": "Stages.KratosMultiphysics.GeoMechanicsApplication.GeoMechanicsAnalysis",
+                "problem_data": {
+                    "problem_name": "levee_cphi_5_WBN",
+                    "start_time": 2.0,
+                    "end_time": 3.0,
+                    "echo_level": 1,
+                    "parallel_type": "OpenMP",
+                    "number_of_threads": 1
+                },
+                "solver_settings": {
+                    "solver_type": "U_Pw",
+                    "model_part_name": "PorousDomain",
+                    "solution_type": "static",
+                    "convergence_criterion": "residual_criterion",
+                    "max_iterations": 350,
+                    "time_stepping": {
+                        "time_step": 1.0e-02,
+                        "minimum_allowable_value": 1.0e-04,
+                        "max_delta_time_factor": 1.0e+03
+                    },
+                    "buffer_size": 2,
+                    "echo_level": 1,
+                    "reset_totals": false,
+                    "clear_storage": false,
+                    "strategy_type": "line_search",
+                    "max_alpha": 5.0,
+                    "max_line_search_iterations": 10,
+                    "linear_solver_settings": {
+                        "solver_type": "LinearSolversApplication.sparse_lu",
+                        "scaling": true
+                    },
+                    "min_iterations": 6,
+                    "number_cycles": 5,
+                    "reduction_factor": 0.5,
+                    "increase_factor": 2.0,
+                    "block_builder": true,
+                    "reform_dofs_at_each_step": false,
+                    "compute_reactions": true,
+                    "move_mesh_flag": false,
+                    "domain_size": 2,
+                    "rotation_dofs": false,
+                    "model_import_settings": {
+                        "input_type": "use_input_model_part"
+                    },
+                    "material_import_settings": {
+                        "materials_filename": "../common/MaterialParameters.json"
+                    },
+                    "problem_domain_sub_model_part_list": [],
+                    "body_domain_sub_model_part_list": [],
+                    "residual_relative_tolerance": 3.0e-02,
+                    "residual_absolute_tolerance": 1.0e-09
+                },
+                "processes": {
+                    "constraints_process_list": [
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Bottom_Fixed",
+                                "variable_name": "DISPLACEMENT",
+                                "active": [true, true, false],
+                                "is_fixed": [true, true, false],
+                                "value": [0.0, 0.0, 0.0],
+                                "table": [0, 0, 0]
+                            }
+                        },
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Left_Edge",
+                                "variable_name": "DISPLACEMENT",
+                                "active": [true, false, false],
+                                "is_fixed": [true, false, false],
+                                "value": [0.0, 0.0, 0.0],
+                                "table": [0, 0, 0]
+                            }
+                        },
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.Right_Edge",
+                                "variable_name": "DISPLACEMENT",
+                                "active": [true, false, false],
+                                "is_fixed": [true, false, false],
+                                "value": [0.0, 0.0, 0.0],
+                                "table": [0, 0, 0]
+                            }
+                        },
+                        {
+                            "python_module": "apply_scalar_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyScalarConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain",
+                                "variable_name": "WATER_PRESSURE",
+                                "is_fixed": true,
+                                "table": [0, 0, 0, 0, 0, 0],
+                                "fluid_pressure_type": "Phreatic_Multi_Line",
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "x_coordinates": [-36.0, -3.0, 0.0, 14.8888888888889, 23.0, 104.0],
+                                "y_coordinates": [5.0, 5.0, 3.0, 1.0, -1.0, -1.0],
+                                "z_coordinates": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                                "specific_weight": 1.0e+04
+                            }
+                        }
+                    ],
+                    "loads_process_list": [
+                        {
+                            "python_module": "apply_vector_constraint_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyVectorConstraintTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.porous_computational_model_part",
+                                "variable_name": "VOLUME_ACCELERATION",
+                                "active": [false, true, false],
+                                "value": [0.0, -9.81, 0.0],
+                                "table": [0, 0, 0]
+                            }
+                        },
+                        {
+                            "python_module": "apply_normal_load_table_process",
+                            "kratos_module": "KratosMultiphysics.GeoMechanicsApplication",
+                            "process_name": "ApplyNormalLoadTableProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.WBN_water_level_on_surface",
+                                "variable_name": "NORMAL_CONTACT_STRESS",
+                                "active": [true, false],
+                                "fluid_pressure_type": "Phreatic_Line",
+                                "value": [0.0, 0.0],
+                                "table": [0, 0],
+                                "gravity_direction": 1,
+                                "out_of_plane_direction": 2,
+                                "first_reference_coordinate": [-36.0, 5.0, 0.0],
+                                "second_reference_coordinate": [-3.0, 5.0, 0.0],
+                                "specific_weight": 1.0e+04
+                            }
+                        }
+                    ]
+                },
+                "output_processes": {
+                    "gid_output": [
+                        {
+                            "python_module": "gid_output_process",
+                            "kratos_module": "KratosMultiphysics",
+                            "process_name": "GiDOutputProcess",
+                            "Parameters": {
+                                "model_part_name": "PorousDomain.porous_computational_model_part",
+                                "output_name": "levee_cphi_5_WBN",
+                                "postprocess_parameters": {
+                                    "result_file_configuration": {
+                                        "gidpost_flags": {
+                                            "WriteDeformedMeshFlag": "WriteUndeformed",
+                                            "WriteConditionsFlag": "WriteElementsOnly",
+                                            "GiDPostMode": "GiD_PostAscii",
+                                            "MultiFileFlag": "SingleFile"
+                                        },
+                                        "file_label": "step",
+                                        "output_control_type": "step",
+                                        "body_output": true,
+                                        "node_output": false,
+                                        "skin_output": false,
+                                        "plane_output": [],
+                                        "nodal_results": [
+                                            "DISPLACEMENT",
+                                            "TOTAL_DISPLACEMENT",
+                                            "INCREMENTAL_DISPLACEMENT",
+                                            "WATER_PRESSURE",
+                                            "REACTION",
+                                            "NORMAL_CONTACT_STRESS"
+                                        ],
+                                        "gauss_point_results": [
+                                            "GEO_SHEAR_CAPACITY",
+                                            "ENGINEERING_STRAIN_TENSOR",
+                                            "ENGINEERING_VON_MISES_STRAIN",
+                                            "CAUCHY_STRESS_TENSOR",
+                                            "HYDRAULIC_HEAD"
+                                        ]
+                                    },
+                                    "point_data_configuration": []
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        }
+    }
+}

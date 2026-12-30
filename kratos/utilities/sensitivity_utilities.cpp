@@ -253,13 +253,12 @@ void SensitivityUtilities::AssignEntityDerivativesToNodes(
                 // nodes and self node. So we reserve space for number_of_neighbour_nodes + 1 nodes
                 // first block always represent self node, rest in the order of rNeighbourNodeIdsMap vector
                 rNode.SetValue(rDerivativeVariable,
-                                Matrix((number_of_neighbour_nodes + 1) * DerivativeDimension,
-                                        value_dimension, 0.0));
+                                CreateFilled<Matrix>((number_of_neighbour_nodes + 1) * DerivativeDimension, value_dimension, 0.0));
             } else {
                 // initializing these unused node matrices are required to do non-historical assembly
                 // otherwise, this method will fail with TContainerType = ModelPart::ConditionsContainerType
                 // at TransferDistributedValues in MPICommunicator::AssembleDynamicMatrixValues
-                rNode.SetValue(rDerivativeVariable, Matrix(1, 1, 0.0));
+                rNode.SetValue(rDerivativeVariable, CreateFilled<Matrix>(1, 1, 0.0));
             }
         });
 

@@ -130,6 +130,7 @@
 #include "custom_constitutive/linear_plane_stress.h"
 #include "custom_constitutive/user_provided_linear_elastic_law.h"
 #include "custom_constitutive/thermal_truss_constitutive_law.h"
+#include "custom_constitutive/linear_nodal_spring_constitutive_law.h"
 
 // Constitutive laws for the Timoshenko beams and Reissner-Mindlin shells
 #include "custom_constitutive/timoshenko_beam_elastic_constitutive_law.h"
@@ -534,6 +535,7 @@ private:
     const AdjointSemiAnalyticPointLoadCondition<PointLoadCondition> mAdjointSemiAnalyticPointLoadCondition3D1N;
     const AdjointSemiAnalyticBaseCondition<SurfaceLoadCondition3D> mAdjointSemiAnalyticSurfaceLoadCondition3D3N;
     const AdjointSemiAnalyticBaseCondition<SurfaceLoadCondition3D> mAdjointSemiAnalyticSurfaceLoadCondition3D4N;
+    const AdjointSemiAnalyticBaseCondition<SurfaceLoadCondition3D> mAdjointSemiAnalyticSurfaceLoadCondition3D6N;
     const AdjointSemiAnalyticBaseCondition<SmallDisplacementSurfaceLoadCondition3D> mAdjointSemiAnalyticSmallDisplacementSurfaceLoadCondition3D3N;
     const AdjointSemiAnalyticBaseCondition<SmallDisplacementSurfaceLoadCondition3D> mAdjointSemiAnalyticSmallDisplacementSurfaceLoadCondition3D4N;
     const AdjointSemiAnalyticBaseCondition<LineLoadCondition<3>> mAdjointSemiAnalyticLineLoadCondition3D2N;
@@ -567,6 +569,7 @@ private:
     const TimoshenkoBeamPlaneStrainElasticConstitutiveLaw mTimoshenkoBeamPlaneStrainElasticConstitutiveLaw;
     const ReissnerMindlinShellElasticConstitutiveLaw mReissnerMindlinShellElasticConstitutiveLaw;
     const ThermalTrussConstitutiveLaw mThermalTrussConstitutiveLaw;
+    const LinearNodalSpringConstitutiveLaw mLinearNodalSpringConstitutiveLaw;
 
     ///@}
     ///@name Private Operators

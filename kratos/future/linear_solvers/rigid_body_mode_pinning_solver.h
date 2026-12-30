@@ -188,12 +188,6 @@ public:
     ///@name Operations
     ///@{
 
-    /// Delegates the initialization to the wrapped solver
-    void Initialize(LinearSystemType& rLinearSystem) override
-    {
-        mpLinearSolver->Initialize(rLinearSystem);
-    }
-
     /**
      * @brief Pins the rigid body modes of the unconstrained components in place and
      *        delegates the initialization of the solution step to the wrapped solver.
@@ -203,7 +197,7 @@ public:
      *                      modified in place: pinned rows/columns are zeroed off-diagonal,
      *                      pinned entries of the rhs and of the initial guess are set to zero)
      */
-    void InitializeSolutionStep(LinearSystemType& rLinearSystem) override
+    void InitializeSolution(LinearSystemType& rLinearSystem) override
     {
         if (rLinearSystem.IsConsistent(SparseMatrixTag::LHS, DenseVectorTag::RHS, DenseVectorTag::Dx)) {
             auto& r_lin_op = *rLinearSystem.pGetLinearOperator(SparseMatrixTag::LHS);
@@ -215,7 +209,7 @@ public:
             mKernel.PinRigidBodyModes(rA, rX, rB, this->mEchoLevel);
         }
 
-        mpLinearSolver->InitializeSolutionStep(rLinearSystem);
+        mpLinearSolver->InitializeSolution(rLinearSystem);
     }
 
     /**
@@ -225,9 +219,9 @@ public:
      *          components is projected out of the solution, so the returned solution is
      *          the unique minimal-norm one, independent of the DOFs that were pinned.
      */
-    bool PerformSolutionStep(LinearSystemType& rLinearSystem) override
+    bool PerformSolution(LinearSystemType& rLinearSystem) override
     {
-        const bool success = mpLinearSolver->PerformSolutionStep(rLinearSystem);
+        const bool success = mpLinearSolver->PerformSolution(rLinearSystem);
         if (success && mKernel.HasUnconstrainedModes()) {
             mKernel.FilterRigidBodyContent(*rLinearSystem.pGetVector(DenseVectorTag::Dx));
         }
@@ -235,9 +229,9 @@ public:
     }
 
     /// Delegates the finalization of the solution step to the wrapped solver
-    void FinalizeSolutionStep(LinearSystemType& rLinearSystem) override
+    void FinalizeSolution(LinearSystemType& rLinearSystem) override
     {
-        mpLinearSolver->FinalizeSolutionStep(rLinearSystem);
+        mpLinearSolver->FinalizeSolution(rLinearSystem);
     }
 
     /// Delegates the cleanup to the wrapped solver and discards the cached pinning data

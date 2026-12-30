@@ -6,6 +6,13 @@
         "title": "sidebar"
     },
     "custom_entries": [
-        "General"
+        "General",
+        "Theory",
+        "Contact_Search",
+        "Implementation",
+        "Usage",
+        "Validation",
+        "Examples",
+        "Reference"
     ]
 }

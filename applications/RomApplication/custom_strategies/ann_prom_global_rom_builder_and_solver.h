@@ -106,7 +106,7 @@ public:
     using MasterSlaveConstraintContainerType = typename ModelPart::MasterSlaveConstraintContainerType;
     using EquationIdVectorType = typename Element::EquationIdVectorType;
     using DofsVectorType = typename Element::DofsVectorType;
-    using CompressedMatrixType = boost::numeric::ublas::compressed_matrix<double>;
+    using CompressedMatrixType = CompressedMatrix;
     using RomSystemMatrixType = LocalSystemMatrixType;
     using RomSystemVectorType = LocalSystemVectorType;
     using EigenDynamicMatrix = Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;

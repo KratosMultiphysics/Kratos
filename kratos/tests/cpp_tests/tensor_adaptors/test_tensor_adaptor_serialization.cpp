@@ -245,7 +245,7 @@ KRATOS_TEST_CASE_IN_SUITE(EquationIdsTensorAdaptorSerialization, KratosCoreFastS
 
     // build from a shaped base adaptor: the container constructor needs real DOFs, which are not
     // what this test checks (data and mpProcessInfo round trip).
-    auto p_nd_data = Kratos::make_shared<NDData<int>>(DenseVector<unsigned int>(1, r_save_model_part.NumberOfElements()));
+    auto p_nd_data = Kratos::make_shared<NDData<int>>(CreateFilled<DenseVector<unsigned int>>(1, r_save_model_part.NumberOfElements()));
     TensorAdaptor<int> base(r_save_model_part.pElements(), p_nd_data, false);
     EquationIdsTensorAdaptor original(base, r_save_model_part.pGetProcessInfo(), false);
     original.ViewData()[0] = 42;
@@ -597,7 +597,7 @@ KRATOS_TEST_CASE_IN_SUITE(BoolTensorAdaptorSerialization, KratosCoreFastSuite)
     Model save_model;
     auto& r_save_model_part = CreateTestModelPart(save_model, "Test");
 
-    auto p_nd_data = Kratos::make_shared<NDData<bool>>(DenseVector<unsigned int>(1, r_save_model_part.NumberOfNodes()));
+    auto p_nd_data = Kratos::make_shared<NDData<bool>>(CreateFilled<DenseVector<unsigned int>>(1, r_save_model_part.NumberOfNodes()));
     TensorAdaptor<bool> original(r_save_model_part.pNodes(), p_nd_data, false);
     original.ViewData()[0] = true;
     original.ViewData()[1] = false;
@@ -617,7 +617,7 @@ KRATOS_TEST_CASE_IN_SUITE(BoolTensorAdaptorSerialization, KratosCoreFastSuite)
 
 KRATOS_TEST_CASE_IN_SUITE(NDDataUnsignedCharSerializationAsciiTrace, KratosCoreFastSuite)
 {
-    NDData<unsigned char> original(DenseVector<unsigned int>(1, 3));
+    NDData<unsigned char> original(CreateFilled<DenseVector<unsigned int>>(1, 3));
     original.ViewData()[0] = 0;
     original.ViewData()[1] = 32; // ' ', skipped by operator>> if written as a character
     original.ViewData()[2] = 255;
@@ -639,7 +639,7 @@ KRATOS_TEST_CASE_IN_SUITE(NDDataLoadIntoEmptyOwnsData, KratosCoreFastSuite)
 {
     for (const bool data_only : {false, true}) {
         std::vector<double> foreign{1.0, 2.0, 3.0};
-        NDData<double> original(foreign.data(), DenseVector<unsigned int>(1, 3), false);
+        NDData<double> original(foreign.data(), CreateFilled<DenseVector<unsigned int>>(1, 3), false);
         KRATOS_EXPECT_FALSE(original.pData()->IsManaged());
 
         NDData<double> loaded;
@@ -658,13 +658,13 @@ KRATOS_TEST_CASE_IN_SUITE(NDDataLoadIntoEmptyOwnsData, KratosCoreFastSuite)
 KRATOS_TEST_CASE_IN_SUITE(NDDataLoadInPlaceKeepsForeignMemory, KratosCoreFastSuite)
 {
     for (const bool data_only : {false, true}) {
-        NDData<double> original(DenseVector<unsigned int>(1, 3));
+        NDData<double> original(CreateFilled<DenseVector<unsigned int>>(1, 3));
         for (IndexType i = 0; i < 3; ++i) {
             original.ViewData()[i] = i + 1.0;
         }
 
         std::vector<double> buffer(3, 0.0);
-        NDData<double> target(buffer.data(), DenseVector<unsigned int>(1, 3), false);
+        NDData<double> target(buffer.data(), CreateFilled<DenseVector<unsigned int>>(1, 3), false);
         const auto p_wrapper = target.pData();
 
         SaveAndLoadNDData(original, target, data_only);
@@ -683,15 +683,15 @@ KRATOS_TEST_CASE_IN_SUITE(NDDataLoadInPlaceKeepsForeignMemory, KratosCoreFastSui
 KRATOS_TEST_CASE_IN_SUITE(NDDataLoadSizeMismatchReallocates, KratosCoreFastSuite)
 {
     for (const bool data_only : {false, true}) {
-        NDData<double> original(DenseVector<unsigned int>(1, 5));
+        NDData<double> original(CreateFilled<DenseVector<unsigned int>>(1, 5));
         for (IndexType i = 0; i < 5; ++i) {
             original.ViewData()[i] = i + 1.0;
         }
 
         std::vector<double> buffer{7.0, 8.0, 9.0};
-        NDData<double> foreign_target(buffer.data(), DenseVector<unsigned int>(1, 3), false);
+        NDData<double> foreign_target(buffer.data(), CreateFilled<DenseVector<unsigned int>>(1, 3), false);
 
-        NDData<double> managed_target(DenseVector<unsigned int>(1, 3), 4.0);
+        NDData<double> managed_target(CreateFilled<DenseVector<unsigned int>>(1, 3), 4.0);
         const auto p_old_wrapper = managed_target.pData();
         const double* p_old_data = p_old_wrapper->Data();
 
@@ -784,7 +784,7 @@ KRATOS_TEST_CASE_IN_SUITE(DofsTensorAdaptorSerialization, KratosCoreFastSuite)
     }
     p_dofs->Sort();
 
-    auto p_nd_data = Kratos::make_shared<NDData<double>>(DenseVector<unsigned int>(1, p_dofs->size()));
+    auto p_nd_data = Kratos::make_shared<NDData<double>>(CreateFilled<DenseVector<unsigned int>>(1, p_dofs->size()));
     TensorAdaptor<double> original(p_dofs, p_nd_data, false);
 
     StreamSerializer serializer;
@@ -886,7 +886,7 @@ KRATOS_TEST_CASE_IN_SUITE(NDDAtaCopyConstructor, KratosCoreFastSuite)
 
     const std::string message = "Uninitialized PointerWrapper (default-constructed, only valid as a Serializer load target)";
     NDData<double> empty;
-    NDData<double> valid(DenseVector<unsigned int>(1, 3), 10.0);
+    NDData<double> valid(CreateFilled<DenseVector<unsigned int>>(1, 3), 10.0);
     valid = empty;
 
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(valid.Info(), message);

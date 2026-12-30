@@ -13,6 +13,7 @@
 
 #include "integration_coefficients_calculator.hpp"
 #include "includes/node.h"
+#include "includes/serializer.h"
 
 namespace Kratos
 {
@@ -22,14 +23,16 @@ IntegrationCoefficientsCalculator::IntegrationCoefficientsCalculator(std::unique
 {
 }
 
-void IntegrationCoefficientsCalculator::save(const Serializer&) const
+void IntegrationCoefficientsCalculator::save(Serializer& rSerializer) const
 {
-    // No data members to be saved (yet)
+    rSerializer.save("CoefficientModifier", mCoefficientModifier);
 }
 
-void IntegrationCoefficientsCalculator::load(const Serializer&)
+void IntegrationCoefficientsCalculator::load(Serializer& rSerializer)
 {
-    // No data members to be loaded (yet)
+    // A full load must recreate the saved modifier type, even when loading into an existing calculator.
+    if (!rSerializer.IsDataOnly()) mCoefficientModifier.reset();
+    rSerializer.load("CoefficientModifier", mCoefficientModifier);
 }
 
 std::unique_ptr<IntegrationCoefficientModifier> IntegrationCoefficientsCalculator::CloneModifier() const

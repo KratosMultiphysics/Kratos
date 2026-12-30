@@ -29,6 +29,25 @@
 namespace Kratos
 {
 
+/**
+ * Maps DoF variable types to the IDs used by Dof::GetReference.
+ *
+ * The first expansion specializes `DofTrait<TDataType, Variable<TDataType>>`
+ * with `Id = 0`. Dof redefines the two helper macros so the same entry
+ * generates `case 0` in both GetReference overloads.
+ *
+ * For example, on a node with VELOCITY and REACTION in its solution step data,
+ * `rNode.AddDof(VELOCITY_Y, REACTION_Y)` creates a `Dof<double>`. Both components
+ * are of type `Variable<double>`, so the constructor stores 0 in both
+ * `mVariableType` and `mReactionType`. The ID selects the cast, while the
+ * variable selects the value. `GetSolutionStepValue()` passes `VELOCITY_Y`
+ * and `mVariableType` to GetReference. `GetSolutionStepReactionValue()` passes
+ * `REACTION_Y` and `mReactionType`.
+ *
+ * In both calls, `case 0` casts the `VariableData` reference back to
+ * `const Variable<double>&` and calls `rData.GetValue` for the requested step.
+ * The mutable overload returns `double&` and the const overload returns `const double&`.
+ */
 #define KRATOS_DOF_TRAITS \
         KRATOS_MAKE_DOF_TRAIT(0) Variable<TDataType> KRATOS_END_DOF_TRAIT(0);
 

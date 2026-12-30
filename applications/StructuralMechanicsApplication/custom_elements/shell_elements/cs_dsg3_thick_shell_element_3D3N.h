@@ -301,7 +301,12 @@ public:
         const double area = CalculateArea(local_coords_1, local_coords_2, local_coords_3);
 
         VectorType nodal_values(system_size);
-        GetNodalValuesVector(nodal_values, rotation_matrix);
+        if constexpr (is_corotational) {
+            const auto local_system = mpCoordinateTransformation->CreateLocalCoordinateSystemForOutput();
+            nodal_values = mpCoordinateTransformation->CalculateLocalDisplacementsForOutput(local_system);
+        } else {
+            GetNodalValuesVector(nodal_values, rotation_matrix);
+        }
 
         ConstitutiveLaw::Parameters cl_values(r_geometry, r_props, rProcessInfo);
         auto &r_cl_options = cl_values.GetOptions();

@@ -375,7 +375,7 @@ void SmallDisplacementMixedStrainElement::CalculateLocalSystem(
     r_cl_options.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, true);
 
     cons_law_values.SetStrainVector(constitutive_variables.StrainVector);
-    cons_law_values.SetStressVector(constitutive_variables.StrainVector);
+    cons_law_values.SetStressVector(constitutive_variables.StressVector);
     cons_law_values.SetConstitutiveMatrix(constitutive_variables.D);
 
     Vector RHSu(dim * n_nodes);
@@ -485,7 +485,7 @@ void SmallDisplacementMixedStrainElement::CalculateLeftHandSide(
     r_cl_options.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, true);
 
     cons_law_values.SetStrainVector(constitutive_variables.StrainVector);
-    cons_law_values.SetStressVector(constitutive_variables.StrainVector);
+    cons_law_values.SetStressVector(constitutive_variables.StressVector);
     cons_law_values.SetConstitutiveMatrix(constitutive_variables.D);
 
     Matrix K(dim * n_nodes, dim * n_nodes);
@@ -573,7 +573,7 @@ void SmallDisplacementMixedStrainElement::CalculateRightHandSide(
     r_cl_options.Set(ConstitutiveLaw::COMPUTE_CONSTITUTIVE_TENSOR, false);
 
     cons_law_values.SetStrainVector(constitutive_variables.StrainVector);
-    cons_law_values.SetStressVector(constitutive_variables.StrainVector);
+    cons_law_values.SetStressVector(constitutive_variables.StressVector);
     cons_law_values.SetConstitutiveMatrix(constitutive_variables.D);
 
     const auto& r_integration_points = r_geometry.IntegrationPoints(mThisIntegrationMethod);

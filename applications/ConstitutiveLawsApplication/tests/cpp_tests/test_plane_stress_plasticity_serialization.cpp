@@ -137,7 +137,7 @@ void check_plane_stress_plasticity_serialization(
 
     auto p_original = KratosComponents<ConstitutiveLaw>::Get(rLawName).Clone();
     KRATOS_EXPECT_EQ(p_original->Check(properties, geometry, r_process_info), 0);
-    p_original->InitializeMaterial(properties, geometry, Vector(3, 1.0 / 3.0));
+    p_original->InitializeMaterial(properties, geometry, ScalarVector(3, 1.0 / 3.0));
     // A committed axial/shear history; the elastic case uses the same path scaled down.
     const double scale = PlasticHistory ? 1.0 : 0.01;
     set_loading(scale * 0.002, scale * 0.0004);

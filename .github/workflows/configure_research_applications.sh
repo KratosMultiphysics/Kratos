@@ -36,7 +36,6 @@ add_app ${KRATOS_APP_DIR}/MPMApplication;
 add_app ${KRATOS_APP_DIR}/OptimizationApplication;
 add_app ${KRATOS_APP_DIR}/PoromechanicsApplication;
 add_app ${KRATOS_APP_DIR}/RANSApplication;
-add_app ${KRATOS_APP_DIR}/ShallowWaterApplication;
 add_app ${KRATOS_APP_DIR}/ShapeOptimizationApplication;
 # add_app ${KRATOS_APP_DIR}/SwimmingDEMApplication;
 add_app ${KRATOS_APP_DIR}/SystemIdentificationApplication;

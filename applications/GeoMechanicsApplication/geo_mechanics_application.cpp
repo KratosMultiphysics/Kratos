@@ -676,5 +676,11 @@ void KratosGeoMechanicsApplication::Register()
     Serializer::Register("GeoThermalFilterLaw", GeoThermalFilterLaw{});
     Serializer::Register("LobattoIntegrationScheme", LobattoIntegrationScheme{});
     Serializer::Register("LumpedIntegrationScheme", LumpedIntegrationScheme{});
+    Serializer::Register("IntegrationCoefficientModifierForAxisymmetricElement",
+                         IntegrationCoefficientModifierForAxisymmetricElement{});
+    Serializer::Register("IntegrationCoefficientModifierForInterfaceElement",
+                         IntegrationCoefficientModifierForInterfaceElement{});
+    Serializer::Register("IntegrationCoefficientModifierForLineElement",
+                         IntegrationCoefficientModifierForLineElement{});
 }
 } // namespace Kratos.

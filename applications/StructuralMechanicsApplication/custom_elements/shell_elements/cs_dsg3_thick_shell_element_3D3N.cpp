@@ -135,11 +135,9 @@ void CSDSG3ThickShellElement3D3N<IS_COROTATIONAL>::CalculateOnIntegrationPoints(
         // In these cases we need to rotate the gen. stress tensor to the global coordinate system
 
         if constexpr (is_corotational) {
-            MatrixType rotation_matrix(3, 3);
-            const auto LCS = mpCoordinateTransformation->CreateLocalCoordinateSystem();
-            LCS.ComputeTotalRotationMatrix(rotation_matrix);
-            for (IndexType i = 0; i < number_of_integration_points; ++i) {
-                RotateTensorToGlobal<MatrixType>(rOutput[i], rotation_matrix);
+            const auto local_system = mpCoordinateTransformation->CreateLocalCoordinateSystemForOutput();
+            for (auto& r_tensor : rOutput) {
+                RotateTensorToGlobal(r_tensor, local_system.Orientation());
             }
         } else {
             bounded_3_matrix rotation_matrix;
@@ -684,7 +682,8 @@ void CSDSG3ThickShellElement3D3N<IS_COROTATIONAL>::CalculateBmTriangle(
     rB(2, 12) = x21;
     rB(2, 13) = y12;
 
-    const double alpha = 1.5;
+    const double drilling_contribution = (GetProperties().Has(DRILLING_DOFS_CONTRIBUTION_FACTOR)) ? GetProperties()[DRILLING_DOFS_CONTRIBUTION_FACTOR] : 1.0;
+    const double alpha = 1.5 * drilling_contribution;
     const double temp = alpha / 6.0;
     const double temp2 = 2.0 * temp;
 
