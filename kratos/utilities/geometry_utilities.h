@@ -167,11 +167,14 @@ public:
     }
 
     /**
-     * @brief Returns the local coordinates of a given arbitrary point for a given linear triangle
-     * @param rGeometry The geometry to be considered
-     * @param rResult The vector containing the local coordinates of the point
-     * @param rPoint The point in global coordinates
-     * @return The vector containing the local coordinates of the point
+     * @brief Returns the local coordinates of an arbitrary point (or its orthogonal projection
+     *        onto the triangle plane in 3D) for a triangle with straight affine edges.
+     * @details Solves the exact 2x2 metric normal equations (J^T * J) * [xi, eta]^T = J^T * (p - x0)
+     *          directly in registers without square roots, rotations, or temporary objects.
+     * @param rGeometry The triangle geometry to be considered
+     * @param rResult   The vector containing the local coordinates (xi, eta, 0)
+     * @param rPoint    The target point in global coordinates
+     * @return Reference to rResult
      */
     template<class TGeometryType>
     static inline typename TGeometryType::CoordinatesArrayType& PointLocalCoordinatesStraightEdgesTriangle(
@@ -180,53 +183,65 @@ public:
         const typename TGeometryType::CoordinatesArrayType& rPoint
         )
     {
-        KRATOS_DEBUG_ERROR_IF_NOT(rGeometry.GetGeometryFamily() == GeometryData::KratosGeometryFamily::Kratos_Triangle) <<
-             "Geometry should be a triangle in order to use PointLocalCoordinatesStraightEdgesTriangle" << std::endl;
+        KRATOS_DEBUG_ERROR_IF_NOT(rGeometry.GetGeometryFamily() == GeometryData::KratosGeometryFamily::Kratos_Triangle)
+            << "Geometry should be a triangle in order to use PointLocalCoordinatesStraightEdgesTriangle." << std::endl;
 
-        noalias(rResult) = ZeroVector(3);
+        const auto& p0 = rGeometry.GetPoint(0);
+        const auto& p1 = rGeometry.GetPoint(1);
+        const auto& p2 = rGeometry.GetPoint(2);
 
-        array_1d<double, 3> tangent_xi  = rGeometry.GetPoint(1) - rGeometry.GetPoint(0);
-        tangent_xi /= norm_2(tangent_xi);
-        array_1d<double, 3> tangent_eta = rGeometry.GetPoint(2) - rGeometry.GetPoint(0);
-        tangent_eta /= norm_2(tangent_eta);
+        // Edge vectors v1 = p1 - p0 (along xi), v2 = p2 - p0 (along eta)
+        const double v1x = p1.X() - p0.X();
+        const double v1y = p1.Y() - p0.Y();
+        const double v1z = p1.Z() - p0.Z();
 
-        const auto center = rGeometry.Center();
+        const double v2x = p2.X() - p0.X();
+        const double v2y = p2.Y() - p0.Y();
+        const double v2z = p2.Z() - p0.Z();
 
-        BoundedMatrix<double, 3, 3> rotation_matrix = ZeroMatrix(3, 3);
-        for (IndexType i = 0; i < 3; ++i) {
-            rotation_matrix(0, i) = tangent_xi[i];
-            rotation_matrix(1, i) = tangent_eta[i];
+        // Relative target vector r = rPoint - p0
+        const double rx = rPoint[0] - p0.X();
+        const double ry = rPoint[1] - p0.Y();
+        const double rz = rPoint[2] - p0.Z();
+
+        // Metric tensor components M = J^T * J (5 dot products total)
+        const double m00 = v1x*v1x + v1y*v1y + v1z*v1z;
+        const double m01 = v1x*v2x + v1y*v2y + v1z*v2z;
+        const double m11 = v2x*v2x + v2y*v2y + v2z*v2z;
+
+        const double rhs0 = v1x*rx + v1y*ry + v1z*rz;
+        const double rhs1 = v2x*rx + v2y*ry + v2z*rz;
+
+        // det = ||v1 x v2||^2 = 4 * Area^2
+        const double det = m00 * m11 - m01 * m01;
+        const double scale = m00 * m11;
+
+        rResult[2] = 0.0;
+
+        if (det > 1.0e-24 * scale && scale > 0.0) {
+            const double inv_det = 1.0 / det;
+            rResult[0] = ( m11 * rhs0 - m01 * rhs1) * inv_det;
+            rResult[1] = (-m01 * rhs0 + m00 * rhs1) * inv_det;
+        } else {
+            // Degenerate / collinear sliver triangle fallback:
+            // project onto the longest non-zero edge so we never return NaN/Inf
+            if (m00 >= m11 && m00 > 1.0e-30) {
+                rResult[0] = rhs0 / m00;
+                rResult[1] = 0.0;
+            } else if (m11 > 1.0e-30) {
+                rResult[0] = 0.0;
+                rResult[1] = rhs1 / m11;
+            } else {
+                rResult[0] = 0.0;
+                rResult[1] = 0.0;
+            }
+            KRATOS_WARNING("PointLocalCoordinatesStraightEdgesTriangle")
+                << "Degenerate (zero-area or collinear) triangle encountered (4*Area^2 = "
+                << det << "). Falling back to edge/vertex projection." << std::endl;
         }
-
-        typename TGeometryType::CoordinatesArrayType aux_point_to_rotate, destination_point_rotated;
-        noalias(aux_point_to_rotate) = rPoint - center.Coordinates();
-        noalias(destination_point_rotated) = prod(rotation_matrix, aux_point_to_rotate) + center.Coordinates();
-
-        array_1d<typename TGeometryType::CoordinatesArrayType, 3> points_rotated;
-        for (IndexType i = 0; i < 3; ++i) {
-            noalias(aux_point_to_rotate) = rGeometry.GetPoint(i).Coordinates() - center.Coordinates();
-            noalias(points_rotated[i]) = prod(rotation_matrix, aux_point_to_rotate) + center.Coordinates();
-        }
-
-        // Compute the Jacobian matrix and its determinant
-        BoundedMatrix<double, 2, 2> J;
-        J(0,0) = points_rotated[1][0] - points_rotated[0][0];
-        J(0,1) = points_rotated[2][0] - points_rotated[0][0];
-        J(1,0) = points_rotated[1][1] - points_rotated[0][1];
-        J(1,1) = points_rotated[2][1] - points_rotated[0][1];
-        const double det_J = J(0,0)*J(1,1) - J(0,1)*J(1,0);
-
-        const double eta = (J(1,0)*(points_rotated[0][0] - destination_point_rotated[0]) +
-                            J(0,0)*(destination_point_rotated[1] - points_rotated[0][1])) / det_J;
-        const double xi  = (J(1,1)*(destination_point_rotated[0] - points_rotated[0][0]) +
-                            J(0,1)*(points_rotated[0][1] - destination_point_rotated[1])) / det_J;
-
-        rResult(0) = xi;
-        rResult(1) = eta;
 
         return rResult;
     }
-
     /**
      * @brief This function is designed to compute the shape function derivatives, shape functions and volume in 3D
      * @param rGeometry it is the array of nodes. It is expected to be a tetrahedra

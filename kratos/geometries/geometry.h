@@ -1907,56 +1907,371 @@ public:
         return rResult;
     }
 
-    /**
-     * @brief Returns the local coordinates of a given arbitrary point
+/**
+     * @brief Returns the local coordinates of a given arbitrary point (or its orthogonal
+     *        projection onto the geometry manifold when LocalSpaceDimension < WorkingSpaceDimension).
      * @param rResult The vector containing the local coordinates of the point
-     * @param rPoint The point in global coordinates
-     * @return The vector containing the local coordinates of the point
+     * @param rPoint  The point in global coordinates
+     * @return Reference to rResult containing the computed local coordinates
      */
     virtual CoordinatesArrayType& PointLocalCoordinates(
-            CoordinatesArrayType& rResult,
-            const CoordinatesArrayType& rPoint
-            ) const
+        CoordinatesArrayType& rResult,
+        const CoordinatesArrayType& rPoint
+        ) const
     {
-        KRATOS_ERROR_IF(WorkingSpaceDimension() != LocalSpaceDimension()) << "ERROR:: Attention, the Point Local Coordinates must be specialized for the current geometry" << std::endl;
+        const SizeType work_dim  = WorkingSpaceDimension();
+        const SizeType local_dim = LocalSpaceDimension();
 
-        Matrix J = ZeroMatrix( WorkingSpaceDimension(), LocalSpaceDimension() );
+        KRATOS_ERROR_IF(local_dim == 0 || local_dim > 3 || work_dim == 0 || work_dim > 3)
+            << "Unsupported dimensions in PointLocalCoordinates: WorkingSpaceDimension = "
+            << work_dim << ", LocalSpaceDimension = " << local_dim << std::endl;
 
-        rResult.clear();
+        KRATOS_ERROR_IF(local_dim > work_dim)
+            << "LocalSpaceDimension (" << local_dim
+            << ") cannot exceed WorkingSpaceDimension (" << work_dim << ")." << std::endl;
 
-        Vector DeltaXi = ZeroVector( LocalSpaceDimension() );
+        // Tunable solver constants
+        static constexpr std::size_t MaxIterations       = 40;
+        static constexpr std::size_t MaxLineSearchSteps  = 6;
+        static constexpr double TolParametricStep        = 1.0e-10;
+        static constexpr double RelTolResidual           = 1.0e-10;
+        static constexpr double RelTolGradient           = 1.0e-10;
+        static constexpr double MaxParametricStep        = 1.5;
+        static constexpr double MaxParametricCoordNorm   = 30.0;
+        static constexpr double InitialDamping           = 0.0;
+        static constexpr double FallbackDamping          = 1.0e-6;
 
-        CoordinatesArrayType CurrentGlobalCoords( ZeroVector( 3 ) );
+        // 1. Estimate characteristic global size (allocation-free via nodal bounding box)
+        //    and find closest node for warm-starting distorted/curved elements.
+        const SizeType num_points = this->PointsNumber();
+        double char_len_sq = 0.0;
+        SizeType closest_node_idx = 0;
+        double min_node_dist_sq = std::numeric_limits<double>::max();
 
-        static constexpr double MaxNormPointLocalCoordinates = 30.0;
-        static constexpr std::size_t MaxIteratioNumberPointLocalCoordinates = 1000;
-        static constexpr double MaxTolerancePointLocalCoordinates = 1.0e-8;
+        if (num_points > 0) {
+            const auto& r_p0 = this->GetPoint(0);
+            array_1d<double, 3> bb_min, bb_max;
+            bb_min[0] = bb_max[0] = r_p0[0];
+            bb_min[1] = bb_max[1] = r_p0[1];
+            bb_min[2] = bb_max[2] = r_p0[2];
 
-        //Newton iteration:
-        for(std::size_t k = 0; k < MaxIteratioNumberPointLocalCoordinates; k++) {
-            CurrentGlobalCoords.clear();
-            DeltaXi.clear();
-
-            GlobalCoordinates( CurrentGlobalCoords, rResult );
-            noalias( CurrentGlobalCoords ) = rPoint - CurrentGlobalCoords;
-            InverseOfJacobian( J, rResult );
-            for(unsigned int i = 0; i < WorkingSpaceDimension(); i++) {
-                for(unsigned int j = 0; j < WorkingSpaceDimension(); j++) {
-                    DeltaXi[i] += J(i,j)*CurrentGlobalCoords[j];
+            for (SizeType a = 0; a < num_points; ++a) {
+                const auto& r_node = this->GetPoint(a);
+                double d2 = 0.0;
+                for (SizeType d = 0; d < work_dim; ++d) {
+                    const double c = r_node[d];
+                    if (c < bb_min[d]) bb_min[d] = c;
+                    if (c > bb_max[d]) bb_max[d] = c;
+                    const double diff = rPoint[d] - c;
+                    d2 += diff * diff;
                 }
-                rResult[i] += DeltaXi[i];
+                if (d2 < min_node_dist_sq) {
+                    min_node_dist_sq = d2;
+                    closest_node_idx = a;
+                }
             }
+            for (SizeType d = 0; d < work_dim; ++d) {
+                const double span = bb_max[d] - bb_min[d];
+                char_len_sq += span * span;
+            }
+        }
+        const double char_length = (char_len_sq > 1.0e-30) ? std::sqrt(char_len_sq) : 1.0;
+        const double abs_res_tol_sq = (RelTolResidual * char_length) * (RelTolResidual * char_length);
+        const double abs_grad_tol   = RelTolGradient * char_length * char_length;
 
-            const double norm2DXi = norm_2(DeltaXi);
+        // Fast exact-node hit check: avoids Newton altogether when projecting mesh nodes
+        Matrix nodal_local_coords(num_points, local_dim);
+        this->PointsLocalCoordinates(nodal_local_coords);
 
-            if(norm2DXi > MaxNormPointLocalCoordinates) {
-                KRATOS_WARNING("Geometry") << "Computation of local coordinates failed at iteration " << k << std::endl;
+        if (num_points > 0 && min_node_dist_sq <= abs_res_tol_sq) {
+            rResult.clear();
+            for (SizeType l = 0; l < local_dim; ++l) {
+                rResult[l] = nodal_local_coords(closest_node_idx, l);
+            }
+            return rResult;
+        }
+
+        // 2. Smart initial guess: compare parametric barycenter vs. closest node
+        //    (Crucial for simplices where (0,0,0) is a corner, not the center, and
+        //    for strongly curved quadratic elements where a corner is much closer).
+        CoordinatesArrayType xi_center = ZeroVector(3);
+        if (num_points > 0) {
+            for (SizeType a = 0; a < num_points; ++a) {
+                for (SizeType l = 0; l < local_dim; ++l) {
+                    xi_center[l] += nodal_local_coords(a, l);
+                }
+            }
+            const double inv_n = 1.0 / static_cast<double>(num_points);
+            for (SizeType l = 0; l < local_dim; ++l) {
+                xi_center[l] *= inv_n;
+            }
+        }
+
+        CoordinatesArrayType current_global = ZeroVector(3);
+        this->GlobalCoordinates(current_global, xi_center);
+
+        array_1d<double, 3> residual = ZeroVector(3);
+        double cost = 0.0; // 0.5 * ||rPoint - x(xi)||^2
+        for (SizeType d = 0; d < work_dim; ++d) {
+            residual[d] = rPoint[d] - current_global[d];
+            cost += residual[d] * residual[d];
+        }
+        cost *= 0.5;
+
+        rResult = xi_center;
+        if (num_points > 0 && 0.5 * min_node_dist_sq < cost) {
+            // Closest node gives a strictly better starting residual than the center
+            rResult.clear();
+            for (SizeType l = 0; l < local_dim; ++l) {
+                rResult[l] = nodal_local_coords(closest_node_idx, l);
+            }
+            this->GlobalCoordinates(current_global, rResult);
+            cost = 0.0;
+            for (SizeType d = 0; d < work_dim; ++d) {
+                residual[d] = rPoint[d] - current_global[d];
+                cost += residual[d] * residual[d];
+            }
+            cost *= 0.5;
+        }
+
+        // Single allocation for Jacobian(Matrix&, ...) virtual interface
+        Matrix J(work_dim, local_dim);
+
+        // Stack buffers for normal equations: (J^T * J + lambda * diag) * delta_xi = J^T * residual
+        BoundedMatrix<double, 3, 3> H;
+        array_1d<double, 3> g;
+        array_1d<double, 3> delta_xi;
+        CoordinatesArrayType trial_xi     = ZeroVector(3);
+        CoordinatesArrayType trial_global = ZeroVector(3);
+        array_1d<double, 3> trial_res     = ZeroVector(3);
+
+        // Helper lambda: fast closed-form 1x1, 2x2, 3x3 linear solve on the stack.
+        // Returns false if singular / nearly singular.
+        const auto solve_small_spd = [local_dim](
+            const BoundedMatrix<double, 3, 3>& rA,
+            const array_1d<double, 3>& rB,
+            array_1d<double, 3>& rX) -> bool
+        {
+            rX[0] = 0.0; rX[1] = 0.0; rX[2] = 0.0;
+            if (local_dim == 1) {
+                const double det = rA(0, 0);
+                if (std::abs(det) <= 1.0e-30) return false;
+                rX[0] = rB[0] / det;
+                return true;
+            }
+            if (local_dim == 2) {
+                const double a00 = rA(0, 0), a01 = rA(0, 1);
+                const double a10 = rA(1, 0), a11 = rA(1, 1);
+                const double scale = a00 * a11;
+                const double det = scale - a01 * a10;
+                if (std::abs(det) <= 1.0e-14 * std::max(std::abs(scale), 1.0e-30)) return false;
+                const double inv_det = 1.0 / det;
+                rX[0] = ( a11 * rB[0] - a01 * rB[1]) * inv_det;
+                rX[1] = (-a10 * rB[0] + a00 * rB[1]) * inv_det;
+                return true;
+            }
+            // local_dim == 3
+            const double c00 = rA(1,1)*rA(2,2) - rA(1,2)*rA(2,1);
+            const double c01 = rA(1,2)*rA(2,0) - rA(1,0)*rA(2,2);
+            const double c02 = rA(1,0)*rA(2,1) - rA(1,1)*rA(2,0);
+            const double det = rA(0,0)*c00 + rA(0,1)*c01 + rA(0,2)*c02;
+            const double scale = std::abs(rA(0,0)*rA(1,1)*rA(2,2));
+            if (std::abs(det) <= 1.0e-14 * std::max(scale, 1.0e-30)) return false;
+
+            const double c10 = rA(0,2)*rA(2,1) - rA(0,1)*rA(2,2);
+            const double c11 = rA(0,0)*rA(2,2) - rA(0,2)*rA(2,0);
+            const double c12 = rA(0,1)*rA(2,0) - rA(0,0)*rA(2,1);
+
+            const double c20 = rA(0,1)*rA(1,2) - rA(0,2)*rA(1,1);
+            const double c21 = rA(0,2)*rA(1,0) - rA(0,0)*rA(1,2);
+            const double c22 = rA(0,0)*rA(1,1) - rA(0,1)*rA(1,0);
+
+            const double inv_det = 1.0 / det;
+            rX[0] = (c00 * rB[0] + c10 * rB[1] + c20 * rB[2]) * inv_det;
+            rX[1] = (c01 * rB[0] + c11 * rB[1] + c21 * rB[2]) * inv_det;
+            rX[2] = (c02 * rB[0] + c12 * rB[1] + c22 * rB[2]) * inv_det;
+            return true;
+        };
+
+        // 3. Damped Gauss-Newton / Levenberg-Marquardt iteration
+        double lambda = InitialDamping;
+        bool converged = false;
+
+        for (std::size_t k = 0; k < MaxIterations; ++k) {
+            // Converged in global space: x(xi) == rPoint
+            if (2.0 * cost <= abs_res_tol_sq) {
+                converged = true;
                 break;
             }
 
-            if(norm2DXi < MaxTolerancePointLocalCoordinates) {
+            // Evaluate J_dl = dx_d / dxi_l  (work_dim x local_dim)
+            this->Jacobian(J, rResult);
+
+            // Assemble normal equations: H = J^T * J, g = J^T * (rPoint - x(xi))
+            double grad_inf_norm = 0.0;
+            double trace_H = 0.0;
+            for (SizeType i = 0; i < local_dim; ++i) {
+                double gi = 0.0;
+                for (SizeType d = 0; d < work_dim; ++d) {
+                    gi += J(d, i) * residual[d];
+                }
+                g[i] = gi;
+                grad_inf_norm = std::max(grad_inf_norm, std::abs(gi));
+
+                for (SizeType j = i; j < local_dim; ++j) {
+                    double hij = 0.0;
+                    for (SizeType d = 0; d < work_dim; ++d) {
+                        hij += J(d, i) * J(d, j);
+                    }
+                    H(i, j) = hij;
+                    H(j, i) = hij;
+                }
+                trace_H += H(i, i);
+            }
+
+            // Stationary orthogonal projection check (essential when local_dim < work_dim
+            // and rPoint lies off the curved surface/line manifold: J^T * residual == 0)
+            if (grad_inf_norm <= abs_grad_tol) {
+                converged = true;
                 break;
             }
+
+            const double reg_scale = std::max(trace_H / static_cast<double>(local_dim), 1.0e-20);
+
+            // Compute search direction; automatically add LM damping if H is singular/folded
+            BoundedMatrix<double, 3, 3> H_reg = H;
+            if (lambda > 0.0) {
+                for (SizeType i = 0; i < local_dim; ++i) {
+                    H_reg(i, i) += lambda * reg_scale;
+                }
+            }
+
+            if (!solve_small_spd(H_reg, g, delta_xi)) {
+                lambda = std::max(lambda * 10.0, FallbackDamping);
+                H_reg = H;
+                for (SizeType i = 0; i < local_dim; ++i) {
+                    H_reg(i, i) += lambda * reg_scale;
+                }
+                if (!solve_small_spd(H_reg, g, delta_xi)) {
+                    // Fallback to scaled steepest-descent direction if completely degenerate
+                    const double inv_scale = 1.0 / reg_scale;
+                    for (SizeType i = 0; i < local_dim; ++i) {
+                        delta_xi[i] = g[i] * inv_scale;
+                    }
+                }
+            }
+
+            // Ensure ascent direction on -cost (descent on cost): g^T * delta_xi > 0
+            double directional_deriv = 0.0;
+            double step_norm_sq = 0.0;
+            for (SizeType i = 0; i < local_dim; ++i) {
+                directional_deriv += g[i] * delta_xi[i];
+                step_norm_sq += delta_xi[i] * delta_xi[i];
+            }
+
+            if (directional_deriv <= 0.0) {
+                // Indefinite/folded Jacobian fallback -> steepest descent + activate LM damping
+                const double inv_scale = 1.0 / reg_scale;
+                step_norm_sq = 0.0;
+                directional_deriv = 0.0;
+                for (SizeType i = 0; i < local_dim; ++i) {
+                    delta_xi[i] = g[i] * inv_scale;
+                    directional_deriv += g[i] * delta_xi[i];
+                    step_norm_sq += delta_xi[i] * delta_xi[i];
+                }
+                lambda = std::max(lambda * 10.0, FallbackDamping);
+            }
+
+            double step_norm = std::sqrt(step_norm_sq);
+
+            // Trust-region cap on parametric step so outer fold singularities cannot catapult xi
+            if (step_norm > MaxParametricStep) {
+                const double scale_factor = MaxParametricStep / step_norm;
+                for (SizeType i = 0; i < local_dim; ++i) {
+                    delta_xi[i] *= scale_factor;
+                }
+                directional_deriv *= scale_factor;
+                step_norm = MaxParametricStep;
+            }
+
+            // Converged in parametric space
+            if (step_norm <= TolParametricStep) {
+                converged = true;
+                break;
+            }
+
+            // Backtracking Armijo line search on 0.5 * ||rPoint - x(xi)||^2
+            double alpha = 1.0;
+            double trial_cost = cost;
+            bool step_accepted = false;
+
+            for (std::size_t ls = 0; ls < MaxLineSearchSteps; ++ls) {
+                for (SizeType i = 0; i < local_dim; ++i) {
+                    trial_xi[i] = rResult[i] + alpha * delta_xi[i];
+                }
+                this->GlobalCoordinates(trial_global, trial_xi);
+
+                trial_cost = 0.0;
+                for (SizeType d = 0; d < work_dim; ++d) {
+                    trial_res[d] = rPoint[d] - trial_global[d];
+                    trial_cost += trial_res[d] * trial_res[d];
+                }
+                trial_cost *= 0.5;
+
+                // Sufficient decrease (Armijo condition)
+                if (trial_cost <= cost - 1.0e-4 * alpha * directional_deriv) {
+                    step_accepted = true;
+                    break;
+                }
+                alpha *= 0.5;
+            }
+
+            if (step_accepted) {
+                double xi_norm_sq = 0.0;
+                for (SizeType i = 0; i < local_dim; ++i) {
+                    rResult[i] = trial_xi[i];
+                    xi_norm_sq += rResult[i] * rResult[i];
+                }
+                for (SizeType d = 0; d < work_dim; ++d) {
+                    residual[d] = trial_res[d];
+                }
+                cost = trial_cost;
+
+                // Relax damping when pure Gauss-Newton steps succeed
+                if (alpha == 1.0 && lambda > 0.0) {
+                    lambda *= 0.25;
+                    if (lambda < 1.0e-12) lambda = 0.0;
+                }
+
+                // Early exit if point is clearly far outside the element's parametric domain
+                if (xi_norm_sq > MaxParametricCoordNorm * MaxParametricCoordNorm) {
+                    KRATOS_WARNING("Geometry")
+                        << "PointLocalCoordinates diverged outside parametric domain (||xi|| = "
+                        << std::sqrt(xi_norm_sq) << ") at iteration " << k << "." << std::endl;
+                    break;
+                }
+
+                if (alpha * step_norm <= TolParametricStep) {
+                    converged = true;
+                    break;
+                }
+            } else {
+                // Line search stalled (typically near non-zero curvature fold or extreme off-manifold point):
+                // increase Levenberg-Marquardt regularization and retry from current rResult
+                lambda = std::max(lambda * 10.0, FallbackDamping);
+                if (lambda > 1.0e6) {
+                    // Already at pure tiny gradient steps with no progress -> local minimum reached
+                    converged = (grad_inf_norm <= 1.0e-6 * char_length * char_length);
+                    break;
+                }
+            }
+        }
+
+        if (!converged) {
+            KRATOS_WARNING("Geometry")
+                << "PointLocalCoordinates did not reach full tolerance within " << MaxIterations
+                << " iterations. Final global residual = " << std::sqrt(2.0 * cost)
+                << ", xi = " << rResult << std::endl;
         }
 
         return rResult;
