@@ -927,5 +927,24 @@ for the element tests and the Hostun and Karlsruhe results.
 The [North footing benchmark](../tests/test_hardening_soil_footing/README.md)
 uses a fixed Texas sand card in drained triaxial tests and a staged 3D quarter model.
 
+## 5. Hardening Soil with small-strain stiffness
+
+Use `GeoHardeningSoilSmallStrainLawPlaneStrain` for plane strain or
+axisymmetry and `GeoHardeningSoilSmallStrainLaw3D` for 3D. These incremental
+effective-stress laws implement the Mohr–Coulomb variant of Benz [2].
+The application assembles the pore-pressure equations in the UPw elements.
+
+Two additional inputs control stiffness degradation and recovery.
+`GEO_HS_G0_REF` is the initial **shear** modulus at reference confinement.
+`GEO_HS_GAMMA_0_7` is a strain fraction, e.g. `0.0001` for 0.01%.
+Start with the [plane strain and axisymmetric material](../tests/test_element_lab/hardening_soil/MaterialParametersHardeningSoilSmallStrain_2d.json)
+or the [3D material](../tests/test_element_lab/hardening_soil/MaterialParametersHardeningSoilSmallStrain_3d.json).
+For cohesive soils HS-Small treats `K0_NC` as the slope of the virgin line
+in shifted pressures. The hardening calibration and flow also change. Conventional HS
+and HS-Small have different history vectors. See the [formulation and restart
+guide](hardening_soil/HS_SMALL.md) before transferring state between stages.
+
 ## References
 <a id="1">[1]</a> Schanz, T., Vermeer, P.A., and Bonnier, P.G., 1999. The hardening soil model: formulation and verification. Beyond 2000 in computational geotechnics.
+
+<a id="2">[2]</a> Benz, T., 2007. [Small-Strain Stiffness of Soils and its Numerical Consequences](https://bentleysystems.service-now.com/sys_attachment.do?sys_id=a29cb282877fced4abaf2fc6cebb3556). Universität Stuttgart, Mitteilung 55, Chapters 6–8 and Appendices A–D.

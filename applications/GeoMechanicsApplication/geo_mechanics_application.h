@@ -1006,6 +1006,8 @@ private:
 
     const HardeningSoilLaw mHardeningSoilLawPlaneStrain{std::make_unique<PlaneStrain>()};
     const HardeningSoilLaw mHardeningSoilLaw3D{std::make_unique<ThreeDimensional>()};
+    const HardeningSoilSmallStrainLaw mHardeningSoilSmallStrainLawPlaneStrain{std::make_unique<PlaneStrain>()};
+    const HardeningSoilSmallStrainLaw mHardeningSoilSmallStrainLaw3D{std::make_unique<ThreeDimensional>()};
 
     const MohrCoulombLaw mMohrCoulombLawPlaneStrain{std::make_unique<PlaneStrain>()};
     const MohrCoulombLaw mMohrCoulombLaw3D{std::make_unique<ThreeDimensional>()};

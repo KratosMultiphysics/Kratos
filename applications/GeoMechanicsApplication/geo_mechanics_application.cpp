@@ -388,6 +388,8 @@ void KratosGeoMechanicsApplication::Register()
 
     KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoHardeningSoilLawPlaneStrain", mHardeningSoilLawPlaneStrain)
     KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoHardeningSoilLaw3D", mHardeningSoilLaw3D)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoHardeningSoilSmallStrainLawPlaneStrain", mHardeningSoilSmallStrainLawPlaneStrain)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoHardeningSoilSmallStrainLaw3D", mHardeningSoilSmallStrainLaw3D)
 
     KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoMohrCoulombLawPlaneStrain", mMohrCoulombLawPlaneStrain)
     KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoMohrCoulombLaw3D", mMohrCoulombLaw3D)
