@@ -63,7 +63,7 @@ public:
      * @param rSkinFlag Flag that marks the conditions to be included in the calculation
      * @param rDistanceVariable Reference to the variable containing the distance
      * @param IsHistorical True if the distance is in the historical database, false otherwise
-     * @return Wetted perimeter 
+     * @return Wetted perimeter
      */
     static double CalculateWettedPetimeter(
         ModelPart &rModelPart,
@@ -73,13 +73,30 @@ public:
     ///@}
     ///@{
     /**
+     * @brief Measure the free-surface width of a vertical planar inlet section.
+     * @details Sums the zero-distance segments on triangular skin conditions.
+     * In 2D (line conditions) each free-surface crossing counts as a unit width (per unit thickness).
+     * Edges on the free surface are counted from the negative (water) side.
+     * @param rModelPart Inlet model part
+     * @param rSkinFlag Flag selecting the skin conditions
+     * @param rDistanceVariable Signed distance to the horizontal water surface
+     * @param IsHistorical Whether to read historical nodal distances
+     * @return Total free-surface width, summed over owned conditions
+     */
+    static double CalculateFreeSurfaceWidth(
+        ModelPart& rModelPart,
+        const Flags& rSkinFlag,
+        const Variable<double>& rDistanceVariable,
+        const bool IsHistorical);
+
+    /**
      * @brief This functions calculates the wetted area of a given condition in order to apply the
      * corresponding inlet boundary condition.
      * @param rModelPart Inlet Model Part
      * @param rSkinFlag Flag that marks the conditions to be included in the calculation
      * @param rDistanceVariable Reference to the variable containing the distance
      * @param IsHistorical True if the distance is in the historical database, false otherwise
-     * @return Wetted area
+     * @return Wetted area (wetted length per unit thickness in 2D)
      */
     static double CalculateWettedArea(
         ModelPart &rModelPart,
@@ -96,12 +113,30 @@ public:
 
     /**
      * @brief
-     * Assign the inlet velocity to all nodes that are wet in the input model part. For dry nodes(air)is assumed that the inlet velocity is null.
+     * Assign the inlet velocity to the inlet nodes with negative distance (water) and fix it.
+     * Nodes with positive distance (air) get a fixed zero velocity.
      * @param  rModelPart Inlet Model Part
      * @param  InletVelocity the velocity value to be assigned to wet nodes.
      * @param  rDistancesVariable Variable name of the inlet distance.
      */
     static void SetInletVelocity(ModelPart &rModelPart, double InletVelocity, const Variable<double> &rDistanceVariable);
+
+    /**
+     * @brief Submerged inlet check: relaxes the inlet free surface towards the free surface of the domain.
+     * @details For each inlet condition cut by the inlet free surface (rDistanceVariable, non-historical), averages over its nodes
+     * DISTANCE_GRADIENT (historical) projected on the inflow direction (-INLET_NORMAL, which must be computed).
+     * The mean over the cut conditions (negative if the free surface rises downstream) is added to rDistanceVariable in all
+     * inlet nodes, multiplied by DeltaTime and an empirical relaxation velocity of 1 m/s (numerical parameter, not a physical
+     * characteristic velocity). Nothing is changed if no inlet condition is cut by the inlet free surface.
+     * @param rInletModelPart Inlet model part
+     * @param rDistanceVariable Non-historical variable with the inlet free surface (level set)
+     * @param DeltaTime Time step
+     * @return Mean free surface slope, or NaN if no inlet condition is cut by the inlet free surface
+     */
+    static double SubmergedInletCheck(
+        ModelPart& rInletModelPart,
+        const Variable<double>& rDistanceVariable,
+        const double DeltaTime);
 
     /**
      * @brief Free the inlet velocity in the nodes belonging to inlet model part.
@@ -130,16 +165,15 @@ public:
      * @brief  When there is inflow on a boundary considered as an outlet, this function retains only the tangential component, preventing inflows that cause instabilities.
      * @param  rModelPart Fluid Model Part
      * @param  rVariable it is possible to use the variable VELOCITY_FRACTIONAL or VELOCITY
-     * @param  rVariableNormal it is possible to use an auxiliar normal such as INLET_NORMAL 
+     * @param  rVariableNormal it is possible to use an auxiliar normal such as INLET_NORMAL
      */
-    static void ApplyOutletInflowLimiter(
-        ModelPart &rModelPart,
-        const Variable<array_1d<double,3>>& rVariable,
-        const Variable<array_1d<double, 3>>& rVariableNormal);    
+    static void ApplyOutletInflowLimiter(ModelPart &rModelPart,
+    const Variable<array_1d<double,3>>& rVariable,
+    const Variable<array_1d<double, 3>>& rVariableNormal);
 
     ///@}
 
-private :
+    private :
 
     struct EdgeDataContainer
     {

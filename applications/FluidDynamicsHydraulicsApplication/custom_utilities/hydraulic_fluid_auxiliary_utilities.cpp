@@ -11,6 +11,7 @@
 //
 
 // System includes
+#include <array>
 
 
 // External includes
@@ -143,6 +144,82 @@ double HydraulicFluidAuxiliaryUtilities::CalculateWettedPetimeter(
     return wedded_perimeter;
 }
 
+double HydraulicFluidAuxiliaryUtilities::CalculateFreeSurfaceWidth(
+    ModelPart& rModelPart,
+    const Flags& rSkinFlag,
+    const Variable<double>& rDistanceVariable,
+    const bool IsHistorical)
+{
+    KRATOS_TRY
+
+    const auto& r_communicator = rModelPart.GetCommunicator();
+    double width = 0.0;
+
+    // 2D: the free surface is a point of the inlet line. Its "width" is one (per unit thickness) for each crossing.
+    if (rModelPart.GetProcessInfo()[DOMAIN_SIZE] == 2) {
+        for (const auto& r_condition : r_communicator.LocalMesh().Conditions()) {
+            if (!r_condition.Is(rSkinFlag)) {
+                continue;
+            }
+            const auto& r_geometry = r_condition.GetGeometry();
+            KRATOS_ERROR_IF(r_geometry.PointsNumber() != 2)
+                << "Free-surface width in 2D only supports linear line conditions." << std::endl;
+            const double d_0 = IsHistorical ? r_geometry[0].FastGetSolutionStepValue(rDistanceVariable) : r_geometry[0].GetValue(rDistanceVariable);
+            const double d_1 = IsHistorical ? r_geometry[1].FastGetSolutionStepValue(rDistanceVariable) : r_geometry[1].GetValue(rDistanceVariable);
+            if (d_0 * d_1 < 0.0) {
+                width += 1.0;
+            }
+        }
+        return r_communicator.GetDataCommunicator().SumAll(width);
+    }
+
+    KRATOS_ERROR_IF(rModelPart.GetProcessInfo()[DOMAIN_SIZE] != 3)
+        << "Free-surface width requires a 2D or 3D inlet section." << std::endl;
+    for (const auto& r_condition : r_communicator.LocalMesh().Conditions()) {
+        if (!r_condition.Is(rSkinFlag)) {
+            continue;
+        }
+        const auto& r_geometry = r_condition.GetGeometry();
+        KRATOS_ERROR_IF(r_geometry.PointsNumber() != 3)
+            << "Free-surface width only supports triangular conditions." << std::endl;
+
+        array_1d<double, 3> distances = ZeroVector(3);
+        bool has_water = false;
+        for (IndexType i = 0; i < 3; ++i) {
+            distances[i] = IsHistorical ? r_geometry[i].FastGetSolutionStepValue(rDistanceVariable)
+                                       : r_geometry[i].GetValue(rDistanceVariable);
+            has_water = has_water || distances[i] < 0.0;
+        }
+        // Count an interface on a shared edge only from its wet side.
+        if (!has_water) {
+            continue;
+        }
+
+        std::array<array_1d<double, 3>, 2> intersections{};
+        SizeType number_of_intersections = 0;
+        for (IndexType i = 0; i < 3; ++i) {
+            if (distances[i] == 0.0) {
+                intersections[number_of_intersections++] = r_geometry[i].Coordinates();
+            }
+        }
+        for (IndexType i = 0; i < 3; ++i) {
+            const IndexType j = (i + 1) % 3;
+            if ((distances[i] < 0.0 && distances[j] > 0.0) ||
+                (distances[i] > 0.0 && distances[j] < 0.0)) {
+                const double fraction = distances[i] / (distances[i] - distances[j]);
+                intersections[number_of_intersections++] = r_geometry[i].Coordinates()
+                    + fraction * (r_geometry[j].Coordinates() - r_geometry[i].Coordinates());
+            }
+        }
+        if (number_of_intersections == 2) {
+            width += norm_2(intersections[1] - intersections[0]);
+        }
+    }
+    return r_communicator.GetDataCommunicator().SumAll(width);
+
+    KRATOS_CATCH("")
+}
+
 double HydraulicFluidAuxiliaryUtilities::CalculateWettedArea(
     ModelPart &rModelPart,
     const Flags &rSkinFlag,
@@ -162,7 +239,28 @@ double HydraulicFluidAuxiliaryUtilities::CalculateWettedArea(
         { return rNode.GetValue(rDistanceVariable); };
     }
 
-    KRATOS_ERROR_IF(rModelPart.GetProcessInfo()[DOMAIN_SIZE] < 3) << "Wetted perimeter is only implemented for 3D." << std::endl;
+    // 2D: the inlet is a line and the wetted "area" is the wetted length (per unit thickness)
+    if (rModelPart.GetProcessInfo()[DOMAIN_SIZE] == 2) {
+        double wetted_length = 0.0;
+        for (const auto& r_cond : rModelPart.Conditions()) {
+            if (!r_cond.Is(rSkinFlag)) {
+                continue;
+            }
+            const auto& r_geom = r_cond.GetGeometry();
+            KRATOS_ERROR_IF(r_geom.PointsNumber() != 2) << "Wetted area in 2D only supports linear line conditions." << std::endl;
+            const double d_0 = r_geom[0].GetValue(rDistanceVariable);
+            const double d_1 = r_geom[1].GetValue(rDistanceVariable);
+            const double d_min = std::min(d_0, d_1);
+            const double d_max = std::max(d_0, d_1);
+            if (d_max < 0.0) {
+                wetted_length += r_geom.Length();
+            } else if (d_min < 0.0) {
+                // Cut line: wet fraction from the linear distance
+                wetted_length += r_geom.Length() * d_min / (d_min - d_max);
+            }
+        }
+        return wetted_length;
+    }
 
     // Auxiliary container for the fake Triangle2D3 geometries' points
     GeometryType::PointsArrayType aux_points;
@@ -285,14 +383,73 @@ void HydraulicFluidAuxiliaryUtilities::SetInletVelocity(
         }
     });
 }
+
+double HydraulicFluidAuxiliaryUtilities::SubmergedInletCheck(
+    ModelPart& rInletModelPart,
+    const Variable<double>& rDistanceVariable,
+    const double DeltaTime)
+{
+    KRATOS_TRY
+
+    KRATOS_ERROR_IF_NOT(rInletModelPart.HasNodalSolutionStepVariable(DISTANCE_GRADIENT))
+        << "DISTANCE_GRADIENT is not a historical variable of '" << rInletModelPart.FullName() << "'." << std::endl;
+
+    double slope_sum = 0.0;
+    double cut_conditions = 0.0;
+    for (const auto& r_condition : rInletModelPart.GetCommunicator().LocalMesh().Conditions()) {
+        const auto& r_geometry = r_condition.GetGeometry();
+        SizeType n_positive = 0;
+        for (const auto& r_node : r_geometry) {
+            if (r_node.GetValue(rDistanceVariable) > 0.0) {
+                ++n_positive;
+            }
+        }
+        if (n_positive == 0 || n_positive == r_geometry.PointsNumber()) {
+            continue;
+        }
+
+        // Cut condition: mean slope of the free surface along the inflow direction (INLET_NORMAL points outwards)
+        double condition_slope = 0.0;
+        for (const auto& r_node : r_geometry) {
+            const array_1d<double, 3>& r_normal = r_node.GetValue(INLET_NORMAL);
+            const double normal_norm = norm_2(r_normal);
+            if (normal_norm > 1.0e-12) {
+                condition_slope -= inner_prod(r_node.FastGetSolutionStepValue(DISTANCE_GRADIENT), r_normal) / normal_norm;
+            }
+        }
+        slope_sum += condition_slope / r_geometry.PointsNumber();
+        cut_conditions += 1.0;
+    }
+
+    const auto& r_data_comm = rInletModelPart.GetCommunicator().GetDataCommunicator();
+    slope_sum = r_data_comm.SumAll(slope_sum);
+    cut_conditions = r_data_comm.SumAll(cut_conditions);
+
+    // The inlet free surface does not cross the inlet (dry or fully submerged inlet): no correction
+    if (cut_conditions < 1.0) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    const double mean_slope = slope_sum / cut_conditions;
+    // TODO: The relaxation velocity should be a parameter of the process, not a hard-coded value done in order to be consistent in units with the distance variable (m/s). It is assumed to be 1 m/s for now.
+
+    const double relaxation_velocity = 1.0;
+    block_for_each(rInletModelPart.Nodes(), [&](NodeType& rNode){
+        rNode.GetValue(rDistanceVariable) += relaxation_velocity * mean_slope * DeltaTime;
+    });
+
+    return mean_slope;
+
+    KRATOS_CATCH("")
+}
+
 void HydraulicFluidAuxiliaryUtilities::FreeInlet(ModelPart& rModelPart)
 {
-    // Free the velocity.
+    // Free the velocity. The DISTANCE (level set boundary condition) remains fixed while the inlet is active
+    // and it is released by the inlet process at the end of its interval.
     block_for_each(rModelPart.Nodes(), [](NodeType &rNode){
         rNode.Free(VELOCITY_X);
         rNode.Free(VELOCITY_Y);
         rNode.Free(VELOCITY_Z);
-        rNode.Free(DISTANCE);
     });
 }
 void HydraulicFluidAuxiliaryUtilities::SetInletFreeSurface(ModelPart &rModelPart, const Flags &rSkinFlag,  const Variable<double> &rDistanceVariable)
@@ -310,8 +467,9 @@ void HydraulicFluidAuxiliaryUtilities::SetInletFreeSurface(ModelPart &rModelPart
 void HydraulicFluidAuxiliaryUtilities::CalculateNonIntersectedElementsArtificialViscosity(
     ModelPart &rModelPart,
     double DynamicViscosityMax)
-    {   
+    {
     const auto &r_process_info = rModelPart.GetProcessInfo();
+
     block_for_each(rModelPart.Elements(), [&](Element &rElement)
     {
         double artificial_viscosity;
@@ -331,7 +489,7 @@ void HydraulicFluidAuxiliaryUtilities::CalculateNonIntersectedElementsArtificial
             }
         }
         // Calculate the artificial viscosity
-        if (neg_nodes > 0 && pos_nodes > 0) 
+        if (neg_nodes > 0 && pos_nodes > 0)
         {
             // If the element is cut, the artificial viscosity is set to zero.
             artificial_viscosity = 0.0;
@@ -361,7 +519,7 @@ void HydraulicFluidAuxiliaryUtilities::ApplyOutletInflowLimiter(
         // We use a non-historical variable in case rVariableNormal is not the NORMAL variable and an auxiliary variable is used
         const array_1d<double, 3>& r_normal = rNode.GetValue(rVariableNormal);
         const double norm_n = norm_2(r_normal);
-        if (norm_n > 0.0) 
+        if (norm_n > 0.0)
         {
             array_1d<double, 3> n_unit = r_normal / norm_n;
             const double aux = inner_prod(r_velocity, n_unit);
