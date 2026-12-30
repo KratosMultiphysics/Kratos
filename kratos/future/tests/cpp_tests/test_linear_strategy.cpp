@@ -11,7 +11,7 @@
 //
 
 // System includes
-#include <limits>
+#include <vector>
 
 // External includes
 
@@ -25,7 +25,6 @@
 #ifdef KRATOS_USE_FUTURE
 #include "future/containers/define_linear_algebra_serial.h"
 #include "future/linear_solvers/amgcl_solver.h"
-#include "future/linear_solvers/skyline_lu_factorization_solver.h"
 #include "future/solving_strategies/schemes/static_scheme.h"
 #include "future/solving_strategies/strategies/linear_strategy.h"
 #include "test_utilities/solving_strategies_test_utilities.h"
@@ -910,6 +909,7 @@ KRATOS_TEST_CASE_IN_SUITE(LinearStrategyWithRigidBodyMotionConstraintBlockBuild,
     KRATOS_CHECK_NEAR(r_test_model_part.GetNode(4).FastGetSolutionStepValue(DISTANCE), -0.125, 1.0e-12);
 #endif
 }
+
 
 }  // namespace Kratos::Testing.
 
