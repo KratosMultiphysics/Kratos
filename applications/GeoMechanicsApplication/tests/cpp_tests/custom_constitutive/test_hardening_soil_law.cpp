@@ -230,7 +230,8 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_OutputFlags, KratosGeoMechanicsFastSu
     KRATOS_EXPECT_MATRIX_NEAR(point.mTangent, tangent, 1.e-7);
     KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, STATE_VARIABLES), history, 1.e-12);
     KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, CAUCHY_STRESS_VECTOR), initial, 1.e-12);
-    // A later rejected iterate must not become the accepted solution.
+    // A later rejected iterate must not become the accepted solution. It can
+    // refine the local steps, which moves the stress within the error tolerance.
     point.mStrain[0] -= 0.001;
     point.Calculate(law, true, true);
     point.mStrain[0] += 0.001;
@@ -238,10 +239,11 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_OutputFlags, KratosGeoMechanicsFastSu
     const auto accepted = GetVector(law, STATE_VARIABLES);
     KRATOS_EXPECT_TRUE(accepted[0] > history[0]);
     KRATOS_EXPECT_TRUE(accepted[1] > history[1]);
-    KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, CAUCHY_STRESS_VECTOR), trial, 1.e-9);
+    const auto stress = GetVector(law, CAUCHY_STRESS_VECTOR);
+    KRATOS_EXPECT_VECTOR_NEAR(stress, trial, 2.e-3 * norm_inf(trial));
     point.Commit(law);
     point.Calculate(law, true, false);
-    KRATOS_EXPECT_VECTOR_NEAR(point.mStress, trial, 1.e-9);
+    KRATOS_EXPECT_VECTOR_NEAR(point.mStress, stress, 1.e-9);
     KRATOS_EXPECT_VECTOR_NEAR(GetVector(law, STATE_VARIABLES), accepted, 1.e-12);
 }
 
@@ -468,6 +470,64 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_RechecksRestartHistory, KratosGeoMech
     const auto& r_info = point.mProcessInfo;
     KRATOS_EXPECT_EXCEPTION_IS_THROWN(p_restored->SetValue(CAUCHY_STRESS_VECTOR, stress, r_info),
                                       "InitializeMaterialResponseCauchy");
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoilLaw_LargerEarlierTrialOnlyRefines, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // The law keeps the subdivision that a trial needed until the step is accepted. A larger
+    // earlier trial, as in a rejected global step, may therefore refine a later one. The two
+    // results differ within the error tolerance, and the refined one is at least as accurate.
+    for (const bool small : {false, true}) {
+        auto point          = MaterialPoint{6};
+        point.mProperties   = small ? MakeHostunSmallStrainProperties() : MakeHostunProperties();
+        const auto make_law = [&]() -> ConstitutiveLaw::Pointer {
+            if (small)
+                return std::make_shared<HardeningSoilSmallStrainLaw>(std::make_unique<ThreeDimensional>());
+            return std::make_shared<HardeningSoilLaw>(std::make_unique<ThreeDimensional>());
+        };
+        const Vector step = UblasUtilities::CreateVector({-.00083, -.00027, .00031, .00061, -.00034, .00022});
+        const auto initial = point.mStress;
+        auto       p_law   = make_law();
+        point.Initialize(*p_law);
+        const auto p_reference = p_law->Clone();
+        const auto history     = GetVector(*p_law, STATE_VARIABLES);
+        const auto trial       = [&](const Vector& rStrain) {
+            point.mStrain = rStrain;
+            point.Calculate(*p_law, true, false);
+            return Vector{point.mStress};
+        };
+        const auto first   = trial(step);
+        const auto repeat  = trial(step);
+        const auto large   = trial(20. * step);
+        const auto refined = trial(step);
+        KRATOS_EXPECT_VECTOR_EQ(first, repeat);
+        KRATOS_EXPECT_VECTOR_EQ(refined, trial(step));
+        KRATOS_EXPECT_VECTOR_EQ(GetVector(*p_law, STATE_VARIABLES), history);
+        KRATOS_EXPECT_VECTOR_EQ(GetVector(*p_law, CAUCHY_STRESS_VECTOR), initial);
+
+        for (int i = 1; i <= 1000; ++i) {
+            point.mStrain = (i / 1000.) * step;
+            point.Commit(*p_reference);
+        }
+        const auto   exact         = GetVector(*p_reference, CAUCHY_STRESS_VECTOR);
+        const double first_error   = norm_inf(first - exact);
+        const double refined_error = norm_inf(refined - exact);
+        KRATOS_EXPECT_LE(refined_error, first_error);
+        KRATOS_EXPECT_LE(norm_inf(refined - first), .003 * norm_inf(exact));
+
+        // The accepted step resets the level, so the next step and a restart start afresh.
+        point.Commit(*p_law);
+        const auto p_restarted = make_law();
+        point.mStress          = GetVector(*p_law, CAUCHY_STRESS_VECTOR);
+        const auto start       = Vector{point.mStrain};
+        point.Initialize(*p_restarted, GetVector(*p_law, STATE_VARIABLES));
+        point.mStrain = start + step;
+        point.Commit(*p_law);
+        point.Commit(*p_restarted);
+        KRATOS_EXPECT_VECTOR_EQ(GetVector(*p_restarted, CAUCHY_STRESS_VECTOR),
+                                GetVector(*p_law, CAUCHY_STRESS_VECTOR));
+        KRATOS_EXPECT_GT(norm_inf(large), norm_inf(first));
+    }
 }
 
 } // namespace Kratos::Testing

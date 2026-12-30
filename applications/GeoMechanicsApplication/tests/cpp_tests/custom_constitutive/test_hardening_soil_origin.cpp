@@ -49,7 +49,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_OriginDilation, KratosGeoMechanicsFastSu
     auto properties = MakeHostunProperties();
     properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.9);
     properties.SetValue(GEO_DILATANCY_ANGLE, 30.);
-    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}, HardeningSoilMaterial::Model::Standard, false};
     const auto initial    = integrator.Initialize(ZeroVector(4));
     const auto increment  = UblasUtilities::CreateVector(
         {-0.061575767050508795, -0.023244176182940043, 0.08481462271718126, 0.});
@@ -69,7 +69,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_OriginSecondRoot, KratosGeoMechanicsFast
     auto properties = MakeHostunProperties();
     properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.95);
     properties.SetValue(GEO_DILATANCY_ANGLE, 16.);
-    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}, HardeningSoilMaterial::Model::Standard, false};
     const auto initial    = integrator.Initialize(ZeroVector(4));
     const auto increment  = UblasUtilities::CreateVector({
         -0.04277330029700194,
@@ -93,7 +93,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_OriginInterior, KratosGeoMechanicsFastSu
     auto properties = MakeHostunProperties();
     properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.95);
     properties.SetValue(GEO_DILATANCY_ANGLE, 16.);
-    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}, HardeningSoilMaterial::Model::Standard, false};
     const auto initial    = integrator.Initialize(ZeroVector(4));
     const auto increment  = UblasUtilities::CreateVector(
         {-0.043177954698611166, -0.02428236332585955, 0.040414132180046164, 0.});
@@ -207,7 +207,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_RotatedOrigin, KratosGeoMechanicsFastSui
         auto properties = MakeHostunProperties(scale);
         properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.5);
         properties.SetValue(GEO_DILATANCY_ANGLE, 10.);
-        const auto   integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+        const auto   integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}, HardeningSoilMaterial::Model::Standard, false};
         const auto   initial    = integrator.Initialize(ZeroVector(6));
         const auto   end        = integrator.Integrate(initial, increment);
         const Vector stress     = end.mStressVector / scale;
@@ -225,7 +225,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_OriginPeak, KratosGeoMechanicsFastSuiteW
     auto properties = MakeHostunProperties();
     properties.SetValue(POISSON_UNLOADING_RELOADING, 0.45);
     properties.SetValue(GEO_DILATANCY_ANGLE, 20.);
-    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}, HardeningSoilMaterial::Model::Standard, false};
     const auto initial    = integrator.Initialize(ZeroVector(4));
     const auto increment  = UblasUtilities::CreateVector({
         -0.00027079642841863104,
@@ -258,7 +258,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_StiffOrigin, KratosGeoMechanicsFastSuite
         auto properties = MakeHostunProperties(scale);
         properties.SetValue(POISSON_UNLOADING_RELOADING, 0.499);
         properties.SetValue(GEO_DILATANCY_ANGLE, 20.);
-        const auto   integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+        const auto   integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}, HardeningSoilMaterial::Model::Standard, false};
         const auto   initial    = integrator.Initialize(ZeroVector(6));
         auto         tangent    = Matrix{};
         const auto   end        = integrator.Integrate(initial, increment, &tangent);
@@ -290,7 +290,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_VirginSwitch, KratosGeoMechanicsFastSuit
     auto properties = MakeHostunProperties();
     properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.97);
     properties.SetValue(GEO_DILATANCY_ANGLE, 20.);
-    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}, HardeningSoilMaterial::Model::Standard, false};
     const auto initial    = integrator.Initialize(ZeroVector(4));
     const auto increment  = UblasUtilities::CreateVector({
         -0.09176904707038648,

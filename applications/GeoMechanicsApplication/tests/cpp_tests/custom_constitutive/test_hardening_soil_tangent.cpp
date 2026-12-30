@@ -444,4 +444,111 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_SmallConfinement, KratosGeoMechanicsFast
     }
 }
 
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ErrorControl, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Shear beyond first yield from K0, then turn the strain direction in one
+    // large increment. Compare it with 512 equal parts. A tangent request must
+    // not change the partition, since the finite element update recomputes the
+    // stress alone. Repeating the trial at the stored level must not either.
+    using Model              = HardeningSoilMaterial::Model;
+    const auto     start     = UblasUtilities::CreateVector({-44., -44., -100., 0., 0., 0.});
+    const Vector   shear     = UblasUtilities::CreateVector({0.002, -0.001, -0.006, 0.001, 0.002, 0.});
+    const Vector   increment = UblasUtilities::CreateVector({-0.012, 0.002, 0.004, 0.008, -0.006, 0.004});
+    constexpr auto parts     = 512;
+    for (const auto model : {Model::Standard, Model::SmallStrain}) {
+        const bool small      = model == Model::SmallStrain;
+        const auto properties = small ? MakeHostunSmallStrainProperties() : MakeHostunProperties();
+        const auto controlled = HardeningSoilIntegrator{properties, ThreeDimensional{}, model};
+        const auto single     = HardeningSoilIntegrator{properties, ThreeDimensional{}, model, false};
+        const auto advance    = [&](auto State, const Vector& rTotal) {
+            for (int i = 0; i < parts; ++i) {
+                State = single.Integrate(State, rTotal / parts);
+            }
+            return State;
+        };
+        const auto   initial   = advance(controlled.Initialize(start), shear);
+        const auto   reference = advance(initial, increment);
+        const double scale = norm_inf(reference.mStressVector);
+        auto         tangent = Matrix{};
+        const auto   with    = controlled.Integrate(initial, increment, &tangent);
+        const auto   without = controlled.Integrate(initial, increment);
+        const auto   coarse  = single.Integrate(initial, increment);
+        KRATOS_EXPECT_EQ(norm_inf(with.mStressVector - without.mStressVector), 0.);
+        KRATOS_EXPECT_EQ(with.mPlasticShearStrain, without.mPlasticShearStrain);
+        KRATOS_EXPECT_EQ(with.mPreconsolidationStress, without.mPreconsolidationStress);
+        unsigned int level  = 0;
+        const auto   first  = controlled.Integrate(initial, increment, nullptr, &level);
+        const auto   stored = level;
+        const auto   second = controlled.Integrate(initial, increment, nullptr, &level);
+        KRATOS_EXPECT_GT(stored, 0u);
+        KRATOS_EXPECT_EQ(level, stored);
+        KRATOS_EXPECT_EQ(norm_inf(first.mStressVector - without.mStressVector), 0.);
+        KRATOS_EXPECT_EQ(norm_inf(second.mStressVector - without.mStressVector), 0.);
+
+        // A smaller increment keeps the level of an earlier trial in the step.
+        const Vector small_increment = 1.e-3 * increment;
+        static_cast<void>(controlled.Integrate(initial, small_increment, nullptr, &level));
+        KRATOS_EXPECT_EQ(level, stored);
+        const double error = norm_inf(with.mStressVector - reference.mStressVector);
+        KRATOS_EXPECT_LT(error, 0.01 * scale);
+        KRATOS_EXPECT_LT(2. * error, norm_inf(coarse.mStressVector - reference.mStressVector));
+
+        // The tangent differentiates the accepted partition.
+        constexpr double h = 1.e-9;
+        for (std::size_t i = 0; i < increment.size(); ++i) {
+            const Vector change   = h * UnitVector(6, i);
+            const auto   plus     = controlled.Integrate(initial, increment + change);
+            const auto   minus    = controlled.Integrate(initial, increment - change);
+            const Vector measured = (plus.mStressVector - minus.mStressVector) / (2. * h);
+            KRATOS_EXPECT_NEAR(norm_2(column(tangent, i) - measured), 0., 1.e-4 * norm_2(measured));
+        }
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_TensionCutOff, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Extend a cohesionless sand to zero stress. Without the cutoff no
+    // admissible compressive return exists. The cutoff releases the stress,
+    // keeps the hardening history and allows recompression.
+    const auto start     = UblasUtilities::CreateVector({-44., -44., -100., 0., 0., 0.});
+    const auto extension = UblasUtilities::CreateVector({0.004, 0.004, 0.004, 0.001, 0., 0.});
+    auto       properties = MakeHostunProperties();
+    const auto original   = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(
+        static_cast<void>(original.Integrate(original.Initialize(start), extension)), "subdivision");
+    properties.SetValue(GEO_TENSILE_STRENGTH, 0.);
+    const auto integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+    const auto released   = integrator.Integrate(integrator.Initialize(start), extension);
+    KRATOS_EXPECT_EQ(norm_inf(released.mStressVector), 0.);
+    const auto reloaded = integrator.Integrate(released, UblasUtilities::CreateVector({-0.001, -0.001, -0.001, 0., 0., 0.}));
+    KRATOS_EXPECT_LT(reloaded.mStressVector[2], -1.);
+    KRATOS_EXPECT_GE(reloaded.mPlasticShearStrain, released.mPlasticShearStrain);
+
+    // Away from the origin the property must not change any result.
+    const auto compression = UblasUtilities::CreateVector({0.001, 0.0005, -0.003, 0.001, 0., 0.});
+    const auto with        = integrator.Integrate(integrator.Initialize(start), compression);
+    const auto without     = original.Integrate(original.Initialize(start), compression);
+    KRATOS_EXPECT_EQ(norm_inf(with.mStressVector - without.mStressVector), 0.);
+
+    // With cohesion the minor stress stays at the tensile strength of 2 kPa
+    // while the other two remain compressive. Check the rate on that plane.
+    properties.SetValue(GEO_COHESION, 20.);
+    properties.SetValue(GEO_TENSILE_STRENGTH, 2.);
+    const auto cohesive = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+    const auto initial  = cohesive.Initialize(UblasUtilities::CreateVector({-20., -25., -30., 0., 0., 0.}));
+    const Vector increment = UblasUtilities::CreateVector({0.002, -0.0001, -0.0003, 0., 0., 0.});
+    auto       tangent  = Matrix{};
+    const auto limited  = cohesive.Integrate(initial, increment, &tangent);
+    KRATOS_EXPECT_NEAR(limited.mStressVector[0], 2., 1.e-6);
+    KRATOS_EXPECT_LT(limited.mStressVector[1], 0.);
+    constexpr double h = 1.e-9;
+    for (std::size_t i = 0; i < 3; ++i) {
+        const Vector change   = h * UnitVector(6, i);
+        const auto   plus     = cohesive.Integrate(initial, increment + change);
+        const auto   minus    = cohesive.Integrate(initial, increment - change);
+        const Vector measured = (plus.mStressVector - minus.mStressVector) / (2. * h);
+        KRATOS_EXPECT_NEAR(norm_2(column(tangent, i) - measured), 0., 1.e-3 * norm_2(column(tangent, 1)));
+    }
+}
+
 } // namespace Kratos::Testing

@@ -217,7 +217,8 @@ def _material(name, dimension, sealed=False, bulk_factor=1.0, floor_kpa=None):
     data = json.loads(inputs.read_text(encoding="utf-8"))
     material = data["properties"][0]["Material"]
     if dimension == 3:
-        material["constitutive_law"]["name"] = "GeoHardeningSoilLaw3D"
+        law = material["constitutive_law"]
+        law["name"] = law["name"].replace("PlaneStrain", "3D")
     variables = material["Variables"]
     if sealed:
         for phase in ("FLUID", "SOLID"):

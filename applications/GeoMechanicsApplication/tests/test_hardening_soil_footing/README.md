@@ -218,6 +218,9 @@ $q$ by at most 0.010 kPa and no monitored response by more than 0.071% of its sc
 | Bisected deep layers | 5,776 | 1,474.82 | −1.27% |
 | Floor 0.005 kPa | 3,971 | 1,493.75 | −0.00135% |
 
+These loads predate the error control of local steps. With it the 9-cell
+baseline gives 1,493.82 kN (+0.004%). The other rows have not been repeated.
+
 Successive mesh changes relative to the finer result are 1.81%, 0.84% and 0.49%.
 The largest absolute vertical residual for the baseline is $1.46\times10^{-6}$ kN
 or less. The macOS and Linux runs both added a step at 23.25 mm

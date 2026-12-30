@@ -20,13 +20,17 @@ namespace Kratos
 {
 class ConstitutiveLawDimension;
 
-/// Material constants and equations in compression-positive principal coordinates.
+/// Material equations in compression-positive principal coordinates. For
+/// HS-Small the return uses pressures measured from the tensile cutoff,
+/// i.e. add TensileStrength() to physical principal stresses and cap pressure.
 class KRATOS_API(GEO_MECHANICS_APPLICATION) HardeningSoilMaterial
 {
 public:
-    using PrincipalVector = Geo::PrincipalStresses::InternalVectorType;
-    using PrincipalSystem = std::pair<PrincipalVector, Matrix>;
+    using PrincipalVector        = Geo::PrincipalStresses::InternalVectorType;
+    using PrincipalSystem        = std::pair<PrincipalVector, Matrix>;
+    using BoundedPrincipalSystem = std::pair<PrincipalVector, BoundedMatrix<double, 3, 3>>;
 
+    enum class Model { Standard, SmallStrain };
     enum class Dilatancy { Automatic, Suppressed, Mobilized };
 
     /// Gradients use (major, intermediate, minor) order on the bounded branch.
@@ -54,7 +58,22 @@ public:
         BoundedMatrix<double, 3, 3> mNormalDerivative = ZeroMatrix(3, 3);
     };
 
-    explicit HardeningSoilMaterial(const Properties& rMaterialProperties);
+    explicit HardeningSoilMaterial(const Properties& rMaterialProperties, Model Variant = Model::Standard);
+
+    [[nodiscard]] bool HasSmallStrain() const { return mStiffnessRatio > 0.0; }
+
+    [[nodiscard]] double TensileStrength() const { return mTensileStrength; }
+
+    /// Always active in HS-Small. In HS the presence of GEO_TENSILE_STRENGTH enables it.
+    [[nodiscard]] bool HasTensionCutOff() const { return mHasTensionCutOff; }
+
+    [[nodiscard]] double StiffnessRatio() const { return mStiffnessRatio; }
+
+    [[nodiscard]] double ThresholdStrain() const { return mThresholdStrain; }
+
+    [[nodiscard]] double InitialModulusRatio() const { return mInitialModulusRatio; }
+
+    [[nodiscard]] double ReferenceEur() const { return mEurRef; }
 
     [[nodiscard]] std::size_t PropertyId() const { return mPropertyId; }
 
@@ -81,8 +100,9 @@ public:
     [[nodiscard]] double Alpha() const { return mAlpha; }
 
     /// Return compression-positive principal stresses and their directions, major first.
-    [[nodiscard]] PrincipalSystem DecomposeStress(Vector KratosStress) const;
-    [[nodiscard]] PrincipalVector PrincipalStresses(const Vector& rStress) const;
+    [[nodiscard]] PrincipalSystem        DecomposeStress(Vector KratosStress) const;
+    [[nodiscard]] BoundedPrincipalSystem DecomposeStressBounded(const BoundedVector<double, 6>& rStress) const;
+    [[nodiscard]] PrincipalVector        PrincipalStresses(const Vector& rStress) const;
 
     [[nodiscard]] double E50(double Confinement) const;
     [[nodiscard]] double Eur(double Confinement) const;
@@ -117,6 +137,8 @@ public:
     [[nodiscard]] double      InitialCap(const PrincipalVector& rStress) const;
 
 private:
+    [[nodiscard]] std::pair<double, double> SmallStrainDilatancy(double Mobilized) const;
+    void                                    CalibrateSmallStrain(double K, double EoedRef);
     void CalibrateCap(double K0, double EoedRef);
     template <typename T>
     [[nodiscard]] T PressureFactor(T Pressure) const;
@@ -132,6 +154,11 @@ private:
     double                  mCapAspectRatio         = 0.0;
     double                  mReferenceCapModulus    = 0.0;
     double                  mPreconsolidationStress = 0.0;
+    double                  mTensileStrength        = 0.0;
+    bool                    mHasTensionCutOff       = false;
+    double                  mStiffnessRatio         = 0.0;
+    double                  mThresholdStrain        = 0.0;
+    double                  mInitialModulusRatio    = 0.0;
     double                  mE50Ref                 = 0.0;
     double                  mEurRef                 = 0.0;
     double                  mPoissonRatio           = 0.0;

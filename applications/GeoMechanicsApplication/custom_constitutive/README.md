@@ -909,7 +909,11 @@ has Kratos water pressure change $-\Delta u$.
 Use a nonsymmetric solver. Simultaneous yielding on tied faces can admit
 stress-neutral transverse deformation. Impose specimen symmetry for a
 homogeneous laboratory test. The local solver rejects an unsupported
-tensile return after bounded subdivision. The law has no strength
+tensile return after bounded subdivision unless `GEO_TENSILE_STRENGTH` is
+given. That optional property enables the tension cutoff of HS-Small, with
+values from 0 to $c\cot\phi$ in stress units. For cohesionless soil that
+can lose its confinement, e.g. near a free surface or behind a wall, use 0.
+Results are unchanged where the stresses stay compressive. The law has no strength
 softening, creep, small-strain stiffness overlay or finite-strain update.
 
 From the GeoMechanics tests directory run `python3 -m unittest test_hardening_soil`.

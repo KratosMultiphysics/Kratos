@@ -660,6 +660,34 @@ The strength and shear
 inequality tolerance is $10^{-8}$ relative to stress and shear scales.
 The cap equality or inequality holds by construction. Failed returns and
 discontinuous dilatancy activations trigger bisection up to depth 12.
+
+Each accepted step is also repeated as two half steps from the same state.
+Bisect if the results differ by more than $10^{-3}$ in stress, shear history
+or cap pressure. The scales are the largest stress component plus $a$ and
+the stiffness floor, the larger of the shear history and that stress divided
+by $E_{50}^\mathrm{ref}$, and the larger of the stress and the shifted cap
+pressure. This applies to elastic steps too, since the minor stress can
+change direction. It stops at depth 6, i.e. 64 parts. A split restarts the
+whole increment with pieces of that size. Keep the full step if
+a half step has no admissible return. The two halves only provide the
+estimate, so a step that passes gives the same result as without the check.
+The decision uses values alone. A tangent request does not change it.
+
+The law keeps the bisection level until the load step is accepted. Deciding
+it afresh at each global iteration makes the stress jump whenever a point
+switches between split and unsplit. In the footing case `n9` of the resident
+solver that raised the Newton corrections from 266 to 889 with 20 rejected
+steps. With the stored level it takes 272 and none. An earlier trial with a
+larger strain can therefore refine the accepted step, which changes the
+stress within the tolerance above.
+
+On random strain paths with steps near 0.3% per component the largest stress
+error fell from 79% to 3% for HS and from 78% to 5% for HS-Small. The median
+is about 0.3%. The [resident GPU solvers](../../benchmarks/resident_vulkan/README.md)
+use the same rule, except for the footing benchmark. Every step now needs
+at least three single steps. A two-cell footing run took about twice the
+CPU time with the same 207 global iterations. Its loads changed by at most 0.006%.
+
 The final crossing interval uses the incoming flow unless the stress
 ratio stays on the positive jump. A void cutoff crossing
 splits the increment at the exact logarithmic volume change, including on
@@ -732,7 +760,7 @@ At equal eigenvalues use a symmetric minor-stress derivative. Preserve
 elastic splitting and suppress relative rotation on a persistent plastic
 edge. At hydrostatic cap loading the isotropic selection matches bulk and
 simple shear directions. At switching surfaces the derivative is one-sided.
-Adaptive bisection differentiates the accepted partition. Perturbations
+Adaptive bisection, including error control, differentiates the accepted partition. Perturbations
 that change that partition can cross a discontinuity. For a void cutoff the
 fraction itself is differentiated.
 
@@ -951,11 +979,11 @@ prescribe the end state for one implicit increment. For the former,
 the minor stress falls from 100 to 30 kPa at $m=1$. The mean compliance
 is $\ln(100/30)/42000$ in inverse kPa. The latter uses a synthetic
 $E_\mathrm{ur}^\mathrm{ref}=300000$ kPa and $p_{c,0}=0.2$ kPa, with
-0.0001 slip beyond peak. These checks recover the discrete solution.
-A sequence of smaller increments can give a different result when the
-principal directions or plastic flow change during loading. Subdivision
-responds to solve failures and changes in flow. An accepted increment
-has no automatic bound on discretization error.
+0.0001 slip beyond peak. These checks recover the discrete solution
+with error control switched off. A sequence of smaller increments can give a different result when the
+principal directions or plastic flow change during loading. Error control
+estimates this difference and limits it per local step, but errors can
+still accumulate over many increments.
 
 For example, parameterize the rotating elastic stress path as
 $S(t)=S_0+t(S_1-S_0)$ with the one-step stress $S_1$. The smaller

@@ -12,6 +12,7 @@
 #include "custom_constitutive/interface_plane_strain.h"
 #include "custom_constitutive/plane_strain.h"
 #include "custom_constitutive/three_dimensional.h"
+#include "custom_utilities/stress_strain_utilities.h"
 #include "custom_utilities/ublas_utilities.h"
 #include "hardening_soil_test_utilities.h"
 #include "testing/testing.h"
@@ -76,6 +77,23 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ConfinementUnits, KratosGeoMechanicsFast
         KRATOS_EXPECT_NEAR(material.Eur(300.0 * scale), 122540.618 * scale, 0.001 * scale);
         const double minimum = scale * 60000.0 * std::pow(1.e-4, 0.65);
         KRATOS_EXPECT_NEAR(material.Eur(0.0), minimum, 1.e-10 * scale);
+    }
+}
+
+KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_BoundedPrincipalSystem, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    const auto material = HardeningSoilMaterial{MakeHostunProperties()};
+    // Exercise every shear component, then switch back to the four-component layout.
+    for (const auto& r_stress : {UblasUtilities::CreateVector({-137., -85., -61., 12., -7., 4.}),
+                                 UblasUtilities::CreateVector({-137., -85., -61., 12.}),
+                                 UblasUtilities::CreateVector({-128., -128., -128., 0., 0., 0.})}) {
+        const auto [values, axes] = material.DecomposeStressBounded(r_stress);
+        const auto [reference, directions] =
+            StressStrainUtilities::CalculatePrincipalStressesAndRotationMatrix(-r_stress / 128.);
+        const Vector expected = 128. * reference.Values();
+        KRATOS_EXPECT_VECTOR_NEAR(values, expected, 1.e-12);
+        KRATOS_EXPECT_MATRIX_NEAR(axes, directions, 1.e-14);
+        KRATOS_EXPECT_VECTOR_NEAR(material.PrincipalStresses(r_stress), values, 1.e-12);
     }
 }
 

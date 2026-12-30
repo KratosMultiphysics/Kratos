@@ -36,4 +36,17 @@ inline Properties MakeHostunProperties(double Scale = 1.0)
     result.SetValue(GEO_HS_FAILURE_RATIO, 0.9);
     return result;
 }
+
+// Loose Hostun sand, Benz (2007), Table D.1.
+inline Properties MakeHostunSmallStrainProperties(double Scale = 1.0)
+{
+    auto properties = MakeHostunProperties(Scale);
+    properties.SetValue(GEO_HS_E50_REF, 12000.0 * Scale);
+    properties.SetValue(K0_NC, 0.44);
+    properties.SetValue(POISSON_UNLOADING_RELOADING, 0.25);
+    properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 0.75);
+    properties.SetValue(GEO_HS_G0_REF, 67200.0 * Scale);
+    properties.SetValue(GEO_HS_GAMMA_0_7, 0.0001);
+    return properties;
+}
 } // namespace Kratos::Testing

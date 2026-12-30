@@ -37,13 +37,20 @@ Properties MakeSandProperties(double Scale, double Exponent, double Phi = 30., d
     return result;
 }
 
-auto Integrate(const Properties& rProperties, const Vector& rStart, const Vector& rIncrement)
+auto Integrate(const Properties& rProperties, const Vector& rStart, const Vector& rIncrement, bool ErrorControl = true)
 {
-    const auto integrator = HardeningSoilIntegrator{rProperties, ThreeDimensional{}};
+    const auto integrator = HardeningSoilIntegrator{
+        rProperties, ThreeDimensional{}, HardeningSoilMaterial::Model::Standard, ErrorControl};
     auto       initial    = integrator.Initialize(rStart);
     auto       tangent    = Matrix{};
     auto       result     = integrator.Integrate(initial, rIncrement, &tangent);
     return std::tuple{std::move(initial), std::move(result), std::move(tangent)};
+}
+
+// The inverse of one implicit step does not apply to a subdivided increment.
+auto IntegrateStep(const Properties& rProperties, const Vector& rStart, const Vector& rIncrement)
+{
+    return Integrate(rProperties, rStart, rIncrement, false);
 }
 } // namespace
 
@@ -96,7 +103,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_EdgeRelease, KratosGeoMechanicsFastSuite
         properties.SetValue(GEO_DILATANCY_ANGLE, 17.);
         const Vector stress =
             scale * UblasUtilities::CreateVector({-2.28e-5, -1.72e-5, -1.e-5, -9.6e-6, 0., 0.});
-        const auto [initial, result, tangent] = Integrate(properties, stress, increment);
+        const auto [initial, result, tangent] = IntegrateStep(properties, stress, increment);
         const auto target = UblasUtilities::CreateVector({-2.5744, -2.3056, -1., -0.4608, 0., 0.});
         const Vector expected = 1.e-3 * scale * target;
         // Stress and history tolerances are at most 1.e-9 of the final scales.
@@ -145,7 +152,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_PeakContinuation, KratosGeoMechanicsFast
         auto properties = MakeSandProperties(scale, 0.65);
         properties.SetValue(GEO_DILATANCY_ANGLE, 5.);
         const Vector scaled                   = 1.e-10 * scale * start;
-        const auto [initial, result, tangent] = Integrate(properties, scaled, increment);
+        const auto [initial, result, tangent] = IntegrateStep(properties, scaled, increment);
         // Use the final minor pressure as the stress scale.
         const Vector stress = result.mStressVector / (1.e-3 * scale);
         KRATOS_EXPECT_VECTOR_NEAR(stress, end, 1.e-9);
@@ -167,7 +174,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_UpperEdgeRelease, KratosGeoMechanicsFast
     for (const double scale : {1., 1000.}) {
         const auto   properties               = MakeSandProperties(scale, 0.95);
         const Vector scaled                   = 1.e-10 * scale * start;
-        const auto [initial, result, tangent] = Integrate(properties, scaled, increment);
+        const auto [initial, result, tangent] = IntegrateStep(properties, scaled, increment);
         // Compare to the one-step inverse within 1.e-9 of the final scales.
         const Vector stress = result.mStressVector / (1.e-3 * scale);
         KRATOS_EXPECT_VECTOR_NEAR(stress, end, 1.e-9);
@@ -263,7 +270,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_CohesiveEdge, KratosGeoMechanicsFastSuit
     for (const double scale : {1., 1000.}) {
         auto properties = MakeSandProperties(scale, 1., 34.);
         properties.SetValue(GEO_COHESION, scale);
-        const auto [initial, result, tangent] = Integrate(properties, scale * start, increment);
+        const auto [initial, result, tangent] = IntegrateStep(properties, scale * start, increment);
         const Vector stress                   = result.mStressVector / scale;
         // An upper tie would erase the xy rate. Check all results to 1.e-9.
         KRATOS_EXPECT_VECTOR_NEAR(stress, expected, 1.e-7);
@@ -377,7 +384,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_SoftCapRate, KratosGeoMechanicsFastSuite
     const auto rate = [&](double Scale) -> Matrix {
         auto properties = MakeSandProperties(Scale, 1., 34.);
         properties.SetValue(POISSON_UNLOADING_RELOADING, 0.4999999);
-        const auto [initial, result, tangent] = Integrate(properties, Scale * start, increment);
+        const auto [initial, result, tangent] = IntegrateStep(properties, Scale * start, increment);
         // One part per million for the inverse at very low pressures.
         KRATOS_EXPECT_NEAR(result.mStressVector[0] / Scale, -4.443986632009922e-8, 4.e-14);
         KRATOS_EXPECT_NEAR(result.mPlasticShearStrain, 1.4761686628525508e-7, 1.e-13);
@@ -413,7 +420,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_MiddleRatio, KratosGeoMechanicsFastSuite
     for (const double scale : {1., 1000.}) {
         auto properties = MakeSandProperties(scale, 1., 38.);
         properties.SetValue(POISSON_UNLOADING_RELOADING, 0.4999999);
-        const auto [initial, result, tangent] = Integrate(properties, scale * start, increment);
+        const auto [initial, result, tangent] = IntegrateStep(properties, scale * start, increment);
         const Vector stress                   = result.mStressVector / scale;
         // Use one part per million of the very low confinement and rate.
         KRATOS_EXPECT_VECTOR_NEAR(stress, expected, 5.e-14);
@@ -469,7 +476,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_UndrainedPeakRate, KratosGeoMechanicsFas
     for (const double scale : {1., 1000.}) {
         auto properties = MakeSandProperties(scale, 0.95);
         properties.SetValue(POISSON_UNLOADING_RELOADING, 0.4999999);
-        const auto [initial, result, tangent] = Integrate(properties, scale * start, increment);
+        const auto [initial, result, tangent] = IntegrateStep(properties, scale * start, increment);
         // Require 1.e-9 relative accuracy for both pressure units.
         KRATOS_EXPECT_NEAR(result.mStressVector[0] / scale, -405.837260421341, 4.e-7);
         KRATOS_EXPECT_EQ(result.mPreconsolidationStress, initial.mPreconsolidationStress);
@@ -490,7 +497,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_IsochoricSlip, KratosGeoMechanicsFastSui
     for (const double scale : {1., 1000.}) {
         auto properties = MakeSandProperties(scale, 1.);
         properties.SetValue(POISSON_UNLOADING_RELOADING, 0.4999999);
-        const auto [initial, result, tangent] = Integrate(properties, scale * start, increment);
+        const auto [initial, result, tangent] = IntegrateStep(properties, scale * start, increment);
         // Require 1.e-9 relative accuracy for both pressure units.
         KRATOS_EXPECT_NEAR(result.mStressVector[0] / scale, -3.124168431730117, 3.e-9);
         KRATOS_EXPECT_EQ(result.mPreconsolidationStress, initial.mPreconsolidationStress);
@@ -687,7 +694,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_ApexReversal, KratosGeoMechanicsFastSuit
     const auto start     = UblasUtilities::CreateVector({-2.9, -2.5, -1., 0., 0., 0.});
     const auto increment = UblasUtilities::CreateVector(
         {0.004126925610432155, 2.380674760348717e-5, -0.00275079377074877, 0., 0., 0.});
-    const auto integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+    const auto integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}, HardeningSoilMaterial::Model::Standard, false};
     const auto initial    = integrator.Initialize(start);
     const auto expansion  = UblasUtilities::CreateVector({1.e-10, 1.e-10, 1.e-10, 0., 0., 0.});
     auto       tangent    = Matrix{};

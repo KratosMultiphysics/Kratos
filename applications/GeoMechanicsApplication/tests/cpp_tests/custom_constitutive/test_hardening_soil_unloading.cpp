@@ -575,7 +575,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_FloorCrossing, KratosGeoMechanicsFastSui
     // across the floor f = 0.01 kPa. The fraction of this interval above f
     // enters both pressure derivatives. Use the implicit elastic derivative
     // at 88 digits for the actual binary inputs, with a 1e-4 relative limit.
-    const auto integrator = HardeningSoilIntegrator{MakeHostunProperties(), PlaneStrain{}};
+    const auto integrator = HardeningSoilIntegrator{MakeHostunProperties(), PlaneStrain{}, HardeningSoilMaterial::Model::Standard, false};
     const auto start      = UblasUtilities::CreateVector(
         {-0.024999999975000003, -0.012499999987500001, -0.009999999990000001, 0.});
     const auto increment = UblasUtilities::CreateVector(

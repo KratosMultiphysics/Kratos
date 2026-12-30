@@ -28,12 +28,18 @@ HardeningSoilLaw::HardeningSoilLaw(std::unique_ptr<ConstitutiveLawDimension> pCo
 
 ConstitutiveLaw::Pointer HardeningSoilLaw::Clone() const
 {
-    auto p_result = std::make_shared<HardeningSoilLaw>(mpConstitutiveDimension->Clone());
+    HardeningSoilLaw::Pointer p_result;
+    if (GetModel() == HardeningSoilMaterial::Model::SmallStrain) {
+        p_result = std::make_shared<HardeningSoilSmallStrainLaw>(mpConstitutiveDimension->Clone());
+    } else {
+        p_result = std::make_shared<HardeningSoilLaw>(mpConstitutiveDimension->Clone());
+    }
     p_result->ConstitutiveLaw::operator=(*this);
     p_result->mIntegrator            = mIntegrator;
     p_result->mState                 = mState;
     p_result->mStrainVectorFinalized = mStrainVectorFinalized;
     p_result->mHasHistory            = mHasHistory;
+    p_result->mErrorLevel            = mErrorLevel;
     return p_result;
 }
 
@@ -75,7 +81,7 @@ int HardeningSoilLaw::Check(const Properties&   rMaterialProperties,
                             const ProcessInfo&  rCurrentProcessInfo) const
 {
     KRATOS_TRY
-    [[maybe_unused]] const auto material = HardeningSoilMaterial{rMaterialProperties};
+    [[maybe_unused]] const auto material = HardeningSoilMaterial{rMaterialProperties, GetModel()};
     return ConstitutiveLaw::Check(rMaterialProperties, rElementGeometry, rCurrentProcessInfo);
     KRATOS_CATCH("")
 }
@@ -90,7 +96,7 @@ void HardeningSoilLaw::InitializeMaterial(const Properties& rMaterialProperties,
 void HardeningSoilLaw::InitializeIntegrator(const Properties& rMaterialProperties)
 {
     KRATOS_TRY
-    auto integrator = HardeningSoilIntegrator{rMaterialProperties, *mpConstitutiveDimension};
+    auto integrator = HardeningSoilIntegrator{rMaterialProperties, *mpConstitutiveDimension, GetModel()};
     if (!mStrainVectorFinalized.empty()) {
         mState = integrator.Initialize(mState.mStressVector, &mState);
     }
@@ -140,7 +146,7 @@ HardeningSoilMaterialState HardeningSoilLaw::TrialState(Parameters& rParameters,
     KRATOS_ERROR_IF(r_strain.size() != GetStrainSize())
         << "Expected " << GetStrainSize() << " strain components, got " << r_strain.size();
     const auto& r_integrator = GetIntegrator(rParameters.GetMaterialProperties());
-    return r_integrator.Integrate(mState, r_strain - mStrainVectorFinalized, pTangent);
+    return r_integrator.Integrate(mState, r_strain - mStrainVectorFinalized, pTangent, &mErrorLevel);
 }
 
 void HardeningSoilLaw::CalculateMaterialResponseCauchy(Parameters& rParameters)
@@ -167,6 +173,7 @@ void HardeningSoilLaw::FinalizeMaterialResponseCauchy(Parameters& rParameters)
     // a successful integration from the previous accepted state.
     mState                 = TrialState(rParameters, nullptr);
     mStrainVectorFinalized = rParameters.GetStrainVector();
+    mErrorLevel            = 0;
     KRATOS_CATCH("")
 }
 
@@ -184,6 +191,11 @@ Vector& HardeningSoilLaw::GetValue(const Variable<Vector>& rVariable, Vector& rV
                                    mState.mVoidRatio,
                                })
                              : Vector{};
+        if (mHasHistory && GetModel() == HardeningSoilMaterial::Model::SmallStrain) {
+            rValue.resize(GetStrainSize() + 4, true);
+            subrange(rValue, 3, 3 + GetStrainSize()) = mState.mSmallStrain.mTensor;
+            rValue[3 + GetStrainSize()]              = mState.mSmallStrain.mMinimum;
+        }
     } else if (rVariable == CAUCHY_STRESS_VECTOR) {
         rValue = mState.mStressVector;
     } else {
@@ -204,6 +216,7 @@ void HardeningSoilLaw::SetValue(const Variable<Vector>& rVectorVariable,
         ConstitutiveLaw::SetValue(rVectorVariable, rNewValue, rCurrentProcessInfo);
         return;
     }
+    mErrorLevel = 0;
     if (rNewValue.empty()) {
         mState                 = HardeningSoilMaterialState{};
         mHasHistory            = false;
@@ -211,9 +224,18 @@ void HardeningSoilLaw::SetValue(const Variable<Vector>& rVectorVariable,
         return;
     }
     const auto admissible = [](double Value) { return std::isfinite(Value) && Value >= 0.0; };
-    const bool valid_size = rNewValue.size() == 3;
-    KRATOS_ERROR_IF_NOT(valid_size && std::all_of(rNewValue.begin(), rNewValue.end(), admissible))
-        << "Expected three finite, nonnegative Hardening Soil STATE_VARIABLES, got " << rNewValue;
+    const bool small      = GetModel() == HardeningSoilMaterial::Model::SmallStrain;
+    if (small) {
+        const auto finite = [](double Value) { return std::isfinite(Value); };
+        KRATOS_ERROR_IF_NOT(rNewValue.size() == GetStrainSize() + 4 &&
+                            std::all_of(rNewValue.begin(), rNewValue.begin() + 3, admissible) &&
+                            std::all_of(rNewValue.begin() + 3, rNewValue.end(), finite) &&
+                            rNewValue[3 + GetStrainSize()] >= 1.0)
+            << "Expected " << GetStrainSize() + 4 << " valid HS-Small STATE_VARIABLES, got " << rNewValue;
+    } else {
+        KRATOS_ERROR_IF_NOT(rNewValue.size() == 3 && std::all_of(rNewValue.begin(), rNewValue.end(), admissible))
+            << "Expected three finite, nonnegative Hardening Soil STATE_VARIABLES, got " << rNewValue;
+    }
 
     // UPwBaseElement supplies history before it supplies the effective stress.
     // Check the joint state once both are available.
@@ -223,6 +245,10 @@ void HardeningSoilLaw::SetValue(const Variable<Vector>& rVectorVariable,
         rNewValue[1],
         rNewValue[2],
     };
+    if (small) {
+        history.mSmallStrain.mTensor  = subrange(rNewValue, 3, 3 + GetStrainSize());
+        history.mSmallStrain.mMinimum = rNewValue[3 + GetStrainSize()];
+    }
     if (!mStrainVectorFinalized.empty()) {
         KRATOS_ERROR_IF_NOT(mIntegrator)
             << "Initialize the Hardening Soil material before replacing STATE_VARIABLES";
@@ -243,6 +269,10 @@ void HardeningSoilLaw::save(Serializer& rSerializer) const
     rSerializer.save("PreconsolidationStress", mState.mPreconsolidationStress);
     rSerializer.save("VoidRatio", mState.mVoidRatio);
     rSerializer.save("HasHistory", mHasHistory);
+    if (GetModel() == HardeningSoilMaterial::Model::SmallStrain) {
+        rSerializer.save("StrainHistory", mState.mSmallStrain.mTensor);
+        rSerializer.save("MinimumStiffnessRatio", mState.mSmallStrain.mMinimum);
+    }
 }
 
 void HardeningSoilLaw::load(Serializer& rSerializer)
@@ -255,7 +285,12 @@ void HardeningSoilLaw::load(Serializer& rSerializer)
     rSerializer.load("PreconsolidationStress", mState.mPreconsolidationStress);
     rSerializer.load("VoidRatio", mState.mVoidRatio);
     rSerializer.load("HasHistory", mHasHistory);
+    if (GetModel() == HardeningSoilMaterial::Model::SmallStrain) {
+        rSerializer.load("StrainHistory", mState.mSmallStrain.mTensor);
+        rSerializer.load("MinimumStiffnessRatio", mState.mSmallStrain.mMinimum);
+    }
     mIntegrator.reset();
+    mErrorLevel = 0;
 }
 
 } // namespace Kratos

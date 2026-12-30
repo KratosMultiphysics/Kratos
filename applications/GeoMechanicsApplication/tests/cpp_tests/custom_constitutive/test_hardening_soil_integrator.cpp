@@ -190,7 +190,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_RotatedUnloading, KratosGeoMechanicsFast
 {
     auto properties = MakeHostunProperties();
     properties.SetValue(GEO_STRESS_DEPENDENCY_EXPONENT, 1.);
-    const auto integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}};
+    const auto integrator = HardeningSoilIntegrator{properties, ThreeDimensional{}, HardeningSoilMaterial::Model::Standard, false};
     const auto initial =
         integrator.Initialize(UblasUtilities::CreateVector({-200., -100., -100., 0., 0., 0.}));
 
@@ -520,7 +520,7 @@ KRATOS_TEST_CASE_IN_SUITE(HardeningSoil_LowStressPeakCap, KratosGeoMechanicsFast
     auto properties = MakeTexasProperties();
     properties.SetValue(GEO_HS_EUR_REF, 300000.);
     properties.SetValue(GEO_PRECONSOLIDATION_STRESS, 0.2);
-    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}};
+    const auto integrator = HardeningSoilIntegrator{properties, PlaneStrain{}, HardeningSoilMaterial::Model::Standard, false};
     const auto stress     = UblasUtilities::CreateVector({-0.13, -0.075, -0.075, 0.});
     const auto initial    = integrator.Initialize(stress);
     const auto increment  = UblasUtilities::CreateVector({

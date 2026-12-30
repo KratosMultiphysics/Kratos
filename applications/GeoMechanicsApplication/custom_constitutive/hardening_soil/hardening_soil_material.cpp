@@ -13,15 +13,15 @@
 #include "custom_constitutive/constitutive_law_dimension.h"
 #include "custom_utilities/check_utilities.hpp"
 #include "custom_utilities/constitutive_law_utilities.h"
-#include "custom_utilities/math_utilities.hpp"
-#include "custom_utilities/stress_strain_utilities.h"
 #include "geo_mechanics_application_constants.h"
 #include "geo_mechanics_application_variables.h"
+#include "integration/line_gauss_legendre_integration_points.h"
 #include "utilities/math_utils.h"
 
 #include <boost/multiprecision/cpp_bin_float.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <utility>
@@ -30,11 +30,12 @@ namespace Kratos
 {
 namespace
 {
-using SoilMaterial  = HardeningSoilMaterial;
-using LawUtilities  = GeoMechanicsConstitutiveLawUtilities;
-using RefinedRate   = std::optional<SoilMaterial::ElasticRate>;
-using Precise       = boost::multiprecision::cpp_bin_float_quad;
-using PreciseTensor = BoundedMatrix<Precise, 3, 3>;
+using SoilMaterial    = HardeningSoilMaterial;
+using LawUtilities    = GeoMechanicsConstitutiveLawUtilities;
+using RefinedRate     = std::optional<SoilMaterial::ElasticRate>;
+using Precise         = boost::multiprecision::cpp_bin_float_quad;
+using PreciseTensor   = BoundedMatrix<Precise, 3, 3>;
+using PrincipalMatrix = BoundedMatrix<double, 3, 3>;
 
 // At equality Eq. 148 selects the mobilized branch. Use the same roundoff
 // allowance on the calibration ray and at the start of each stress update.
@@ -48,29 +49,68 @@ bool IsMobilized(double Deviator, double Minor, double Shift, double Threshold)
     return Deviator >= limit - roundoff * scale;
 }
 
+// Keep the eigensolver workspace and column permutation on the stack. The
+// same ordering must be used for ordinary and near-coincident stresses.
+bool Diagonalize(const PrincipalMatrix& rTensor, double Tolerance, SoilMaterial::PrincipalVector& rValues, PrincipalMatrix& rAxes)
+{
+    PrincipalMatrix axes, values;
+    const bool converged = MathUtils<>::GaussSeidelEigenSystem(rTensor, axes, values, Tolerance, 20);
+    std::array<std::size_t, 3> indices{0, 1, 2};
+    std::sort(indices.begin(), indices.end(),
+              [&values](auto i, auto j) { return values(j, j) < values(i, i); });
+    for (std::size_t i = 0; i < indices.size(); ++i) {
+        const auto source = indices[i];
+        rValues[i]        = values(source, source);
+        for (std::size_t j = 0; j < indices.size(); ++j)
+            rAxes(j, i) = axes(j, source);
+    }
+    return converged;
+}
+
 // Narrow only after shifting the close eigenvalues near zero and projecting
 // onto the existing principal axes. The scaled residual can then be much
 // smaller than double precision relative to the original stress.
-bool DiagonalizeResidual(const PreciseTensor& rReduced, Vector& rResidual, Matrix& rRotation)
+bool DiagonalizeResidual(const PreciseTensor& rReduced, SoilMaterial::PrincipalVector& rResidual, PrincipalMatrix& rRotation)
 {
-    auto local = Matrix(3, 3);
+    PrincipalMatrix local;
     for (std::size_t i = 0; i < 3; ++i) {
         for (std::size_t j = 0; j < 3; ++j) {
             local(i, j) = static_cast<double>(rReduced(i, j));
         }
     }
     constexpr double epsilon = std::numeric_limits<double>::epsilon();
-    Matrix           values;
-    if (!MathUtils<>::GaussSeidelEigenSystem(local, rRotation, values, epsilon * epsilon)) {
-        return false;
+    return Diagonalize(local, epsilon * epsilon, rResidual, rRotation);
+}
+
+template <typename TVector>
+SoilMaterial::BoundedPrincipalSystem Decompose(const TVector& rStress, std::size_t PropertyId)
+{
+    KRATOS_ERROR_IF(rStress.size() != 4 && rStress.size() != 6)
+        << "Hardening Soil expects 4 or 6 stress components, got " << rStress.size();
+    // The eigensolver uses an absolute tolerance. For a nonzero tensor,
+    // scale the largest component into [1, 2) without rounding its significand.
+    double magnitude = 0.0;
+    for (const double component : rStress) {
+        KRATOS_ERROR_IF_NOT(std::isfinite(component))
+            << "Nonfinite stress in Hardening Soil property with Id " << PropertyId;
+        magnitude = std::max(magnitude, std::abs(component));
     }
-    rResidual = GeoMechanicsMathUtilities::DiagonalOfMatrixToVector(values);
-    StressStrainUtilities::ReorderEigenValuesAndVectors(rResidual, rRotation);
-    return true;
+    const double scale = magnitude > 0.0 ? std::scalbn(1.0, std::ilogb(magnitude)) : 1.0;
+    // Negate before sorting. The smallest compressive stress sets the stiffness.
+    const BoundedVector<double, 6> scaled = rStress / -scale;
+    const auto tensor = MathUtils<>::StressVectorToTensor<BoundedVector<double, 6>, PrincipalMatrix>(scaled);
+    SoilMaterial::BoundedPrincipalSystem result;
+    Diagonalize(tensor, 1.0e-16, result.first, result.second);
+    result.first *= scale;
+    for (const double value : result.first) {
+        KRATOS_ERROR_IF_NOT(std::isfinite(value))
+            << "Nonfinite principal stress in Hardening Soil property with Id " << PropertyId;
+    }
+    return result;
 }
 } // namespace
 
-HardeningSoilMaterial::HardeningSoilMaterial(const Properties& rMaterialProperties)
+HardeningSoilMaterial::HardeningSoilMaterial(const Properties& rMaterialProperties, Model Variant)
 {
     KRATOS_TRY
 
@@ -127,39 +167,51 @@ HardeningSoilMaterial::HardeningSoilMaterial(const Properties& rMaterialProperti
     if (rMaterialProperties.Has(GEO_PRECONSOLIDATION_STRESS)) {
         mPreconsolidationStress = rMaterialProperties[GEO_PRECONSOLIDATION_STRESS];
     }
+    if (Variant == Model::SmallStrain) {
+        const double gur = mEurRef / (2.0 * (1.0 + mPoissonRatio));
+        check.SingleUseBounds(InclusiveLowerAndExclusiveUpper).Check(GEO_HS_G0_REF, gur, infinity);
+        check.Check(GEO_HS_GAMMA_0_7, infinity);
+        mStiffnessRatio  = rMaterialProperties[GEO_HS_G0_REF] / gur;
+        mThresholdStrain = rMaterialProperties[GEO_HS_GAMMA_0_7];
+        KRATOS_ERROR_IF_NOT(mStiffnessRatio >= 1.0 && std::isfinite(mStiffnessRatio) && mThresholdStrain > 0.0 && std::isfinite(0.385 / mThresholdStrain))
+            << "Invalid GEO_HS_G0_REF or GEO_HS_GAMMA_0_7 in property with Id " << mPropertyId;
+        KRATOS_ERROR_IF(mSinPsi < 0.0)
+            << "HS-Small requires nonnegative peak GEO_DILATANCY_ANGLE in property with Id " << mPropertyId;
+    }
     CalibrateCap(rMaterialProperties[K0_NC], rMaterialProperties[GEO_HS_EOED_REF]);
+    mHasTensionCutOff = HasSmallStrain() || rMaterialProperties.Has(GEO_TENSILE_STRENGTH);
+    if (rMaterialProperties.Has(GEO_TENSILE_STRENGTH)) {
+        // Benz Eq. 7.87. Translate after the K0 calibration.
+        // (s_i + T) + (a - T) leaves all shifted pressures unchanged.
+        check.SingleUseBounds(AllInclusive).Check(GEO_TENSILE_STRENGTH, 0.0, mShift);
+        mTensileStrength = rMaterialProperties[GEO_TENSILE_STRENGTH];
+        mReferencePressure += mTensileStrength;
+        mPressureFloor += mTensileStrength;
+        mShift -= mTensileStrength;
+        if (mPreconsolidationStress > 0.0) mPreconsolidationStress += mTensileStrength;
+    }
+    if (HasSmallStrain()) {
+        KRATOS_ERROR_IF_NOT(std::isfinite(mEurRef * mStiffnessRatio) && std::isfinite(std::pow(mStiffnessRatio, 1.0 + mInitialModulusRatio)))
+            << "GEO_HS_G0_REF gives nonfinite stiffness or hardening in property with Id " << mPropertyId;
+    }
 
     KRATOS_CATCH("")
 }
 
 SoilMaterial::PrincipalSystem HardeningSoilMaterial::DecomposeStress(Vector KratosStress) const
 {
-    KRATOS_ERROR_IF(KratosStress.size() != 4 && KratosStress.size() != 6)
-        << "Hardening Soil expects 4 or 6 stress components, got " << KratosStress.size();
-    // The eigensolver uses an absolute tolerance. For a nonzero tensor,
-    // scale the largest component into [1, 2) without rounding its significand.
-    double magnitude = 0.0;
-    for (const double component : KratosStress) {
-        KRATOS_ERROR_IF_NOT(std::isfinite(component))
-            << "Nonfinite stress in Hardening Soil property with Id " << mPropertyId;
-        magnitude = std::max(magnitude, std::abs(component));
-    }
-    const double scale = magnitude > 0.0 ? std::scalbn(1.0, std::ilogb(magnitude)) : 1.0;
-    // Negate before sorting. The smallest compressive stress sets the stiffness.
-    KratosStress /= -scale;
-    auto [principal, directions] =
-        StressStrainUtilities::CalculatePrincipalStressesAndRotationMatrix(KratosStress);
-    principal.Values() *= scale;
-    for (const double value : principal.Values()) {
-        KRATOS_ERROR_IF_NOT(std::isfinite(value))
-            << "Nonfinite principal stress in Hardening Soil property with Id " << mPropertyId;
-    }
-    return {principal.Values(), std::move(directions)};
+    return Decompose(KratosStress, mPropertyId);
+}
+
+SoilMaterial::BoundedPrincipalSystem HardeningSoilMaterial::DecomposeStressBounded(
+    const BoundedVector<double, 6>& rStress) const
+{
+    return Decompose(rStress, mPropertyId);
 }
 
 SoilMaterial::PrincipalVector HardeningSoilMaterial::PrincipalStresses(const Vector& rStress) const
 {
-    return DecomposeStress(rStress).first;
+    return Decompose(rStress, mPropertyId).first;
 }
 
 template <typename T>
@@ -280,9 +332,9 @@ RefinedRate HardeningSoilMaterial::RefineElasticRate(const Vector&          rIni
         const PreciseTensor partial = prod(rA, rU);
         return prod(trans(rU), partial);
     };
-    Vector  residual;
-    Matrix  rotation;
-    Precise start = 0;
+    PrincipalVector residual;
+    PrincipalMatrix rotation;
+    Precise         start = 0;
     if (const double old_scale = norm_inf(rInitialStress); old_scale > 0.) {
         // At a second close pair even the initial Rayleigh quotient needs
         // a correction to evaluate the mean modulus accurately.
@@ -369,6 +421,7 @@ SoilMaterial::PrincipalVector HardeningSoilMaterial::ShearResponse::FlowDirectio
 
 SoilMaterial::Dilatancy HardeningSoilMaterial::DilatancyBranch(const PrincipalVector& rStress) const
 {
+    if (HasSmallStrain()) return Dilatancy::Automatic;
     const double threshold = DilatancyThreshold();
     const bool   has_jump  = mSinPsi < 0.0 || (mSinPsi > 0.0 && mSinPhiCritical < threshold);
     if (!has_jump) return Dilatancy::Automatic;
@@ -396,8 +449,13 @@ HardeningSoilMaterial::ShearResponse HardeningSoilMaterial::CalculateShear(doubl
     const double q           = std::min(MajorStress - MinorStress, strength);
     const double denominator = 1.0 - mFailureRatio * (q / strength);
     const double compliance  = 1.0 / PressureFactor(std::max(MinorStress, mPressureFloor));
-    const double hyperbolic  = (2.0 - mFailureRatio) * compliance / (mE50Ref * denominator);
+    const double hyperbolic = HasSmallStrain()
+                                  ? 2.0 * mInitialModulusRatio * compliance / (mEurRef * denominator)
+                                  : (2.0 - mFailureRatio) * compliance / (mE50Ref * denominator);
     const double elastic     = 2.0 * compliance / mEurRef;
+    // Ei may exceed Eur for soft clays. The shear surface is then inactive
+    // up to the second root of B(q,b) = 0.
+    if (HasSmallStrain() && hyperbolic < elastic) return response;
     response.mHardening      = q * (hyperbolic - elastic);
 
     // Euler's identity in (q, s3+a), with degree 1-m above the stiffness floor.
@@ -416,6 +474,15 @@ HardeningSoilMaterial::ShearResponse HardeningSoilMaterial::CalculateShear(doubl
 
     const double sum       = q + 2.0 * shifted;
     const double mobilized = q / sum;
+    if (HasSmallStrain()) {
+        const auto [sine, slope] = SmallStrainDilatancy(mobilized);
+        if (Branch != Dilatancy::Suppressed || sine < 0.0) {
+            response.mDilatancy            = sine;
+            response.mDilatancyGradient[0] = slope * (1.0 - mobilized) / sum;
+            response.mDilatancyGradient[2] = -slope * (1.0 + mobilized) / sum;
+        }
+        return response;
+    }
     // PLAXIS 2D 2024.1, Eq. 148. The cutoff suppresses the shear volume increment.
     const double threshold = DilatancyThreshold();
     if (Branch == Dilatancy::Mobilized ||
@@ -434,6 +501,95 @@ HardeningSoilMaterial::ShearResponse HardeningSoilMaterial::CalculateShear(doubl
     return response;
 }
 
+// Sine of the mobilized dilation and its derivative with respect to sin(phi_m).
+std::pair<double, double> HardeningSoilMaterial::SmallStrainDilatancy(double Mobilized) const
+{
+    const double c = mSinPhiCritical;
+    if (Mobilized >= c) {
+        const double factor = 1.0 - Mobilized * c;
+        return {(Mobilized - c) / factor, (1.0 - c * c) / (factor * factor)};
+    }
+    // Benz (2007), Eqs. 7.39-40. Use triaxial stress ratios on the
+    // active MC pair. Cancel sin(phi_m) before taking the isotropic limit.
+    // Here extension is positive for the dilatancy angle (Fig. 7.7).
+    const double denominator = 3.0 - Mobilized;
+    const double eta         = 6.0 * Mobilized / denominator;
+    const double ratio       = (3.0 - c) * (1.0 - Mobilized) / (denominator * (1.0 - c));
+    const double target      = 6.0 * c / (3.0 - c) * std::pow(ratio, 1.0 / 15.0);
+    const double tangent     = (eta - target) / 10.0;
+    const double slope = (18.0 / denominator + 2.0 * target / (15.0 * (1.0 - Mobilized))) / (10.0 * denominator);
+    const double cosine = 1.0 / std::hypot(1.0, tangent);
+    return {tangent * cosine, slope * cosine * cosine * cosine};
+}
+
+void HardeningSoilMaterial::CalibrateSmallStrain(double K, double EoedRef)
+{
+    // Section 7.2: match E50, Eoed and K0 together in the underlying HS
+    // model. Normalize stresses by p_ref + c cot(phi), strains by this
+    // pressure divided by Eur_ref. A trial Eur/Ei fixes both cap constants.
+    // Use the mobilized flow of Section 7.3, as during loading. The
+    // noncontractive rule from Box 7.1 would miss Eoed and K0 for m < 1.
+    const double peak      = FailureSlope();
+    const double q         = 1.0 - K;
+    const double p         = (1.0 + 2.0 * K) / 3.0;
+    const double stiffness = std::pow(K, mExponent);
+    const double dilation  = SmallStrainDilatancy(q / (1.0 + K)).first;
+    const double half      = 0.5 * peak;
+    const double critical  = 2.0 * mSinPhiCritical / (1.0 - mSinPhiCritical);
+    const double target    = half * mEurRef / mE50Ref;
+
+    // The K0 ray encloses the cap. A and V are the cap's axial and
+    // volumetric compliances after subtracting elastic and shear strain.
+    const auto residual = [&](double Ratio) {
+        const double b = 2.0 * q / stiffness * (Ratio / (1.0 - mFailureRatio * q / (peak * K)) - 1.0);
+        const double rate  = (1.0 - mExponent) * std::max(0.0, b);
+        const double axial = mEurRef / EoedRef - (1.0 - 2.0 * mPoissonRatio * K) / stiffness -
+                             0.5 * (1.0 - dilation) * rate;
+        const double volume =
+            mEurRef / EoedRef - (1.0 - 2.0 * mPoissonRatio) * (1.0 + 2.0 * K) / stiffness + dilation * rate;
+        if (!(volume > 0.0 && axial > volume / 3.0)) return std::numeric_limits<double>::infinity();
+        const double shape   = std::sqrt(q / (p * (axial / volume - 1.0 / 3.0)));
+        const double modulus = std::hypot(p, q / shape) / (volume * stiffness);
+
+        // Integrate the axial strain at constant minor stress to half
+        // strength. Split at the onset of shear hardening and Rowe dilation.
+        const double onset  = std::clamp(peak * (1.0 - Ratio) / mFailureRatio, 0.0, half);
+        const auto   bounds = std::array{0.0, onset, std::clamp(critical, onset, half), half};
+        double       strain = half;
+        for (std::size_t i = 1; i < bounds.size(); ++i) {
+            const double width = 0.5 * (bounds[i] - bounds[i - 1]);
+            if (width == 0.0) continue;
+            for (const auto& r_point : LineGaussLegendreIntegrationPoints10::IntegrationPoints()) {
+                const double dev      = bounds[i - 1] + width * (1.0 + r_point.X());
+                const double mean     = 1.0 + dev / 3.0;
+                const double normal   = 1.0 / 3.0 + dev / (mean * shape * shape);
+                const double pressure = std::hypot(mean, dev / shape);
+                const double cap      = normal * normal * mean / (modulus * pressure);
+                const double factor   = 1.0 - mFailureRatio * dev / peak;
+                const double d        = SmallStrainDilatancy(dev / (dev + 2.0)).first;
+                const double shear = dev > onset ? (1.0 - d) * (Ratio / (factor * factor) - 1.0) : 0.0;
+                strain += width * r_point.Weight() * (cap + shear);
+            }
+        }
+        mCapAspectRatio      = shape;
+        mReferenceCapModulus = modulus * mEurRef;
+        mInitialModulusRatio = Ratio;
+        return strain - target;
+    };
+    double lower = 1.0 - 0.5 * mFailureRatio;
+    double upper = mEurRef / mE50Ref;
+    for (unsigned int i = 0; i < 64; ++i) {
+        const double ratio = 0.5 * (lower + upper);
+        const double error = residual(ratio);
+        if (std::abs(error) <= 1.e-12 * target) return;
+        if (error > 0.0) upper = ratio;
+        else lower = ratio;
+    }
+    KRATOS_ERROR << "Infeasible HS-Small calibration for GEO_HS_E50_REF, GEO_HS_EOED_REF and K0_NC "
+                    "in property with Id "
+                 << mPropertyId;
+}
+
 void HardeningSoilMaterial::CalibrateCap(double K0, double EoedRef)
 {
     // Along s_h+a = k(s_v+a), the friction mobilization is constant and all
@@ -442,8 +598,15 @@ void HardeningSoilMaterial::CalibrateCap(double K0, double EoedRef)
     KRATOS_ERROR_IF(horizontal <= mPressureFloor) << "GEO_MAXIMUM_MINOR_PRINCIPAL_STRESS masks the "
                                                      "K0_NC calibration point in property with Id "
                                                   << mPropertyId;
-    KRATOS_ERROR_IF(mReferencePressure - horizontal >= FailureDeviator(horizontal))
+    // HS-Small uses the slope of the virgin path in shifted coordinates.
+    // Conventional HS specifies the physical stress ratio at p_ref.
+    const double strength = HasSmallStrain() ? FailureSlope() * horizontal : FailureDeviator(horizontal);
+    KRATOS_ERROR_IF(mReferencePressure - horizontal >= strength)
         << "K0_NC reaches Mohr-Coulomb failure in property with Id " << mPropertyId;
+    if (HasSmallStrain()) {
+        CalibrateSmallStrain(K0, EoedRef);
+        return;
+    }
 
     const double reference  = mReferencePressure + mShift;
     const double k          = (horizontal + mShift) / reference;
@@ -526,8 +689,11 @@ double HardeningSoilMaterial::InitialCap(const PrincipalVector& rStress) const
     const double     deficit   = required - mPreconsolidationStress;
     KRATOS_ERROR_IF(mPreconsolidationStress > 0.0 && deficit > tolerance)
         << "GEO_PRECONSOLIDATION_STRESS in property with Id " << mPropertyId << " is "
-        << mPreconsolidationStress << " but must be at least " << required;
-    const double initial = std::max(required, mPreconsolidationStress);
+        << mPreconsolidationStress - mTensileStrength << " but must be at least "
+        << required - mTensileStrength;
+    // When the initial stress is tensile, the physical cap intercept
+    // still starts at zero or above.
+    const double initial = std::max({required, mPreconsolidationStress, mTensileStrength});
     KRATOS_ERROR_IF(mExponent == 1.0 && initial + mShift <= 0.0)
         << "m=1 needs positive initial shifted pressure in property with Id " << mPropertyId;
     return initial;
