@@ -1,0 +1,210 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+#include "fem.glsl"
+
+void stop(int fault)
+{
+    ids[STATUS]=2;
+    ids[FAULT]=fault;
+    ids[PHASE]=DONE;
+}
+R target() { return v[ids[stage_start()+1]+ids[STATION]]; }
+void retry(int reason)
+{
+    ++ids[RETRIES];
+    ++ids[CUTS];
+    ids[FAULT]=reason;
+    v[PRED_FACTOR]=0;
+    v[DELTA]=frac()*R(.5);
+    v[GOAL]=v[FRACTION]+v[DELTA];
+    ids[ITER]=0;
+    ids[PHASE]=RESET_STEP;
+    if (v[DELTA] < v[m.stage_data+PARAMS*ids[STAGE]+2] || ids[CUTS]>20 || frac()<=0) stop(reason);
+}
+
+#ifdef KERNEL_DECIDE
+layout(local_size_x=256) in;
+shared R4 partial[256], diagnostics[256];
+shared int faults[256];
+
+void decide(R4 sum, R4 extra, int failure)
+{
+    int p=ids[PHASE];
+    if (++ids[VISITS]>100000) { stop(6); return; }
+    R norm=sqrt(sum.x);
+    if (!finite_number(norm+sum.y+sum.z+sum.w+extra.x+extra.y+extra.z+extra.w)) failure=-1;
+    if (failure!=0) ids[BAD]=failure;
+    if (p==BEGIN_STAGE) {
+        if (failure!=0) { stop(1); return; }
+        v[PRED_FACTOR]=0;
+        v[BASE_NORM]=max(R(1),norm);
+        v[FRACTION]=0;
+        ids[STATION]=0;
+        v[GOAL]=target();
+        v[DELTA]=v[GOAL];
+        ids[ITER]=0;
+        ids[PHASE]=RESET_STEP;
+        return;
+    }
+    if (p==TRIAL) {
+        if (failure==0 && norm<v[BEST]) { v[BEST]=norm; v[ALPHA_BEST]=v[LENGTH]; }
+        if ((failure==0 && norm<R(.8)*v[NORM]) || v[LENGTH]<=R(1)/256) {
+            if (v[ALPHA_BEST]==0 || (v[BEST]>=R(1.1)*v[NORM] && ids[ITER]>8) || ++ids[ITER]>=50)
+                retry(v[ALPHA_BEST]==0 ? 1:2);
+            else ids[PHASE]=CORRECT;
+        } else v[LENGTH]*=R(.5);
+        return;
+    }
+    if (failure!=0) { retry(1); return; }
+    if (p==RESET_STEP) v[FIRST_NORM]=norm;
+    v[NORM]=norm;
+#ifdef FP64
+    R tol=option(REBUILD) ? 1.e-7LF*v[BASE_NORM] : max(1.e-8LF,1.e-7LF*v[FIRST_NORM]);
+#else
+    R tol=option(REBUILD) ? max(.001,min(.00015,.005*frac())*v[BASE_NORM])
+                          : max(.0002,.00015*v[FIRST_NORM]);
+#endif
+    int params=m.stage_data+PARAMS*ids[STAGE];
+    if (v[params+3]>=0) tol=max(v[params+3],v[params+4]*v[FIRST_NORM]);
+    if (norm>tol) {
+        if (ids[ITER]>= (option(SEARCH)?50:25)) { retry(2); return; }
+        v[LENGTH]=1;
+        v[BEST]=R(1.e30);
+        v[ALPHA_BEST]=0;
+        ++ids[NEWTON];
+        ids[LINEAR_ERROR]=0;
+        ids[PHASE]=SOLVE;
+        return;
+    }
+    if (ids[ACCEPTED]>=m.capacity) { stop(5); return; }
+    int stage=ids[STAGE];
+    if (v[GOAL]==1 && v[m.stage_data+PARAMS*stage+1]>0) {
+        R applied=v[m.stage_data+PARAMS*stage];
+#ifdef FP64
+        R balance_tolerance=1.e-6LF;
+#else
+        R balance_tolerance=.0001;
+#endif
+        if (max(abs(applied-sum.y+sum.w),abs(sum.z))>balance_tolerance*max(R(1),abs(applied))) {
+            stop(3);
+            return;
+        }
+    }
+    int rec=m.records+RECORD_SIZE*ids[ACCEPTED];
+    v[rec]=stage+1;
+    v[rec+1]=v[GOAL];
+    v[rec+2]=norm;
+    v[rec+3]=v[BASE_NORM];
+    v[rec+4]=sum.y;
+    v[rec+5]=sum.z;
+    v[rec+6]=sum.w;
+    v[rec+7]=ids[NEWTON];
+    v[rec+8]=ids[ITER];
+    v[rec+9]=ids[RETRIES];
+    v[rec+10]=frac();
+    v[rec+11]=tol;
+    v[rec+12]=v[FIRST_NORM];
+    v[rec+13]=extra.x;
+    v[rec+14]=extra.y;
+    v[rec+15]=extra.z;
+    v[rec+16]=extra.w;
+    ++ids[ACCEPTED];
+    ids[PHASE]=COMMIT;
+}
+void partial_sum(int t)
+{
+    R4 sum=R4(0), extra=R4(0);
+    int failure=0;
+    for (int i=t; i<m.n; i+=256) {
+        sum.x+=sq(v[m.rhs+i]);
+        int flag=flags(i), field=ids[m.flags+i];
+        if (option(FEEDBACK)) extra.x+=v[m.previous_load+i];
+        if (m.hydraulic==1 && field==-2) {
+            R scale=v[m.stage_data+PARAMS*ids[STAGE]+6];
+            R flux=v[m.force+i]/scale;
+            if (ids[PHASE]!=BEGIN_STAGE) extra.y+=frac()*v[m.loads+ids[STAGE]*m.n+i]/scale;
+            if (flag==1 || flag==2) extra.y-=flux;
+            else extra.z+=flux;
+            extra.w=max(extra.w,-v[m.u+i]-v[m.trial+i]);
+        }
+        if (field==m.vertical && flag==1) sum.y-=v[m.force+i];
+        if (field==0 && flag==1) sum.z+=v[m.force+i];
+        if (field==m.vertical && flag==2) sum.w+=v[m.force+i];
+    }
+    if (ids[PHASE]!=BEGIN_STAGE)
+        for (int i=t; i<m.points; i+=256)
+            if ((ids[m.invalid+i]&1)!=0 && live(m.elements+ES*ids[m.point_cell+i])) failure=i+1;
+    partial[t]=sum;
+    diagnostics[t]=extra;
+    faults[t]=failure;
+}
+void combine(int t,int step)
+{
+    partial[t]+=partial[t+step];
+    diagnostics[t].x+=diagnostics[t+step].x;
+    diagnostics[t].y+=diagnostics[t+step].y;
+    diagnostics[t].z+=diagnostics[t+step].z;
+    diagnostics[t].w=max(diagnostics[t].w,diagnostics[t+step].w);
+    faults[t]=max(faults[t],faults[t+step]);
+}
+#ifndef CPU_REFERENCE
+void main()
+{
+    if (!in_progress()) return;
+    int t=int(gl_LocalInvocationID.x);
+    partial_sum(t);
+    for (int step=128; step>0; step/=2) {
+        barrier();
+        if (t<step) combine(t,step);
+    }
+    if (t==0) decide(partial[0],diagnostics[0],faults[0]);
+}
+#endif
+#elif defined(KERNEL_CAPTURE)
+layout(local_size_x=128) in;
+void main()
+{
+    if (!in_progress() || ids[PHASE]!=COMMIT || v[GOAL]!=1) return;
+    int i=index1(), dest=sample_start();
+    if (i<m.ncapture) v[dest+i]=v[m.u+ids[m.capture+i]];
+    if (i>=m.cells) return;
+    int e=m.elements+ES*i;
+    if (ids[e+KIND]!=BAR || !live(e)) return;
+    R len=v[aux(e)+ids[e+ND]];
+    R3 axis=(node_position(e,1)-node_position(e,0))/len;
+    R3 change=motion(e,0,m.u)-motion(e,1,m.u);
+    for (int j=0; j<m.dim; ++j) change[j]-=v[aux(e)+j]-v[aux(e)+m.dim+j];
+    v[dest+m.ncapture+ids[e+OUT_ID]]=v[ids[e+MAT]+E_MOD]*dot(axis,change)/len;
+}
+#else
+layout(local_size_x=1) in;
+void main()
+{
+    if (!in_progress()) return;
+    if (ids[PHASE]==SOLVE) {
+        if (ids[LINEAR_ERROR]!=0) { retry(4); return; }
+        if (option(SEARCH)) ids[PHASE]=TRIAL;
+        else { ++ids[ITER]; v[ALPHA_BEST]=1; ids[PHASE]=CORRECT; }
+    } else if (ids[PHASE]==COMMIT) {
+        R step=frac();
+        v[FRACTION]=v[GOAL];
+        if (v[FRACTION]==1) {
+            ids[COMPLETED]=ids[STAGE]+1;
+            if (ids[COMPLETED]==m.nstage) { ids[STATUS]=1; ids[PHASE]=DONE; }
+            else { ++ids[STAGE]; ids[PHASE]=BEGIN_STAGE; }
+        } else {
+            if (v[FRACTION]==target()) ++ids[STATION];
+            R next=step*(option(ADAPT)?R(1.5):(ids[ITER]<7?R(2):R(1)));
+            R goal=target();
+            if (step>0 && next<(goal-v[FRACTION])-4*EPS) goal=v[FRACTION]+next;
+            v[GOAL]=goal;
+            v[DELTA]=frac();
+            v[PRED_FACTOR]=option(PREDICT) && step>0 ? frac()/step : R(0);
+            ids[PHASE]=RESET_STEP;
+        }
+        ids[ITER]=0;
+        ids[CUTS]=0;
+    }
+}
+#endif

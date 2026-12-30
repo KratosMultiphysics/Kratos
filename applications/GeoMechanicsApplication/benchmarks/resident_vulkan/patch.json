@@ -1,0 +1,10 @@
+{
+  "dimension": 2,
+  "nodes": [[19,0,0], [3,1,0], [501,1,1], [40,0,1]],
+  "materials": {"sample": {"law": "elastic", "young": 1000, "nu": 0.25}},
+  "blocks": [{"geometry": "Quadrilateral2D4", "material": "sample",
+              "connectivity": [[19,3,501,40]]}],
+  "fixed": [[19,"DISPLACEMENT_X"], [40,"DISPLACEMENT_X"], [19,"DISPLACEMENT_Y"], [3,"DISPLACEMENT_Y"]],
+  "stages": [{"name": "unit traction", "steps": 2,
+              "loads": [[501,"DISPLACEMENT_Y",0.5], [40,"DISPLACEMENT_Y",0.5]]}]
+}

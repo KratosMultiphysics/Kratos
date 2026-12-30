@@ -1,0 +1,75 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+#include "fem.glsl"
+layout(local_size_x=128) in;
+#ifdef KERNEL_PREDICTION
+void main()
+{
+    int i=index1(), p=ids[PHASE], k=ids[STAGE]*m.n+i;
+    if (i>=m.n || !in_progress()) return;
+    if (p==BEGIN_STAGE) {
+        if (option(FEEDBACK)) {
+            int ptr=ids[m.feedback+ids[STAGE]];
+            R load=0;
+            for (int t=ids[ptr+i]; t<ids[ptr+i+1]; t+=3) {
+                int j=ids[t], l=ids[t+1], b=ids[t+2];
+                R z=mix(v[m.u+j],v[m.u+l],v[b]);
+                load+=v[b+1]*max(R(0),v[b+2]-v[b+3]*max(R(0),z));
+            }
+            v[m.load_increment+i]=load-v[m.previous_load+i];
+            v[m.previous_load+i]=load;
+        }
+        if (option(ZERO_U) && ids[m.flags+i]>=0) v[m.u+i]=0;
+        v[m.du+i]=0;
+    } else if (p==RESET_STEP) {
+        R guess = v[PRED_FACTOR]>0 ? v[PRED_FACTOR]*v[m.du+i] : frac()*v[m.predictor+k];
+        v[m.du+i] = flags(i)==2 ? frac()*v[m.prescribed+k] : (flags(i)==0 ? guess : R(0));
+    } else if (p==CORRECT) v[m.du+i] += v[ALPHA_BEST]*v[m.direction+i];
+    v[m.trial+i] = v[m.du+i] + (p==TRIAL ? v[LENGTH]*v[m.direction+i] : R(0));
+}
+#elif defined(KERNEL_STORAGE)
+void main()
+{
+    int i=index1(), p=ids[PHASE], e=m.elements+ES*i;
+    if (i>=m.cells || !in_progress() || !live(e)) return;
+    int n=ids[e+ND], start=aux(e);
+    if (ids[e+KIND]>=OPERATOR && ids[e+KIND]<=BEAM) {
+        // Capture the installation position once. Loads in a new support
+        // measure relative movement after engagement.
+        if (p==BEGIN_STAGE && ids[e+START]==ids[STAGE]) {
+            for (int j=0; j<n; ++j) v[start+j]=v[m.u+equation(e,j)];
+        }
+        return;
+    }
+    if (ids[e+KIND]==SCALAR) return;
+    int mat=ids[e+MAT];
+    R mod = ids[STAGE]>=v[mat+UNDRAINED] ? v[mat+BULK] : 0;
+    R delta=0;
+    if (p!=BEGIN_STAGE && mod>0) {
+        // Sum differences from a common node to cancel rigid translation.
+        int offset = p==RESET_STEP?m.trial:m.direction;
+        R correction=0;
+        for (int j=0; j<n; ++j) {
+            R base=m.axis==1 && j%m.dim==0 ? R(0) : v[offset+equation(e,j%m.dim)];
+            correction+=v[start+j]*(v[offset+equation(e,j)]-base);
+        }
+        if (p==RESET_STEP)
+            v[m.volume+i] = v[PRED_FACTOR]>0 ? v[PRED_FACTOR]*v[m.volume+i] : correction;
+        if (p==CORRECT) v[m.volume+i] += v[ALPHA_BEST]*correction;
+        delta = -mod*(v[m.volume+i]+(p==TRIAL ? v[LENGTH]*correction : R(0)));
+    }
+    v[m.volume+m.cells+i] = delta;
+    v[pressure(i,1)] = v[pressure(i,0)] + delta;
+}
+#else
+void main()
+{
+    int i=index1();
+    if (!in_progress() || ids[PHASE]!=COMMIT) return;
+    if (i<m.n) {
+        v[m.u+i] += v[m.du+i];
+        v[m.accepted+i]=v[m.force+i];
+    }
+}
+#endif

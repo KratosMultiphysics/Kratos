@@ -1,0 +1,230 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#ifdef KERNEL_SHUFFLE
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+#extension GL_KHR_shader_subgroup_shuffle : require
+#endif
+#include "common.glsl"
+
+// Small full inverses are restricted to a single pivot panel. Keep C as
+// assembled. Store A^-1 and U=A^-1 B in place and update D -= C U.
+// Only the original CSR matrix is used to check and refine a solution.
+int front(int group) { return m.fronts + F_SIZE * (pc.first + group); }
+
+#if defined(KERNEL_SCALE) || defined(KERNEL_SCATTER) || defined(KERNEL_RESIDUAL) || defined(KERNEL_UPDATE)
+layout(local_size_x=128) in;
+void main()
+{
+    int i = index1();
+    if (ids[PHASE] != SOLVE || i >= m.n) return;
+    int beg = ids[m.rows+i], end = ids[m.rows+i+1];
+#ifdef KERNEL_SCALE
+    R diag = 0;
+    for (int k = beg; k < end; ++k)
+        if (ids[m.cols+k] == i) diag = abs(v[m.matrix+k]);
+    v[m.scale+i] = diag > 0 ? R(1)/sqrt(diag) : R(1);
+    v[m.direction+i] = 0;
+#endif
+#ifdef KERNEL_SCATTER
+    R d = v[m.scale+i];
+    for (int k = beg; k < end; ++k)
+        a[ids[m.scatter+k]] = d * v[m.matrix+k] * v[m.scale+ids[m.cols+k]];
+#endif
+#ifdef KERNEL_RESIDUAL
+    precise R sum = v[m.rhs+i];
+    precise R rem = 0;
+    if (pc.mode != 0) {
+        for (int k = beg; k < end; ++k) {
+            R b = v[m.direction+ids[m.cols+k]];
+            R coeff = v[m.matrix+k];
+            precise R term = -coeff*b;
+            precise R t = sum + term;
+            precise R z = t - sum;
+            rem += (sum - (t - z)) + (term - z) + fma(-coeff, b, -term);
+            sum = t;
+        }
+    }
+    v[m.temp+i] = (sum+rem) * v[m.scale+i];
+#endif
+#ifdef KERNEL_UPDATE
+    R dx = v[m.solution+i] * v[m.scale+i];
+    v[m.direction+i] += dx;
+    if (!finite_number(dx)) atomicOr(ids[LINEAR_ERROR], 2);
+#endif
+}
+
+#elif defined(KERNEL_PIVOT) || defined(KERNEL_SHUFFLE)
+layout(local_size_x=16) in;
+#ifndef KERNEL_SHUFFLE
+shared R best[16];
+shared R4 left_row[4], right_row[4];
+#endif
+void main()
+{
+    int node = front(int(gl_WorkGroupID.x)), p = pc.panel;
+    if (ids[PHASE] != SOLVE || p >= ids[node+2]) return;
+    int lane = int(gl_LocalInvocationID.x), w = ids[node+1];
+    int base = ids[node] + p*(w+1);
+    R4 l[4], r[4];
+    for (int j = 0; j < 4; ++j) {
+        int k = base + lane*w + j*4;
+        l[j] = R4(a[k], a[k+1], a[k+2], a[k+3]);
+        r[j] = R4(0);
+    }
+    r[lane/4][lane%4] = 1;
+    int dest = -1;
+    for (int j = 0; j < BLOCK; ++j) {
+        R value = l[j/4][j%4];
+#ifdef KERNEL_SHUFFLE
+        R magnitude = dest < 0 ? abs(value) : -1;
+        R highest = subgroupMax(magnitude);
+        uint source = subgroupMin(magnitude==highest ? gl_SubgroupInvocationID : 65535u);
+        if (source==65535u || highest==0 || !finite_number(highest)) {
+            if (lane==0) atomicOr(ids[LINEAR_ERROR],1);
+            return;
+        }
+        bool winner = gl_SubgroupInvocationID==source;
+        if (winner) dest=j;
+        R diagonal=subgroupShuffle(value,source);
+        for (int k=0;k<4;++k) {
+            R4 x=subgroupShuffle(l[k],source)/diagonal;
+            R4 y=subgroupShuffle(r[k],source)/diagonal;
+            l[k]=winner?x:l[k]-value*x;
+            r[k]=winner?y:r[k]-value*y;
+        }
+
+#else
+        best[lane] = dest < 0 ? abs(value) : -1;
+        barrier();
+        int winner = 0;
+        for (int k = 1; k < BLOCK; ++k) if (best[k] > best[winner]) winner = k;
+        if (lane == winner) {
+            if (value == 0 || !finite_number(value)) {
+                atomicOr(ids[LINEAR_ERROR], 1);
+                value = 1;
+            }
+            dest = j;
+            for (int k = 0; k < 4; ++k) {
+                left_row[k] = l[k] / value;
+                right_row[k] = r[k] / value;
+            }
+        }
+        barrier();
+        for (int k = 0; k < 4; ++k) {
+            l[k] = lane == winner ? left_row[k] : l[k] - value*left_row[k];
+            r[k] = lane == winner ? right_row[k] : r[k] - value*right_row[k];
+        }
+        barrier();
+
+#endif
+    }
+    if (dest >= 0)
+        for (int j = 0; j < BLOCK; ++j) a[base+dest*w+j] = r[j/4][j%4];
+}
+
+#elif defined(KERNEL_ZERO) || defined(KERNEL_MERGE) || defined(KERNEL_RIGHT) || defined(KERNEL_TRAILING)
+layout(local_size_x=16, local_size_y=16) in;
+shared R x[256], y[256];
+void main()
+{
+    int node = front(int(gl_WorkGroupID.z));
+    int w = ids[node+1], p = pc.panel;
+    int row = int(gl_GlobalInvocationID.y), col = int(gl_GlobalInvocationID.x);
+#if defined(KERNEL_RIGHT)
+    row += p;
+    col += p+BLOCK;
+#elif defined(KERNEL_TRAILING)
+    row += p+BLOCK;
+    col += p+BLOCK;
+#endif
+    if (ids[PHASE] != SOLVE || p >= ids[node+2] || row >= w || col >= w) return;
+    int base = ids[node], addr = base + row*w + col;
+#ifdef KERNEL_ZERO
+    a[addr] = row == col && row >= ids[node+5] && row < ids[node+2] ? 1 : 0;
+#elif defined(KERNEL_MERGE)
+    R value = a[addr];
+    for (int j = 0; j < 2; ++j) {
+        int child = ids[node+6+2*j];
+        if (child < 0) continue;
+        int map = ids[node+7+2*j];
+        int r = ids[map+row], c = ids[map+col];
+        if (r >= 0 && c >= 0) value += a[ids[child]+r*ids[child+1]+c];
+    }
+    a[addr] = value;
+#else
+    int r = int(gl_LocalInvocationID.y), c = int(gl_LocalInvocationID.x);
+    x[r*16+c] = a[base+row*w+p+c];
+    y[r*16+c] = a[base+(p+r)*w+col];
+    barrier();
+    R value = 0;
+    for (int k = 0; k < BLOCK; ++k) value += x[16*r+k]*y[16*k+c];
+#ifdef KERNEL_RIGHT
+    a[addr] = value;
+#else
+    a[addr] -= value;
+#endif
+#endif
+}
+
+#else
+layout(local_size_x=128) in;
+shared R rhs[FRONT_LIMIT], tile[128];
+void main()
+{
+    if (ids[PHASE] != SOLVE) return;
+    int node = front(int(gl_WorkGroupID.x)), t = int(gl_LocalInvocationID.x);
+    int base = ids[node], w = ids[node+1], k = ids[node+2];
+    int eq = ids[node+3], vec = ids[node+4];
+#ifdef KERNEL_FORWARD
+    for (int i = t; i < w; i += 128) {
+        int g = ids[eq+i];
+        R b = i < k && g >= 0 ? v[m.temp+g] : 0;
+        for (int j = 0; j < 2; ++j) {
+            int child = ids[node+6+2*j];
+            if (child < 0) continue;
+            int r = ids[ids[node+7+2*j]+i];
+            if (r >= 0) b += v[ids[child+4]+r];
+        }
+        rhs[i] = b;
+    }
+    for (int p = 0; p < k; p += BLOCK) {
+        barrier();
+        if (t < BLOCK) {
+            R b = 0;
+            for (int j = 0; j < BLOCK; ++j) b += a[base+(p+t)*w+p+j]*rhs[p+j];
+            tile[t] = b;
+        }
+        barrier();
+        if (t < BLOCK) rhs[p+t] = tile[t];
+        for (int i = p+BLOCK+t; i < w; i += 128) {
+            R b = rhs[i];
+            for (int j = 0; j < BLOCK; ++j) b -= a[base+i*w+p+j]*tile[j];
+            rhs[i] = b;
+        }
+    }
+    barrier();
+    for (int i = t; i < w; i += 128) v[vec+i] = rhs[i];
+#else
+    for (int i = k+t; i < w; i += 128) {
+        int g = ids[eq+i];
+        rhs[i] = g >= 0 ? v[m.solution+g] : 0;
+    }
+    for (int p = k-BLOCK; p >= 0; p -= BLOCK) {
+        barrier();
+        int row = p+t/8;
+        R b = 0;
+        for (int i = p+BLOCK+t%8; i < w; i += 8) b += a[base+row*w+i]*rhs[i];
+        tile[t] = b;
+        barrier();
+        if (t < BLOCK) {
+            R y = v[vec+p+t];
+            for (int j = 0; j < 8; ++j) y -= tile[8*t+j];
+            rhs[p+t] = y;
+            int g = ids[eq+p+t];
+            if (g >= 0) v[m.solution+g] = y;
+        }
+    }
+#endif
+}
+#endif

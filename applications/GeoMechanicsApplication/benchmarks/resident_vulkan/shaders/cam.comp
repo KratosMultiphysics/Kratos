@@ -1,0 +1,166 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+#include "fem.glsl"
+#include "clay.glsl"
+layout(local_size_x=64) in;
+
+struct Flow { R L,Lp,A,B,Ap,Bp; };
+Flow flow(bool original,R r)
+{
+    if (original) return Flow(r,1,1-r,1,-1,0);
+    return Flow(log_plus(r*r),2*r/(1+r*r),1-r*r,2*r,-2*r,2);
+}
+// Mean of p over an elastic log pressure change u, divided by its initial value,
+// and the derivative in u.
+R2 mean_pressure_factor(R u)
+{
+    if (abs(u)<R(.1)) {
+        R value=0, rate=0, term=1;
+        for (int n=0;n<9;++n) {
+            value+=term/R(n+1);
+            rate+=term/R(n+2);
+            term*=u/R(n+1);
+        }
+        return R2(value,rate);
+    }
+    R value=exp_minus(u)/u;
+    return R2(value,(exponential(u)-value)/u);
+}
+// G is its mean over the elastic pressure change of the piece. z=q_trial/M and
+// H=3G/M^2 therefore depend on the plastic volume x.
+struct Shear { R G,G_rate,pn,log_p,kappa,M; Sym old,dev; };
+R modulus(Shear a, R x) { return a.G+a.G_rate*a.pn*mean_pressure_factor(a.log_p-x/a.kappa).x; }
+R2 shear_terms(Shear a, R x)
+{
+    R g=modulus(a,x);
+    return R2(mises(add_tensor(a.old,scale_tensor(g,a.dev)))/a.M,3*g/(a.M*a.M));
+}
+struct Projection { R p,cap,factor,r,x; bool plastic; };
+bool project(bool original, R trial, Shear a, R pc0, R kappa, R c, out Projection result)
+{
+    R log_ratio=ln_positive(trial/pc0);
+    if (log_ratio+flow(original,shear_terms(a,0).x/trial).L<=16*EPS) {
+        result=Projection(trial,pc0,1,0,0,false);
+        return true;
+    }
+    R tip=c*log_ratio;
+    R2 t=shear_terms(a,tip);
+    if (tip>=0 && (original ? t.x<=t.y*tip : t.x==0)) {
+        R p=trial*exponential(-tip/kappa);
+        result=Projection(p,p,original?R(0):p/(p+2*t.y*tip),0,tip,true);
+        return true;
+    }
+    R critical=log_ratio+flow(original,1).L;
+    R lo=critical>=0?0:1;
+    R hi=critical>=0?1:(original?-log_ratio:sqrt(exp_minus(-log_ratio)));
+    R r=1;
+    // The residual decreases across the hardening bracket. On the dry
+    // side it is also positive at the lower endpoint and negative at the upper.
+    if (abs(critical)>64*EPS) {
+        for (int j=0;j<64;++j) {
+            r=(lo+hi)/2;
+            if (r==lo || r==hi) break;
+            Flow f=flow(original,r);
+            R x=c*(log_ratio+f.L);
+            R p=trial*exponential(-x/kappa);
+            t=shear_terms(a,x);
+            R error=(t.x-p*r)*f.A-t.y*f.B*x;
+            if (error>0) lo=r;
+            else hi=r;
+        }
+    }
+    Flow f=flow(original,r);
+    R x=c*(log_ratio+f.L);
+    R p=trial*exponential(-x/kappa), cap=p*exponential(f.L);
+    t=shear_terms(a,x);
+    R z=t.x, H=t.y;
+    R factor=(!original && r<R(.5)) ? 1/(1+2*H*x/(p*(1-r*r))) : p*r/z;
+    R err=abs((z-p*r)*f.A-H*f.B*x)/max(trial,z)/length(R2(f.A,f.B));
+    if (!(factor>=0 && factor<=1+64*EPS && err<=max(R(1.e-10),128*EPS))) return false;
+    result=Projection(p,cap,factor,r,x,true);
+    return true;
+}
+
+void main()
+{
+    int i=index1();
+    if (i>=m.points || !in_progress() || ids[PHASE]==BEGIN_STAGE) return;
+    int e=m.elements+ES*ids[m.point_cell+i], kind=ids[e+KIND];
+    if (!live(e) || (kind!=ORIGINAL && kind!=MODIFIED)) return;
+    int mat=ids[e+MAT], prev=state(i,0);
+    bool original=kind==ORIGINAL;
+    R M=v[mat+CAP_SLOPE], k=v[mat+KAPPA], lambda=v[mat+LAMBDA], G=v[mat+SHEAR];
+    R nu=v[mat+POISSON];
+    R G_ratio=G>0 ? 0 : R(1.5)*(1-2*nu)/((1+nu)*k);
+    R c=k*(lambda-k)/lambda;
+    Sym old=Sym(load3(prev),load3(prev+3)), stress=old;
+    R cap=v[prev+7], compaction=0;
+    Sym change=zero_tensor();
+    Sym strain=strain_increment(e,i);
+    R volume=sum3(strain.d);
+    Sym dev=scale_tensor(2,deviator(strain));
+    R count=ceil(max(abs(volume)/(2*k),mises(dev)/(3*lambda)));
+    ids[m.invalid+i]=1;
+    if (!(count<=v[mat+SPLITS])) return;
+    int pieces=max(int(count),1);
+    R fraction=1/R(pieces);
+    dev=scale_tensor(fraction,dev);
+    Sym derivative[6];
+    R dcap[6];
+    for (int j=0;j<6;++j) { derivative[j]=zero_tensor(); dcap[j]=0; }
+    for (int step=0;step<pieces;++step) {
+        R pn=sum3(stress.d)/3, log_p=fraction*volume/k;
+        R trial=pn*exponential(log_p);
+        Shear a=Shear(G,G_ratio,pn,log_p,k,M,deviator(stress),dev);
+        R2 t=shear_terms(a,0);
+        Projection y;
+        if (!(trial>0 && finite_number(trial+t.x+t.y) && t.y>0) ||
+            !project(original,trial,a,cap,k,c,y)) return;
+        t=shear_terms(a,y.x);
+        R g=modulus(a,y.x), z=t.x, H=t.y;
+        R2 mean=mean_pressure_factor(log_p-y.x/k);
+        Sym s=add_tensor(a.old,scale_tensor(g,dev));
+        Flow f=flow(original,y.r);
+        R dx_dr=c*f.Lp, dp_dr=-y.p*dx_dr/k;
+        R dg_dr=-G_ratio*pn*mean.y*dx_dr/k;
+        R dz_dr=y.r>0 ? R(1.5)*contract(s,dev)*dg_dr/(M*M*z) : R(0);
+        R dr_term=(dz_dr-y.p-y.r*dp_dr)*f.A+(z-y.p*y.r)*f.Ap-H*(f.Bp*y.x+f.B*(dx_dr+y.x*dg_dr/g));
+        if (with_tangent()) {
+            for (int j=0;j<tangent_size();++j) {
+                R dpn=sum3(derivative[j].d)/3;
+                Sym de=strain_column(j,fraction);
+                R dlog=dpn/pn+sum3(de.d)/k;
+                R dx=y.plastic ? c*(dlog-dcap[j]) : R(0);
+                R dg=G_ratio*(mean.x*dpn+pn*mean.y*(sum3(de.d)-dx)/k);
+                Sym ds=add_tensor(deviator(derivative[j]),add_tensor(scale_tensor(2*g,deviator(de)),scale_tensor(dg,dev)));
+                R dp=y.p*dlog, df=0;
+                if (y.plastic) {
+                    dp-=y.p*dx/k;
+                    R dr=0;
+                    if (y.r>0) {
+                        R dz=R(1.5)*contract(s,ds)/(M*M*z);
+                        R dres=(dz-y.r*dp)*f.A-H*(dx+y.x*dg/g)*f.B;
+                        if (abs(dr_term)<=EPS*y.p) return;
+                        dr=-dres/dr_term;
+                        dp+=dp_dr*dr;
+                        dz+=dz_dr*dr;
+                        ds=add_tensor(ds,scale_tensor(dg_dr*dr,dev));
+                        df=(y.p*dr+y.r*dp-y.factor*dz)/z;
+                    }
+                    dcap[j]=dp/y.p+f.Lp*dr;
+                }
+                derivative[j]=add_tensor(scale_tensor(y.factor,ds),scale_tensor(df,s));
+                derivative[j].d+=dp;
+            }
+        }
+        // Compute the small increment before rounding the large in-situ stress.
+        Sym delta=add_tensor(scale_tensor(y.factor-1,deviator(stress)),scale_tensor(y.factor*g,dev));
+        delta.d+=pn*exp_minus((fraction*volume-y.x)/k);
+        change=add_tensor(change,delta);
+        stress=add_tensor(stress,delta);
+        cap=y.cap;
+        compaction+=y.x;
+    }
+    save_clay(i,change,stress,cap,compaction,0,derivative);
+}

@@ -943,7 +943,8 @@ For cohesive soils HS-Small treats `K0_NC` as the slope of the virgin line
 in shifted pressures. The hardening calibration and flow also change. Conventional HS
 and HS-Small have different history vectors. See the [formulation and restart
 guide](hardening_soil/HS_SMALL.md) before transferring state between stages.
-## 4. Original and Modified Cam Clay
+
+## 6. Original and Modified Cam Clay
 
 Both laws integrate **effective Cauchy stress** at infinitesimal strain. Original Cam Clay
 (CC) has a logarithmic yield surface with a corner. Modified Cam Clay (MCC) has an
@@ -953,7 +954,7 @@ material-point interface remains available. The models are isotropic and rate
 independent. Hydraulic consolidation is possible in coupled analyses. Neither law
 includes intrinsic creep, a tension extension, a separate failure cone or anisotropy.
 
-### 4.1 Selecting a law
+### 6.1 Selecting a law
 
 | Element kinematics and example | Original Cam Clay | Modified Cam Clay |
 | --- | --- | --- |
@@ -983,7 +984,7 @@ for variant in ("CC", "MCC"):
         print(variant, variable.Name(), element.CalculateOnIntegrationPoints(variable, domain.ProcessInfo))
 ```
 
-### 4.2 Inputs and conventions
+### 6.2 Inputs and conventions
 
 Use consistent stress units for stresses, moduli and the cap. Use a small-strain
 U–Pw element with `GEO_DRAINAGE_TYPE` set to `FULLY_COUPLED`. Impose drainage by
@@ -1038,7 +1039,7 @@ of substeps changes. In Chapter 6, Section 6.2, Eq. 6.7, Schofield & Wroth (1968
 recoverable shear strain. Both finite-$G$ options extend that idealization for
 displacement-based analysis. They preserve the original CC locus and associated flow.
 
-### 4.3 Yield, normality and hardening
+### 6.3 Yield, normality and hardening
 
 For compressive volume strain and its work-conjugate shear measure, normality gives
 $dq/dp=-d\varepsilon_v^p/d\varepsilon_s^p$ along a fixed cap. The CC flow ratio
@@ -1066,7 +1067,7 @@ For plastic volume increment $x$ the cap evolves as
 $p_c=p_{c,n}\exp[x/(\lambda^*-\kappa^*)]$. Wet-side flow hardens the soil,
 dry-side flow softens it and critical flow leaves the cap fixed.
 
-### 4.4 Implicit update and tangent
+### 6.4 Implicit update and tangent
 
 For each piece form $p_t=p_n\exp(\Delta\varepsilon_v/\kappa^*)$ and
 $\mathbf s_t=\mathbf s_n+2G\,\mathrm{dev}(\Delta\boldsymbol\varepsilon)$.
@@ -1102,7 +1103,7 @@ $dr=-dR|_{r\ \mathrm{fixed}}/R_r$. The derivative of stress, cap and any pressur
 dependence of $G$ propagates through all pieces. The result is a branch tangent.
 Check one-sided responses at yield, the CC corner boundary and changes in piece count.
 
-### 4.5 State and verification
+### 6.5 State and verification
 
 `CalculateMaterialResponseCauchy` evaluates trials from the last finalized strain
 and history. `FinalizeMaterialResponseCauchy` recomputes and commits the accepted

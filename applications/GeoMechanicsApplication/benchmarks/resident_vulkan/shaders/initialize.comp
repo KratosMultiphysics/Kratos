@@ -1,0 +1,171 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+#include "fem.glsl"
+layout(local_size_x=128) in;
+
+#ifdef KERNEL_QUADRATURE
+R3 reference_gradient(int row, int dim)
+{
+    R3 dn = R3(0);
+    for (int j=0; j<dim; ++j) dn[j] = v[row+1+j];
+    return dn;
+}
+void initial_history(int base, int kind, int mat, R depth)
+{
+    if (kind == SCALAR) return;
+    R vertical = v[mat+V_INIT] + depth*v[mat+V_GRAD];
+    R ocr = v[mat+OCR], k = v[mat+K_ZERO];
+    R b = vertical*k*power(ocr, 1-k);
+    R3 stress = R3(b);
+    stress[m.vertical] = vertical;
+    store3(base,stress);
+    if (kind == ELASTIC) return;
+    if (kind>=ORIGINAL && kind<=CREEP) {
+        R p=(2*b+vertical)/3, cap=v[mat+PC_INITIAL], q=abs(vertical-b);
+        R M=v[mat+CAP_SLOPE], shifted=p+v[mat+SHIFT];
+        R equiv=kind==ORIGINAL ? p*exponential(q/(M*p)) : shifted+sq(q/M)/shifted;
+        bool shear_ok=kind<SOFT || q<=v[mat+SIN_PHI]*(b+vertical+2*v[mat+SHIFT]);
+        if (!(p>0 && shear_ok && (kind==CREEP || equiv<=cap*(1+64*EPS)))) atomicOr(ids[STATUS],16);
+        v[base+7]=cap;
+        return;
+    }
+    v[base+8] = b;
+    v[base+9] = v[mat+G_ZERO];
+    v[base+16]=v[mat+VOID_RATIO];
+    R shift = v[mat+SHIFT], strength = v[mat+STRENGTH];
+    for (int step=0; step<2; ++step) {
+        R p = step==0 ? vertical : vertical*ocr, h = step==0 ? b : p*k;
+        R q = p-h, weight = (max(h,v[mat+PMIN])+shift)/(v[mat+PREF]+shift);
+        R ratio = power(weight,v[mat+EXPONENT]);
+        if (h<0 || h>p || q>strength*(h+shift)+64*EPS*max(p,R(1))) {
+            atomicOr(ids[STATUS],16);
+            return;
+        }
+        R rf = v[mat+POWER];
+        R c1 = v[mat+G_ZERO]>0 ? 2*v[mat+RATIO]/v[mat+E_MOD] : (2-rf)/v[mat+E_FIFTY];
+        R gamma = h+shift > 0 ? q*(c1/(1-rf*q/(strength*(h+shift)))-2/v[mat+E_MOD])/ratio : 0;
+        R mean = (p+2*h)/3, aspect = v[mat+ASPECT];
+        R dev2 = sq(q/aspect);
+        R radius = sqrt(sq(mean+shift)+dev2);
+        radius = mean+((radius+mean+shift)>0 ? dev2/(radius+mean+shift) : R(0));
+        v[base+6] = max(v[base+6],gamma);
+        v[base+7] = max(v[base+7],radius);
+        if (step==0 && v[mat+PC_INITIAL]>0) {
+            // As in Kratos, a given cap must enclose the initial stress.
+            if (v[mat+PC_INITIAL]<radius-64*EPS*max(radius,v[mat+PREF])) atomicOr(ids[STATUS],16);
+            v[base+7] = max(radius,v[mat+PC_INITIAL]);
+        }
+        if (ocr==1) break;
+    }
+}
+void main()
+{
+    int i = index1();
+    if (i>=m.points) return;
+    int e = m.elements+ES*ids[m.point_cell+i], q = i-ids[e+IP];
+    int n = ids[e+BINDEX], d = ids[e+LD], mat = ids[e+MAT];
+    int start = ids[e+RULE]+q*(1+n*(d+1)), g = geo(e,q);
+    M3 jac = M3(0);
+    R depth = 0, radius = 0;
+    R3 origin = node_position(e,0);
+    for (int j=0; j<n; ++j) {
+        R3 pos = node_position(e,j);
+        int row = start+1+j*(1+d);
+        R3 dn = reference_gradient(row,d);
+        for (int k=0; k<d; ++k) jac[k] += (pos-origin)*dn[k];
+        depth += pos[m.vertical]*v[row];
+        radius += pos.x*v[row];
+    }
+    R measure = 1;
+    M3 transform = M3(0);
+    if (d==3 || (d==2 && m.dim==2)) {
+        if (d==2) jac[2] = R3(0,0,1);
+        measure = determinant(jac);
+        transform = transpose(inverse(jac));
+    } else if (d==2) {
+        R3 normal = cross(jac[0],jac[1]);
+        measure = length(normal);
+        jac[2] = normal/measure;
+        transform = transpose(inverse(jac));
+    } else if (d==1) {
+        measure = length(jac[0]);
+        transform[0] = jac[0]/(measure*measure);
+    }
+    if (!(measure>0 && finite_number(measure) && finite_number(depth))) {
+        atomicOr(ids[STATUS],4);
+        atomicMax(ids[BAD],i+1);
+        return;
+    }
+    if (m.axis==1) {
+        if (!(radius>0)) { atomicOr(ids[STATUS],4); return; }
+        v[m.radius+i]=1/radius;
+        measure*=TWO_PI*radius;
+    }
+    v[g] = measure*v[start]*v[mat+MEASURE];
+    v[g+1] = depth;
+    for (int j=0; j<n; ++j) {
+        int row = start+1+j*(1+d);
+        R3 gradient=transform*reference_gradient(row,d);
+        if (any(isnan(gradient)) || any(isinf(gradient))) { atomicOr(ids[STATUS],4); return; }
+        store3(g+2+4*j,gradient);
+        v[g+5+4*j] = v[row];
+    }
+    // Mixed-order pressure has its own corner geometry, hence its own Jacobian.
+    if (ids[e+PRESSURE_RULE]!=0) {
+        int count=pressure_nodes(e), pg=pressure_geometry(e,g);
+        int first=ids[e+PRESSURE_RULE]+q*count*(1+d);
+        M3 pj=M3(0);
+        for (int j=0; j<count; ++j) {
+            R3 dn=reference_gradient(first+j*(1+d),d);
+            for (int k=0; k<d; ++k) pj[k]+=(node_position(e,j)-origin)*dn[k];
+        }
+        if (d==2) pj[2]=R3(0,0,1);
+        R det=determinant(pj);
+        if (!(det>0 && finite_number(det))) { atomicOr(ids[STATUS],4); return; }
+        M3 pt=transpose(inverse(pj));
+        for (int j=0; j<count; ++j) {
+            int row=first+j*(1+d);
+            R3 gradient=pt*reference_gradient(row,d);
+            if (any(isnan(gradient)) || any(isinf(gradient))) { atomicOr(ids[STATUS],4); return; }
+            store3(pg+2+4*j,gradient);
+            v[pg+5+4*j]=v[row];
+        }
+    }
+    initial_history(state(i,0),ids[e+KIND],mat,depth);
+    // Inactive points can be installed at either parity of the accepted
+    // step count. Both slots must start from the same initial soil state.
+    if (ids[e+START]>0) {
+        int first=state(i,0),second=state(i,1);
+        for (int j=0;j<m.history_width;++j) v[second+j]=v[first+j];
+    }
+}
+#else
+// Average divergence weights used by the element-mean storage term.
+void main()
+{
+    int i = index1();
+    if (i>=m.cells) return;
+    int e=m.elements+ES*i, kind=ids[e+KIND], start=aux(e), n=ids[e+ND];
+    if (kind==BAR || kind==BEAM) {
+        R len = length(node_position(e,1)-node_position(e,0));
+        if (!(len>0 && finite_number(len))) atomicOr(ids[STATUS],8);
+        v[start+n] = len;
+    } else if (kind<=HARDENING || kind>=ORIGINAL) {
+        if (v[ids[e+MAT]+COUPLED]>0) return;
+        R volume = 0;
+        for (int q=0; q<ids[e+NQ]; ++q) {
+            int g = geo(e,q);
+            volume += v[g];
+            for (int j=0; j<n; ++j) {
+                R div=grad(g,j/m.dim)[j%m.dim];
+                if (m.axis==1 && j%m.dim==0) div+=hoop(g,ids[e+IP]+q,j/m.dim);
+                v[start+j]+=v[g]*div;
+            }
+        }
+        v[start+n] = volume;
+        if (!(volume>0 && finite_number(volume))) atomicOr(ids[STATUS],8);
+        for (int j=0; j<n; ++j) v[start+j] /= volume;
+    }
+}
+#endif

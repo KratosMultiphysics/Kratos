@@ -1,0 +1,37 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+layout(local_size_x=8,local_size_y=8) in;
+shared R4 columns[128], rows4[128];
+R4 read4(int k) { return R4(a[k],a[k+1],a[k+2],a[k+3]); }
+void main()
+{
+    int node=m.fronts+F_SIZE*(pc.first+int(gl_WorkGroupID.z));
+    int w=ids[node+1], p=pc.panel, base=ids[node], start=p+BLOCK;
+    int x=int(gl_WorkGroupID.x)*32+start, y=int(gl_WorkGroupID.y)*32+start;
+    if (ids[PHASE]!=SOLVE || p>=ids[node+2] || x>=w || y>=w) return;
+    int i=int(gl_LocalInvocationID.x), j=int(gl_LocalInvocationID.y);
+    int tx=x+4*i, ty=y+4*j;
+    for(int k=0;k<2;++k) {
+        int l=j+8*k;
+        if (tx<w) rows4[8*l+i]=read4(base+(p+l)*w+tx);
+        int h=i+8*k;
+        if (ty<w) {
+            int q=base+ty*w+p+h;
+            columns[8*h+j]=R4(a[q],a[q+w],a[q+2*w],a[q+3*w]);
+        }
+    }
+    barrier();
+    if(tx>=w || ty>=w) return;
+    R4 s0=R4(0),s1=R4(0),s2=R4(0),s3=R4(0);
+    for (int k=0;k<16;++k) {
+        R4 left=columns[k*8+j],right=rows4[k*8+i];
+        s0+=left.x*right; s1+=left.y*right;
+        s2+=left.z*right; s3+=left.w*right;
+    }
+    int q=base+ty*w+tx;
+    for(int c=0;c<4;++c) {
+        a[q+c]-=s0[c]; a[q+w+c]-=s1[c];
+        a[q+2*w+c]-=s2[c]; a[q+3*w+c]-=s3[c];
+    }
+}

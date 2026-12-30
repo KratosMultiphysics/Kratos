@@ -1,0 +1,149 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+
+// Diagonally scaled BiCGStab, with no storage for filled-in factors.
+// The GPU tracks convergence, so the host need not read each reduction.
+layout(local_size_x=128) in;
+
+const int RES=0, SHADOW=1, SEARCH_DIR=2, PRODUCT=3, SECOND=4, SECOND_PRODUCT=5, SCALED=6;
+int at(int vector_id,int row) { return m.krylov+vector_id*m.n+row; }
+R spmv_row(int i)
+{
+    R result=0;
+    int first=ids[m.rows+i], count=ids[m.rows+i+1]-first;
+    int k=m.slices==0?first:ids[m.slices+i], stride=m.slices==0?1:SLICE;
+    for (int j=0;j<count;++j,k+=stride)
+        result+=v[m.matrix+k]*v[at(SCALED,ids[m.cols+k])];
+    return result*v[m.scale+i];
+}
+#ifndef CPU_REFERENCE
+shared R3 cache[128];
+R3 sum_group(R3 local_sum)
+{
+    int j=int(gl_LocalInvocationID.x);
+    cache[j]=local_sum;
+    for (int width=64;width>0;width/=2) {
+        barrier();
+        if (j<width) cache[j]+=cache[j+width];
+    }
+    barrier();
+    return cache[0];
+}
+#endif
+#ifdef KERNEL_REDUCE_K
+void finish(int reason)
+{
+    ids[LINEAR_ERROR]=reason;
+    ids[PHASE]=SOLVE;
+}
+void coefficients(R3 sums, int mode)
+{
+    if (!finite_number(sums.x+sums.y+sums.z)) { finish(2); return; }
+    if (mode==0) {
+        if (sums.x<=0) { finish(1); return; }
+        ids[PHASE]=KRYLOV;
+        ids[LINEAR_STEP]=0;
+        v[LAST_RHO]=sums.x;
+        v[TARGET_NORM2]=sq(v[KRYLOV_TOL])*sums.x;
+    } else if (mode==1) {
+        if (sums.x==0) { finish(1); return; }
+        v[STEP_ALPHA]=v[LAST_RHO]/sums.x;
+        if (!finite_number(v[STEP_ALPHA])) finish(2);
+    } else if (mode==2) {
+        if (sums.z<=v[TARGET_NORM2]) v[OMEGA]=0;
+        else if (sums.y==0 || sums.x==0) finish(1);
+        else v[OMEGA]=sums.x/sums.y;
+    } else {
+        ++ids[LINEAR_ITERATIONS];
+        ++ids[LINEAR_STEP];
+        if (sums.y<=v[TARGET_NORM2]) finish(0);
+        else if (ids[LINEAR_STEP]>=m.max_iterations || v[OMEGA]==0 || sums.x==0) finish(4);
+        else {
+            v[BETA]=(sums.x/v[LAST_RHO])*(v[STEP_ALPHA]/v[OMEGA]);
+            v[LAST_RHO]=sums.x;
+        }
+    }
+}
+#else
+R3 row_value(int i)
+{
+    R3 contribution=R3(0);
+    if (i<m.n) {
+#ifdef KERNEL_KINIT
+        R diag=0;
+        int first=ids[m.rows+i], count=ids[m.rows+i+1]-first;
+        int k=m.slices==0?first:ids[m.slices+i], stride=m.slices==0?1:SLICE;
+        for (int j=0;j<count;++j,k+=stride)
+            if (ids[m.cols+k]==i) diag=abs(v[m.matrix+k]);
+        R d=diag>0 ? R(1)/sqrt(diag) : R(1);
+        R b=d*v[m.rhs+i];
+        v[m.direction+i]=0;
+        v[m.scale+i]=d;
+        v[at(RES,i)]=b;
+        v[at(SHADOW,i)]=b;
+        v[at(SEARCH_DIR,i)]=b;
+        v[at(SCALED,i)]=d*b;
+        contribution.x=b*b;
+#elif defined(KERNEL_PROJECT_K)
+        R y=spmv_row(i);
+        v[at(PRODUCT,i)]=y;
+        contribution.x=v[at(SHADOW,i)]*y;
+#elif defined(KERNEL_SECOND_K)
+        R s=v[at(RES,i)]-v[STEP_ALPHA]*v[at(PRODUCT,i)];
+        v[at(SECOND,i)]=s;
+        v[at(SCALED,i)]=s*v[m.scale+i];
+#elif defined(KERNEL_MINIMIZE_K)
+        R y=spmv_row(i), s=v[at(SECOND,i)];
+        v[at(SECOND_PRODUCT,i)]=y;
+        contribution=R3(s*y,y*y,s*s);
+#elif defined(KERNEL_UPDATE_K)
+        R s=v[at(SECOND,i)];
+        v[m.direction+i]+=v[m.scale+i]*(v[STEP_ALPHA]*v[at(SEARCH_DIR,i)]+v[OMEGA]*s);
+        R r=s-v[OMEGA]*v[at(SECOND_PRODUCT,i)];
+        v[at(RES,i)]=r;
+        contribution=R3(v[at(SHADOW,i)]*r,r*r,0);
+#elif defined(KERNEL_SEARCH_K)
+        R p=v[at(RES,i)]+v[BETA]*(v[at(SEARCH_DIR,i)]-v[OMEGA]*v[at(PRODUCT,i)]);
+        v[at(SEARCH_DIR,i)]=p;
+        v[at(SCALED,i)]=p*v[m.scale+i];
+#endif
+    }
+    return contribution;
+}
+#endif
+
+#ifndef CPU_REFERENCE
+void main()
+{
+    int i=index1();
+#if defined(KERNEL_KINIT)
+    if (ids[PHASE]!=SOLVE) return;
+#elif defined(KERNEL_REDUCE_K)
+    if (ids[PHASE]!=(pc.mode==0?SOLVE:KRYLOV)) return;
+#else
+    if (ids[PHASE]!=KRYLOV) return;
+#endif
+#ifdef KERNEL_REDUCE_K
+    R3 sums=R3(0);
+    for (int k=i;k<(m.n+127)/128;k+=128) {
+        int offset=m.partials+3*k;
+        sums+=R3(v[offset],v[offset+1],v[offset+2]);
+    }
+    sums=sum_group(sums);
+    if (i!=0) return;
+    coefficients(sums,pc.mode);
+#else
+    R3 contribution=row_value(i);
+#if !defined(KERNEL_SECOND_K) && !defined(KERNEL_SEARCH_K)
+    R3 sums=sum_group(contribution);
+    if (gl_LocalInvocationID.x==0u) {
+        int at0=m.partials+3*int(gl_WorkGroupID.x);
+        v[at0]=sums.x;
+        v[at0+1]=sums.y;
+        v[at0+2]=sums.z;
+    }
+#endif
+#endif
+}
+#endif

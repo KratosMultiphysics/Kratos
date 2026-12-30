@@ -1,0 +1,250 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+#include "fem.glsl"
+#include "clay.glsl"
+layout(local_size_x=64) in;
+
+// Soft Soil and Soft Soil Creep. The two local unknowns are log pressure
+// change and the multiplier of the deviatoric cap correction.
+struct SoftCard {
+    R kappa,lambda,nu,m_squared,shift,phi,psi,mu,tau;
+};
+struct ShearReturn {
+    M3 axes,average;
+    R3 trial,stress,normal,flow;
+    R correction;
+};
+struct Local {
+    R p,Pshift,H,dH,t,alpha,startP,startEq,eq;
+    Sym predictor,stress;
+    R4 volume;
+    R2 residual;
+    ShearReturn shear;
+};
+struct Variation { Sym stress; R volume; R2 residual; };
+
+bool project_shear(Sym input_stress,R p,SoftCard mat,out ShearReturn h)
+{
+    h.trial=principal(input_stress,h.axes);
+    h.average=M3(1);
+    h.normal=R3(1-mat.phi,0,-1-mat.phi);
+    h.flow=R3(1-mat.psi,0,-1-mat.psi)+2*mat.psi/3;
+    R limit=2*mat.phi*p;
+    if (dot(h.normal,h.trial)<=limit) {
+        h.correction=0;
+        h.stress=h.trial;
+        return true;
+    }
+    for (int pass=0; pass<2; ++pass) {
+        h.correction=(dot(h.normal,h.average*h.trial)-limit)/dot(h.normal,h.average*h.flow);
+        h.stress=h.average*(h.trial-h.correction*h.flow);
+        if (h.stress.x>=h.stress.y && h.stress.y>=h.stress.z) return h.correction>=0;
+        int j=h.stress.x<h.stress.y?0:1;
+        h.average[j][j]=h.average[j][j+1]=h.average[j+1][j]=h.average[j+1][j+1]=R(.5);
+    }
+    return false;
+}
+Sym differentiate_shear(ShearReturn h,Sym direction,R limit,out R dmult)
+{
+    if (h.correction==0) { dmult=0; return direction; }
+    Sym t=rotate_tensor(direction,h.axes);
+    dmult=(dot(h.normal,h.average*t.d)-limit)/dot(h.normal,h.average*h.flow);
+    t.d=h.average*(t.d-dmult*h.flow);
+    for (int i=0;i<3;++i) {
+        int j=(i+1)%3, k=(i+2)%3;
+        t.o[i]*=h.stress[j]==h.stress[k] ? R(0) : (h.stress[j]-h.stress[k])/(h.trial[j]-h.trial[k]);
+    }
+    return rotate_tensor(t,transpose(h.axes));
+}
+R2 log_exprel(R u)
+{
+    if (abs(u)<R(.05)) {
+        R z=u*u;
+        return R2(u/2+z*(R(1)/24+z*(-R(1)/2880+z/181440)),
+                  R(.5)+u*(R(1)/12+z*(-R(1)/720+z/30240)));
+    }
+    R e=exp_minus(-abs(u));
+    return R2(max(R(0),u)+ln_positive(-e/abs(u)),(u>0?-1/e:1+1/e)-1/u);
+}
+// Value and derivatives with respect to log initial and final equivalent
+// pressures and compaction. Exact stress holds require no extra substeps.
+R4 compaction(SoftCard mat,R start,R end,R cap,R x,R dt)
+{
+    R b=mat.lambda-mat.kappa;
+    if (mat.mu==0) {
+        R ratio=log_plus((end-cap)/cap);
+        return ratio>0?R4(b*ratio,0,b,0):R4(0);
+    }
+    if (dt==0) return R4(0);
+    R y=x/mat.mu, n=b/mat.mu;
+    R2 u=log_exprel(y), w=log_exprel(y-n*log_plus((end-start)/start));
+    R z=ln_positive(dt/mat.tau)+n*log_plus((start-cap)/cap)+u.x-w.x;
+    R e=exponential(-abs(z));
+    R weight=(z>0?R(1):e)/(1+e);
+    return R4(mat.mu*(max(z,R(0))+log_plus(e)),b*weight*(1-w.y),b*weight*w.y,weight*(u.y-w.y));
+}
+bool evaluate(SoftCard mat,Sym old,Sym de,R cap,R dt,R2 unknown,out Local s)
+{
+    R z=unknown.x;
+    s.t=unknown.y;
+    if (abs(z)>40 || s.t<0) return false;
+    R p0=sum3(old.d)/3;
+    Sym old_dev=deviator(old);
+    s.startP=p0+mat.shift;
+    s.startEq=s.startP+R(1.5)*contract(old_dev,old_dev)/(mat.m_squared*s.startP);
+    s.p=p0*exponential(z);
+    s.Pshift=s.p+mat.shift;
+    R scale=3*(1-2*mat.nu)/(1+mat.nu)/mat.kappa*p0;
+    s.H=scale*(z==0?R(1):exp_minus(z)/z);
+    s.dH=abs(z)<R(.01)?scale*(R(.5)+z*(R(1)/3+z*(R(1)/8+z*(R(1)/30+z/144)))):(scale*exponential(z)-s.H)/z;
+    s.predictor=scale_tensor(1/(1+s.t),add_tensor(old_dev,scale_tensor(s.H,deviator(de))));
+    if (!project_shear(s.predictor,s.Pshift,mat,s.shear)) return false;
+    R ratio=R(1.5)*dot(s.shear.stress,s.shear.stress)/(mat.m_squared*sq(s.Pshift));
+    s.alpha=1-ratio;
+    if (!(s.alpha>0)) return false;
+    s.eq=s.Pshift*(1+ratio);
+    R x=s.t*s.alpha*mat.m_squared*s.Pshift/(3*s.H);
+    s.volume=compaction(mat,s.startEq,s.eq,cap,x,dt);
+    if (s.shear.correction==0) s.stress=s.predictor;
+    else s.stress=rotate_tensor(Sym(s.shear.stress,R3(0)),transpose(s.shear.axes));
+    s.stress.d+=s.p;
+    s.residual=R2(mat.kappa*z+s.volume.x-2*mat.psi*(1+s.t)*s.shear.correction/s.H-sum3(de.d),
+                  x-s.volume.x);
+    return finite_number(s.residual.x+s.residual.y);
+}
+Variation differentiate(SoftCard mat, Sym old, Sym strain, Local s, R dz, R dt,
+                        Sym history, R hard, Sym de)
+{
+    R trace_ratio=sum3(history.d)/sum3(old.d);
+    R dp=s.p*(dz+trace_ratio), dh=s.dH*dz+s.H*trace_ratio;
+    Sym dy=add_tensor(deviator(history),scale_tensor(dh,deviator(strain)));
+    dy=add_tensor(dy,scale_tensor(s.H,deviator(de)));
+    dy=scale_tensor(1/(1+s.t),minus_tensor(dy,scale_tensor(dt,s.predictor)));
+    R dm;
+    Sym ds=differentiate_shear(s.shear,dy,2*mat.phi*dp,dm);
+    R dq2=3*contract(deviator(s.stress),ds);
+    R da=2*(1-s.alpha)*dp/s.Pshift-dq2/(mat.m_squared*sq(s.Pshift));
+    R deq=s.alpha*dp+dq2/(mat.m_squared*s.Pshift);
+    R dstart=(2-s.startEq/s.startP)*sum3(history.d)/3+
+             3*contract(deviator(old),history)/(mat.m_squared*s.startP);
+    R dvol=mat.m_squared*s.Pshift/(3*s.H)*(s.alpha*dt+s.t*(da+s.alpha*(dp/s.Pshift-dh/s.H)));
+    R dlog=hard/(mat.lambda-mat.kappa);
+    R dx=s.volume.y*(dstart/s.startEq-dlog)+s.volume.z*(deq/s.eq-dlog)+s.volume.w*dvol;
+    R dg=((1+s.t)*dm+s.shear.correction*(dt-(1+s.t)*dh/s.H))/s.H;
+    ds.d+=dp;
+    return Variation(ds,hard+dx,R2(mat.kappa*dz+dx-2*mat.psi*dg-sum3(de.d),dvol-dx));
+}
+bool substep(SoftCard mat, inout Sym stress, inout Sym change, inout R cap, inout R volume, Sym strain, R dt,
+             R fraction, inout Sym derivative[6], inout R history[6])
+{
+    if (sqrt(contract(strain,strain))>R(.5)*mat.kappa) return false;
+    R2 z=R2(sum3(strain.d)/mat.kappa,0);
+    Local s;
+    if (!evaluate(mat,stress,strain,cap,dt,z,s)) return false;
+    for (int it=0;it<35;++it) {
+        Variation dz=differentiate(mat,stress,strain,s,1,0,zero_tensor(),0,zero_tensor());
+        Variation ds=differentiate(mat,stress,strain,s,0,1,zero_tensor(),0,zero_tensor());
+        M2 jac=M2(dz.residual,ds.residual);
+        R det=determinant(jac);
+        if (!finite_number(det) || det==0) return false;
+        M2 inv=inverse(jac);
+        R err=length(s.residual);
+#ifdef FP64
+        R tolerance=1.e-12LF*mat.kappa;
+#else
+        // The hardening term is rounded relative to lambda - kappa.
+        R tolerance=12*EPS*max(mat.kappa,mat.lambda-mat.kappa);
+#endif
+        if (err<=tolerance) {
+            if (mat.mu>0 && dt>0) {
+                R change=(mat.lambda-mat.kappa)*ln_positive(s.eq/s.startEq);
+                if (s.volume.x>R(.05)*mat.kappa) return false;
+                if (abs(change)>mat.mu) {
+                    R upper=max(s.eq,s.startEq);
+                    R rate=ln_positive(dt/mat.tau)+(mat.lambda-mat.kappa)/mat.mu*ln_positive(upper/cap);
+#ifdef FP64
+                    if (rate> -708) return false;
+#else
+                    if (rate> -87) return false;
+#endif
+                }
+            }
+            if (with_tangent()) {
+                for (int j=0;j<tangent_size();++j) {
+                    Variation dep=differentiate(mat,stress,strain,s,0,0,derivative[j],history[j],strain_column(j,fraction));
+                    R2 change=-inv*dep.residual;
+                    derivative[j]=add_tensor(dep.stress,add_tensor(scale_tensor(change.x,dz.stress),
+                                                                   scale_tensor(change.y,ds.stress)));
+                    history[j]=dep.volume+change.x*dz.volume+change.y*ds.volume;
+                }
+            }
+            // Form the pressure and deviatoric changes without a subtraction
+            // of two already-rounded total stresses in the far field.
+            Sym delta=scale_tensor(1/(1+s.t),minus_tensor(scale_tensor(s.H,deviator(strain)),
+                                                         scale_tensor(s.t,deviator(stress))));
+            if (s.shear.correction>0) {
+                Sym corr=Sym(s.shear.stress-s.shear.trial,R3(0));
+                delta=add_tensor(delta,rotate_tensor(corr,transpose(s.shear.axes)));
+            }
+            delta.d+=sum3(stress.d)/3*exp_minus(z.x);
+            change=add_tensor(change,delta);
+            stress=add_tensor(stress,delta);
+            volume+=s.volume.x;
+            cap*=exponential(s.volume.x/(mat.lambda-mat.kappa));
+            return true;
+        }
+        R2 correction=inv*s.residual;
+        bool accepted=false;
+        for (R len=1;len>=R(1)/1024;len/=2) {
+            R2 candidate=z-len*correction;
+            candidate.y=max(R(0),candidate.y);
+            if (evaluate(mat,stress,strain,cap,dt,candidate,s) && length(s.residual)<err) {
+                z=candidate;
+                accepted=true;
+                break;
+            }
+        }
+        if (!accepted) return false;
+    }
+    return false;
+}
+void main()
+{
+    int i=index1();
+    if (i>=m.points || !in_progress() || ids[PHASE]==BEGIN_STAGE) return;
+    int e=m.elements+ES*ids[m.point_cell+i], kind=ids[e+KIND];
+    if (!live(e) || (kind!=SOFT && kind!=CREEP)) return;
+    int mat=ids[e+MAT], prev=state(i,0);
+    SoftCard props=SoftCard(v[mat+KAPPA],v[mat+LAMBDA],v[mat+POISSON],sq(v[mat+CAP_SLOPE]),
+                            v[mat+SHIFT],v[mat+SIN_PHI],v[mat+SIN_PSI],v[mat+MU_STAR],v[mat+TAU]);
+    Sym strain=strain_increment(e,i), old=Sym(load3(prev),load3(prev+3)), stress=old;
+    R cap=v[prev+7], volume=0;
+    R dt=kind==CREEP ? v[m.stage_data+PARAMS*ids[STAGE]+5]*frac() : R(0);
+    ids[m.invalid+i]=1;
+    Sym derivative[6];
+    R history[6];
+    for (int j=0;j<6;++j) { derivative[j]=zero_tensor(); history[j]=0; }
+    // A bit marks a pending right half at that depth. Depth-first traversal
+    // avoids allocating a private stack of complete material states.
+    Sym change=zero_tensor();
+    int splits=0, depth=0;
+    uvec4 pending=uvec4(0);
+    R fraction=1;
+    while (true) {
+        if (substep(props,stress,change,cap,volume,scale_tensor(fraction,strain),dt*fraction,fraction,derivative,history)) {
+            while (depth>0 && (pending[(depth-1)/32] & (1u<<uint((depth-1)%32)))==0u) {
+                --depth;
+                fraction*=2;
+            }
+            if (depth==0) break;
+            pending[(depth-1)/32]&=~(1u<<uint((depth-1)%32));
+        } else {
+            fraction/=2;
+            if (++splits>=int(v[mat+SPLITS]) || depth>=128 || fraction==0 || (dt>0 && dt*fraction==0)) return;
+            pending[depth/32]|=1u<<uint(depth%32);
+            ++depth;
+        }
+    }
+    save_clay(i,change,stress,cap,volume,dt,derivative);
+}

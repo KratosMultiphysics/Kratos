@@ -1,0 +1,165 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+#include "fem.glsl"
+layout(local_size_x=128) in;
+#ifdef KERNEL_COUPLED
+#include "coupled.glsl"
+#endif
+
+// The stress Voigt order is xx, yy, zz, yz, xz, xy (xx, yy, xy in 2D).
+int voigt(int r, int k) { return r==k ? r : (m.dim==2 ? 2 : 6-r-k); }
+R stiffness(int pos, int r, int c, R3 left, R3 right)
+{
+    R result = 0;
+    int width = m.dim==2 ? 3 : 6;
+    for (int i=0; i<m.dim; ++i) {
+        int row = pos + width*voigt(r,i);
+        R value = 0;
+        for (int j=0; j<m.dim; ++j) value += v[row+voigt(c,j)]*right[j];
+        result += left[i]*value;
+    }
+    return result;
+}
+R3 traction(int stress, R3 b, R water)
+{
+    R3 normal = load3(stress)+water, shear = load3(stress+3);
+    return normal*b + shear.zxy*b.yzx + shear.yzx*b.zxy;
+}
+
+// Axial bar and a mixed Euler-Bernoulli segment. The third beam DOF is
+// moment divided by 100000. Straight segments share the end moments.
+R linear_entry(int e, int r, int c, R3 axis, R len)
+{
+    int kind = ids[e+KIND], mat = ids[e+MAT];
+    if (kind==OPERATOR) return v[ids[e+RULE]+r*ids[e+ND]+c];
+    int step = kind==BAR ? m.dim : 3;
+    int i = r%step, j = c%step;
+    R signum = r/step == c/step ? 1 : -1;
+    if (i< m.dim && j<m.dim) return signum*v[mat+E_MOD]*axis[i]*axis[j]/len;
+    R factor = 100000;
+    if (i==2 && j==2) return -factor*factor*len*(r==c ? 2 : 1)/(6*v[mat+POISSON]);
+    R2 normal = R2(axis.y,-axis.x);
+    return -signum*factor*normal[i==2?j:i]/len;
+}
+
+void main()
+{
+    int i=index1();
+    if (i>=m.n || !in_progress()) return;
+    int phase=ids[PHASE], flag=flags(i), slot=ids[STAGE]*m.n+i;
+    bool begin = phase==BEGIN_STAGE, rebuild = option(REBUILD);
+    bool tangent = with_tangent() && flag==0;
+    if (with_tangent()) {
+        int first=ids[m.rows+i], count=ids[m.rows+i+1]-first;
+        int k=m.slices==0?first:ids[m.slices+i], stride=m.slices==0?1:SLICE;
+        for (int j=0; j<count; ++j,k+=stride)
+            v[m.matrix+k] = flag!=0 && ids[m.cols+k]==i ? 1 : 0;
+    }
+    R f = begin && rebuild ? -v[m.loads+slot] : v[m.accepted+i];
+    if (!begin && !rebuild) f -= frac()*v[m.loads+slot];
+    if (!begin && option(FEEDBACK)) f -= frac()*v[m.load_increment+i];
+#ifdef KERNEL_COUPLED
+    if (m.hydraulic==1 && ids[m.flags+i]==-2) f=begin?R(0):frac()*v[m.loads+slot];
+#endif
+    R dlinear = 0;
+    if (flag!=4 && (!begin || rebuild)) {
+        for (int entry=ids[m.assembly+i]; entry<ids[m.assembly+i+1]; entry+=2) {
+            int cell=ids[entry], e=m.elements+cell*ES;
+            if (!live(e)) continue;
+            int r=ids[entry+1], n=ids[e+ND], mat=ids[e+MAT], kind=ids[e+KIND];
+            int start=aux(e), map=ids[e+MAP]+r*n;
+            if (kind>=OPERATOR && kind<=BEAM) {
+                R len = v[start+n];
+                R3 axis = kind==OPERATOR ? R3(0) : (node_position(e,1)-node_position(e,0))/len;
+                int step = kind==BEAM ? 3 : m.dim;
+                for (int j=0; j<n; ++j) {
+                    R kij = linear_entry(e,r,j,axis,len);
+                    int col=equation(e,j);
+                    if (tangent && flags(col)==0) v[m.matrix+ids[map+j]] += kij;
+                    if (phase==RESET_STEP && v[PRED_FACTOR]>0) continue;
+                    int offset=begin ? m.u : (phase==RESET_STEP ? m.trial : m.direction);
+                    R x = v[offset+col]-(begin?v[start+j]:R(0));
+                    if (kind!=OPERATOR && j%step<m.dim) {
+                        if (j>=step) continue;
+                        x -= v[offset+equation(e,j+step)]-(begin?v[start+j+step]:R(0));
+                    }
+                    dlinear += kij*x;
+                }
+            } else if (kind==SCALAR) {
+                for (int q=0; q<ids[e+NQ]; ++q) {
+                    int g=geo(e,q);
+                    if (begin) f -= v[mat+BODY]*v[g]*shape(g,r);
+                    for (int j=0; j<n; ++j) {
+                        int col=equation(e,j);
+                        R k = v[g]*(v[mat+E_MOD]*dot(grad(g,r),grad(g,j))+
+                                    v[mat+POISSON]*shape(g,r)*shape(g,j));
+                        f += k*v[(begin?m.u:m.trial)+col];
+                        if (tangent && flags(col)==0) v[m.matrix+ids[map+j]] += k;
+                    }
+                }
+            } else {
+#ifdef KERNEL_COUPLED
+                if (v[mat+COUPLED]>0) {
+                    n=m.dim*ids[e+BINDEX];
+                    if (r>=n) {
+                        if (!begin) f+=continuity(e,r-n,tangent);
+                        continue;
+                    }
+                }
+#endif
+                int row=r/m.dim, component=r%m.dim;
+                R mod = ids[STAGE]>=v[mat+UNDRAINED] ? v[mat+BULK] : 0;
+                R water = begin ? v[pressure(cell,0)] : v[m.volume+m.cells+cell];
+                R force = 0;
+                for (int q=0; q<ids[e+NQ]; ++q) {
+                    int g=geo(e,q), ip=ids[e+IP]+q;
+                    int stress=begin ? state(ip,0) : m.change+6*ip;
+                    R pw=water+(begin?v[mat+WATER]*v[g+1]:R(0));
+                    R3 left=grad(g,row);
+                    R internal=traction(stress,left,pw)[component];
+#ifdef KERNEL_COUPLED
+                    if (v[mat+COUPLED]>0) f+=pore_force(e,r,g,ip,map,begin,tangent);
+                    if (m.axis==1 && component==0) internal+=(v[stress+2]+pw)*hoop(g,ip,row);
+#endif
+                    if (begin && component==m.vertical) internal += v[mat+BODY]*shape(g,row);
+                    force -= v[g]*internal;
+                    if (tangent) {
+                        int offset=m.tangent+tangent_size()*tangent_size()*ip;
+                        for (int j=0; j<n; ++j) {
+                            if (flags(equation(e,j))!=0) continue;
+                            R val;
+#ifdef KERNEL_COUPLED
+                            if (m.axis==1)
+                                val=axis_stiffness(offset,axis_B(left,component,hoop(g,ip,row)),
+                                                   axis_B(grad(g,j/2),j%2,hoop(g,ip,j/2)));
+                            else
+#endif
+                                val=stiffness(offset,component,j%m.dim,left,grad(g,j/m.dim));
+                            v[m.matrix+ids[map+j]] += v[g]*val;
+                        }
+                    }
+                }
+                f += force;
+                if (mod>0 && tangent) {
+                    R left = v[start+n]*mod*v[start+r];
+                    for (int j=0; j<n; ++j)
+                        if (flags(equation(e,j))==0) v[m.matrix+ids[map+j]] += left*v[start+j];
+                }
+            }
+        }
+    }
+    if (begin) {
+        f += dlinear;
+        v[m.accepted+i] = f;
+        v[m.release+i] = rebuild && !option(SUDDEN) && flag==0 ? f : 0;
+    } else {
+        if (phase==RESET_STEP)
+            v[m.reactions+i] = v[PRED_FACTOR]>0 ? v[PRED_FACTOR]*v[m.reactions+i] : dlinear;
+        if (phase==CORRECT) v[m.reactions+i] += v[ALPHA_BEST]*dlinear;
+        f += v[m.reactions+i]+(phase==TRIAL ? v[LENGTH]*dlinear : R(0));
+    }
+    v[m.force+i] = flag==4 ? 0 : f;
+    R released = begin ? 0 : (1-v[GOAL])*v[m.release+i];
+    v[m.rhs+i] = flag==0 ? released-f : 0;
+}

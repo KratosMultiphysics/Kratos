@@ -1,0 +1,79 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+// A single workgroup holds the complete scaled system for small tests.
+// Scaled partial pivoting. The inverse is reused for residual refinement.
+layout(local_size_x=32) in;
+shared R matrix0[1024], inv[1024], diagonal[32], column[32], b[32], y[32];
+shared int pivots[32];
+void main()
+{
+    if (ids[PHASE]!=SOLVE) return;
+    int i=int(gl_LocalInvocationID.x), n=m.n;
+    int row=32*i, start=0, end=0;
+    R scale=1;
+    if (i<n) {
+        start=ids[m.rows+i];
+        end=ids[m.rows+i+1];
+        for (int k=start;k<end;++k) {
+            R d=abs(v[m.matrix+k]);
+            if (ids[m.cols+k]==i && d>0) scale=1/sqrt(d);
+        }
+    }
+    for (int j=0;j<n;++j) {
+        matrix0[row+j]=0;
+        inv[row+j]=i==j?1:0;
+    }
+    diagonal[i]=scale;
+    pivots[i]=-1;
+    y[i]=0;
+    barrier();
+    for (int k=start;k<end;++k) {
+        int col=ids[m.cols+k];
+        matrix0[row+col]=scale*v[m.matrix+k]*diagonal[col];
+    }
+    for (int p=0;p<n;++p) {
+        R value=matrix0[row+p];
+        column[i]=pivots[i]<0?abs(value):R(-1);
+        barrier();
+        int winner=0;
+        for (int j=1;j<n;++j) if (column[j]>column[winner]) winner=j;
+        if (!(column[winner]>0 && finite_number(column[winner]))) {
+            if (i==0) atomicOr(ids[LINEAR_ERROR],1);
+            return;
+        }
+        if (i==winner) {
+            pivots[i]=p;
+            for (int j=0;j<n;++j) {
+                matrix0[row+j]/=value;
+                inv[row+j]/=value;
+            }
+        }
+        barrier();
+        if (i!=winner && i<n) {
+            for (int j=0;j<n;++j) {
+                matrix0[row+j]-=value*matrix0[32*winner+j];
+                inv[row+j]-=value*inv[32*winner+j];
+            }
+        }
+        barrier();
+    }
+    for (int pass=0;pass<=pc.mode;++pass) {
+        if (i<n) {
+            R sum=v[m.rhs+i];
+            for (int k=start;k<end;++k) sum-=v[m.matrix+k]*y[ids[m.cols+k]];
+            b[i]=sum*diagonal[i];
+        }
+        barrier();
+        if (i<n) {
+            R x=0;
+            for (int j=0;j<n;++j) x+=inv[row+j]*b[j];
+            y[pivots[i]]+=diagonal[pivots[i]]*x;
+        }
+        barrier();
+    }
+    if (i<n) {
+        v[m.direction+i]=y[i];
+        if (!finite_number(y[i])) atomicOr(ids[LINEAR_ERROR],2);
+    }
+}

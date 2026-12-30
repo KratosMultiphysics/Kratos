@@ -1,0 +1,333 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+#include "fem.glsl"
+#include "hardening.glsl"
+layout(local_size_x=64) in;
+
+Evaluation evaluate(Problem u, HSCard mat, Principal z, int branch, R scale)
+{
+    bool upper=branch==HIGH || branch==ONE_HIGH, low=branch==LOW, tension=branch>=ONE_OPEN;
+    J b=tension?J(0):z.z, factor=mean_factor(u.minor,b,mat);
+    J modulus=product(u.weight*mat.eur,factor);
+    Spectrum test=spectrum(add(u.stress,times(u.load,modulus)));
+    J shifted=b+scalar(mat.shift), strength=mat.strength*shifted;
+    J q=z.x-b, slip=J(0);
+    if (q.x>=strength.x || shear_history(q,b,mat).x>u.kappa.x) {
+        J peak=shear_history(strength,b,mat);
+        if (q.x>=strength.x+scale*max(R(0),peak.x-u.kappa.x)) q=strength;
+        else {
+            J y=q+scale*u.kappa;
+            J h=ratio(rf*y,strength);
+            J k=ratio(scalar(scale),mat.eur*confinement(b,mat));
+            J e=scalar(1)-2*k;
+            J d=e+(mat.g0>0?2*mat.ratio:(2-rf)*mat.eur/mat.e50)*k+h;
+            q=lower(strength,ratio(2*y,d+root(positive(squared(d)-4*product(e,h)))));
+        }
+        slip=positive((z.x-b-q)/scale);
+    }
+    J major=b+q;
+    J mid=upper?major:((low || branch==TWO_OPEN)?b:z.y);
+    Principal stress=Principal(major,mid,b);
+    J kappa=greater(u.kappa,shear_history(q,b,mat));
+    J dilation=J(0);
+    if (slip.x>0 && q.x+2*shifted.x>0) {
+        J t=ratio(q,q+2*shifted);
+        R w=mat.sine;
+        if (t.x>=w) dilation=ratio(t-scalar(w),scalar(1)-w*t);
+        else if (mat.g0>0) {
+            J h=ratio((3-w)*(scalar(1)-t),(scalar(3)-t)*(1-w));
+            J slope=R(3)/5*(ratio(t,scalar(3)-t)-w/(3-w)*raised(h,R(1)/15));
+            dilation=ratio(slope,root(scalar(1)+squared(slope)));
+        }
+    }
+    J pc0=cap_radius(stress,mat);
+    J growth=positive(pc0-u.cap);
+    J volume=ratio(growth,mat.href*(mat.g0>0?factor:mean_factor(u.cap,greater(u.cap,pc0),mat)));
+    J d=major-mid+mat.alpha*(mid-b);
+    J denom=sq(mat.aspect)*((major+mid+b)/3+scalar(mat.shift));
+    J slope=denom.x==0 ? J(0) : ratio(d,denom);
+    J cap=product(volume,slope);
+    J extension=product(R(.5)*(scalar(1)+dilation),slip);
+    J compression=product(R(.5)*(scalar(1)-dilation),slip);
+    R3 gradient=upper?R3(mat.alpha/2,mat.alpha/2,-mat.alpha):
+                ((low||branch==TWO_OPEN)?R3(1,-.5,-.5):R3(1,mat.alpha-1,-mat.alpha));
+    J a0=major-test.p.x, h=mid-test.p.y, c=b-test.p.z;
+    J shift=nu*(a0+h+c);
+    Principal f=Principal((1+nu)*a0-shift+product(modulus,volume/3+cap*gradient.x+compression),
+                          (1+nu)*h-shift+product(modulus,volume/3+cap*gradient.y),
+                          (1+nu)*c-shift+product(modulus,volume/3+cap*gradient.z-extension));
+    J margin=J(0);
+    if (branch==TWO_OPEN) {
+        margin=lower(f.y+f.z,f.y+product(modulus,cap)*(mat.alpha-R(.5)));
+        f.y=z.y;
+        f.z=z.z;
+    } else if (tension) { margin=f.z; f.z=z.z; }
+    if (low) {
+        margin=product(modulus,extension+(2*mat.alpha-1)*cap)-(1+nu)*(test.p.y-test.p.z);
+        f.z=(f.y+f.z)/2;
+        f.y=z.y-z.z;
+    } else if (upper) {
+        J gap=product(modulus,compression+(2-mat.alpha)*cap)-(1+nu)*(test.p.x-test.p.y);
+        margin=tension?lower(margin,gap):gap;
+        f.x=(f.x+f.y)/2;
+        f.y=z.y-z.x;
+    }
+    return Evaluation(test,stress,f,kappa,greater(u.cap,pc0),margin,slip.x>0||growth.x>0||tension);
+}
+
+void accumulate_change(inout Sym change,TensorJet delta,R signum)
+{
+    Sym part=component_slice(delta,0);
+    change.d+=signum*part.d;
+    change.o+=signum*part.o;
+}
+
+bool find_solution(Problem problem, HSCard mat, out Solution sol)
+{
+    // Freeze history for the local Jacobian. It is differentiated again
+    // when applying the converged implicit correction to the full history.
+    Problem u=Problem(constant_tensor(problem.stress),constant_tensor(problem.load),scalar(problem.kappa.x),
+                      scalar(problem.cap.x),scalar(problem.minor.x),scalar(problem.weight.x));
+    R scale=mat.eur*u.weight.x*confinement(u.minor,mat).x;
+    R3 seed=values(spectrum(add(u.stress,times(u.load,scalar(scale)))).p);
+    R magnitude=max(R(1),max(largest(seed),largest(values(u.stress).xyz)));
+#ifdef FP64
+    R tol=1.e-12LF*magnitude;
+#else
+    R tol=1.5e-6*magnitude;
+#endif
+    for (int branch=OPEN; branch<=(mat.tension>0?TWO_OPEN:HIGH); ++branch) {
+        if (branch>=ONE_OPEN && mat.shift==0) break;
+        R b=branch>=ONE_OPEN?0:max(R(0),seed.z);
+        R3 z=R3(max(b,seed.x),max(b,seed.y),b);
+        if (branch==HIGH||branch==ONE_HIGH) z.y=z.x;
+        if (branch==LOW||branch==TWO_OPEN) z.y=b;
+        for (int k=0; k<24; ++k) {
+            Evaluation point=evaluate(u,mat,bind_derivatives(z,M3(1)),branch,scale);
+            R3 f=values(point.f);
+            R err=largest(f);
+            if (!finite_number(f.x+f.y+f.z)) break;
+            M3 inv=inverse(derivatives(point.f));
+            if (err<=tol) {
+                R3 s=values(point.stress);
+                if (s.z>=0 && s.y+tol>=s.z && s.x+tol>=s.y && point.margin.x>=-tol) {
+                    sol=Solution(z,inv,scale,branch,point.plastic);
+                    return true;
+                }
+                break;
+            }
+            R3 delta=inv*f;
+            bool improved=false;
+            for (R len=1; len>=R(1)/256; len*=R(.5)) {
+                R3 t=z-len*delta;
+                if (branch>=ONE_OPEN) t.z=0;
+                if (branch==TWO_OPEN) t.y=0;
+                if (t.z<0 && t.z>=-tol) t.z=0;
+                if (t.z<0 || t.x<t.z-tol || t.y< -mat.shift) continue;
+                Evaluation candidate=evaluate(u,mat,bind_derivatives(t,M3(0)),branch,scale);
+                if (largest(values(candidate.f))<err) {
+                    z=t;
+                    improved=true;
+                    break;
+                }
+            }
+            if (!improved) break;
+        }
+    }
+    if (mat.tension>0) {
+        J scale0=u.weight.x*mat.eur*mean_factor(u.minor,J(0),mat);
+        R3 t=values(spectrum(add(u.stress,times(u.load,scale0))).p);
+        if ((mat.shift==0 && t.x+t.y+t.z<=0) || (mat.shift>0 && t.x<=nu*(t.y+t.z))) {
+            sol=Solution(R3(0),M3(0),scale,RELEASED,true);
+            return true;
+        }
+    }
+    return false;
+}
+bool advance_soil(inout Soil s, TensorJet strain, HSCard mat, bool split_ok, inout Sym change)
+{
+    Overlay law=overlay(s,strain,mat);
+    Problem problem=Problem(s.stress,times(elastic_tensor(strain),law.hard),
+                            s.kappa,s.cap,s.minor,ratio(law.stiffness,law.hard));
+    Solution sol;
+    if (!find_solution(problem,mat,sol)) return false;
+    if (split_ok && law.refine && sol.plastic) return false;
+    R4 h=values(law.h);
+    M3 test=full(component_slice(law.h,0))+M3(1);
+    if (mat.g0>0 && !(test[0][0]>0 && (1+h.x)*(1+h.y)>h.w*h.w && determinant(test)>0)) return false;
+    if (sol.branch==RELEASED) {
+        accumulate_change(change,s.stress,-1);
+        s.stress=times(s.stress,J(0));
+        s.minor=J(0);
+    } else {
+        Principal z=bind_derivatives(sol.z,M3(0));
+        if (with_tangent()) {
+            Evaluation t=evaluate(problem,mat,z,sol.branch,sol.scale);
+            z=bind_derivatives(sol.z,-sol.inv*derivatives(t.f));
+        }
+        Evaluation p=evaluate(problem,mat,z,sol.branch,sol.scale);
+        J k=product(problem.weight*mat.eur,mean_factor(problem.minor,p.stress.z,mat));
+        TensorJet delta=times(problem.load,k);
+        if (sol.plastic) {
+            Principal t=p.trial.p;
+            delta=add(delta,restore(p.trial,Principal(p.stress.x-t.x,p.stress.y-t.y,p.stress.z-t.z)));
+            if (with_tangent() && sol.branch!=ONE_OPEN)
+                delta=add(delta,remove_tied_shear(p.trial,add(problem.stress,times(problem.load,k))));
+        }
+        accumulate_change(change,delta,1);
+        s.stress=add(s.stress,delta);
+        s.kappa=p.kappa;
+        s.cap=p.cap;
+        s.minor=p.stress.z;
+    }
+    s.h=law.h;
+    s.minimum=law.minimum;
+    return true;
+}
+
+// Largest differences between a full step and two half steps, relative to
+// the same scales as HardeningSoilIntegrator::NeedsErrorControl in Kratos.
+bool needs_split(Soil old, Soil coarse, Soil fine, HSCard mat)
+{
+    Sym a0=component_slice(old.stress,0), b=component_slice(coarse.stress,0), c=component_slice(fine.stress,0);
+    R scale=max(max(largest(a0.d),largest(a0.o)),max(largest(b.d),largest(b.o)))+mat.shift+floor_pressure;
+    R stress=max(largest(c.d-b.d),largest(c.o-b.o));
+    R shear=max(coarse.kappa.x,scale/mat.e50), cap=max(scale,coarse.cap.x+mat.shift);
+    R tol=R(1)/1000;
+    return stress>tol*scale || abs(fine.kappa.x-coarse.kappa.x)>tol*shear ||
+           abs(fine.cap.x-coarse.cap.x)>tol*cap;
+}
+
+bool integrate(inout Soil s, TensorJet e, HSCard mat, int limit, inout int level, out Sym change)
+{
+    change=Sym(R3(0),R3(0));
+    if (norm2(e).x==0) {
+        Overlay law=overlay(s,e,mat);
+        s.stress=add(s.stress,times(elastic_tensor(e),product(law.stiffness*mat.eur,confinement(s.minor,mat))));
+        return true;
+    }
+    const int total=4096;
+    int pos=0, len=total>>level, completed=0, phase=0;
+    Soil start=s, coarse=s, fine=s;
+    Sym coarse_change=change;
+    while (pos<total) {
+        // A local work limit can request a smaller global increment. Never
+        // accept a partially integrated stress or relax the yield criterion.
+        if (completed>=limit) return false;
+        // Phase 0 tries the full piece. Phases 1 and 2 repeat it in halves to
+        // estimate the error. One call site keeps the generated kernels small.
+        Soil next=s;
+        if (phase==2) next=fine;
+        Sym added=change;
+        R part=R(len)/total;
+        if (phase>0) part*=R(.5);
+        bool ok=advance_soil(next,times(e,scalar(part)),mat,phase==0 && len>1,added);
+        if (phase==0) {
+            if (!ok) {
+                if (len==1) return false;
+                len/=2;
+                continue;
+            }
+            if (len>total/64) {
+                coarse=next;
+                coarse_change=added;
+                phase=1;
+                continue;
+            }
+        } else {
+            if (ok && phase==1) {
+                fine=next;
+                phase=2;
+                continue;
+            }
+            phase=0;
+            if (ok && needs_split(s,coarse,next,mat)) {
+                // Restart at the finer level. Repeating the trial at the
+                // stored level then gives the same result.
+                len/=2;
+                while ((total>>level)>len) ++level;
+                s=start;
+                change=Sym(R3(0),R3(0));
+                pos=0;
+                completed=0;
+                continue;
+            }
+            next=coarse;
+            added=coarse_change;
+        }
+        s=next;
+        change=added;
+        pos+=len;
+        ++completed;
+        len=min(pos & -pos,total>>level);
+    }
+    return true;
+}
+// Engineering shear is halved before updating the physical strain history.
+void main()
+{
+    int i=index1();
+    if (i>=m.points || !in_progress() || ids[PHASE]==BEGIN_STAGE) return;
+    int e=m.elements+ES*ids[m.point_cell+i];
+    if (!live(e) || ids[e+KIND]!=HARDENING) return;
+    int g=geo(e,i-ids[e+IP]), k=ids[e+MAT], prev=state(i,0), next=state(i,1);
+    HSCard mat=HSCard(v[k+E_FIFTY],v[k+E_MOD],v[k+SIN_PHI],v[k+SHIFT],v[k+STRENGTH],
+                            v[k+ALPHA],v[k+ASPECT],v[k+HREF],v[k+RATIO],v[k+G_ZERO],
+                            v[k+TENSION]);
+    rf=v[k+POWER]; nu=v[k+POISSON]; reference_pressure=v[k+PREF];
+    exponent=v[k+EXPONENT]; floor_pressure=v[k+PMIN];
+    slope0=mat.g0>0 ? R(385)/(2000*v[k+GAMMA07]) : R(1);
+    Sym strain=Sym(R3(0),R3(0));
+    for (int j=0;j<ids[e+BINDEX];++j) {
+        R3 b=grad(g,j), u=motion(e,j,m.trial);
+        strain.d-=u*b;
+        strain.d.z-=u.x*hoop(g,i,j);
+        strain.o-=R(.5)*(u.yzx*b.zxy+u.zxy*b.yzx);
+    }
+    // Bit 0 marks a failure. The rest is the bisection level that error
+    // control has reached in this load step. Undoing a split between Newton
+    // iterations would make the stress jump and stall the global solution.
+    int level=ids[PHASE]==RESET_STEP ? 0 : ids[m.invalid+i]>>1;
+    ids[m.invalid+i]=0;
+    int n=tangent_size();
+    for (int first=0;first<(with_tangent()?n:1);first+=3) {
+        Soil s=Soil(lift(Sym(load3(prev),load3(prev+3))),lift(Sym(load3(prev+10),load3(prev+13))),
+                    scalar(v[prev+6]),scalar(v[prev+7]),scalar(v[prev+8]),scalar(v[prev+9]));
+        TensorJet inc=lift(strain);
+        if (first==0) {
+            inc.x.y=1; inc.y.z=1;
+            if (n==3) inc.s.w=R(.5);
+            else inc.z.w=1;
+        } else if (n==4) inc.s.y=R(.5);
+        else { inc.t.y=R(.5); inc.u.z=R(.5); inc.s.w=R(.5); }
+        Sym change;
+        if (!integrate(s,inc,mat,int(v[k+SPLITS]),level,change) || !finite_number(sum3(change.d)+sum3(change.o))) {
+            ids[m.invalid+i]=1+2*level;
+            return;
+        }
+        if (first==0) {
+            Sym stress=component_slice(s.stress,0), h=component_slice(s.h,0);
+            store3(next,stress.d);
+            store3(next+3,stress.o);
+            v[next+6]=s.kappa.x; v[next+7]=s.cap.x; v[next+8]=s.minor.x; v[next+9]=s.minimum.x;
+            store3(next+10,h.d); store3(next+13,h.o);
+            if (v[k+VOID_RATIO]>0)
+                v[next+16]=v[prev+16]+(1+v[prev+16])*exp_minus(-sum3(strain.d));
+            store3(m.change+6*i,change.d);
+            store3(m.change+6*i+3,change.o);
+        }
+        if (with_tangent()) {
+            for (int j=0;j<min(3,n-first);++j) {
+                Sym t=component_slice(s.stress,j+1);
+                int dest=m.tangent+n*n*i+first+j;
+                for (int row=0;row<n;++row) {
+                    R x=row<m.dim+m.axis ? t.d[row] : (m.dim==2 ? t.o.z : t.o[row-3]);
+                    if (!finite_number(x)) ids[m.invalid+i]|=1;
+                    v[dest+row*n]=x;
+                }
+            }
+        }
+    }
+    ids[m.invalid+i]|=2*level;
+}
