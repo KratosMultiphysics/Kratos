@@ -355,6 +355,13 @@ void KratosGeoMechanicsApplication::Register()
     KRATOS_REGISTER_CONDITION("GeoTMicroClimateFluxCondition3D9N", mGeoTMicroClimateFluxCondition3D9N)
 
     // Register Constitutive Laws
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoOriginalCamClayPlaneStrain2DLaw", mOriginalCamClayPlaneStrain2DLaw)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoOriginalCamClayAxisymmetric2DLaw", mOriginalCamClayAxisymmetric2DLaw)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoOriginalCamClay3DLaw", mOriginalCamClay3DLaw)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoModifiedCamClayPlaneStrain2DLaw", mModifiedCamClayPlaneStrain2DLaw)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoModifiedCamClayAxisymmetric2DLaw", mModifiedCamClayAxisymmetric2DLaw)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoModifiedCamClay3DLaw", mModifiedCamClay3DLaw)
+
     KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoLinearElasticPlaneStrain2DLaw", mLinearElasticPlaneStrain2DLaw)
     KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoIncrementalLinearElastic3DLaw", mLinearElastic3DLaw)
 
@@ -393,6 +400,13 @@ void KratosGeoMechanicsApplication::Register()
 
     KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoMohrCoulombLawPlaneStrain", mMohrCoulombLawPlaneStrain)
     KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoMohrCoulombLaw3D", mMohrCoulombLaw3D)
+
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoSoftSoilLawPlaneStrain", mSoftSoilLawPlaneStrain)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoSoftSoilLawAxisymmetric", mSoftSoilLawAxisymmetric)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoSoftSoilLaw3D", mSoftSoilLaw3D)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoSoftSoilCreepLawPlaneStrain", mSoftSoilCreepLawPlaneStrain)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoSoftSoilCreepLawAxisymmetric", mSoftSoilCreepLawAxisymmetric)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoSoftSoilCreepLaw3D", mSoftSoilCreepLaw3D)
     KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoInterfaceCoulombLawPlaneStrain", mInterfaceCoulombLawPlaneStrain)
 
     // Register Variables
@@ -427,6 +441,16 @@ void KratosGeoMechanicsApplication::Register()
     KRATOS_REGISTER_VARIABLE(GEO_MAX_NUMBER_OF_SUB_STEPS)
     KRATOS_REGISTER_VARIABLE(GEO_COMPRESSION_CAP_SIZE)
     KRATOS_REGISTER_VARIABLE(GEO_PRECONSOLIDATION_STRESS)
+
+    // Soft Soil and Soft Soil Creep
+    KRATOS_REGISTER_VARIABLE(GEO_MODIFIED_COMPRESSION_INDEX)
+    KRATOS_REGISTER_VARIABLE(GEO_MODIFIED_SWELLING_INDEX)
+    KRATOS_REGISTER_VARIABLE(GEO_MODIFIED_CREEP_INDEX)
+    KRATOS_REGISTER_VARIABLE(GEO_CREEP_REFERENCE_TIME)
+    KRATOS_REGISTER_VARIABLE(GEO_EQUIVALENT_PRECONSOLIDATION_PRESSURE)
+    KRATOS_REGISTER_VARIABLE(GEO_VOLUMETRIC_CAP_STRAIN)
+    KRATOS_REGISTER_VARIABLE(GEO_VOLUMETRIC_CREEP_STRAIN)
+    KRATOS_REGISTER_VARIABLE(GEO_CREEP_TIME)
     KRATOS_REGISTER_VARIABLE(GEO_CAP_HARDENING_TYPE)
     KRATOS_REGISTER_VARIABLE(GEO_CONTACT_SURFACE_PERIMETER)
 

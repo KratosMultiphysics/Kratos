@@ -108,6 +108,7 @@
 
 // constitutive models
 #include "custom_constitutive/hardening_soil_law.h"
+#include "custom_constitutive/cam_clay_law.h"
 #include "custom_constitutive/incremental_linear_elastic_interface_law.h"
 #include "custom_constitutive/incremental_linear_elastic_law.h"
 #include "custom_constitutive/interface_coulomb_law.h"
@@ -116,6 +117,7 @@
 #include "custom_constitutive/linear_elastic_2D_interface_law.h"
 #include "custom_constitutive/linear_elastic_3D_interface_law.h"
 #include "custom_constitutive/mohr_coulomb_law.h"
+#include "custom_constitutive/soft_soil/soft_soil_law.h"
 #include "custom_constitutive/piecewise_linear_moment_capacity_plane_strain_constitutive_law.h"
 #include "custom_constitutive/plane_strain.h"
 #include "custom_constitutive/small_strain_udsm_2D_interface_law.h"
@@ -968,6 +970,19 @@ private:
         0, Kratos::make_shared<Quadrilateral3D9<NodeType>>(Condition::GeometryType::PointsArrayType(9))};
 
     // constitutive models
+    const Geo::CamClayLaw mOriginalCamClayPlaneStrain2DLaw{
+        Geo::CamClay::Surface::Original, Geo::CamClayLaw::Kinematics::PlaneStrain};
+    const Geo::CamClayLaw mOriginalCamClayAxisymmetric2DLaw{
+        Geo::CamClay::Surface::Original, Geo::CamClayLaw::Kinematics::Axisymmetric};
+    const Geo::CamClayLaw mOriginalCamClay3DLaw{Geo::CamClay::Surface::Original,
+                                                Geo::CamClayLaw::Kinematics::ThreeDimensional};
+    const Geo::CamClayLaw mModifiedCamClayPlaneStrain2DLaw{
+        Geo::CamClay::Surface::Modified, Geo::CamClayLaw::Kinematics::PlaneStrain};
+    const Geo::CamClayLaw mModifiedCamClayAxisymmetric2DLaw{
+        Geo::CamClay::Surface::Modified, Geo::CamClayLaw::Kinematics::Axisymmetric};
+    const Geo::CamClayLaw mModifiedCamClay3DLaw{Geo::CamClay::Surface::Modified,
+                                                Geo::CamClayLaw::Kinematics::ThreeDimensional};
+
     const GeoIncrementalLinearElasticLaw mLinearElasticPlaneStrain2DLaw{std::make_unique<PlaneStrain>()};
     const GeoIncrementalLinearElasticLaw mLinearElastic3DLaw{std::make_unique<ThreeDimensional>()};
 
@@ -1011,6 +1026,13 @@ private:
 
     const MohrCoulombLaw mMohrCoulombLawPlaneStrain{std::make_unique<PlaneStrain>()};
     const MohrCoulombLaw mMohrCoulombLaw3D{std::make_unique<ThreeDimensional>()};
+
+    const SoftSoilLaw mSoftSoilLawPlaneStrain{SoftSoilLaw::Model::RateIndependent, SoftSoilLaw::Dimension::PlaneStrain};
+    const SoftSoilLaw mSoftSoilLawAxisymmetric{SoftSoilLaw::Model::RateIndependent, SoftSoilLaw::Dimension::Axisymmetric};
+    const SoftSoilLaw mSoftSoilLaw3D{SoftSoilLaw::Model::RateIndependent, SoftSoilLaw::Dimension::ThreeD};
+    const SoftSoilLaw mSoftSoilCreepLawPlaneStrain{SoftSoilLaw::Model::Creep, SoftSoilLaw::Dimension::PlaneStrain};
+    const SoftSoilLaw mSoftSoilCreepLawAxisymmetric{SoftSoilLaw::Model::Creep, SoftSoilLaw::Dimension::Axisymmetric};
+    const SoftSoilLaw mSoftSoilCreepLaw3D{SoftSoilLaw::Model::Creep, SoftSoilLaw::Dimension::ThreeD};
 
     const InterfaceCoulombLaw mInterfaceCoulombLawPlaneStrain{std::make_unique<InterfacePlaneStrain>()};
 

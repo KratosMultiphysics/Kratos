@@ -8,6 +8,7 @@ import KratosMultiphysics.KratosUnittest as KratosUnittest
 from excavation_tests.test_excavation import KratosGeoMechanicsExcavationTests
 from test_interface import KratosGeoMechanicsInterfaceTests
 from test_reset_totals import KratosGeoMechanicsResetTotalsTests
+from test_soft_soil import TestSoftSoil
 from nodal_concentrated_element_multi_stage.test_multi_stage_nodal_concentrated_element import KratosGeoMechanicsMultiStageNodalConcentratedElementTests
 from test_benchmark_set_1 import KratosGeoMechanicsBenchmarkSet1
 from test_benchmark_set_2 import KratosGeoMechanicsBenchmarkSet2
@@ -34,6 +35,7 @@ from test_hardening_soil_small_strain import (
     KratosGeoMechanicsHardeningSoilSmallStrainTests, KratosGeoMechanicsHardeningSoilSmallStrainValidationTests)
 from test_hardening_soil_validation import KratosGeoMechanicsHardeningSoilValidationTests
 from test_hardening_soil_footing import KratosGeoMechanicsHardeningSoilFootingTests
+from cam_clay_tests.test_cam_clay import KratosGeoMechanicsCamClayTests
 from parameter_field.test_parameter_field import KratosGeoMechanicsParameterFieldTests
 from normal_load_on_1d_element.test_normal_load_on_1d_element import KratosGeoMechanicsNormalLoad1DTests
 from k0_procedure_process.test_k0_procedure_process import KratosGeoMechanicsK0ProcedureProcessTests
@@ -105,6 +107,7 @@ def AssembleTestSuites():
     small_test_cases = [
                         KratosGeoMechanicsExcavationTests,
                         KratosGeoMechanicsResetTotalsTests,
+                        TestSoftSoil,
                         KratosGeoMechanicsMultiStageNodalConcentratedElementTests,
                         KratosGeoMechanicsSoilStructureInteractionTests,
                         KratosGeoMechanicsWaterPressureTests,
@@ -117,6 +120,7 @@ def AssembleTestSuites():
                         KratosGeoMechanicsLabElementTests,
                         KratosGeoMechanicsHardeningSoilStageTests,
                         KratosGeoMechanicsHardeningSoilSmallStrainTests,
+                        KratosGeoMechanicsCamClayTests,
                         KratosGeoMechanicsParameterFieldTests,
                         KratosGeoMechanicsNormalLoad1DTests,
                         KratosGeoMechanicsK0ProcedureProcessTests,

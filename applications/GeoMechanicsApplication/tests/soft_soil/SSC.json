@@ -1,0 +1,41 @@
+{
+    "properties": [
+        {
+            "model_part_name": "PorousDomain.Soil",
+            "properties_id": 1,
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoSoftSoilCreepLawPlaneStrain"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "FULLY_COUPLED",
+                    "DENSITY_SOLID": 2.65,
+                    "DENSITY_WATER": 1.0,
+                    "POROSITY": 0.4,
+                    "BULK_MODULUS_SOLID": 1000000000.0,
+                    "BULK_MODULUS_FLUID": 2200000.0,
+                    "BIOT_COEFFICIENT": 1.0,
+                    "DYNAMIC_VISCOSITY": 1.0,
+                    "PERMEABILITY_XX": 0.0001,
+                    "PERMEABILITY_YY": 0.0001,
+                    "PERMEABILITY_XY": 0.0,
+                    "INITIAL_STRESS_VECTOR": [
+                        -100.0,
+                        -100.0,
+                        -100.0,
+                        0.0
+                    ],
+                    "GEO_MODIFIED_COMPRESSION_INDEX": 0.105,
+                    "GEO_MODIFIED_SWELLING_INDEX": 0.016,
+                    "POISSON_RATIO": 0.25,
+                    "GEO_FRICTION_ANGLE": 30.0,
+                    "GEO_DILATANCY_ANGLE": 0.0,
+                    "GEO_COHESION": 0.0,
+                    "GEO_MODIFIED_CREEP_INDEX": 0.004,
+                    "GEO_CREEP_REFERENCE_TIME": 1.0,
+                    "GEO_COMPRESSION_CAP_SIZE": 1.65
+                }
+            }
+        }
+    ]
+}
