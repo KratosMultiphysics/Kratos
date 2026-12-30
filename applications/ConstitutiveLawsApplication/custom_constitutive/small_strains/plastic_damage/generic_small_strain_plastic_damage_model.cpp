@@ -483,7 +483,7 @@ bool GenericSmallStrainPlasticDamageModel<TPlasticityIntegratorType, TDamageInte
 template <class TPlasticityIntegratorType, class TDamageIntegratorType>
 bool GenericSmallStrainPlasticDamageModel<TPlasticityIntegratorType, TDamageIntegratorType>::Has(const Variable<Matrix>& rThisVariable)
 {
-    return BaseType::Has(rThisVariable);
+    return rThisVariable == PLASTIC_STRAIN_TENSOR || BaseType::Has(rThisVariable);
 }
 
 /***********************************************************************************/

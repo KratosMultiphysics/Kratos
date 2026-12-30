@@ -405,6 +405,79 @@ KRATOS_TEST_CASE_IN_SUITE(RuleOfMixturesConstitutiveLawTetrahedronThreeLayers, K
     }
 }
 
+KRATOS_TEST_CASE_IN_SUITE(ParallelRuleOfMixturesCombinesStoredMatrices, KratosConstitutiveLawsWithStructuralElementsSuite)
+{
+    Model model;
+    auto& r_model_part = model.CreateModelPart("Main");
+    const Tetrahedra3D4<Node> geometry(
+        r_model_part.CreateNewNode(1, 0.0, 0.0, 0.0),
+        r_model_part.CreateNewNode(2, 1.0, 0.0, 0.0),
+        r_model_part.CreateNewNode(3, 0.0, 1.0, 0.0),
+        r_model_part.CreateNewNode(4, 0.0, 0.0, 1.0));
+
+    Properties mixture_properties(1);
+    const auto add_layer = [&mixture_properties](ModelPart::IndexType Id, const ConstitutiveLaw& rLaw) {
+        const auto p_properties = Kratos::make_shared<Properties>(Id);
+        p_properties->SetValue(CONSTITUTIVE_LAW, rLaw.Clone());
+        p_properties->SetValue(YOUNG_MODULUS, 210e9);
+        p_properties->SetValue(POISSON_RATIO, 0.3);
+        p_properties->SetValue(YIELD_STRESS, 3e6);
+        mixture_properties.AddSubProperties(p_properties);
+    };
+    const auto& r_elastic_law = KratosComponents<ConstitutiveLaw>::Get("LinearElastic3DLaw");
+    const auto& r_kinematic_law = KratosComponents<ConstitutiveLaw>::Get("SmallStrainKinematicPlasticity3DVonMisesVonMises");
+    const auto& r_isotropic_law = KratosComponents<ConstitutiveLaw>::Get("SmallStrainIsotropicPlasticity3DVonMisesVonMises");
+    const auto& r_plastic_damage_law = KratosComponents<ConstitutiveLaw>::Get("SmallStrainPlasticDamageModel3DVonMisesVonMisesVonMises");
+    add_layer(11, r_elastic_law);
+    add_layer(12, r_kinematic_law);
+    add_layer(13, r_isotropic_law);
+    add_layer(14, r_plastic_damage_law);
+
+    const auto& r_registered_mixture = KratosComponents<ConstitutiveLaw>::Get("ParallelRuleOfMixturesLaw3D");
+    const auto p_law = r_registered_mixture.Create(Parameters(R"({"combination_factors": [1.0, 2.0, 3.0, 2.0]})"));
+    p_law->InitializeMaterial(mixture_properties, geometry, ScalarVector(4, 0.25));
+
+    auto* p_mixture = dynamic_cast<ParallelRuleOfMixturesLaw<3>*>(p_law.get());
+    ASSERT_NE(p_mixture, nullptr);
+    const auto& r_layers = p_mixture->GetConstitutiveLaws();
+    ASSERT_EQ(r_layers.size(), 4);
+    KRATOS_EXPECT_FALSE(r_layers[0]->Has(PLASTIC_STRAIN_TENSOR));
+    KRATOS_EXPECT_TRUE(r_layers[2]->Has(PLASTIC_STRAIN_TENSOR));
+    KRATOS_EXPECT_TRUE(r_layers[3]->Has(PLASTIC_STRAIN_TENSOR));
+    KRATOS_EXPECT_TRUE(p_mixture->Has(PLASTIC_STRAIN_TENSOR));
+    const auto& r_process_info = r_model_part.GetProcessInfo();
+    Vector first_strain = ZeroVector(6);
+    first_strain[0] = 0.1;
+    first_strain[1] = -0.1;
+    first_strain[3] = 0.04;
+    r_layers[1]->SetValue(PLASTIC_STRAIN_VECTOR, first_strain, r_process_info);
+    Vector second_strain = ZeroVector(6);
+    second_strain[0] = 0.04;
+    second_strain[2] = -0.04;
+    second_strain[5] = 0.08;
+    r_layers[2]->SetValue(PLASTIC_STRAIN_VECTOR, second_strain, r_process_info);
+    r_layers[3]->SetValue(PLASTIC_STRAIN_VECTOR, second_strain, r_process_info);
+
+    // The elastic layer contributes no value. The plastic layers retain their mixture weights.
+    Matrix expected = ZeroMatrix(3, 3);
+    expected(0, 0) = 0.05;
+    expected(1, 1) = -0.025;
+    expected(2, 2) = -0.025;
+    expected(0, 1) = expected(1, 0) = 0.005;
+    expected(0, 2) = expected(2, 0) = 0.025;
+    Matrix output;
+    p_mixture->GetValue(PLASTIC_STRAIN_TENSOR, output);
+    ASSERT_EQ(output.size1(), expected.size1());
+    ASSERT_EQ(output.size2(), expected.size2());
+    KRATOS_EXPECT_MATRIX_NEAR(output, expected, 1e-12);
+
+    output = ScalarMatrix(2, 2, 1.0);
+    p_mixture->GetValue(PLASTIC_STRAIN_TENSOR, output);
+    ASSERT_EQ(output.size1(), expected.size1());
+    ASSERT_EQ(output.size2(), expected.size2());
+    KRATOS_EXPECT_MATRIX_NEAR(output, expected, 1e-12);
+}
+
 KRATOS_TEST_CASE_IN_SUITE(ParallelRuleOfMixturesClonePreservesIndependentLayerHistory, KratosConstitutiveLawsFastSuite)
 {
     Model model;
