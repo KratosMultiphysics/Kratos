@@ -23,11 +23,15 @@ Geometry<Node>::GeometriesArrayType PointsGenerator::operator()(const Geometry<N
 
 Geometry<Node>::GeometriesArrayType EdgesGenerator::operator()(const Geometry<Node>& rGeometry) const
 {
+    if (rGeometry.LocalSpaceDimension() < 1) return {};
+
     return rGeometry.GenerateEdges();
 }
 
 Geometry<Node>::GeometriesArrayType FacesGenerator::operator()(const Geometry<Node>& rGeometry) const
 {
+    if (rGeometry.LocalSpaceDimension() < 2) return {};
+
     try {
         return rGeometry.GenerateFaces();
     } catch (const Exception&) {

@@ -202,6 +202,26 @@ TEST_F(KratosGeoMechanicsFastSuiteWithoutKernel, FindNeighboursWithMultipleNeigh
                                    [](const auto& element) { return element->GetId() == 2; }))
 }
 
+KRATOS_TEST_CASE_IN_SUITE(FindNeighboursWithElementsOfLowerDimension, KratosGeoMechanicsFastSuite)
+{
+    Model model;
+    auto& r_model_part = ModelSetupUtilities::CreateModelPartWithASingle3D4NElement(model);
+    auto  p_properties = r_model_part.pGetProperties(0);
+    using NodeIds = std::vector<ModelPart::IndexType>;
+    r_model_part.CreateNewElement("PointElement3D1N", 2, NodeIds{1}, p_properties);
+    r_model_part.CreateNewElement("LineElement3D2N", 3, NodeIds{1, 4}, p_properties);
+    r_model_part.CreateNewCondition("LineCondition3D2N", 1, NodeIds{1, 2}, p_properties);
+    r_model_part.CreateNewCondition("SurfaceCondition3D3N", 2, NodeIds{1, 3, 2}, p_properties);
+
+    FindNeighbourElementsOfConditionsProcess(r_model_part).Execute();
+
+    for (const auto& r_condition : r_model_part.Conditions()) {
+        const auto& r_neighbours = r_condition.GetValue(NEIGHBOUR_ELEMENTS);
+        ASSERT_EQ(r_neighbours.size(), 1);
+        KRATOS_EXPECT_EQ(r_neighbours[0].GetId(), 1);
+    }
+}
+
 KRATOS_TEST_CASE_IN_SUITE(CheckInfoFindNeighbourElementsOfConditionsProcess, KratosGeoMechanicsFastSuiteWithoutKernel)
 {
     // Arrange
