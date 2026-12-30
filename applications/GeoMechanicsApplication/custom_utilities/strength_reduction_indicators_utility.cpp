@@ -142,8 +142,8 @@ Matrix CalculateInverseElasticMatrix(const Element& rElement, std::size_t Stress
         << " must contain YOUNG_MODULUS and POISSON_RATIO to compute the elastic energy." << std::endl;
 
     const auto [youngs_modulus, poissons_ratio] =
-        ConstitutiveLawUtilities::GetOrCalculateElasticProperties(r_properties);
-    const auto elastic_matrix = ConstitutiveLawUtilities::MakeContinuumElasticConstitutiveTensor(
+        GeoMechanicsConstitutiveLawUtilities::GetOrCalculateElasticProperties(r_properties);
+    const auto elastic_matrix = GeoMechanicsConstitutiveLawUtilities::MakeContinuumElasticConstitutiveTensor(
         youngs_modulus, poissons_ratio, StressVectorSize, number_of_normal_components);
 
     auto   result      = Matrix{};

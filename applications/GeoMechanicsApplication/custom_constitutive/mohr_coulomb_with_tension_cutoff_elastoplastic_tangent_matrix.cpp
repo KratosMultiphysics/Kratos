@@ -167,7 +167,7 @@ int MohrCoulombWithTensionCutOffElastoPlasticTangentMatrix::Check(const Properti
     const auto result = ConstitutiveLaw::Check(rMaterialProperties, rElementGeometry, rCurrentProcessInfo);
 
     const CheckProperties check_properties(rMaterialProperties, "property", CheckProperties::Bounds::AllInclusive);
-    if (ConstitutiveLawUtilities::WantTensionCutOff(rMaterialProperties)) {
+    if (GeoMechanicsConstitutiveLawUtilities::WantTensionCutOff(rMaterialProperties)) {
         check_properties.Check(
             GEO_TENSILE_STRENGTH,
             rMaterialProperties[GEO_COHESION] /

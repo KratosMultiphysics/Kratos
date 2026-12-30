@@ -654,7 +654,7 @@ void ApplyIncrementalCPhiReductionProcess::ApplyReduction()
 
 double ApplyIncrementalCPhiReductionProcess::GetAndCheckCohesion(const Properties& rProperties)
 {
-    const auto cohesion = ConstitutiveLawUtilities::GetCohesion(rProperties);
+    const auto cohesion = GeoMechanicsConstitutiveLawUtilities::GetCohesion(rProperties);
     KRATOS_ERROR_IF(cohesion < 0.0) << "Cohesion must not be negative: " << cohesion << std::endl;
     return cohesion;
 }
@@ -662,7 +662,7 @@ double ApplyIncrementalCPhiReductionProcess::GetAndCheckCohesion(const Propertie
 double ApplyIncrementalCPhiReductionProcess::GetAndCheckFrictionAngle(
     const Properties& rProperties, IndexType PropertyId)
 {
-    const auto friction_angle = ConstitutiveLawUtilities::GetFrictionAngleInDegrees(rProperties);
+    const auto friction_angle = GeoMechanicsConstitutiveLawUtilities::GetFrictionAngleInDegrees(rProperties);
     KRATOS_ERROR_IF(friction_angle < 0.0 || friction_angle > 90.0)
         << "Friction angle in properties " << PropertyId << " is outside [0, 90] degrees: "
         << friction_angle << std::endl;
