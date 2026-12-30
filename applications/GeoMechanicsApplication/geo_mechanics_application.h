@@ -107,6 +107,7 @@
 #include "custom_elements/three_dimensional_stress_state.h"
 
 // constitutive models
+#include "custom_constitutive/cam_clay_law.h"
 #include "custom_constitutive/incremental_linear_elastic_interface_law.h"
 #include "custom_constitutive/incremental_linear_elastic_law.h"
 #include "custom_constitutive/interface_coulomb_law.h"
@@ -967,6 +968,19 @@ private:
         0, Kratos::make_shared<Quadrilateral3D9<NodeType>>(Condition::GeometryType::PointsArrayType(9))};
 
     // constitutive models
+    const Geo::CamClayLaw mOriginalCamClayPlaneStrain2DLaw{
+        Geo::CamClay::Surface::Original, Geo::CamClayLaw::Kinematics::PlaneStrain};
+    const Geo::CamClayLaw mOriginalCamClayAxisymmetric2DLaw{
+        Geo::CamClay::Surface::Original, Geo::CamClayLaw::Kinematics::Axisymmetric};
+    const Geo::CamClayLaw mOriginalCamClay3DLaw{Geo::CamClay::Surface::Original,
+                                                Geo::CamClayLaw::Kinematics::ThreeDimensional};
+    const Geo::CamClayLaw mModifiedCamClayPlaneStrain2DLaw{
+        Geo::CamClay::Surface::Modified, Geo::CamClayLaw::Kinematics::PlaneStrain};
+    const Geo::CamClayLaw mModifiedCamClayAxisymmetric2DLaw{
+        Geo::CamClay::Surface::Modified, Geo::CamClayLaw::Kinematics::Axisymmetric};
+    const Geo::CamClayLaw mModifiedCamClay3DLaw{Geo::CamClay::Surface::Modified,
+                                                Geo::CamClayLaw::Kinematics::ThreeDimensional};
+
     const GeoIncrementalLinearElasticLaw mLinearElasticPlaneStrain2DLaw{std::make_unique<PlaneStrain>()};
     const GeoIncrementalLinearElasticLaw mLinearElastic3DLaw{std::make_unique<ThreeDimensional>()};
 

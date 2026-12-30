@@ -779,55 +779,198 @@ If the curvature is reduced significantly like it is shown on this picture
 <img src="documentation_data/pwlmc3.svg">
 then the moment is decreased until point B, which is mirrored point A, then the  moment follows the mirrored backbone curve.
 
-## 4. Modified Cam Clay at a material point
+## 4. Original and Modified Cam Clay
 
-`Geo::ModifiedCamClay::Integrate` takes a committed effective stress, a positive
-preconsolidation pressure $p_c$ and a small strain increment. It returns a new
-state and the derivative of its stress with respect to that increment. Reuse the
-committed state for each trial and accept the returned state only after convergence.
-This C++ update does not yet have an element or material-file interface.
+Both laws integrate **effective Cauchy stress** at infinitesimal strain. Original Cam Clay
+(CC) has a logarithmic yield surface with a corner. Modified Cam Clay (MCC) has an
+elliptical surface. They share [a six-component update](cam_clay.cpp) and
+[a U–Pw adapter](cam_clay_law.cpp). The [ModifiedCamClay](modified_cam_clay.h)
+material-point interface remains available. The models are isotropic and rate
+independent. Hydraulic consolidation is possible in coupled analyses. Neither law
+includes intrinsic creep, a tension extension, a separate failure cone or anisotropy.
 
-Stress and strain use tension-positive Voigt order $(xx,yy,zz,xy,yz,xz)$ with
-engineering shear strains. Pressure $p=-\mathrm{tr}(\boldsymbol{\sigma}')/3$
-and volumetric compression $\Delta v=-\mathrm{tr}(\Delta\boldsymbol{\varepsilon})$
-are positive in compression. With deviatoric stress $\mathbf{s}$, define
-$q=\sqrt{3\mathbf{s}:\mathbf{s}/2}$. Start at $p>0$ with
-$f=(q/M)^2+p(p-p_c)\leq 0$.
+### 4.1 Selecting a law
 
-| Material property | Meaning |
-| --- | --- |
-| `CRITICAL_STATE_LINE` | Critical state slope $M>0$ |
-| `SHEAR_MODULUS` | Constant shear modulus $G>0$, in the same units as pressure |
-| `NORMAL_COMPRESSION_SLOPE` | Virgin compression slope $\lambda^*$ |
-| `SWELLING_SLOPE` | Elastic unloading and reloading slope $0<\kappa^*<\lambda^*$ |
+| Element kinematics and example | Original Cam Clay | Modified Cam Clay |
+| --- | --- | --- |
+| [Plane strain, confined compression](../tests/cam_clay_tests/plane_strain) | `GeoOriginalCamClayPlaneStrain2DLaw` | `GeoModifiedCamClayPlaneStrain2DLaw` |
+| [Axisymmetric, sealed triaxial](../tests/cam_clay_tests/axisymmetric) | `GeoOriginalCamClayAxisymmetric2DLaw` | `GeoModifiedCamClayAxisymmetric2DLaw` |
+| [3D, drained triaxial](../tests/cam_clay_tests/three_dimensional) | `GeoOriginalCamClay3DLaw` | `GeoModifiedCamClay3DLaw` |
 
-Both slopes measure volumetric strain per unit change in natural log pressure.
-Divide conventional specific-volume slopes by the reference specific volume
-to obtain these small-strain parameters.
+Each example contains a mesh, a project and two complete material files. With the
+GeoMechanics and LinearSolvers applications available, run this Python snippet
+from any of the three example directories. The examples use metres, kPa and seconds.
 
-The elastic predictor uses $p_t=p_n\exp(\Delta v/\kappa^*)$ and
-$\mathbf{s}_t=\mathbf{s}_n+2G\,\mathrm{dev}(\Delta\boldsymbol{\varepsilon})$.
-An admissible predictor leaves $p_c$ unchanged. Otherwise, backward Euler
-evaluates associated flow at the end of the step. The plastic volume increment
-$x$ and multiplier $\gamma\geq 0$ satisfy
+```python
+from pathlib import Path
+import KratosMultiphysics as KM
+import KratosMultiphysics.GeoMechanicsApplication as Geo
+from KratosMultiphysics.GeoMechanicsApplication.geomechanics_analysis import GeoMechanicsAnalysis
 
-```math
-x=\gamma(2p-p_c),\qquad
-p=p_t\exp(-x/\kappa^*),\qquad
-p_c=p_{c,n}\exp\!\left(\frac{x}{\lambda^*-\kappa^*}\right),\qquad
-\mathbf{s}=\frac{\mathbf{s}_t}{1+6G\gamma/M^2},\qquad f=0.
+for variant in ("CC", "MCC"):
+    settings = KM.Parameters(Path("ProjectParameters.json").read_text(encoding="utf-8"))
+    materials = settings["solver_settings"]["material_import_settings"]
+    materials["materials_filename"].SetString(f"MaterialParameters_{variant}.json")
+    model = KM.Model()
+    GeoMechanicsAnalysis(model, settings).Run()
+    domain = model["PorousDomain"]
+    element = domain.GetElement(1)
+    for variable in (KM.CAUCHY_STRESS_VECTOR, Geo.GEO_PRECONSOLIDATION_STRESS):
+        print(variant, variable.Name(), element.CalculateOnIntegrationPoints(variable, domain.ProcessInfo))
 ```
 
-The return solves a scalar equation in $r=q/(Mp)$ using $p_c=p(1+r^2)$.
-For $r<1$ the cap expands, for $r>1$ it contracts, and at $r=1$ the material
-flows at constant volume. Implicit differentiation of the flow and yield
-equations in $p$ and $\gamma$ gives the consistent tangent. There is no internal
-substepping.
+### 4.2 Inputs and conventions
 
-The [material-point tests](../tests/cpp_tests/custom_constitutive/test_modified_cam_clay.cpp)
-check the two logarithmic compression slopes, a prescribed drained triaxial
-endpoint, and [Wood's undrained stress path](https://docs.itascacg.com/itasca910/flac3d/zone/test3d/VerificationProblems/TriaxialCompressionTest/TriaxialCompressionTest.html)
-at initial overconsolidation ratios of 1.6, 2 and 8.
+Use consistent stress units for stresses, moduli and the cap. Use a small-strain
+U–Pw element with `GEO_DRAINAGE_TYPE` set to `FULLY_COUPLED`. Impose drainage by
+prescribing water pressure where appropriate. For an undrained test seal the boundaries.
+The constitutive law receives effective stress. The element handles water pressure and
+the total traction. Kratos uses negative water pressure for positive pore pressure here.
+
+| Property | Meaning and range |
+| --- | --- |
+| `CRITICAL_STATE_LINE` | Critical slope $M=q/p>0$ at critical state, dimensionless |
+| `NORMAL_COMPRESSION_SLOPE` | Virgin compression slope $\lambda^*>0$ |
+| `SWELLING_SLOPE` | Elastic slope $0<\kappa^*<\lambda^*$ |
+| `SHEAR_MODULUS` or `POISSON_RATIO` | Supply exactly one. Constant $G>0$ or $-1<\nu<0.5$ |
+| `PRE_CONSOLIDATION_STRESS` | Initial isotropic cap intercept $p_{c,0}>0$ |
+| `INITIAL_STRESS_VECTOR` | Optional initial effective stress in the element's Voigt order. Required if the element supplies zero stress and there is no imported state |
+| `GEO_MAX_NUMBER_OF_SUB_STEPS` | Optional positive integer limit per update, default 64 |
+
+Normal stresses and strains are tension positive. Stress shears are tensor components
+and strain shears are engineering shears $\gamma_{ij}=2\varepsilon_{ij}$.
+Use $(xx,yy,zz,xy,yz,xz)$ in 3D, $(xx,yy,zz,xy)$ in plane strain and
+$(rr,zz,\theta\theta,rz)$ for an axis of revolution along the vertical coordinate.
+Retain the third normal stress in both 2D cases. Its conjugate strain is zero in
+plane strain and the hoop strain in axisymmetry. Define
+
+```math
+p=-\mathrm{tr}(\boldsymbol\sigma')/3,\qquad
+\mathbf{s}=\boldsymbol\sigma'+p\mathbf{I},\qquad
+q=\sqrt{3\mathbf{s}:\mathbf{s}/2},\qquad
+\Delta\varepsilon_v=-\mathrm{tr}(\Delta\boldsymbol\varepsilon).
+```
+
+Thus $p$ is positive in compression and the tensor contraction counts shears twice.
+In conventional triaxial compression $q=\sigma'_r-\sigma'_a$. Start at $p>0$ and
+$F\le0$ for the selected surface. At isotropic confinement $p_0$ use
+$p_{c,0}=\mathrm{OCR}\,p_0$ for an isotropic overconsolidation ratio. With initial
+shear, convert the stress history to an isotropic intercept on the chosen locus.
+
+The slopes measure compressive volume strain per unit **natural log** pressure ratio.
+For conventional slopes in specific volume $v=1+e$, take the reference value
+$v_0=1+e_0$ and use $\lambda^*=\lambda/v_0$, $\kappa^*=\kappa/v_0$.
+Convert an index per $\log_{10}p$ to one per $\ln p$ by dividing by $\ln 10$ first.
+Set the element's initial `POROSITY` to $e_0/v_0$. For instance, $e_0=1$,
+$\lambda=0.12$ and $\kappa=0.02$ give porosity 0.5 and slopes 0.06 and 0.01.
+This small-strain mapping fixes $v_0$. An evolving-volume formulation would need
+the changing $v$ in $-dv/v$. The law does not rescale the slopes as porosity changes.
+
+The bulk modulus is $K=p/\kappa^*$. To transfer $\nu$ to a fixed shear modulus,
+use $G=3K_{\mathrm{ref}}(1-2\nu)/[2(1+\nu)]$ with $K_{\mathrm{ref}}=p_0/\kappa^*$ the initial **bulk modulus**.
+Alternatively `POISSON_RATIO` applies this relation to the mean pressure over the
+elastic pressure change of each substep, so the stress stays nearly continuous when the number
+of substeps changes. In Chapter 6, Section 6.2, Eq. 6.7, Schofield & Wroth (1968) neglect
+recoverable shear strain. Both finite-$G$ options extend that idealization for
+displacement-based analysis. They preserve the original CC locus and associated flow.
+
+### 4.3 Yield, normality and hardening
+
+For compressive volume strain and its work-conjugate shear measure, normality gives
+$dq/dp=-d\varepsilon_v^p/d\varepsilon_s^p$ along a fixed cap. The CC flow ratio
+$M-q/p$ gives $d(q/p)=-M\,d\ln p$. The MCC ratio
+$(M^2-(q/p)^2)/(2q/p)$ gives $d(q^2/p)=-M^2\,dp$.
+Integrating from $(p_c,0)$ yields the following functions and their gradients
+in $(p,q,p_c)$.
+
+```math
+\begin{aligned}
+ F_\mathrm{CC} &= q+Mp\ln(p/p_c),&
+ \nabla F_\mathrm{CC} &= (M[1+\ln(p/p_c)],\,1,\,-Mp/p_c),\\
+ F_\mathrm{MCC} &= (q/M)^2+p(p-p_c),&
+ \nabla F_\mathrm{MCC} &= (2p-p_c,\,2q/M^2,\,-p).
+\end{aligned}
+```
+
+On a smooth branch the plastic increments are a nonnegative multiple of
+$(F_p,F_q)$. The tensor stress gradients are $-\mathbf I/3$ for $p$ and $3\mathbf s/(2q)$
+for $q>0$. Both surfaces meet the pressure axis at $p=p_c$. At $q=Mp$ their
+critical pressure ratios $p/p_c$ are $\exp(-1)$ and $1/2$ respectively.
+At $p=p_c/2$, $q=0.4Mp_c$ lies outside CC and inside MCC.
+
+For plastic volume increment $x$ the cap evolves as
+$p_c=p_{c,n}\exp[x/(\lambda^*-\kappa^*)]$. Wet-side flow hardens the soil,
+dry-side flow softens it and critical flow leaves the cap fixed.
+
+### 4.4 Implicit update and tangent
+
+For each piece form $p_t=p_n\exp(\Delta\varepsilon_v/\kappa^*)$ and
+$\mathbf s_t=\mathbf s_n+2G\,\mathrm{dev}(\Delta\boldsymbol\varepsilon)$.
+An admissible predictor keeps the cap fixed. Otherwise use backward Euler.
+With $r=q/(Mp)$, write $p_c=p\exp L(r)$ and
+$B x=M A\Delta\varepsilon_s^p$. The surface-specific terms in `flow` are given below.
+
+| Law | $L$ | $A$ | $B$ |
+| --- | --- | --- | --- |
+| CC | $r$ | $1-r$ | $1$ |
+| MCC | $\ln(1+r^2)$ | $1-r^2$ | $2r$ |
+
+Let $z=q_t/M$, $H=3G/M^2$ and $c=\kappa^*(\lambda^*-\kappa^*)/\lambda^*$.
+Eliminating $p_c$ and $x$ leaves one scalar consistency equation.
+
+```math
+x=c[\ln(p_t/p_{c,n})+L(r)],\quad p=p_t\exp(-x/\kappa^*),\quad
+R=(z-pr)A-HBx=0,\qquad \mathbf s=(pr/z)\mathbf s_t.
+```
+
+The sign of $x(1)$ selects the hardening or softening bracket. The flow error
+uses the component perpendicular to $(B,A)$ scaled by $\max(p_t,z)$.
+At the CC corner take $r=0$, $p=p_c$ and $\mathbf s=0$ if $x(0)\ge0$ and
+$z\le Hx(0)$. This normal cone includes hydrostatic compression without assigning
+a shear direction. At the smooth MCC hydrostatic return the limiting shear
+reduction factor is $p/[p+2Hx(0)]$.
+
+The update uses equal pieces, enough to limit $|\Delta\varepsilon_v|/\kappa^*$
+to 2 and the equivalent deviatoric strain to $\lambda^*$ per piece. It rejects
+an excessive count, invalid state or failed return. Retry from the committed state
+with a smaller increment. For each column, implicit differentiation gives
+$dr=-dR|_{r\ \mathrm{fixed}}/R_r$. The derivative of stress, cap and any pressure
+dependence of $G$ propagates through all pieces. The result is a branch tangent.
+Check one-sided responses at yield, the CC corner boundary and changes in piece count.
+
+### 4.5 State and verification
+
+`CalculateMaterialResponseCauchy` evaluates trials from the last finalized strain
+and history. `FinalizeMaterialResponseCauchy` recomputes and commits the accepted
+increment. At initialization a nonzero element stress takes precedence, followed
+by the stress in an imported state and then the card. The preconsolidation
+pressure comes from the imported state, or from the card if there is none. The
+resulting stress must lie inside or on the yield surface. A new stage can thus
+reset displacements while preserving hardening and adopt a stress replaced by
+the K0 procedure. A stress written to the element after initialization reaches
+the law at the next stage only.
+
+Request `CAUCHY_STRESS_VECTOR` and `GEO_PRECONSOLIDATION_STRESS` at integration
+points. `STATE_VARIABLES` packs version 1, surface code (0 CC, 1 MCC), kinematics
+(1 plane strain, 2 axisymmetric, 3 3D), $p_c$ and the effective stress vector.
+Only import a matching layout before initialization. A serialized law also carries
+the finalized strain. Use a compatible build for disk restarts. The restart tests
+depend on the condition and axisymmetric integration fixes in
+[#15139](https://github.com/KratosMultiphysics/Kratos/pull/15139) and
+[#15084](https://github.com/KratosMultiphysics/Kratos/pull/15084).
+
+See the [original MCC controls](../tests/cpp_tests/custom_constitutive/test_modified_cam_clay.cpp),
+[family checks](../tests/cpp_tests/custom_constitutive/test_cam_clay.cpp),
+[history tests](../tests/cpp_tests/custom_constitutive/test_cam_clay_law.cpp)
+and [element and restart examples](../tests/cam_clay_tests/test_cam_clay.py).
+The accompanying parameters illustrate the equations and require independent
+calibration for a particular soil.
+
+The theory follows Schofield & Wroth, *Critical State Soil Mechanics* (1968),
+Chapter 6, and the MCC formulation attributed to [Roscoe & Burland (1968)](https://trid.trb.org/View/124868).
+The equation cross-checks use [Tam (1992)](https://openaccess.city.ac.uk/id/eprint/7885/),
+Eqs. 2.30–2.31 and Appendices 1–2, and [Brinkgreve (1994)](https://repository.tudelft.nl/record/uuid:6738de62-4dde-45b0-b3bd-3635504767c2),
+Section 4.1. The scalar reduction builds on [#15119](https://github.com/KratosMultiphysics/Kratos/pull/15119).
 
 ## References
 <a id="1">[1]</a> Schanz, T., Vermeer, P.A., and Bonnier, P.G., 1999. The hardening soil model: formulation and verification. Beyond 2000 in computational geotechnics.

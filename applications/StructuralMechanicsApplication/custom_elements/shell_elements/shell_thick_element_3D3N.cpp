@@ -373,7 +373,7 @@ void ShellThickElement3D3N<TKinematics>::CalculateLaminaStrains(CalculationData&
     //strain (2xtensorial shear)
 
     // Get ply thicknesses
-    Vector ply_thicknesses = Vector(section->NumberOfPlies(), 0.0);
+    Vector ply_thicknesses = ZeroVector(section->NumberOfPlies());
     section->GetPlyThicknesses(GetProperties(), ply_thicknesses);
 
     // Resize output vector. 2 Surfaces for each ply
@@ -484,13 +484,13 @@ double ShellThickElement3D3N<TKinematics>::CalculateTsaiWuPlaneStress(const Calc
     bool disable_in_plane_interaction = false;
 
     // First, F_i
-    Vector F_i = Vector(3, 0.0);
+    Vector F_i = ZeroVector(3);
     F_i[0] = 1.0 / rLamina_Strengths(0, 0) - 1.0 / rLamina_Strengths(0, 1);
     F_i[1] = 1.0 / rLamina_Strengths(0, 2) - 1.0 / rLamina_Strengths(1, 0);
     F_i[2] = 0.0;
 
     // Second, F_ij
-    Matrix F_ij = Matrix(5, 5, 0.0);
+    Matrix F_ij = ZeroMatrix(5, 5);
     F_ij.clear();
     F_ij(0, 0) = 1.0 / rLamina_Strengths(0, 0) / rLamina_Strengths(0, 1);    // 11
     F_ij(1, 1) = 1.0 / rLamina_Strengths(0, 2) / rLamina_Strengths(1, 0);    // 22
@@ -981,7 +981,7 @@ void ShellThickElement3D3N<TKinematics>::CalculateDSGc3Contribution(CalculationD
     data.D *= 2.0; //now data.D is D*detJ
 
     // Modified B-matrix
-    Matrix BSuper = Matrix(2, 9, 0.0);
+    Matrix BSuper = ZeroMatrix(2, 9);
 
     // Get geometry data
     const double x1 = data.LCS0.X1();
@@ -1013,7 +1013,7 @@ void ShellThickElement3D3N<TKinematics>::CalculateDSGc3Contribution(CalculationD
         quarticGPLocations[i][0] = 0.0;
         quarticGPLocations[i][1] = 0.0;
     }
-    Vector quarticGPweights = Vector(7, 0.0);
+    Vector quarticGPweights = ZeroVector(7);
 
     quarticGPweights[0] = 1.0 / 40.0;
 
@@ -1250,9 +1250,9 @@ void ShellThickElement3D3N<TKinematics>::CalculateSmoothedDSGBMatrix(Calculation
 
 
     // Setup variables
-    Matrix smoothedShearMatrix = Matrix(2, 18, 0.0);
-    Matrix virginSubTriangleShearMatrix = Matrix(2, 18, 0.0);
-    Matrix convertedSubTriangleShearMatrix = Matrix(2, 18, 0.0);
+    Matrix smoothedShearMatrix = ZeroMatrix(2, 18);
+    Matrix virginSubTriangleShearMatrix = ZeroMatrix(2, 18);
+    Matrix convertedSubTriangleShearMatrix = ZeroMatrix(2, 18);
     double a, b, c, d, subTriangleArea;
 
 
@@ -1438,7 +1438,7 @@ void ShellThickElement3D3N<TKinematics>::CalculateAll(MatrixType& rLeftHandSideM
     CalculateSectionResponse(data);
 
     // Calculate element stiffness
-    Matrix BTD = Matrix(18, 8, 0.0);
+    Matrix BTD = ZeroMatrix(18, 8);
     data.D *= data.TotalArea;
     BTD = prod(trans(data.B), data.D);
     noalias(rLeftHandSideMatrix) += prod(BTD, data.B);
@@ -1702,7 +1702,7 @@ bool ShellThickElement3D3N<TKinematics>::TryCalculateOnIntegrationPoints_General
                 }
 
                 // Calculate Tsai-Wu criterion for each ply
-                Vector tsai_output = Vector(9, 0.0);
+                Vector tsai_output = ZeroVector(9);
                 tsai_output.clear();
                 double temp_tsai_wu = 0.0;
                 for (unsigned int ply = 0; ply < section->NumberOfPlies(); ply++) {

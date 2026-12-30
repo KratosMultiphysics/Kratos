@@ -187,7 +187,6 @@ public:
 
         // Get system data
         auto& r_dof_set = this->GetDofSet();
-        auto& r_eff_dof_set = this->GetEffectiveDofSet();
         auto& r_strategy_data_container = this->GetImplicitStrategyData();
 
         // Get system arrays
@@ -235,13 +234,11 @@ public:
         // Solve the system
         const auto& rp_linear_solver = this->pGetLinearSolver();
         if (rp_linear_solver->RequiresAdditionalData()) {
-            p_eff_lin_sys->SetAdditionalData(this->GetModelPart(), r_eff_dof_set);
             rp_linear_solver->PrepareAdditionalData(*p_eff_lin_sys);
         }
-        rp_linear_solver->Initialize(*p_eff_lin_sys); //TODO: Check if this is needed at each iteration (only if the effective linear system changes the size, e.g., changing the Dirichlet BCs in elimination or the constraints set)
-        rp_linear_solver->InitializeSolutionStep(*p_eff_lin_sys); //TODO: Check if this is needed at each iteration (only if the effective linear system changes the size, e.g., changing the Dirichlet BCs in elimination or the constraints set)
-        rp_linear_solver->PerformSolutionStep(*p_eff_lin_sys);
-        rp_linear_solver->FinalizeSolutionStep(*p_eff_lin_sys); //TODO: Check if this is needed at each iteration (only if the effective linear system changes the size, e.g., changing the Dirichlet BCs in elimination or the constraints set)
+        rp_linear_solver->InitializeSolution(*p_eff_lin_sys);
+        rp_linear_solver->PerformSolution(*p_eff_lin_sys);
+        rp_linear_solver->FinalizeSolution(*p_eff_lin_sys);
 
         // Debugging info
         this->EchoInfo();

@@ -327,7 +327,7 @@ public:
      * @param rX Solution vector. it's also the initial guess for iterative linear solvers.
      * @param rB Right hand side vector.
      */
-    bool PerformSolutionStep(LinearSystemType& rLinearSystem) override
+    bool PerformSolution(LinearSystemType& rLinearSystem) override
     {
         // Get system arrays from linear system
         auto& r_A = *rLinearSystem.pGetMatrix(SparseMatrixTag::LHS);

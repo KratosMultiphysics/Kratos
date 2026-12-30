@@ -66,10 +66,9 @@ KRATOS_TEST_CASE_IN_SUITE(FutureLinearSolversSkylineLUFactorizationSolver, Krato
     Future::LinearSolver<Future::SerialLinearAlgebraTraits>::UniquePointer p_linear_solver = Kratos::make_unique<Future::SkylineLUFactorizationSolver<Future::SerialLinearAlgebraTraits>>();
 
     // Solve the problem
-    p_linear_solver->Initialize(linear_system);
-    p_linear_solver->InitializeSolutionStep(linear_system);
-    p_linear_solver->PerformSolutionStep(linear_system);
-    p_linear_solver->FinalizeSolutionStep(linear_system);
+    p_linear_solver->InitializeSolution(linear_system);
+    p_linear_solver->PerformSolution(linear_system);
+    p_linear_solver->FinalizeSolution(linear_system);
 
     // Check the obtained results
     std::vector<double> ref_sol = {0.487946221604, 0.979601298099, 0.836810384794, 0.93973110802, 0.602225312935};
@@ -89,10 +88,9 @@ KRATOS_TEST_CASE_IN_SUITE(FutureLinearSolversEigenSparseLU, KratosCoreFutureSuit
     Future::LinearSolver<Future::SerialLinearAlgebraTraits>::UniquePointer p_linear_solver = Kratos::make_unique<Future::EigenSparseLUSolver<Future::SerialLinearAlgebraTraits>>();
 
     // Solve the problem
-    p_linear_solver->Initialize(linear_system);
-    p_linear_solver->InitializeSolutionStep(linear_system);
-    p_linear_solver->PerformSolutionStep(linear_system);
-    p_linear_solver->FinalizeSolutionStep(linear_system);
+    p_linear_solver->InitializeSolution(linear_system);
+    p_linear_solver->PerformSolution(linear_system);
+    p_linear_solver->FinalizeSolution(linear_system);
 
     // Check the obtained results
     std::vector<double> ref_sol = {0.487946221604, 0.979601298099, 0.836810384794, 0.93973110802, 0.602225312935};
@@ -115,9 +113,8 @@ KRATOS_TEST_CASE_IN_SUITE(FutureLinearSolversEigenSparseLUSingularMatrix, Kratos
     // Set the linear solver to be tested
     Future::LinearSolver<Future::SerialLinearAlgebraTraits>::UniquePointer p_linear_solver = Kratos::make_unique<Future::EigenSparseLUSolver<Future::SerialLinearAlgebraTraits>>();
 
-    // The factorization of the singular matrix must raise a Kratos error in InitializeSolutionStep
-    p_linear_solver->Initialize(linear_system);
-    KRATOS_EXPECT_EXCEPTION_IS_THROWN(p_linear_solver->InitializeSolutionStep(linear_system), "the LHS matrix is singular");
+    // The factorization of the singular matrix must raise a Kratos error in InitializeSolution
+    KRATOS_EXPECT_EXCEPTION_IS_THROWN(p_linear_solver->InitializeSolution(linear_system), "the LHS matrix is singular");
 }
 
 KRATOS_TEST_CASE_IN_SUITE(FutureLinearSolversRigidBodyModePinningParameters, KratosCoreFutureSuite)
@@ -170,10 +167,9 @@ KRATOS_TEST_CASE_IN_SUITE(FutureLinearSolversCGSolver, KratosCoreFutureSuite)
     Future::LinearSolver<Future::SerialLinearAlgebraTraits>::UniquePointer p_linear_solver = Kratos::make_unique<Future::CGSolver<Future::SerialLinearAlgebraTraits>>(cg_settings);
 
     // Solve the problem
-    p_linear_solver->Initialize(linear_system);
-    p_linear_solver->InitializeSolutionStep(linear_system);
-    p_linear_solver->PerformSolutionStep(linear_system);
-    p_linear_solver->FinalizeSolutionStep(linear_system);
+    p_linear_solver->InitializeSolution(linear_system);
+    p_linear_solver->PerformSolution(linear_system);
+    p_linear_solver->FinalizeSolution(linear_system);
 
     // Check the obtained results
     std::vector<double> ref_sol = {0.487946221604, 0.979601298099, 0.836810384794, 0.93973110802, 0.602225312935};
@@ -213,10 +209,9 @@ KRATOS_TEST_CASE_IN_SUITE(FutureLinearSolversCGSolverMultipleRhs, KratosCoreFutu
     Future::LinearSolver<Future::SerialLinearAlgebraTraits>::UniquePointer p_linear_solver = Kratos::make_unique<Future::CGSolver<Future::SerialLinearAlgebraTraits>>(cg_settings);
 
     // Solve the problem
-    p_linear_solver->Initialize(linear_system);
-    p_linear_solver->InitializeSolutionStep(linear_system);
-    p_linear_solver->PerformSolutionStep(linear_system);
-    // p_linear_solver->FinalizeSolutionStep(linear_system);
+    p_linear_solver->InitializeSolution(linear_system);
+    p_linear_solver->PerformSolution(linear_system);
+    p_linear_solver->FinalizeSolution(linear_system);
 
     // Check the obtained results (the same for every column of the multisolve)
     std::vector<double> ref_sol = {0.487946221604, 0.979601298099, 0.836810384794, 0.93973110802, 0.602225312935};
@@ -247,10 +242,9 @@ KRATOS_TEST_CASE_IN_SUITE(FutureLinearSolversAmgcl, KratosCoreFutureSuite)
     Future::LinearSolver<Future::SerialLinearAlgebraTraits>::UniquePointer p_linear_solver = Kratos::make_unique<Future::AMGCLSolver<Future::SerialLinearAlgebraTraits>>(amgcl_settings);
 
     // Solve the problem
-    p_linear_solver->Initialize(linear_system);
-    p_linear_solver->InitializeSolutionStep(linear_system);
-    p_linear_solver->PerformSolutionStep(linear_system);
-    p_linear_solver->FinalizeSolutionStep(linear_system);
+    p_linear_solver->InitializeSolution(linear_system);
+    p_linear_solver->PerformSolution(linear_system);
+    p_linear_solver->FinalizeSolution(linear_system);
 
     // Check the obtained results
     std::vector<double> ref_sol = {0.487946221604, 0.979601298099, 0.836810384794, 0.93973110802, 0.602225312935};

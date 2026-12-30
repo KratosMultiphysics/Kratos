@@ -82,3 +82,16 @@ The application includes tests to check the proper functioning of the applicatio
 ## Examples:
 
 Examples can be found [here](https://github.com/KratosMultiphysics/Examples/tree/master/structural_mechanics).
+
+### Prestressed modes of a solid
+
+Run a nonlinear static analysis with a solid element that includes geometric stiffness, such as `TotalLagrangianElement3D4N`.
+Keep `move_mesh_flag` set to `true` so that the element sees the deformed geometry. For the `eigen_value` analysis,
+reuse the same `Model` and `model_part_name`, set `model_import_settings.input_type` to
+`"use_input_model_part"`, and retain the displacement constraints. With `LinearElastic3DLaw`, the total Lagrangian
+element uses the static deformation to compute the stress contribution to the tangent. The stiffness of
+`SmallDisplacementElement3D4N` with this law stays constant even when the static solve is nonlinear.
+
+The [rotating tetrahedron test](tests/test_eigen_solver_with_prestress.py) compares the first transverse frequency
+with and without a centrifugal preload. It requires `LinearSolversApplication`. The acceleration is prescribed at the
+reference coordinates, so the example excludes spin softening and gyroscopic effects.

@@ -408,7 +408,7 @@ public:
 			if(n % 2 == 0) n += 1;
 
 			// generate the weights (composite simpson rule)
-			Vector ip_w(n, 1.0);
+			Vector ip_w = ScalarVector(n, 1.0);
 			if(n >= 3) {
                           for(int i = 1; i < n-1; i++) {
                             double iw = (i % 2 == 0) ? 2.0 : 4.0;
@@ -418,7 +418,7 @@ public:
 			}
 
 			// generate locations (direction: top(+thickness/2) to bottom(-thickness/2)
-			Vector ip_loc(n, 0.0);
+			Vector ip_loc = ZeroVector(n);
 			if(n >= 3) {
                           double loc_start = mLocation + 0.5 * mThickness;
                           double loc_incr = mThickness / double(n-1);

@@ -1223,12 +1223,18 @@ KRATOS_TEST_CASE_IN_SUITE(TransientPwLineElement2D3N_CalculateLocalSystemWithPre
 KRATOS_TEST_CASE_IN_SUITE(TransientPwLineElement2D3N_SaveLoad, KratosGeoMechanicsFastSuite)
 {
     // Arrange
+    KRATOS_REGISTER_VARIABLE(CROSS_AREA)
     Model model;
     auto& r_model_part = CreateModelPartWithSolutionStepVariables(model);
     r_model_part.AddNodalSolutionStepVariable(HYDRAULIC_DISCHARGE);
-    auto p_element =
-        CreateTransientPwLineElementWithPWDofs<2, 3>(r_model_part, std::make_shared<Properties>());
+    using enum CalculationContribution;
+    const std::vector contributions = {Permeability, Compressibility, FluidBodyFlow};
+    auto              p_element     = make_intrusive<PwElement<2, 3>>(
+        GetNextElementNumber(r_model_part), std::make_shared<Line2D3<Node>>(CreateInclinedLine(r_model_part)),
+        std::make_shared<Properties>(), contributions,
+        std::make_unique<IntegrationCoefficientModifierForLineElement>());
     SetBasicPropertiesAndVariables(p_element);
+    p_element->GetProperties().SetValue(CROSS_AREA, 2.0);
     p_element->GetProperties().SetValue(BIOT_COEFFICIENT, 0.5);
     p_element->GetProperties().SetValue(BULK_MODULUS_FLUID, 1.0E6);
     p_element->GetProperties().SetValue(BULK_MODULUS_SOLID, 1.0E6);

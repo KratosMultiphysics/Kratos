@@ -101,7 +101,7 @@ public:
     typedef typename ModelPart::MasterSlaveConstraintContainerType MasterSlaveConstraintContainerType;
     typedef Element::EquationIdVectorType EquationIdVectorType;
     typedef Element::DofsVectorType DofsVectorType;
-    typedef boost::numeric::ublas::compressed_matrix<double> CompressedMatrixType;
+    typedef CompressedMatrix CompressedMatrixType;
     typedef LocalSystemMatrixType RomSystemMatrixType;
     typedef LocalSystemVectorType RomSystemVectorType;
 
