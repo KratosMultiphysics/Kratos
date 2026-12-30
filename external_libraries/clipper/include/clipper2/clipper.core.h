@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <climits>
 #include <numeric>
+#include <iterator>
 
 namespace Clipper2Lib
 {
