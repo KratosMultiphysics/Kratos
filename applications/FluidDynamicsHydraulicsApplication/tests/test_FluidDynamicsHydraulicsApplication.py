@@ -9,6 +9,7 @@ import KratosMultiphysics.KratosUnittest as KratosUnittest
 from generalTests import KratosFluidDynamicsHydraulicsGeneralTests
 from test_hydraulic_fluid_auxiliary_utilities import HydraulicFluidAuxiliaryUtilitiesTest
 from apply_hydraulic_inlet_process_test import ApplyHydraulicInletProcessTest
+from apply_hydraulic_outlet_process_test import ApplyHydraulicOutletProcessTest
 from two_fluid_hydraulic_test import TwoFluidHydraulicSolverTest
 from two_fluid_hydraulic_fractional_test import TwoFluidHydraulicFractionalSolverTest
 
@@ -34,6 +35,7 @@ def AssembleTestSuites():
     smallSuite = suites['small']
     smallSuite.addTest(KratosFluidDynamicsHydraulicsGeneralTests('testSmallExample'))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([ApplyHydraulicInletProcessTest]))
+    smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([ApplyHydraulicOutletProcessTest]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([HydraulicFluidAuxiliaryUtilitiesTest]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TwoFluidHydraulicSolverTest]))
     smallSuite.addTests(KratosUnittest.TestLoader().loadTestsFromTestCases([TwoFluidHydraulicFractionalSolverTest]))
