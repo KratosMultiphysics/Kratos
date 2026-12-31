@@ -51,4 +51,16 @@ KRATOS_TEST_CASE_IN_SUITE(FunctionObjectUtilities_MakeLinearFunction, KratosGeoM
     KRATOS_EXPECT_NEAR(cf(kappa), 123.0, Defaults::absolute_tolerance);
 }
 
+KRATOS_TEST_CASE_IN_SUITE(FunctionObjectUtilities_MakeExponentialFunction, KratosGeoMechanicsFastSuiteWithoutKernel)
+{
+    // Arrange
+    constexpr auto value              = 3.0;
+    const auto     coefficient_vector = Vector(2, 1.0);
+    const auto     cf = FunctionObjectUtilities::MakeExponentialFunction(value, coefficient_vector);
+
+    // Act & Assert
+    auto kappa = 1.0; // cf = 1 + (3-1) * exp(-1) = 1 + 2/e
+    KRATOS_EXPECT_NEAR(cf(kappa), 1.73575888234288464319104754032292, Defaults::absolute_tolerance);
+}
+
 } // namespace Kratos::Testing
