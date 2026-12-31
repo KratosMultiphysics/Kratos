@@ -21,6 +21,8 @@
 #include "includes/process_info.h"
 #include "utilities/math_utils.h"
 
+#include <algorithm>
+
 namespace Kratos
 {
 double StressStrainUtilities::CalculateVonMisesStress(const Vector& rStressVector)
@@ -95,11 +97,9 @@ double StressStrainUtilities::CalculateLodeAngle(const Geo::PrincipalStresses& r
     auto       deviatoric_stress =
         std::array{principal_stress[0] - p, principal_stress[1] - p, principal_stress[2] - p};
 
-    const auto abs_less = [](double a, double b) { return std::abs(a) < std::abs(b); };
-    const auto stress_scale =
-        std::abs(*std::max_element(principal_stress.begin(), principal_stress.end(), abs_less));
-    const auto deviatoric_scale =
-        std::abs(*std::max_element(deviatoric_stress.begin(), deviatoric_stress.end(), abs_less));
+    const auto abs_less         = [](double a, double b) { return std::abs(a) < std::abs(b); };
+    const auto stress_scale     = std::abs(*std::ranges::max_element(principal_stress, abs_less));
+    const auto deviatoric_scale = std::abs(*std::ranges::max_element(deviatoric_stress, abs_less));
 
     // The deviatoric part cannot be told apart from round-off in p, so the Lode angle is undefined
     if (deviatoric_scale <= 10.0 * std::numeric_limits<double>::epsilon() * stress_scale)

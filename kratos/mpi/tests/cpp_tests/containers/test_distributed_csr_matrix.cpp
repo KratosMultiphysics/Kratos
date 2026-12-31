@@ -49,7 +49,7 @@ AssembleDistributedMatrix(
     DistributedCsrMatrix<double, IndexType> A(A_graph);
     A.BeginAssemble();
     for(const auto& c : rConnectivities) {
-        Matrix data(c.size(),c.size(),1.0);
+        Matrix data = ScalarMatrix(c.size(), c.size(), 1.0);
         A.Assemble(data,c);
     }
     A.FinalizeAssemble();
@@ -72,7 +72,7 @@ AssembleSerialMatrix(
     CsrMatrix<double, IndexType> A(A_graph);
     A.BeginAssemble();
     for(const auto& c : rConnectivities) {
-        Matrix data(c.size(),c.size(),1.0);
+        Matrix data = ScalarMatrix(c.size(), c.size(), 1.0);
         A.Assemble(data,c);
     }
     A.FinalizeAssemble();
@@ -144,7 +144,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixCopyReconstructsAccessPointers, Kr
     DistributedCsrMatrix<double, IndexType> A(A_graph);
     A.BeginAssemble();
     for(const auto& c : connectivities) {
-        Matrix data(c.size(),c.size(),1.0);
+        Matrix data = ScalarMatrix(c.size(), c.size(), 1.0);
         A.Assemble(data,c);
     }
     A.FinalizeAssemble();
@@ -171,7 +171,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixCopyReconstructsAccessPointers, Kr
     A.BeginAssemble();
     B.BeginAssemble();
     for(const auto& c : connectivities) {
-        Matrix data(c.size(),c.size(),1.0);
+        Matrix data = ScalarMatrix(c.size(), c.size(), 1.0);
         A.Assemble(data,c);
         B.Assemble(data,c);
     }

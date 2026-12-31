@@ -343,9 +343,9 @@ namespace Kratos
             int n_nodes = static_cast<int>(mvel_n1.size());
 
             unsigned int n_proc = ParallelUtilities::GetNumThreads();
-            Vector dt_avg_vec(n_proc, 1e10);
-            Vector dt_vec(n_proc, 1e10);
-            Vector dt_avg_novisc_vec(n_proc, 1e10);
+            Vector dt_avg_vec = ScalarVector(n_proc, 1e10);
+            Vector dt_vec = ScalarVector(n_proc, 1e10);
+            Vector dt_avg_novisc_vec = ScalarVector(n_proc, 1e10);
 
             #pragma omp parallel for firstprivate(n_nodes)
             for (int i_node = 0; i_node < n_nodes; i_node++)

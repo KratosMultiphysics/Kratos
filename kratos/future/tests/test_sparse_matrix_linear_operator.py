@@ -43,6 +43,7 @@ class TestSparseMatrixLinearOperator(KratosUnittest.TestCase):
 
         # Test SpMV
         y = KratosMultiphysics.SystemVector(2)
+        y.SetValue(0.0)
         y_data = y.Data()
         lin_op.SpMV(x, y)
         self.assertAlmostEqual(y_data[0], 5.0)
@@ -50,6 +51,7 @@ class TestSparseMatrixLinearOperator(KratosUnittest.TestCase):
 
         # Test TransposeSpMV
         y_trans = KratosMultiphysics.SystemVector(2)
+        y_trans.SetValue(0.0)
         y_trans_data = y_trans.Data()
         lin_op.TransposeSpMV(x, y_trans)
         self.assertAlmostEqual(y_trans_data[0], 3.0)

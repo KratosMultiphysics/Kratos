@@ -364,7 +364,7 @@ void BeamMapper<TSparseSpace, TDenseSpace>::InitializeInformationBeams(const Var
             TDenseSpace::Mult( rotation_matrix_B_G, rotation_node_2_G, rotation_node_2_B );
             
             // Initializing matrix of shape functions
-            MatrixType shape_functions_matrix(6, 12, 0.0);
+            MatrixType shape_functions_matrix = ZeroMatrix(6, 12);
 
             VectorType beamVector = r_geom[1].Coordinates() - r_geom[0].Coordinates();
             double length_beam_vector = norm_2(beamVector);
@@ -401,9 +401,9 @@ void BeamMapper<TSparseSpace, TDenseSpace>::InitializeInformationBeams(const Var
             VectorType displacements_rotations_P(6);
             TDenseSpace::Mult(shape_functions_matrix, DOF_vector, displacements_rotations_P);
 
-            VectorType axis_X(3, 0.0);
-            VectorType axis_Y(3, 0.0);
-            VectorType axis_Z(3, 0.0);
+            VectorType axis_X = ZeroVector(3);
+            VectorType axis_Y = ZeroVector(3);
+            VectorType axis_Z = ZeroVector(3);
             axis_X(0) = 1.0;
             axis_Y(1) = 1.0;
             axis_Z(2) = 1.0; 
@@ -548,8 +548,8 @@ void BeamMapper<TSparseSpace, TDenseSpace>::InitializeInformationBeamsCorotation
             TDenseSpace::Mult(rotation_matrix_B_G, e_x_d_G, e_x_d_B); // transforming e_x_d to the beam coordinate system
             e_x_d_B /= norm_2(e_x_d_B);
             
-            VectorType e_x(3, 0.0), n_d(3, 0.0);
-            MatrixType R_d(3, 3), I(3, 3, 0.0), R_(3, 3, 0.0), I_2nT(3, 3, 0.0);
+            VectorType e_x = ZeroVector(3), n_d = ZeroVector(3);
+            MatrixType R_d(3, 3), I = ZeroMatrix(3, 3), R_ = ZeroMatrix(3, 3), I_2nT = ZeroMatrix(3, 3);
             e_x(0) = 1.0;
             I(0,0) = 1.0;
             I(1,1) = 1.0;
@@ -579,7 +579,7 @@ void BeamMapper<TSparseSpace, TDenseSpace>::InitializeInformationBeamsCorotation
 
             double theta_s = (v_Rs_Rl1(0) + v_Rs_Rl2(0)) / 2;
             MatrixType R_s(3, 3);
-            VectorType e_x_s(3, 0.0);
+            VectorType e_x_s = ZeroVector(3);
             e_x_s(0) = 1.0;
             CalculateRotationMatrixWithAngle(e_x_s, theta_s, R_s);
 
@@ -592,8 +592,8 @@ void BeamMapper<TSparseSpace, TDenseSpace>::InitializeInformationBeamsCorotation
             GetRotationVector(Rl1, v_Rl1);
             GetRotationVector(Rl2, v_Rl2); 
 
-            MatrixType shape_functions_matrix(6, 12, 0.0);
-            VectorType corBeamVector(3, 0.0);
+            MatrixType shape_functions_matrix = ZeroMatrix(6, 12);
+            VectorType corBeamVector = ZeroVector(3);
             corBeamVector = r_geom[1].Coordinates() + displacement_node_2_G - (r_geom[0].Coordinates() + displacement_node_1_G); // this vector is described in global system 
             double length_beam_vector = norm_2(corBeamVector);            
 
@@ -638,7 +638,7 @@ void BeamMapper<TSparseSpace, TDenseSpace>::InitializeInformationBeamsCorotation
             t_l(2) = displacements_rotations_L(2); // t_l
 
             MatrixType Rx(3, 3), Ry(3, 3), Rz(3, 3), R(3, 3), R_temp(3, 3);
-            VectorType e_1(3, 0.0), e_2(3, 0.0), e_3(3, 0.0);
+            VectorType e_1 = ZeroVector(3), e_2 = ZeroVector(3), e_3 = ZeroVector(3);
             e_1(0) = 1.0;
             e_2(1) = 1.0;
             e_3(2) = 1.0;
@@ -656,7 +656,7 @@ void BeamMapper<TSparseSpace, TDenseSpace>::InitializeInformationBeamsCorotation
             R_P_temp = prod(R_d, R_s);
             R_P = prod(R_P_temp, R_l);
 
-            VectorType t_P(3), t_P_temp(3, 0.0);
+            VectorType t_P(3), t_P_temp = ZeroVector(3);
             TDenseSpace::Mult(R_P_temp, t_l, t_P_temp);
             t_P = t_P_temp + t_d;
 

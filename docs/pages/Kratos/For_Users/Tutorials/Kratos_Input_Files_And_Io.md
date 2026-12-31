@@ -21,22 +21,33 @@ This is a first step in order to customize the input files for Kratos to special
 The main file of a Kratos simulation is a python script. It is responsible to load the required Kratos applications and to call the main Kratos functionalities as desired by the user.
 
 ## 2.1 MainKratos.py
-The main python script for Kratos is commonly named `MainKratos.py`. Let's look at the content of this file for our structural analysis example:
+Kratos resolves relative paths from the current working directory. Opening `ProjectParameters.json` by its full path does not change that directory.
+
+To launch the structural example from any directory, save the following script as `MainKratos.py` alongside `ProjectParameters.json`, the `.mdpa` file and `StructuralMaterials.json`. The script uses `__file__` to find the case folder before reading the parameters.
 
 ```python
+import os
+from pathlib import Path
+
 import KratosMultiphysics
 from KratosMultiphysics.StructuralMechanicsApplication.structural_mechanics_analysis import StructuralMechanicsAnalysis
 
 if __name__ == "__main__":
+    case_dir = Path(__file__).resolve().parent
+    original_dir = Path.cwd()
+    try:
+        os.chdir(case_dir)
+        with open("ProjectParameters.json", "r") as parameter_file:
+            parameters = KratosMultiphysics.Parameters(parameter_file.read())
 
-    with open("ProjectParameters.json", 'r') as parameter_file:
-        parameters = KratosMultiphysics.Parameters(parameter_file.read())
-
-    model = KratosMultiphysics.Model()
-    simulation = StructuralMechanicsAnalysis(model, parameters)
-    simulation.Run()
+        model = KratosMultiphysics.Model()
+        simulation = StructuralMechanicsAnalysis(model, parameters)
+        simulation.Run()
+    finally:
+        os.chdir(original_dir)
 ```
-In the first lines, Kratos and the structural analysis are imported. Then the settings are read from the `.json` file and used to create an object of the structural analysis. In the last line, the structural simulation executed.
+
+Keep `simulation.Run()` inside the `try` block because Kratos reads the mesh and materials and writes results during the analysis. The `finally` block restores the original directory even if an exception occurs. Since all threads share the working directory, run concurrent cases in separate processes.
 
 ## 2.2 Run Kratos from the command line
 Use the Kratos command prompt from your Kratos installation, navigate to the folder where your script is located and execute:
@@ -45,7 +56,12 @@ kratos MainKratos.py
 ```
 _Pro Tip: If you built Kratos yourself and set the paths properly as explained in the **Building Kratos** section of the Wiki, you can directly use python to execute your script._
 
-The output of this analysis is written in two formats. The GiD post file ends with `.post.bin` and can be drag and droppen into GiD. Additionally VTK files are written to the VTK_Output folder.
+If your folder is named `case`, you can also run `python case/MainKratos.py` from its parent directory. The script sets the working directory. Keep the following paths in `ProjectParameters.json` relative to the case folder without adding a `working_folder` key.
+
+* `input_filename` gives the model file name without the `.mdpa` extension.
+* `materials_filename` points to `StructuralMaterials.json`.
+* GiD writes `<output_name>.post.bin` in the case folder. You can open this file in GiD.
+* VTK writes its files in the subfolder specified by `output_path` (`vtk_output` in this example).
 
 ## 2.3 Exercise
 In order to show that the python script for Kratos indeed is just a simple python script, create a file named e.g. `my_python_script.py`. Import the Kratos core module and additionaly write some simple python commands.
@@ -59,7 +75,7 @@ c = math.sqrt(3**2 + 4**2)
 print("-- Custom Code: c=", c, " --")
 ```
 
-If you execute this script as described above you should see the following output in the terminal:
+Run `my_python_script.py` from the case folder for this and the remaining exercises so it can find the input files. You should see the following output in the terminal:
 ```
  |  /           |
  ' /   __| _` | __|  _ \   __|

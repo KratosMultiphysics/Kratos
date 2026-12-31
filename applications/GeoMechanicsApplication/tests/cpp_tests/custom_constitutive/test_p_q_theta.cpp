@@ -80,12 +80,14 @@ TEST_F(KratosGeoMechanicsFastSuiteWithoutKernel, PQTheta_RaisesAnErrorWhenAttemp
     const auto     nan_p_value         = UblasUtilities::CreateVector({nan, 2.0, 0.3});
     const auto     nan_q_value         = UblasUtilities::CreateVector({1.0, nan, 0.3});
     const auto     nan_theta_value     = UblasUtilities::CreateVector({1.0, 2.0, nan});
-    const auto     pos_inf_p_value     = UblasUtilities::CreateVector({INFINITY, 2.0, 0.3});
-    const auto     pos_inf_q_value     = UblasUtilities::CreateVector({1.0, INFINITY, 0.3});
-    const auto     pos_inf_theta_value = UblasUtilities::CreateVector({1.0, 2.0, INFINITY});
-    const auto     neg_inf_p_value     = UblasUtilities::CreateVector({-INFINITY, 2.0, 0.3});
-    const auto     neg_inf_q_value     = UblasUtilities::CreateVector({1.0, -INFINITY, 0.3});
-    const auto     neg_inf_theta_value = UblasUtilities::CreateVector({1.0, 2.0, -INFINITY});
+    constexpr auto pos_inf             = std::numeric_limits<double>::infinity();
+    const auto     pos_inf_p_value     = UblasUtilities::CreateVector({pos_inf, 2.0, 0.3});
+    const auto     pos_inf_q_value     = UblasUtilities::CreateVector({1.0, pos_inf, 0.3});
+    const auto     pos_inf_theta_value = UblasUtilities::CreateVector({1.0, 2.0, pos_inf});
+    constexpr auto neg_inf             = -std::numeric_limits<double>::infinity();
+    const auto     neg_inf_p_value     = UblasUtilities::CreateVector({neg_inf, 2.0, 0.3});
+    const auto     neg_inf_q_value     = UblasUtilities::CreateVector({1.0, neg_inf, 0.3});
+    const auto     neg_inf_theta_value = UblasUtilities::CreateVector({1.0, 2.0, neg_inf});
     const auto     neg_q_value         = UblasUtilities::CreateVector({2.0, -2.0, 0.3});
     const auto     out_of_pos_range_theta =
         UblasUtilities::CreateVector({-2.0, 3.0, (1.0 + 1.0e-10) * std::numbers::pi / 6.0});

@@ -76,7 +76,7 @@ inline void ShapeFuncSerendipity_NaturalDerivatives(double xi, double eta,
 // =====================================================================================
 
 ShellThickElement3D4N::JacobianOperator::JacobianOperator()
-    : mJac(2, 2, 0.0), mInv(2, 2, 0.0), mXYDeriv(4, 2, 0.0), mDet(0.0) {}
+    : mJac(ZeroMatrix(2, 2)), mInv(ZeroMatrix(2, 2)), mXYDeriv(ZeroMatrix(4, 2)), mDet(0.0) {}
 
 void ShellThickElement3D4N::JacobianOperator::Calculate(
     const ShellQ4_LocalCoordinateSystem &CS, const Matrix &dN) {
@@ -108,7 +108,7 @@ void ShellThickElement3D4N::JacobianOperator::Calculate(
 
 ShellThickElement3D4N::MITC4Params::MITC4Params(
     const ShellQ4_LocalCoordinateSystem &LCS)
-    : Transformation(2, 2), ShearStrains(4, 24, 0.0) {
+    : Transformation(2, 2), ShearStrains(ZeroMatrix(4, 24)) {
 
   double x21 = LCS.X2() - LCS.X1();
   double y21 = LCS.Y2() - LCS.Y1();
@@ -315,7 +315,7 @@ void ShellThickElement3D4N::EASOperator::GaussPointComputation_Step1(
     double xi, double eta, const JacobianOperator &jac,
     Vector &generalizedStrains, EASOperatorStorage &storage) {
   // construct the interpolation matrix in natural coordinate system
-  Matrix E(3, 5, 0.0);
+  Matrix E = ZeroMatrix(3, 5);
   E(0, 0) = xi;
   E(1, 1) = eta;
   E(2, 2) = xi;
@@ -349,7 +349,7 @@ void ShellThickElement3D4N::EASOperator::GaussPointComputation_Step2(
   // compute L: [G'*Dmm, G'*Dmb, G'*Dms]*[Bm; Bm; Bs]
   int num_stress =
       D.size2(); // it can be 6 for thin shells or 8 for thick  shells
-  Matrix GTD(5, num_stress, 0.0);
+  Matrix GTD = ZeroMatrix(5, num_stress);
   noalias(project(GTD, range::all(), range(0, 3))) = GTC;
   noalias(project(GTD, range::all(), range(3, 6))) =
       prod(trans(mG), project(D, range(0, 3), range(3, 6)));
@@ -1056,7 +1056,7 @@ void ShellThickElement3D4N::CalculateBMatrix(double xi, double eta,
   // ***************************************************************************************************
 
   // MITC modified shape functions
-  Matrix MITCShapeFunctions(2, 4, 0.0);
+  Matrix MITCShapeFunctions = ZeroMatrix(2, 4);
   MITCShapeFunctions(1, 0) = 1.0 - xi;
   MITCShapeFunctions(0, 1) = 1.0 - eta;
   MITCShapeFunctions(1, 2) = 1.0 + xi;
@@ -1152,12 +1152,12 @@ void ShellThickElement3D4N::CalculateAll(MatrixType &rLeftHandSideMatrix,
 
   // Instantiate all strain-displacement matrices.
 
-  Matrix B(8, 24, 0.0);
-  Vector Bdrilling(24, 0.0);
+  Matrix B = ZeroMatrix(8, 24);
+  Vector Bdrilling = ZeroVector(24);
 
   // Instantiate all section tangent matrices.
 
-  Matrix D(8, 8, 0.0);
+  Matrix D = ZeroMatrix(8, 8);
   double Ddrilling(0.0);
 
   // Instantiate strain and stress-resultant vectors
@@ -1462,12 +1462,12 @@ bool ShellThickElement3D4N::
 
   // Instantiate all strain-displacement matrices.
 
-  Matrix B(8, 24, 0.0);
-  Vector Bdrilling(24, 0.0);
+  Matrix B = ZeroMatrix(8, 24);
+  Vector Bdrilling = ZeroVector(24);
 
   // Instantiate all section tangent matrices.
 
-  Matrix D(8, 8, 0.0);
+  Matrix D = ZeroMatrix(8, 8);
 
   // Instantiate strain and stress-resultant vectors
 

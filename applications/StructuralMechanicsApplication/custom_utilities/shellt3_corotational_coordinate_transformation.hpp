@@ -510,7 +510,7 @@ public:
 
         //return G;
 
-        Matrix G(3, 18, 0.0);
+        Matrix G = ZeroMatrix(3, 18);
         const GeometryType& geom = GetGeometry();
 
         ShellT3_LocalCoordinateSystem a(CreateLocalCoordinateSystem());   // REF coordinate system

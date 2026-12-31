@@ -778,20 +778,11 @@ namespace Kratos
                 }
             }
 
-            Matrix first_variation_product(
-                mNumberOfDofs,
-                mNumberOfDofs,
-                0.0);
+            Matrix first_variation_product = ZeroMatrix(mNumberOfDofs, mNumberOfDofs);
 
-            Matrix first_second_variation_product(
-                mNumberOfDofs,
-                mNumberOfDofs,
-                0.0);
+            Matrix first_second_variation_product = ZeroMatrix(mNumberOfDofs, mNumberOfDofs);
 
-            Matrix second_first_variation_product(
-                mNumberOfDofs,
-                mNumberOfDofs,
-                0.0);
+            Matrix second_first_variation_product = ZeroMatrix(mNumberOfDofs, mNumberOfDofs);
 
             for (size_t component = 0; component < 3; ++component) {
                 for (size_t dof_index = 0; dof_index < mNumberOfDofs; ++dof_index) {

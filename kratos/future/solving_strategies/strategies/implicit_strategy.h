@@ -21,6 +21,7 @@
 
 #ifdef KRATOS_USE_FUTURE
 #include "future/linear_solvers/linear_solver.h"
+#include "future/solving_strategies/convergence_criteria/convergence_criteria.h"
 #include "future/solving_strategies/schemes/implicit_scheme.h"
 #include "future/solving_strategies/strategies/strategy.h"
 #endif
@@ -68,6 +69,9 @@ public:
 
     // Linear solver pointer definition
     using LinearSolverPointerType = typename Future::LinearSolver<TLinearAlgebra>::Pointer;
+
+    // Convergence criteria pointer definition
+    using ConvergenceCriteriaPointerType = typename Future::ConvergenceCriteria<TLinearAlgebra>::Pointer;
 
     /// Data container type definition
     using ImplicitStrategyDataType = ImplicitStrategyData<TLinearAlgebra>;
@@ -124,25 +128,22 @@ public:
      * @param rModelPart The model part of the problem
      * @param pScheme The integration scheme
      * @param pLinearSolver The linear solver employed
+     * @param pConvergenceCriteria The convergence criteria employed
      * @param CalculateReactionFlag The flag for the reaction calculation
-     * @param ReformDofSetAtEachStep The flag that allows to compute the modification of the DOF
-     * @param CalculateNormDxFlag The flag sets if the norm of Dx is computed
-     * @param MoveMeshFlag The flag that allows to move the mesh
+     * @param ReformDofsAtEachStep The flag that allows to compute the modification of the DOF
      */
     explicit ImplicitStrategy(
         ModelPart& rModelPart,
         SchemePointerType pScheme,
         LinearSolverPointerType pLinearSolver,
+        ConvergenceCriteriaPointerType pConvergenceCriteria = nullptr,
         bool ComputeReactions = false,
-        bool ReformDofSetAtEachStep = false,
-        bool ReformEffectiveDofSetAtEachStep = false,
-        bool CalculateNormDxFlag = false,
-        bool MoveMeshFlag = false)
+        bool ReformDofsAtEachStep = false)
         : Strategy(rModelPart, Parameters())
         , mpScheme(pScheme)
         , mpLinearSolver(pLinearSolver)
-        , mReformDofsAtEachStep(ReformDofSetAtEachStep)
-        , mReformEffectiveDofsAtEachStep(ReformEffectiveDofSetAtEachStep)
+        , mpConvergenceCriteria(pConvergenceCriteria)
+        , mReformDofsAtEachStep(ReformDofsAtEachStep)
         , mComputeReactions(ComputeReactions)
     {
         KRATOS_TRY
@@ -274,6 +275,10 @@ public:
 
         pGetScheme()->Check();
 
+        if (mpConvergenceCriteria != nullptr) {
+            mpConvergenceCriteria->Check();
+        }
+
         //TODO: think if we do this in debug mode only
         //TODO: this should probably go to the Scheme check (based on previous comment)
         // If reactions are to be calculated, we check if all the dofs have reactions defined
@@ -298,12 +303,11 @@ public:
         Parameters default_parameters = Parameters(R"({
             "name" : "implicit_strategy",
             "echo_level" : 0,
-            "move_mesh" : false,
             "compute_reactions" : false,
             "reform_dofs_at_each_step" : false,
-            "reform_effective_dofs_at_each_step" : false,
             "linear_solver_settings" : {},
-            "scheme_settings" : {}
+            "scheme_settings" : {},
+            "convergence_criteria_settings" : {}
         })");
 
         // Add base class default parameters
@@ -359,15 +363,6 @@ public:
     }
 
     /**
-     * @brief This method sets the flag mReformEffectiveDofsAtEachStep
-     * @param ReformEffectiveDofsAtEachStep The flag that indicates if the effective DOF set is reformed at each step
-     */
-    void SetReformEffectiveDofsAtEachStep(const bool ReformEffectiveDofsAtEachStep)
-    {
-        mReformEffectiveDofsAtEachStep = ReformEffectiveDofsAtEachStep;
-    }
-
-    /**
      * @brief This method sets the flag mStiffnessMatrixIsBuilt
      * @param StiffnessMatrixIsBuilt The flag that indicates if the stiffness matrix is built
      */
@@ -410,6 +405,24 @@ public:
     LinearSolverPointerType pGetLinearSolver()
     {
         return mpLinearSolver;
+    }
+
+    /**
+     * @brief Set method for the convergence criteria
+     * @param pConvergenceCriteria The pointer to the convergence criteria considered
+     */
+    void SetConvergenceCriteria(ConvergenceCriteriaPointerType pConvergenceCriteria)
+    {
+        mpConvergenceCriteria = pConvergenceCriteria;
+    }
+
+    /**
+     * @brief Get method for the convergence criteria
+     * @return mpConvergenceCriteria The pointer to the convergence criteria
+     */
+    ConvergenceCriteriaPointerType pGetConvergenceCriteria()
+    {
+        return mpConvergenceCriteria;
     }
 
     ImplicitStrategyDataType& GetImplicitStrategyData()
@@ -490,15 +503,6 @@ public:
     }
 
     /**
-     * @brief This method returns the flag mReformEffectiveDofsAtEachStep
-     * @return The flag that indicates if the effective DOF set is reformed at each step
-     */
-    bool GetReformEffectiveDofsAtEachStep() const
-    {
-        return mReformEffectiveDofsAtEachStep;
-    }
-
-    /**
      * @brief This method returns the flag mStiffnessMatrixIsBuilt
      * @return The flag that indicates if the stiffness matrix is built
      */
@@ -575,7 +579,6 @@ protected:
         mEchoLevel = ThisParameters["echo_level"].GetInt();
         mComputeReactions = ThisParameters["compute_reactions"].GetBool();
         mReformDofsAtEachStep = ThisParameters["reform_dofs_at_each_step"].GetBool();
-        mReformEffectiveDofsAtEachStep = ThisParameters["reform_effective_dofs_at_each_step"].GetBool();
 
         // Saving the scheme
         if (ThisParameters["scheme_settings"].Has("name")) {
@@ -584,6 +587,11 @@ protected:
 
         // Saving the linear solver
         if (ThisParameters["linear_solver_settings"].Has("name")) {
+            KRATOS_ERROR << "IMPLEMENTATION PENDING IN CONSTRUCTOR WITH PARAMETERS" << std::endl;
+        }
+
+        // Saving the convergence criteria
+        if (ThisParameters["convergence_criteria_settings"].Has("name")) {
             KRATOS_ERROR << "IMPLEMENTATION PENDING IN CONSTRUCTOR WITH PARAMETERS" << std::endl;
         }
     }
@@ -640,13 +648,13 @@ private:
 
     LinearSolverPointerType mpLinearSolver = nullptr; /// The pointer to the linear solver
 
+    ConvergenceCriteriaPointerType mpConvergenceCriteria = nullptr; /// The pointer to the convergence criteria
+
     ImplicitStrategyDataType mImplicitStrategyData; /// The implicit strategy data container (includes linear systems, DOFs, etc.)
 
     int mEchoLevel;
 
     bool mReformDofsAtEachStep = false;
-
-    bool mReformEffectiveDofsAtEachStep = false;
 
     bool mStiffnessMatrixIsBuilt = false;
 

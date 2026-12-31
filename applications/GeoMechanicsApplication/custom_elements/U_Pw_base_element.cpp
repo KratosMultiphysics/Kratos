@@ -163,13 +163,20 @@ void UPwBaseElement::GetDofList(DofsVectorType& rElementalDofList, const Process
 
 GeometryData::IntegrationMethod UPwBaseElement::GetIntegrationMethod() const
 {
-    switch (this->GetGeometry().GetGeometryOrderType()) {
-        using enum GeometryData::KratosGeometryOrderType;
+    switch (this->GetGeometry().GetGeometryType()) {
+        using enum GeometryData::KratosGeometryType;
         using enum GeometryData::IntegrationMethod;
-    case Kratos_Cubic_Order:
+    case Kratos_Quadrilateral2D9:
+    case Kratos_Hexahedra3D27:
+        return GI_GAUSS_3;
+    case Kratos_Line2D4:
+    case Kratos_Triangle2D10:
         return GI_GAUSS_4;
-    case Kratos_Quartic_Order:
+    case Kratos_Line2D5:
+    case Kratos_Triangle2D15:
         return GI_GAUSS_5;
+    // Other point, line, triangle, quadrilateral, tetrahedra, prism, pyramid,
+    // hexahedra, and specialized geometry types use GI_GAUSS_2.
     default:
         return GI_GAUSS_2;
     }
