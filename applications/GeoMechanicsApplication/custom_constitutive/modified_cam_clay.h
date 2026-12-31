@@ -16,7 +16,7 @@ namespace Kratos::Geo
 {
 
 /// Retain the original material-point interface for Modified Cam Clay.
-class KRATOS_API(GEO_MECHANICS_APPLICATION) ModifiedCamClay : public CamClay
+class ModifiedCamClay : public CamClay
 {
 public:
     explicit ModifiedCamClay(const Properties& rMaterialProperties)
