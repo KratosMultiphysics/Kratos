@@ -355,6 +355,13 @@ void KratosGeoMechanicsApplication::Register()
     KRATOS_REGISTER_CONDITION("GeoTMicroClimateFluxCondition3D9N", mGeoTMicroClimateFluxCondition3D9N)
 
     // Register Constitutive Laws
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoOriginalCamClayPlaneStrain2DLaw", mOriginalCamClayPlaneStrain2DLaw)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoOriginalCamClayAxisymmetric2DLaw", mOriginalCamClayAxisymmetric2DLaw)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoOriginalCamClay3DLaw", mOriginalCamClay3DLaw)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoModifiedCamClayPlaneStrain2DLaw", mModifiedCamClayPlaneStrain2DLaw)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoModifiedCamClayAxisymmetric2DLaw", mModifiedCamClayAxisymmetric2DLaw)
+    KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoModifiedCamClay3DLaw", mModifiedCamClay3DLaw)
+
     KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoLinearElasticPlaneStrain2DLaw", mLinearElasticPlaneStrain2DLaw)
     KRATOS_REGISTER_CONSTITUTIVE_LAW("GeoIncrementalLinearElastic3DLaw", mLinearElastic3DLaw)
 

@@ -29,6 +29,7 @@ from test_sellmeijers_rule_validation import TestSellmeijersRuleValidation
 from consecutive_pipe_lines.test_consecutive_pipe_lines import TestConsecutivePipeLines
 from test_line_loads import KratosGeoMechanicsLineLoadTests
 from test_element_lab import KratosGeoMechanicsLabElementTests
+from cam_clay_tests.test_cam_clay import KratosGeoMechanicsCamClayTests
 from parameter_field.test_parameter_field import KratosGeoMechanicsParameterFieldTests
 from normal_load_on_1d_element.test_normal_load_on_1d_element import KratosGeoMechanicsNormalLoad1DTests
 from k0_procedure_process.test_k0_procedure_process import KratosGeoMechanicsK0ProcedureProcessTests
@@ -110,6 +111,7 @@ def AssembleTestSuites():
                         KratosGeoMechanicsLineLoadTests,
                         KratosGeoMechanicsCurvedBeamElementTests,
                         KratosGeoMechanicsLabElementTests,
+                        KratosGeoMechanicsCamClayTests,
                         KratosGeoMechanicsParameterFieldTests,
                         KratosGeoMechanicsNormalLoad1DTests,
                         KratosGeoMechanicsK0ProcedureProcessTests,

@@ -1,0 +1,37 @@
+{
+    "properties": [
+        {
+            "properties_id": 1,
+            "model_part_name": "PorousDomain.Soil",
+            "Material": {
+                "constitutive_law": {
+                    "name": "GeoModifiedCamClay3DLaw"
+                },
+                "Variables": {
+                    "GEO_DRAINAGE_TYPE": "FULLY_COUPLED",
+                    "DENSITY_SOLID": 2.65,
+                    "DENSITY_WATER": 1.0,
+                    "POROSITY": 0.4,
+                    "BIOT_COEFFICIENT": 1.0,
+                    "BULK_MODULUS_SOLID": 100000000.0,
+                    "BULK_MODULUS_FLUID": 2200000.0,
+                    "PERMEABILITY_XX": 1e-13,
+                    "PERMEABILITY_YY": 1e-13,
+                    "PERMEABILITY_XY": 0.0,
+                    "DYNAMIC_VISCOSITY": 1e-06,
+                    "RETENTION_LAW": "SaturatedLaw",
+                    "SATURATED_SATURATION": 1.0,
+                    "CRITICAL_STATE_LINE": 1.2,
+                    "NORMAL_COMPRESSION_SLOPE": 0.04,
+                    "SWELLING_SLOPE": 0.01,
+                    "PRE_CONSOLIDATION_STRESS": 100.0,
+                    "INITIAL_STRESS_VECTOR": [-100.0, -100.0, -100.0, 0.0, 0.0, 0.0],
+                    "PERMEABILITY_ZZ": 1e-13,
+                    "PERMEABILITY_YZ": 0.0,
+                    "PERMEABILITY_ZX": 0.0,
+                    "SHEAR_MODULUS": 5000.0
+                }
+            }
+        }
+    ]
+}
