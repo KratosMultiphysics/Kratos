@@ -67,7 +67,6 @@ namespace Kratos {
                 mIniNeighbourIds[continuum_ini_size]   = neighbour_iterator->Id();
                 mIniNeighbourDelta[continuum_ini_size] = initial_delta;
                 mIniNeighbourFailureId.push_back(0);
-                [[maybe_unused]] array_1d<double, 3> vector_of_zeros = ZeroVector(3);
                 //mArrayOfOldDeltaDisplacements.push_back(vector_of_zeros);
                 //mArrayOfDeltaDisplacements.push_back(vector_of_zeros);
                 ContinuumInitialNeighborsElements.push_back(neighbour_iterator);

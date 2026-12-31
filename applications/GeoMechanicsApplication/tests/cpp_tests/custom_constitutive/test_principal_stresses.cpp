@@ -22,7 +22,7 @@ namespace Kratos::Testing
 {
 TEST_F(KratosGeoMechanicsFastSuiteWithoutKernel, PrincipalStresses_HasZeroesAsValues_WhenDefaultConstructed)
 {
-    KRATOS_EXPECT_VECTOR_NEAR(Geo::PrincipalStresses{}.Values(), CreateFilled<Vector>(3, 0.0), Defaults::absolute_tolerance);
+    KRATOS_EXPECT_VECTOR_NEAR(Geo::PrincipalStresses{}.Values(), Vector(ZeroVector(3)), Defaults::absolute_tolerance);
 }
 
 template <typename T>

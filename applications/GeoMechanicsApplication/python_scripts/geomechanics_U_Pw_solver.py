@@ -241,6 +241,8 @@ class UPwSolver(GeoSolver):
     def _CreateBuilderAndSolver(self):
         if (self.settings["block_builder"].GetBool() and
             self.settings.Has("prebuild_dynamics") and self.settings["prebuild_dynamics"].GetBool()):
+            if self.settings["solution_type"].GetString().lower() != "dynamic":
+                raise RuntimeError("prebuild_dynamics requires a dynamic solution")
             return KratosGeo.ResidualBasedBlockBuilderAndSolverWithMassAndDamping(self.linear_solver)
 
         return super()._CreateBuilderAndSolver()

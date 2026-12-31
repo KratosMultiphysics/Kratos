@@ -56,9 +56,9 @@ void AssignValue(TDataType& rValue)
     } else if constexpr(std::is_same_v<TDataType, array_1d<double, 9>>) {
         rValue = array_1d<double, 9>(9, 1.2345);
     } else if constexpr(std::is_same_v<TDataType, Kratos::Vector>) {
-        rValue = CreateFilled<Kratos::Vector>(2, 1.2345);
+        rValue = ScalarVector(2, 1.2345);
     } else if constexpr(std::is_same_v<TDataType, Kratos::Matrix>) {
-        rValue = CreateFilled<Kratos::Matrix>(2, 2, 1.2345);
+        rValue = ScalarMatrix(2, 2, 1.2345);
     } else {
         static_assert(!std::is_same_v<TDataType, TDataType>, "Unsupported data type.");
     }

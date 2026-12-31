@@ -33,6 +33,7 @@ from parameter_field.test_parameter_field import KratosGeoMechanicsParameterFiel
 from normal_load_on_1d_element.test_normal_load_on_1d_element import KratosGeoMechanicsNormalLoad1DTests
 from k0_procedure_process.test_k0_procedure_process import KratosGeoMechanicsK0ProcedureProcessTests
 from test_geomechanics_solver import KratosGeoMechanicsSolverTests
+from test_python_bindings import KratosGeoMechanicsPythonBindingsTests
 from column_changing_waterlevel_tests.test_column_changing_waterlevel import KratosGeoMechanicsChangingWaterLevelTests
 from test_set_multiple_moving_load_process import KratosGeoMechanicsSetMultipleMovingLoadProcessTests
 from strain_measures.test_strain_measures import KratosGeoMechanicsStrainMeasureTests
@@ -113,6 +114,7 @@ def AssembleTestSuites():
                         KratosGeoMechanicsNormalLoad1DTests,
                         KratosGeoMechanicsK0ProcedureProcessTests,
                         KratosGeoMechanicsSolverTests,
+                        KratosGeoMechanicsPythonBindingsTests,
                         KratosGeoMechanicsChangingWaterLevelTests,
                         KratosGeoMechanicsStrainMeasureTests,
                         KratosGeoMechanicsSetMultipleMovingLoadProcessTests,
