@@ -143,6 +143,8 @@ include(pybind11Tools)
 # reconnection), OctreeMeshOptions / OctreeMeshResult (hex retries and balance), and
 # RemeshVolumeResult (stuffing dihedral / warp-refused counts), and adds adapt_surface,
 # delaunay_3d, Delaunay2dOptions, RemeshVolumeMethod::Stuffing and IsosurfaceMethod::Dual.
+# v23.1.0 and v23.1.1 hold ABI 51: no installed header changes, and the vtu, pvtu and vtkhdf readers
+# take the polyhedron layouts of the newer VTK versions (the release floor moves for them).
 #
 # A single ABI rather than a window, deliberately. Supporting several meant a
 # MESHIOPLUSPLUS_VERSION_AT_LEAST guard per feature, and the operations this application now
@@ -174,12 +176,12 @@ if(NOT MESHIOPLUSPLUS_ABI_VERSION EQUAL 51)
     message(FATAL_ERROR
         "MeshioPlusPlusApplication needs meshio++ ABI 51, but the install at "
         "'${meshioplusplus_DIR}' reports ABI ${MESHIOPLUSPLUS_ABI_VERSION} "
-        "(release ${meshioplusplus_VERSION}). ABI 51 is meshio++ v23.0.0.")
+        "(release ${meshioplusplus_VERSION}). ABI 51 is meshio++ v23.0.0 onwards, and v23.1.1 holds it.")
 endif()
 
-if(meshioplusplus_VERSION VERSION_LESS 23.0.0)
+if(meshioplusplus_VERSION VERSION_LESS 23.1.1)
     message(FATAL_ERROR
-        "MeshioPlusPlusApplication needs meshio++ v23.0.0 or newer, but the install at "
+        "MeshioPlusPlusApplication needs meshio++ v23.1.1 or newer, but the install at "
         "'${meshioplusplus_DIR}' is "
         "release ${meshioplusplus_VERSION}.")
 endif()

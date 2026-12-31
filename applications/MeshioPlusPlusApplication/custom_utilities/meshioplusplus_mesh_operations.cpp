@@ -1935,7 +1935,7 @@ Parameters MeshioPlusPlusMeshOperations::GetDefaultParameters()
         "fit_curves_min_arc_points"                    : 4,
         "fit_curves_min_arc_sweep"                     : 5.0,
 
-        "profile_features"                             : "extrude 1.0",
+        "profile_features"                             : "extrude:1.0",
         "profile_provider"                             : "",
         "profile_deflection"                           : 0.0,
 

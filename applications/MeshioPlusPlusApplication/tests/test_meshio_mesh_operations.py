@@ -1393,7 +1393,7 @@ class TestMeshioPlusPlusMeshOperations(KratosUnittest.TestCase):
         # profile_solid: runs if a provider is available, otherwise raises cleanly
         caps = KratosMeshioPlusPlus.MeshioPlusPlusMeshOperations.GetCapabilities()
         profile_params = KratosMultiphysics.Parameters(
-            '{"origin" : [0.5, 0.5, 0.5], "normal" : [0.0, 0.0, 1.0], "profile_features" : "extrude 1.0"}')
+            '{"origin" : [0.5, 0.5, 0.5], "normal" : [0.0, 0.0, 1.0], "profile_features" : "extrude:1.0"}')
         if len(caps["profile_solid_providers"].GetStringArray()) > 0:
             solid, solid_rep = self._Execute("profile_solid", profile_params, skin)
             self.assertAlmostEqual(solid_rep["volume"].GetDouble(), 1.0, 5)
