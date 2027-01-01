@@ -823,7 +823,7 @@ protected:
             // Compute each Gauss pt. weight
             Vector gauss_pts_J_det(n_gauss);
             r_geometry.DeterminantOfJacobian(gauss_pts_J_det, GeometryData::IntegrationMethod::GI_GAUSS_2);
-            (rData.w_gauss_container).resize(n_gauss);
+            (rData.w_gauss_container).resize(n_gauss, true);
             for (unsigned int i_gauss = 0; i_gauss < n_gauss; ++i_gauss) {
                 rData.w_gauss_container(i_gauss) = integration_points[i_gauss].Weight() * gauss_pts_J_det(i_gauss);
             }

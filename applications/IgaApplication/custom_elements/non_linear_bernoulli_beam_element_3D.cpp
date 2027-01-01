@@ -1335,7 +1335,7 @@ void NonLinearBernoulliBeamElement3D::CalculateAll(
         noalias(lambda_derivative_variation_rodrigues_lambda_matrix) += prod(lambda_derivative_variation_matrix, reference_rodrigues_lambda_product);
 
         Matrix current_lambda_reference_rodrigues_lambda_product_derivative_variation;
-        current_lambda_reference_rodrigues_lambda_product_derivative_variation.resize(3 * mNumberOfDofs, 3);
+        current_lambda_reference_rodrigues_lambda_product_derivative_variation.resize(3 * mNumberOfDofs, 3, true);
         current_lambda_reference_rodrigues_lambda_product_derivative_variation.clear();
 
         current_lambda_reference_rodrigues_lambda_product_derivative_variation = lambda_variation_rodrigues_lambda_derivative_matrix + lambda_variation_rodrigues_derivative_lambda_matrix + lambda_derivative_variation_rodrigues_lambda_matrix;
@@ -1378,17 +1378,17 @@ void NonLinearBernoulliBeamElement3D::CalculateAll(
         noalias(binormal_vector) += prod(cross_section_transformation, reference_binormal);
 
         Vector normal_vector_variation;
-        normal_vector_variation.resize(3 * mNumberOfDofs);
+        normal_vector_variation.resize(3 * mNumberOfDofs, true);
         normal_vector_variation.clear();
         Vector binormal_vector_variation;
-        binormal_vector_variation.resize(3 * mNumberOfDofs);
+        binormal_vector_variation.resize(3 * mNumberOfDofs, true);
         binormal_vector_variation.clear();
 
         noalias(normal_vector_variation) += prod(rodrigues_lambda_rodrigues_lambda_variation_matrix, reference_normal);
         noalias(binormal_vector_variation) += prod(rodrigues_lambda_rodrigues_lambda_variation_matrix, reference_binormal);
 
         Vector current_first_base_vector_variation;
-        current_first_base_vector_variation.resize(3 * mNumberOfDofs);
+        current_first_base_vector_variation.resize(3 * mNumberOfDofs, true);
         current_first_base_vector_variation.clear();
         for (size_t row_component = 0; row_component < 3; row_component++)
         {
@@ -1417,11 +1417,11 @@ void NonLinearBernoulliBeamElement3D::CalculateAll(
 
 
         // Initialize B matrices
-        rBAxial.resize(5, mNumberOfDofs);
-        rBBending1.resize(5, mNumberOfDofs);
-        rBBending2.resize(5, mNumberOfDofs);
-        rBTorsion1.resize(5, mNumberOfDofs);
-        rBTorsion2.resize(5, mNumberOfDofs);
+        rBAxial.resize(5, mNumberOfDofs, true);
+        rBBending1.resize(5, mNumberOfDofs, true);
+        rBBending2.resize(5, mNumberOfDofs, true);
+        rBTorsion1.resize(5, mNumberOfDofs, true);
+        rBTorsion2.resize(5, mNumberOfDofs, true);
         rBAxial.clear();
         rBBending1.clear();
         rBBending2.clear();
@@ -1670,7 +1670,7 @@ void NonLinearBernoulliBeamElement3D::CalculateAll(
         noalias(lambda_derivative_variation_rodrigues_lambda_matrix) += prod(lambda_derivative_variation_matrix, reference_rodrigues_lambda_product);
 
         Matrix current_lambda_reference_rodrigues_lambda_product_derivative_variation;
-        current_lambda_reference_rodrigues_lambda_product_derivative_variation.resize(3 * mNumberOfDofs, 3);
+        current_lambda_reference_rodrigues_lambda_product_derivative_variation.resize(3 * mNumberOfDofs, 3, true);
         current_lambda_reference_rodrigues_lambda_product_derivative_variation.clear();
 
         current_lambda_reference_rodrigues_lambda_product_derivative_variation = lambda_variation_rodrigues_lambda_derivative_matrix + lambda_variation_rodrigues_derivative_lambda_matrix + lambda_derivative_variation_rodrigues_lambda_matrix;
@@ -1718,51 +1718,51 @@ void NonLinearBernoulliBeamElement3D::CalculateAll(
         // 5. Second variation of T,1 = (R_t Lambda P),1: all product-rule terms of R_t, Lambda and P with two
         //    variations distributed over R_t and Lambda (P is independent of the dofs), Eq. (A.2) and (A.4)
         Matrix current_rodrigues_derivative_lambda_second_variation_reference_rodrigues_lambda_term;
-        current_rodrigues_derivative_lambda_second_variation_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_derivative_lambda_second_variation_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_derivative_lambda_second_variation_reference_rodrigues_lambda_term.clear();
         Matrix current_rodrigues_lambda_derivative_second_variation_reference_rodrigues_lambda_term;
-        current_rodrigues_lambda_derivative_second_variation_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_lambda_derivative_second_variation_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_lambda_derivative_second_variation_reference_rodrigues_lambda_term.clear();
         Matrix current_rodrigues_lambda_second_variation_reference_rodrigues_derivative_lambda_term;
-        current_rodrigues_lambda_second_variation_reference_rodrigues_derivative_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_lambda_second_variation_reference_rodrigues_derivative_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_lambda_second_variation_reference_rodrigues_derivative_lambda_term.clear();
         Matrix current_rodrigues_lambda_second_variation_reference_rodrigues_lambda_derivative_term;
-        current_rodrigues_lambda_second_variation_reference_rodrigues_lambda_derivative_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_lambda_second_variation_reference_rodrigues_lambda_derivative_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_lambda_second_variation_reference_rodrigues_lambda_derivative_term.clear();
 
         Matrix current_rodrigues_derivative_variation_lambda_variation_reference_rodrigues_lambda_term;
-        current_rodrigues_derivative_variation_lambda_variation_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_derivative_variation_lambda_variation_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_derivative_variation_lambda_variation_reference_rodrigues_lambda_term.clear();
         Matrix current_rodrigues_variation_lambda_derivative_variation_reference_rodrigues_lambda_term;
-        current_rodrigues_variation_lambda_derivative_variation_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_variation_lambda_derivative_variation_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_variation_lambda_derivative_variation_reference_rodrigues_lambda_term.clear();
         Matrix current_rodrigues_variation_lambda_variation_reference_rodrigues_derivative_lambda_term;
-        current_rodrigues_variation_lambda_variation_reference_rodrigues_derivative_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_variation_lambda_variation_reference_rodrigues_derivative_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_variation_lambda_variation_reference_rodrigues_derivative_lambda_term.clear();
         Matrix current_rodrigues_variation_lambda_variation_reference_rodrigues_lambda_derivative_term;
-        current_rodrigues_variation_lambda_variation_reference_rodrigues_lambda_derivative_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_variation_lambda_variation_reference_rodrigues_lambda_derivative_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_variation_lambda_variation_reference_rodrigues_lambda_derivative_term.clear();
 
         Matrix current_rodrigues_derivative_second_variation_lambda_reference_rodrigues_lambda_term;
-        current_rodrigues_derivative_second_variation_lambda_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_derivative_second_variation_lambda_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_derivative_second_variation_lambda_reference_rodrigues_lambda_term.clear();
         Matrix current_rodrigues_second_variation_lambda_derivative_reference_rodrigues_lambda_term;
-        current_rodrigues_second_variation_lambda_derivative_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_second_variation_lambda_derivative_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_second_variation_lambda_derivative_reference_rodrigues_lambda_term.clear();
         Matrix current_rodrigues_second_variation_lambda_reference_rodrigues_derivative_lambda_term;
-        current_rodrigues_second_variation_lambda_reference_rodrigues_derivative_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_second_variation_lambda_reference_rodrigues_derivative_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_second_variation_lambda_reference_rodrigues_derivative_lambda_term.clear();
         Matrix current_rodrigues_second_variation_lambda_reference_rodrigues_lambda_derivative_term;
-        current_rodrigues_second_variation_lambda_reference_rodrigues_lambda_derivative_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_second_variation_lambda_reference_rodrigues_lambda_derivative_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_second_variation_lambda_reference_rodrigues_lambda_derivative_term.clear();
         Matrix current_rodrigues_lambda_second_variation_reference_rodrigues_lambda_term;
-        current_rodrigues_lambda_second_variation_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_lambda_second_variation_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_lambda_second_variation_reference_rodrigues_lambda_term.clear();
         Matrix current_rodrigues_variation_lambda_variation_reference_rodrigues_lambda_term;
-        current_rodrigues_variation_lambda_variation_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_variation_lambda_variation_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_variation_lambda_variation_reference_rodrigues_lambda_term.clear();
         Matrix current_rodrigues_second_variation_lambda_reference_rodrigues_lambda_term;
-        current_rodrigues_second_variation_lambda_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        current_rodrigues_second_variation_lambda_reference_rodrigues_lambda_term.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         current_rodrigues_second_variation_lambda_reference_rodrigues_lambda_term.clear();
 
         AddMatrixTimesSecondVariation(current_rodrigues_derivative_lambda_second_variation_reference_rodrigues_lambda_term, current_rodrigues_matrix_derivative, lambda_second_variation_rodrigues_lambda_matrix, mNumberOfDofs);
@@ -1782,7 +1782,7 @@ void NonLinearBernoulliBeamElement3D::CalculateAll(
         AddSecondVariationTimesMatrix(current_rodrigues_second_variation_lambda_reference_rodrigues_lambda_term, rodrigues_second_variation_matrix, current_lambda_reference_rodrigues_lambda_product, mNumberOfDofs);
 
         Matrix cross_section_transformation_derivative_second_variation;
-        cross_section_transformation_derivative_second_variation.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        cross_section_transformation_derivative_second_variation.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         cross_section_transformation_derivative_second_variation.clear();
 
         Vector3d normal_vector;
@@ -1794,10 +1794,10 @@ void NonLinearBernoulliBeamElement3D::CalculateAll(
         noalias(binormal_vector) += prod(cross_section_transformation, reference_binormal);
 
         Vector normal_vector_variation;
-        normal_vector_variation.resize(3 * mNumberOfDofs);
+        normal_vector_variation.resize(3 * mNumberOfDofs, true);
         normal_vector_variation.clear();
         Vector binormal_vector_variation;
-        binormal_vector_variation.resize(3 * mNumberOfDofs);
+        binormal_vector_variation.resize(3 * mNumberOfDofs, true);
         binormal_vector_variation.clear();
 
         noalias(normal_vector_variation) += prod(rodrigues_lambda_rodrigues_lambda_variation_matrix, reference_normal);
@@ -1805,7 +1805,7 @@ void NonLinearBernoulliBeamElement3D::CalculateAll(
 
         // 6. Second variation of T = R_t Lambda P, needed for the second variation of the axes a_alpha
         Matrix cross_section_transformation_second_variation;
-        cross_section_transformation_second_variation.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs);
+        cross_section_transformation_second_variation.resize(3 * mNumberOfDofs, 3 * mNumberOfDofs, true);
         cross_section_transformation_second_variation.clear();
 
         for (size_t  row_component   = 0;row_component < 3;row_component++)
@@ -1844,10 +1844,10 @@ void NonLinearBernoulliBeamElement3D::CalculateAll(
         }
 
         Matrix normal_vector_second_variation;
-        normal_vector_second_variation.resize(3 * mNumberOfDofs, mNumberOfDofs);
+        normal_vector_second_variation.resize(3 * mNumberOfDofs, mNumberOfDofs, true);
         normal_vector_second_variation.clear();
         Matrix binormal_vector_second_variation;
-        binormal_vector_second_variation.resize(3 * mNumberOfDofs, mNumberOfDofs);
+        binormal_vector_second_variation.resize(3 * mNumberOfDofs, mNumberOfDofs, true);
         binormal_vector_second_variation.clear();
 
         for (size_t  row_component   = 0;row_component < 3;row_component++)
@@ -1908,11 +1908,11 @@ void NonLinearBernoulliBeamElement3D::CalculateAll(
         }
 
         // Initialize G matrices
-        rGAxial.resize(mNumberOfDofs, mNumberOfDofs);
-        rGBending1.resize(mNumberOfDofs, mNumberOfDofs);
-        rGBending2.resize(mNumberOfDofs, mNumberOfDofs);
-        rGTorsion1.resize(mNumberOfDofs, mNumberOfDofs);
-        rGTorsion2.resize(mNumberOfDofs, mNumberOfDofs);
+        rGAxial.resize(mNumberOfDofs, mNumberOfDofs, true);
+        rGBending1.resize(mNumberOfDofs, mNumberOfDofs, true);
+        rGBending2.resize(mNumberOfDofs, mNumberOfDofs, true);
+        rGTorsion1.resize(mNumberOfDofs, mNumberOfDofs, true);
+        rGTorsion2.resize(mNumberOfDofs, mNumberOfDofs, true);
         rGAxial.clear();
         rGBending1.clear();
         rGBending2.clear();

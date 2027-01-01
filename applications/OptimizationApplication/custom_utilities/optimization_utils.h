@@ -56,7 +56,7 @@ public:
             return rEntity.GetGeometry().Center();
         } else {
             static_assert(!std::is_same_v<TEntity, TEntity>, "Unsupported entity type.");
-            return array_1d<double, 3>(0.0);
+            return array_1d<double, 3>(ZeroVector(3));
         }
     }
 

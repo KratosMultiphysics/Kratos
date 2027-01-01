@@ -273,7 +273,7 @@ namespace Kratos
         array_1d<array_1d<double,3>, 5> &rExtraRayOrigs)
     {
         if (rExtraRayOrigs.size() != 5) {
-            rExtraRayOrigs.resize(5);
+            rExtraRayOrigs.resize(5, false);
         }
 
         array_1d<double,3> aux_1; aux_1[0] = rCoords[0]; aux_1[1] = rCoords[1]; aux_1[2] = rCoords[2];
@@ -295,7 +295,7 @@ namespace Kratos
         array_1d<array_1d<double,3>,9> &rExtraRayOrigs)
     {
         if (rExtraRayOrigs.size() != 9) {
-            rExtraRayOrigs.resize(9);
+            rExtraRayOrigs.resize(9, false);
         }
 
         array_1d<double,3> aux_1; aux_1[0] = rCoords[0]; aux_1[1] = rCoords[1]; aux_1[2] = rCoords[2];

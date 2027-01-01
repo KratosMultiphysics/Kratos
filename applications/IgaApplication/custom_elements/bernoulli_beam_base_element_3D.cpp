@@ -291,7 +291,7 @@ namespace Kratos
         const array_1d<double, 3>& rFirstBaseVector,
         Vector& rTangentVariation) const
         {
-            rTangentVariation.resize(3 * mNumberOfDofs);
+            rTangentVariation.resize(3 * mNumberOfDofs, true);
             rTangentVariation.clear();
 
             const double first_base_vector_norm =
@@ -302,7 +302,7 @@ namespace Kratos
 
             Vector first_base_vector_variation;
             first_base_vector_variation.resize(
-                3 * mNumberOfDofs);
+                3 * mNumberOfDofs, true);
             first_base_vector_variation.clear();
 
             for (size_t component = 0; component < 3; ++component) {
@@ -328,7 +328,7 @@ namespace Kratos
 
             Vector base_vector_product_variation;
             base_vector_product_variation.resize(
-                mNumberOfDofs);
+                mNumberOfDofs, true);
             base_vector_product_variation.clear();
 
             for (size_t dof_index = 0;
@@ -378,7 +378,7 @@ namespace Kratos
         {
             rTangentSecondVariation.resize(
                 3 * mNumberOfDofs,
-                mNumberOfDofs);
+                mNumberOfDofs, true);
 
             rTangentSecondVariation.clear();
 
@@ -393,7 +393,7 @@ namespace Kratos
 
             Vector first_base_vector_variation;
             first_base_vector_variation.resize(
-                3 * mNumberOfDofs);
+                3 * mNumberOfDofs, true);
             first_base_vector_variation.clear();
 
             for (size_t component = 0; component < 3; ++component) {
@@ -422,7 +422,7 @@ namespace Kratos
 
             Vector base_vector_product_variation;
             base_vector_product_variation.resize(
-                mNumberOfDofs);
+                mNumberOfDofs, true);
             base_vector_product_variation.clear();
 
             for (size_t dof_index = 0;
@@ -451,7 +451,7 @@ namespace Kratos
             Matrix variation_product;
             variation_product.resize(
                 mNumberOfDofs,
-                mNumberOfDofs);
+                mNumberOfDofs, true);
 
             variation_product.clear();
 
@@ -557,7 +557,7 @@ namespace Kratos
         const array_1d<double, 3>& rSecondBaseVector,
         Vector& rTangentDerivativeVariation) const
         {
-            rTangentDerivativeVariation.resize(3 * mNumberOfDofs);
+            rTangentDerivativeVariation.resize(3 * mNumberOfDofs, true);
             rTangentDerivativeVariation.clear();
 
             const double first_second_base_vector_product =
@@ -567,7 +567,7 @@ namespace Kratos
                 norm_2(rFirstBaseVector);
 
             Vector first_base_vector_variation;
-            first_base_vector_variation.resize(3 * mNumberOfDofs);
+            first_base_vector_variation.resize(3 * mNumberOfDofs, true);
             first_base_vector_variation.clear();
 
             for (size_t component = 0; component < 3; ++component) {
@@ -587,7 +587,7 @@ namespace Kratos
             }
 
             Vector second_base_vector_variation;
-            second_base_vector_variation.resize(3 * mNumberOfDofs);
+            second_base_vector_variation.resize(3 * mNumberOfDofs, true);
             second_base_vector_variation.clear();
 
             for (size_t component = 0; component < 3; ++component) {
@@ -698,7 +698,7 @@ namespace Kratos
         {
             rTangentDerivativeSecondVariation.resize(
                 3 * mNumberOfDofs,
-                mNumberOfDofs);
+                mNumberOfDofs, true);
 
             rTangentDerivativeSecondVariation.clear();
 
@@ -1001,7 +1001,7 @@ namespace Kratos
         Vector& rTangentSecondDerivativeVariation) const
         {
             rTangentSecondDerivativeVariation.resize(
-                3 * mNumberOfDofs);
+                3 * mNumberOfDofs, true);
 
             rTangentSecondDerivativeVariation.clear();
 
@@ -1673,10 +1673,10 @@ namespace Kratos
 
 
                 Vector phi_variation;
-                phi_variation.resize(NumberOfDofs);
+                phi_variation.resize(NumberOfDofs, true);
                 phi_variation.clear();
                 Vector phi_derivative_variation;
-                phi_derivative_variation.resize(NumberOfDofs);
+                phi_derivative_variation.resize(NumberOfDofs, true);
                 phi_derivative_variation.clear();
 
                 for (size_t  r  = 0;r < NumberOfDofs / DofsPerNode;r++)
@@ -1751,7 +1751,7 @@ namespace Kratos
             Matrix& rRodriguesMatrixSecondDerivativeVariation)
         {
 
-                rRodriguesMatrixSecondDerivativeVariation.resize(3 * NumberOfDofs, 3);
+                rRodriguesMatrixSecondDerivativeVariation.resize(3 * NumberOfDofs, 3, true);
                 rRodriguesMatrixSecondDerivativeVariation.clear();
 
                 int levi_civita[3][3][3];
@@ -1853,10 +1853,10 @@ namespace Kratos
             levi_civita[2][1][0] = -1;
 
             Vector phi_variation;
-            phi_variation.resize(NumberOfDofs);
+            phi_variation.resize(NumberOfDofs, true);
             phi_variation.clear();
             Vector phi_derivative_variation;
-            phi_derivative_variation.resize(NumberOfDofs);
+            phi_derivative_variation.resize(NumberOfDofs, true);
             phi_derivative_variation.clear();
 
             for (size_t  r  = 0;r < NumberOfDofs / DofsPerNode;r++)
@@ -2131,8 +2131,8 @@ namespace Kratos
             Vector reference_cross_current_variation;
             Vector reference_cross_current;
 
-            reference_cross_current_variation.resize(NumberOfDofs * 3);
-            reference_cross_current.resize(3);
+            reference_cross_current_variation.resize(NumberOfDofs * 3, true);
+            reference_cross_current.resize(3, true);
 
             reference_cross_current_variation.clear();
             reference_cross_current.clear();
@@ -2158,7 +2158,7 @@ namespace Kratos
             }
 
             Vector tangent_dot_product_variation;
-            tangent_dot_product_variation.resize(NumberOfDofs);
+            tangent_dot_product_variation.resize(NumberOfDofs, true);
             tangent_dot_product_variation.clear();
 
             for (size_t t = 0;t < 3;t++)
@@ -2240,9 +2240,9 @@ namespace Kratos
             Matrix reference_cross_current_second_variation;
             Vector reference_cross_current;
 
-            reference_cross_current_variation.resize(NumberOfDofs * 3);
-            reference_cross_current_second_variation.resize(3 * NumberOfDofs, NumberOfDofs);
-            reference_cross_current.resize(3);
+            reference_cross_current_variation.resize(NumberOfDofs * 3, true);
+            reference_cross_current_second_variation.resize(3 * NumberOfDofs, NumberOfDofs, true);
+            reference_cross_current.resize(3, true);
 
             reference_cross_current_variation.clear();
             reference_cross_current_second_variation.clear();
@@ -2251,7 +2251,7 @@ namespace Kratos
             reference_cross_current = MathUtils<double>::CrossProduct(rReferenceTangent, rCurrentTangent);
 
             Vector tangent_dot_product_variation;
-            tangent_dot_product_variation.resize(NumberOfDofs);
+            tangent_dot_product_variation.resize(NumberOfDofs, true);
             tangent_dot_product_variation.clear();
 
             for (size_t t = 0;t < 3;t++)
@@ -2268,7 +2268,7 @@ namespace Kratos
             }
 
             Matrix tangent_dot_product_second_variation;
-            tangent_dot_product_second_variation.resize(NumberOfDofs, NumberOfDofs);
+            tangent_dot_product_second_variation.resize(NumberOfDofs, NumberOfDofs, true);
             tangent_dot_product_second_variation.clear();
 
             for (size_t t = 0;t < 3;t++)
@@ -2408,12 +2408,12 @@ namespace Kratos
             Vector tangent_cross_product_derivative;
             Vector reference_derivative_cross_current;
 
-            reference_cross_current_variation.resize(NumberOfDofs * 3);
-            reference_cross_current_derivative_variation.resize(NumberOfDofs * 3);
-            reference_derivative_cross_current_variation.resize(NumberOfDofs * 3);
-            reference_cross_current.resize(3);
-            tangent_cross_product_derivative.resize(3);
-            reference_derivative_cross_current.resize(3);
+            reference_cross_current_variation.resize(NumberOfDofs * 3, true);
+            reference_cross_current_derivative_variation.resize(NumberOfDofs * 3, true);
+            reference_derivative_cross_current_variation.resize(NumberOfDofs * 3, true);
+            reference_cross_current.resize(3, true);
+            tangent_cross_product_derivative.resize(3, true);
+            reference_derivative_cross_current.resize(3, true);
 
             reference_cross_current_variation.clear();
             reference_cross_current_derivative_variation.clear();
@@ -2453,13 +2453,13 @@ namespace Kratos
             }
 
             Vector tangent_dot_product_variation;
-            tangent_dot_product_variation.resize(NumberOfDofs);
+            tangent_dot_product_variation.resize(NumberOfDofs, true);
             tangent_dot_product_variation.clear();
             Vector tangent_dot_product_derivative_variation;
-            tangent_dot_product_derivative_variation.resize(NumberOfDofs);
+            tangent_dot_product_derivative_variation.resize(NumberOfDofs, true);
             tangent_dot_product_derivative_variation.clear();
             Vector reference_derivative_dot_current_variation;
-            reference_derivative_dot_current_variation.resize(NumberOfDofs);
+            reference_derivative_dot_current_variation.resize(NumberOfDofs, true);
             reference_derivative_dot_current_variation.clear();
 
             for (size_t t = 0;t < 3;t++)
@@ -2536,7 +2536,7 @@ namespace Kratos
             Matrix& rLambdaMatrixSecondDerivativeVariation)
         {
 
-                    rLambdaMatrixSecondDerivativeVariation.resize(3 * NumberOfDofs, 3);
+                    rLambdaMatrixSecondDerivativeVariation.resize(3 * NumberOfDofs, 3, true);
                     rLambdaMatrixSecondDerivativeVariation.clear();
 
                     double tangent_dot_product = inner_prod(rReferenceTangent, rCurrentTangent);
@@ -2585,22 +2585,22 @@ namespace Kratos
                     Vector tangent_cross_product_derivative_variation;
                     Vector tangent_cross_product_second_derivative_variation;
 
-                    reference_cross_current_variation.resize(NumberOfDofs * 3);
-                    reference_cross_current_derivative_variation.resize(NumberOfDofs * 3);
-                    reference_derivative_cross_current_variation.resize(NumberOfDofs * 3);
-                    reference_second_derivative_cross_current_variation.resize(NumberOfDofs * 3);
-                    reference_derivative_cross_current_derivative_variation.resize(NumberOfDofs * 3);
-                    reference_cross_current_second_derivative_variation.resize(NumberOfDofs * 3);
-                    tangent_cross_product_derivative_variation.resize(NumberOfDofs * 3);
-                    tangent_cross_product_second_derivative_variation.resize(NumberOfDofs * 3);
-                    reference_cross_current.resize(3);
-                    reference_cross_current_derivative.resize(3);
-                    reference_derivative_cross_current.resize(3);
-                    reference_second_derivative_cross_current.resize(3);
-                    reference_derivative_cross_current_derivative.resize(3);
-                    reference_cross_current_second_derivative.resize(3);
-                    tangent_cross_product_derivative.resize(3);
-                    tangent_cross_product_second_derivative.resize(3);
+                    reference_cross_current_variation.resize(NumberOfDofs * 3, true);
+                    reference_cross_current_derivative_variation.resize(NumberOfDofs * 3, true);
+                    reference_derivative_cross_current_variation.resize(NumberOfDofs * 3, true);
+                    reference_second_derivative_cross_current_variation.resize(NumberOfDofs * 3, true);
+                    reference_derivative_cross_current_derivative_variation.resize(NumberOfDofs * 3, true);
+                    reference_cross_current_second_derivative_variation.resize(NumberOfDofs * 3, true);
+                    tangent_cross_product_derivative_variation.resize(NumberOfDofs * 3, true);
+                    tangent_cross_product_second_derivative_variation.resize(NumberOfDofs * 3, true);
+                    reference_cross_current.resize(3, true);
+                    reference_cross_current_derivative.resize(3, true);
+                    reference_derivative_cross_current.resize(3, true);
+                    reference_second_derivative_cross_current.resize(3, true);
+                    reference_derivative_cross_current_derivative.resize(3, true);
+                    reference_cross_current_second_derivative.resize(3, true);
+                    tangent_cross_product_derivative.resize(3, true);
+                    tangent_cross_product_second_derivative.resize(3, true);
 
                     reference_cross_current_variation.clear();
                     reference_cross_current_derivative_variation.clear();
@@ -2663,22 +2663,22 @@ namespace Kratos
                     tangent_cross_product_second_derivative_variation = 2 * reference_derivative_cross_current_derivative_variation + reference_second_derivative_cross_current_variation + reference_cross_current_second_derivative_variation;
 
                     Vector tangent_dot_product_variation;
-                    tangent_dot_product_variation.resize(NumberOfDofs);
+                    tangent_dot_product_variation.resize(NumberOfDofs, true);
                     tangent_dot_product_variation.clear();
                     Vector reference_dot_current_derivative_variation;
-                    reference_dot_current_derivative_variation.resize(NumberOfDofs);
+                    reference_dot_current_derivative_variation.resize(NumberOfDofs, true);
                     reference_dot_current_derivative_variation.clear();
                     Vector reference_derivative_dot_current_variation;
-                    reference_derivative_dot_current_variation.resize(NumberOfDofs);
+                    reference_derivative_dot_current_variation.resize(NumberOfDofs, true);
                     reference_derivative_dot_current_variation.clear();
                     Vector tangent_derivative_dot_product_variation;
-                    tangent_derivative_dot_product_variation.resize(NumberOfDofs);
+                    tangent_derivative_dot_product_variation.resize(NumberOfDofs, true);
                     tangent_derivative_dot_product_variation.clear();
                     Vector reference_second_derivative_dot_current_variation;
-                    reference_second_derivative_dot_current_variation.resize(NumberOfDofs);
+                    reference_second_derivative_dot_current_variation.resize(NumberOfDofs, true);
                     reference_second_derivative_dot_current_variation.clear();
                     Vector reference_dot_current_second_derivative_variation;
-                    reference_dot_current_second_derivative_variation.resize(NumberOfDofs);
+                    reference_dot_current_second_derivative_variation.resize(NumberOfDofs, true);
                     reference_dot_current_second_derivative_variation.clear();
 
                     for (size_t t = 0; t < 3; t++)
@@ -2709,10 +2709,10 @@ namespace Kratos
                         }
                     }
                     Vector tangent_dot_product_derivative_variation;
-                    tangent_dot_product_derivative_variation.resize(NumberOfDofs);
+                    tangent_dot_product_derivative_variation.resize(NumberOfDofs, true);
                     tangent_dot_product_derivative_variation.clear();
                     Vector tangent_dot_product_second_derivative_variation;
-                    tangent_dot_product_second_derivative_variation.resize(NumberOfDofs);
+                    tangent_dot_product_second_derivative_variation.resize(NumberOfDofs, true);
                     tangent_dot_product_second_derivative_variation.clear();
 
                     tangent_dot_product_derivative_variation = reference_derivative_dot_current_variation + reference_dot_current_derivative_variation;
@@ -2807,12 +2807,12 @@ void BernoulliBeamBaseElement3D::ComputeLambdaMatrixDerivativeSecondVariation(
             Vector reference_derivative_cross_current;
             Vector reference_derivative_cross_current_variation;
 
-            reference_cross_current_variation.resize(NumberOfDofs * 3);
-            reference_cross_current_derivative_variation.resize(NumberOfDofs * 3);
-            reference_cross_current.resize(3);
-            reference_cross_current_derivative.resize(3);
-            reference_derivative_cross_current.resize(3);
-            reference_derivative_cross_current_variation.resize(NumberOfDofs * 3);
+            reference_cross_current_variation.resize(NumberOfDofs * 3, true);
+            reference_cross_current_derivative_variation.resize(NumberOfDofs * 3, true);
+            reference_cross_current.resize(3, true);
+            reference_cross_current_derivative.resize(3, true);
+            reference_derivative_cross_current.resize(3, true);
+            reference_derivative_cross_current_variation.resize(NumberOfDofs * 3, true);
 
             reference_cross_current_variation.clear();
             reference_cross_current_derivative_variation.clear();
@@ -2826,13 +2826,13 @@ void BernoulliBeamBaseElement3D::ComputeLambdaMatrixDerivativeSecondVariation(
             reference_derivative_cross_current = MathUtils<double>::CrossProduct(rReferenceTangentDerivative, rCurrentTangent);
 
             Vector tangent_dot_product_variation;
-            tangent_dot_product_variation.resize(NumberOfDofs);
+            tangent_dot_product_variation.resize(NumberOfDofs, true);
             tangent_dot_product_variation.clear();
             Vector reference_derivative_dot_current_variation;
-            reference_derivative_dot_current_variation.resize(NumberOfDofs);
+            reference_derivative_dot_current_variation.resize(NumberOfDofs, true);
             reference_derivative_dot_current_variation.clear();
             Vector tangent_dot_product_derivative_variation;
-            tangent_dot_product_derivative_variation.resize(NumberOfDofs);
+            tangent_dot_product_derivative_variation.resize(NumberOfDofs, true);
             tangent_dot_product_derivative_variation.clear();
 
             for (size_t t = 0;t < 3;t++)
@@ -2857,13 +2857,13 @@ void BernoulliBeamBaseElement3D::ComputeLambdaMatrixDerivativeSecondVariation(
             }
 
             Matrix tangent_dot_product_second_variation;
-            tangent_dot_product_second_variation.resize(NumberOfDofs, NumberOfDofs);
+            tangent_dot_product_second_variation.resize(NumberOfDofs, NumberOfDofs, true);
             tangent_dot_product_second_variation.clear();
             Matrix tangent_dot_product_derivative_second_variation;
-            tangent_dot_product_derivative_second_variation.resize(NumberOfDofs, NumberOfDofs);
+            tangent_dot_product_derivative_second_variation.resize(NumberOfDofs, NumberOfDofs, true);
             tangent_dot_product_derivative_second_variation.clear();
             Matrix reference_derivative_dot_current_second_variation;
-            reference_derivative_dot_current_second_variation.resize(NumberOfDofs, NumberOfDofs);
+            reference_derivative_dot_current_second_variation.resize(NumberOfDofs, NumberOfDofs, true);
             reference_derivative_dot_current_second_variation.clear();
 
             for (size_t t = 0;t < 3;t++)
@@ -2916,13 +2916,13 @@ void BernoulliBeamBaseElement3D::ComputeLambdaMatrixDerivativeSecondVariation(
             }
 
             Matrix reference_cross_current_second_variation;
-            reference_cross_current_second_variation.resize(3 * NumberOfDofs, NumberOfDofs);
+            reference_cross_current_second_variation.resize(3 * NumberOfDofs, NumberOfDofs, true);
             reference_cross_current_second_variation.clear();
             Matrix reference_cross_current_derivative_second_variation;
-            reference_cross_current_derivative_second_variation.resize(3 * NumberOfDofs, NumberOfDofs);
+            reference_cross_current_derivative_second_variation.resize(3 * NumberOfDofs, NumberOfDofs, true);
             reference_cross_current_derivative_second_variation.clear();
             Matrix reference_derivative_cross_current_second_variation;
-            reference_derivative_cross_current_second_variation.resize(3 * NumberOfDofs, NumberOfDofs);
+            reference_derivative_cross_current_second_variation.resize(3 * NumberOfDofs, NumberOfDofs, true);
             reference_derivative_cross_current_second_variation.clear();
 
             for (size_t t = 0;t < 3;t++)
@@ -3071,12 +3071,12 @@ void BernoulliBeamBaseElement3D::ComputeLambdaMatrixDerivativeSecondVariation(
             Vector reference_derivative_cross_current;
             Vector reference_derivative_cross_current_variation;
 
-            reference_cross_current_variation.resize(NumberOfDofs * 3);
-            reference_cross_current_derivative_variation.resize(NumberOfDofs * 3);
-            reference_cross_current.resize(3);
-            reference_cross_current_derivative.resize(3);
-            reference_derivative_cross_current.resize(3);
-            reference_derivative_cross_current_variation.resize(NumberOfDofs * 3);
+            reference_cross_current_variation.resize(NumberOfDofs * 3, true);
+            reference_cross_current_derivative_variation.resize(NumberOfDofs * 3, true);
+            reference_cross_current.resize(3, true);
+            reference_cross_current_derivative.resize(3, true);
+            reference_derivative_cross_current.resize(3, true);
+            reference_derivative_cross_current_variation.resize(NumberOfDofs * 3, true);
 
             reference_cross_current_variation.clear();
             reference_cross_current_derivative_variation.clear();
@@ -3090,13 +3090,13 @@ void BernoulliBeamBaseElement3D::ComputeLambdaMatrixDerivativeSecondVariation(
             reference_derivative_cross_current = MathUtils<double>::CrossProduct(rReferenceTangentDerivative, rCurrentTangent);
 
             Vector tangent_dot_product_variation;
-            tangent_dot_product_variation.resize(NumberOfDofs);
+            tangent_dot_product_variation.resize(NumberOfDofs, true);
             tangent_dot_product_variation.clear();
             Vector reference_derivative_dot_current_variation;
-            reference_derivative_dot_current_variation.resize(NumberOfDofs);
+            reference_derivative_dot_current_variation.resize(NumberOfDofs, true);
             reference_derivative_dot_current_variation.clear();
             Vector tangent_dot_product_derivative_variation;
-            tangent_dot_product_derivative_variation.resize(NumberOfDofs);
+            tangent_dot_product_derivative_variation.resize(NumberOfDofs, true);
             tangent_dot_product_derivative_variation.clear();
 
             for (size_t t = 0;t < 3;t++)
@@ -3121,13 +3121,13 @@ void BernoulliBeamBaseElement3D::ComputeLambdaMatrixDerivativeSecondVariation(
             }
 
             Matrix tangent_dot_product_second_variation;
-            tangent_dot_product_second_variation.resize(NumberOfDofs, NumberOfDofs);
+            tangent_dot_product_second_variation.resize(NumberOfDofs, NumberOfDofs, true);
             tangent_dot_product_second_variation.clear();
             Matrix tangent_dot_product_derivative_second_variation;
-            tangent_dot_product_derivative_second_variation.resize(NumberOfDofs, NumberOfDofs);
+            tangent_dot_product_derivative_second_variation.resize(NumberOfDofs, NumberOfDofs, true);
             tangent_dot_product_derivative_second_variation.clear();
             Matrix reference_derivative_dot_current_second_variation;
-            reference_derivative_dot_current_second_variation.resize(NumberOfDofs, NumberOfDofs);
+            reference_derivative_dot_current_second_variation.resize(NumberOfDofs, NumberOfDofs, true);
             reference_derivative_dot_current_second_variation.clear();
 
             for (size_t t = 0;t < 3;t++)
@@ -3180,13 +3180,13 @@ void BernoulliBeamBaseElement3D::ComputeLambdaMatrixDerivativeSecondVariation(
             }
 
             Matrix reference_cross_current_second_variation;
-            reference_cross_current_second_variation.resize(3 * NumberOfDofs, NumberOfDofs);
+            reference_cross_current_second_variation.resize(3 * NumberOfDofs, NumberOfDofs, true);
             reference_cross_current_second_variation.clear();
             Matrix reference_cross_current_derivative_second_variation;
-            reference_cross_current_derivative_second_variation.resize(3 * NumberOfDofs, NumberOfDofs);
+            reference_cross_current_derivative_second_variation.resize(3 * NumberOfDofs, NumberOfDofs, true);
             reference_cross_current_derivative_second_variation.clear();
             Matrix reference_derivative_cross_current_second_variation;
-            reference_derivative_cross_current_second_variation.resize(3 * NumberOfDofs, NumberOfDofs);
+            reference_derivative_cross_current_second_variation.resize(3 * NumberOfDofs, NumberOfDofs, true);
             reference_derivative_cross_current_second_variation.clear();
 
             for (size_t t = 0;t < 3;t++)

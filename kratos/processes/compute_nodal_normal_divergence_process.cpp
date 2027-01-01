@@ -44,9 +44,9 @@ void ComputeNodalNormalDivergenceProcess<THistorical>::Execute()
     const std::size_t number_of_nodes_first_element = r_first_element_geometry.PointsNumber();
     const std::size_t local_space_dimension_first_element = r_first_element_geometry.LocalSpaceDimension();
     if (tls.DN_DX.size1() != number_of_nodes_first_element || tls.DN_DX.size2() != dimension)
-        tls.DN_DX.resize(number_of_nodes_first_element, dimension);
+        tls.DN_DX.resize(number_of_nodes_first_element, dimension, true);
     if (tls.J0.size1() != dimension || tls.J0.size2() != local_space_dimension_first_element)
-        tls.J0.resize(dimension, local_space_dimension_first_element);
+        tls.J0.resize(dimension, local_space_dimension_first_element, true);
 
     std::function<array_1d<double,3>(const Node&, const Variable<array_1d<double,3>>&)> get_vector_field;
     if (mNonHistoricalOriginVariable) {

@@ -977,7 +977,7 @@ void MembraneElement::CalculateOnIntegrationPoints(
         for (SizeType point_number = 0; point_number < r_integration_points.size(); ++point_number){
 
             if (rOutput[point_number].size() != 3) {
-                rOutput[point_number].resize(3);
+                rOutput[point_number].resize(3, false);
             }
 
             // getting information for integration

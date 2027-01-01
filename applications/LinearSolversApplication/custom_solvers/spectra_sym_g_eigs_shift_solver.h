@@ -126,10 +126,10 @@ class SpectraSymGEigsShiftSolver
         KRATOS_ERROR_IF(eigs.info() != Spectra::CompInfo::Successful) << "SpectraSymGEigsShiftSolver: failed" << std::endl;
 
         if (static_cast<int>(rEigenvalues.size()) != nroot) {
-            rEigenvalues.resize(nroot);
+            rEigenvalues.resize(nroot, true);
         }
         if (static_cast<int>(rEigenvectors.size1()) != nroot || rEigenvectors.size2() != rK.size1()) {
-            rEigenvectors.resize(nroot, rK.size1());
+            rEigenvectors.resize(nroot, rK.size1(), true);
         }
 
         Eigen::Map<vector_t> eigvals (rEigenvalues.data().begin(), rEigenvalues.size());

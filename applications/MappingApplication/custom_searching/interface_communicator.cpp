@@ -400,7 +400,7 @@ void InterfaceCommunicator::ConductLocalSearch()
             SearchTLS(const SearchTLS& rOther)
             {
                 mNeighborResults.resize(rOther.mMaxNeighborResults);
-                mInterfaceObject = Kratos::make_shared<InterfaceObject>(array_1d<double, 3>(0.0));
+                mInterfaceObject = Kratos::make_shared<InterfaceObject>(ZeroVector(3));
             }
 
             InterfaceObjectConfigure::ResultContainerType mNeighborResults;

@@ -282,7 +282,7 @@ void ShellThinElement3D4N<TKinematics>::CalculateOnIntegrationPoints(
         std::vector<Matrix> Laminae_Strengths =
             std::vector<Matrix>(section->NumberOfPlies());
         for (unsigned int ply = 0; ply < section->NumberOfPlies(); ply++) {
-            Laminae_Strengths[ply].resize(3, 3, 0.0);
+            Laminae_Strengths[ply].resize(3, 3, false);
             Laminae_Strengths[ply].clear();
         }
         section->GetLaminaeStrengths(Laminae_Strengths,props);
@@ -1886,7 +1886,7 @@ TryCalculateOnIntegrationPoints_GeneralizedStrainsOrStresses
                 std::vector<Matrix> Laminae_Strengths =
                     std::vector<Matrix>(section->NumberOfPlies());
                 for (unsigned int ply = 0; ply < section->NumberOfPlies(); ply++) {
-                    Laminae_Strengths[ply].resize(3, 3, 0.0);
+                    Laminae_Strengths[ply].resize(3, 3, false);
                     Laminae_Strengths[ply].clear();
                 }
                 const PropertiesType& props = GetProperties();

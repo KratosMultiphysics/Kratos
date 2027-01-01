@@ -267,7 +267,7 @@ public:
     KRATOS_DEPRECATED_MESSAGE("This is legacy, please use the \"ParallelUtilities\" instead")
     static inline void CreatePartition(unsigned int number_of_threads, const int number_of_rows, T& partitions)
     {
-        partitions.resize(number_of_threads+1);
+        partitions.resize(number_of_threads+1, false);
         int partition_size = number_of_rows / number_of_threads;
         partitions[0] = 0;
         partitions[number_of_threads] = number_of_rows;

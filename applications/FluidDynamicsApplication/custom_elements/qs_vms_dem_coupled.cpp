@@ -197,14 +197,14 @@ void QSVMSDEMCoupled<TElementData>::Initialize(const ProcessInfo& rCurrentProces
     // and we want to keep the loaded values in that case.
     if (mPreviousVelocity.size() != number_of_gauss_points)
     {
-        mPreviousVelocity.resize(number_of_gauss_points);
+        mPreviousVelocity.resize(number_of_gauss_points, true);
         for (unsigned int g = 0; g < number_of_gauss_points; g++)
             mPreviousVelocity[g] = ZeroVector(Dim);
     }
 
     if (mPredictedSubscaleVelocity.size() != number_of_gauss_points)
     {
-        mPredictedSubscaleVelocity.resize(number_of_gauss_points);
+        mPredictedSubscaleVelocity.resize(number_of_gauss_points, true);
         for (unsigned int g = 0; g < number_of_gauss_points; g++)
             mPredictedSubscaleVelocity[g] = ZeroVector(Dim);
     }
@@ -240,7 +240,7 @@ void QSVMSDEMCoupled<TElementData>::Initialize(const ProcessInfo& rCurrentProces
 
     if (mViscousResistanceTensor.size() != number_of_gauss_points)
     {
-        mViscousResistanceTensor.resize(number_of_gauss_points);
+        mViscousResistanceTensor.resize(number_of_gauss_points, true);
         for (unsigned int g = 0; g < number_of_gauss_points; g++)
             mViscousResistanceTensor[g] = ZeroMatrix(Dim,Dim);
     }

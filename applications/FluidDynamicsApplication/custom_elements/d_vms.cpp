@@ -127,7 +127,7 @@ void DVMS<TElementData>::Initialize(const ProcessInfo& rCurrentProcessInfo)
 
     // The prediction is updated before each non-linear iteration:
     // It is not stored in a restart and can be safely initialized.
-    mPredictedSubscaleVelocity.resize(number_of_gauss_points);
+    mPredictedSubscaleVelocity.resize(number_of_gauss_points, true);
     for (unsigned int g = 0; g < number_of_gauss_points; g++)
         mPredictedSubscaleVelocity[g] = ZeroVector(Dim);
 
@@ -135,7 +135,7 @@ void DVMS<TElementData>::Initialize(const ProcessInfo& rCurrentProcessInfo)
     // and we want to keep the loaded values in that case.
     if (mOldSubscaleVelocity.size() != number_of_gauss_points)
     {
-        mOldSubscaleVelocity.resize(number_of_gauss_points);
+        mOldSubscaleVelocity.resize(number_of_gauss_points, true);
         for (unsigned int g = 0; g < number_of_gauss_points; g++)
             mOldSubscaleVelocity[g] = ZeroVector(Dim);
     }

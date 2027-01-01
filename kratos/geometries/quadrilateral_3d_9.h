@@ -563,9 +563,6 @@ public:
 
         Matrix invJ = ZeroMatrix( 2, 2 );
 
-        if ( rResult.size() != 2 )
-            rResult.resize( 2, false );
-
         //starting with xi = 0
         rResult = ZeroVector( 3 );
 

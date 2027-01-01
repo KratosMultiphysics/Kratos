@@ -105,9 +105,9 @@ void CalculateNodalAreaProcess<THistorical>::Execute()
 
         // Resize the N and J0
         if ((rTLS.N).size() != number_of_nodes)
-            (rTLS.N).resize(number_of_nodes);
+            (rTLS.N).resize(number_of_nodes, true);
         if ((rTLS.J0).size1() != mDomainSize || (rTLS.J0).size2() != local_space_dimension)
-            (rTLS.J0).resize(mDomainSize, local_space_dimension);
+            (rTLS.J0).resize(mDomainSize, local_space_dimension, true);
 
         // The containers of the shape functions
         const auto& rNcontainer = r_geometry.ShapeFunctionsValues(integration_method);

@@ -1761,7 +1761,7 @@ private:
 
         mResidualLMActive.resize(lm_active_size, false );     /// The residual corresponding the active LM
         mResidualLMInactive.resize(lm_inactive_size, false ); /// The residual corresponding the inactive LM
-        mResidualDisp.resize(total_size );             /// The residual of the displacements
+        mResidualDisp.resize(total_size, true );             /// The residual of the displacements
 
         mLMActive.resize(lm_active_size, false);     /// The solution of the active LM
         mLMInactive.resize(lm_inactive_size, false); /// The solution of the inactive LM

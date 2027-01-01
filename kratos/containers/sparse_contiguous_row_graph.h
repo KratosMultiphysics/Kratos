@@ -111,7 +111,7 @@ public:
     SparseContiguousRowGraph(const SparseContiguousRowGraph& rOther)
     {
         mpComm = rOther.mpComm;
-        mGraph.resize(rOther.mGraph.size());
+        mGraph.resize(rOther.mGraph.size(), true);
         IndexPartition<IndexType>(rOther.mGraph.size()).for_each([&](IndexType i) {
             mGraph[i] = std::unordered_set<IndexType>();
         });
@@ -244,14 +244,14 @@ public:
         IndexType ColIndicesDataSize=0;
         ExportCSRArrays(pRowIndicesData,RowIndicesDataSize,pColIndicesData,ColIndicesDataSize);
         if(rRowIndices.size() != RowIndicesDataSize)
-            rRowIndices.resize(RowIndicesDataSize);
+            rRowIndices.resize(RowIndicesDataSize, false);
         IndexPartition<IndexType>(RowIndicesDataSize).for_each(
             [&](IndexType i){rRowIndices[i] = pRowIndicesData[i];}
         );
 
         delete [] pRowIndicesData;
         if(rColIndices.size() != ColIndicesDataSize)
-            rColIndices.resize(ColIndicesDataSize);
+            rColIndices.resize(ColIndicesDataSize, false);
         IndexPartition<IndexType>(ColIndicesDataSize).for_each(
             [&](IndexType i){rColIndices[i] = pColIndicesData[i];}
         );
@@ -519,7 +519,7 @@ private:
         rSerializer.load("GraphSize",size);
 
         mLocks = decltype(mLocks)(size);
-        mGraph.resize(size);
+        mGraph.resize(size, true);
 
         for(IndexType I=0; I<size; ++I)
         {

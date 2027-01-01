@@ -382,7 +382,7 @@ public:
         switch (DataLoc)
         {
         case (DataLocation::NodeHistorical):{
-            data.resize(mrModelPart.NumberOfNodes());
+            data.resize(mrModelPart.NumberOfNodes(), false);
 
             auto inodebegin = mrModelPart.NodesBegin();
 
@@ -395,30 +395,30 @@ public:
             break;
         }
         case (DataLocation::NodeNonHistorical):{
-            data.resize(mrModelPart.NumberOfNodes());
+            data.resize(mrModelPart.NumberOfNodes(), false);
 
             GetScalarDataFromContainer(mrModelPart.Nodes(), rVariable, data);
             break;
         }
         case (DataLocation::Element):{
-            data.resize(mrModelPart.NumberOfElements());
+            data.resize(mrModelPart.NumberOfElements(), false);
 
             GetScalarDataFromContainer(mrModelPart.Elements(), rVariable, data);
             break;
         }
         case (DataLocation::Condition):{
-            data.resize(mrModelPart.NumberOfConditions());
+            data.resize(mrModelPart.NumberOfConditions(), false);
 
             GetScalarDataFromContainer(mrModelPart.Conditions(), rVariable, data);
             break;
         }
         case (DataLocation::ModelPart):{
-            data.resize(1);
+            data.resize(1, false);
             data[0] = mrModelPart[rVariable];
             break;
         }
         case (DataLocation::ProcessInfo):{
-            data.resize(1);
+            data.resize(1, false);
             data[0] = mrModelPart.GetProcessInfo()[rVariable];
             break;
         }
@@ -446,7 +446,7 @@ public:
             unsigned int TSize = mrModelPart.NumberOfNodes() > 0 ? mrModelPart.NodesBegin()->FastGetSolutionStepValue(rVariable).size() : 0;
 
             TSize = mrModelPart.GetCommunicator().GetDataCommunicator().MaxAll(TSize);
-            data.resize(mrModelPart.NumberOfNodes()*TSize);
+            data.resize(mrModelPart.NumberOfNodes()*TSize, false);
 
             auto inodebegin = mrModelPart.NodesBegin();
 
@@ -466,7 +466,7 @@ public:
 
             TSize = mrModelPart.GetCommunicator().GetDataCommunicator().MaxAll(TSize);
 
-            data.resize(mrModelPart.NumberOfNodes()*TSize);
+            data.resize(mrModelPart.NumberOfNodes()*TSize, false);
 
             GetVectorDataFromContainer(mrModelPart.Nodes(), TSize, rVariable, data);
             break;
@@ -476,7 +476,7 @@ public:
 
             TSize = mrModelPart.GetCommunicator().GetDataCommunicator().MaxAll(TSize);
 
-            data.resize(mrModelPart.NumberOfElements()*TSize);
+            data.resize(mrModelPart.NumberOfElements()*TSize, false);
 
             GetVectorDataFromContainer(mrModelPart.Elements(), TSize, rVariable, data);
             break;
@@ -486,14 +486,14 @@ public:
 
             TSize = mrModelPart.GetCommunicator().GetDataCommunicator().MaxAll(TSize);
 
-            data.resize(mrModelPart.NumberOfConditions()*TSize);
+            data.resize(mrModelPart.NumberOfConditions()*TSize, false);
 
             GetVectorDataFromContainer(mrModelPart.Conditions(), TSize, rVariable, data);
             break;
         }
         case (DataLocation::ModelPart):{
             std::size_t TSize = mrModelPart[rVariable].size();
-            data.resize(TSize);
+            data.resize(TSize, false);
 
             IndexType counter = 0;
             auto& r_val = mrModelPart[rVariable];
@@ -504,7 +504,7 @@ public:
         }
         case (DataLocation::ProcessInfo):{
             const std::size_t TSize = mrModelPart.GetProcessInfo()[rVariable].size();
-            data.resize(TSize);
+            data.resize(TSize, false);
 
             IndexType counter = 0;
             auto& r_val = mrModelPart.GetProcessInfo()[rVariable];

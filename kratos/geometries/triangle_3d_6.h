@@ -884,12 +884,12 @@ public:
     {
         if ( rResult.size() != this->PointsNumber() )
         {
-            rResult.resize( this->PointsNumber() );
+            rResult.resize( this->PointsNumber(), true );
         }
 
         for ( IndexType i = 0; i < rResult.size(); i++ )
         {
-            rResult[i].resize( this->PointsNumber() );
+            rResult[i].resize( this->PointsNumber(), true );
         }
 
         rResult[0][0].resize( 2, 2,false );

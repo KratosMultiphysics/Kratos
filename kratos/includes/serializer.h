@@ -1346,7 +1346,7 @@ private:
         mpBuffer->read((char *)(&size1),sizeof(SizeType));
         mpBuffer->read((char *)(&size2),sizeof(SizeType));
 
-        rData.resize(size1,size2);
+        rData.resize(size1,size2, true);
 
         read(rData.data().begin(), rData.data().end(), sizeof(TDataType));
 
@@ -1360,7 +1360,7 @@ private:
         *mpBuffer >> size2;
         mNumberOfLines++;
 
-        rData.resize(size1,size2);
+        rData.resize(size1,size2, true);
 
         read(rData.data().begin(), rData.data().end(),0);
 

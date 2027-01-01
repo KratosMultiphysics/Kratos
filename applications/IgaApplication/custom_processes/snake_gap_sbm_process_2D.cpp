@@ -255,7 +255,7 @@ void SnakeGapSbmProcess::BernsteinBasis(const int p, const double t, std::vector
 void SnakeGapSbmProcess::BuildBezierKnots(const int p, Vector& rKnots) const
 {
     const int nkn = 2*(p+1);
-    if ((int)rKnots.size() != nkn) rKnots.resize(nkn);
+    if ((int)rKnots.size() != nkn) rKnots.resize(nkn, true);
     for (int i=0; i<=p;   ++i) rKnots[i]      = 0.0;
     for (int i=p+1;i<nkn;++i) rKnots[i]      = 1.0;
 }
@@ -3661,8 +3661,7 @@ array_1d<double, 3> SnakeGapSbmProcess::CoonsDerivative(
 
     // Evaluate dX/ds at normalized s (chain rule: dX/ds = dX/dt * dt/ds = dX/dt * (±len))
     auto EvalDerAt = [&](const BrepCurveType& rCurve, double t) -> array_1d<double, 3> {
-        GeometryType::CoordinatesArrayType lc;
-        lc.resize(rCurve.LocalSpaceDimension(), false);
+        GeometryType::CoordinatesArrayType lc = ZeroVector(3);
         lc[0] = t;
 
         std::vector<CoordinatesArrayType> D; // D[0]=X, D[1]=dX/dt

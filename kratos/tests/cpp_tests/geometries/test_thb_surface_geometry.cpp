@@ -86,8 +86,8 @@ namespace Testing {
     {
         auto p_thb = GenerateReferenceNodeTHBSurface();
 
-        array_1d<double, 3> parameter(0.0);
-        array_1d<double, 3> result(0.0);
+        array_1d<double, 3> parameter = ZeroVector(3);
+        array_1d<double, 3> result = ZeroVector(3);
 
         parameter[0] = 10.0;
         parameter[1] = 3.5;
@@ -155,8 +155,8 @@ namespace Testing {
     {
         auto p_thb = GenerateRefinedNodeTHBSurface();
 
-        array_1d<double, 3> parameter(0.0);
-        array_1d<double, 3> result(0.0);
+        array_1d<double, 3> parameter = ZeroVector(3);
+        array_1d<double, 3> result = ZeroVector(3);
 
         parameter[0] = 10.0;
         parameter[1] = 3.5;
@@ -279,7 +279,7 @@ namespace Testing {
         auto p_thb = GenerateReferenceNodeTHBSurface();
 
         // Pick an interior parametric point (same as NurbsSurfaceNode test)
-        array_1d<double, 3> local_coords(0.0);
+        array_1d<double, 3> local_coords = ZeroVector(3);
         local_coords[0] = 6.0;
         local_coords[1] = 1.0;
 

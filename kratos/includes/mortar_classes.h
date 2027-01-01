@@ -710,8 +710,8 @@ public:
         ScaleFactor = rCurrentProcessInfo[SCALE_FACTOR];
 
         // We initialize the derivatives
-        const array_1d<double, TNumNodes> zero_vector_slave(TNumNodes, 0.0);
-        const array_1d<double, TNumNodesMaster> zero_vector_master(TNumNodesMaster, 0.0);
+        const array_1d<double, TNumNodes> zero_vector_slave = ZeroVector(TNumNodes);
+        const array_1d<double, TNumNodesMaster> zero_vector_master = ZeroVector(TNumNodesMaster);
         for (IndexType i = 0; i < DoFSizeSlaveGeometry; ++i) {
             DeltaDetjSlave[i] = 0.0;
             noalias(DeltaPhi[i]) = zero_vector_slave;

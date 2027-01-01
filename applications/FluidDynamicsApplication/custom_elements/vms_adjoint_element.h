@@ -532,7 +532,7 @@ public:
         this->CalculatePrimalGradientOfVMSSteadyTerm(rLeftHandSideMatrix, rCurrentProcessInfo);
         this->AddPrimalGradientOfVMSMassTerm(rLeftHandSideMatrix, ACCELERATION,
                                              -1.0, rCurrentProcessInfo);
-        rLeftHandSideMatrix = trans(rLeftHandSideMatrix); // transpose
+        rLeftHandSideMatrix = BoundedMatrix<double, TFluidLocalSize, TFluidLocalSize>(trans(rLeftHandSideMatrix)); // transpose
     }
 
     /**
@@ -561,7 +561,7 @@ public:
         const ProcessInfo& rCurrentProcessInfo)
     {
         this->CalculateVMSMassMatrix(rLeftHandSideMatrix, rCurrentProcessInfo);
-        rLeftHandSideMatrix = -trans(rLeftHandSideMatrix); // transpose
+        rLeftHandSideMatrix = BoundedMatrix<double, TFluidLocalSize, TFluidLocalSize>(-trans(rLeftHandSideMatrix)); // transpose
     }
 
     void CalculateMassMatrix(

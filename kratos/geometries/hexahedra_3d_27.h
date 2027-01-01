@@ -1572,7 +1572,7 @@ private:
     ShapeFunctionsSecondDerivativesType& ShapeFunctionsSecondDerivatives( ShapeFunctionsSecondDerivativesType& rResult, const CoordinatesArrayType& rPoint ) const override
     {
         if ( rResult.size() != this->PointsNumber() ) {
-            rResult.resize(this->PointsNumber());
+            rResult.resize(this->PointsNumber(), true);
         }
 
         for ( unsigned int i = 0; i < this->PointsNumber(); i++ )

@@ -639,7 +639,7 @@ private:
                     // Saving the master dofs values
                     const auto& r_master_dofs_vector = r_master_slave_constraint.GetMasterDofsVector();
                     const auto& r_slave_dofs_vector = r_master_slave_constraint.GetSlaveDofsVector();
-                    rTLS.master_dofs_values.resize(r_master_dofs_vector.size());
+                    rTLS.master_dofs_values.resize(r_master_dofs_vector.size(), true);
                     for (IndexType i = 0; i < r_master_dofs_vector.size(); ++i) {
                         rTLS.master_dofs_values[i] = rEigenvectors(i_eigenvalue, r_master_dofs_vector[i]->EquationId());
                     }

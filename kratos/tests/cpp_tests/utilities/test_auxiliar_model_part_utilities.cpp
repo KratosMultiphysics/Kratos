@@ -50,7 +50,7 @@ auto ComputationGetData(const DataLocation DataLoc, ModelPart& this_model_part, 
     switch (DataLoc)
         {
             case (DataLocation::NodeHistorical):{
-                test_values.resize(this_model_part.NumberOfNodes() * dim);
+                test_values.resize(this_model_part.NumberOfNodes() * dim, false);
                 for (auto& i_node : this_model_part.Nodes())
                 {
                     for(int j=0; j<dim; j++)
@@ -63,7 +63,7 @@ auto ComputationGetData(const DataLocation DataLoc, ModelPart& this_model_part, 
                 break;
             }
             case (DataLocation::NodeNonHistorical):{
-                test_values.resize(this_model_part.NumberOfNodes() * dim);
+                test_values.resize(this_model_part.NumberOfNodes() * dim, false);
                 for (auto& i_node : this_model_part.Nodes())
                 {
                     //array_1d<double, 3> test_vals; // can be done like this
@@ -78,7 +78,7 @@ auto ComputationGetData(const DataLocation DataLoc, ModelPart& this_model_part, 
                 break;
             }
             case (DataLocation::Element):{
-                test_values.resize(this_model_part.NumberOfElements() * dim);
+                test_values.resize(this_model_part.NumberOfElements() * dim, false);
                 for (auto& i_elem : this_model_part.Elements())
                 {
                     for(int j=0; j<dim; j++)
@@ -91,7 +91,7 @@ auto ComputationGetData(const DataLocation DataLoc, ModelPart& this_model_part, 
                 break;
             }
             case (DataLocation::Condition):{
-                test_values.resize(this_model_part.NumberOfConditions() * dim);
+                test_values.resize(this_model_part.NumberOfConditions() * dim, false);
                 for (auto i_cond : this_model_part.Conditions())
                 {
                     for(int j=0; j<dim; j++)
@@ -104,7 +104,7 @@ auto ComputationGetData(const DataLocation DataLoc, ModelPart& this_model_part, 
                 break;
             }
             case (DataLocation::ModelPart):{
-                test_values.resize(1 * dim);
+                test_values.resize(1 * dim, false);
                 for(int j=0; j<dim; j++)
 		            {
                         this_model_part[DISPLACEMENT][j] = (disp_test_value * (i+j));
@@ -114,7 +114,7 @@ auto ComputationGetData(const DataLocation DataLoc, ModelPart& this_model_part, 
                 break;
             }
             case (DataLocation::ProcessInfo):{
-                test_values.resize(1 * dim);
+                test_values.resize(1 * dim, false);
                 for(int j=0; j<dim; j++)
 		            {
                         this_model_part.GetProcessInfo()[DISPLACEMENT][j] = (disp_test_value * (i+j));
@@ -136,7 +136,7 @@ template<class TContainerType=std::vector<double>>
 auto PreComputeSetData(int size, int dim)
 {
     TContainerType rData;
-    rData.resize(size * dim);
+    rData.resize(size * dim, false);
     double disp_test_value = 2.55;
     int counter = 0 ;
 

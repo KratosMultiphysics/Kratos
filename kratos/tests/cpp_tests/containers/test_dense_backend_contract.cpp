@@ -57,8 +57,8 @@ KRATOS_TEST_CASE_IN_SUITE(DenseBackendArray1dLayout, KratosCoreFastSuite)
 
 KRATOS_TEST_CASE_IN_SUITE(DenseBackendArray1dConstructors, KratosCoreFastSuite)
 {
-    // (size, value) fills the first `size` entries
-    const array_1d<double, 3> filled(3, 1.5);
+    // filling with a value
+    const array_1d<double, 3> filled = CreateFilled<array_1d<double, 3>>(3, 1.5);
     for (std::size_t i = 0; i < 3; ++i) {
         KRATOS_EXPECT_EQ(filled[i], 1.5);
     }
@@ -89,14 +89,9 @@ KRATOS_TEST_CASE_IN_SUITE(DenseBackendArray1dResizeAndClear, KratosCoreFastSuite
 
     // resize to the static size preserves the values (generic code shared
     // with dynamic vectors calls resize unconditionally)
-    a.resize(3);
+    a.resize(3, true);
     KRATOS_EXPECT_EQ(a[0], 1.0);
     KRATOS_EXPECT_EQ(a[2], 3.0);
-
-    // resize without preservation value-initializes
-    a.resize(3, false);
-    KRATOS_EXPECT_EQ(a[0], 0.0);
-    KRATOS_EXPECT_EQ(a[2], 0.0);
 
     array_1d<double, 3> b{1.0, 2.0, 3.0};
     b.clear();
@@ -172,9 +167,9 @@ KRATOS_TEST_CASE_IN_SUITE(DenseBackendBoundedTypesBasics, KratosCoreFastSuite)
     KRATOS_EXPECT_EQ(&v[0] + 2, &v[2]);
 
     // full-size resize is accepted and preserves
-    m.resize(2, 3);
+    m.resize(2, 3, true);
     KRATOS_EXPECT_EQ(m(1, 2), 5.0);
-    v.resize(3);
+    v.resize(3, true);
     KRATOS_EXPECT_EQ(v[2], 3.0);
 }
 
@@ -218,7 +213,8 @@ KRATOS_TEST_CASE_IN_SUITE(DenseBackendArray1dNonArithmeticScalars, KratosCoreFas
     KRATOS_EXPECT_TRUE(flags[0]);
     KRATOS_EXPECT_FALSE(flags[1]);
 
-    array_1d<int, 4> integers(4, 7);
+    array_1d<int, 4> integers;
+    SetValues(integers, 7);
     KRATOS_EXPECT_EQ(integers[3], 7);
 
     array_1d<std::size_t, 3> sizes;
@@ -233,41 +229,26 @@ KRATOS_TEST_CASE_IN_SUITE(DenseBackendArray1dNonArithmeticScalars, KratosCoreFas
     KRATOS_EXPECT_EQ(count, 0);
 }
 
-KRATOS_TEST_CASE_IN_SUITE(DenseBackendAliasSafeAssignment, KratosCoreFastSuite)
+KRATOS_TEST_CASE_IN_SUITE(DenseBackendSelfReferencingAssignment, KratosCoreFastSuite)
 {
-    // operator= must be alias-safe (uBLAS evaluates through a protective
-    // temporary; the in-tree VMS adjoint elements rely on it with
-    // M = trans(M)). The temporary-free fast path is noalias().
-    BoundedMatrix<double, 3, 3> M;
-    for (std::size_t i = 0; i < 3; ++i)
+    // Coefficient-wise expressions and products of the target are alias-safe on both backends. The transpose is not, it
+    // needs an explicit temporary: M = Matrix(trans(M)).
+    Matrix M(2, 3);
+    for (std::size_t i = 0; i < 2; ++i)
         for (std::size_t j = 0; j < 3; ++j)
             M(i, j) = static_cast<double>(3 * i + j);
 
-    M = trans(M);
-    KRATOS_EXPECT_EQ(M(0, 1), 3.0);
-    KRATOS_EXPECT_EQ(M(1, 0), 1.0);
-    KRATOS_EXPECT_EQ(M(2, 0), 2.0);
+    M = Matrix(trans(M));
+    KRATOS_EXPECT_EQ(M.size1(), 3);
+    KRATOS_EXPECT_EQ(M.size2(), 2);
+    KRATOS_EXPECT_EQ(M(2, 1), 5.0);
 
-    M = -trans(M);
-    KRATOS_EXPECT_EQ(M(1, 0), -3.0);
-
-    // the same contract on the dynamic types, with a rectangular matrix so the
-    // self-transpose also changes the shape (e.g. the FEAST eigenvector matrix)
-    Matrix D(2, 3);
-    for (std::size_t i = 0; i < 2; ++i)
-        for (std::size_t j = 0; j < 3; ++j)
-            D(i, j) = static_cast<double>(3 * i + j);
-
-    D = trans(D);
-    KRATOS_EXPECT_EQ(D.size1(), 3);
-    KRATOS_EXPECT_EQ(D.size2(), 2);
-    for (std::size_t i = 0; i < 2; ++i)
-        for (std::size_t j = 0; j < 3; ++j)
-            KRATOS_EXPECT_EQ(D(j, i), static_cast<double>(3 * i + j));
-
-    D = -trans(D);
-    KRATOS_EXPECT_EQ(D.size1(), 2);
-    KRATOS_EXPECT_EQ(D(1, 2), -5.0);
+    BoundedMatrix<double, 2, 2> S;
+    S(0, 0) = 1.0; S(0, 1) = 2.0;
+    S(1, 0) = 3.0; S(1, 1) = 4.0;
+    S = prod(S, S);
+    KRATOS_EXPECT_EQ(S(0, 0), 7.0);
+    KRATOS_EXPECT_EQ(S(1, 1), 22.0);
 
     Vector v(3);
     v[0] = 1.0; v[1] = 2.0; v[2] = 3.0;
@@ -287,7 +268,7 @@ KRATOS_TEST_CASE_IN_SUITE(DenseBackendAliasSafeAssignment, KratosCoreFastSuite)
 KRATOS_TEST_CASE_IN_SUITE(DenseBackendMixedIdioms, KratosCoreFastSuite)
 {
     // The ublas idiom surface that element/condition code uses on the
-    // fixed-size types, including mixes with the (always-uBLAS) dynamic
+    // fixed-size types, including mixes with the dynamic
     // Matrix/Vector. Every line must compile and give the same values under
     // both backends.
     BoundedMatrix<double, 3, 3> R;
