@@ -3,20 +3,14 @@ import sys
 import numpy as np
 import pandas as pd
 
-# Path configuration for Kratos
-kratos_path = "/Users/janchauncey/Documents/Repos/Kratos/bin/Release"
-libs_path = "/Users/janchauncey/Documents/Repos/Kratos/bin/Release/libs"
-if kratos_path not in sys.path:
-    sys.path.insert(0, kratos_path)
-if "DYLD_LIBRARY_PATH" not in os.environ or libs_path not in os.environ["DYLD_LIBRARY_PATH"]:
-    os.environ["DYLD_LIBRARY_PATH"] = libs_path + ":" + os.environ.get("DYLD_LIBRARY_PATH", "")
-
 import KratosMultiphysics as KM
+import KratosMultiphysics.LinearSolversApplication
+import KratosMultiphysics.FluidDynamicsApplication
+import KratosMultiphysics.StructuralMechanicsApplication
 import KratosMultiphysics.PoromechanicsApplication as KP
 from KratosMultiphysics.PoromechanicsApplication.poromechanics_analysis import PoromechanicsAnalysis
 
-case_dir = "/Users/janchauncey/Documents/Repos/Kratos/applications/PoromechanicsApplication/test_examples/Liakopoulos_Kratos"
-scratch_dir = "/Users/janchauncey/.gemini/antigravity-ide/brain/39aa9aee-cf80-43bf-8ecb-3d0d2a05e231/scratch"
+case_dir = os.path.dirname(os.path.abspath(__file__))
 os.chdir(case_dir)
 
 class LiakopoulosAnalysis(PoromechanicsAnalysis):
@@ -44,6 +38,7 @@ class LiakopoulosAnalysis(PoromechanicsAnalysis):
 
         while time < self.end_time - 1e-8:
             step += 1
+            self.total_steps = step
             # Adjust dt to hit target snapshot exactly
             if target_idx < len(self.target_times):
                 next_target = self.target_times[target_idx]
@@ -131,17 +126,25 @@ class LiakopoulosAnalysis(PoromechanicsAnalysis):
             'Sl': sl_vals
         })
         
-        csv_path = os.path.join(scratch_dir, f"kratos_snapshot_{t_val}s.csv")
+        csv_path = os.path.join(case_dir, f"kratos_snapshot_{t_val}s.csv")
         df.to_csv(csv_path, index=False)
         print(f"[KRATOS] Saved {csv_path}")
 
 def main():
+    import time
     with open("ProjectParameters.json", 'r') as parameter_file:
         parameters = KM.Parameters(parameter_file.read())
 
     model = KM.Model()
     analysis = LiakopoulosAnalysis(model, parameters)
+    t0 = time.time()
     analysis.Run()
+    cpu_time = time.time() - t0
+    print("\n=======================================================")
+    print(f"[LIAKOPOULOS BENCHMARK SUMMARY]")
+    print(f"Total time steps: {getattr(analysis, 'total_steps', 'N/A')}")
+    print(f"Total simulation CPU time: {cpu_time:.3f} seconds")
+    print("=======================================================\n")
 
 if __name__ == "__main__":
     main()

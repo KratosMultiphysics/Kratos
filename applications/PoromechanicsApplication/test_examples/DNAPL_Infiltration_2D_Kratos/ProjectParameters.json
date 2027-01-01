@@ -14,10 +14,10 @@
         "time_step": 1.0,
         "model_import_settings": {
             "input_type": "mdpa",
-            "input_filename": "/Users/janchauncey/Documents/Repos/Kratos/applications/PoromechanicsApplication/test_examples/DNAPL_Infiltration_2D_Kratos/DNAPL_Infiltration"
+            "input_filename": "DNAPL_Infiltration"
         },
         "material_import_settings": {
-            "materials_filename": "/Users/janchauncey/Documents/Repos/Kratos/applications/PoromechanicsApplication/test_examples/DNAPL_Infiltration_2D_Kratos/PoroMaterials.json"
+            "materials_filename": "PoroMaterials.json"
         },
         "buffer_size": 2,
         "echo_level": 1,
@@ -42,7 +42,7 @@
         "convergence_criterion": "Or_criterion",
         "displacement_relative_tolerance": 1.0e-4,
         "displacement_absolute_tolerance": 1.0e-6,
-        "residual_relative_tolerance": 1.0e-4,
+        "residual_relative_tolerance": 1.0e-6,
         "residual_absolute_tolerance": 1.0e-6,
         "max_iteration": 30,
         "linear_solver_settings": {

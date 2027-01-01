@@ -14,10 +14,10 @@
         "time_step": 0.1,
         "model_import_settings": {
             "input_type": "mdpa",
-            "input_filename": "/Users/janchauncey/Documents/Repos/Kratos/applications/PoromechanicsApplication/test_examples/Liakopoulos_Kratos/Liakopoulos_Kratos"
+            "input_filename": "Liakopoulos_Kratos"
         },
         "material_import_settings": {
-            "materials_filename": "/Users/janchauncey/Documents/Repos/Kratos/applications/PoromechanicsApplication/test_examples/Liakopoulos_Kratos/PoroMaterials.json"
+            "materials_filename": "PoroMaterials.json"
         },
         "buffer_size": 2,
         "echo_level": 1,

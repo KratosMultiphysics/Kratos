@@ -3,19 +3,14 @@ import sys
 import numpy as np
 import pandas as pd
 
-# Path configuration for Kratos
-kratos_path = "/Users/janchauncey/Documents/Repos/Kratos/bin/Release"
-libs_path = "/Users/janchauncey/Documents/Repos/Kratos/bin/Release/libs"
-if kratos_path not in sys.path:
-    sys.path.insert(0, kratos_path)
-if "DYLD_LIBRARY_PATH" not in os.environ or libs_path not in os.environ["DYLD_LIBRARY_PATH"]:
-    os.environ["DYLD_LIBRARY_PATH"] = libs_path + ":" + os.environ.get("DYLD_LIBRARY_PATH", "")
-
 import KratosMultiphysics as KM
+import KratosMultiphysics.LinearSolversApplication
+import KratosMultiphysics.FluidDynamicsApplication
+import KratosMultiphysics.StructuralMechanicsApplication
 import KratosMultiphysics.PoromechanicsApplication as KP
 from KratosMultiphysics.PoromechanicsApplication.poromechanics_analysis import PoromechanicsAnalysis
 
-case_dir = "/Users/janchauncey/Documents/Repos/Kratos/applications/PoromechanicsApplication/test_examples/Buckley_Leverett_Kratos"
+case_dir = os.path.dirname(os.path.abspath(__file__))
 os.chdir(case_dir)
 
 class BuckleyLeverettAnalysis(PoromechanicsAnalysis):
