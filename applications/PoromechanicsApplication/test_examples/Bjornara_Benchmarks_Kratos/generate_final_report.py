@@ -390,8 +390,8 @@ This technical report presents a comprehensive, evidence-based numerical diagnos
     </tr>
     <tr>
       <td><strong>Item (d)</strong></td>
-      <td>McWhorter 1D Benchmark (Comparison with PorousLab)</td>
-      <td>Kratos vs PorousLab RMSE across all 101 nodes at $t = 1000\text{ s}$: <strong>0.0187%</strong> (mean $S_l$ diff $0.0051\%$). At $x = 0.26\text{ m}$ ($\Delta t_{\max} = 1.0\text{ s}$): $|\Delta P_l| = 0.0075\text{ Pa}$. Clean English figure and CSV snapshots regenerated.</td>
+      <td>McWhorter 1D Benchmark (Semi-Analytical &amp; PorousLab)</td>
+      <td>Semi-analytical RMSE ($92$ equidistant points in $[0, 0.474\text{ m}]$, $t = 1000\text{ s}$): <strong>$6.1 \times 10^{-3}$</strong> for both Kratos ($6.098 \times 10^{-3}$) and PorousLab ($6.107 \times 10^{-3}$; PorousLab article: $5.85 \times 10^{-3}$). Kratos vs PorousLab across all 101 nodes: <strong>0.0187%</strong>; at $x = 0.26\text{ m}$: $|\Delta P_l| = 0.0075\text{ Pa}$.</td>
       <td><span class="status-pass">PASS</span></td>
     </tr>
   </tbody>
@@ -662,14 +662,15 @@ The 2D DNAPL infiltration test ($0.9\text{ m} \times 0.65\text{ m}$ domain, 2400
   <li><strong>Domain Metrics:</strong> Across all 2501 nodes, mean saturation error is <strong>$0.48\%$</strong>, saturation RMSE is <strong>$0.0180$</strong>, and maximum liquid pressure difference is <strong>$5.57\text{ Pa}$</strong>.</li>
 </ul>
 
-<h3>10.4 McWhorter 1D Benchmark (Comparison with PorousLab)</h3>
+<h3>10.4 McWhorter 1D Benchmark (Semi-Analytical Validation &amp; Comparison with PorousLab)</h3>
 <p>
-The McWhorter–Sunada 1D counter-current imbibition benchmark ($L = 2.6\text{ m}$, 100 elements, $S_l(0) = 0.8$, $S_{l0} = 0.05$) was compared against PorousLab (MATLAB) at $t = 1000\text{ s}$:
+The McWhorter–Sunada 1D counter-current imbibition benchmark ($L = 2.6\text{ m}$, 100 elements, $S_l(0) = 0.8$, $S_{l0} = 0.05$) was validated at $t = 1000\text{ s}$ against both the semi-analytical McWhorter–Sunada solution (<code>mcwhorter_semianalytical.py</code>) and PorousLab (MATLAB):
 </p>
 <ul>
+  <li><strong>Semi-Analytical Validation ($92$ equidistant points in $x \in [0, 0.474\text{ m}]$, $t = 1000\text{ s}$):</strong> RMSE = <strong>$6.1 \times 10^{-3}$</strong> for both Kratos ($6.098 \times 10^{-3}$) and PorousLab ($6.107 \times 10^{-3}$), in close agreement with the PorousLab article value ($5.85 \times 10^{-3}$). Across all 101 mesh nodes at $t = 1000\text{ s}$ (<code>McWhorter_semianalytical_errors.csv</code>), RMSE is $1.341 \times 10^{-3}$ for Kratos and $1.329 \times 10^{-3}$ for PorousLab.</li>
   <li><strong>Kratos vs PorousLab Across All 101 Nodes:</strong> Saturation RMSE = <strong>0.0187%</strong> ($0.000187$), Mean Saturation Difference = <strong>0.0051%</strong> ($0.000051$), Mean Pressure Discrepancy: $P_l = 1.74\text{ Pa}$, $P_g = 0.27\text{ Pa}$.</li>
   <li><strong>Pointwise Time-Series Agreement ($x = 0.26\text{ m}$, $t = 1000\text{ s}$):</strong> With matched adaptive time stepping ($\Delta t_{\max} = 1.0\text{ s}$, <code>PorousLab_node21_timeseries.csv</code> vs <code>Kratos_node11_timeseries.csv</code>), $P_l^{\text{Kratos}} = 94107.46\text{ Pa}$ vs $P_l^{\text{PorousLab}} = 94107.47\text{ Pa}$ ($|\Delta P_l| = 0.0075\text{ Pa}$).</li>
-  <li><strong>Regenerated Figure and CSV:</strong> <code>Grafic_Validacio_Global_1000s.png</code> was regenerated with clean English mathtext labels, no overall suptitle, legends placed outside the curves, and all Kratos spatial profiles saved in <code>Kratos_100elem_full_snapshots.csv</code>.</li>
+  <li><strong>Regenerated Figure and CSVs:</strong> <code>Grafic_Validacio_Global_1000s.png</code> was regenerated with clean English mathtext labels, no overall suptitle, and legends placed outside the curves; Kratos profiles and semi-analytical comparison data are saved in <code>Kratos_100elem_full_snapshots.csv</code>, <code>McWhorter_semianalytical_profiles.csv</code>, and <code>McWhorter_semianalytical_errors.csv</code>.</li>
 </ul>
 
 <div class="figure">
