@@ -1,0 +1,133 @@
+{
+    "problem_data": {
+        "problem_name": "Bjornara",
+        "start_time": 0.0,
+        "end_time": 0.01,
+        "echo_level": 0,
+        "parallel_type": "OpenMP"
+    },
+    "solver_settings": {
+        "solver_type": "poromechanics_U_Pl_Pg_solver",
+        "model_part_name": "PorousModelPart",
+        "domain_size": 2,
+        "start_time": 0.0,
+        "time_step": 10.0,
+        "model_import_settings": {
+            "input_type": "mdpa",
+            "input_filename": "Bjornara"
+        },
+        "material_import_settings": {
+            "materials_filename": "PoroMaterials_setup4.json"
+        },
+        "buffer_size": 2,
+        "echo_level": 0,
+        "clear_storage": false,
+        "compute_reactions": true,
+        "move_mesh_flag": false,
+        "reform_dofs_at_each_step": false,
+        "nodal_smoothing": false,
+        "gp_to_nodal_variable_list": [
+            "LIQUID_SATURATION_DEGREE",
+            "GAS_SATURATION_DEGREE"
+        ],
+        "gp_to_nodal_variable_extrapolate_non_historical": true,
+        "block_builder": false,
+        "solution_type": "implicit_quasi_static",
+        "scheme_type": "Newmark",
+        "newmark_beta": 0.25,
+        "newmark_gamma": 0.5,
+        "newmark_theta_u": 1.0,
+        "newmark_theta_pl": 1.0,
+        "newmark_theta_pg": 1.0,
+        "strategy_type": "newton_raphson",
+        "convergence_criterion": "And_criterion",
+        "displacement_relative_tolerance": 0.0001,
+        "displacement_absolute_tolerance": 1e-09,
+        "residual_relative_tolerance": 0.0001,
+        "residual_absolute_tolerance": 1e-05,
+        "max_iteration": 40,
+        "desired_iterations": 4,
+        "linear_solver_settings": {
+            "solver_type": "LinearSolversApplication.sparse_lu"
+        },
+        "problem_domain_sub_model_part_list": [
+            "Material"
+        ],
+        "processes_sub_model_part_list": [
+            "NoDisp",
+            "Pl_BC",
+            "Pg_BC",
+            "Normal_Liquid_Flux-auto-1"
+        ],
+        "body_domain_sub_model_part_list": [
+            "Material"
+        ]
+    },
+    "processes": {
+        "constraints_process_list": [
+            {
+                "python_module": "apply_vector_constraint_table_process",
+                "kratos_module": "KratosMultiphysics.PoromechanicsApplication",
+                "Parameters": {
+                    "model_part_name": "PorousModelPart.NoDisp",
+                    "variable_name": "DISPLACEMENT",
+                    "active": [
+                        true,
+                        true,
+                        false
+                    ],
+                    "is_fixed": [
+                        true,
+                        true,
+                        false
+                    ],
+                    "value": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "table": [
+                        0,
+                        0,
+                        0
+                    ]
+                }
+            },
+            {
+                "python_module": "apply_scalar_constraint_table_process",
+                "kratos_module": "KratosMultiphysics.PoromechanicsApplication",
+                "Parameters": {
+                    "model_part_name": "PorousModelPart.Pl_BC",
+                    "variable_name": "LIQUID_PRESSURE",
+                    "is_fixed": true,
+                    "value": 955445.9321336832,
+                    "table": 0
+                }
+            },
+            {
+                "python_module": "apply_scalar_constraint_table_process",
+                "kratos_module": "KratosMultiphysics.PoromechanicsApplication",
+                "Parameters": {
+                    "model_part_name": "PorousModelPart.Pg_BC",
+                    "variable_name": "GAS_PRESSURE",
+                    "is_fixed": true,
+                    "value": 1000000.0,
+                    "table": 0
+                }
+            }
+        ],
+        "loads_process_list": [
+            {
+                "python_module": "apply_scalar_constraint_table_process",
+                "kratos_module": "KratosMultiphysics.PoromechanicsApplication",
+                "Parameters": {
+                    "model_part_name": "PorousModelPart.Normal_Liquid_Flux-auto-1",
+                    "variable_name": "NORMAL_LIQUID_FLUX",
+                    "value": 0.1,
+                    "table": 0
+                }
+            }
+        ],
+        "auxiliar_process_list": []
+    }
+}
