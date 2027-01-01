@@ -124,7 +124,7 @@ void ComputeNodalValueProcess::AddElementsContribution(const Variable<TValueType
 
         // Resize if needed
         if (N.size() != number_of_nodes)
-            N.resize(number_of_nodes);
+            N.resize(number_of_nodes, true);
 
         // The integration points
         const auto& r_integration_method = r_geometry.GetDefaultIntegrationMethod();

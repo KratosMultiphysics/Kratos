@@ -529,12 +529,12 @@ void MCPlasticFlowRule::CalculateTransformationMatrix(const BoundedMatrix<double
             rA(i,j) = A1(i,j);
         }
     }
-    BoundedVector<double,3> Hj1 = ZeroVector(3);
+    BoundedVector<unsigned int,3> Hj1 = ZeroVector(3);
     Hj1[0] = 0;
     Hj1[1] = 2;
     Hj1[2] = 1;
 
-    BoundedVector<double,3> Hj2 = ZeroVector(3);
+    BoundedVector<unsigned int,3> Hj2 = ZeroVector(3);
     Hj2[0] = 1;
     Hj2[1] = 0;
     Hj2[2] = 2;
@@ -561,7 +561,7 @@ void MCPlasticFlowRule::CalculateTransformationMatrix(const BoundedMatrix<double
             rA(index_i, j) = A4(i, index_j);
         }
     }
-    rA = trans(rA);
+    rA = BoundedMatrix<double,6,6>(trans(rA));
 }
 
 void MCPlasticFlowRule::ComputeElastoPlasticTangentMatrix(const RadialReturnVariables& rReturnMappingVariables, const Matrix& rNewElasticLeftCauchyGreen, const double& alfa, Matrix& rConsistMatrix, const Properties& rProp)

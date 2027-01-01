@@ -29,7 +29,7 @@ namespace Kratos::Testing
  */
 KRATOS_TEST_CASE_IN_SUITE(Array1DInitializationValue, KratosCoreFastSuite) 
 {
-    const array_1d<double, 3> arr(2, 2.2);
+    const array_1d<double, 3> arr = CreateFilled<array_1d<double, 3>>(3, 2.2);
     Vector ref(3);
     ref[0] = 2.2;
     ref[1] = 2.2;

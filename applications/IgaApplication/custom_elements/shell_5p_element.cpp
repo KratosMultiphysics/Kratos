@@ -170,9 +170,9 @@ namespace Kratos
         rVar.Chi12Chi21 += normwcubinv * (3.0 * txdtd2 * (a1dyadt + 0.5 * rKin.transShear[0] * (IdentityMatrix(3) - 5.0 * tdyadt)) + 3.0 * (0.5 * a1xdtd2 * tdyadt + rKin.transShear[0] * dtd2dyadt) - a1dyaddtd2 - a1xdtd2 * 0.5 * IdentityMatrix(3));
         rVar.Chi22 = normwcubinv * (3.0 * txdtd2 * (a2dyadt + 0.5 * rKin.transShear[1] * (IdentityMatrix(3) - 5.0 * tdyadt)) + 3.0 * (0.5 * a2xdtd2 * tdyadt + rKin.transShear[1] * dtd2dyadt) - a2dyaddtd2 - a2xdtd2 * 0.5 * IdentityMatrix(3));
 
-        rVar.Chi11 = trans(rVar.Chi11) + rVar.Chi11;
-        rVar.Chi12Chi21 = trans(rVar.Chi12Chi21) + rVar.Chi12Chi21;
-        rVar.Chi22 = trans(rVar.Chi22) + rVar.Chi22;
+        rVar.Chi11 += Matrix3d(trans(rVar.Chi11));
+        rVar.Chi12Chi21 += Matrix3d(trans(rVar.Chi12Chi21));
+        rVar.Chi22 += Matrix3d(trans(rVar.Chi22));
         //up to there dtd_al corresponds to w_{,al}
         rKin.dtd1 = prod(rVar.P, rKin.dtd1);
         rKin.dtd2 = prod(rVar.P, rKin.dtd2);

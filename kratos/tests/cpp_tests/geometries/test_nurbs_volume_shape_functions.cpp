@@ -71,7 +71,7 @@ namespace Testing {
         knot_vector_w[6] = 1.0;
 
         // Parameter on the surface where to compute the basis functions and their derivatives
-        array_1d<double, 3> parameter(0.0);
+        array_1d<double, 3> parameter = ZeroVector(3);
         parameter[0] = 0.5;
         parameter[1] = 0.5;
         parameter[2] = 0.5;

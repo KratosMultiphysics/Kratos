@@ -61,7 +61,7 @@ public:
 
     std::optional<typename BaseType::LHSMatrixType> LHSContribution() override
     {
-        return std::make_optional(GeoEquationOfMotionUtilities::CalculateStiffnessMatrix(
+        return typename BaseType::LHSMatrixType(GeoEquationOfMotionUtilities::CalculateStiffnessMatrix(
             mInputProvider.GetBMatrices(), CalculateConstitutiveMatricesAtIntegrationPoints(),
             mInputProvider.GetIntegrationCoefficients()));
     }
@@ -71,8 +71,8 @@ public:
         const auto stresses = StressStrainUtilities::CalculateStressVectorsFromStrainVectors(
             mInputProvider.GetStrains(), mInputProvider.GetProcessInfo(),
             mInputProvider.GetElementProperties(), mInputProvider.GetConstitutiveLaws());
-        return {-1.0 * GeoEquationOfMotionUtilities::CalculateInternalForceVector(
-                           mInputProvider.GetBMatrices(), stresses, mInputProvider.GetIntegrationCoefficients())};
+        return -1.0 * GeoEquationOfMotionUtilities::CalculateInternalForceVector(
+                          mInputProvider.GetBMatrices(), stresses, mInputProvider.GetIntegrationCoefficients());
     }
 
     std::pair<std::optional<typename BaseType::LHSMatrixType>, typename BaseType::RHSVectorType> LocalSystemContribution() override

@@ -241,7 +241,7 @@ void CompressibleNavierStokesExplicit<2,4>::CalculateMomentumProjection(const Pr
         r_geometry.ShapeFunctionsLocalGradients(DN_De, gauss_point.Coordinates());
         GeometryUtils::ShapeFunctionsGradients(DN_De, Jinv, DN_DX);
 
-        BoundedVector<double, vector_size> mom_proj_gauss(DofSize);
+        BoundedVector<double, vector_size> mom_proj_gauss(vector_size);
 
         //substitute_mom_proj_2D
 

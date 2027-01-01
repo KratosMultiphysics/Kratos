@@ -131,7 +131,7 @@ public:
         const std::size_t m = r_matrix_U.rows();
         const std::size_t n = r_matrix_U.cols();
         if (rMatrixU.size1() != m || rMatrixU.size2() != n) {
-            rMatrixU.resize(m,n);
+            rMatrixU.resize(m,n, true);
         }
 
         Eigen::Map<EigenMatrix> matrix_u_map(rMatrixU.data().begin(), rMatrixU.size1(), rMatrixU.size2());
@@ -146,7 +146,7 @@ public:
         const std::size_t m = r_matrix_V.rows();
         const std::size_t n = r_matrix_V.cols();
         if (rMatrixV.size1() != m || rMatrixV.size2() != n) {
-            rMatrixV.resize(m,n);
+            rMatrixV.resize(m,n, true);
         }
 
         Eigen::Map<EigenMatrix> matrix_v_map(rMatrixV.data().begin(), rMatrixV.size1(), rMatrixV.size2());
@@ -158,7 +158,7 @@ public:
         const auto& r_vector_S = mBDCSVD.singularValues();
         const std::size_t m = r_vector_S.rows();
         if (rVectorS.size() != m) {
-            rVectorS.resize(m);
+            rVectorS.resize(m, true);
         }
 
         Eigen::Map<EigenVector> vector_s_map(rVectorS.data().begin(), rVectorS.size());

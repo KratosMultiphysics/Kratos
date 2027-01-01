@@ -388,7 +388,7 @@ void EmbeddedElementData<TTDim>::Initialize(
 
     // Get nodal distances
     if (NodalDistances.size() != NumNodes) {
-        NodalDistances.resize(NumNodes);
+        NodalDistances.resize(NumNodes, false);
     }
     for (std::size_t i = 0; i < NumNodes; ++i) {
         NodalDistances[i] = r_geom[i].FastGetSolutionStepValue(DISTANCE);

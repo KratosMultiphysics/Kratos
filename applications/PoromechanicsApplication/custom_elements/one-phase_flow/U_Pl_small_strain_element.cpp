@@ -1373,7 +1373,7 @@ void UPlSmallStrainElement<TDim,TNumNodes>::InitializeElementVariables(ElementVa
     const unsigned int strain_size = Prop.GetValue( CONSTITUTIVE_LAW )->GetStrainSize();
     const unsigned int cl_dimension = Prop.GetValue( CONSTITUTIVE_LAW )->WorkingSpaceDimension();
 
-    rVariables.VoigtVector.resize(strain_size);
+    rVariables.VoigtVector.resize(strain_size, true);
     noalias(rVariables.VoigtVector) = ZeroVector(strain_size);
     if(cl_dimension == 3) {
         rVariables.VoigtVector[0] = 1.0;

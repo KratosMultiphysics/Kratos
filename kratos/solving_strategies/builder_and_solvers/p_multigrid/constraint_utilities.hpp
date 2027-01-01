@@ -272,7 +272,7 @@ void AssembleRelationMatrix(const typename ConstraintAssembler<TSparse,TDense>::
                                                       r_tls.master_ids,
                                                       rConstraintIdMap);
                 const auto& r_hessian = r_constraint.GetData().GetValue(GEOMETRIC_STIFFNESS_MATRIX);
-                r_tls.hessian.resize(r_hessian.size1(), r_hessian.size2());
+                r_tls.hessian.resize(r_hessian.size1(), r_hessian.size2(), false);
                 std::copy(r_hessian.data().begin(),
                           r_hessian.data().end(),
                           r_tls.hessian.data().begin());
@@ -290,7 +290,7 @@ void AssembleRelationMatrix(const typename ConstraintAssembler<TSparse,TDense>::
                 // The standard MasterSlaveConstraint can only represent linear constraints,
                 // whose Hessian vanish, so there's no need assemble them into the global
                 // constraint Hessian.
-                r_tls.hessian.resize(0, 0);
+                r_tls.hessian.resize(0, 0, true);
             } // not r_tls.slave_ids.empty()
 
             KRATOS_ERROR_IF_NOT(r_tls.constraint_indices.size() == r_tls.relation_matrix.size1())

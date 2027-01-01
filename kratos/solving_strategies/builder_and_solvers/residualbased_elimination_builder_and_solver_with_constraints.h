@@ -1720,7 +1720,7 @@ private:
 
         // We reconstruct the complete vector of Unknowns
         TSystemVectorType Dx_copy = rDx;
-        rDx.resize(BaseType::mEquationSystemSize);
+        rDx.resize(BaseType::mEquationSystemSize, true);
         TSparseSpace::Mult(rTMatrix, Dx_copy, rDx);
 
         // Add the constant vector

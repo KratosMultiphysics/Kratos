@@ -476,12 +476,12 @@ private:
 
             if (loop_type == "outer")
             {
-                outer_loops.resize(outer_loops.size() + 1);
+                outer_loops.resize(outer_loops.size() + 1, true);
                 outer_loops[outer_loops.size() - 1] = trimming_curves;
             }
             else if (loop_type == "inner")
             {
-                inner_loops.resize(inner_loops.size() + 1);
+                inner_loops.resize(inner_loops.size() + 1, true);
                 inner_loops[inner_loops.size() - 1] = trimming_curves;
             }
             else
@@ -520,12 +520,12 @@ private:
 
             if (loop_type == "outer")
             {
-                outer_loops.resize(outer_loops.size() + 1);
+                outer_loops.resize(outer_loops.size() + 1, true);
                 outer_loops[outer_loops.size() - 1] = trimming_curves;
             }
             else if (loop_type == "inner")
             {
-                inner_loops.resize(inner_loops.size() + 1);
+                inner_loops.resize(inner_loops.size() + 1, true);
                 inner_loops[inner_loops.size() - 1] = trimming_curves;
             }
             else
