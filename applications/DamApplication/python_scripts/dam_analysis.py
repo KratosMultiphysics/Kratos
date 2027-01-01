@@ -4,6 +4,7 @@ print(timer.ctime())
 initial_time = timer.perf_counter()
 
 import os
+import math
 
 # Importing Kratos Core, Applications and Dependencies
 import KratosMultiphysics
@@ -162,6 +163,73 @@ class DamAnalysis(AnalysisStage):
         self.list_of_processes = KratosMultiphysics.process_factory.KratosProcessFactory(self.model).ConstructListOfProcesses( self.project_parameters["constraints_process_list"] )
         self.list_of_processes += KratosMultiphysics.process_factory.KratosProcessFactory(self.model).ConstructListOfProcesses( self.project_parameters["loads_process_list"] )
         self.list_of_processes += KratosMultiphysics.process_factory.KratosProcessFactory(self.model).ConstructListOfProcesses( self.project_parameters["temperature_by_device_list"] )
+
+        # Hydro-mechanical uplift coupling. Straight uplift processes with a
+        # missing block (or without 'enabled') use the automatic policy: the
+        # coupling is enabled only for supported configurations. An explicit
+        # 'enabled' value is never overridden.
+        from KratosMultiphysics.DamApplication import dam_uplift_coupling_utility
+        raw_uplift_coupling_data = []
+        for process in self.list_of_processes:
+            if hasattr(process, "GetUpliftCouplingData"):
+                raw_uplift_coupling_data.extend(process.GetUpliftCouplingData())
+
+        self.uplift_coupling_data = []
+        if raw_uplift_coupling_data:
+            solver_type = self.project_parameters["solver_settings"]["solver_type"].GetString()
+            mechanical_settings = None
+            if self.solver.settings.Has("mechanical_solver_settings"):
+                mechanical_settings = self.solver.settings[
+                    "mechanical_solver_settings"]
+            supported, reason = dam_uplift_coupling_utility.GetUpliftCouplingCompatibility(
+                mechanical_settings, solver_type)
+            reference_settings = None
+            for entry in raw_uplift_coupling_data:
+                mode = entry.get("mode", "automatic")
+                effective_settings = entry["settings"].Clone()
+                if mode == "automatic":
+                    effective_settings["enabled"].SetBool(supported)
+                    if not supported:
+                        KratosMultiphysics.Logger.PrintWarning(
+                            "DamUpliftCoupling",
+                            "Automatic uplift coupling is disabled because it "
+                            "is not supported for {}; using one-way uplift "
+                            "pressure.".format(reason))
+                elif mode == "enabled":
+                    if not supported:
+                        raise RuntimeError(
+                            "DamApplication: hydro-mechanical uplift coupling "
+                            "is explicitly enabled but is not supported for "
+                            "{}.".format(reason))
+                    effective_settings["enabled"].SetBool(True)
+                elif mode == "disabled":
+                    effective_settings["enabled"].SetBool(False)
+                else:
+                    raise RuntimeError(
+                        "DamApplication: unknown uplift coupling mode '{}'.".format(mode))
+
+                settings_json = effective_settings.WriteJsonString()
+                if reference_settings is None:
+                    reference_settings = settings_json
+                elif settings_json != reference_settings:
+                    raise RuntimeError(
+                        "DamApplication: multiple straight uplift processes "
+                        "have different 'hydro_mechanical_coupling' settings. "
+                        "Use identical coupling settings for all of them.")
+                entry["settings"] = effective_settings
+                if effective_settings["enabled"].GetBool():
+                    self.uplift_coupling_data.append(entry)
+
+        self._use_uplift_coupling = len(self.uplift_coupling_data) > 0
+        if self._use_uplift_coupling:
+            if not hasattr(self.solver, "SolveWithUpliftCoupling"):
+                raise RuntimeError(
+                    "DamApplication: the selected solver does not support the "
+                    "hydro-mechanical uplift coupling required by the straight "
+                    "uplift process.")
+            dam_uplift_coupling_utility.ValidateMechanicalSettings(
+                self.solver.settings["mechanical_solver_settings"], solver_type)
+            self._uplift_coupling_settings = self.uplift_coupling_data[0]["settings"]
 
         initial_state_import_processes = [
             process for process in self.list_of_processes
@@ -375,7 +443,10 @@ class DamAnalysis(AnalysisStage):
             if self.gid_output is not None:
                 self.gid_output.ExecuteInitializeSolutionStep()
 
-            self.solver.Solve() # Solve step
+            if self._use_uplift_coupling:
+                self._SolveWithUpliftCoupling()
+            else:
+                self.solver.Solve() # Solve step
 
             # streamlines_output_utility
             if self.UseStreamlineUtility:
@@ -476,6 +547,187 @@ class DamAnalysis(AnalysisStage):
                     self.save_utility.SaveMechanicalVariables(self.problem_name, self.project_parameters, self.main_model_part, self.save_intermediate_variables_step)
                 if self.save_intermediate_thermal_variables:
                     self.save_utility.SaveThermalVariables(self.problem_name, self.project_parameters, self.main_model_part, self.save_intermediate_variables_step)
+
+    @staticmethod
+    def _SnapshotNodalValues(model_part, variable):
+        return {
+            node.Id: node.GetSolutionStepValue(variable)
+            for node in model_part.Nodes
+        }
+
+    def _CheckFiniteCouplingQuantity(self, quantity, value, iteration):
+        """Reject non-finite values before reductions or convergence checks."""
+        try:
+            is_finite = math.isfinite(value)
+        except TypeError:
+            is_finite = False
+        if is_finite:
+            return
+        try:
+            physical_time = self.main_model_part.ProcessInfo[
+                KratosMultiphysics.TIME]
+            time_text = "{:g}".format(physical_time)
+        except Exception:
+            time_text = "unknown"
+        iteration_text = (
+            "unknown" if iteration is None else str(iteration))
+        raise RuntimeError(
+            "DamApplication: non-finite {} ({!r}) detected at physical time {} "
+            "during hydro-mechanical coupling iteration {}. "
+            "FinalizeSolutionStep() was NOT called; the time step is NOT "
+            "advanced.".format(
+                quantity, value, time_text, iteration_text))
+
+    def _SolveWithUpliftCoupling(self):
+        """Iterate the mechanical solve and the uplift pressure of the step."""
+        self._uplift_coupling_pressure_history = []
+        state = []
+        for entry in self.uplift_coupling_data:
+            pressure = self._SnapshotNodalValues(
+                entry["model_part"], entry["variable"])
+            for node_id, value in pressure.items():
+                self._CheckFiniteCouplingQuantity(
+                    "initial uplift pressure at node {}".format(node_id),
+                    value, 0)
+            front = entry["process"].GetJointPosition()
+            self._CheckFiniteCouplingQuantity(
+                "initial crack-front position", front, 0)
+            state.append({"pressure": pressure, "front": front})
+
+        def update_uplift(iteration):
+            return self._UpdateUpliftCoupling(state, iteration)
+
+        (self._last_uplift_coupling_iterations,
+         self._last_uplift_coupling_metrics) = self.solver.SolveWithUpliftCoupling(
+            update_uplift, self._uplift_coupling_settings)
+
+    def GetLastUpliftCouplingIterations(self):
+        """Number of hydro-mechanical iterations of the last solved step."""
+        return getattr(self, "_last_uplift_coupling_iterations", 0)
+
+    def GetUpliftCouplingPressureHistory(self):
+        """Diagnostic record of the last step (only with echo_level > 1).
+
+        Each entry is a list (one item per coupled uplift process) of
+        (used, raw, applied) pressure dictionaries: the pressure used by the
+        mechanical solve, the pressure recomputed from the resulting aperture,
+        and the pressure actually written for the next solve.
+        """
+        return getattr(self, "_uplift_coupling_pressure_history", [])
+
+    def _UpdateUpliftCoupling(self, state, iteration=None):
+        settings = self._uplift_coupling_settings
+        pressure_rtol = settings["pressure_relative_tolerance"].GetDouble()
+        pressure_atol = settings["pressure_absolute_tolerance"].GetDouble()
+        opening_atol = settings["joint_width_absolute_tolerance"].GetDouble()
+        front_rtol = settings["front_relative_tolerance"].GetDouble()
+        relaxation = settings["relaxation_factor"].GetDouble()
+        store_history = settings["echo_level"].GetInt() > 1
+
+        if (not math.isfinite(relaxation) or
+                relaxation <= 0.0 or relaxation > 1.0):
+            raise RuntimeError(
+                "DamApplication: 'hydro_mechanical_coupling.relaxation_factor' "
+                "must be in (0, 1].")
+
+        pressure_change = 0.0
+        pressure_norm = 0.0
+        opening_change = 0.0
+        front_change = 0.0
+        front_scale = 1.0
+        history_record = []
+
+        for index, entry in enumerate(self.uplift_coupling_data):
+            process = entry["process"]
+            model_part = entry["model_part"]
+            variable = entry["variable"]
+
+            # Recompute the uplift pressure from the current joint aperture.
+            process.ExecuteInitializeSolutionStep()
+
+            new_pressure = self._SnapshotNodalValues(model_part, variable)
+            old_pressure = state[index]["pressure"]
+
+            for node_id, value in new_pressure.items():
+                self._CheckFiniteCouplingQuantity(
+                    "calculated uplift pressure at node {}".format(node_id),
+                    value, iteration)
+                previous_value = old_pressure[node_id]
+                self._CheckFiniteCouplingQuantity(
+                    "applied uplift pressure at node {}".format(node_id),
+                    previous_value, iteration)
+                residual = value - previous_value
+                self._CheckFiniteCouplingQuantity(
+                    "uplift pressure residual at node {}".format(node_id),
+                    residual, iteration)
+                pressure_change = max(pressure_change, abs(residual))
+                pressure_norm = max(pressure_norm, abs(value))
+
+            last_opening_change = process.GetMaxJointWidthChange()
+            self._CheckFiniteCouplingQuantity(
+                "joint aperture change", last_opening_change, iteration)
+            opening_change = max(opening_change, last_opening_change)
+
+            front = process.GetJointPosition()
+            self._CheckFiniteCouplingQuantity(
+                "crack-front position", front, iteration)
+            previous_front = state[index]["front"]
+            self._CheckFiniteCouplingQuantity(
+                "previous crack-front position", previous_front, iteration)
+            front_delta = front - previous_front
+            self._CheckFiniteCouplingQuantity(
+                "crack-front change", front_delta, iteration)
+            front_change = max(front_change, abs(front_delta))
+            front_scale = max(front_scale, abs(front), abs(previous_front))
+            state[index]["front"] = front
+
+            if relaxation < 1.0:
+                used_pressure = {}
+                for node in model_part.Nodes:
+                    value = ((1.0 - relaxation) * old_pressure[node.Id] +
+                             relaxation * new_pressure[node.Id])
+                    self._CheckFiniteCouplingQuantity(
+                        "relaxed uplift pressure at node {}".format(node.Id),
+                        value, iteration)
+                    node.SetSolutionStepValue(variable, value)
+                    used_pressure[node.Id] = value
+                state[index]["pressure"] = used_pressure
+                applied_pressure = used_pressure
+            else:
+                state[index]["pressure"] = new_pressure
+                applied_pressure = new_pressure
+
+            if store_history:
+                history_record.append(
+                    (dict(old_pressure), dict(new_pressure),
+                     dict(applied_pressure)))
+
+        if store_history:
+            self._uplift_coupling_pressure_history.append(history_record)
+
+        pressure_tolerance = pressure_atol + pressure_rtol * pressure_norm
+        front_tolerance = front_rtol * front_scale
+        for quantity, value in (
+                ("maximum uplift pressure residual", pressure_change),
+                ("uplift pressure convergence tolerance", pressure_tolerance),
+                ("maximum joint aperture change", opening_change),
+                ("maximum crack-front change", front_change),
+                ("crack-front convergence tolerance", front_tolerance)):
+            self._CheckFiniteCouplingQuantity(quantity, value, iteration)
+
+        is_converged = (
+            pressure_change <= pressure_tolerance and
+            opening_change <= opening_atol and
+            front_change <= front_tolerance)
+
+        metrics = (
+            "dp={:.6e} (tol {:.3e}), dw={:.3e} (tol {:.3e}), "
+            "dfront={:.3e} (tol {:.3e})".format(
+                pressure_change, pressure_tolerance,
+                opening_change, opening_atol,
+                front_change, front_tolerance))
+
+        return is_converged, metrics
 
     def PrintOutput(self):
         if self.gid_output is not None:
