@@ -203,7 +203,7 @@ public:
     void GenerateNodes(ComponentType& rThisComponent, NodesVectorType& VolumeNodesVector, NodesVectorType& SurfaceNodesVector, vector<int>& number_of_divisions)
     {
         SizeType local_dimension = rThisComponent.GetGeometry().LocalSpaceDimension();
-        Element::GeometryType::CoordinatesArrayType local_coordinates(local_dimension);
+        Element::GeometryType::CoordinatesArrayType local_coordinates = ZeroVector(3);
         Element::GeometryType::CoordinatesArrayType global_coordinates;
 
         if(local_dimension == 2)

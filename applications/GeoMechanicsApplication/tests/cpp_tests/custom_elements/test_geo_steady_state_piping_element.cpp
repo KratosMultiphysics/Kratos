@@ -565,7 +565,7 @@ KRATOS_TEST_CASE_IN_SUITE(GeoSteadyStatePwPipingElementReturnsFluidFluxVector, K
     p_element->CalculateOnIntegrationPoints(LOCAL_FLUID_FLUX_VECTOR, fluid_fluxes, dummy_process_info);
 
     // Assert
-    auto expected_fluid_flux_array = array_1d<double, 3>{ZeroVector{3}};
+    auto expected_fluid_flux_array = array_1d<double, 3>{ZeroVector(3)};
     expected_fluid_flux_array[0]   = 1.E-3 * 0.1 / 12.0;
     KRATOS_EXPECT_EQ(fluid_fluxes.size(), 2);
     KRATOS_EXPECT_VECTOR_RELATIVE_NEAR(fluid_fluxes[0], expected_fluid_flux_array, Defaults::relative_tolerance);

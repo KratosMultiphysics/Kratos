@@ -75,20 +75,18 @@ void RegisterLinearSolversForSpace()
     static auto MonotonicityPreservingSolverFactory= StandardLinearSolverFactory<SpaceType,LocalSpaceType,MonotonicityPreservingSolverType>();
     KratosComponents<LinearSolverFactory<SpaceType,LocalSpaceType>>::Add("monotonicity_preserving",MonotonicityPreservingSolverFactory );
 
-#ifndef KRATOS_USE_EIGEN_BACKEND
-    // DeflatedCGSolver's utilities and the RigidBodyModePinningSolver's kernel are not
-    // templated on the space type (they are bound to the uBLAS CSR matrix and to double
-    // precision floats), so these solvers can only be registered for the uBLAS double space.
-    if constexpr (std::is_same_v<SpaceType, TUblasSparseSpace<double>>) {
-        using RigidBodyModePinningSolverType = RigidBodyModePinningSolver<SpaceType,  LocalSpaceType>;
-        static auto RigidBodyModePinningSolverFactory= StandardLinearSolverFactory<SpaceType,LocalSpaceType,RigidBodyModePinningSolverType>();
-        KratosComponents<LinearSolverFactory<SpaceType,LocalSpaceType>>::Add("rigid_body_mode_pinning",RigidBodyModePinningSolverFactory );
-
+    // DeflatedCGSolver and RigidBodyModePinningSolver are bound to double precision floats,
+    // so they are only registered for the default (uBLAS or Eigen, depending on the backend)
+    // double space.
+    if constexpr (std::is_same_v<SpaceType, TDefaultSparseSpace<double>>) {
         using DeflatedCGSolverType = DeflatedCGSolver<SpaceType,  LocalSpaceType>;
         static auto DeflatedCGSolverFactory= StandardLinearSolverFactory<SpaceType,LocalSpaceType,DeflatedCGSolverType>();
         KratosComponents<LinearSolverFactory<SpaceType,LocalSpaceType>>::Add("deflated_cg", DeflatedCGSolverFactory);
+
+        using RigidBodyModePinningSolverType = RigidBodyModePinningSolver<SpaceType,  LocalSpaceType>;
+        static auto RigidBodyModePinningSolverFactory= StandardLinearSolverFactory<SpaceType,LocalSpaceType,RigidBodyModePinningSolverType>();
+        KratosComponents<LinearSolverFactory<SpaceType,LocalSpaceType>>::Add("rigid_body_mode_pinning",RigidBodyModePinningSolverFactory );
     }
-#endif
 }
 
 

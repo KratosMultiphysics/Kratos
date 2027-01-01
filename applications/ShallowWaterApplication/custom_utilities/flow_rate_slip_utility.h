@@ -174,8 +174,8 @@ public:
             TLocalVectorType tmp;
         };
         TLS tls;
-        tls.vel.resize(BaseType::GetDomainSize());
-        tls.tmp.resize(BaseType::GetDomainSize());
+        tls.vel.resize(BaseType::GetDomainSize(), true);
+        tls.tmp.resize(BaseType::GetDomainSize(), true);
 
         block_for_each(rModelPart.Nodes(), tls, [&](NodeType& rNode, TLS& rTLS){
             if (this->IsSlip(rNode))
@@ -208,8 +208,8 @@ public:
             TLocalVectorType tmp;
         };
         TLS tls;
-        tls.vel.resize(BaseType::GetDomainSize());
-        tls.tmp.resize(BaseType::GetDomainSize());
+        tls.vel.resize(BaseType::GetDomainSize(), true);
+        tls.tmp.resize(BaseType::GetDomainSize(), true);
 
         block_for_each(rModelPart.Nodes(), tls, [&](NodeType& rNode, TLS& rTLS){
             if( this->IsSlip(rNode) )

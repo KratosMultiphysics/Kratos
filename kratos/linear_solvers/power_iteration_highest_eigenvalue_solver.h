@@ -195,7 +195,7 @@ public:
         RandomInitializeUtility<double>::RandomInitialize(K, y);
 
         if(Eigenvalues.size() < 1) {
-            Eigenvalues.resize(1);
+            Eigenvalues.resize(1, true);
             Eigenvalues[0] = 0.0;
         }
 

@@ -342,9 +342,10 @@ namespace Kratos
         // Initialize cut edges vectors and points arrays
         unsigned int n_cut_edges = 0;
         rIntersectionPointsArray.clear();
-        array_1d<unsigned int, mNumEdges> cut_edges_vector(mNumEdges, 0);
-        rCutEdgesRatioVector = array_1d<double, mNumEdges>(mNumEdges, -1.0);
-        rCutExtraEdgesRatioVector = array_1d<double, mNumEdges>(mNumEdges, -1.0);
+        array_1d<unsigned int, mNumEdges> cut_edges_vector;
+        SetValues(cut_edges_vector, 0);
+        SetValues(rCutEdgesRatioVector, -1.0);
+        SetValues(rCutExtraEdgesRatioVector, -1.0);
 
         // Initialize intersecting segments normal for extrapolated edge calculation
         array_1d<double,3> extra_geom_normal = ZeroVector(3);
@@ -778,7 +779,8 @@ namespace Kratos
         const array_1d<double,mNumEdges> &rCutExtraEdgesRatioVector)
     {
         // Get combined vector of intersection and extrapolated edge ratios and count total amount of cut edges
-        array_1d<double, mNumEdges> combined_edge_ratios = array_1d<double, mNumEdges>(mNumEdges, -1.0);
+        array_1d<double, mNumEdges> combined_edge_ratios;
+        SetValues(combined_edge_ratios, -1.0);
         std::size_t n_cut_edges = 0;
         for (std::size_t i_edge = 0; i_edge < mNumEdges; i_edge++) {
             if (rCutEdgesRatioVector[i_edge] > 0.0){

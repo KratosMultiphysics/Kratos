@@ -189,7 +189,7 @@ public:
 
         // Resize in case of not same size
         if (static_cast<SizeType>(rR.size()) != size_m) {
-            rR.resize(size_m);
+            rR.resize(size_m, false);
         }
 
         IndexPartition<std::size_t>(size_m).for_each([&](std::size_t Index){
@@ -252,7 +252,7 @@ public:
         InitializeSystem(y,M);
 
         if(Eigenvalues.size() < 1) {
-            Eigenvalues.resize(1,0.0);
+            Eigenvalues.resize(1,false);
         }
 
         const double epsilon = 1.0e-9;
@@ -379,7 +379,7 @@ public:
         Eigenvalues[0] = ro;
 
         if((Eigenvectors.size1() < 1) || (Eigenvectors.size2() < size)) {
-            Eigenvectors.resize(1,size);
+            Eigenvectors.resize(1,size, true);
         }
 
         for(SizeType i = 0 ; i < size ; i++) {

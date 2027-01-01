@@ -106,7 +106,7 @@ public:
         }
 
         //here we fill the local to global mapping (the inverse of the previous one)
-        pAconverted->GetOffDiagonalGlobalIds().resize(pAconverted->GetOffDiagonalLocalIds().size());
+        pAconverted->GetOffDiagonalGlobalIds().resize(pAconverted->GetOffDiagonalLocalIds().size(), true);
 
         for(auto item : pAconverted->GetOffDiagonalLocalIds())
         {

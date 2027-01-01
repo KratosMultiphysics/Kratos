@@ -29,7 +29,7 @@
 // Project includes
 #include "includes/kratos_flags.h"
 #include "includes/model_part.h"
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 #include "includes/variables.h"
 #include "input_output/logger.h"
 #include "utilities/parallel_utilities.h"

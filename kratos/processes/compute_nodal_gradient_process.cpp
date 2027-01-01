@@ -147,13 +147,13 @@ void ComputeNodalGradientProcess<TOutputHistorical>::ComputeElementalContributio
 
     // Initial resize
     if (tls.DN_DX.size1() != number_of_nodes_first_element || tls.DN_DX.size2() != dimension)
-        tls.DN_DX.resize(number_of_nodes_first_element, dimension);
+        tls.DN_DX.resize(number_of_nodes_first_element, dimension, true);
     if (tls.N.size() != number_of_nodes_first_element)
-        tls.N.resize(number_of_nodes_first_element);
+        tls.N.resize(number_of_nodes_first_element, true);
     if (tls.values.size() != number_of_nodes_first_element)
-        tls.values.resize(number_of_nodes_first_element);
+        tls.values.resize(number_of_nodes_first_element, true);
     if (tls.J0.size1() != dimension || tls.J0.size2() != local_space_dimension_first_element)
-        tls.J0.resize(dimension, local_space_dimension_first_element);
+        tls.J0.resize(dimension, local_space_dimension_first_element, true);
 
     // Variable retriever
     Kratos::unique_ptr<AuxiliarVariableVectorRetriever> p_variable_retriever;
@@ -172,9 +172,9 @@ void ComputeNodalGradientProcess<TOutputHistorical>::ComputeElementalContributio
 
         // Resize if needed
         if (rTls.N.size() != number_of_nodes)
-            rTls.N.resize(number_of_nodes);
+            rTls.N.resize(number_of_nodes, true);
         if (rTls.values.size() != number_of_nodes)
-            rTls.values.resize(number_of_nodes);
+            rTls.values.resize(number_of_nodes, true);
 
         // The integration points
         const auto& r_integration_method = r_geometry.GetDefaultIntegrationMethod();

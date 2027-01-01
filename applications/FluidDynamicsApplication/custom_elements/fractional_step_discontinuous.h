@@ -115,7 +115,7 @@ public:
      */
     FractionalStepDiscontinuous(IndexType NewId = 0) :
         FractionalStep<TDim>(NewId),
-        medge_areas(array_1d<double,(TDim-1)*3 >( (TDim-1)*3, 0.0))
+        medge_areas(ZeroVector((TDim-1)*3))
     {}
 
     /// Constructor using an array of nodes.
@@ -125,7 +125,7 @@ public:
      */
     FractionalStepDiscontinuous(IndexType NewId, const NodesArrayType& ThisNodes) :
         FractionalStep<TDim>(NewId, ThisNodes),
-        medge_areas(array_1d<double,(TDim-1)*3 >( (TDim-1)*3, 0.0))
+        medge_areas(ZeroVector((TDim-1)*3))
     {}
 
     /// Constructor using a geometry object.
@@ -135,7 +135,7 @@ public:
      */
     FractionalStepDiscontinuous(IndexType NewId, GeometryType::Pointer pGeometry) :
         FractionalStep<TDim>(NewId, pGeometry),
-        medge_areas(array_1d<double,(TDim-1)*3 >( (TDim-1)*3, 0.0))
+        medge_areas(ZeroVector((TDim-1)*3))
     {}
 
     /// Constructor using geometry and properties.
@@ -146,7 +146,7 @@ public:
      */
     FractionalStepDiscontinuous(IndexType NewId, GeometryType::Pointer pGeometry, Element::PropertiesType::Pointer pProperties) :
         FractionalStep<TDim>(NewId, pGeometry, pProperties),
-        medge_areas(array_1d<double,(TDim-1)*3 >( (TDim-1)*3, 0.0))
+        medge_areas(ZeroVector((TDim-1)*3))
     {}
 
     /// Destructor.

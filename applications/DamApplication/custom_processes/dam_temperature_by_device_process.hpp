@@ -74,7 +74,7 @@ class DamTemperaturebyDeviceProcess : public Process
         unsigned int Dim = rModelPart.GetProcessInfo()[DOMAIN_SIZE];
 
         // Getting the values of the device coordinates
-        mDeviceCoordinates.resize(Dim, false);
+        mDeviceCoordinates = ZeroVector(3);
         mDeviceCoordinates[0] = rParameters["position"][0].GetDouble();
         mDeviceCoordinates[1] = rParameters["position"][1].GetDouble();
         if (Dim ==3) mDeviceCoordinates[2] = rParameters["position"][2].GetDouble();

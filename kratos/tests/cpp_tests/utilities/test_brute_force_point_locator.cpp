@@ -191,13 +191,13 @@ KRATOS_TEST_CASE_IN_SUITE(BruteForcePointLocatorNodeCurrentConfiguration, Kratos
     const double coord_z = 0.863;
     auto p_current_node = model_part.CreateNewNode( node_id_to_be_found,
                                                     0.0, 0.0, 0.0 );
-    p_current_node->Coordinates() = array_1d<double,3>( 3, { coord_x, coord_y, coord_z + tolerance/10.0 } );
+    p_current_node->Coordinates() = array_1d<double,3>{coord_x, coord_y, coord_z + tolerance/10.0};
 
     // Create point that's in the right place
     // in the initial configuration (but not the current one)
     auto p_initial_node = model_part.CreateNewNode( node_id_to_be_found + 1,
                                                     coord_x, coord_y, coord_z );
-    p_initial_node->Coordinates() = array_1d<double,3>( 3, {0.0, 0.0, 0.0} );
+    p_initial_node->Coordinates() = array_1d<double,3>{0.0, 0.0, 0.0};
 
     // Perform and check search
     BruteForcePointLocator point_locator( model_part );

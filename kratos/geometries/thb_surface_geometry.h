@@ -530,10 +530,10 @@ public:
             rShapeFunctionsValues[j] = shape_function_container(j, 0);
 
         if (pShapeFunctionDerivatives != nullptr && DerivativeOrder > 0) {
-            pShapeFunctionDerivatives->resize(DerivativeOrder);
+            pShapeFunctionDerivatives->resize(DerivativeOrder, true);
             IndexType deriv_flat_index = 1;
             for (IndexType nd = 0; nd < DerivativeOrder; ++nd) {
-                (*pShapeFunctionDerivatives)[nd].resize(num_nonzero, nd + 2);
+                (*pShapeFunctionDerivatives)[nd].resize(num_nonzero, nd + 2, true);
                 for (IndexType k = 0; k < nd + 2; ++k)
                     for (IndexType j = 0; j < num_nonzero; ++j)
                         (*pShapeFunctionDerivatives)[nd](j, k) =
@@ -570,10 +570,10 @@ public:
 
         if (pShapeFunctionDerivatives != nullptr && DerivativeOrder > 0) {
             const SizeType n_deriv_matrices = DerivativeOrder - 1;
-            pShapeFunctionDerivatives->resize(n_deriv_matrices);
+            pShapeFunctionDerivatives->resize(n_deriv_matrices, true);
             IndexType deriv_flat_index = 1;
             for (IndexType nd = 0; nd < n_deriv_matrices; ++nd) {
-                (*pShapeFunctionDerivatives)[nd].resize(num_nonzero_cps, nd + 2);
+                (*pShapeFunctionDerivatives)[nd].resize(num_nonzero_cps, nd + 2, true);
                 for (IndexType k = 0; k < nd + 2; ++k)
                     for (IndexType j = 0; j < num_nonzero_cps; ++j)
                         (*pShapeFunctionDerivatives)[nd](j, k) =
@@ -961,7 +961,7 @@ public:
 
             DenseVector<Matrix> shape_function_derivatives(NumberOfShapeFunctionDerivatives - 1);
             for (IndexType n = 0; n < NumberOfShapeFunctionDerivatives - 1; ++n)
-                shape_function_derivatives[n].resize(num_nonzero_cps, n + 2);
+                shape_function_derivatives[n].resize(num_nonzero_cps, n + 2, true);
 
             if (NumberOfShapeFunctionDerivatives > 0) {
                 IndexType shape_derivative_index = 1;
@@ -1312,7 +1312,7 @@ private:
         const bool is_rational = (previous_level.Weights.size() > 0);
         Vector new_weights;
         if (is_rational)
-            new_weights.resize(num_cps_u_fine * num_cps_v_fine, 0.0);
+            new_weights.resize(num_cps_u_fine * num_cps_v_fine, false);
 
         std::vector<std::array<double, 3>> fine_coords_snapshot;
         fine_coords_snapshot.reserve(num_cps_u_fine * num_cps_v_fine);

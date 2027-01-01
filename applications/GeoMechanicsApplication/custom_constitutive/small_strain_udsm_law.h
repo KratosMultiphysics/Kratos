@@ -169,10 +169,10 @@ protected:
         MATRIX_ELASTIC
     };
 
-    array_1d<double, VOIGT_SIZE_3D> mStressVector{VOIGT_SIZE_3D, 0.0};
+    array_1d<double, VOIGT_SIZE_3D> mStressVector = ZeroVector(VOIGT_SIZE_3D);
 
-    array_1d<double, StrainIncrementVectorSize> mDeltaStrainVector{StrainIncrementVectorSize, 0.0};
-    array_1d<double, VOIGT_SIZE_3D>             mStrainVectorFinalized{VOIGT_SIZE_3D, 0.0};
+    array_1d<double, StrainIncrementVectorSize> mDeltaStrainVector = ZeroVector(StrainIncrementVectorSize);
+    array_1d<double, VOIGT_SIZE_3D>             mStrainVectorFinalized = ZeroVector(VOIGT_SIZE_3D);
 
     double mMatrixD[VOIGT_SIZE_3D][VOIGT_SIZE_3D] = {}; // all elements equal zero
 
@@ -205,7 +205,7 @@ private:
     Vector mStateVariables;
     Vector mStateVariablesFinalized;
 
-    array_1d<double, Sig0Size> mSig0{Sig0Size, 0.0};
+    array_1d<double, Sig0Size> mSig0 = ZeroVector(Sig0Size);
 
     std::unique_ptr<ConstitutiveLawDimension> mpDimension;
 

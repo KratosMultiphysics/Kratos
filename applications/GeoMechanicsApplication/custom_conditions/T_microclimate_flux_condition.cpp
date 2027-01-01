@@ -188,7 +188,7 @@ array_1d<double, TNumNodes> GeoTMicroClimateFluxCondition<TDim, TNumNodes>::Calc
 {
     // Eq 5.22
     const auto sensible_heat_flux_left = AirHeatCapacity * AirDensity / RoughnessLayerResistance;
-    return array_1d<double, TNumNodes>(TNumNodes, sensible_heat_flux_left);
+    return ScalarVector(TNumNodes, sensible_heat_flux_left);
 }
 
 template <unsigned int TDim, unsigned int TNumNodes>

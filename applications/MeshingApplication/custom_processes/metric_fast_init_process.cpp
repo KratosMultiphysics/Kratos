@@ -32,7 +32,7 @@ void MetricFastInit<TDim>::Execute()
     // Tensor variable definition
     const Variable<TensorArrayType>& r_tensor_variable = KratosComponents<Variable<TensorArrayType>>::Get("METRIC_TENSOR_"+std::to_string(TDim)+"D");
 
-    const TensorArrayType zero_array(3 * (TDim - 1), 0.0);
+    const TensorArrayType zero_array = ZeroVector(3 * (TDim - 1));
     VariableUtils().SetNonHistoricalVariable(r_tensor_variable, zero_array, r_nodes_array);
 
     KRATOS_CATCH("");

@@ -481,7 +481,7 @@ KRATOS_TEST_CASE_IN_SUITE(HDF5_File_WriteAttribute1, KratosHDF5TestSuite)
         const HDF5::Vector<double> vec_double_attr = TestVector<double>();
         const HDF5::Matrix<int> mat_int_attr = TestMatrix<int>();
         const HDF5::Matrix<double> mat_double_attr = TestMatrix<double>();
-        const array_1d<double, 3> array_1d_attr = array_1d<double, 3>(3, 1.234);
+        const array_1d<double, 3> array_1d_attr = array_1d<double, 3>(ScalarVector(3, 1.234));
         test_file.WriteAttribute("/foo", "INT_ATTRIBUTE", int_attr);
         test_file.WriteAttribute("/foo", "DOUBLE_ATTRIBUTE", double_attr);
         test_file.WriteAttribute("/foo", "STRING_ATTRIBUTE", string_attr);
@@ -737,7 +737,7 @@ KRATOS_TEST_CASE_IN_SUITE(HDF5_File_ReadAttribute5, KratosHDF5TestSuite)
     {
         auto test_file = GetTestFile();
         test_file.AddPath("/foo");
-        const array_1d<double, 3> array_1d_attr_out = array_1d<double, 3>(3, 1.234);
+        const array_1d<double, 3> array_1d_attr_out = array_1d<double, 3>(ScalarVector(3, 1.234));
         test_file.WriteAttribute("/foo", "ARRAY1D_ATTRIBUTE", array_1d_attr_out);
         array_1d<double, 3> array_1d_attr_in;
         test_file.ReadAttribute("/foo", "ARRAY1D_ATTRIBUTE", array_1d_attr_in);

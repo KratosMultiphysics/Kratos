@@ -194,11 +194,11 @@ namespace Testing {
     KRATOS_TEST_CASE_IN_SUITE(NurbsVolumeGeometryEvaluation1, KratosCoreNurbsGeometriesFastSuite) {
         NurbsVolumeGeometry<PointerVector<NodeType>> TruncatedPyramid = GenerateTruncatedPyramid();
 
-        array_1d<double, 3> parameter(0.0);
+        array_1d<double, 3> parameter = ZeroVector(3);
         parameter[0] = 1.0;
         parameter[1] = 1.0;
         parameter[2] = 1.0;
-        array_1d<double, 3> global_coordinates(0.0);
+        array_1d<double, 3> global_coordinates = ZeroVector(3);
 
         TruncatedPyramid.GlobalCoordinates(global_coordinates, parameter);
         // Check results. All values are compared to the Python NURBS library geomdl.
@@ -366,11 +366,11 @@ namespace Testing {
         NurbsVolumeGeometry<PointerVector<NodeType>> DistortedCube = GenerateDistortedCube();
 
         // Check the local to global space mapping.
-        array_1d<double, 3> parameter(0.0);
+        array_1d<double, 3> parameter = ZeroVector(3);
         parameter[0] = 0.89;
         parameter[1] = 0.213;
         parameter[2] = 0.33;
-        array_1d<double, 3> global_coordinates(0.0);
+        array_1d<double, 3> global_coordinates = ZeroVector(3);
         DistortedCube.GlobalCoordinates(global_coordinates, parameter);
         // Check Coordinates
         KRATOS_EXPECT_NEAR(global_coordinates[0],1.2490666666666668,TOLERANCE);

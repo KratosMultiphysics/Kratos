@@ -86,6 +86,8 @@ class EmpiricalCubatureMethod():
         self.GnormNOONE = np.linalg.norm(self.G[:self.add_constrain_count,:], axis = 0)
         M = np.shape(self.G)[1]
         normB = np.linalg.norm(self.b)
+        # Points with a contribution to the residual modes larger than round-off
+        self.contributing = self.GnormNOONE > 1.0e-10 * np.max(self.GnormNOONE, initial=0.0)
 
         if self.y is None:
             self.y = np.arange(0,M,1) # Set of candidate points (those whose associated column has low norm are removed)
@@ -158,6 +160,10 @@ class EmpiricalCubatureMethod():
             else:
                 ObjFun = self.G[:,self.y].T @ self.r.T
                 ObjFun = ObjFun.T #/ self.GnormNOONE[self.y]
+                # When the residual modes sum to zero (equilibrium), a point with no contribution satisfies the sum of weights constraint alone, giving a trivial hyper-reduced model.
+                # Whether it gets chosen depends on round-off, so these points are only eligible once a contributing one has been selected
+                if np.any(self.contributing[self.y]) and (k == 1 or not np.any(self.contributing[self.z])):
+                    ObjFun = np.where(self.contributing[self.y], ObjFun, -np.inf)
                 indSORT = np.argmax(ObjFun)
                 i = self.y[indSORT]
             if k==1:

@@ -326,7 +326,7 @@ void ModelPartIO::WriteNodeIds(
     KRATOS_TRY;
 
     Vector<int> ids;
-    ids.resize(rNodes.size());
+    ids.resize(rNodes.size(), true);
 
     IndexPartition<IndexType>(rNodes.size()).for_each([&rNodes, &ids](const auto Index) {
         ids[Index] = (rNodes.begin() + Index)->Id();

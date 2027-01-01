@@ -82,8 +82,8 @@ public:
 
         solver.compute(A, Eigen::ComputeEigenvectors);
 
-        rEigenvalues.resize(rA.size1());
-        rEigenvectors.resize(rA.size1(), rA.size1());
+        rEigenvalues.resize(rA.size1(), true);
+        rEigenvectors.resize(rA.size1(), rA.size1(), true);
 
         Eigen::Map<vector_t> eigvals (rEigenvalues.data().begin(), rEigenvalues.size());
         Eigen::Map<matrix_t> eigvecs (rEigenvectors.data().begin(), rEigenvectors.size1(), rEigenvectors.size2());

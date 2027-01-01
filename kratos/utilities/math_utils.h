@@ -898,7 +898,7 @@ public:
      */
     template< class T1, class T2 , class T3>
     static inline void CrossProduct(T1& c, const T2& a, const T3& b ){
-        if (c.size() != 3) c.resize(3);
+        if (c.size() != 3) c.resize(3, false);
 
         KRATOS_DEBUG_ERROR_IF(a.size() != 3 || b.size() != 3 || c.size() != 3)
             << "The size of the vectors is different of 3: "

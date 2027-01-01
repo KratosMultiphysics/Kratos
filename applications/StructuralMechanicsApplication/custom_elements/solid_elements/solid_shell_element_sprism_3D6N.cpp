@@ -3099,8 +3099,8 @@ void SolidShellElementSprism3D6N::CalculateAndAddShearKgeometric(
 //        Kgeometricshear(i + index + 3, i + index + 3) += q[2] * rCartesianDerivatives.TransversalCartesianDerivativesGauss[2 + auxiliary_index](1 + delta, 0);
 //    }
 
-    array_1d<double, 3 > n1; // Side node with + contribution (previous DOF position)
-    array_1d<double, 3 > n2; // Side node with - contribution (previous DOF position)
+    array_1d<IndexType, 3 > n1; // Side node with + contribution (previous DOF position)
+    array_1d<IndexType, 3 > n2; // Side node with - contribution (previous DOF position)
 
 //    if (Part == GeometricLevel::LOWER) {
 //        n1[0] = 6;

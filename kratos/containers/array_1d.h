@@ -24,7 +24,11 @@
 // (operator()/operator[], size, resize, iterators, ...) and the uBLAS text
 // format for streaming.
 
+#ifdef KRATOS_USE_EIGEN_BACKEND
+#include "containers/eigen_array_1d.h"
+#else
 #include "containers/ublas_array_1d.h"
+#endif
 
 namespace AuxiliaryHashCombine
 {

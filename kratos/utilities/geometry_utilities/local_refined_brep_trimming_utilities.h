@@ -15,6 +15,7 @@
 
 // Std includes
 #include <list>
+#include <boost/numeric/ublas/matrix.hpp>
 
 // System includes
 #include "includes/define.h"

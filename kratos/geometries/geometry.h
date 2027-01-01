@@ -2556,7 +2556,7 @@ public:
         }
         else if (DerivativeOrder == 1)
         {
-            const double local_space_dimension = LocalSpaceDimension();
+            const SizeType local_space_dimension = LocalSpaceDimension();
             const SizeType points_number = this->size();
 
             if (rGlobalSpaceDerivatives.size() != 1 + local_space_dimension)
@@ -2616,7 +2616,7 @@ public:
         }
         else if (DerivativeOrder == 1)
         {
-            const double local_space_dimension = LocalSpaceDimension();
+            const SizeType local_space_dimension = LocalSpaceDimension();
             const SizeType points_number = this->size();
 
             if (rGlobalSpaceDerivatives.size() != 1 + local_space_dimension)
