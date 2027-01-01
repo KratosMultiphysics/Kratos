@@ -85,59 +85,47 @@ public:
         if(!rA.local())
             KRATOS_ERROR << "matrix A was moved to backend, so it is impossible to convert it back to CSR matrix" << std::endl;
 
-        auto pAconverted = Kratos::make_unique<DistributedCsrMatrix<TDataType, TIndexType>>(kratos_comm);
-
         MPI_Comm amgcl_raw_comm = rA.comm();
         if(amgcl_raw_comm != MPIDataCommunicator::GetMPICommunicator( kratos_comm) )
             KRATOS_ERROR << "MPI communicator mismatch between the communicator passed to the conversion function and the one used internally by amgcl" << std::endl;
 
         //create row numbering and col numbering
-        pAconverted->pGetRowNumbering() = Kratos::make_unique<DistributedNumbering<IndexType>>(kratos_comm,rA.local()->nrows);
-        pAconverted->pGetColNumbering() = Kratos::make_unique<DistributedNumbering<IndexType>>(kratos_comm,rA.local()->ncols);
+        DistributedNumbering<IndexType> row_numbering(kratos_comm,rA.local()->nrows);
+        DistributedNumbering<IndexType> col_numbering(kratos_comm,rA.local()->ncols);
 
         //here we fill the global to local mapping
+        std::map<TIndexType,TIndexType> offdiag_local_ids;
         const auto& comm_pattern = rA.cpat();
         for(TIndexType i=0; i<rA.remote()->nnz; ++i)   //TODO: i suspect there is a smarter way to do this
         {
             TIndexType id = rA.remote()->col[i];
             TIndexType local_id = comm_pattern.local_index(id);
-            pAconverted->GetOffDiagonalLocalIds()[id] = local_id;
+            offdiag_local_ids[id] = local_id;
             rA.remote()->col[i] = local_id; //note that here we overwrite the amgcl data!
         }
 
-        //here we fill the local to global mapping (the inverse of the previous one)
-        pAconverted->GetOffDiagonalGlobalIds().resize(pAconverted->GetOffDiagonalLocalIds().size());
-
-        for(auto item : pAconverted->GetOffDiagonalLocalIds())
-        {
-            pAconverted->GetOffDiagonalGlobalIds()[item.second] = item.first; //item.second=local_id, item.first=global_id
-        }
-
-        //setting col size for both matrices
-        pAconverted->GetDiagonalBlock().SetColSize(rA.local()->ncols);
-        pAconverted->GetOffDiagonalBlock().SetColSize(pAconverted->GetOffDiagonalGlobalIds().size());
-
         //convert diagonal block
-        pAconverted->pGetDiagonalBlock() = std::move(AmgclCSRConversionUtilities::ConvertToCsrMatrix<TDataType,TIndexType>(*(rA.local().get())));
+        auto pdiag = AmgclCSRConversionUtilities::ConvertToCsrMatrix<TDataType,TIndexType>(*(rA.local().get()));
 
         //convert off diagonal block. Note that we need to change the usage of the index2. We do it in place
-        pAconverted->pGetOffDiagonalBlock() = std::move(AmgclCSRConversionUtilities::ConvertToCsrMatrix<TDataType,TIndexType>(*(rA.remote().get())));
-
-        //fill the vector importer, so that the matrix can be used to do calculations
-        pAconverted->pGetVectorImporter() = Kratos::make_unique<DistributedVectorImporter<TDataType,IndexType>>(
-                                                kratos_comm,pAconverted->GetOffDiagonalGlobalIds(),
-                                                pAconverted->GetColNumbering()
-                                            );
+        auto poffdiag = AmgclCSRConversionUtilities::ConvertToCsrMatrix<TDataType,TIndexType>(*(rA.remote().get()));
+        //the off-diagonal block columns are the local off-diagonal column ids
+        poffdiag->SetColSize(offdiag_local_ids.size());
 
         //the following data are simply not available in Amgcl.
         //warning: THE IMPORTANT IMPLICATION IS THAT THE MATRIX CANNOT BE USED FOR ASSEMBLY WITHOUT PROVIDING MORE INFORMATION
         // mSendCachedIJ
         // mRecvCachedIJ
-        // mOffDiagonalLocalIds
-        // mOffDiagonalGlobalIds
         // mfem_assemble_colors
 
-        return pAconverted;
+        //build the distributed matrix consolidating the two blocks into the contiguous master storage
+        return Kratos::make_unique<DistributedCsrMatrix<TDataType, TIndexType>>(
+            kratos_comm,
+            row_numbering,
+            col_numbering,
+            *pdiag,
+            *poffdiag,
+            offdiag_local_ids);
     }
 
     template< class TDataType, class TIndexType >

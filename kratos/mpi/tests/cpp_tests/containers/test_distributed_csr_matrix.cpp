@@ -119,9 +119,9 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixConstruction, KratosMPICoreFastSui
 
 KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixCopyReconstructsAccessPointers, KratosMPICoreFastSuite)
 {
-    //A copy of a DistributedCsrMatrix does not copy its direct-access (send/recv) communication
-    //pointers: they are rebuilt from the IJ index lists in ReconstructDirectAccessVectors().
-    //Those pointers are only consumed by FinalizeAssemble(), so we check that a copied matrix
+    //A copy of a DistributedCsrMatrix duplicates the contiguous master storage together with
+    //the rank-indexed communication metadata (send slices, recv slices, recv scatter indices).
+    //The metadata is only consumed by FinalizeAssemble(), so we check that a copied matrix
     //communicates exactly like the original one in a subsequent assembly cycle.
     using IndexType = DistributedSparseContainersTestUtilities::IndexType;
     const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
@@ -156,7 +156,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixCopyReconstructsAccessPointers, Kr
         KRATOS_EXPECT_NEAR(A.GetLocalDataByGlobalId(global_i, global_j), item.second, 1e-14);
     }
 
-    //Copy ctor triggers ReconstructDirectAccessVectors()
+    //Copy ctor duplicates the master storage and the communication metadata
     DistributedCsrMatrix<double, IndexType> B(A);
 
     //Right after copying, B must hold the same values as A
@@ -167,7 +167,7 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixCopyReconstructsAccessPointers, Kr
     }
 
     //Second identical assembly pass on both matrices. On B this exercises the communication
-    //pointers rebuilt by the copy: if they are wrong, B silently loses the neighbor contributions.
+    //metadata copied by the copy ctor: if it is wrong, B silently loses the neighbor contributions.
     A.BeginAssemble();
     B.BeginAssemble();
     for(const auto& c : connectivities) {
@@ -1064,6 +1064,26 @@ KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixClear, KratosMPICoreFastSuite)
     KRATOS_EXPECT_EQ(A.GetDiagonalBlock().size2(), static_cast<IndexType>(0));
     KRATOS_EXPECT_EQ(A.GetOffDiagonalBlock().size2(), static_cast<IndexType>(0));
     KRATOS_EXPECT_NEAR(A.NormFrobenius(), 0.0, 1e-14);
+}
+
+KRATOS_TEST_CASE_IN_SUITE(DistributedCSRMatrixEmptyCopyBindsEmptyViews, KratosMPICoreFastSuite)
+{
+    //Copying a freshly constructed (never numbered) matrix must leave the block views empty
+    //rather than binding size-1 row-pointer spans over the null master buffer.
+    using IndexType = DistributedSparseContainersTestUtilities::IndexType;
+    const auto& r_comm = ParallelEnvironment::GetDefaultDataCommunicator();
+
+    DistributedCsrMatrix<double, IndexType> empty(r_comm);
+    DistributedCsrMatrix<double, IndexType> copy(empty);
+
+    KRATOS_EXPECT_EQ(copy.raw_index1_data().size(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(copy.raw_index2_data().size(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(copy.GetDiagonalBlock().index1_data().size(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(copy.GetOffDiagonalBlock().index1_data().size(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(copy.GetDiagonalBlock().size1(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_EQ(copy.GetOffDiagonalBlock().size1(), static_cast<IndexType>(0));
+    KRATOS_EXPECT_FALSE(copy.GetDiagonalBlock().IsOwnerOfData());
+    KRATOS_EXPECT_FALSE(copy.GetOffDiagonalBlock().IsOwnerOfData());
 }
 
 } // namespace Kratos::Testing

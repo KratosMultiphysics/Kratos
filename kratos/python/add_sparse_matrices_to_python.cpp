@@ -20,6 +20,7 @@
 #include "includes/default_interface.h"
 #include "python/add_sparse_matrices_to_python.h"
 #include "python/numpy_utils.h"
+#include "python/sparse_matrix_python_assembly_utils.h"
 #include "containers/nd_data.h"
 #include "containers/sparse_graph.h"
 #include "containers/sparse_contiguous_row_graph.h"
@@ -32,240 +33,43 @@ namespace Kratos::Python
 
 namespace py = pybind11;
 
-/**
- * @brief Anonymous namespace to store the assembly helper functions.
- * @note This namespace is not intended to be used outside of this file as these functions are tailored to enable the efficient Python assembly.
- */
-namespace
+namespace {
+
+/// Validates a contiguous 1-D float64 numpy array and returns a non-owning Kratos::span
+/// over it, so that CsrMatrix::SpMV / TransposeSpMV can operate directly on the numpy
+/// buffer (e.g. the zero-copy DistributedSystemVector::GetLocalData() view) without
+/// copying into a Kratos::Vector.
+Kratos::span<double> ContiguousNumpyDoubleSpan(
+    const py::array& rArray,
+    const bool RequireWritable,
+    const char* pName)
 {
+    py::buffer_info info = rArray.request();
+    KRATOS_ERROR_IF(info.ndim != 1)
+        << pName << " must be a 1-D array, got ndim = " << info.ndim << std::endl;
+    KRATOS_ERROR_IF(info.itemsize != static_cast<py::ssize_t>(sizeof(double)) ||
+                    info.format != py::format_descriptor<double>::format())
+        << pName << " must have dtype float64" << std::endl;
+    KRATOS_ERROR_IF(info.shape[0] > 1 && info.strides[0] != static_cast<py::ssize_t>(sizeof(double)))
+        << pName << " must be contiguous" << std::endl;
+    KRATOS_ERROR_IF(RequireWritable && !rArray.writeable())
+        << pName << " must be writeable" << std::endl;
 
-    using IndexType = std::size_t;
-
-    using CsrMatrixType = CsrMatrix<double, IndexType>;
-
-    using EquationIdVectorType = std::vector<std::size_t>;
-
-    /**
-     * @brief Get the Equation Id Csr Indices object
-     * @details This function computes the CSR matrix value vector indices corresponding to the equation ids of the entities in the provided container.
-     * @tparam TContainerType Type of the container of the entities.
-     * @param rCsrMatrix The CSR matrix to get the indices from.
-     * @param rConnectivities The connectivities of the entities.
-     * @return NDData The NDData object containing the indices.
-     */
-    /**
-     * @brief Get the Equation Id Csr Indices object
-     * @details This function computes the CSR matrix value vector indices corresponding to the equation ids of the entities in the provided container.
-     * @tparam TContainerType Type of the container of the entities.
-     * @param rCsrMatrix The CSR matrix to get the indices from.
-     * @param rConnectivities The connectivities of the entities.
-     * @return pybind11::array_t<int> The numpy array containing the indices.
-     */
-    /**
-     * @brief Get the Equation Id Csr Indices object
-     * @details This function computes the CSR matrix value vector indices corresponding to the equation ids of the entities in the provided container.
-     * @tparam TIndexType The integer type of the indices.
-     * @tparam TContainerType Type of the container of the entities.
-     * @param rCsrMatrix The CSR matrix to get the indices from.
-     * @param rConnectivities The connectivities of the entities.
-     * @return pybind11::array_t<TIndexType> The numpy array containing the indices.
-     */
-    template<class TIndexType>
-    pybind11::array_t<TIndexType> GetEquationIdCsrIndices(
-        const CsrMatrixType& rCsrMatrix,
-        const pybind11::array_t<TIndexType>& rConnectivities)
-    {
-        // Get shapes from the input connectivities
-        KRATOS_ERROR_IF(rConnectivities.ndim() != 2) << "Input connectivities must have shape (n_entities, local_size)" << std::endl;
-        const std::size_t n_entities = rConnectivities.shape(0);
-        const std::size_t local_size = rConnectivities.shape(1);
-
-        // Assign the input NDData to have shape: number of entities * local_size * local_size
-        std::vector<std::size_t> shape = {n_entities, local_size, local_size};
-        auto eq_ids_data = AllocateNumpyArray<TIndexType>(n_entities, {local_size, local_size});
-
-        // Loop over the connectivities
-        auto eq_ids_data_proxy = eq_ids_data.template mutable_unchecked<3>();
-        auto connectivities_proxy = rConnectivities.template unchecked<2>();
-
-        IndexPartition<std::size_t>(n_entities).for_each([&](std::size_t i) {
-            // Loop over the DOFs
-            for (unsigned int i_local = 0; i_local < local_size; ++i_local) {
-                const unsigned int i_global = connectivities_proxy(i, i_local); // Row global equation id
-                for(unsigned int j_local = 0; j_local < local_size; ++j_local) {
-                    const unsigned int j_global = connectivities_proxy(i, j_local); // Column global equation id
-                    const unsigned int csr_index = rCsrMatrix.FindValueIndex(i_global,j_global); // Index in the CSR matrix values vector
-                    eq_ids_data_proxy(i, i_local, j_local) = csr_index;
-                }
-            }
-        });
-
-        // Return the data container
-        return eq_ids_data;
-    }
-
-    /**
-     * @brief Get the Equation Id Csr Indices object
-     * @details This function computes the CSR matrix value vector indices corresponding to the equation ids of the entities in the provided container.
-     * @tparam TContainerType Type of the container of the entities.
-     * @param rCsrMatrix The CSR matrix to get the indices from.
-     * @param rContainer The container of the entities.
-     * @param rProcessInfo The process info.
-     * @return pybind11::array_t<int> The numpy array containing the indices.
-     */
-    /**
-     * @brief Get the Equation Id Csr Indices object
-     * @details This function computes the CSR matrix value vector indices corresponding to the equation ids of the entities in the provided container.
-     * @tparam TIndexType The integer type of the indices.
-     * @tparam TContainerType Type of the container of the entities.
-     * @param rCsrMatrix The CSR matrix to get the indices from.
-     * @param rContainer The container of the entities.
-     * @param rProcessInfo The process info.
-     * @return pybind11::array_t<TIndexType> The numpy array containing the indices.
-     */
-    template<class TIndexType, class TContainerType>
-    pybind11::array_t<TIndexType> GetEquationIdCsrIndices(
-        const CsrMatrixType& rCsrMatrix,
-        const TContainerType& rContainer,
-        const ProcessInfo& rProcessInfo)
-    {
-        // Get equation ids size from the first entity (assuming all entities have the same size)
-        EquationIdVectorType equation_ids;
-        rContainer.begin()->EquationIdVector(equation_ids, rProcessInfo);
-        const std::size_t local_size = equation_ids.size();
-
-        // Assign the input NDData to have shape: number of entities * local_size * local_size
-        const std::size_t n_entities = std::distance(rContainer.begin(), rContainer.end());
-        
-        auto eq_ids_data = AllocateNumpyArray<TIndexType>(n_entities, {local_size, local_size});
-
-        // Loop over the container
-        EquationIdVectorType aux_tls;
-        auto eq_ids_data_proxy = eq_ids_data.template mutable_unchecked<3>();
-        IndexPartition<std::size_t>(n_entities).for_each(aux_tls, [&](std::size_t i, EquationIdVectorType& rTLS) {
-            // Get current entity
-            auto it = rContainer.begin() + i;
-
-            // Get current entity equation ids
-            it->EquationIdVector(rTLS, rProcessInfo);
-
-            // Loop over the DOFs
-            for (unsigned int i_local = 0; i_local < local_size; ++i_local) {
-                const unsigned int i_global = rTLS[i_local]; // Row global equation id
-                for(unsigned int j_local = 0; j_local < local_size; ++j_local) {
-                    const unsigned int j_global = rTLS[j_local]; // Column global equation id
-                    const unsigned int csr_index = rCsrMatrix.FindValueIndex(i_global,j_global); // Index in the CSR matrix values vector
-                    eq_ids_data_proxy(i, i_local, j_local) = csr_index;
-                }
-            }
-        });
-
-        // Return the data container
-        return eq_ids_data;
-    }
-
-    /**
-     * @brief Assemble the global stiffness matrix from the entities contributions and the equation ids indices.
-     * @param rLeftHandSideElementContributions The left hand side ontributions to the global stiffness matrix for each entity.
-     * @param rElementEqIdsCsrIndices The CSR values vector indices for each left hand side entry.
-     * @param rLeftHandSide The global stiffness matrix in which the contributions will be added.
-     */
-    /**
-     * @brief Assemble the global stiffness matrix from the entities contributions and the equation ids indices.
-     * @param rLeftHandSideElementContributions The left hand side ontributions to the global stiffness matrix for each entity.
-     * @param rElementEqIdsCsrIndices The CSR values vector indices for each left hand side entry.
-     * @param rLeftHandSide The global stiffness matrix in which the contributions will be added.
-     */
-
-
-    template<class TIndexType>
-    void AssembleWithCsrIndicesTemplated(
-        const pybind11::array_t<double>& rLeftHandSideElementContributions,
-        const pybind11::array_t<TIndexType>& rElementEqIdsCsrIndices,
-        CsrMatrixType& rLeftHandSide)
-    {
-        // Get and check the provided data shapes
-        KRATOS_ERROR_IF(rElementEqIdsCsrIndices.ndim() != 3) << "Input element equation IDs CSR indices must have shape (n_entities, local_size, local_size)" << std::endl;
-        const std::size_t n_entities = rElementEqIdsCsrIndices.shape(0);
-        const std::size_t local_size_1 = rElementEqIdsCsrIndices.shape(1);
-        const std::size_t local_size_2 = rElementEqIdsCsrIndices.shape(2);
-        
-        KRATOS_ERROR_IF(rLeftHandSideElementContributions.ndim()   != 3)            << "Input left hand side contributions must have shape (n_entities, local_size, local_size)" << std::endl;
-        KRATOS_ERROR_IF(static_cast<std::size_t>(rLeftHandSideElementContributions.shape(0)) != n_entities)   << "Number of entities do not match." << std::endl;
-        KRATOS_ERROR_IF(static_cast<std::size_t>(rLeftHandSideElementContributions.shape(1)) != local_size_1) << "Local size 1 do not match." << std::endl;
-        KRATOS_ERROR_IF(static_cast<std::size_t>(rLeftHandSideElementContributions.shape(2)) != local_size_2) << "Local size 2 do not match." << std::endl;
-
-        // Get the left hand side data
-        auto& r_lhs_data = rLeftHandSide.value_data();
-        auto r_idx_proxy = rElementEqIdsCsrIndices.template unchecked<3>();
-        auto r_lhs_contribution_proxy = rLeftHandSideElementContributions.template unchecked<3>();
-
-        // Loop over the entities
-        IndexPartition<std::size_t>(n_entities).for_each([&](std::size_t i) {
-            for (std::size_t i_local = 0; i_local < local_size_1; ++i_local) {
-                for (std::size_t j_local = 0; j_local < local_size_2; ++j_local) {
-                    const int csr_index = r_idx_proxy(i, i_local, j_local); // Index in the CSR matrix values vector
-                    const double lhs_contribution = r_lhs_contribution_proxy(i, i_local, j_local); // Scalar contribution to the left hand side
-                    AtomicAdd(r_lhs_data[csr_index], lhs_contribution);
-                }
-            }
-        });
-    }
-
-    /**
-     * @brief Assemble the global stiffness matrix from the entities contributions and the equation ids.
-     * @param rLeftHandSideElementContributions The left hand side contributions to the global stiffness matrix for each entity.
-     * @param rElementEqIds The equation ids of each entity.
-     * @param rLeftHandSide The global stiffness matrix in which the contributions will be added.
-     */
-    /**
-     * @brief Assemble the global stiffness matrix from the entities contributions and the equation ids.
-     * @param rLeftHandSideElementContributions The left hand side contributions to the global stiffness matrix for each entity.
-     * @param rElementEqIds The equation ids of each entity.
-     * @param rLeftHandSide The global stiffness matrix in which the contributions will be added.
-     */
-
-
-    template<class TIndexType>
-    void AssembleWithEquationIdsTemplated(
-        const pybind11::array_t<double>& rLeftHandSideElementContributions,
-        const pybind11::array_t<TIndexType>& rElementEqIds,
-        CsrMatrixType& rLeftHandSide)
-    {
-        // Get and check the provided data shapes
-        KRATOS_ERROR_IF(rElementEqIds.ndim() != 2) << "Input element equation IDs must have shape (n_entities, local_size)" << std::endl;
-        const std::size_t n_entities = rElementEqIds.shape(0);
-        const std::size_t local_size = rElementEqIds.shape(1);
-
-        KRATOS_ERROR_IF(rLeftHandSideElementContributions.ndim() != 3) << "Input left hand side contributions must have shape (n_entities, local_size, local_size)" << std::endl;
-        KRATOS_ERROR_IF(static_cast<std::size_t>(rLeftHandSideElementContributions.shape(0)) != n_entities) << "Number of entities do not match." << std::endl;
-        KRATOS_ERROR_IF(static_cast<std::size_t>(rLeftHandSideElementContributions.shape(1)) != local_size) << "Local size 1 do not match." << std::endl;
-        KRATOS_ERROR_IF(static_cast<std::size_t>(rLeftHandSideElementContributions.shape(2)) != local_size) << "Local size 2 do not match." << std::endl;
-
-        // Get the left hand side data
-        auto r_eq_ids_proxy = rElementEqIds.template unchecked<2>();
-        auto r_lhs_contribution_proxy = rLeftHandSideElementContributions.template unchecked<3>();
-
-        // Loop over the entities
-        IndexPartition<std::size_t>(n_entities).for_each([&](std::size_t i) {
-            for (std::size_t i_local = 0; i_local < local_size; ++i_local) {
-                for (std::size_t j_local = 0; j_local < local_size; ++j_local) {
-                    const double lhs_contribution = r_lhs_contribution_proxy(i, i_local, j_local); // Scalar contribution to the left hand side
-                    rLeftHandSide.AssembleEntry(lhs_contribution, r_eq_ids_proxy(i, i_local), r_eq_ids_proxy(i, j_local));
-                }
-            }
-        });
-    }
-
+    return (info.shape[0] > 0)
+        ? Kratos::span<double>(static_cast<double*>(info.ptr), static_cast<std::size_t>(info.shape[0]))
+        : Kratos::span<double>();
 }
+
+} // unnamed namespace
 
 void AddSparseMatricesToPython(pybind11::module& m)
 {
     namespace py = pybind11;
     typedef std::size_t IndexType;
+    using CsrMatrixType = CsrMatrix<double, IndexType>;
+    using SystemVectorType = SystemVector<double, IndexType>;
 
     using ElementsContainerType = typename ModelPart::ElementsContainerType;
-
     using ConditionsContainerType = typename ModelPart::ConditionsContainerType;
 
 
@@ -312,47 +116,50 @@ void AddSparseMatricesToPython(pybind11::module& m)
 
     //************************************************************************************************************
     //************************************************************************************************************
-    py::class_<CsrMatrix<double,IndexType>, CsrMatrix<double,IndexType>::Pointer >(m, "CsrMatrix")
+    py::class_<CsrMatrixType, CsrMatrixType::Pointer >(m, "CsrMatrix")
     .def(py::init<>())
     .def(py::init<const DataCommunicator&>())
-    .def(py::init<const CsrMatrix<double,IndexType>&>())
+    .def(py::init<const CsrMatrixType&>())
     .def(py::init<SparseGraph<IndexType>&>())
     .def(py::init<SparseContiguousRowGraph<IndexType>&>())
-    .def("copy", [](const CsrMatrix<double,IndexType>& self){
-        return Kratos::make_shared<CsrMatrix<double,IndexType>>(self);
+    .def("copy", [](const CsrMatrixType& self){
+        return Kratos::make_shared<CsrMatrixType>(self);
     })
-    .def("GetComm", &CsrMatrix<double,IndexType>::GetComm, py::return_value_policy::reference_internal)
-    .def("SetValue", &CsrMatrix<double,IndexType>::SetValue)
-    .def("Size1", &CsrMatrix<double,IndexType>::size1)
-    .def("Size2", &CsrMatrix<double,IndexType>::size2)
-    .def("size1", &CsrMatrix<double,IndexType>::size1)
-    .def("size2", &CsrMatrix<double,IndexType>::size2)
-    .def("nnz", &CsrMatrix<double,IndexType>::nnz)
-    .def("index1_data", [](CsrMatrix<double,IndexType>& self){
+    .def("GetComm", &CsrMatrixType::GetComm, py::return_value_policy::reference_internal)
+    .def("SetValue", &CsrMatrixType::SetValue)
+    .def("Size1", &CsrMatrixType::size1)
+    .def("Size2", &CsrMatrixType::size2)
+    .def("size1", &CsrMatrixType::size1)
+    .def("size2", &CsrMatrixType::size2)
+    .def("nnz", &CsrMatrixType::nnz)
+    .def("FindValueIndex", &CsrMatrixType::FindValueIndex)
+    .def("Has", &CsrMatrixType::Has)
+    .def("IsOwnerOfData", &CsrMatrixType::IsOwnerOfData)
+    .def("index1_data", [](CsrMatrixType& self){
             return py::array_t<IndexType>(
                 self.index1_data().size(),
                 self.index1_data().begin(),
                 py::cast(self) //this is fundamental to avoid copying
             );
-    }, py::return_value_policy::reference_internal)
-    .def("index2_data", [](CsrMatrix<double,IndexType>& self){
+    })
+    .def("index2_data", [](CsrMatrixType& self){
             return py::array_t<IndexType>(
                 self.index2_data().size(),
                 self.index2_data().begin(),
                 py::cast(self) //this is fundamental to avoid copying
             );
-    }, py::return_value_policy::reference_internal)
-    .def("value_data", [](CsrMatrix<double,IndexType>& self){
+    })
+    .def("value_data", [](CsrMatrixType& self){
             return py::array_t<double>(
                 self.value_data().size(),
                 self.value_data().begin(),
                 py::cast(self) //this is fundamental to avoid copying
             );
-    }, py::return_value_policy::reference_internal)
-    .def_property_readonly("shape", [](const CsrMatrix<double,IndexType>& self){
+    })
+    .def_property_readonly("shape", [](const CsrMatrixType& self){
             return py::make_tuple(self.size1(), self.size2());
     })
-    .def("diagonal", [](const CsrMatrix<double,IndexType>& self){
+    .def("diagonal", [](const CsrMatrixType& self){
             const IndexType n_rows = self.size1();
             py::array_t<double> diagonal(n_rows);
             auto diagonal_proxy = diagonal.mutable_unchecked<1>();
@@ -372,164 +179,208 @@ void AddSparseMatricesToPython(pybind11::module& m)
             });
             return diagonal;
     })
-    .def("__setitem__", [](CsrMatrix<double,IndexType>& self, const std::pair<int,int> index, const  double value)
+    .def("__setitem__", [](CsrMatrixType& self, const std::pair<int,int> index, const double value)
         {
             const int index_i = index.first;
             const int index_j = index.second;
             self(index_i,index_j) = value;
         })
-    .def("__getitem__", [](const CsrMatrix<double,IndexType>& self, const std::pair<int,int> index)
+    .def("__getitem__", [](const CsrMatrixType& self, const std::pair<int,int> index)
         {
             const int index_i = index.first;
             const int index_j = index.second;
             return self(index_i, index_j);
         })
-    .def("SpMV", [](const CsrMatrix<double,IndexType>& rA,const SystemVector<double,IndexType>& x, SystemVector<double,IndexType>& y){
+    .def("SpMV", [](const CsrMatrixType& rA, const SystemVectorType& x, SystemVectorType& y){
         rA.SpMV(x,y);
     })
-    .def("SpMV", [](const CsrMatrix<double,IndexType>& rA,const Vector& x, Vector& y){
+    .def("SpMV", [](const CsrMatrixType& rA, const Vector& x, Vector& y){
         rA.SpMV(x,y);
     })
-    .def("__matmul__", [](const CsrMatrix<double,IndexType>& rA,const SystemVector<double,IndexType>& x){
-        auto py  = std::make_shared<SystemVector<double,IndexType>>(rA.size1());
-        py->SetValue(0.0);
-        rA.SpMV(x,*py);
-        return py;
+    .def("SpMV", [](const CsrMatrixType& rA, const py::array& x, Vector& y){
+        auto x_span = ContiguousNumpyDoubleSpan(x, false, "SpMV input");
+        rA.SpMV(x_span, y);
+    })
+    .def("SpMV", [](const CsrMatrixType& rA, const Vector& x, const py::array& y){
+        auto y_span = ContiguousNumpyDoubleSpan(y, true, "SpMV output");
+        rA.SpMV(x, y_span);
+    })
+    .def("SpMV", [](const CsrMatrixType& rA, const py::array& x, const py::array& y){
+        auto x_span = ContiguousNumpyDoubleSpan(x, false, "SpMV input");
+        auto y_span = ContiguousNumpyDoubleSpan(y, true, "SpMV output");
+        rA.SpMV(x_span, y_span);
+    })
+    .def("__matmul__", [](const CsrMatrixType& rA, const SystemVectorType& x){
+        auto py_out = std::make_shared<SystemVectorType>(rA.size1());
+        py_out->SetValue(0.0);
+        rA.SpMV(x,*py_out);
+        return py_out;
     }, py::is_operator())
-    .def("__matmul__", [](const CsrMatrix<double,IndexType>& rA,const Vector& x){
-        auto py  = std::make_shared<SystemVector<double,IndexType>>(rA.size1());
-        py->SetValue(0.0);
-        rA.SpMV(x,*py);
-        return py;
+    .def("__matmul__", [](const CsrMatrixType& rA, const Vector& x){
+        auto py_out = std::make_shared<SystemVectorType>(rA.size1());
+        py_out->SetValue(0.0);
+        rA.SpMV(x,*py_out);
+        return py_out;
     }, py::is_operator())
-    .def("TransposeSpMV", [](CsrMatrix<double,IndexType>& rA,SystemVector<double,IndexType>& x, SystemVector<double,IndexType>& y){
+    .def("TransposeSpMV", [](CsrMatrixType& rA, SystemVectorType& x, SystemVectorType& y){
         rA.TransposeSpMV(x,y);
     })
-    .def("SpMM", [](CsrMatrix<double,IndexType>& rA,CsrMatrix<double,IndexType>& rB){
+    .def("SpMM", [](CsrMatrixType& rA, CsrMatrixType& rB){
         return AmgclCSRSpMMUtilities::SparseMultiply(rA,rB);
     })
-    .def("__matmul__", [](CsrMatrix<double,IndexType>& rA,CsrMatrix<double,IndexType>& rB){
+    .def("__matmul__", [](CsrMatrixType& rA, CsrMatrixType& rB){
         return AmgclCSRSpMMUtilities::SparseMultiply(rA,rB);
     }, py::is_operator())
-    .def("GetEquationIdCsrIndices", [](CsrMatrix<double,IndexType>& rA, const py::array_t<int>& rConnectivities) {
-        return GetEquationIdCsrIndices<int>(rA, rConnectivities);
+    .def("GetEquationIdCsrIndices", [](const CsrMatrixType& rA, const py::array_t<int>& rConnectivities) {
+        return SparseAssemblyPythonUtils::GetEquationIdCsrIndices<int>(rA, rConnectivities);
     }, py::return_value_policy::move)
-    .def("GetEquationIdCsrIndices", [](CsrMatrix<double,IndexType>& rA, const py::array_t<int64_t>& rConnectivities) {
-        return GetEquationIdCsrIndices<int64_t>(rA, rConnectivities);
+    .def("GetEquationIdCsrIndices", [](const CsrMatrixType& rA, const py::array_t<int64_t>& rConnectivities) {
+        return SparseAssemblyPythonUtils::GetEquationIdCsrIndices<int64_t>(rA, rConnectivities);
     }, py::return_value_policy::move)
-    .def("GetEquationIdCsrIndices", [](CsrMatrix<double,IndexType>& rA, const ElementsContainerType& rElements, const ProcessInfo& rProcessInfo) {
-        return GetEquationIdCsrIndices<int, ElementsContainerType>(rA, rElements, rProcessInfo);
+    .def("GetEquationIdCsrIndices", [](const CsrMatrixType& rA, const ElementsContainerType& rElements, const ProcessInfo& rProcessInfo) {
+        return SparseAssemblyPythonUtils::GetEquationIdCsrIndices<int, CsrMatrixType, ElementsContainerType>(rA, rElements, rProcessInfo);
     }, py::return_value_policy::move)
-    .def("GetEquationIdCsrIndices", [](CsrMatrix<double,IndexType>& rA, const ConditionsContainerType& rConditions, const ProcessInfo& rProcessInfo) {
-        return GetEquationIdCsrIndices<int, ConditionsContainerType>(rA, rConditions, rProcessInfo);
+    .def("GetEquationIdCsrIndices", [](const CsrMatrixType& rA, const ConditionsContainerType& rConditions, const ProcessInfo& rProcessInfo) {
+        return SparseAssemblyPythonUtils::GetEquationIdCsrIndices<int, CsrMatrixType, ConditionsContainerType>(rA, rConditions, rProcessInfo);
     }, py::return_value_policy::move)
-    .def("Transpose", [](CsrMatrix<double,IndexType>& rA){
+    .def("Transpose", [](CsrMatrixType& rA){
         return AmgclCSRConversionUtilities::Transpose<double,IndexType>(rA);
     })
-    .def("BeginAssemble", &CsrMatrix<double,IndexType>::BeginAssemble)
-    .def("FinalizeAssemble", &CsrMatrix<double,IndexType>::FinalizeAssemble)
-    .def("Assemble", [](CsrMatrix<double,IndexType>& rA,
+    .def("BeginAssemble", &CsrMatrixType::BeginAssemble)
+    .def("FinalizeAssemble", &CsrMatrixType::FinalizeAssemble)
+    .def("Assemble", [](CsrMatrixType& rA,
                         Matrix& values,
                         std::vector<IndexType>& indices){
        rA.Assemble(values,indices);
     })
-    .def("Assemble", [](CsrMatrix<double,IndexType>& rA,
+    .def("Assemble", [](CsrMatrixType& rA,
                         Matrix& values,
                         std::vector<IndexType>& row_indices,
                         std::vector<IndexType>& col_indices){
        rA.Assemble(values,row_indices, col_indices);
     })
-    .def("AssembleEntry", [](CsrMatrix<double,IndexType>& rA, double value, IndexType I, IndexType J){
+    .def("AssembleEntry", [](CsrMatrixType& rA, double value, IndexType I, IndexType J){
         rA.AssembleEntry(value,I,J);
     })
-    .def("AssembleWithCsrIndices", [](CsrMatrix<double,IndexType>& rA, const py::array_t<double>& rLeftHandSideContributions, const py::array_t<int>& rEqIdsCsrIndices) {
-        AssembleWithCsrIndicesTemplated<int>(rLeftHandSideContributions, rEqIdsCsrIndices, rA);
+    .def("AssembleWithCsrIndices", [](CsrMatrixType& rA, const py::array_t<double>& rLeftHandSideContributions, const py::array_t<int>& rEqIdsCsrIndices) {
+        SparseAssemblyPythonUtils::AssembleWithCsrIndicesTemplated<int>(rLeftHandSideContributions, rEqIdsCsrIndices, rA);
     })
-    .def("AssembleWithCsrIndices", [](CsrMatrix<double,IndexType>& rA, const py::array_t<double>& rLeftHandSideContributions, const py::array_t<int64_t>& rEqIdsCsrIndices) {
-        AssembleWithCsrIndicesTemplated<int64_t>(rLeftHandSideContributions, rEqIdsCsrIndices, rA);
+    .def("AssembleWithCsrIndices", [](CsrMatrixType& rA, const py::array_t<double>& rLeftHandSideContributions, const py::array_t<int64_t>& rEqIdsCsrIndices) {
+        SparseAssemblyPythonUtils::AssembleWithCsrIndicesTemplated<int64_t>(rLeftHandSideContributions, rEqIdsCsrIndices, rA);
     })
-    .def("AssembleWithEquationIds", [](CsrMatrix<double,IndexType>& rA, const py::array_t<double>& rLeftHandSideContributions, const py::array_t<int>& rEqIds) {
-        AssembleWithEquationIdsTemplated<int>(rLeftHandSideContributions, rEqIds, rA);
+    .def("AssembleWithEquationIds", [](CsrMatrixType& rA, const py::array_t<double>& rLeftHandSideContributions, const py::array_t<int>& rEqIds) {
+        SparseAssemblyPythonUtils::AssembleWithEquationIdsTemplated<int>(rLeftHandSideContributions, rEqIds, rA);
     })
-    .def("AssembleWithEquationIds", [](CsrMatrix<double,IndexType>& rA, const py::array_t<double>& rLeftHandSideContributions, const py::array_t<int64_t>& rEqIds) {
-        AssembleWithEquationIdsTemplated<int64_t>(rLeftHandSideContributions, rEqIds, rA);
+    .def("AssembleWithEquationIds", [](CsrMatrixType& rA, const py::array_t<double>& rLeftHandSideContributions, const py::array_t<int64_t>& rEqIds) {
+        SparseAssemblyPythonUtils::AssembleWithEquationIdsTemplated<int64_t>(rLeftHandSideContributions, rEqIds, rA);
     })
-    .def("ApplyHomogeneousDirichlet", &CsrMatrix<double,IndexType>::ApplyHomogeneousDirichlet<Vector>)
-    .def("ApplyHomogeneousDirichlet", &CsrMatrix<double,IndexType>::ApplyHomogeneousDirichlet<SystemVector<double,IndexType>>)
-    .def("__str__", PrintObject<CsrMatrix<double,IndexType>>);
+    .def("ApplyHomogeneousDirichlet", &CsrMatrixType::ApplyHomogeneousDirichlet<Vector>)
+    .def("ApplyHomogeneousDirichlet", &CsrMatrixType::ApplyHomogeneousDirichlet<SystemVectorType>)
+    .def("__str__", PrintObject<CsrMatrixType>);
 
 
 
     //************************************************************************************************************
     //************************************************************************************************************
-    py::class_<SystemVector<double,IndexType>, SystemVector<double,IndexType>::Pointer >(m, "SystemVector", py::buffer_protocol())
+    py::class_<SystemVectorType, SystemVectorType::Pointer >(m, "SystemVector", py::buffer_protocol())
     .def(py::init<IndexType>())
     .def(py::init<IndexType, DataCommunicator&>())
     .def(py::init<SparseGraph<IndexType>&>())
     .def(py::init<SparseContiguousRowGraph<IndexType>&>())
     .def(py::init<Vector&>())
-    .def("copy", [](const SystemVector<double,IndexType>& self){
-        return Kratos::make_shared<SystemVector<double,IndexType>>(self);
+    .def("copy", [](const SystemVectorType& self){
+        return Kratos::make_shared<SystemVectorType>(self);
     })
-    .def("GetComm", &SystemVector<double,IndexType>::GetComm, py::return_value_policy::reference_internal)
-    .def("Size", &SystemVector<double,IndexType>::size)
-    .def("size", &SystemVector<double,IndexType>::size)
-    .def("Clear", &SystemVector<double,IndexType>::Clear)
-    .def("SetValue", &SystemVector<double,IndexType>::SetValue)
-    .def("__setitem__", [](SystemVector<double,IndexType>& self, const IndexType i, const double value){self[i] = value;} )
-    .def("__getitem__", [](const SystemVector<double,IndexType>& self, const IndexType i){return self[i];} )
-    .def("Add", &SystemVector<double,IndexType>::Add)
-    .def("BeginAssemble", &SystemVector<double,IndexType>::BeginAssemble)
-    .def("FinalizeAssemble", &SystemVector<double,IndexType>::FinalizeAssemble)
-    .def("BeginAssemble", &SystemVector<double,IndexType>::BeginAssemble)
-    .def("Data", [](SystemVector<double,IndexType>& self) -> DenseVector<double>&{
+    .def("GetComm", &SystemVectorType::GetComm, py::return_value_policy::reference_internal)
+    .def("Size", &SystemVectorType::size)
+    .def("size", &SystemVectorType::size)
+    .def("Clear", &SystemVectorType::Clear)
+    .def("SetValue", &SystemVectorType::SetValue)
+    .def("__setitem__", [](SystemVectorType& self, const IndexType i, const double value){self[i] = value;} )
+    .def("__getitem__", [](const SystemVectorType& self, const IndexType i){return self[i];} )
+    .def("Add", &SystemVectorType::Add)
+    .def("BeginAssemble", &SystemVectorType::BeginAssemble)
+    .def("FinalizeAssemble", &SystemVectorType::FinalizeAssemble)
+    .def("Data", [](SystemVectorType& self) -> DenseVector<double>&{
        return self.data();
     }, py::return_value_policy::reference_internal)
-    .def("SetData", [](SystemVector<double,IndexType>& self, const DenseVector<double>& other_data) { noalias(self.data()) = other_data; })
-    .def("Assign", [](SystemVector<double,IndexType>& self, const SystemVector<double,IndexType>& other_vec){self = other_vec; } )
-    .def_buffer([](SystemVector<double,IndexType>& self) -> py::buffer_info {
-        return py::buffer_info(
-            &(self.data())[0],                               /* Pointer to buffer */
-            sizeof(double),                          /* Size of one scalar */
-            py::format_descriptor<double>::format(), /* Python struct-style format descriptor */
-            1,                                      /* Number of dimensions */
-            { self.size() },                 /* Buffer dimensions */
-            { sizeof(double)  }             /* Strides (in bytes) for each index */
+    .def("value_data", [](SystemVectorType& self){
+        double* ptr = (self.size() > 0) ? &(self.data())[0] : nullptr;
+        return py::array_t<double>(
+            self.size(),
+            ptr,
+            py::cast(self)
         );
     })
-    .def("Assemble", [](SystemVector<double,IndexType>& self,
+    .def("SetData", [](SystemVectorType& self, const DenseVector<double>& other_data) { noalias(self.data()) = other_data; })
+    .def("Assign", [](SystemVectorType& self, const SystemVectorType& other_vec){self = other_vec; } )
+    .def_buffer([](SystemVectorType& self) -> py::buffer_info {
+        return py::buffer_info(
+            (self.size() > 0) ? &(self.data())[0] : nullptr, /* Pointer to buffer */
+            sizeof(double),                          /* Size of one scalar */
+            py::format_descriptor<double>::format(), /* Python struct-style format descriptor */
+            1,                                       /* Number of dimensions */
+            { self.size() },                         /* Buffer dimensions */
+            { sizeof(double) }                       /* Strides (in bytes) for each index */
+        );
+    })
+    .def("Assemble", [](SystemVectorType& self,
                         Vector& values,
                         std::vector<IndexType>& indices){
        self.Assemble(values,indices);
     })
+    .def("GetEquationIdVectorIndices", [](SystemVectorType& rV, const py::array_t<int>& rConnectivities) {
+        return SparseAssemblyPythonUtils::GetEquationIdVectorIndices<int>(rV, rConnectivities);
+    }, py::return_value_policy::move)
+    .def("GetEquationIdVectorIndices", [](SystemVectorType& rV, const py::array_t<int64_t>& rConnectivities) {
+        return SparseAssemblyPythonUtils::GetEquationIdVectorIndices<int64_t>(rV, rConnectivities);
+    }, py::return_value_policy::move)
+    .def("GetEquationIdVectorIndices", [](SystemVectorType& rV, const ElementsContainerType& rElements, const ProcessInfo& rProcessInfo) {
+        return SparseAssemblyPythonUtils::GetEquationIdVectorIndices<int, SystemVectorType, ElementsContainerType>(rV, rElements, rProcessInfo);
+    }, py::return_value_policy::move)
+    .def("GetEquationIdVectorIndices", [](SystemVectorType& rV, const ConditionsContainerType& rConditions, const ProcessInfo& rProcessInfo) {
+        return SparseAssemblyPythonUtils::GetEquationIdVectorIndices<int, SystemVectorType, ConditionsContainerType>(rV, rConditions, rProcessInfo);
+    }, py::return_value_policy::move)
+    .def("AssembleWithVectorIndices", [](SystemVectorType& rV, const py::array_t<double>& rRightHandSideContributions, const py::array_t<int>& rEqIdsVecIndices) {
+        SparseAssemblyPythonUtils::AssembleVectorWithIndicesTemplated<int>(rRightHandSideContributions, rEqIdsVecIndices, rV);
+    })
+    .def("AssembleWithVectorIndices", [](SystemVectorType& rV, const py::array_t<double>& rRightHandSideContributions, const py::array_t<int64_t>& rEqIdsVecIndices) {
+        SparseAssemblyPythonUtils::AssembleVectorWithIndicesTemplated<int64_t>(rRightHandSideContributions, rEqIdsVecIndices, rV);
+    })
+    .def("AssembleWithEquationIds", [](SystemVectorType& rV, const py::array_t<double>& rRightHandSideContributions, const py::array_t<int>& rEqIds) {
+        SparseAssemblyPythonUtils::AssembleVectorWithEquationIdsTemplated<int>(rRightHandSideContributions, rEqIds, rV);
+    })
+    .def("AssembleWithEquationIds", [](SystemVectorType& rV, const py::array_t<double>& rRightHandSideContributions, const py::array_t<int64_t>& rEqIds) {
+        SparseAssemblyPythonUtils::AssembleVectorWithEquationIdsTemplated<int64_t>(rRightHandSideContributions, rEqIds, rV);
+    })
     //inplace
-    .def("__mul__", [](const SystemVector<double,IndexType>& self, const double factor)
-        {auto paux = std::make_shared<SystemVector<double,IndexType>>(self);
+    .def("__mul__", [](const SystemVectorType& self, const double factor)
+        {auto paux = std::make_shared<SystemVectorType>(self);
          (*paux) *= factor;
          return paux;}, py::is_operator())
-    .def("__rmul__", [](const SystemVector<double,IndexType>& self, const double factor)
-        {auto paux = std::make_shared<SystemVector<double,IndexType>>(self);
+    .def("__rmul__", [](const SystemVectorType& self, const double factor)
+        {auto paux = std::make_shared<SystemVectorType>(self);
          (*paux) *= factor;
          return paux;}, py::is_operator())
-    .def("__iadd__", [](SystemVector<double,IndexType>& self, const SystemVector<double,IndexType>& other_vec) -> SystemVector<double,IndexType>& {self += other_vec; return self;}, py::is_operator())
-    .def("__isub__", [](SystemVector<double,IndexType>& self, const SystemVector<double,IndexType>& other_vec) -> SystemVector<double,IndexType>& {self -= other_vec;  return self;}, py::is_operator())
-    .def("__imul__", [](SystemVector<double,IndexType>& self, const double& value) -> SystemVector<double,IndexType>& { self*=value; return self;}, py::is_operator())
-    .def("__itruediv__", [](SystemVector<double,IndexType>& self, const double& value) -> SystemVector<double,IndexType>& { self/=value; return self;}, py::is_operator())
+    .def("__iadd__", [](SystemVectorType& self, const SystemVectorType& other_vec) -> SystemVectorType& {self += other_vec; return self;}, py::is_operator())
+    .def("__isub__", [](SystemVectorType& self, const SystemVectorType& other_vec) -> SystemVectorType& {self -= other_vec;  return self;}, py::is_operator())
+    .def("__imul__", [](SystemVectorType& self, const double& value) -> SystemVectorType& { self*=value; return self;}, py::is_operator())
+    .def("__itruediv__", [](SystemVectorType& self, const double& value) -> SystemVectorType& { self/=value; return self;}, py::is_operator())
     //out of place
-    .def("__add__", [](const SystemVector<double,IndexType>& vec1, const SystemVector<double,IndexType>& vec2){ //implies an internal copy
-            auto paux = std::make_shared<SystemVector<double,IndexType>>(vec1);
+    .def("__add__", [](const SystemVectorType& vec1, const SystemVectorType& vec2){ //implies an internal copy
+            auto paux = std::make_shared<SystemVectorType>(vec1);
             *paux += vec2;
             return paux;}
             , py::is_operator())
-    .def("__sub__", [](const SystemVector<double,IndexType>& vec1, const SystemVector<double,IndexType>& vec2){ //implies an internal copy
-            auto paux = std::make_shared<SystemVector<double,IndexType>>(vec1);
+    .def("__sub__", [](const SystemVectorType& vec1, const SystemVectorType& vec2){ //implies an internal copy
+            auto paux = std::make_shared<SystemVectorType>(vec1);
             *paux -= vec2;
             return paux;}
             , py::is_operator())
     //access operators
-    .def("__setitem__", [](SystemVector<double,IndexType>& self, const unsigned int i, const double value){self[i] = value;} )
-    .def("__getitem__", [](const SystemVector<double,IndexType>& self, const unsigned int i){return self[i];} )
-    .def("__str__", PrintObject<SystemVector<double,IndexType>>)
+    .def("__setitem__", [](SystemVectorType& self, const unsigned int i, const double value){self[i] = value;} )
+    .def("__getitem__", [](const SystemVectorType& self, const unsigned int i){return self[i];} )
+    .def("__str__", PrintObject<SystemVectorType>)
     ;
 }
 

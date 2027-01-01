@@ -164,6 +164,25 @@ virtual void SendRecvImpl(                                                      
     KRATOS_DATA_COMMUNICATOR_DEBUG_SIZE_CHECK(rSendValues.size(), rRecvValues.size(), "SendRecv");                  \
     rRecvValues = SendRecvImpl(rSendValues, SendDestination, SendTag, RecvSource, RecvTag);                         \
 }                                                                                                                   \
+virtual void SendRecvImpl(                                                                                          \
+    const __VA_ARGS__* pSendValues, const int SendCount, const int SendDestination, const int SendTag,              \
+    __VA_ARGS__* pRecvValues, const int RecvCount, const int RecvSource, const int RecvTag) const {                 \
+    KRATOS_ERROR_IF( (Rank() != SendDestination) || (Rank() != RecvSource))                                         \
+    << "Communication between different ranks is not possible with a serial DataCommunicator." << std::endl;        \
+    if constexpr (std::is_arithmetic_v<__VA_ARGS__>) {                                                               \
+        /* MPI_Sendrecv allows different send/receive counts (a self-exchange transfers only the overlapping        \
+        prefix), so the count check is debug-only, consistently with the buffer overloads above. */                 \
+        KRATOS_DEBUG_ERROR_IF(SendCount != RecvCount)                                                                \
+        << "Input error in call to DataCommunicator::SendRecv with raw buffers: the send count (" << SendCount      \
+        << ") and the receive count (" << RecvCount << ") do not match." << std::endl;                               \
+        const int copy_count = (SendCount < RecvCount) ? SendCount : RecvCount;                                     \
+        for (int i = 0; i < copy_count; ++i) {                                                                       \
+            pRecvValues[i] = pSendValues[i];                                                                         \
+        }                                                                                                            \
+    } else {                                                                                                         \
+        KRATOS_ERROR << "DataCommunicator::SendRecv with raw buffers only supports arithmetic scalar types." << std::endl; \
+    }                                                                                                                \
+}                                                                                                                   \
 virtual void SendImpl(                                                                                              \
     const __VA_ARGS__& rSendValues, const int SendDestination, const int SendTag = 0) const {                       \
     KRATOS_ERROR_IF(Rank() != SendDestination)                                                                      \
@@ -530,6 +549,25 @@ class KRATOS_API(KRATOS_CORE) DataCommunicator
         TObject& rRecvObject, const int RecvSource, const int RecvTag) const
     {
         this->SendRecvImpl(rSendObject, SendDestination, SendTag, rRecvObject, RecvSource, RecvTag);
+    }
+
+    /// Exchange data with other ranks using raw contiguous buffers (zero-copy).
+    /** This is a wrapper for MPI_Sendrecv that communicates directly from and into the
+     *  caller-provided buffers, avoiding any intermediate copy of the data.
+     *  Only arithmetic scalar types are supported; use the std::vector overloads for
+     *  composite types (array_1d, Vector, Matrix).
+     *  @param[in] pSendValues Buffer holding SendCount values to send to rank SendDestination.
+     *  @param[out] pRecvValues Buffer holding RecvCount values to receive from rank RecvSource.
+     */
+    template<class TDataType>
+    void SendRecv(
+        const TDataType* pSendValues, const int SendCount, const int SendDestination, const int SendTag,
+        TDataType* pRecvValues, const int RecvCount, const int RecvSource, const int RecvTag) const
+    {
+        static_assert(std::is_arithmetic_v<TDataType>,
+            "DataCommunicator::SendRecv with raw buffers only supports arithmetic scalar types; "
+            "use the std::vector overload for composite types (array_1d, Vector, Matrix).");
+        this->SendRecvImpl(pSendValues, SendCount, SendDestination, SendTag, pRecvValues, RecvCount, RecvSource, RecvTag);
     }
 
     /// Exchange data with other ranks.

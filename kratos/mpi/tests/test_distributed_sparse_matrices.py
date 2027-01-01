@@ -182,7 +182,7 @@ class TestDistributedSparseMatrices(KratosUnittest.TestCase):
 
         output = local_output + nonlocal_output
 
-        for i in range(y.GetLocalData().Size()):
+        for i in range(y.LocalSize()):
             self.assertEqual(y.GetLocalData()[i],  output[i], 1e-14 )
 
         dotprod = y.Dot(y,0)
@@ -313,7 +313,47 @@ class TestDistributedSparseMatrices(KratosUnittest.TestCase):
         self.assertEqual(v.Size(), 0)
         self.assertEqual(v.LocalSize(), 0)
         self.assertEqual(v.GetNumbering().LocalSize(), 0)
-        self.assertEqual(v.GetLocalData().Size(), 0)
+        self.assertEqual(len(v.GetLocalData()), 0)
+
+    def test_index2data_bindings_return_owning_global_ids(self):
+        #The Index2DataInGlobalNumbering bindings used to return a numpy view into a
+        #by-value temporary that was destroyed when the binding returned (dangling pointer).
+        #They must return the correct global ids in an array that owns its own buffer.
+        kratos_comm = KratosMultiphysics.DataCommunicator.GetDefault()
+        world_size = kratos_comm.Size()
+        my_rank = kratos_comm.Rank()
+
+        dofs_bounds = self.ComputeBounds(40, world_size, my_rank)
+        local_size = int(dofs_bounds[1] - dofs_bounds[0])
+
+        Agraph = KratosMultiphysics.mpi.DistributedSparseGraph(local_size, kratos_comm)
+        for i in range(dofs_bounds[0], dofs_bounds[1]):
+            Agraph.AddEntry(i, i)
+            if i + 1 < dofs_bounds[1]:
+                Agraph.AddEntry(i, i + 1)
+                Agraph.AddEntry(i + 1, i)
+        Agraph.Finalize()
+
+        A = KratosMultiphysics.mpi.DistributedCsrMatrix(Agraph)
+
+        #diagonal: the expected global ids follow from the column numbering
+        col_numbering = A.GetColNumbering()
+        expected_diag = [int(col_numbering.GlobalId(int(local_col)))
+                         for local_col in A.GetDiagonalBlock().index2_data()]
+        arr_diag = A.GetDiagonalIndex2DataInGlobalNumbering()
+        self.assertIsInstance(arr_diag, np.ndarray)
+        self.assertEqual([int(v) for v in arr_diag], expected_diag)
+        #the array must own its buffer: a non-owning view would dangle into the
+        #destroyed temporary the binding used to wrap
+        self.assertTrue(arr_diag.flags.owndata)
+
+        #off-diagonal: the expected global ids follow from GetOffDiagonalBlockGlobalId
+        expected_off = [int(A.GetOffDiagonalBlockGlobalId(int(local_col)))
+                        for local_col in A.GetOffDiagonalBlock().index2_data()]
+        arr_off = A.GetOffDiagonalIndex2DataInGlobalNumbering()
+        self.assertIsInstance(arr_off, np.ndarray)
+        self.assertEqual([int(v) for v in arr_off], expected_off)
+        self.assertTrue(arr_off.flags.owndata)
 
 if __name__ == '__main__':
     KratosUnittest.main()
