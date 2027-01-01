@@ -30,7 +30,7 @@ class KratosGeoMechanicsInterfaceTests(KratosUnittest.TestCase):
 
         :return:
         """
-        file_path = test_helper.get_file_path(os.path.join('Interface', 'interface_side_cohesive'))
+        file_path = test_helper.get_file_path(os.path.join('interface_tests', 'interface_side_cohesive'))
 
         simulation = test_helper.run_kratos(file_path)
         local_stress_vector = test_helper.get_local_stress_vector(simulation)
@@ -55,7 +55,7 @@ class KratosGeoMechanicsInterfaceTests(KratosUnittest.TestCase):
         """
 
         # calculate reference case without interface
-        file_path = test_helper.get_file_path(os.path.join('Interface', 'base_beam'))
+        file_path = test_helper.get_file_path(os.path.join('interface_tests', 'base_beam'))
 
         simulation = test_helper.run_kratos(file_path)
         base_displacement = test_helper.get_displacement(simulation)
@@ -67,7 +67,7 @@ class KratosGeoMechanicsInterfaceTests(KratosUnittest.TestCase):
         max_base_y_displacement = max(base_y_displacement)
 
         # calculate case with strong interface
-        file_path = test_helper.get_file_path(os.path.join('Interface', 'interface_on_beam'))
+        file_path = test_helper.get_file_path(os.path.join('interface_tests', 'interface_on_beam'))
 
         simulation = test_helper.run_kratos(file_path)
         interface_displacement = test_helper.get_displacement(simulation)
@@ -92,7 +92,7 @@ class KratosGeoMechanicsInterfaceTests(KratosUnittest.TestCase):
         """
 
         # calculate case with strong interface
-        file_path = test_helper.get_file_path(os.path.join('Interface', 'weak_interface_on_beam'))
+        file_path = test_helper.get_file_path(os.path.join('interface_tests', 'weak_interface_on_beam'))
 
         simulation = test_helper.run_kratos(file_path)
         model_part = simulation._list_of_output_processes[0].model_part

@@ -19,42 +19,42 @@ class KratosGeoMechanicsSoilWeightTests(KratosUnittest.TestCase):
 
     def test_saturated_below_phreatic_quad_8n(self):
         test_name = 'test_soil_weight_saturated_below_phreatic_quad_8n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('soil_weight', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         self.assert_total_stress(simulation, -32.886751345948134)
 
     def test_saturated_below_phreatic_quad_4n(self):
         test_name = 'test_soil_weight_saturated_below_phreatic_quad_4n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('soil_weight', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         self.assert_total_stress(simulation, -31.44337567297404)
 
     def test_saturated_below_and_above_phreatic_quad_8n(self):
         test_name = 'test_soil_weight_saturated_below_and_above_phreatic_quad_8n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('soil_weight', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         self.assert_total_stress(simulation, -37.886751345948134)
 
     def test_saturated_below_and_above_phreatic_quad_4n(self):
         test_name = 'test_soil_weight_saturated_below_and_above_phreatic_quad_4n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('soil_weight', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         self.assert_total_stress(simulation, -36.44337567297406)
 
     def test_van_genuchten_above_phreatic_quad_8n(self):
         test_name = 'test_soil_weight_van_genuchten_above_phreatic_quad_8n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('soil_weight', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         self.assert_total_stress(simulation, -36.65995752451169)
 
     def test_van_genuchten_above_phreatic_quad_4n(self):
         test_name = 'test_soil_weight_van_genuchten_above_phreatic_quad_4n'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('soil_weight', test_name + '.gid'))
         simulation = test_helper.run_kratos(file_path)
 
         self.assert_total_stress(simulation, -35.21658185153758)

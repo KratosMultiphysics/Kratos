@@ -30,7 +30,7 @@ class KratosGeoMechanicsDynamicsTests(KratosUnittest.TestCase):
         :return:
         """
         test_name = 'test_1d_wave_prop_drained_soil'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name))
+        file_path = test_helper.get_file_path(os.path.join('dynamics', test_name))
 
         test_helper.run_kratos(file_path)
 
@@ -58,7 +58,7 @@ class KratosGeoMechanicsDynamicsTests(KratosUnittest.TestCase):
         :return:
         """
         test_name = 'test_1d_wave_prop_drained_soil_constant_mass_damping'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name))
+        file_path = test_helper.get_file_path(os.path.join('dynamics', test_name))
 
         simulation = test_helper.run_kratos(file_path)
         self.assertTrue(isinstance(simulation._GetSolver().builder_and_solver, KratosGeo.ResidualBasedBlockBuilderAndSolverWithMassAndDamping))
@@ -79,7 +79,7 @@ class KratosGeoMechanicsDynamicsTests(KratosUnittest.TestCase):
 
         """
         test_name = 'test_load_on_block_2d_no_damping'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name))
+        file_path = test_helper.get_file_path(os.path.join('dynamics', test_name))
 
         # run test
         simulation = test_helper.run_kratos(file_path)

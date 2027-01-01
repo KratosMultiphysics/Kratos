@@ -11,7 +11,7 @@ class KratosGeoMechanicsTransientGroundWaterFlowTests(KratosUnittest.TestCase):
     """
     def test_Transient_Case_B1_2D3N(self):
         test_name = 'test_Transient_Case_B1_2D3N'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('transient_groundwater_flow', test_name + '.gid'))
         stages = run_multiple_stages.run_stages(file_path, 2)
 
         water_pressure_stage_2 = test_helper.get_water_pressure(stages[-1])
@@ -22,7 +22,7 @@ class KratosGeoMechanicsTransientGroundWaterFlowTests(KratosUnittest.TestCase):
 
     def test_Transient_Case_A1_2D3N(self):
         test_name = 'test_Transient_Case_A1_2D3N'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('transient_groundwater_flow', test_name + '.gid'))
         stages = run_multiple_stages.run_stages(file_path, 2)
 
         water_pressure_stage_2 = test_helper.get_water_pressure(stages[-1])
@@ -33,7 +33,7 @@ class KratosGeoMechanicsTransientGroundWaterFlowTests(KratosUnittest.TestCase):
 
     def test_Transient_Case_A1_2D6N(self):
         test_name = 'test_Transient_Case_A1_2D6N'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name + '.gid'))
+        file_path = test_helper.get_file_path(os.path.join('transient_groundwater_flow', test_name + '.gid'))
         stages = run_multiple_stages.run_stages(file_path, 2)
 
         water_pressure = test_helper.get_water_pressure(stages[-1])

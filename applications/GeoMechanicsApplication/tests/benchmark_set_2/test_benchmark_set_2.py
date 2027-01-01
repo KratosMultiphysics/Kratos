@@ -18,8 +18,8 @@ class KratosGeoMechanicsBenchmarkSet2(KratosUnittest.TestCase):
 
         :return:
         """
-        test_name = os.path.join('Simple_Dike_Gravity_Loading','line_body_all_stage_new_units_kPa')
-        project_path = test_helper.get_file_path(os.path.join('.', test_name))
+        test_name = 'line_body_all_stage_new_units_kPa'
+        project_path = test_helper.get_file_path(os.path.join('benchmark_set_2', test_name))
         n_stages = 2
         stages = run_multiple_stages.run_stages(project_path, n_stages)
 
@@ -55,8 +55,8 @@ class KratosGeoMechanicsBenchmarkSet2(KratosUnittest.TestCase):
 
         :return:
         """
-        test_name = os.path.join('Simple_Dike_Gravity_Loading','simple_dike_test_with_gravity_umat.gid')
-        project_path = test_helper.get_file_path(os.path.join('.', test_name))
+        test_name = 'simple_dike_test_with_gravity_umat.gid'
+        project_path = test_helper.get_file_path(os.path.join('benchmark_set_2', test_name))
         n_stages = 2
         stages = run_multiple_stages.run_stages(project_path, n_stages)
 

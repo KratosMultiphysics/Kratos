@@ -30,7 +30,7 @@ class KratosGeoMechanicsDynamicsLongTests(KratosUnittest.TestCase):
         CHECK_RESULTS = False
 
         test_name = 'test_constant_strip_load_2d'
-        file_path = test_helper.get_file_path(os.path.join('.', test_name))
+        file_path = test_helper.get_file_path(os.path.join('dynamics_long', test_name))
 
         simulation = test_helper.run_kratos(file_path)
 
@@ -122,7 +122,7 @@ class KratosGeoMechanicsDynamicsLongTests(KratosUnittest.TestCase):
         # set to true if the results should be checked with the analytical solution
         CHECK_RESULTS = False
 
-        file_path = test_helper.get_file_path(os.path.join('.', 'test_dynamic', test_name))
+        file_path = test_helper.get_file_path(os.path.join('dynamics_long', test_name))
 
         simulation = test_helper.run_kratos(file_path)
 
