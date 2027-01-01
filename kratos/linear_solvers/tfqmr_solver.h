@@ -84,6 +84,50 @@ public:
     /// Destructor.
     ~TFQMRSolver() override {}
 
+    /**
+     * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
+     */
+    static std::string GetSchemaString()
+    {
+        return R"schema({
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
+            "title": "TFQMRSolver",
+            "description": "Schema for the settings of the TFQMR solver ('tfqmr').",
+            "type": "object",
+            "properties": {
+                "solver_type": {
+                    "const": "tfqmr"
+                },
+                "tolerance": {
+                    "type": "number",
+                    "description": "Convergence tolerance for the relative residual norm.",
+                    "default": 1.0e-6
+                },
+                "max_iteration": {
+                    "type": "integer",
+                    "description": "Maximum number of iterations.",
+                    "default": 200
+                },
+                "preconditioner_type": {
+                    "type": "string",
+                    "description": "Type of preconditioner ('none', 'diagonal', 'ilu0', 'ilu', ...).",
+                    "default": "none"
+                },
+                "scaling": {
+                    "type": "boolean",
+                    "description": "Enable scaling of the system before solving.",
+                    "default": false
+                }
+            },
+            "required": ["solver_type"]
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
+    }
+
 
     /** Normal solve method.
         Solves the linear system Ax=b and puts the result on SystemVector& rX.

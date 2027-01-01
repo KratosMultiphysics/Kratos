@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 import KratosMultiphysics.kratos_utilities as KratosUtilities
 
@@ -101,6 +103,228 @@ class NavierStokesTwoFluidsSolver(FluidSolver):
 
         default_settings.AddMissingParameters(super(NavierStokesTwoFluidsSolver, cls).GetDefaultParameters())
         return default_settings
+
+    @classmethod
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchemaString())
+        defaults["description"] = "Settings for the NavierStokesTwoFluidsSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "enum": ["two_fluids", "TwoFluids"],
+                "description": "Type of the solver (used by the solver factory)."
+            },
+            "model_part_name": {
+                "type": "string",
+                "default": "",
+                "description": "Name of the main model part."
+            },
+            "domain_size": {
+                "type": "integer",
+                "default": -1,
+                "description": "Spatial dimension of the problem; must be >= 0 when the model part is created from file."
+            },
+            "model_import_settings": {
+                "type": "object",
+                "default": {"input_type": "mdpa", "input_filename": "unknown_name", "reorder": False},
+                "description": "Settings describing how the model is imported.",
+                "properties": {
+                    "input_type": {"type": "string", "default": "mdpa", "description": "Source of the model to import."},
+                    "input_filename": {"type": "string", "default": "unknown_name", "description": "Base name of the input .mdpa file."},
+                    "reorder": {"type": "boolean", "default": False, "description": "Reorder the global Dofs number."}
+                }
+            },
+            "enforce_element_and_conditions_replacement": {
+                "type": "boolean",
+                "default": True,
+                "description": "Replace all the elements and conditions of the fluid model part with the ones created from the materials file."
+            },
+            "material_import_settings": {
+                "type": "object",
+                "default": {"materials_filename": ""},
+                "description": "Settings describing how materials are imported.",
+                "properties": {
+                    "materials_filename": {"type": "string", "default": "", "description": "Name of the .json file containing the material data."}
+                }
+            },
+            "distance_reading_settings": {
+                "type": "object",
+                "default": {"import_mode": "from_mdpa", "distance_file_name": "no_distance_file"},
+                "description": "Settings describing how the level-set distance field is read.",
+                "properties": {
+                    "import_mode": {"type": "string", "default": "from_mdpa", "description": "Source of the distance field ('from_mdpa' or 'from_file')."},
+                    "distance_file_name": {"type": "string", "default": "no_distance_file", "description": "Name of the file containing the distance values."}
+                }
+            },
+            "maximum_iterations": {
+                "type": "integer",
+                "default": 7,
+                "minimum": 1,
+                "description": "Maximum number of nonlinear iterations per time step."
+            },
+            "echo_level": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "description": "Amount of output printed by the solver."
+            },
+            "time_order": {
+                "type": "integer",
+                "default": 2,
+                "description": "Order of the time integration scheme."
+            },
+            "time_scheme": {
+                "type": "string",
+                "default": "bdf2",
+                "description": "Time integration scheme."
+            },
+            "compute_reactions": {
+                "type": "boolean",
+                "default": False,
+                "description": "Compute the reactions after the solution."
+            },
+            "analysis_type": {
+                "type": "string",
+                "default": "non_linear",
+                "description": "Type of the analysis ('linear' or 'non_linear')."
+            },
+            "reform_dofs_at_each_step": {
+                "type": "boolean",
+                "default": False,
+                "description": "Reform the DOFs at each load step."
+            },
+            "consider_periodic_conditions": {
+                "type": "boolean",
+                "default": False,
+                "description": "Consider periodic conditions."
+            },
+            "relative_velocity_tolerance": {
+                "type": "number",
+                "default": 1e-3,
+                "description": "Relative tolerance of the velocity convergence criterion."
+            },
+            "absolute_velocity_tolerance": {
+                "type": "number",
+                "default": 1e-5,
+                "description": "Absolute tolerance of the velocity convergence criterion."
+            },
+            "relative_pressure_tolerance": {
+                "type": "number",
+                "default": 1e-3,
+                "description": "Relative tolerance of the pressure convergence criterion."
+            },
+            "absolute_pressure_tolerance": {
+                "type": "number",
+                "default": 1e-5,
+                "description": "Absolute tolerance of the pressure convergence criterion."
+            },
+            "linear_solver_settings": {
+                "allOf": [{"$ref": "linear_solvers.json"}],
+                "default": {"solver_type": "amgcl"},
+                "description": "Block passed to the linear-solver factory."
+            },
+            "volume_model_part_name": {
+                "type": "string",
+                "default": "volume_model_part",
+                "description": "Name of the volume model part (used by MPI)."
+            },
+            "skin_parts": {
+                "type": "array",
+                "items": {"type": "string"},
+                "default": [""],
+                "description": "Names of the model parts containing the conditions (used by MPI)."
+            },
+            "assign_neighbour_elements_to_conditions": {
+                "type": "boolean",
+                "default": True,
+                "description": "Enable the assignation of neighbouring elements to conditions."
+            },
+            "no_skin_parts": {
+                "type": "array",
+                "items": {"type": "string"},
+                "default": [""],
+                "description": "Names of the model parts that are not supposed to contain conditions (used by MPI)."
+            },
+            "time_stepping": {
+                "type": "object",
+                "default": {"automatic_time_step": True, "CFL_number": 1, "minimum_delta_time": 1e-2, "maximum_delta_time": 1.0, "time_step": 0.0},
+                "description": "Time-stepping settings, validated by the time stepping object created by the analysis."
+            },
+            "periodic": {
+                "type": "string",
+                "default": "periodic",
+                "description": "Type of periodic conditions ('periodic' or 'non-periodic')."
+            },
+            "move_mesh_flag": {
+                "type": "boolean",
+                "default": False,
+                "description": "Update the mesh coordinates with the DISPLACEMENT after each solution step."
+            },
+            "acceleration_limitation": {
+                "type": "boolean",
+                "default": True,
+                "description": "Limit the acceleration computed with the level-set advection terms."
+            },
+            "formulation": {
+                "type": "object",
+                "default": {"dynamic_tau": 1.0, "surface_tension": False, "mass_source": False, "momentum_correction": False},
+                "description": "Formulation settings.",
+                "properties": {
+                    "dynamic_tau": {"type": "number", "default": 1.0, "description": "Artificial compressibility term of the scheme."},
+                    "surface_tension": {"type": "boolean", "default": False, "description": "Enable the surface tension model."},
+                    "mass_source": {"type": "boolean", "default": False, "description": "Enable the mass source model."},
+                    "momentum_correction": {"type": "boolean", "default": False, "description": "Enable the momentum correction model."}
+                }
+            },
+            "levelset_convection_settings": {
+                "type": "object",
+                "default": {"max_CFL": 1.0, "max_substeps": 0, "eulerian_error_compensation": False, "element_type": "levelset_convection_supg", "element_settings": {"dynamic_tau": 0.0, "cross_wind_stabilization_factor": 0.7}},
+                "description": "Settings of the level-set convection procedure.",
+                "properties": {
+                    "max_CFL": {"type": "number", "default": 1.0, "description": "Maximum CFL number allowed for the level-set advection."},
+                    "max_substeps": {"type": "integer", "default": 0, "description": "Maximum number of advection substeps (0 means automatic)."},
+                    "eulerian_error_compensation": {"type": "boolean", "default": False, "description": "Enable the Eulerian error compensation strategy."},
+                    "element_type": {"type": "string", "default": "levelset_convection_supg", "description": "Type of level-set convection element."},
+                    "element_settings": {"type": "object", "default": {"dynamic_tau": 0.0, "cross_wind_stabilization_factor": 0.7}, "description": "Settings of the level-set convection element."}
+                }
+            },
+            "distance_reinitialization": {
+                "type": "string",
+                "default": "variational",
+                "description": "Type of distance reinitialization procedure."
+            },
+            "parallel_redistance_max_layers": {
+                "type": "integer",
+                "default": 25,
+                "description": "Maximum number of layers of elements to redistance in parallel."
+            },
+            "distance_smoothing": {
+                "type": "boolean",
+                "default": False,
+                "description": "Smooth the distance field."
+            },
+            "distance_smoothing_coefficient": {
+                "type": "number",
+                "default": 1.0,
+                "description": "Coefficient of the distance smoothing procedure."
+            },
+            "distance_modification_settings": {
+                "type": "object",
+                "default": {"model_part_name": "", "distance_threshold": 1e-5, "continuous_distance": True, "check_at_each_time_step": True, "avoid_almost_empty_elements": False, "deactivate_full_negative_elements": False},
+                "description": "Settings of the distance modification process.",
+                "properties": {
+                    "model_part_name": {"type": "string", "default": "", "description": "Name of the model part to apply the modification to."},
+                    "distance_threshold": {"type": "number", "default": 1e-5, "description": "Threshold distance to detect almost empty elements."},
+                    "continuous_distance": {"type": "boolean", "default": True, "description": "Apply the modification only to elements with a continuous sign of the distance."},
+                    "check_at_each_time_step": {"type": "boolean", "default": True, "description": "Check the distance modification at each time step."},
+                    "avoid_almost_empty_elements": {"type": "boolean", "default": False, "description": "Deactivate the almost empty elements."},
+                    "deactivate_full_negative_elements": {"type": "boolean", "default": False, "description": "Deactivate the elements fully on the negative side of the interface."}
+                }
+            }
+        })
+        defaults["required"] = ["solver_type", "model_part_name"]
+        return json.dumps(defaults)
 
     def __init__(self, model, custom_settings):
         # TODO: DO SOMETHING IN HERE TO REMOVE THE "time_order" FROM THE DEFAULT SETTINGS BUT KEEPING THE BACKWARDS COMPATIBILITY

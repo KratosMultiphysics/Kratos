@@ -1,4 +1,6 @@
 # Importing the Kratos Library
+import json
+
 import KratosMultiphysics
 
 # Import applications
@@ -47,6 +49,51 @@ class EigenSolver(MechanicalSolver):
         base_parameters.RemoveValue("linear_solver_settings")
         this_defaults.AddMissingParameters(base_parameters)
         return this_defaults
+
+    @classmethod
+    def GetSchemaString(cls):
+        """This function returns the JSON Schema string for the settings used by this class
+        """
+        defaults = json.loads(super().GetSchemaString())
+        defaults["description"] = "Settings for the EigenSolver."
+        defaults["properties"].update({
+            "solver_type": {
+                "const": "eigen_value",
+                "description": "Type of the solver (used by the solver factory)."
+            },
+            "scheme_type": {
+                "type": "string",
+                "default": "dynamic",
+                "description": "Type of the solution scheme."
+            },
+            "compute_modal_decomposition": {
+                "type": "boolean",
+                "default": False,
+                "description": "Compute the modal decomposition after the eigenanalysis."
+            },
+            "normalize_eigenvectors_with_mass_matrix": {
+                "type": "boolean",
+                "default": False,
+                "description": "Normalize the eigenvectors with the mass matrix."
+            },
+            "eigensolver_settings": {
+                "type": "object",
+                "default": {"solver_type": "spectra_sym_g_eigs_shift", "max_iteration": 1000, "number_of_eigenvalues": 5, "echo_level": 1},
+                "description": "Settings of the eigenvalue solver.",
+                "properties": {
+                    "solver_type": {"type": "string", "default": "spectra_sym_g_eigs_shift", "description": "Type of the eigenvalue solver."},
+                    "max_iteration": {"type": "integer", "default": 1000, "description": "Maximum number of iterations."},
+                    "number_of_eigenvalues": {"type": "integer", "default": 5, "description": "Number of eigenvalues to compute."},
+                    "echo_level": {"type": "integer", "default": 1, "description": "Echo level of the eigenvalue solver."}
+                }
+            },
+            "eigensolver_diagonal_values": {
+                "type": "object",
+                "default": {},
+                "description": "Diagonal values used by the eigenvalue solver."
+            }
+        })
+        return json.dumps(defaults)
 
     #### Private functions ####
 

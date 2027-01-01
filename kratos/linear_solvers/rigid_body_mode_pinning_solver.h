@@ -118,6 +118,49 @@ public:
 
     ~RigidBodyModePinningSolver() override = default;
 
+    /**
+     * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
+     */
+    static std::string GetSchemaString()
+    {
+        return R"schema({
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
+            "title": "RigidBodyModePinningSolver",
+            "description": "Schema for the settings of the rigid-body-mode-pinning wrapper solver ('rigid_body_mode_pinning').",
+            "type": "object",
+            "properties": {
+                "solver_type": {
+                    "const": "rigid_body_mode_pinning"
+                },
+                "inner_solver_settings": {
+                    "description": "Settings of the wrapped linear solver, passed to the linear solver factory as is.",
+                    "allOf": [
+                        {"$ref": "linear_solvers.json"}
+                    ],
+                    "default": {
+                        "solver_type": "skyline_lu_factorization"
+                    }
+                },
+                "tolerance": {
+                    "type": "number",
+                    "description": "Tolerance used to detect unconstrained (rigid body) components.",
+                    "default": 1.0e-6
+                },
+                "echo_level": {
+                    "type": "integer",
+                    "description": "Verbosity level (0: no output).",
+                    "default": 0
+                }
+            },
+            "required": ["solver_type"]
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
+    }
+
     ///@}
     ///@name Operators
     ///@{

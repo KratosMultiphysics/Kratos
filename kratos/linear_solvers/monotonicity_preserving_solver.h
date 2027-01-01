@@ -163,6 +163,39 @@ public:
     /// Destructor.
     ~MonotonicityPreservingSolver() override {}
 
+    /**
+     * @brief Returns the JSON schema of the 'linear_solver_settings' block accepted by this class.
+     */
+    static std::string GetSchemaString()
+    {
+        return R"schema({
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
+            "title": "MonotonicityPreservingSolver",
+            "description": "Schema for the settings of the monotonicity-preserving wrapper solver ('monotonicity_preserving').",
+            "type": "object",
+            "properties": {
+                "solver_type": {
+                    "const": "monotonicity_preserving"
+                },
+                "inner_solver_settings": {
+                    "description": "Settings of the wrapped linear solver, passed to the linear solver factory as is.",
+                    "allOf": [
+                        {"$ref": "linear_solvers.json"}
+                    ],
+                    "default": {
+                        "solver_type": "amgcl"
+                    }
+                }
+            },
+            "required": ["solver_type"]
+        })schema";
+    }
+
+    virtual Parameters GetSchema() const
+    {
+        return Parameters(GetSchemaString());
+    }
+
     ///@}
     ///@name Operators
     ///@{

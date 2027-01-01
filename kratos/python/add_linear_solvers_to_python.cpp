@@ -132,6 +132,8 @@ void  AddLinearSolversToPython(pybind11::module& m)
     .def("Clear",&LinearSolverType::Clear)
     .def("__str__", PrintObject<LinearSolverType>)
     .def( "GetIterationsNumber",&LinearSolverType::GetIterationsNumber)
+    .def_static("GetSchemaString", &LinearSolverType::GetSchemaString)
+    .def("GetSchema", &LinearSolverType::GetSchema)
     ;
 
     py::class_<ComplexLinearSolverType, ComplexLinearSolverType::Pointer>(m,"ComplexLinearSolver")
@@ -154,6 +156,8 @@ void  AddLinearSolversToPython(pybind11::module& m)
     py::class_<IterativeSolverType, IterativeSolverType::Pointer, LinearSolverType>(m,"IterativeSolver")
     .def(py::init< >() )
     .def("__str__", PrintObject<IterativeSolverType>)
+    .def_static("GetSchemaString", &IterativeSolverType::GetSchemaString)
+    .def("GetSchema", &IterativeSolverType::GetSchema)
     ;
 
     py::class_<CGSolverType, CGSolverType::Pointer,IterativeSolverType>(m,"CGSolver")
@@ -162,6 +166,8 @@ void  AddLinearSolversToPython(pybind11::module& m)
     .def(py::init<double, unsigned int,  PreconditionerType::Pointer>())
     .def(py::init<Parameters,  PreconditionerType::Pointer>())
     .def("__str__", PrintObject<CGSolverType>)
+    .def_static("GetSchemaString", &CGSolverType::GetSchemaString)
+    .def("GetSchema", &CGSolverType::GetSchema)
     ;
 
     py::class_<BICGSTABSolverType, BICGSTABSolverType::Pointer,IterativeSolverType>(m,"BICGSTABSolver")
@@ -171,6 +177,8 @@ void  AddLinearSolversToPython(pybind11::module& m)
     .def(py::init<double, unsigned int,  PreconditionerType::Pointer>())
     .def(py::init<Parameters,  PreconditionerType::Pointer>())
     .def("SetTolerance",&BICGSTABSolverType::SetTolerance)
+    .def_static("GetSchemaString", &BICGSTABSolverType::GetSchemaString)
+    .def("GetSchema", &BICGSTABSolverType::GetSchema)
     ;
 
     py::class_<TFQMRSolverType, TFQMRSolverType::Pointer,IterativeSolverType>(m,"TFQMRSolver")
@@ -179,27 +187,37 @@ void  AddLinearSolversToPython(pybind11::module& m)
     .def("__str__", PrintObject<TFQMRSolverType>)
     .def(py::init<double, unsigned int,  PreconditionerType::Pointer>())
     .def(py::init<Parameters,  PreconditionerType::Pointer>())
+    .def_static("GetSchemaString", &TFQMRSolverType::GetSchemaString)
+    .def("GetSchema", &TFQMRSolverType::GetSchema)
     ;
 
     py::class_<ScalingSolverType, ScalingSolverType::Pointer, LinearSolverType>(m,"ScalingSolver")
     .def(py::init<LinearSolverType::Pointer>())
     .def(py::init<LinearSolverType::Pointer, bool >())
     .def(py::init<Parameters >())
+    .def_static("GetSchemaString", &ScalingSolverType::GetSchemaString)
+    .def("GetSchema", &ScalingSolverType::GetSchema)
     ;
 
     py::class_<PowerIterationEigenvalueSolverType, PowerIterationEigenvalueSolverType::Pointer, LinearSolverType>(m,"PowerIterationEigenvalueSolver")
     .def(py::init<double, unsigned int, unsigned int, LinearSolverType::Pointer>())
     .def(py::init<Parameters, LinearSolverType::Pointer>())
+    .def_static("GetSchemaString", &PowerIterationEigenvalueSolverType::GetSchemaString)
+    .def("GetSchema", &PowerIterationEigenvalueSolverType::GetSchema)
     ;
 
     py::class_<PowerIterationHighestEigenvalueSolverType, PowerIterationHighestEigenvalueSolverType::Pointer, LinearSolverType>(m,"PowerIterationHighestEigenvalueSolver")
     .def(py::init<double, unsigned int, unsigned int, LinearSolverType::Pointer>())
     .def(py::init<Parameters, LinearSolverType::Pointer>())
+    .def_static("GetSchemaString", &PowerIterationHighestEigenvalueSolverType::GetSchemaString)
+    .def("GetSchema", &PowerIterationHighestEigenvalueSolverType::GetSchema)
     ;
 
     py::class_<RayleighQuotientIterationEigenvalueSolverType, RayleighQuotientIterationEigenvalueSolverType::Pointer, LinearSolverType>(m,"RayleighQuotientIterationEigenvalueSolver")
     .def(py::init<double, unsigned int, unsigned int, LinearSolverType::Pointer, double>())
     .def(py::init<Parameters, LinearSolverType::Pointer>())
+    .def_static("GetSchemaString", &RayleighQuotientIterationEigenvalueSolverType::GetSchemaString)
+    .def("GetSchema", &RayleighQuotientIterationEigenvalueSolverType::GetSchema)
     ;
 
     using ReordererType = Reorderer<SpaceType, LocalSpaceType>;
@@ -218,6 +236,8 @@ void  AddLinearSolversToPython(pybind11::module& m)
     .def(py::init< >() )
     .def(py::init<Parameters>())
     .def("__str__", PrintObject<DirectSolverType>)
+    .def_static("GetSchemaString", &DirectSolverType::GetSchemaString)
+    .def("GetSchema", &DirectSolverType::GetSchema)
     ;
 
     py::class_<ComplexDirectSolverType, ComplexDirectSolverType::Pointer, ComplexLinearSolverType>(m,"ComplexDirectSolver")
@@ -230,12 +250,16 @@ void  AddLinearSolversToPython(pybind11::module& m)
     .def(py::init< >())
     .def(py::init<Parameters>())
     .def("__str__", PrintObject<SkylineLUFactorizationSolverType>)
+    .def_static("GetSchemaString", &SkylineLUFactorizationSolverType::GetSchemaString)
+    .def("GetSchema", &SkylineLUFactorizationSolverType::GetSchema)
     ;
 
     py::class_<ComplexSkylineLUSolverType, typename ComplexSkylineLUSolverType::Pointer, ComplexDirectSolverType>(m,"ComplexSkylineLUSolver")
     .def(py::init< >())
     .def(py::init<Parameters&>())
     .def("__str__", PrintObject<ComplexSkylineLUSolverType>)
+    .def_static("GetSchemaString", &ComplexSkylineLUSolverType::GetSchemaString)
+    .def("GetSchema", &ComplexSkylineLUSolverType::GetSchema)
     ;
 
     py::class_<DeflatedCGSolverType, DeflatedCGSolverType::Pointer,IterativeSolverType>(m,"DeflatedCGSolver")
@@ -246,6 +270,8 @@ void  AddLinearSolversToPython(pybind11::module& m)
 // 		  .def(py::init<double, unsigned int,  PreconditionerType::Pointer, ModelPart*>())
     //.def("",&LinearSolverType::)
     .def("__str__", PrintObject<DeflatedCGSolverType>)
+    .def_static("GetSchemaString", &DeflatedCGSolverType::GetSchemaString)
+    .def("GetSchema", &DeflatedCGSolverType::GetSchema)
     ;
 
     using FallbackLinearSolverType = FallbackLinearSolver<SpaceType, LocalSpaceType>;
@@ -265,6 +291,8 @@ void  AddLinearSolversToPython(pybind11::module& m)
     .def("GetParameters", &FallbackLinearSolverType::GetParameters)
     .def("GetCurrentSolverIndex", &FallbackLinearSolverType::GetCurrentSolverIndex)
     .def("ClearCurrentSolverIndex", &FallbackLinearSolverType::ClearCurrentSolverIndex)
+    .def_static("GetSchemaString", &FallbackLinearSolverType::GetSchemaString)
+    .def("GetSchema", &FallbackLinearSolverType::GetSchema)
     ;
 
 }
