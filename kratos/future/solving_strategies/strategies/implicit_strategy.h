@@ -21,6 +21,7 @@
 
 #ifdef KRATOS_USE_FUTURE
 #include "future/linear_solvers/linear_solver.h"
+#include "future/solving_strategies/convergence_criteria/convergence_criteria.h"
 #include "future/solving_strategies/schemes/implicit_scheme.h"
 #include "future/solving_strategies/strategies/strategy.h"
 #endif
@@ -68,6 +69,9 @@ public:
 
     // Linear solver pointer definition
     using LinearSolverPointerType = typename Future::LinearSolver<TLinearAlgebra>::Pointer;
+
+    // Convergence criteria pointer definition
+    using ConvergenceCriteriaPointerType = typename Future::ConvergenceCriteria<TLinearAlgebra>::Pointer;
 
     /// Data container type definition
     using ImplicitStrategyDataType = ImplicitStrategyData<TLinearAlgebra>;
@@ -123,24 +127,23 @@ public:
      * @brief Default constructor
      * @param rModelPart The model part of the problem
      * @param pScheme The integration scheme
-     * @param pNewLinearSolver The linear solver employed
+     * @param pLinearSolver The linear solver employed
+     * @param pConvergenceCriteria The convergence criteria employed
      * @param CalculateReactionFlag The flag for the reaction calculation
-     * @param ReformDofSetAtEachStep The flag that allows to compute the modification of the DOF
-     * @param CalculateNormDxFlag The flag sets if the norm of Dx is computed
-     * @param MoveMeshFlag The flag that allows to move the mesh
+     * @param ReformDofsAtEachStep The flag that allows to compute the modification of the DOF
      */
     explicit ImplicitStrategy(
         ModelPart& rModelPart,
         SchemePointerType pScheme,
         LinearSolverPointerType pLinearSolver,
+        ConvergenceCriteriaPointerType pConvergenceCriteria = nullptr,
         bool ComputeReactions = false,
-        bool ReformDofSetAtEachStep = false,
-        bool CalculateNormDxFlag = false,
-        bool MoveMeshFlag = false)
+        bool ReformDofsAtEachStep = false)
         : Strategy(rModelPart, Parameters())
         , mpScheme(pScheme)
         , mpLinearSolver(pLinearSolver)
-        , mReformDofsAtEachStep(ReformDofSetAtEachStep)
+        , mpConvergenceCriteria(pConvergenceCriteria)
+        , mReformDofsAtEachStep(ReformDofsAtEachStep)
         , mComputeReactions(ComputeReactions)
     {
         KRATOS_TRY
@@ -187,9 +190,6 @@ public:
         // Initialize scheme (this has to be done once)
         pGetScheme()->Initialize(mImplicitStrategyData);
 
-        // // Initialize linear solver
-        // pGetLinearSolver()->Initialize();
-
         KRATOS_CATCH("")
     }
 
@@ -207,8 +207,19 @@ public:
     {
         KRATOS_TRY
 
-        // Call the time scheme predict (note that this also updates the mesh if needed)
+        // Call the time scheme predict (this also updates the mesh if needed)
+        // Note that the allocation of the linear system is done in the Predict as
+        // this is the first time after the BCs imposition that the system is built
         pGetScheme()->Predict(mImplicitStrategyData);
+
+        // Do the connectivity-based setup of the linear system and constraints (if any)
+        auto p_eff_lin_sys = mImplicitStrategyData.pGetEffectiveLinearSystem();
+        mpLinearSolver->SymbolicSetUp(*p_eff_lin_sys);
+
+        // If required, set the additional data to be used by the effective linear system
+        if (mpLinearSolver->RequiresAdditionalData()) {
+            p_eff_lin_sys->SetAdditionalData(this->GetModelPart(), *mImplicitStrategyData.pGetEffectiveDofSet());
+        }
 
         KRATOS_CATCH("")
     }
@@ -216,6 +227,7 @@ public:
     bool SolveSolutionStep() override
     {
         KRATOS_ERROR << "\'ImplicitStategy\' does not implement \'SolveSolutionStep\'. Please call derived class." << std::endl;
+        return false;
     }
 
     void FinalizeSolutionStep() override
@@ -263,6 +275,10 @@ public:
 
         pGetScheme()->Check();
 
+        if (mpConvergenceCriteria != nullptr) {
+            mpConvergenceCriteria->Check();
+        }
+
         //TODO: think if we do this in debug mode only
         //TODO: this should probably go to the Scheme check (based on previous comment)
         // If reactions are to be calculated, we check if all the dofs have reactions defined
@@ -287,11 +303,11 @@ public:
         Parameters default_parameters = Parameters(R"({
             "name" : "implicit_strategy",
             "echo_level" : 0,
-            "move_mesh" : false,
             "compute_reactions" : false,
             "reform_dofs_at_each_step" : false,
             "linear_solver_settings" : {},
-            "scheme_settings" : {}
+            "scheme_settings" : {},
+            "convergence_criteria_settings" : {}
         })");
 
         // Add base class default parameters
@@ -391,104 +407,23 @@ public:
         return mpLinearSolver;
     }
 
-    // /**
-    //  * @brief This method returns the LHS matrix
-    //  * @return The LHS matrix
-    //  */
-    // SystemMatrixType& GetSystemMatrix()
-    // {
-    //     return *mpA;
-    // }
+    /**
+     * @brief Set method for the convergence criteria
+     * @param pConvergenceCriteria The pointer to the convergence criteria considered
+     */
+    void SetConvergenceCriteria(ConvergenceCriteriaPointerType pConvergenceCriteria)
+    {
+        mpConvergenceCriteria = pConvergenceCriteria;
+    }
 
-    // /**
-    //  * @brief This method returns the LHS matrix
-    //  * @return The LHS matrix
-    //  */
-    // typename SystemMatrixType::Pointer pGetSystemMatrix()
-    // {
-    //     return mpA;
-    // }
-
-    // /**
-    //  * @brief This method returns the effective LHS matrix
-    //  * @return The effective LHS matrix
-    //  */
-    // SystemMatrixPointerType pGetEffectiveSystemMatrix()
-    // {
-    //     return mpEffectiveLhs;
-    // }
-
-    // /**
-    //  * @brief This method returns the RHS vector
-    //  * @return The RHS vector
-    //  */
-    // SystemVectorType& GetSystemVector()
-    // {
-    //     return *mpb;
-    // }
-
-    // /**
-    //  * @brief This method returns the RHS vector
-    //  * @return The RHS vector
-    //  */
-    // typename SystemVectorType::Pointer pGetSystemVector()
-    // {
-    //     return mpb;
-    // }
-
-    // /**
-    //  * @brief This method returns the effective RHS vector
-    //  * @return The effective RHS vector
-    //  */
-    // typename TSystemVectorType::Pointer pGetEffectiveSystemVector()
-    // {
-    //     return mpEffectiveRhs;
-    // }
-
-    // /**
-    //  * @brief This method returns the constraints constant vector (i.e., b)
-    //  * @return Pointer to the constaints constant vector
-    //  */
-    // SystemVectorType& GetConstraintsConstantVector()
-    // {
-    //     return mConstraintsConstantVector;
-    // }
-
-    // /**
-    //  * @brief This method returns the constraints relation matrix (i.e., T)
-    //  * @return Pointer to the constraints relation matrix
-    //  */
-    // SystemMatrixType& GetConstraintsRelationMatrix()
-    // {
-    //     return mConstraintsRelationMatrix;
-    // }
-
-    // /**
-    //  * @brief This method returns the solution vector
-    //  * @return The Dx vector
-    //  */
-    // SystemVectorType& GetSolutionVector()
-    // {
-    //     return *mpdx;
-    // }
-
-    // /**
-    //  * @brief This method returns the solution vector
-    //  * @return The Dx vector
-    //  */
-    // typename SystemVectorType::Pointer pGetSolutionVector()
-    // {
-    //     return mpdx;
-    // }
-
-    // /**
-    //  * @brief This method returns the effective solution vector
-    //  * @return The effective Dx vector
-    //  */
-    // typename SystemVectorType::Pointer pGetEffectiveSolutionVector()
-    // {
-    //     return mpEffectiveDx;
-    // }
+    /**
+     * @brief Get method for the convergence criteria
+     * @return mpConvergenceCriteria The pointer to the convergence criteria
+     */
+    ConvergenceCriteriaPointerType pGetConvergenceCriteria()
+    {
+        return mpConvergenceCriteria;
+    }
 
     ImplicitStrategyDataType& GetImplicitStrategyData()
     {
@@ -627,8 +562,6 @@ protected:
     ///@name Protected member Variables
     ///@{
 
-    LinearSolverPointerType mpLinearSystemSolver = nullptr; /// Pointer to the linear solver
-
     ///@}
     ///@name Protected Operators
     ///@{
@@ -641,15 +574,24 @@ protected:
      * @brief This method assigns settings to member variables
      * @param ThisParameters Parameters that are assigned to the member variables
      */
-    void AssignSettings(const Parameters ThisParameters)
+    virtual void AssignSettings(const Parameters ThisParameters)
     {
-        // BaseType::AssignSettings(ThisParameters); // TODO: Once we have a base class
         mEchoLevel = ThisParameters["echo_level"].GetInt();
         mComputeReactions = ThisParameters["compute_reactions"].GetBool();
         mReformDofsAtEachStep = ThisParameters["reform_dofs_at_each_step"].GetBool();
 
         // Saving the scheme
         if (ThisParameters["scheme_settings"].Has("name")) {
+            KRATOS_ERROR << "IMPLEMENTATION PENDING IN CONSTRUCTOR WITH PARAMETERS" << std::endl;
+        }
+
+        // Saving the linear solver
+        if (ThisParameters["linear_solver_settings"].Has("name")) {
+            KRATOS_ERROR << "IMPLEMENTATION PENDING IN CONSTRUCTOR WITH PARAMETERS" << std::endl;
+        }
+
+        // Saving the convergence criteria
+        if (ThisParameters["convergence_criteria_settings"].Has("name")) {
             KRATOS_ERROR << "IMPLEMENTATION PENDING IN CONSTRUCTOR WITH PARAMETERS" << std::endl;
         }
     }
@@ -705,6 +647,8 @@ private:
     SchemePointerType mpScheme = nullptr; /// The pointer to the scheme
 
     LinearSolverPointerType mpLinearSolver = nullptr; /// The pointer to the linear solver
+
+    ConvergenceCriteriaPointerType mpConvergenceCriteria = nullptr; /// The pointer to the convergence criteria
 
     ImplicitStrategyDataType mImplicitStrategyData; /// The implicit strategy data container (includes linear systems, DOFs, etc.)
 

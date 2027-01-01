@@ -134,7 +134,7 @@ int UPwSmallStrainFICElement<TDim, TNumNodes>::Check(const ProcessInfo& rCurrent
     int ierr = UPwSmallStrainElement<TDim, TNumNodes>::Check(rCurrentProcessInfo);
     if (ierr != 0) return ierr;
 
-    KRATOS_ERROR_IF(ConstitutiveLawUtilities::IsConstantWaterPressure(this->GetProperties()))
+    KRATOS_ERROR_IF(GeoMechanicsConstitutiveLawUtilities::IsConstantWaterPressure(this->GetProperties()))
         << "Constant water pressure fields cannot be used in FIC elements. "
            "Use Non FIC elements instead"
         << this->Id() << std::endl;
@@ -1383,13 +1383,13 @@ void UPwSmallStrainFICElement<TDim, TNumNodes>::PrintInfo(std::ostream& rOStream
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::save(Serializer& rSerializer) const
 {
-    KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, Element)
+    KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, BaseType)
 }
 
 template <unsigned int TDim, unsigned int TNumNodes>
 void UPwSmallStrainFICElement<TDim, TNumNodes>::load(Serializer& rSerializer)
 {
-    KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, Element)
+    KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, BaseType)
 }
 
 template class UPwSmallStrainFICElement<2, 3>;

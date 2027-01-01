@@ -23,10 +23,8 @@ extern "C"
 #include "includes/mmio.h"
 }
 
-#include <boost/numeric/ublas/matrix_sparse.hpp>
-
-
 // Project includes
+#include "includes/ublas_interface.h"
 
 namespace Kratos
 {

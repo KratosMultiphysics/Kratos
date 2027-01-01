@@ -217,7 +217,8 @@ BoundedMatrix<double, TNumNodes, TNumNodes> TransientThermalElement<TDim, TNumNo
     for (unsigned int integration_point_index = 0;
          integration_point_index < GetGeometry().IntegrationPointsNumber(GetIntegrationMethod());
          ++integration_point_index) {
-        BoundedMatrix<double, TDim, TNumNodes> Temp =
+        // LocalSpaceDimension x TNumNodes, which is smaller than TDim x TNumNodes for the line elements
+        const Matrix Temp =
             prod(constitutive_matrix, trans(rShapeFunctionGradients[integration_point_index]));
         result += prod(rShapeFunctionGradients[integration_point_index], Temp) *
                   rIntegrationCoefficients[integration_point_index];
@@ -282,12 +283,14 @@ template <unsigned int TDim, unsigned int TNumNodes>
 void TransientThermalElement<TDim, TNumNodes>::save(Serializer& rSerializer) const
 {
     KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, Element)
+    rSerializer.save("IntegrationCoefficientsCalculator", mIntegrationCoefficientsCalculator);
 }
 
 template <unsigned int TDim, unsigned int TNumNodes>
 void TransientThermalElement<TDim, TNumNodes>::load(Serializer& rSerializer)
 {
     KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, Element)
+    rSerializer.load("IntegrationCoefficientsCalculator", mIntegrationCoefficientsCalculator);
 }
 
 template class TransientThermalElement<2, 2>;

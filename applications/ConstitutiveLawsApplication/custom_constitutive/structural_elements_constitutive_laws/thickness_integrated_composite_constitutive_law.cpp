@@ -256,10 +256,38 @@ Vector& ThicknessIntegratedCompositeConstitutiveLaw::CalculateValue(
 Matrix& ThicknessIntegratedCompositeConstitutiveLaw::CalculateValue(
     ConstitutiveLaw::Parameters& rParameterValues,
     const Variable<Matrix>& rThisVariable,
-    Matrix& rValue
+    Matrix& rOutput
     )
 {
-    return TCalculateValue<Matrix>(rParameterValues, rThisVariable, rValue);
+    if (rOutput.size1() != 3 || rOutput.size2() != 3)
+        rOutput.resize(3, 3, false);
+    rOutput.clear();
+
+ if (rThisVariable == SHELL_FORCE ||
+     rThisVariable == SHELL_MOMENT ||
+     rThisVariable == SHELL_SHEAR) {
+        // Here we fill the gen. stress vector
+        this->CalculateMaterialResponseCauchy(rParameterValues);
+        const Vector& r_generalized_stress_vector = rParameterValues.GetStressVector();
+
+        if (rThisVariable == SHELL_FORCE) {
+            rOutput(0, 0) = r_generalized_stress_vector[0];
+            rOutput(1, 1) = r_generalized_stress_vector[1];
+            rOutput(0, 1) = r_generalized_stress_vector[2];
+            rOutput(1, 0) = r_generalized_stress_vector[2];
+        } else if (rThisVariable == SHELL_MOMENT) {
+            rOutput(0, 0) = r_generalized_stress_vector[3];
+            rOutput(1, 1) = r_generalized_stress_vector[4];
+            rOutput(0, 1) = r_generalized_stress_vector[5];
+            rOutput(1, 0) = r_generalized_stress_vector[5];
+        } else if (rThisVariable == SHELL_SHEAR) {
+            rOutput(0, 0) = r_generalized_stress_vector[6];
+            rOutput(1, 1) = r_generalized_stress_vector[7];
+        }
+        return rOutput;
+    }
+
+    return TCalculateValue<Matrix>(rParameterValues, rThisVariable, rOutput);
 }
 
 /***********************************************************************************/
@@ -304,8 +332,8 @@ void ThicknessIntegratedCompositeConstitutiveLaw::InitializeShearReductionFactor
     const auto subprop_strain_size = mConstitutiveLaws[0]->GetStrainSize(); // 3
     const auto subprop_dimension = mConstitutiveLaws[0]->WorkingSpaceDimension(); // 2
 
-    Vector Dp1(number_of_laws, 0.0);
-    Vector Dp2(number_of_laws, 0.0);
+    Vector Dp1 = ZeroVector(number_of_laws);
+    Vector Dp2 = ZeroVector(number_of_laws);
 
     ConstitutiveLaw::Parameters parameters;
     parameters.SetMaterialProperties(rMaterialProperties);
@@ -342,8 +370,8 @@ void ThicknessIntegratedCompositeConstitutiveLaw::InitializeShearReductionFactor
     double thickness_integral_11 = 0.0;
     double thickness_integral_22 = 0.0;
 
-    std::vector<double> gauss_w({5.0 / 9.0, 8.0 / 9.0, 5.0 / 9.0});
-    std::vector<double> gauss_xi({-std::sqrt(3.0 / 5.0), 0.0, std::sqrt(3.0 / 5.0)});
+    std::array<double, 3> gauss_w({5.0 / 9.0, 8.0 / 9.0, 5.0 / 9.0});
+    std::array<double, 3> gauss_xi({-std::sqrt(3.0 / 5.0), 0.0, std::sqrt(3.0 / 5.0)});
 
     const auto it_prop_begin = rMaterialProperties.GetSubProperties().begin();
 

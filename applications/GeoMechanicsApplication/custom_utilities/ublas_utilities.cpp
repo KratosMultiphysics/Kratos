@@ -18,7 +18,7 @@ namespace Kratos
 
 Vector UblasUtilities::CreateVector(const std::initializer_list<double>& rInitializerList)
 {
-    Vector result(rInitializerList.size(), 0.0);
+    Vector result = ZeroVector(rInitializerList.size());
     std::ranges::copy(rInitializerList, result.begin());
     return result;
 }
@@ -33,7 +33,7 @@ Matrix UblasUtilities::CreateMatrix(const std::initializer_list<std::initializer
         return rRow.size() == row_length;
     })) << "Inconsistent row length in the initializer list for Matrix creation.\n";
 
-    Matrix result(rRows.size(), row_length, 0.0);
+    Matrix result = ZeroMatrix(rRows.size(), row_length);
     for (std::size_t i = 0; const auto& r_row : rRows) {
         std::ranges::copy(r_row, row(result, i).begin());
         ++i;

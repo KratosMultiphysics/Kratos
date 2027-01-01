@@ -18,8 +18,8 @@
 #include "custom_utilities/transport_equation_utilities.hpp"
 #include "geo_aliases.h"
 #include "geo_mechanics_application_variables.h"
+#include "includes/default_interface.h"
 #include "includes/properties.h"
-#include "includes/ublas_interface.h"
 
 #include <utility>
 #include <vector>
@@ -107,7 +107,7 @@ private:
         const auto& r_properties     = mInputProvider.GetElementProperties();
         const auto  biot_coefficient = r_properties[BIOT_COEFFICIENT];
 
-        const auto bulk_fluid = ConstitutiveLawUtilities::IsConstantWaterPressure(r_properties)
+        const auto bulk_fluid = GeoMechanicsConstitutiveLawUtilities::IsConstantWaterPressure(r_properties)
                                     ? TINY
                                     : r_properties[BULK_MODULUS_FLUID];
 

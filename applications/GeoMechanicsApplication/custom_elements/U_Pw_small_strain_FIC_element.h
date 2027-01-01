@@ -26,6 +26,8 @@
 namespace Kratos
 {
 
+class Serializer;
+
 template <unsigned int TDim, unsigned int TNumNodes>
 class KRATOS_API(GEO_MECHANICS_APPLICATION) UPwSmallStrainFICElement
     : public UPwSmallStrainElement<TDim, TNumNodes>
@@ -45,7 +47,8 @@ public:
     using UPwBaseElement::mStressVector;
     using UPwBaseElement::mThisIntegrationMethod;
 
-    using ElementVariables = typename UPwSmallStrainElement<TDim, TNumNodes>::ElementVariables;
+    using BaseType         = UPwSmallStrainElement<TDim, TNumNodes>;
+    using ElementVariables = typename BaseType::ElementVariables;
 
     explicit UPwSmallStrainFICElement(IndexType NewId = 0)
         : UPwSmallStrainElement<TDim, TNumNodes>(NewId)
@@ -199,7 +202,7 @@ private:
 
     /// Serialization
 
-    friend class Serializer;
+    friend Serializer;
 
     void save(Serializer& rSerializer) const override;
 

@@ -258,7 +258,8 @@ public:
 
     IndexType size1() const
     {
-        return mRowIndices.size()-1;
+        //an empty span (default-constructed or cleared matrix) has no rows: report 0 instead of underflowing
+        return mRowIndices.size() == 0 ? 0 : mRowIndices.size()-1;
     }
 
     IndexType size2() const
@@ -504,7 +505,7 @@ public:
             for(IndexType k = row_begin; k < row_end; ++k)
             {
                 IndexType j = index2_data()[k];
-                AtomicAdd(y(j), value_data()[k] * x(i) );
+                AtomicAdd(y(j), value_data()[k] * aux);
             }
         });
     }

@@ -18,7 +18,7 @@
 // External includes
 
 // Project includes
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 #include "solving_strategies/convergence_accelerators/convergence_accelerator.h"
 #include "utilities/svd_utils.h"
 #include "utilities/parallel_utilities.h"
@@ -388,7 +388,7 @@ protected:
         // This will be used later on for the inverse Jacobian approximation
         // Note that we take advantage of the fact that the matrix is always squared
         // MatrixType aux2_inv = ZeroMatrix(data_cols, data_cols);
-        MatrixPointerType p_aux_inv(new MatrixType(data_cols, data_cols, 0.0));
+        MatrixPointerType p_aux_inv(new MatrixType(ZeroMatrix(data_cols, data_cols)));
         auto& r_aux_inv = *p_aux_inv;
         for (std::size_t i = 0; i < data_cols; ++i) {
             for (std::size_t j = 0; j < data_cols; ++j) {

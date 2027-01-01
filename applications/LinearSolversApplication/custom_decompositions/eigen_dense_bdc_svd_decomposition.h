@@ -215,7 +215,14 @@ private:
     ///@name Private member Variables
     ///@{
 
+    // Eigen >= 5.0 moved the unitary computation options back to a template
+    // parameter (the runtime overloads used in Compute() are deprecated there,
+    // but still accepted). Keep the 0 default on older Eigen, which has no such parameter.
+#if EIGEN_VERSION_AT_LEAST(5, 0, 0)
+    Eigen::BDCSVD<EigenMatrix, 0> mBDCSVD;
+#else
     Eigen::BDCSVD<EigenMatrix> mBDCSVD;
+#endif
 
     ///@}
     ///@name Private Operators

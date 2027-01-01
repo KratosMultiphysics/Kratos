@@ -34,7 +34,7 @@ template<class TContainerPointerType>
 FlagsTensorAdaptor::FlagsTensorAdaptor(
     TContainerPointerType pContainer,
     const Flags& rFlags)
-    : BaseType(pContainer,  Kratos::make_shared<Storage>(DenseVector<unsigned int>(1, pContainer->size()))),
+    : BaseType(pContainer,  Kratos::make_shared<Storage>(CreateFilled<DenseVector<unsigned int>>(1, pContainer->size()))),
       mFlags(rFlags)
 {
 }
@@ -152,6 +152,18 @@ std::string FlagsTensorAdaptor::Info() const
     info << "FlagsTensorAdaptor:";
     info << " " << BaseType::Info();
     return info.str();
+}
+
+void FlagsTensorAdaptor::save(Serializer& rSerializer) const
+{
+    KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, BaseType);
+    rSerializer.save("Flags", mFlags);
+}
+
+void FlagsTensorAdaptor::load(Serializer& rSerializer)
+{
+    KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, BaseType);
+    rSerializer.load("Flags", mFlags);
 }
 
 // template instantiations

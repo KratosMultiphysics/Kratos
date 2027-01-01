@@ -6,7 +6,7 @@
 //  License:         BSD License
 //                   license: StructuralMechanicsApplication/license.txt
 //
-//  Main authors:  Alejandro Cornejo
+//  Main authors:    Alejandro Cornejo
 //
 //
 
@@ -222,23 +222,34 @@ public:
     /**
      * @brief Calculate values of type double on integration points (stub)
      */
-    void CalculateOnIntegrationPoints(const Variable<double>& rVariable,
-                                      std::vector<double>& rOutput,
-                                      const ProcessInfo& rCurrentProcessInfo) override;
+    void CalculateOnIntegrationPoints(
+        const Variable<double>& rVariable,
+        std::vector<double>& rOutput,
+        const ProcessInfo& rCurrentProcessInfo) override;
 
     /**
      * @brief Calculate values of type array_1d<double, 3> on integration points (stub)
      */
-    void CalculateOnIntegrationPoints(const Variable<array_1d<double, 3>>& rVariable,
-                                      std::vector<array_1d<double, 3>>& rOutput,
-                                      const ProcessInfo& rCurrentProcessInfo) override;
+    void CalculateOnIntegrationPoints(
+        const Variable<array_1d<double, 3>>& rVariable,
+        std::vector<array_1d<double, 3>>& rOutput,
+        const ProcessInfo& rCurrentProcessInfo) override;
 
     /**
      * @brief Calculate values of type double on integration points (stub)
      */
-    void CalculateOnIntegrationPoints(const Variable<Vector>& rVariable,
-                                      std::vector<Vector>& rOutput,
-                                      const ProcessInfo& rCurrentProcessInfo) override;
+    void CalculateOnIntegrationPoints(
+        const Variable<Vector>& rVariable,
+        std::vector<Vector>& rOutput,
+        const ProcessInfo& rCurrentProcessInfo) override;
+
+    /**
+     * @brief Calculate values of type Matrix on integration points (stub)
+     */
+    void CalculateOnIntegrationPoints(
+        const Variable<Matrix>& rVariable,
+        std::vector<Matrix>& rOutput,
+        const ProcessInfo& rCurrentProcessInfo) override;
 
     /**
      * @brief This method gets a value directly in the CL
@@ -290,7 +301,12 @@ public:
         const double area = CalculateArea(local_coords_1, local_coords_2, local_coords_3);
 
         VectorType nodal_values(system_size);
-        GetNodalValuesVector(nodal_values, rotation_matrix);
+        if constexpr (is_corotational) {
+            const auto local_system = mpCoordinateTransformation->CreateLocalCoordinateSystemForOutput();
+            nodal_values = mpCoordinateTransformation->CalculateLocalDisplacementsForOutput(local_system);
+        } else {
+            GetNodalValuesVector(nodal_values, rotation_matrix);
+        }
 
         ConstitutiveLaw::Parameters cl_values(r_geometry, r_props, rProcessInfo);
         auto &r_cl_options = cl_values.GetOptions();
@@ -528,6 +544,29 @@ public:
      * @brief This method add the body forces contribution to the RHS
      */
     void AddBodyForces(const double Area, VectorType &rRightHandSideVector);
+
+    /**
+     * @brief This method rotates a tensor from global to local coordinates
+     * @details The rotation matrix is assumed to be orthonormal, so the inverse is equal to the transpose
+     * @param rTensor The tensor to be rotated
+     * @param rRotationMatrix The rotation matrix
+     */
+    template <typename TMatrixType>
+    void RotateTensorToGlobal(
+        MatrixType& rTensor,
+        const TMatrixType& rRotationMatrix
+    ) const
+    {
+        KRATOS_TRY
+
+        MatrixType temp(rTensor.size1(), rTensor.size2());
+        noalias(temp) = prod(rTensor, rRotationMatrix);
+
+        // Transform the local stresses to the global coordinate system
+        noalias(rTensor) = prod(trans(rRotationMatrix), temp);
+
+        KRATOS_CATCH("RotateTensorToGlobal")
+    }
 
     /**
      * @brief This method computes the mass matrix

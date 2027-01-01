@@ -17,6 +17,7 @@
 
 // Project includes
 #include "tests/cpp_tests/trilinos_fast_suite.h"
+#include "spaces/default_spaces.h"
 #include "trilinos_space.h"
 #include "containers/model.h"
 #include "mpi/includes/mpi_data_communicator.h"
@@ -30,7 +31,7 @@ namespace Kratos::Testing
 using TrilinosSparseMatrix = Epetra_FECrsMatrix;
 using TrilinosSparseVector = Epetra_FEVector;
 using TrilinosSparseSpaceType = TrilinosSpace<TrilinosSparseMatrix, TrilinosSparseVector>;
-using TrilinosLocalSpaceType = UblasSpace<double, Matrix, Vector>;
+using TrilinosLocalSpaceType = TDefaultDenseSpace<double>;
 
 using TrilinosSparseMatrixType = TrilinosSparseSpaceType::MatrixType;
 using TrilinosVectorType = TrilinosSparseSpaceType::VectorType;
@@ -1280,7 +1281,7 @@ KRATOS_TEST_CASE_IN_SUITE(TrilinosAssembleLHS, KratosTrilinosApplicationMPITestS
     TrilinosSparseMatrixType A(Copy, graph);
 
     // Assemble 2x2 local diagonal-like matrix
-    Matrix local_mat(2, 2, 0.0);
+    Matrix local_mat = ZeroMatrix(2, 2);
     local_mat(0, 0) = 5.0;
     local_mat(1, 1) = 3.0;
     std::vector<std::size_t> eq_ids = {static_cast<std::size_t>(first_my_id),

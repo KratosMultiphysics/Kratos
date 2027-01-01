@@ -18,6 +18,6 @@
 namespace Kratos::Python
 {
 
-void AddCustomStrategiesToPython(const pybind11::module& m);
+void AddCustomStrategiesToPython(pybind11::module& m);
 
 } // namespace Kratos::Python

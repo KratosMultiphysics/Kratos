@@ -58,11 +58,41 @@ namespace Kratos
 
         OptimizeOrdering();
 
+        // the MPCs point to the dofs of the original nodes with ordered IDs before cloning
+        // we store pointers to the original nodes before cloning them, so that the original dofs are preserved in memory after the cloning.
+        std::vector<Node::Pointer> original_nodes;
+        if(mrModelPart.NumberOfMasterSlaveConstraints() != 0)
+            original_nodes.assign(mrModelPart.Nodes().ptr_begin(), mrModelPart.Nodes().ptr_end());
+
         //make a parallel clone of all the nodes
         IndexPartition<std::size_t>(mrModelPart.Nodes().size()).for_each([&](std::size_t Index){
             Node::Pointer& pnode = *(mrModelPart.Nodes().ptr_begin() + Index);
             pnode = pnode->Clone(pnode->Id());
         });
+
+        // after node cloning, the dofs are deep-copied and owned by the cloned nodes
+        // at the point, original nodes and cloned nodes both exist, therefore original and cloned dofs both exist in memory
+        // we proceed to remap the dof pointers of the constraints, so that they point to the dofs of the cloned nodes
+        const auto& r_process_info = mrModelPart.GetProcessInfo();
+        block_for_each(mrModelPart.MasterSlaveConstraints(), [&](MasterSlaveConstraint& rConstraint){
+            MasterSlaveConstraint::DofPointerVectorType slave_dofs, master_dofs;
+            rConstraint.GetDofList(slave_dofs, master_dofs, r_process_info);
+            for(auto* p_dofs : {&slave_dofs, &master_dofs})
+                for(auto& p_dof : *p_dofs) {
+                    // get the node id and variable of the original dof
+                    const auto node_id = p_dof->Id(); // node id stays the same before and after cloning.
+                    const auto & r_dof_variable = p_dof->GetVariable();
+                    // get a pointer to the cloned dof based on the node id and variable
+                    const auto & r_cloned_node = mrModelPart.GetNode(node_id);
+                    const auto p_cloned_dof = r_cloned_node.pGetDof(r_dof_variable);
+                    // update the dof pointer in place to point to the cloned dof
+                    p_dof = p_cloned_dof;
+                }
+            rConstraint.SetDofList(slave_dofs, master_dofs, r_process_info);
+        });
+
+        // we no longer need the original nodes and dofs, so we clear the vector to free memory
+        original_nodes.clear();
 
         IndexPartition<std::size_t>(mrModelPart.Elements().size()).for_each([&](std::size_t Index){
             Element::Pointer& pelem = *(mrModelPart.Elements().ptr_begin() + Index);

@@ -14,6 +14,7 @@
 
 // System includes
 #include <iostream>
+#include <memory>
 
 // External includes
 
@@ -277,6 +278,26 @@ public:
     ///@{
     void Clear()
     {
+        //emulate CsrMatrix::Clear(): release the data of both blocks (diagonal and off-diagonal) and zero their sizes,
+        //then drop all the distributed-only state (nonlocal cached data and communication plans)
+        GetDiagonalBlock().Clear();
+        GetOffDiagonalBlock().Clear();
+
+        //reset the numberings so that size1()/size2() and the local sizes all report zero afterwards
+        mpRowNumbering = Kratos::make_unique< DistributedNumbering<TIndexType> >(GetComm(), static_cast<TIndexType>(0), GetComm().Size());
+        mpColNumbering = Kratos::make_unique< DistributedNumbering<TIndexType> >(GetComm(), static_cast<TIndexType>(0), GetComm().Size());
+
+        mNonLocalData.clear();
+        mOffDiagonalLocalIds.clear();
+        mOffDiagonalGlobalIds.clear();
+
+        mfem_assemble_colors.clear();
+        mRecvCachedIJ.clear();
+        mSendCachedIJ.clear();
+        mPointersToRecvValues.clear();
+        mPointersToSendValues.clear();
+
+        mpVectorImporter.reset();
     }
 
     inline const DistributedNumbering<TIndexType>& GetRowNumbering() const
@@ -499,7 +520,7 @@ public:
         GetDiagonalBlock().SpMV(x.GetLocalData(),y.GetLocalData());
     }
 
-    //y = alpha*y + beta*A*x
+    //y = beta*y + alpha*A*x
     void SpMV(const TDataType alpha,
               const DistributedSystemVector<TDataType,TIndexType>& x,
               const TDataType beta,
@@ -507,14 +528,24 @@ public:
     {
         //get off diagonal terms (requires communication)
         auto off_diag_x = mpVectorImporter->ImportData(x);
-        GetOffDiagonalBlock().SpMV(alpha,off_diag_x,beta,y.GetLocalData());
-        GetDiagonalBlock().SpMV(alpha,x.GetLocalData(),beta,y.GetLocalData());
+
+        // The diagonal block scales y by beta and adds the diagonal contribution.
+        // The off-diagonal block only adds its contribution, otherwise beta would
+        // be applied once per block.
+        GetDiagonalBlock().SpMV(alpha, x.GetLocalData(), beta, y.GetLocalData());
+        GetOffDiagonalBlock().SpMV(alpha, off_diag_x, 1.0, y.GetLocalData());
     }
 
     // y += A^t*x  -- where A is *this
-    DistributedVectorExporter<TIndexType>* TransposeSpMV(const DistributedSystemVector<TDataType,TIndexType>& x,
+    // NOTE: this call INCREMENTS y (y += A^t*x); as with the rest of the framework (uninitializing
+    // constructors of SystemVector/DistributedSystemVector) the caller must have initialized y beforehand
+    // OWNERSHIP: the exporter used for the off-diagonal contribution is ALWAYS returned:
+    //   - if no exporter is passed one is constructed here (constructing it requires communication, so for
+    //     repeated use the caller should keep the returned exporter and pass it back in on later calls)
+    //   - if an exporter is passed it is moved in and returned again (it is moved-from after the call)
+    std::unique_ptr<DistributedVectorExporter<TIndexType>> TransposeSpMV(const DistributedSystemVector<TDataType,TIndexType>& x,
             DistributedSystemVector<TDataType,TIndexType>& y,
-            DistributedVectorExporter<TIndexType>* pTransposeExporter = nullptr
+            std::unique_ptr<DistributedVectorExporter<TIndexType>> pTransposeExporter = nullptr
                                                         ) const
     {
         GetDiagonalBlock().TransposeSpMV(x.GetLocalData(),y.GetLocalData());
@@ -522,23 +553,24 @@ public:
         DenseVector<TDataType> non_local_transpose_data = ZeroVector(GetOffDiagonalBlock().size2());
         GetOffDiagonalBlock().TransposeSpMV(x.GetLocalData(),non_local_transpose_data);
 
-        if(pTransposeExporter == nullptr) //if a nullptr is passed the DistributedVectorExporter is constructed on the flight
+        if(pTransposeExporter == nullptr) //if no exporter is passed in, construct one on the fly
         {
             //constructing the exporter requires communication, so the efficiency of the TransposeSpMV can be increased by passing a constructed exporter
-            pTransposeExporter = new DistributedVectorExporter<TIndexType>(GetComm(),mOffDiagonalGlobalIds,y.GetNumbering());
+            pTransposeExporter = std::make_unique<DistributedVectorExporter<TIndexType>>(GetComm(),mOffDiagonalGlobalIds,y.GetNumbering());
         }
         pTransposeExporter->Apply(y,non_local_transpose_data);
 
         return pTransposeExporter;
     }
 
-    // y += A^t*x  -- where A is *this
-    DistributedVectorExporter<TIndexType>* TransposeSpMV(
+    // y = alpha*A^t*x + beta*y  -- where A is *this
+    // NOTE ON OWNERSHIP: same as the overload above (the exporter used is always returned)
+    std::unique_ptr<DistributedVectorExporter<TIndexType>> TransposeSpMV(
         TDataType alpha,
         const DistributedSystemVector<TDataType,TIndexType>& x,
         TDataType beta,
         DistributedSystemVector<TDataType,TIndexType>& y,
-        DistributedVectorExporter<TIndexType>* pTransposeExporter = nullptr
+        std::unique_ptr<DistributedVectorExporter<TIndexType>> pTransposeExporter = nullptr
     ) const
     {
         GetDiagonalBlock().TransposeSpMV(alpha,x.GetLocalData(),beta,y.GetLocalData());
@@ -546,10 +578,10 @@ public:
         DenseVector<TDataType> non_local_transpose_data = ZeroVector(GetOffDiagonalBlock().size2());
         GetOffDiagonalBlock().TransposeSpMV(alpha,x.GetLocalData(),beta,non_local_transpose_data);
 
-        if(pTransposeExporter == nullptr) //if a nullptr is passed the DistributedVectorExporter is constructed on the flight
+        if(pTransposeExporter == nullptr) //if no exporter is passed in, construct one on the fly
         {
             //constructing the exporter requires communication, so the efficiency of the TransposeSpMV can be increased by passing a constructed exporter
-            pTransposeExporter = new DistributedVectorExporter<TIndexType>(GetComm(),mOffDiagonalGlobalIds,y.GetNumbering());
+            pTransposeExporter = std::make_unique<DistributedVectorExporter<TIndexType>>(GetComm(),mOffDiagonalGlobalIds,y.GetNumbering());
         }
         pTransposeExporter->Apply(y,non_local_transpose_data);
 
@@ -1066,11 +1098,11 @@ private:
                 const auto& send_ij = mSendCachedIJ[color];
                 const auto& recv_ij = mRecvCachedIJ[color];
 
-                auto& direct_senddata_access = mPointersToRecvValues[color];
+                auto& direct_senddata_access = mPointersToSendValues[color];
                 for(TIndexType i=0; i<send_ij.size(); i+=2)
                 {
-                    TIndexType I = recv_ij[i];
-                    TIndexType J = recv_ij[i+1];
+                    TIndexType I = send_ij[i];
+                    TIndexType J = send_ij[i+1];
                     auto& value = GetNonLocalCachedDataByGlobalId(I,J);
                     direct_senddata_access.push_back(&value);
                 }

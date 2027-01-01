@@ -347,7 +347,6 @@ Adopted for the truss material:
 |:----------------|:-----------------------|:--------|:---------------------------|
 | Young's modulus | `YOUNG_MODULUS`        | 2.1E11  | $\mathrm{Pa}$              |
 | Density         | `DENSITY`              | 0.0     | $\mathrm{kg}/\mathrm{m}^3$ |
-| Prestress       | `TRUSS_PRESTRESS_PK2`  | 0.0     | $\mathrm{Pa}$              |
 
 ### Axial stiffness relation
 
@@ -384,7 +383,6 @@ A = \frac{k \cdot L}{E} = \frac{1.0 \times 10^7\ \mathrm{N} / \mathrm{m} / \math
 | Young's modulus      | `YOUNG_MODULUS`        | 2.1E11     | $\mathrm{Pa}$               |
 | Density              | `DENSITY`              | 0.0        | $\mathrm{kg}/\mathrm{m}^3$  |
 | Cross-sectional area | `CROSS_AREA`           | 4.7619E-5  | $\mathrm{m}^2 / \mathrm{m}$ |
-| Prestress            | `TRUSS_PRESTRESS_PK2`  | 0.0        | $\mathrm{Pa}$               |
 
 
 ## Staged analysis

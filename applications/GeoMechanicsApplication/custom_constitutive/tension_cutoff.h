@@ -15,9 +15,9 @@
 #pragma once
 
 #include "custom_constitutive/principal_stresses.hpp"
+#include "includes/default_interface.h"
 #include "includes/kratos_export_api.h"
 #include "includes/smart_pointers.h"
-#include "includes/ublas_interface.h"
 
 namespace Kratos
 {
@@ -58,7 +58,7 @@ public:
                                                     const Matrix& rElasticMatrix) const;
 
 private:
-    friend class Serializer;
+    friend Serializer;
     void save(Serializer& rSerializer) const;
     void load(Serializer& rSerializer);
 

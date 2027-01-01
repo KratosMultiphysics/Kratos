@@ -99,8 +99,8 @@ Matrix GeoElementUtilities::FillPermeabilityMatrix(const Element::PropertiesType
 Matrix GeoElementUtilities::FillInterfacePermeabilityMatrix(const Element::PropertiesType& rProperties,
                                                             std::size_t Dimension)
 {
-    auto result  = Matrix{Dimension, Dimension, 0.0};
-    result(0, 0) = rProperties[TRANSVERSAL_PERMEABILITY];
+    Matrix result = ZeroMatrix(Dimension, Dimension);
+    result(0, 0)  = rProperties[TRANSVERSAL_PERMEABILITY];
     return result;
 }
 

@@ -18,7 +18,7 @@
 
 // Project includes
 #include "includes/define_python.h"
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 #include "includes/ublas_complex_interface.h"
 #include "containers/array_1d.h"
 #include "python/add_vector_to_python.h"
@@ -149,30 +149,30 @@ py::class_< TVectorType > CreateVectorInterface(pybind11::module& m, std::string
         }
     });
 
-    binder.def("__getitem__", [](TVectorType &self, pybind11::slice this_slice) -> boost::numeric::ublas::vector_slice<TVectorType>
+    binder.def("__getitem__", [](TVectorType &self, pybind11::slice this_slice) -> vector_slice<TVectorType>
     {
         size_t start, stop, step, slicelength;
         if (!this_slice.compute(self.size(), &start, &stop, &step, &slicelength))
             throw pybind11::error_already_set();
-        boost::numeric::ublas::slice ublas_slice(start, step, slicelength);
-        boost::numeric::ublas::vector_slice<TVectorType> sliced_self(self, ublas_slice);
+        slice ublas_slice(start, step, slicelength);
+        vector_slice<TVectorType> sliced_self(self, ublas_slice);
         return sliced_self;
     });
     binder.def("fill", [](TVectorType& self, const typename TVectorType::value_type value)
     {
-        noalias(self) = TVectorType(self.size(),value);
+        noalias(self) = CreateFilled<TVectorType>(self.size(), value);
     });
     binder.def("norm_1", [](TVectorType& self)
     {
-        return boost::numeric::ublas::norm_1(self);
+        return norm_1(self);
     });
     binder.def("norm_2", [](TVectorType& self)
     {
-        return boost::numeric::ublas::norm_2(self);
+        return norm_2(self);
     });
     binder.def("norm_inf", [](TVectorType& self)
     {
-        return boost::numeric::ublas::norm_inf(self);
+        return norm_inf(self);
     });
     binder.def("__iter__", [](TVectorType& self)
     {
@@ -252,7 +252,7 @@ void CreateArray1DInterface(pybind11::module& m, const std::string& Name )
 
 void  AddVectorToPython(pybind11::module& m)
 {
-    typedef boost::numeric::ublas::vector_slice<Vector> VectorSlice;
+    typedef Kratos::VectorSlice VectorSlice;
     py::class_< VectorSlice >(m, "VectorSlice")
     .def("Size", [](const VectorSlice& self)
     {
@@ -366,7 +366,7 @@ void  AddVectorToPython(pybind11::module& m)
 
     auto vector_binder = CreateVectorInterface<Vector>(m, "Vector");
     vector_binder.def(py::init<typename Vector::size_type>());
-    vector_binder.def(py::init<typename Vector::size_type, double>());
+    vector_binder.def(py::init([](typename Vector::size_type Size, double Value) { return CreateFilled<Vector>(Size, Value); }));
     vector_binder.def(py::init<Vector>());
     vector_binder.def(py::init<array_1d<double,3>>());
     vector_binder.def(py::init( [](const py::list& input)
@@ -415,7 +415,7 @@ void  AddVectorToPython(pybind11::module& m)
     bool_vector_binder.def(py::init<>());
     bool_vector_binder.def(py::init<const DenseVector<bool>&>());
     bool_vector_binder.def(py::init< DenseVector<bool>::size_type>());
-    bool_vector_binder.def(py::init< DenseVector<bool>::size_type, bool>());
+    bool_vector_binder.def(py::init([](DenseVector<bool>::size_type Size, bool Value) { return CreateFilled<DenseVector<bool>>(Size, Value); }));
     bool_vector_binder.def(py::init( [](const py::list& input)
     {
         DenseVector<bool> tmp(input.size());
@@ -456,7 +456,7 @@ void  AddVectorToPython(pybind11::module& m)
     //***********************************************************************************
     auto int_vector_binder = CreateVectorInterface<DenseVector<int>>(m, "DenseVectorInt");
     int_vector_binder.def(py::init<typename DenseVector<int>::size_type>());
-    int_vector_binder.def(py::init<typename DenseVector<int>::size_type, int>());
+    int_vector_binder.def(py::init([](typename DenseVector<int>::size_type Size, int Value) { return CreateFilled<DenseVector<int>>(Size, Value); }));
     int_vector_binder.def(py::init<DenseVector<int>>());
     int_vector_binder.def(py::init( [](const py::list& input)
     {
@@ -495,7 +495,7 @@ void  AddVectorToPython(pybind11::module& m)
 //***********************************************************************************
     auto unsigned_int_vector_binder = CreateVectorInterface<DenseVector<unsigned int>>(m, "DenseVectorUnsignedInt");
     unsigned_int_vector_binder.def(py::init<typename DenseVector<unsigned int>::size_type>());
-    unsigned_int_vector_binder.def(py::init<typename DenseVector<unsigned int>::size_type, int>());
+    unsigned_int_vector_binder.def(py::init([](typename DenseVector<unsigned int>::size_type Size, int Value) { return CreateFilled<DenseVector<unsigned int>>(Size, Value); }));
     unsigned_int_vector_binder.def(py::init<DenseVector<unsigned int>>());
     unsigned_int_vector_binder.def(py::init( [](const py::list& input)
     {
@@ -534,8 +534,8 @@ void  AddVectorToPython(pybind11::module& m)
     //***********************************************************************************
     auto cplx_vector_binder = CreateVectorInterface<ComplexVector>(m, "ComplexVector");
     cplx_vector_binder.def(py::init<typename ComplexVector::size_type>());
-    cplx_vector_binder.def(py::init<typename ComplexVector::size_type, double>());
-    cplx_vector_binder.def(py::init<typename ComplexVector::size_type, std::complex<double>>());
+    cplx_vector_binder.def(py::init([](typename ComplexVector::size_type Size, double Value) { return CreateFilled<ComplexVector>(Size, Value); }));
+    cplx_vector_binder.def(py::init([](typename ComplexVector::size_type Size, std::complex<double> Value) { return CreateFilled<ComplexVector>(Size, Value); }));
     cplx_vector_binder.def(py::init<Vector>());
     cplx_vector_binder.def(py::init<ComplexVector>());
     // vector_binder.def(py::init<array_1d<double,3>>());

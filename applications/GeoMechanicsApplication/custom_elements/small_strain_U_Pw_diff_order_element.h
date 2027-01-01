@@ -14,9 +14,9 @@
 #pragma once
 
 #include "custom_elements/U_Pw_base_element.h"
+#include "includes/default_interface.h"
 #include "includes/kratos_export_api.h"
 #include "includes/smart_pointers.h"
-#include "includes/ublas_interface.h"
 
 #include <iosfwd>
 #include <memory>
@@ -25,6 +25,8 @@
 
 namespace Kratos
 {
+
+class Serializer;
 
 class KRATOS_API(GEO_MECHANICS_APPLICATION) SmallStrainUPwDiffOrderElement : public UPwBaseElement
 {
@@ -244,7 +246,7 @@ private:
 
     // Serialization
 
-    friend class Serializer;
+    friend Serializer;
 
     void save(Serializer& rSerializer) const override;
 

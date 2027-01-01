@@ -24,12 +24,17 @@
 #include "future/containers/define_linear_algebra_serial.h"
 #include "future/python/add_strategies_to_python.h"
 #include "future/solving_strategies/builders/builder.h"
+#include "future/solving_strategies/convergence_criteria/convergence_criteria.h"
+#include "future/solving_strategies/convergence_criteria/residual_criteria.h"
+#include "future/solving_strategies/convergence_criteria/solution_criteria.h"
+#include "future/solving_strategies/schemes/bdf_scheme.h"
 #include "future/solving_strategies/schemes/implicit_scheme.h"
 #include "future/solving_strategies/schemes/static_scheme.h"
 #include "future/solving_strategies/strategies/strategy.h"
 #include "future/solving_strategies/strategies/implicit_strategy.h"
 #include "future/solving_strategies/strategies/implicit_strategy_data.h"
 #include "future/solving_strategies/strategies/linear_strategy.h"
+#include "future/solving_strategies/strategies/newton_raphson_strategy.h"
 
 namespace Kratos::Future::Python
 {
@@ -60,24 +65,32 @@ void AddStrategiesToPython(py::module& m)
     ;
 
     using BuilderType = Future::Builder<Future::SerialLinearAlgebraTraits>;
+    using VectorType = typename BuilderType::VectorType;
+    using MatrixType = typename BuilderType::MatrixType;
+    using DofsArrayType = typename BuilderType::DofsArrayType;
     py::class_<BuilderType, typename BuilderType::Pointer>(m, "Builder")
         .def(py::init<ModelPart &, Parameters>())
         .def("AllocateLinearSystem", py::overload_cast<ImplicitStrategyDataType&>(&BuilderType::AllocateLinearSystem))
         .def("AllocateLinearSystem", py::overload_cast<const Future::SerialLinearAlgebraTraits::SparseGraphType&, ImplicitStrategyDataType&>(&BuilderType::AllocateLinearSystem))
+        .def("AllocateEffectiveLinearSystem", &BuilderType::AllocateEffectiveLinearSystem)
         .def("AllocateLinearSystemConstraints", &BuilderType::AllocateLinearSystemConstraints)
+        .def("SetDofEquationIds", &BuilderType::SetDofEquationIds)
+        .def("SetDofEffectiveEquationIds", &BuilderType::SetDofEffectiveEquationIds)
         .def("SetUpSparseMatrixGraph", &BuilderType::SetUpSparseMatrixGraph)
         .def("SetUpMasterSlaveConstraintsGraph", &BuilderType::SetUpMasterSlaveConstraintsGraph)
-        .def("ApplyLinearSystemConstraints", &BuilderType::ApplyLinearSystemConstraints)
-        .def("CalculateSolutionVector", &BuilderType::CalculateSolutionVector)
+        .def("ApplyLinearSystemConstraints", &BuilderType::ApplyLinearSystemConstraints, py::arg("implicit_strategy_data"), py::arg("right_hand_side_only") = false)
+        .def("ApplyConstraintsToSolution", py::overload_cast<const VectorType&, const MatrixType&, const VectorType&, VectorType&>(&BuilderType::ApplyConstraintsToSolution, py::const_))
+        .def("ApplyConstraintsToSolution", py::overload_cast<const DofsArrayType&, const MatrixType&, const VectorType&, VectorType&>(&BuilderType::ApplyConstraintsToSolution, py::const_))
         .def("Clear", &BuilderType::Clear)
         .def("GetModelPart", [&](const BuilderType &rThis) -> const ModelPart& { return rThis.GetModelPart(); }, py::return_value_policy::reference_internal)
         .def("GetEchoLevel", &BuilderType::GetEchoLevel)
+        .def("GetProblemSize", &BuilderType::GetProblemSize)
         ;
 
     using BlockBuilderType = Future::BlockBuilder<Future::SerialLinearAlgebraTraits>;
     py::class_<BlockBuilderType, typename BlockBuilderType::Pointer>(m, "BlockBuilder")
-    .def(py::init<ModelPart &, Parameters>())
-    ;
+        .def(py::init<ModelPart &, Parameters>())
+        ;
 
     using EliminationBuilderType = Future::EliminationBuilder<Future::SerialLinearAlgebraTraits>;
     py::class_<EliminationBuilderType, typename EliminationBuilderType::Pointer>(m, "EliminationBuilder")
@@ -93,14 +106,13 @@ void AddStrategiesToPython(py::module& m)
         .def("FinalizeSolutionStep", &ImplicitSchemeType::FinalizeSolutionStep)
         .def("InitializeNonLinIteration", &ImplicitSchemeType::InitializeNonLinIteration)
         .def("FinalizeNonLinIteration", &ImplicitSchemeType::FinalizeNonLinIteration)
-        .def("SetUpDofArrays", &ImplicitSchemeType::SetUpDofArrays)
-        .def("SetUpSystemIds", &ImplicitSchemeType::SetUpSystemIds)
-        // .def("Build", py::overload_cast<CsrMatrix<>, SystemVector<>>(&ImplicitSchemeType::Build)) //TODO: To be activated once we decide the parallelism
-        // .def("Build", py::overload_cast<CsrMatrix<>>(&ImplicitSchemeType::Build)) //TODO: To be activated once we decide the parallelism
-        // .def("Build", py::overload_cast<SystemVector<>>(&ImplicitSchemeType::Build)) //TODO: To be activated once we decide the parallelism
+        .def("Build", py::overload_cast<CsrMatrix<>&, SystemVector<>&>(&ImplicitSchemeType::Build)) //TODO: To be activated once we decide the parallelism
+        .def("Build", py::overload_cast<CsrMatrix<>&>(&ImplicitSchemeType::Build)) //TODO: To be activated once we decide the parallelism
+        .def("Build", py::overload_cast<SystemVector<>&>(&ImplicitSchemeType::Build)) //TODO: To be activated once we decide the parallelism
+        .def("BuildMassMatrix", &ImplicitSchemeType::BuildMassMatrix)
         .def("BuildMasterSlaveConstraints", &ImplicitSchemeType::BuildMasterSlaveConstraints)
         .def("BuildLinearSystemConstraints", &ImplicitSchemeType::BuildLinearSystemConstraints)
-        .def("ApplyLinearSystemConstraints", &ImplicitSchemeType::ApplyLinearSystemConstraints)
+        .def("ApplyLinearSystemConstraints", &ImplicitSchemeType::ApplyLinearSystemConstraints, py::arg("implicit_strategy_data"), py::arg("right_hand_side_only") = false)
         .def("CalculateReactions", &ImplicitSchemeType::CalculateReactions)
         .def("Update", &ImplicitSchemeType::Update)
         .def("UpdateConstraintsOnlyDofs", &ImplicitSchemeType::UpdateConstraintsOnlyDofs)
@@ -119,6 +131,36 @@ void AddStrategiesToPython(py::module& m)
         .def(py::init<ModelPart&, Parameters>())
     ;
 
+    using BDFSchemeType = Future::BDFScheme<Future::SerialLinearAlgebraTraits>;
+    py::class_<BDFSchemeType, typename BDFSchemeType::Pointer, ImplicitSchemeType>(m, "BDFScheme")
+        .def(py::init<ModelPart&, Parameters>())
+        .def("GetOrder", &BDFSchemeType::GetOrder)
+        .def("GetBDFCoefficients", &BDFSchemeType::GetBDFCoefficients)
+    ;
+
+    using ConvergenceCriteriaType = Future::ConvergenceCriteria<Future::SerialLinearAlgebraTraits>;
+    py::class_<ConvergenceCriteriaType, typename ConvergenceCriteriaType::Pointer>(m, "ConvergenceCriteria")
+        .def("Initialize", &ConvergenceCriteriaType::Initialize)
+        .def("InitializeSolutionStep", &ConvergenceCriteriaType::InitializeSolutionStep)
+        .def("IsConverged", &ConvergenceCriteriaType::IsConverged)
+        .def("FinalizeSolutionStep", &ConvergenceCriteriaType::FinalizeSolutionStep)
+        .def("Check", &ConvergenceCriteriaType::Check)
+        .def("GetModelPart", [&](const ConvergenceCriteriaType &rThis) -> const ModelPart& { return rThis.GetModelPart(); }, py::return_value_policy::reference_internal)
+        .def("GetEchoLevel", &ConvergenceCriteriaType::GetEchoLevel)
+        .def("SetEchoLevel", &ConvergenceCriteriaType::SetEchoLevel)
+        .def("RequiresBuild", &ConvergenceCriteriaType::RequiresBuild)
+    ;
+
+    using SolutionCriteriaType = Future::SolutionCriteria<Future::SerialLinearAlgebraTraits>;
+    py::class_<SolutionCriteriaType, typename SolutionCriteriaType::Pointer, ConvergenceCriteriaType>(m, "SolutionCriteria")
+        .def(py::init<ModelPart&, Parameters>())
+    ;
+
+    using ResidualCriteriaType = Future::ResidualCriteria<Future::SerialLinearAlgebraTraits>;
+    py::class_<ResidualCriteriaType, typename ResidualCriteriaType::Pointer, ConvergenceCriteriaType>(m, "ResidualCriteria")
+        .def(py::init<ModelPart&, Parameters>())
+    ;
+
     py::class_<Strategy, typename Strategy::Pointer>(m, "Strategy")
         .def("GetModelPart", [&](const Strategy& rThis) -> const ModelPart& {return rThis.GetModelPart();}, py::return_value_policy::reference_internal)
         .def("Info", &Strategy::Info)
@@ -131,7 +173,7 @@ void AddStrategiesToPython(py::module& m)
     using ImplicitStrategyType = Future::ImplicitStrategy<Future::SerialLinearAlgebraTraits>;
     py::class_<ImplicitStrategyType, typename ImplicitStrategyType::Pointer, Strategy>(m, "ImplicitStrategy")
         // .def(py::init<ModelPart&, Parameters>()) //TODO: Expose this one once we fix the registry stuff
-        .def(py::init<ModelPart &, typename ImplicitSchemeType::Pointer, typename LinearSolverType::Pointer, bool, bool, bool, bool>())
+        .def(py::init<ModelPart &, typename ImplicitSchemeType::Pointer, typename LinearSolverType::Pointer, typename ConvergenceCriteriaType::Pointer, bool, bool>())
         .def("Initialize", &ImplicitStrategyType::Initialize)
         .def("InitializeSolutionStep", &ImplicitStrategyType::InitializeSolutionStep)
         .def("Predict", &ImplicitStrategyType::Predict)
@@ -151,7 +193,19 @@ void AddStrategiesToPython(py::module& m)
     using LinearStrategyType = Future::LinearStrategy<Future::SerialLinearAlgebraTraits>;
     py::class_<LinearStrategyType, typename LinearStrategyType::Pointer, ImplicitStrategyType>(m, "LinearStrategy")
         // .def(py::init<ModelPart&, Parameters>()) //TODO: Expose this one once we fix the registry stuff
-        .def(py::init<ModelPart &, typename ImplicitSchemeType::Pointer, typename LinearSolverType::Pointer, bool, bool, bool, bool>())
+        .def(py::init<ModelPart &, typename ImplicitSchemeType::Pointer, typename LinearSolverType::Pointer, bool, bool>())
+    ;
+
+    using NewtonRaphsonStrategyType = Future::NewtonRaphsonStrategy<Future::SerialLinearAlgebraTraits>;
+    py::class_<NewtonRaphsonStrategyType, typename NewtonRaphsonStrategyType::Pointer, ImplicitStrategyType>(m, "NewtonRaphsonStrategy")
+        // .def(py::init<ModelPart&, Parameters>()) //TODO: Expose this one once we fix the registry stuff
+        .def(py::init<ModelPart &, typename ImplicitSchemeType::Pointer, typename LinearSolverType::Pointer, typename ConvergenceCriteriaType::Pointer, unsigned int, bool, bool>())
+        .def("SetMaxIteration", &NewtonRaphsonStrategyType::SetMaxIteration)
+        .def("GetMaxIteration", &NewtonRaphsonStrategyType::GetMaxIteration)
+        .def("SetUpdateStiffnessAtEachIteration", &NewtonRaphsonStrategyType::SetUpdateStiffnessAtEachIteration)
+        .def("GetUpdateStiffnessAtEachIteration", &NewtonRaphsonStrategyType::GetUpdateStiffnessAtEachIteration)
+        .def("SetUseOldStiffnessInFirstIteration", &NewtonRaphsonStrategyType::SetUseOldStiffnessInFirstIteration)
+        .def("GetUseOldStiffnessInFirstIteration", &NewtonRaphsonStrategyType::GetUseOldStiffnessInFirstIteration)
     ;
 }
 

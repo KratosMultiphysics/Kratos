@@ -12,15 +12,19 @@
 //
 
 // External includes
-#include "spaces/ublas_space.h"
+#include <memory>
+
+#include "spaces/default_spaces.h"
 
 // Project includes
 #include "custom_python/add_custom_strategies_to_python.h"
+#include "custom_utilities/convergence_criteria_factory.hpp"
 #include "includes/kratos_parameters.h"
 
 // strategies
 #include "custom_strategies/strategies/geo_mechanics_newton_raphson_erosion_process_strategy.hpp"
 #include "custom_strategies/strategies/geo_mechanics_newton_raphson_strategy.hpp"
+#include "custom_strategies/strategies/geo_mechanics_newton_raphson_strategy_with_seepage.hpp"
 #include "custom_strategies/strategies/geo_mechanics_quasi_newton_strategy.hpp"
 #include "solving_strategies/strategies/solving_strategy.h"
 
@@ -45,18 +49,21 @@
 namespace Kratos::Python
 {
 
-void AddCustomStrategiesToPython(const pybind11::module& m)
+void AddCustomStrategiesToPython(pybind11::module& m)
 {
     namespace py = pybind11;
 
-    using SparseSpaceType = UblasSpace<double, CompressedMatrix, Vector>;
-    using LocalSpaceType  = UblasSpace<double, Matrix, Vector>;
+    using SparseSpaceType = TDefaultSparseSpace<double>;
+    using LocalSpaceType  = TDefaultDenseSpace<double>;
 
     using LinearSolverType = LinearSolver<SparseSpaceType, LocalSpaceType>;
     using BaseSolvingStrategyType = ImplicitSolvingStrategy<SparseSpaceType, LocalSpaceType, LinearSolverType>;
     using BaseSchemeType = Scheme<SparseSpaceType, LocalSpaceType>;
     using BuilderAndSolverType = BuilderAndSolver<SparseSpaceType, LocalSpaceType, LinearSolverType>;
     using ConvergenceCriteriaType = ConvergenceCriteria<SparseSpaceType, LocalSpaceType>;
+    using ResidualCriteriaType    = ResidualCriteria<SparseSpaceType, LocalSpaceType>;
+    using GeoMechanicsResidualCriteriaType = GeoMechanicsResidualCriteria<SparseSpaceType, LocalSpaceType>;
+    using ConvergenceCriteriaFactoryType = ConvergenceCriteriaFactory<SparseSpaceType, LocalSpaceType>;
 
     using NewmarkQuasistaticUPwSchemeType = NewmarkQuasistaticUPwScheme<SparseSpaceType, LocalSpaceType>;
     using NewmarkQuasistaticDampedUPwSchemeType =
@@ -80,6 +87,29 @@ void AddCustomStrategiesToPython(const pybind11::module& m)
         GeoMechanicsQuasiNewtonStrategy<SparseSpaceType, LocalSpaceType, LinearSolverType>;
     using GeoMechanicsNewtonRaphsonErosionProcessStrategyType =
         GeoMechanicsNewtonRaphsonErosionProcessStrategy<SparseSpaceType, LocalSpaceType, LinearSolverType>;
+    using GeoMechanicsNewtonRaphsonStrategyWithSeepageType =
+        GeoMechanicsNewtonRaphsonStrategyWithSeepage<SparseSpaceType, LocalSpaceType, LinearSolverType>;
+
+    py::class_<GeoMechanicsResidualCriteriaType, std::shared_ptr<GeoMechanicsResidualCriteriaType>, ResidualCriteriaType>(
+        m, "GeoMechanicsResidualCriteria", py::module_local(),
+        "Residual convergence criterion with strategy-dependent master residual handling.")
+        .def(py::init<Parameters>(), py::arg("parameters"), "Constructs the criterion from tolerance parameters.");
+
+    m.def("CreateGeoMechanicsResidualCriterion", [](const Parameters& rSolverSettings) {
+        Parameters solver_settings(rSolverSettings.WriteJsonString());
+        if (solver_settings.Has("convergence_criterion")) {
+            solver_settings["convergence_criterion"].SetString("residual_criterion");
+        } else {
+            solver_settings.AddString("convergence_criterion", "residual_criterion");
+        }
+
+        auto p_criterion = ConvergenceCriteriaFactoryType::Create(solver_settings);
+        auto p_residual_criterion = std::dynamic_pointer_cast<GeoMechanicsResidualCriteriaType>(p_criterion);
+        KRATOS_ERROR_IF_NOT(p_residual_criterion)
+            << "The convergence criteria factory did not create a GeoMechanics residual criterion."
+            << std::endl;
+        return p_residual_criterion;
+    }, py::arg("solver_settings"), "Creates a GeoMechanics residual criterion using the convergence criteria factory.");
 
     py::class_<NewmarkQuasistaticUPwSchemeType, typename NewmarkQuasistaticUPwSchemeType::Pointer, BaseSchemeType>(
         m, "NewmarkQuasistaticUPwScheme", py::module_local())
@@ -136,6 +166,11 @@ void AddCustomStrategiesToPython(const pybind11::module& m)
         m, "GeoMechanicsNewtonRaphsonErosionProcessStrategy")
         .def(py::init<ModelPart&, BaseSchemeType::Pointer, ConvergenceCriteriaType::Pointer,
                       BuilderAndSolverType::Pointer, Parameters&, int, bool, bool, bool>());
+
+    py::class_<GeoMechanicsNewtonRaphsonStrategyWithSeepageType, typename GeoMechanicsNewtonRaphsonStrategyWithSeepageType::Pointer, BaseSolvingStrategyType>(
+        m, "GeoMechanicsNewtonRaphsonStrategyWithSeepage")
+        .def(py::init<ModelPart&, BaseSchemeType::Pointer, ConvergenceCriteriaType::Pointer,
+                      BuilderAndSolverType::Pointer, const Parameters&, int, bool, bool, bool>());
 
     using ResidualBasedBlockBuilderAndSolverWithMassAndDampingType =
         ResidualBasedBlockBuilderAndSolverWithMassAndDamping<SparseSpaceType, LocalSpaceType, LinearSolverType>;

@@ -78,6 +78,9 @@ struct KinematicVariablesBbar
     {
         Bh = ZeroVector(Dimension * NumberOfNodes);
     }
+
+    std::vector<Matrix> DN_DX_Cache;
+    std::vector<double> detJ0_Cache;
 };
 
 public:

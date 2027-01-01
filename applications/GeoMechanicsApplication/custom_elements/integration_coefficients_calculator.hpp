@@ -14,12 +14,13 @@
 
 #include "geo_aliases.h"
 #include "geometries/geometry.h"
-#include "includes/ublas_interface.h"
+#include "includes/default_interface.h"
 
 namespace Kratos
 {
 
 class Element;
+class Serializer;
 
 class IntegrationCoefficientModifier
 {
@@ -30,6 +31,11 @@ public:
     virtual double operator()(double                           IntegrationCoefficient,
                               const Geo::IntegrationPointType& rIntegrationPoint,
                               const Element&                   rElement) const = 0;
+
+private:
+    friend Serializer;
+    virtual void save(Serializer&) const {}
+    virtual void load(Serializer&) {}
 };
 
 class KRATOS_API(GEO_MECHANICS_APPLICATION) IntegrationCoefficientsCalculator
@@ -64,9 +70,9 @@ public:
 private:
     std::unique_ptr<IntegrationCoefficientModifier> mCoefficientModifier;
 
-    friend class Serializer;
-    void save(const Serializer& rSerializer) const;
-    void load(const Serializer& rSerializer);
+    friend Serializer;
+    void save(Serializer& rSerializer) const;
+    void load(Serializer& rSerializer);
 };
 
 } // namespace Kratos

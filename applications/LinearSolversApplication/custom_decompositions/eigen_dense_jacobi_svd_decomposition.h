@@ -215,7 +215,14 @@ private:
     ///@name Private member Variables
     ///@{
 
+    // Eigen >= 5.0 moved the unitary computation options back to a template
+    // parameter; 0 corresponds to the former default (ColPivHouseholderQR
+    // preconditioner, no unitaries). Keep the old form for earlier Eigen.
+#if EIGEN_VERSION_AT_LEAST(5, 0, 0)
+    Eigen::JacobiSVD<EigenMatrix, 0> mJacobiSVD;
+#else
     Eigen::JacobiSVD<EigenMatrix> mJacobiSVD;
+#endif
 
     ///@}
     ///@name Private Operators

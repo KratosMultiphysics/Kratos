@@ -152,8 +152,8 @@ protected:
             const SizeType StrainSize)
         {
             // Array allocation
-            BodyForce.resize(Dimension);
-            VolumetricStrainGradient.resize(Dimension);
+            BodyForce.resize(Dimension, false);
+            VolumetricStrainGradient.resize(Dimension, false);
 
             // Initialize the subscale acceleration to zero for the static case
             // Note that the zero value is only overwritten in the dynamic case
@@ -228,8 +228,13 @@ public:
     // Copy constructor
     SmallDisplacementMixedVolumetricStrainElement(SmallDisplacementMixedVolumetricStrainElement const& rOther)
         : BaseType(rOther),
+          mIsDynamic(rOther.mIsDynamic),
+          mDisplacementSubscale1(rOther.mDisplacementSubscale1),
+          mDisplacementSubscale2(rOther.mDisplacementSubscale2),
           mThisIntegrationMethod(rOther.mThisIntegrationMethod),
-          mConstitutiveLawVector(rOther.mConstitutiveLawVector)
+          mConstitutiveLawVector(rOther.mConstitutiveLawVector),
+          mAnisotropyTensor(rOther.mAnisotropyTensor),
+          mInverseAnisotropyTensor(rOther.mInverseAnisotropyTensor)
     {};
 
     // Destructor
@@ -429,7 +434,7 @@ public:
     std::string Info() const override
     {
         std::stringstream buffer;
-        buffer << "Small Displacement Mixed Strain Element #" << Id();
+        buffer << "Small Displacement Mixed Volumetric Strain Element #" << Id();
         if (!mConstitutiveLawVector.empty()
             && mConstitutiveLawVector[0] != nullptr) {
           buffer << "\nConstitutive law: " << mConstitutiveLawVector[0]->Info();
@@ -442,7 +447,7 @@ public:
     /// Print information about this object.
     void PrintInfo(std::ostream& rOStream) const override
     {
-        rOStream << "Small Displacement Mixed Strain Element #" << Id();
+        rOStream << "Small Displacement Mixed Volumetric Strain Element #" << Id();
         if (!mConstitutiveLawVector.empty()
             && mConstitutiveLawVector[0] != nullptr) {
           rOStream << "\nConstitutive law: " << mConstitutiveLawVector[0]->Info();
@@ -470,7 +475,7 @@ protected:
     ///@name Protected member Variables
     ///@{
 
-    bool mIsDynamic; // Bool variable to indicate if the problem is dynamic
+    bool mIsDynamic = false; // Bool variable to indicate if the problem is dynamic
 
     std::vector<Vector> mDisplacementSubscale1; /// Gauss points displacement subscale at previous time step
 

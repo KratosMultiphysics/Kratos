@@ -9,6 +9,9 @@ Documented processes:
 - [$K_0$ procedure process](#K_0-procedure-process)
 - [ApplyInitialUniformStress](#apply-initial-uniform-stress)
 - [FindNeighboursOfInterfaces](#find-neighbours-of-interfaces)
+- [GeoApplyConstantScalarValueProcess](#Geo-Apply-Constant-Scalar-Value-Process)
+- [ApplyComponentTableProcess](#Apply-Component-Table-Process)
+- [ApplySeepageBoundaryProcess](#apply-seepage-boundary-process)
 
 ## $c-\phi$ reduction process
 For the assessment of a safety factor to characterize slope stability, a Mohr-Coulomb material based $c-\phi$ reduction 
@@ -49,7 +52,7 @@ Conceptually the process consists of the following steps:
 The process supports floating-point scalar, vector, and matrix variables.  The supported element shapes include lines, triangles, quadrilaterals, tetrahedra, and hexahedra as well as line and plane interfaces.  Furthermore, the order of the element's shape functions must be either linear or quadratic.  The extrapolation is always done linearly.  For the quadratic elements, this means the corner nodes are extrapolated as usual, but the mid-side nodes are extrapolated using linear combinations of the extrapolation contributions for the corner nodes.
 
 ### Usage
-The process is defined as follows in json (also found in some of the [integration tests](../tests/test_integration_node_extrapolation)):
+The process is defined as follows in json (also found in some of the [integration tests](../tests/integration_node_extrapolation)):
 ```json
 {
   "python_module": "geo_extrapolate_integration_point_values_to_nodes_process",
@@ -113,7 +116,7 @@ When the optional unloading-reloading Poisson's ratio is omitted, a default valu
 After the stress adaptation by the $K_0$ procedure, the stress state may not be in equilibrium with the present external forces anymore. Equilibrium may be reached by performing a step without applying additional load. Reaching equilibrium may then be accomplished by movement.
 
 ### Usage
-The process is defined as follows in "ProjectParameters.json" (also found in some of the [integration tests](../tests/test_k0_procedure_process)). Without the addition of this process, no adaptation of the horizontal stresses takes place.
+The process is defined as follows in "ProjectParameters.json" (also found in some of the [integration tests](../tests/k0_procedure_process)). Without the addition of this process, no adaptation of the horizontal stresses takes place.
 ```json
 {
   "auxiliary_process_list": [
@@ -238,5 +241,25 @@ Next to specifying a single model part, it is also possible to provide a list of
   ]
 }
 ```
+## Geo Apply Constant Scalar Value Process
+
+The `GeoApplyConstantScalarValueProcess` is used internally for setting Dirichlet type boundary conditions on scalar D.o.F. i.e. water pressures. It implements the following steps:
+- GeoApplyConstantScalarValueProcess::ExecuteInitialize() applies a fixity to the scalar D.o.F. indicated by member variable `mVariableName` on the model part indicated by member variable `mrModelPart`, depending on the value of member variable `mIsFixed`.
+- GeoApplyConstantScalarValueProcess::ExecuteInitializeSolutionStep() applies the scalar value stored in member variable `mDoubleValue` to these D.o.F. This happens only during the first call and is safeguarded by member variable `mIsInitialized`.
+- GeoApplyConstantScalarValueProcess::ExecuteFinalize() releases the fixity, if it was set during `ExecuteInitialize`.
+
+For integer and bool type variables only ExecuteInitializeSolutionStep() is implemented, but sofar this is not used in GeoMechanicsApplication.
+
+## Apply Component Table Process
+
+The `ApplyComponentTableProcess` is used internally for setting Dirichlet type boundary conditions on components of vector D.o.F., i.e. displacements or rotations in X, Y, or Z direction and on water pressure D.o.F. The values are given in time or space by reference to a table. It implements the following steps:
+- ApplyComponentTableProcess::ExecuteInitialize() applies a fixity to the scalar D.o.F. indicated by member variable `mVariableName` on the model part indicated by member variable `mrModelPart`, depending on the value of member variable `mIsFixed`. It also sets the initial value of the D.o.F. using member variable `mInitialValue` if a time table is attached. For attached spatial tables, the value from spatial table interpolation is set.
+- ApplyComponentTableProcess::ExecuteInitializeSolutionStep() applies the scalar value obtained from time table interpolation to these D.o.F. This happens every time step.
+- ApplyComponentTableProcess::ExecuteFinalize() releases the fixity, if it was set during `ExecuteInitialize`.
+
+## Apply Seepage Boundary Process
+
+The `ApplySeepageBoundaryProcess` is used to mark the free element boundaries where seepage may occur. It requires a single parameter named `model_part_name` which provides the name of the model part that represents the seepage boundary. When a process instance is created, it checks whether or not `model_part_name` has been provided. If yes, it also checks whether or not the model part name corresponds to an existing model part. The simple fact of having this process in the list of constraint processes ensures that the corresponding boundary conditions are applied to the computational model part.
+
 ## References
 <a id="1">[1]</a> Brinkgreve, R.B.J., Bakker, H.L., 1991. Non-linear finite element analysis of safety factors, Computer Methods and Advances in Geomechanics, Beer, Booker & Carterr (eds), Balkema, Rotterdam.

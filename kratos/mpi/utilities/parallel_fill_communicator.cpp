@@ -208,7 +208,7 @@ void ParallelFillCommunicator::ComputeCommunicationPlan(ModelPart& rModelPart)
     // Get number of processors.
     const int num_processors = mrDataComm.Size();
     // Find all ghost nodes on this process and mark the corresponding neighbour process for communication.
-    DenseVector<bool> receive_from_neighbour(num_processors, false);
+    DenseVector<bool> receive_from_neighbour = CreateFilled<DenseVector<bool>>(num_processors, false);
     for (const auto& rNode : rModelPart.Nodes())
     {
         const int partition_index = rNode.FastGetSolutionStepValue(PARTITION_INDEX);
@@ -329,7 +329,7 @@ void ParallelFillCommunicator::InitializeParallelCommunicationMeshes(
     KRATOS_TRY;
     // Allocate space needed in the communicator.
     rModelPart.GetCommunicator().SetNumberOfColors(rColors.size());
-    rModelPart.GetCommunicator().NeighbourIndices().resize(rColors.size());
+    rModelPart.GetCommunicator().NeighbourIndices().resize(rColors.size(), false);
     for (unsigned color = 0; color < rColors.size(); ++color) {
         rModelPart.GetCommunicator().LocalMesh(color).Nodes().clear();
         rModelPart.GetCommunicator().GhostMesh(color).Nodes().clear();
@@ -456,7 +456,7 @@ void ParallelFillCommunicator::ComputeCommunicationPlanSubModelPart(
 
     // Allocate space needed in the communicator.
     r_communicator.SetNumberOfColors(rColors.size());
-    r_communicator.NeighbourIndices().resize(rColors.size());
+    r_communicator.NeighbourIndices().resize(rColors.size(), false);
     for (unsigned color = 0; color < rColors.size(); ++color) {
         r_communicator.LocalMesh(color).Nodes().clear();
         r_communicator.GhostMesh(color).Nodes().clear();

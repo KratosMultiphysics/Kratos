@@ -44,10 +44,9 @@ KRATOS_TEST_CASE_IN_SUITE(Preconditioner, KratosCoreFutureSuite)
     KRATOS_EXPECT_FALSE(preconditioner.HasAdditionalData());
 
     // Call the preconditioner sequence
-    preconditioner.Initialize(p_lhs_lin_op);
-    preconditioner.InitializeSolutionStep(p_lhs_lin_op);
+    preconditioner.InitializeSolution(p_lhs_lin_op);
     preconditioner.Apply(input, output);
-    preconditioner.FinalizeSolutionStep(p_lhs_lin_op);
+    preconditioner.FinalizeSolution(p_lhs_lin_op);
     preconditioner.Clear();
 
     // Check the obtained results

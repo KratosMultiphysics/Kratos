@@ -21,7 +21,6 @@
     "RANSApplication",
     "CompressiblePotentialFlowApplication",
     "RomApplication",
-    "ShallowWaterApplication",
     "GeoMechanicsApplication",
     "DamApplication",
     "PoromechanicsApplication",

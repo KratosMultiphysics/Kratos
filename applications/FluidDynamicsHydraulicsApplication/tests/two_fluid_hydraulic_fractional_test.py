@@ -78,6 +78,11 @@ class TwoFluidHydraulicFractionalSolverTest(UnitTest.TestCase):
 
                 self.parameters["solver_settings"]["artificial_viscosity"].SetBool(self._artificial_viscosity)
                 self.parameters["solver_settings"]["formulation"]["mass_source"].SetBool(self._mass_source)
+                # Three steps are required for the mass source to affect the DISTANCE:
+                # the tank starts at rest (step 1), the volume error appears and corrects the velocity (step 2)
+                # and the corrected velocity convects the level set (step 3)
+                if self.problem_data == "mass_conservation":
+                    self.parameters["problem_data"]["end_time"].SetDouble(0.3)
                 self.parameters["problem_data"]["problem_name"].SetString(self.problem_data)
 
                 if self.print_output:
