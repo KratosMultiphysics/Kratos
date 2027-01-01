@@ -29,16 +29,30 @@ void CalculateDynamicElementalMobility(double& rkrl, double& rkrg, const TProper
     const double pb = Prop.Has(GAS_ENTRY_PRESSURE) ? Prop[GAS_ENTRY_PRESSURE] : 5000.0;
     const double lambda = Prop.Has(PORE_SIZE_FACTOR) ? Prop[PORE_SIZE_FACTOR] : 3.0;
     const double krmin = Prop.Has(MINIMUM_RELATIVE_PERMEABILITY) ? Prop[MINIMUM_RELATIVE_PERMEABILITY] : 1.0e-9;
+    const bool is_vangenuchten = Prop.Has(SATURATION_LAW_NAME) && (Prop[SATURATION_LAW_NAME] == "VanGenuchtenLaw");
 
     const unsigned int num_nodes = Geom.size();
     double Sl_sum = 0.0;
-    for (unsigned int i = 0; i < num_nodes; ++i) {
-        const double pc_i = Geom[i].FastGetSolutionStepValue(GAS_PRESSURE) - Geom[i].FastGetSolutionStepValue(LIQUID_PRESSURE);
-        double Sl_i = 1.0 - Sgr;
-        if (pc_i > pb) {
-            Sl_i = (1.0 - Sgr - Slr) * std::pow(pb / pc_i, lambda) + Slr;
+    if (is_vangenuchten) {
+        const double n_vg = 1.0 / (1.0 - lambda);
+        for (unsigned int i = 0; i < num_nodes; ++i) {
+            const double pc_i = Geom[i].FastGetSolutionStepValue(GAS_PRESSURE) - Geom[i].FastGetSolutionStepValue(LIQUID_PRESSURE);
+            double Sl_i = 1.0 - Sgr;
+            if (pc_i > 0.0) {
+                const double Se_i = std::pow(1.0 + std::pow(pc_i / pb, n_vg), -lambda);
+                Sl_i = (1.0 - Sgr - Slr) * Se_i + Slr;
+            }
+            Sl_sum += Sl_i;
         }
-        Sl_sum += Sl_i;
+    } else {
+        for (unsigned int i = 0; i < num_nodes; ++i) {
+            const double pc_i = Geom[i].FastGetSolutionStepValue(GAS_PRESSURE) - Geom[i].FastGetSolutionStepValue(LIQUID_PRESSURE);
+            double Sl_i = 1.0 - Sgr;
+            if (pc_i > pb) {
+                Sl_i = (1.0 - Sgr - Slr) * std::pow(pb / pc_i, lambda) + Slr;
+            }
+            Sl_sum += Sl_i;
+        }
     }
     const double Sl_mean = Sl_sum / static_cast<double>(num_nodes);
     const double Se_mean = (Sl_mean - Slr) / (1.0 - Sgr - Slr);
@@ -50,10 +64,17 @@ void CalculateDynamicElementalMobility(double& rkrl, double& rkrg, const TProper
         rkrl = krmin;
         rkrg = 1.0;
     } else {
-        const double nl = (2.0 + 3.0 * lambda) / lambda;
-        const double ng = (2.0 + lambda) / lambda;
-        rkrl = std::max(krmin, std::pow(Se_mean, nl));
-        rkrg = std::max(krmin, (1.0 - Se_mean) * (1.0 - Se_mean) * (1.0 - std::pow(Se_mean, ng)));
+        if (is_vangenuchten) {
+            const double inv_m = 1.0 / lambda;
+            const double term = 1.0 - std::pow(Se_mean, inv_m);
+            rkrl = std::max(krmin, std::sqrt(Se_mean) * std::pow(1.0 - std::pow(term, lambda), 2.0));
+            rkrg = std::max(krmin, std::pow(1.0 - Se_mean, 1.0 / 3.0) * std::pow(term, 2.0 * lambda));
+        } else {
+            const double nl = (2.0 + 3.0 * lambda) / lambda;
+            const double ng = (2.0 + lambda) / lambda;
+            rkrl = std::max(krmin, std::pow(Se_mean, nl));
+            rkrg = std::max(krmin, (1.0 - Se_mean) * (1.0 - Se_mean) * (1.0 - std::pow(Se_mean, ng)));
+        }
     }
 }
 
@@ -1285,6 +1306,7 @@ void UPlPgSmallStrainElement<TDim,TNumNodes>::CalculateAndAddFluidTerms(
 
     const bool is_liakopoulos = Prop.Has(SATURATION_LAW_NAME) && (Prop[SATURATION_LAW_NAME] == "LiakopoulosLaw");
     const bool is_piecewise_linear = Prop.Has(SATURATION_LAW_NAME) && (Prop[SATURATION_LAW_NAME] == "PiecewiseLinearLaw");
+    const bool is_vangenuchten = Prop.Has(SATURATION_LAW_NAME) && (Prop[SATURATION_LAW_NAME] == "VanGenuchtenLaw");
     const bool is_ideal_gas = Prop.Has(GAS_MOLAR_WEIGHT) && (Prop[GAS_MOLAR_WEIGHT] > 0.0) &&
                               Prop.Has(TEMPERATURE) && (Prop[TEMPERATURE] > 0.0);
 
@@ -1365,6 +1387,28 @@ void UPlPgSmallStrainElement<TDim,TNumNodes>::CalculateAndAddFluidTerms(
                 Sl_nodal[i] = Slmax + slope * (pc_i - pc_min);
             }
             dSldPc_nodal[i] = slope;
+        } else if (is_vangenuchten) {
+            if (pc_i <= 0.0) {
+                Sl_nodal[i] = 1.0 - Sgr;
+                dSldPc_nodal[i] = 0.0;
+            } else {
+                const double n_vg = 1.0 / (1.0 - lambda);
+                const double pc_norm = pc_i / pb;
+                const double inner = 1.0 + std::pow(pc_norm, n_vg);
+                const double Se_i = std::pow(inner, -lambda);
+                Sl_nodal[i] = (1.0 - Sgr - Slr) * Se_i + Slr;
+                if (Sl_nodal[i] <= Slr) {
+                    Sl_nodal[i] = Slr;
+                    dSldPc_nodal[i] = 0.0;
+                } else if (Sl_nodal[i] >= 1.0 - Sgr) {
+                    Sl_nodal[i] = 1.0 - Sgr;
+                    dSldPc_nodal[i] = 0.0;
+                } else {
+                    dSldPc_nodal[i] = -lambda * (1.0 - Sgr - Slr) *
+                                      std::pow(inner, -(lambda + 1.0)) *
+                                      std::pow(pc_norm, n_vg - 1.0) * (n_vg / pb);
+                }
+            }
         } else {
             if (pc_i <= pb) {
                 Sl_nodal[i] = 1.0 - Sgr;
@@ -1409,6 +1453,14 @@ void UPlPgSmallStrainElement<TDim,TNumNodes>::CalculateAndAddFluidTerms(
                 Sl_old_nodal[i] = Slmin;
             } else {
                 Sl_old_nodal[i] = Slmax + slope * (pc_old_i - pc_min);
+            }
+        } else if (is_vangenuchten) {
+            if (pc_old_i <= 0.0) {
+                Sl_old_nodal[i] = 1.0 - Sgr;
+            } else {
+                const double n_vg = 1.0 / (1.0 - lambda);
+                const double Se_old = std::pow(1.0 + std::pow(pc_old_i / pb, n_vg), -lambda);
+                Sl_old_nodal[i] = (1.0 - Sgr - Slr) * Se_old + Slr;
             }
         } else {
             if (pc_old_i <= pb) {
@@ -1486,6 +1538,38 @@ void UPlPgSmallStrainElement<TDim,TNumNodes>::CalculateAndAddFluidTerms(
             const double dkrg_dSe = -2.0 * (1.0 - Se_mean) * (1.0 - std::pow(Se_mean, n_g))
                                     - (1.0 - Se_mean) * (1.0 - Se_mean) * n_g * std::pow(Se_mean, n_g - 1.0);
             dkrg_dSl = dkrg_dSe * dSe_dSl;
+        }
+    } else if (is_vangenuchten) {
+        const double Se_mean = std::max(1.0e-5, std::min(1.0 - 1.0e-5, (Sl_mean - Slr) / (1.0 - Sgr - Slr)));
+        const double dSe_dSl = 1.0 / (1.0 - Sgr - Slr);
+        const double inv_m = 1.0 / lambda;
+
+        if (Se_mean >= 1.0) {
+            krl = 1.0;
+            krg = krmin;
+            dkrl_dSl = 0.0;
+            dkrg_dSl = 0.0;
+        } else if (Se_mean <= 0.0) {
+            krl = krmin;
+            krg = 1.0;
+            dkrl_dSl = 0.0;
+            dkrg_dSl = 0.0;
+        } else {
+            const double term = 1.0 - std::pow(Se_mean, inv_m);
+            const double bracket = 1.0 - std::pow(term, lambda);
+            krl = std::max(krmin, std::sqrt(Se_mean) * bracket * bracket);
+            if (krl > krmin) {
+                const double dbracket_dSe = lambda * std::pow(term, lambda - 1.0) * inv_m * std::pow(Se_mean, inv_m - 1.0);
+                const double dkrl_dSe = 0.5 * std::pow(Se_mean, -0.5) * bracket * bracket + 2.0 * std::sqrt(Se_mean) * bracket * dbracket_dSe;
+                dkrl_dSl = dkrl_dSe * dSe_dSl;
+            }
+
+            krg = std::max(krmin, std::pow(1.0 - Se_mean, 1.0 / 3.0) * std::pow(term, 2.0 * lambda));
+            if (krg > krmin) {
+                const double dkrg_dSe = - (1.0 / 3.0) * std::pow(1.0 - Se_mean, -2.0 / 3.0) * std::pow(term, 2.0 * lambda)
+                                        - std::pow(1.0 - Se_mean, 1.0 / 3.0) * (2.0 * lambda) * std::pow(term, 2.0 * lambda - 1.0) * inv_m * std::pow(Se_mean, inv_m - 1.0);
+                dkrg_dSl = dkrg_dSe * dSe_dSl;
+            }
         }
     } else {
         const double Se_mean = (Sl_mean - Slr) / (1.0 - Sgr - Slr);
