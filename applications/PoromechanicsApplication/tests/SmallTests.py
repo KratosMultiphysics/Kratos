@@ -5,6 +5,7 @@ import TestFactory as TF
 
 # Import KratosUnittest
 import KratosMultiphysics.KratosUnittest as KratosUnittest
+from test_van_genuchten_mualem import TestVanGenuchtenMualemElement
 
 class consolidation_2D(TF.TestFactory):
     file_name = "element_tests/consolidation_2D/consolidation_2D"
@@ -50,7 +51,8 @@ def SetTestSuite(suites):
             interface_mc_tension_cutoff,
             nodal_discharge_2D,
             McWhorter_test,
-            two_phase_flow_porouslab_test
+            two_phase_flow_porouslab_test,
+            TestVanGenuchtenMualemElement
         ])
     )
 

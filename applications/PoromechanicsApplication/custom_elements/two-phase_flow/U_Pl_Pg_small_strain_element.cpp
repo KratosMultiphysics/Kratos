@@ -1460,7 +1460,7 @@ void UPlPgSmallStrainElement<TDim,TNumNodes>::CalculateAndAddFluidTerms(
             } else {
                 const double n_vg = 1.0 / (1.0 - lambda);
                 const double Se_old = std::pow(1.0 + std::pow(pc_old_i / pb, n_vg), -lambda);
-                Sl_old_nodal[i] = (1.0 - Sgr - Slr) * Se_old + Slr;
+                Sl_old_nodal[i] = std::max(Slr, std::min(1.0 - Sgr, (1.0 - Sgr - Slr) * Se_old + Slr));
             }
         } else {
             if (pc_old_i <= pb) {
@@ -1540,7 +1540,7 @@ void UPlPgSmallStrainElement<TDim,TNumNodes>::CalculateAndAddFluidTerms(
             dkrg_dSl = dkrg_dSe * dSe_dSl;
         }
     } else if (is_vangenuchten) {
-        const double Se_mean = std::max(1.0e-5, std::min(1.0 - 1.0e-5, (Sl_mean - Slr) / (1.0 - Sgr - Slr)));
+        const double Se_mean = (Sl_mean - Slr) / (1.0 - Sgr - Slr);
         const double dSe_dSl = 1.0 / (1.0 - Sgr - Slr);
         const double inv_m = 1.0 / lambda;
 
@@ -1555,19 +1555,26 @@ void UPlPgSmallStrainElement<TDim,TNumNodes>::CalculateAndAddFluidTerms(
             dkrl_dSl = 0.0;
             dkrg_dSl = 0.0;
         } else {
-            const double term = 1.0 - std::pow(Se_mean, inv_m);
+            const double term = std::max(0.0, 1.0 - std::pow(Se_mean, inv_m));
             const double bracket = 1.0 - std::pow(term, lambda);
-            krl = std::max(krmin, std::sqrt(Se_mean) * bracket * bracket);
-            if (krl > krmin) {
-                const double dbracket_dSe = lambda * std::pow(term, lambda - 1.0) * inv_m * std::pow(Se_mean, inv_m - 1.0);
-                const double dkrl_dSe = 0.5 * std::pow(Se_mean, -0.5) * bracket * bracket + 2.0 * std::sqrt(Se_mean) * bracket * dbracket_dSe;
+            const double krl_raw = std::sqrt(Se_mean) * bracket * bracket;
+            krl = std::max(krmin, krl_raw);
+            if (krl_raw > krmin) {
+                const double term_safe = std::max(term, 1.0e-14);
+                const double Se_safe = std::max(Se_mean, 1.0e-14);
+                const double dbracket_dSe = lambda * std::pow(term_safe, lambda - 1.0) * inv_m * std::pow(Se_safe, inv_m - 1.0);
+                const double dkrl_dSe = 0.5 * std::pow(Se_safe, -0.5) * bracket * bracket + 2.0 * std::sqrt(Se_safe) * bracket * dbracket_dSe;
                 dkrl_dSl = dkrl_dSe * dSe_dSl;
             }
 
-            krg = std::max(krmin, std::pow(1.0 - Se_mean, 1.0 / 3.0) * std::pow(term, 2.0 * lambda));
-            if (krg > krmin) {
-                const double dkrg_dSe = - (1.0 / 3.0) * std::pow(1.0 - Se_mean, -2.0 / 3.0) * std::pow(term, 2.0 * lambda)
-                                        - std::pow(1.0 - Se_mean, 1.0 / 3.0) * (2.0 * lambda) * std::pow(term, 2.0 * lambda - 1.0) * inv_m * std::pow(Se_mean, inv_m - 1.0);
+            const double krg_raw = std::pow(1.0 - Se_mean, 1.0 / 3.0) * std::pow(term, 2.0 * lambda);
+            krg = std::max(krmin, krg_raw);
+            if (krg_raw > krmin) {
+                const double one_minus_Se_safe = std::max(1.0 - Se_mean, 1.0e-14);
+                const double term_safe = std::max(term, 1.0e-14);
+                const double Se_safe = std::max(Se_mean, 1.0e-14);
+                const double dkrg_dSe = - (1.0 / 3.0) * std::pow(one_minus_Se_safe, -2.0 / 3.0) * std::pow(term_safe, 2.0 * lambda)
+                                        - std::pow(one_minus_Se_safe, 1.0 / 3.0) * (2.0 * lambda) * std::pow(term_safe, 2.0 * lambda - 1.0) * inv_m * std::pow(Se_safe, inv_m - 1.0);
                 dkrg_dSl = dkrg_dSe * dSe_dSl;
             }
         }
