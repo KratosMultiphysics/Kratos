@@ -132,6 +132,8 @@ void  AddLinearSolversToPython(pybind11::module& m)
     .def("Clear",&LinearSolverType::Clear)
     .def("__str__", PrintObject<LinearSolverType>)
     .def( "GetIterationsNumber",&LinearSolverType::GetIterationsNumber)
+    .def_static("GetSchemaString", &LinearSolverType::GetSchemaString)
+    .def("GetSchema", &LinearSolverType::GetSchema)
     ;
 
     py::class_<ComplexLinearSolverType, ComplexLinearSolverType::Pointer>(m,"ComplexLinearSolver")
@@ -154,6 +156,8 @@ void  AddLinearSolversToPython(pybind11::module& m)
     py::class_<IterativeSolverType, IterativeSolverType::Pointer, LinearSolverType>(m,"IterativeSolver")
     .def(py::init< >() )
     .def("__str__", PrintObject<IterativeSolverType>)
+    .def_static("GetSchemaString", &IterativeSolverType::GetSchemaString)
+    .def("GetSchema", &IterativeSolverType::GetSchema)
     ;
 
     py::class_<CGSolverType, CGSolverType::Pointer,IterativeSolverType>(m,"CGSolver")
@@ -162,6 +166,8 @@ void  AddLinearSolversToPython(pybind11::module& m)
     .def(py::init<double, unsigned int,  PreconditionerType::Pointer>())
     .def(py::init<Parameters,  PreconditionerType::Pointer>())
     .def("__str__", PrintObject<CGSolverType>)
+    .def_static("GetSchemaString", &CGSolverType::GetSchemaString)
+    .def("GetSchema", &CGSolverType::GetSchema)
     ;
 
     py::class_<BICGSTABSolverType, BICGSTABSolverType::Pointer,IterativeSolverType>(m,"BICGSTABSolver")
@@ -185,6 +191,8 @@ void  AddLinearSolversToPython(pybind11::module& m)
     .def(py::init<LinearSolverType::Pointer>())
     .def(py::init<LinearSolverType::Pointer, bool >())
     .def(py::init<Parameters >())
+    .def_static("GetSchemaString", &ScalingSolverType::GetSchemaString)
+    .def("GetSchema", &ScalingSolverType::GetSchema)
     ;
 
     py::class_<PowerIterationEigenvalueSolverType, PowerIterationEigenvalueSolverType::Pointer, LinearSolverType>(m,"PowerIterationEigenvalueSolver")
@@ -218,6 +226,8 @@ void  AddLinearSolversToPython(pybind11::module& m)
     .def(py::init< >() )
     .def(py::init<Parameters>())
     .def("__str__", PrintObject<DirectSolverType>)
+    .def_static("GetSchemaString", &DirectSolverType::GetSchemaString)
+    .def("GetSchema", &DirectSolverType::GetSchema)
     ;
 
     py::class_<ComplexDirectSolverType, ComplexDirectSolverType::Pointer, ComplexLinearSolverType>(m,"ComplexDirectSolver")
