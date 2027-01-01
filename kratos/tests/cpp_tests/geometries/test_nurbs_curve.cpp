@@ -183,9 +183,9 @@ typedef Node NodeType;
         // Check length of 2D curve
         KRATOS_EXPECT_NEAR(curve.Length(), 11.180339887498949, TOLERANCE);
 
-        array_1d<double, 3> parameter(0.0);
+        array_1d<double, 3> parameter = ZeroVector(3);
         parameter[0] = 1.0;
-        array_1d<double, 3> result(0.0);
+        array_1d<double, 3> result = ZeroVector(3);
 
         curve.GlobalCoordinates(result, parameter);
 
@@ -232,10 +232,10 @@ typedef Node NodeType;
 
         // check point at t = 0
         {
-            array_1d<double, 3> parameter(0.0);
+            array_1d<double, 3> parameter = ZeroVector(3);
             parameter[0] = 0.0;
 
-            array_1d<double, 3> result(0.0);
+            array_1d<double, 3> result = ZeroVector(3);
             curve.GlobalCoordinates(result, parameter);
 
             KRATOS_EXPECT_NEAR(result[0], 0, TOLERANCE);
@@ -245,7 +245,7 @@ typedef Node NodeType;
 
         // check derivatives at t = 0
         {
-            array_1d<double, 3> parameter(0.0);
+            array_1d<double, 3> parameter = ZeroVector(3);
             parameter[0] = 0.0;
 
             std::vector<array_1d<double, 3>> derivatives;
@@ -270,10 +270,10 @@ typedef Node NodeType;
 
         // check point at t = 65.9462851997
         {
-            array_1d<double, 3> parameter(0.0);
+            array_1d<double, 3> parameter = ZeroVector(3);
             parameter[0] = 65.9462851997;
 
-            array_1d<double, 3> result(0.0);
+            array_1d<double, 3> result = ZeroVector(3);
             curve.GlobalCoordinates(result, parameter);
 
             KRATOS_EXPECT_NEAR(result[0], 17.372881, TOLERANCE);
@@ -283,7 +283,7 @@ typedef Node NodeType;
 
         // check derivatives at t = 65.9462851997
         {
-            array_1d<double, 3> parameter(0.0);
+            array_1d<double, 3> parameter = ZeroVector(3);
             parameter[0] = 65.9462851997;
 
             std::vector<array_1d<double, 3>> derivatives;
@@ -308,10 +308,10 @@ typedef Node NodeType;
 
         // check point at t = 125
         {
-            array_1d<double, 3> parameter(0.0);
+            array_1d<double, 3> parameter = ZeroVector(3);
             parameter[0] = 125;
 
-            array_1d<double, 3> result(0.0);
+            array_1d<double, 3> result = ZeroVector(3);
             curve.GlobalCoordinates(result, parameter);
 
             KRATOS_EXPECT_NEAR(result[0], -15.801248, TOLERANCE);
@@ -321,7 +321,7 @@ typedef Node NodeType;
 
         // check derivatives at t = 125
         {
-            array_1d<double, 3> parameter(0.0);
+            array_1d<double, 3> parameter = ZeroVector(3);
             parameter[0] = 125;
 
             std::vector<array_1d<double, 3>> derivatives;
@@ -346,10 +346,10 @@ typedef Node NodeType;
 
         // check point at t = 131.892570399495
         {
-            array_1d<double, 3> parameter(0.0);
+            array_1d<double, 3> parameter = ZeroVector(3);
             parameter[0] = 131.892570399495;
 
-            array_1d<double, 3> result(0.0);
+            array_1d<double, 3> result = ZeroVector(3);
             curve.GlobalCoordinates(result, parameter);
 
             KRATOS_EXPECT_NEAR(result[0], -25, TOLERANCE);
@@ -359,7 +359,7 @@ typedef Node NodeType;
 
         // check derivatives at t = 131.892570399495
         {
-            array_1d<double, 3> parameter(0.0);
+            array_1d<double, 3> parameter = ZeroVector(3);
             parameter[0] = 131.892570399495;
 
             std::vector<array_1d<double, 3>> derivatives;

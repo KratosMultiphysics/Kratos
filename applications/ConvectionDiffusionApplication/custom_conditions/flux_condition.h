@@ -50,7 +50,7 @@ public:
         const Variable<double>& rFluxVar
         ):
         mGaussPoint(0),
-        mNodalFluxes(TNodeNumber,0.0)
+        mNodalFluxes(ZeroVector(TNodeNumber))
     {
         NumGauss = rGeometry.IntegrationPointsNumber(GeometryData::IntegrationMethod::GI_GAUSS_2);
         Vector DetJ = ZeroVector(NumGauss);

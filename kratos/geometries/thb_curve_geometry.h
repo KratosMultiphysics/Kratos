@@ -513,7 +513,7 @@ public:
 
             DenseVector<Matrix> shape_function_derivatives(NumberOfShapeFunctionDerivatives - 1);
             for (IndexType n = 0; n < NumberOfShapeFunctionDerivatives - 1; ++n)
-                shape_function_derivatives[n].resize(num_nonzero_cps, 1);
+                shape_function_derivatives[n].resize(num_nonzero_cps, 1, true);
 
             if (NumberOfShapeFunctionDerivatives > 0) {
                 for (IndexType n = 0; n < NumberOfShapeFunctionDerivatives - 1; ++n)

@@ -188,8 +188,8 @@ public:
 
             if (mDomainSize == 2)
             {
-                LocalValues.resize(9);
-                LocalCoarseVel.resize(9);
+                LocalValues.resize(9, true);
+                LocalCoarseVel.resize(9, true);
                 LocalMassMatrix.resize(9,9,false);
                 array_1d<double,3> N;
                 BoundedMatrix<double,3,2> DN_DX;
@@ -221,8 +221,8 @@ public:
             }
             else // mDomainSize == 3
             {
-                LocalValues.resize(16);
-                LocalCoarseVel.resize(16);
+                LocalValues.resize(16, true);
+                LocalCoarseVel.resize(16, true);
                 LocalMassMatrix.resize(16,16,false);
                 array_1d<double,4> N;
                 BoundedMatrix<double,4,3> DN_DX;

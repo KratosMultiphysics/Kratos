@@ -307,7 +307,7 @@ bool ContainerComponentIO<TContainerType, TContainerDataIO, TComponents...>::Wri
 
             Matrix<value_primitive_type> values;
             const int stride = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int>{});
-            values.resize(rLocalContainer.size(), stride);
+            values.resize(rLocalContainer.size(), stride, true);
             Internals::CopyToContiguousArray(rLocalContainer, r_component, rContainerDataIO, DataTypeTraits<Matrix<value_primitive_type>>::GetContiguousData(values), values.size1() * values.size2(),  stride, availability);
             mpFile->WriteDataSet(r_data_set_path, values, rInfo);
         }
@@ -392,7 +392,7 @@ bool ContainerComponentIO<TContainerType, TContainerDataIO, TComponents...>::Rea
                 Internals::GetShapeFromAttributes(shape, attributes);
 
                 Matrix<value_primitive_type> values;
-                values.resize(BlockSize, std::accumulate(shape.begin(), shape.end(), 1U, std::multiplies<unsigned int>{}));
+                values.resize(BlockSize, std::accumulate(shape.begin(), shape.end(), 1U, std::multiplies<unsigned int>{}), true);
                 mpFile->ReadDataSet(r_data_set_path, values, StartIndex, BlockSize);
 
                 if (data_availability == "inconclusive") {
@@ -401,7 +401,7 @@ bool ContainerComponentIO<TContainerType, TContainerDataIO, TComponents...>::Rea
                 Internals::CopyFromContiguousDataArray(rLocalContainer, r_component, rContainerDataIO, DataTypeTraits<Matrix<value_primitive_type>>::GetContiguousData(values), shape, availability);
             } else {
                 Vector<value_type> values;
-                values.resize(BlockSize);
+                values.resize(BlockSize, true);
                 mpFile->ReadDataSet(r_data_set_path, values, StartIndex, BlockSize);
 
                 if (data_availability == "inconclusive") {

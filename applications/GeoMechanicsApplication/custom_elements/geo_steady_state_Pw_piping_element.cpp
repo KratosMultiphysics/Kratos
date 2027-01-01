@@ -366,8 +366,8 @@ array_1d<double, TNumNodes> GeoSteadyStatePwPipingElement<TDim, TNumNodes>::Calc
         tangent_vector /= norm_2(tangent_vector);
 
         const auto projected_gravity =
-            array_1d<double, 1>(1, std::inner_product(tangent_vector.begin(), tangent_vector.end(),
-                                                      body_acceleration.begin(), 0.0));
+            array_1d<double, 1>(ScalarVector(1, std::inner_product(tangent_vector.begin(), tangent_vector.end(),
+                                                                   body_acceleration.begin(), 0.0)));
         const auto N = Vector{row(rNContainer, integration_point_index)};
         fluid_body_vector +=
             r_properties[DENSITY_WATER] *

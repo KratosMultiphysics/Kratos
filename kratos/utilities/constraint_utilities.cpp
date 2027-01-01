@@ -243,9 +243,9 @@ void PreComputeExplicitConstraintConstribution(
 
             // Resizing vectors
             if (slave_solution_vector.size() != transformation_matrix.size1())
-                slave_solution_vector.resize(transformation_matrix.size1());
+                slave_solution_vector.resize(transformation_matrix.size1(), true);
             if (master_solution_vector.size() != transformation_matrix.size2())
-                master_solution_vector.resize(transformation_matrix.size2());
+                master_solution_vector.resize(transformation_matrix.size2(), true);
 
             std::size_t counter = 0;
             for (auto& r_dof_slave: it_const->GetSlaveDofsVector()) {

@@ -628,7 +628,7 @@ void GeometryUtilities::LocalPointInElement(const NodeType& rNode, const Kratos:
 
 void GeometryUtilities::BaseVectors(const NodeType& rNode, const Kratos::GlobalPointer<Kratos::Condition> pElement, Vector& rG1, Vector& rG2) {
 
-    Kratos::Point::CoordinatesArrayType LocalPoint(2);
+    Kratos::Point::CoordinatesArrayType LocalPoint = ZeroVector(3);
     GeometryUtilities::LocalPointInElement(rNode, pElement, LocalPoint);
 
     Matrix first_derivative;
@@ -660,7 +660,7 @@ void GeometryUtilities::CartesianBaseVectors(const NodeType& rNode, const Kratos
 }
 
 Matrix GeometryUtilities::CurvatureTensor(const NodeType& rNode, const Kratos::GlobalPointer<Kratos::Condition> pElement) {
-    Kratos::Point::CoordinatesArrayType LocalPoint(2);
+    Kratos::Point::CoordinatesArrayType LocalPoint = ZeroVector(3);
     GeometryUtilities::LocalPointInElement(rNode, pElement, LocalPoint);
 
     Vector g_1 = ZeroVector(3);

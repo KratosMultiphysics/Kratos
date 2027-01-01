@@ -332,7 +332,7 @@ public:
 
         for (IndexType i = 0; i < NumberOfShapeFunctionDerivatives - 1; ++i) {
             const IndexType num_derivatives = (2 + i) * (3 + i) / 2;
-            shape_function_derivatives[i].resize(num_nonzero_cps, num_derivatives);
+            shape_function_derivatives[i].resize(num_nonzero_cps, num_derivatives, true);
         }
 
         // Get integration points from surface
@@ -427,7 +427,7 @@ public:
 
         for (IndexType i = 0; i < NumberOfShapeFunctionDerivatives - 1; ++i) {
             const IndexType num_derivatives = (2 + i) * (3 + i) / 2;
-            shape_function_derivatives[i].resize(num_nonzero_cps, num_derivatives);
+            shape_function_derivatives[i].resize(num_nonzero_cps, num_derivatives, true);
         }
 
         // Get integration points from surface

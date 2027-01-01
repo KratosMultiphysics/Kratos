@@ -115,8 +115,8 @@ public:
     */
     void Initialize(SparseMatrixType& rA, VectorType& rX, VectorType& rB) override
     {
-        mDiagonal.resize(TSparseSpaceType::Size(rX));
-        mTemp.resize(TSparseSpaceType::Size(rX));
+        mDiagonal.resize(TSparseSpaceType::Size(rX), true);
+        mTemp.resize(TSparseSpaceType::Size(rX), true);
 
         const DataType zero = DataType();
 

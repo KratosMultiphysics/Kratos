@@ -46,7 +46,7 @@ array_1d<double, props_size> MakePropsVector(const Vector& rUMatParameters)
         << "Number of UMAT_PARAMETERS (" << rUMatParameters.size()
         << ") exceeds the maximum number of " << props_size << "\n";
 
-    auto result = array_1d<double, props_size>{props_size, 0.0};
+    array_1d<double, props_size> result = ZeroVector(props_size);
     std::copy(rUMatParameters.begin(), rUMatParameters.end(), result.begin());
     return result;
 }

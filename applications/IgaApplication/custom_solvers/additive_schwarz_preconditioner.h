@@ -280,7 +280,7 @@ private:
         }
 
         DenseMatrixType M2;
-        M2.resize(local_size, local_size);
+        M2.resize(local_size, local_size, false);
         for( IndexType i = 0; i < local_size; ++i){
             for( IndexType j = 0; j < local_size; ++j){
                 M2(i,j) = rA(rEquationId[i],rEquationId[j]);

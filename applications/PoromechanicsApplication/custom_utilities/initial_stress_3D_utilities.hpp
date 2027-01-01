@@ -291,7 +291,7 @@ protected:
             // Interpolation of nodal variables
             std::vector<Vector> ComponentsNodalVariableVector(6); // voigt_size
             for(int j = 0; j < 6; j++) { // voigt_size
-                ComponentsNodalVariableVector[j].resize(PointsNumber);
+                ComponentsNodalVariableVector[j].resize(PointsNumber, true);
             }
             Vector nodal_initial_stress_vector(6); // voigt_size
             Matrix nodal_initial_stress_tensor(3,3); // dimension

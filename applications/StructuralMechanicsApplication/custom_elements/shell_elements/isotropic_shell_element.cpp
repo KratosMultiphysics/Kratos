@@ -1729,8 +1729,6 @@ void IsotropicShellElement::CalculatePureMembraneDisplacement(
 {
     const unsigned int number_of_nodes = 3;
     //const unsigned int dim = 3;
-    unsigned int MatSize = 18;
-    if(values.size() != MatSize)	values.resize(MatSize,false);
 
     array_1d<double,3> temp_vec, temp_vec1;
     BoundedMatrix<double,3,3> Ttilde, temp, Omega, TE, aux;
@@ -1792,8 +1790,6 @@ void IsotropicShellElement::CalculatePureBendingDisplacement(
 {
     const unsigned int number_of_nodes = 3;
     //const unsigned int dim = 3;
-    unsigned int MatSize = 18;
-    if(values.size() != MatSize)	values.resize(MatSize,false);
 
     array_1d<double,3> temp_vec, temp_vec1;
     BoundedMatrix<double,3,3> Ttilde, temp, Omega, TE, aux;

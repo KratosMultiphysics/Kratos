@@ -538,7 +538,7 @@ public:
         Matrix N(1, num_nonzero_cps);
         DenseVector<Matrix> shape_function_derivatives(NumberOfShapeFunctionDerivatives - 1);
         for (IndexType i = 0; i < NumberOfShapeFunctionDerivatives - 1; i++) {
-            shape_function_derivatives[i].resize(num_nonzero_cps, 1);
+            shape_function_derivatives[i].resize(num_nonzero_cps, 1, true);
         }
 
         for (IndexType i = 0; i < rIntegrationPoints.size(); ++i)

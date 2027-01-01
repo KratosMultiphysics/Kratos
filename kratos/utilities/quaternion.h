@@ -309,7 +309,7 @@ namespace Kratos
 		template<class TVector3>
 		inline void ToRotationVector(TVector3& v)const {
 			if( v.size()!=3 )
-				v.resize(3);
+				v.resize(3, false);
 
 			this->ToRotationVector(v(0), v(1), v(2));
 		}

@@ -862,7 +862,7 @@ public:
 	}
       }
 
-      V = trans(V);
+      V = Matrix(trans(V));
 
       // *******************//
 
@@ -1705,13 +1705,13 @@ public:
     }
 
 
-  inline static VectorType range(const unsigned int start,  const unsigned int end)
+  inline static DenseVector<unsigned int> range(const unsigned int start,  const unsigned int end)
   {
     int size = end-start;
     if(size<0)
       KRATOS_ERROR<<" range out of bounds start:"<<start<<" end:"<<end<<std::endl;
 
-    VectorType b(size);
+    DenseVector<unsigned int> b(size);
 
     for(int i = 0; i<size; ++i)
       b[i] = start + i;
@@ -1720,7 +1720,7 @@ public:
   }
 
 
-  inline static MatrixType project(const MatrixType& rMatrix, VectorType irange, VectorType jrange)
+  inline static MatrixType project(const MatrixType& rMatrix, const DenseVector<unsigned int>& irange, const DenseVector<unsigned int>& jrange)
   {
 
     MatrixType A(irange.size(), jrange.size());
@@ -1733,7 +1733,7 @@ public:
   }
 
 
-  inline static MatrixType& project(MatrixType& rMatrixA, VectorType irange, VectorType jrange, const MatrixType& rMatrixB)
+  inline static MatrixType& project(MatrixType& rMatrixA, const DenseVector<unsigned int>& irange, const DenseVector<unsigned int>& jrange, const MatrixType& rMatrixB)
   {
 
     for(unsigned int i = 0; i<irange.size(); ++i)

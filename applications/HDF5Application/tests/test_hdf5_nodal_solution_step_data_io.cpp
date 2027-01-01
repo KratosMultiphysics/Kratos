@@ -75,7 +75,7 @@ KRATOS_TEST_CASE_IN_SUITE(HDF5PointsData_ReadNodalResults2, KratosHDF5TestSuite)
 
     for (auto& r_node : r_write_model_part.Nodes())
     {
-        r_node.FastGetSolutionStepValue(DISPLACEMENT) = array_1d<double, 3>(3, r_node.Id() + 0.2345);
+        r_node.FastGetSolutionStepValue(DISPLACEMENT) = array_1d<double, 3>(ScalarVector(3, r_node.Id() + 0.2345));
         r_node.FastGetSolutionStepValue(PRESSURE) = r_node.Id() + 0.2345;
         r_node.FastGetSolutionStepValue(REFINEMENT_LEVEL) = r_node.Id() + 4;
     }
@@ -138,7 +138,7 @@ KRATOS_TEST_CASE_IN_SUITE(HDF5PointsData_ReadNodalResults, KratosHDF5TestSuite)
 
     for (auto& r_node : r_write_model_part.Nodes())
     {
-        r_node.FastGetSolutionStepValue(DISPLACEMENT) = array_1d<double, 3>(3, r_node.Id() + 0.2345);
+        r_node.FastGetSolutionStepValue(DISPLACEMENT) = array_1d<double, 3>(ScalarVector(3, r_node.Id() + 0.2345));
         r_node.FastGetSolutionStepValue(PRESSURE) = r_node.Id() + 0.2345;
         r_node.FastGetSolutionStepValue(REFINEMENT_LEVEL) = r_node.Id() + 4;
     }

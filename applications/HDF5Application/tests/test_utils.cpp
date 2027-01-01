@@ -48,13 +48,13 @@ void AssignValue(TDataType& rValue)
     } else if constexpr(std::is_same_v<TDataType, double>) {
         rValue = 1.2345;
     } else if constexpr(std::is_same_v<TDataType, array_1d<double, 3>>) {
-        rValue = array_1d<double, 3>(3, 1.2345);
+        rValue = array_1d<double, 3>(ScalarVector(3, 1.2345));
     } else if constexpr(std::is_same_v<TDataType, array_1d<double, 4>>) {
-        rValue = array_1d<double, 4>(4, 1.2345);
+        rValue = array_1d<double, 4>(ScalarVector(4, 1.2345));
     } else if constexpr(std::is_same_v<TDataType, array_1d<double, 6>>) {
-        rValue = array_1d<double, 6>(6, 1.2345);
+        rValue = array_1d<double, 6>(ScalarVector(6, 1.2345));
     } else if constexpr(std::is_same_v<TDataType, array_1d<double, 9>>) {
-        rValue = array_1d<double, 9>(9, 1.2345);
+        rValue = array_1d<double, 9>(ScalarVector(9, 1.2345));
     } else if constexpr(std::is_same_v<TDataType, Kratos::Vector>) {
         rValue = ScalarVector(2, 1.2345);
     } else if constexpr(std::is_same_v<TDataType, Kratos::Matrix>) {
@@ -226,7 +226,7 @@ HDF5::File::Vector<array_1d<double,3>> TestVector(std::size_t n)
 {
     HDF5::File::Vector<array_1d<double,3>> vec(n);
     for (std::size_t i = 0; i < n; ++i)
-        vec(i) = array_1d<double,3>(3, i);
+        vec(i) = array_1d<double,3>(ScalarVector(3, i));
     return vec;
 }
 

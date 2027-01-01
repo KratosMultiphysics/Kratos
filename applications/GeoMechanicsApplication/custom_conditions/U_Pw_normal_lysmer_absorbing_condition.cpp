@@ -288,9 +288,9 @@ void UPwLysmerAbsorbingCondition<TDim, TNumNodes>::GetNeighbourElementVariables(
         KRATOS_ERROR << "Condition: " << this->Id() << " does not have neighbour elements" << std::endl;
     }
 
-    rVariables.EcNodes.resize(TNumNodes);
-    rVariables.GNodes.resize(TNumNodes);
-    rVariables.rhoNodes.resize(TNumNodes);
+    rVariables.EcNodes.resize(TNumNodes, true);
+    rVariables.GNodes.resize(TNumNodes, true);
+    rVariables.rhoNodes.resize(TNumNodes, true);
 
     // only get values from first neighbour
     Element& r_neighbour_element = neighbour_elements[0];

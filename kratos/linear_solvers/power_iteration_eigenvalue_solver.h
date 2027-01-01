@@ -197,7 +197,7 @@ public:
         RandomInitializeUtility<double>::RandomInitialize(K, y);
 
         if(Eigenvalues.size() < 1)
-            Eigenvalues.resize(1, 0.0);
+            Eigenvalues.resize(1, false);
 
         // Starting with first step
         double beta = 0.0;
@@ -245,7 +245,7 @@ public:
         Eigenvalues[0] = rho;
 
         if((Eigenvectors.size1() < 1) || (Eigenvectors.size2() < size))
-            Eigenvectors.resize(1,size);
+            Eigenvectors.resize(1,size, true);
 
         for(SizeType i = 0 ; i < size ; i++)
             Eigenvectors(0,i) = y[i];

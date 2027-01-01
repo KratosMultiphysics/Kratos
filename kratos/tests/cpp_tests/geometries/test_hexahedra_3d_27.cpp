@@ -90,7 +90,7 @@ KRATOS_TEST_CASE_IN_SUITE(Hexahedra3D27Jacobian, KratosCoreGeometriesFastSuite)
 
     KRATOS_EXPECT_MATRIX_NEAR(J, expected_J, TOLERANCE);
 
-    KRATOS_EXPECT_NEAR(geom->DeterminantOfJacobian(array_1d<double,3>(3, 0.0)), 0.125, TOLERANCE);
+    KRATOS_EXPECT_NEAR(geom->DeterminantOfJacobian(array_1d<double,3>(ZeroVector(3))), 0.125, TOLERANCE);
 
     Hexa27GeometryType::JacobiansType integration_point_jacobians;
     geom->Jacobian(integration_point_jacobians);

@@ -397,11 +397,11 @@ void MasterSlaveConstraintAssembler<TSparse,TDense>::Initialize(typename TSparse
     // Compute the transposed matrix of the global relation matrix
     {
         // Initialize independent RHS.
-        mpImpl->mDependentSystem.value().mRhs.resize(mpImpl->mMasterSlaveRelations.size2());
+        mpImpl->mDependentSystem.value().mRhs.resize(mpImpl->mMasterSlaveRelations.size2(), true);
         TSparse::SetToZero(mpImpl->mDependentSystem.value().mRhs);
 
         // Initialize independent solution.
-        mpImpl->mDependentSystem.value().mSolution.resize(mpImpl->mMasterSlaveRelations.size2());
+        mpImpl->mDependentSystem.value().mSolution.resize(mpImpl->mMasterSlaveRelations.size2(), true);
         TSparse::SetToZero(mpImpl->mDependentSystem.value().mSolution);
 
         // Storage for an intermediate matrix transpose(relation_matrix) * lhs_matrix
@@ -547,7 +547,7 @@ void MasterSlaveConstraintAssembler<TSparse,TDense>::ComputeIndependentSolution(
     TSparse::SetToZero(rhs);
 
     typename TSparse::VectorType tmp;
-    tmp.resize(rSolution.size());
+    tmp.resize(rSolution.size(), true);
     TSparse::Copy(rSolution, tmp);
 
     /// @todo TSparse::UnaliasedAdd(tmp, static_cast<TSparse::DataType>(-1), where are the master-slave constraint gaps?)

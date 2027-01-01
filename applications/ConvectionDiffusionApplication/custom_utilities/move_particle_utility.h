@@ -158,7 +158,7 @@ namespace Kratos
 					ModelPart::ElementsContainerType::iterator ielem = ielembegin+ii;
 
 					double mElemSize;
-					array_1d<double,3> Edge(3,0.0);
+					array_1d<double,3> Edge = ZeroVector(3);
 					Edge = ielem->GetGeometry()[1].Coordinates() - ielem->GetGeometry()[0].Coordinates();
 					mElemSize = Edge[0]*Edge[0];
 					for (unsigned int d = 1; d < TDim; d++)
