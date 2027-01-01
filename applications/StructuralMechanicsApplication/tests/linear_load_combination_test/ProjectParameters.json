@@ -47,33 +47,35 @@
                 "name" : "static_scheme",
                 "echo_level" : 0,
                 "build_settings": {
-                "name": "elimination_builder"
+                "name": "block_builder"
                 }
             },
             "process_combinations": {
-                "load_processes": [
+                "load_cases": [
                     {
-                        "process_id": "lc1",
-                        "python_module" : "assign_vector_by_direction_to_condition_process",
-                        "kratos_module" : "KratosMultiphysics",
-                        "check"         : "DirectorVectorNonZero direction",
-                        "process_name"  : "ApplyVectorByDirectionToConditionProcess",
-                        "Parameters": {
+                        "load_case_id": "lc1",
+                        "processes": [{
+                            "python_module" : "assign_vector_by_direction_to_condition_process",
+                            "kratos_module" : "KratosMultiphysics",
+                            "check"         : "DirectorVectorNonZero direction",
+                            "process_name"  : "ApplyVectorByDirectionToConditionProcess",
+                            "Parameters": {
                             "model_part_name" : "Structure.xForce_Node1",
                             "variable_name"   : "POINT_LOAD",
                             "interval" : [0.0, "End"],
                             "modulus"         : 1.0,
                             "direction"       : [1,0.0,0.0]
                         }
-                        
+                        }] 
                     },
                     {
-                        "process_id": "lc2",
-                        "python_module" : "assign_vector_by_direction_to_condition_process",
-                        "kratos_module" : "KratosMultiphysics",
-                        "check"         : "DirectorVectorNonZero direction",
-                        "process_name"  : "ApplyVectorByDirectionToConditionProcess",
-                        "Parameters": {
+                        "load_case_id": "lc2",
+                        "processes": [{
+                            "python_module" : "assign_vector_by_direction_to_condition_process",
+                            "kratos_module" : "KratosMultiphysics",
+                            "check"         : "DirectorVectorNonZero direction",
+                            "process_name"  : "ApplyVectorByDirectionToConditionProcess",
+                            "Parameters": {
                             "model_part_name" : "Structure.xForce_Node2",
                             "variable_name"   : "POINT_LOAD",
                             "interval" : [0.0, "End"],
@@ -81,7 +83,40 @@
                             "direction"       : [1.0,0.0,0.0]
                         }
                         
-                    }],
+                    }] 
+                    },
+                    {
+                        "load_case_id": "lc3",
+                        "processes": [
+                            {
+                            "python_module" : "assign_vector_by_direction_to_condition_process",
+                            "kratos_module" : "KratosMultiphysics",
+                            "check"         : "DirectorVectorNonZero direction",
+                            "process_name"  : "ApplyVectorByDirectionToConditionProcess",
+                            "Parameters": {
+                            "model_part_name" : "Structure.xForce_Node1",
+                            "variable_name"   : "POINT_LOAD",
+                            "interval" : [0.0, "End"],
+                            "modulus"         : 1.0,
+                            "direction"       : [1,0.0,0.0]
+                        }
+                        },                            
+                            {
+                            "python_module" : "assign_vector_by_direction_to_condition_process",
+                            "kratos_module" : "KratosMultiphysics",
+                            "check"         : "DirectorVectorNonZero direction",
+                            "process_name"  : "ApplyVectorByDirectionToConditionProcess",
+                            "Parameters": {
+                            "model_part_name" : "Structure.xForce_Node2",
+                            "variable_name"   : "POINT_LOAD",
+                            "interval" : [0.0, "End"],
+                            "modulus"         : 1.0,
+                            "direction"       : [1.0,0.0,0.0]
+                        }
+                        
+                    }] 
+                    }
+                    ],
                 "fixity_processes": [{
                     "process_id" : "fix1",
                     "python_module" : "assign_vector_variable_process",
@@ -175,7 +210,7 @@
                     "combination_id" : 12,
                     "combination_factor" : 10.0,
                     "loads" : [
-                        {"load_process_id" : "lc2", "load_factor" : 1.0}
+                        {"load_case_id" : "lc2", "load_factor" : 1.0}
                     ]
                 }
             ]},
@@ -193,13 +228,6 @@
                 "rotation_dofs": false,
                 "volumetric_strain_dofs": false
                 },
-            "future_scheme_settings" : {
-                "name" : "static_scheme",
-                "echo_level" : 0,
-                "build_settings": {
-                "name": "elimination_builder"
-                }
-            },
             "processes": {},
             "output_processes": {}
         }
@@ -223,7 +251,7 @@
                     "combination_id" : 4,
                     "combination_factor" : 10.0,
                     "loads" : [
-                        {"load_process_id" : "lc1", "load_factor" : 1.0}
+                        {"load_case_id" : "lc1", "load_factor" : 1.0}
                     ]
                 }
             ]},
@@ -241,13 +269,6 @@
                 "rotation_dofs": false,
                 "volumetric_strain_dofs": false
                 },
-            "future_scheme_settings" : {
-                "name" : "static_scheme",
-                "echo_level" : 0,
-                "build_settings": {
-                "name": "elimination_builder"
-                }
-            },
             "processes": {},
             "output_processes": {}
         }
