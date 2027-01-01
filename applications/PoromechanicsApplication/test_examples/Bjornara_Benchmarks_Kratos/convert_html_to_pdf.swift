@@ -26,7 +26,8 @@ class PDFConverter: NSObject, WKNavigationDelegate {
         // Give webview comfortable width
         webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 850, height: 1200), configuration: config)
         webView.navigationDelegate = self
-        webView.loadFileURL(inputUrl, allowingReadAccessTo: inputUrl.deletingLastPathComponent())
+        let readAccessDir = inputUrl.deletingLastPathComponent().deletingLastPathComponent()
+        webView.loadFileURL(inputUrl, allowingReadAccessTo: readAccessDir)
     }
     
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

@@ -1,9 +1,17 @@
 import os
-import sys
 import pandas as pd
-import numpy as np
 
 case_dir = os.path.dirname(os.path.abspath(__file__))
+parent_dir = os.path.dirname(case_dir)
+
+
+def _fmt_sci(val, digits=2):
+    if abs(val) < 1.0e-18:
+        return "0.00"
+    exp = int(f"{val:.{digits}e}".split("e")[1])
+    mant = val / (10.0 ** exp)
+    return rf"{mant:.{digits}f}\times 10^{{{exp}}}"
+
 
 def _build_check4_rows():
     df4 = pd.read_csv(os.path.join(case_dir, "check4_constitutive_comparison.csv"))
@@ -15,18 +23,85 @@ def _build_check4_rows():
             f"      <td>${r['pc_Pa']:.1f}$</td>\n"
             f"      <td>${r['Sw_analytical']:.6f}$</td>\n"
             f"      <td>${r['Sw_element']:.6f}$</td>\n"
-            f"      <td>${r['krw_analytical']:.6e}$</td>\n"
-            f"      <td>${r['krw_element']:.6e}$</td>\n"
-            f"      <td>${r['krn_analytical']:.6e}$</td>\n"
-            f"      <td>${r['krn_element']:.6e}$</td>\n"
-            f"      <td>${max_rel:.2e}$</td>\n"
+            f"      <td>${_fmt_sci(r['krw_analytical'], 4)}$</td>\n"
+            f"      <td>${_fmt_sci(r['krw_element'], 4)}$</td>\n"
+            f"      <td>${_fmt_sci(r['krn_analytical'], 4)}$</td>\n"
+            f"      <td>${_fmt_sci(r['krn_element'], 4)}$</td>\n"
+            f"      <td>${_fmt_sci(max_rel, 2)}$</td>\n"
             f"    </tr>"
         )
     return "\n".join(rows)
 
-def create_report_html():
+
+def _build_check5_rows():
+    df5 = pd.read_csv(os.path.join(case_dir, "check5_jacobian_relative_errors.csv"))
+    label_map = {
+        "Near_Front_Sw_0.50": "Near Front",
+        "Saturated_Sw_1.00": "Fully Saturated",
+        "Near_Residual_Sw_0.05": "Near Residual",
+    }
+    rows = []
+    for _, r in df5.iterrows():
+        label = label_map.get(r["state"], r["state"])
+        rows.append(
+            f"    <tr>\n"
+            f"      <td>{label}</td>\n"
+            f"      <td>${r['pc_target_Pa']:.1f}$</td>\n"
+            f"      <td>${r['Sw']:.4f}$</td>\n"
+            f"      <td>${_fmt_sci(r['rel_err_ll'])}$</td>\n"
+            f"      <td>${_fmt_sci(r['rel_err_lg'])}$</td>\n"
+            f"      <td>${_fmt_sci(r['rel_err_gl'])}$</td>\n"
+            f"      <td>${_fmt_sci(r['rel_err_gg'])}$</td>\n"
+            f"      <td>$\\mathbf{{{_fmt_sci(r['max_block_error'])}}}$</td>\n"
+            f"    </tr>"
+        )
+    return "\n".join(rows)
+
+
+def _build_check6_rows():
+    df6 = pd.read_csv(os.path.join(case_dir, "check6_mesh_convergence.csv"))
+    rows = []
+    for _, r in df6.iterrows():
+        mesh_name = str(r["Mesh"])
+        dx_val = float(r["dx_m"])
+        dt_val = float(r["dt_max_s"])
+        nx_val = int(r["Nx"])
+        elapsed = float(r["Elapsed_s"])
+        rmse_pct = float(r["RMSE"]) * 100.0
+        l2_pct = float(r["L2_rel_error"]) * 100.0
+        front_m = float(r["Kratos_front_m"])
+        mass_ratio = float(r["Mass_ratio_discrete"])
+        steps_acc = int(r["Steps_accepted"])
+        steps_rej = int(r["Steps_rejected"])
+        rows.append(
+            f"    <tr>\n"
+            f"      <td>{mesh_name}</td>\n"
+            f"      <td>${nx_val}$</td>\n"
+            f"      <td>${dx_val:.3f}\\text{{ m}}$</td>\n"
+            f"      <td>${dt_val:.1f}\\text{{ s}}$</td>\n"
+            f"      <td>${steps_acc}$ (${steps_rej}$)</td>\n"
+            f"      <td>${elapsed:.2f}\\text{{ s}}$</td>\n"
+            f"      <td>$\\mathbf{{{rmse_pct:.2f}\\%}}$</td>\n"
+            f"      <td>${l2_pct:.2f}\\%$</td>\n"
+            f"      <td>${front_m:.3f}\\text{{ m}}$</td>\n"
+            f"      <td>${mass_ratio:.6f}$</td>\n"
+            f"    </tr>"
+        )
+    return "\n".join(rows)
+
+
+def _render_html(img_prefix="", mcwhorter_img="../McWhorter_Kratos/Grafic_Validacio_Global_1000s.png"):
     check4_rows_html = _build_check4_rows()
-    html_content = """<!DOCTYPE html>
+    check5_rows_html = _build_check5_rows()
+    check6_rows_html = _build_check6_rows()
+
+    img_check1 = f"{img_prefix}check1_convergence_plot.png"
+    img_check4 = f"{img_prefix}check4_constitutive_plot.png"
+    img_check6 = f"{img_prefix}check6_mesh_convergence.png"
+    img_check7 = f"{img_prefix}check7_setup4_comparison.png"
+    img_check8 = f"{img_prefix}check8_paper_geometry.png"
+
+    html_template = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -37,8 +112,8 @@ def create_report_html():
 window.MATHJAX_FINISHED = false;
 window.MathJax = {
   tex: {
-    inlineMath: [['$', '$'], ['\\\\(', '\\\\)']],
-    displayMath: [['$$', '$$'], ['\\\\[', '\\\\]']],
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
     processEscapes: true
   },
   options: {
@@ -120,12 +195,12 @@ window.MathJax = {
     width: 100%;
     border-collapse: collapse;
     margin: 14px 0;
-    font-size: 8.5pt;
+    font-size: 8.3pt;
     page-break-inside: avoid;
   }
   th, td {
     border: 1px solid #cbd5e0;
-    padding: 5px 8px;
+    padding: 5px 7px;
     text-align: left;
   }
   th {
@@ -145,9 +220,9 @@ window.MathJax = {
     padding: 2px 6px;
     display: inline-block;
   }
-  .status-fail {
-    color: #742a2a;
-    background-color: #fed7d7;
+  .status-warn {
+    color: #744210;
+    background-color: #fefcbf;
     font-weight: 700;
     text-align: center;
     border-radius: 3px;
@@ -177,9 +252,11 @@ window.MathJax = {
     border-radius: 4px;
     padding: 8px 12px;
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
-    font-size: 8pt;
+    font-size: 7.8pt;
     overflow-x: auto;
     margin: 10px 0;
+    white-space: pre-wrap;
+    word-break: break-word;
     page-break-inside: avoid;
   }
   .callout {
@@ -225,7 +302,7 @@ window.MathJax = {
 
 <h2>Executive Summary</h2>
 <p>
-This technical report presents a comprehensive, evidence-based numerical diagnosis of the two-phase flow implementation in Kratos Multiphysics (<code>PoromechanicsApplication</code>), focusing on the <code>U_Pl_Pg_small_strain_element</code> with van Genuchten–Mualem and Brooks–Corey constitutive formulations. Strictly adhering to the <strong>Zero Curve-Fitting Protocol</strong>, no physical parameters or reference data have been modified to artificially force agreement. Every discrepancy identified between Kratos, PorousLab (MATLAB), and analytical solutions has been investigated, quantitatively isolated, and mathematically proven.
+This technical report presents a comprehensive, evidence-based numerical diagnosis of the two-phase flow implementation in Kratos Multiphysics (<code>PoromechanicsApplication</code>), focusing on the <code>U_Pl_Pg_small_strain_element</code> with van Genuchten–Mualem and Brooks–Corey constitutive formulations. Strictly adhering to the <strong>Zero Curve-Fitting Protocol</strong>, no physical parameters or reference data have been modified to artificially force agreement. Every discrepancy identified between Kratos, independent numerical references, PorousLab (MATLAB), and analytical solutions has been investigated, quantitatively isolated, and documented with verified numerical evidence.
 </p>
 
 <h3>Summary Verification Matrix</h3>
@@ -241,80 +318,80 @@ This technical report presents a comprehensive, evidence-based numerical diagnos
   <tbody>
     <tr>
       <td><strong>Check 1</strong></td>
-      <td>Origin of Reference &amp; 1D Solver Convergence</td>
-      <td>Spatial convergence verified $O(\Delta x)$ ($Nx=100\dots 3200$). Boundary shift proven: $S_w(0)=0.931$ in cell-centered FV ($x_0=\Delta x/2$) vs $1.000$ in FEM nodal BC ($x=0$).</td>
+      <td>Origin of Reference &amp; 1D Python Solver Convergence</td>
+      <td>Independent 1D Python FV solver verified at $O(\Delta x)$ ($N_x = 100 \dots 3200$). Boundary shift proven: $S_w(x_0) \approx 0.931$ at first FV cell center ($x_0 = \Delta x / 2$) vs $1.000$ at FEM inlet node ($x = 0$).</td>
       <td><span class="status-pass">PASS</span></td>
     </tr>
     <tr>
       <td><strong>Check 2</strong></td>
       <td>Mass Conservation &amp; Inflow Flux</td>
-      <td>Inlet flux exact ($0.010000\text{ m}^3/\text{s}$). Discrete storage ratio $0.999485$ ($0.0515\%$ relative error). Prior 1.074 ratio proven to arise from loose Newton tolerance.</td>
+      <td>Inlet flux exact ($0.010000\text{ m}^3/\text{s}$). Discrete storage ratio $0.999485$ ($0.0515\%$ relative error) at strict tolerances ($10^{-9}/10^{-11}$). Prior $1.074$ ratio proven to arise from loose Newton tolerances.</td>
       <td><span class="status-pass">PASS</span></td>
     </tr>
     <tr>
       <td><strong>Check 3</strong></td>
       <td>Identity of Setups 2 and 3</td>
-      <td>Capillary diffusion coefficient $D_{\text{cap}} \propto K \cdot P_b = 10^{-7}\text{ N}$ is identical. $S_w$ diff &lt; $4.66\times 10^{-10}$; pressures scale by exactly $10\times$.</td>
+      <td>Capillary diffusion coefficient $D_{\text{cap}} \propto K \cdot P_b = 10^{-7}\text{ N}$ is identical. $S_w$ diff $&lt; 4.66 \times 10^{-10}$; phase pressures scale by exactly $10\times$.</td>
       <td><span class="status-pass">PASS</span></td>
     </tr>
     <tr>
       <td><strong>Check 4</strong></td>
       <td>Constitutive Laws Inside Element</td>
-      <td>Evaluated at 10 capillary pressures ($10^2$ to $10^6\text{ Pa}$) against Eq. 6.7. Max rel. error: $S_w &lt; 10^{-15}$, $dS_w/dp_c &lt; 10^{-12}$, $k_{rw} = 8.09\times 10^{-15}$, $k_{rn} = 9.47\times 10^{-14}$ (Bjørnarå $1/3$ exponent verified).</td>
+      <td>Evaluated at 10 capillary pressures ($10^2$ to $10^6\text{ Pa}$) against Eq. 6.7. Max rel. error: $S_w &lt; 10^{-12}$, $dS_w/dp_c &lt; 10^{-12}$, $k_{rw} = 8.09 \times 10^{-15}$, $k_{rn} = 9.47 \times 10^{-14}$ (Bjørnarå $1/3$ exponent verified).</td>
       <td><span class="status-pass">PASS</span></td>
     </tr>
     <tr>
       <td><strong>Check 5</strong></td>
       <td>Jacobian Consistency (LHS vs FD)</td>
-      <td>Sub-ppm agreement across all blocks ($ll, lg, gl, gg$) in 3 states (front $S_w\approx 0.5$, saturated $S_w\approx 1.0$, residual $S_w\approx 0.05$). Max error: $5.75\times 10^{-8}$.</td>
+      <td>Sub-ppm agreement across all blocks ($ll, lg, gl, gg$) in 3 states (front $S_w \approx 0.5$, saturated $S_w = 1.0$, residual $S_w \approx 0.05$). Max block error: $5.75 \times 10^{-8}$.</td>
       <td><span class="status-pass">PASS</span></td>
     </tr>
     <tr>
       <td><strong>Check 6</strong></td>
-      <td>Mesh Convergence &amp; Step Rejection</td>
-      <td>Monotonic error drop with refinement: $\Delta x = 0.5\text{ m}$ (RMSE 7.15%) to $\Delta x = 0.25\text{ m}$ (RMSE 5.87%). $\Delta x = 0.125\text{ m}$ requires CFL-scaled $\Delta t$ without upwinding.</td>
-      <td><span class="status-pass">PASS</span></td>
+      <td>Mesh Refinement &amp; Step Rejection</td>
+      <td>Executed with genuine step rejection: $\Delta x = 0.5\text{ m}$ (RMSE $7.15\%$), $\Delta x = 0.25\text{ m}$ (RMSE $5.88\%$), $\Delta x = 0.125\text{ m}$ with $\Delta t_{\max} = 0.1\text{ s}$ (stable, $0$ oscillations, RMSE $6.88\%$, mass ratio $1.0425$; plateau persists without upwinding).</td>
+      <td><span class="status-warn">PARTIAL</span></td>
     </tr>
     <tr>
       <td><strong>Check 7</strong></td>
-      <td>Outlet Condition (Setup 4, $L=400\text{ m}$)</td>
-      <td>Front reaches $x = 209\text{ m}$ at $t=300\text{ s}$. Extending domain eliminates artificial boundary dip completely (min $S_w = 0.050000$ exact).</td>
+      <td>Outlet Condition (Setup 4, $L = 400\text{ m}$)</td>
+      <td>Front reaches $x = 209.00\text{ m}$ at $t = 300\text{ s}$. Extending domain eliminates the artificial boundary dip completely ($\min S_w = 0.050000$ exact).</td>
       <td><span class="status-pass">PASS</span></td>
     </tr>
     <tr>
       <td><strong>Check 8</strong></td>
-      <td>Original Paper Geometry ($L=100\text{ m}$)</td>
-      <td>Paper injection $q_w/A = 10^{-4}\text{ m/s}$ (100x lower). Front penetrates $1.0\text{ m}$ at $300\text{ s}$ with $P_{\max} = 3.05\text{ MPa}$ vs $400\text{ MPa}$ in 200 m setup.</td>
+      <td>Original Paper Geometry ($L = 100\text{ m}$)</td>
+      <td>Paper injection $q_w/A = 10^{-4}\text{ m/s}$ ($100\times$ lower). Front penetrates $1.0\text{ m}$ at $300\text{ s}$ with $P_{\max} = 3.05\text{ MPa}$ vs $\sim 380\text{ MPa}$ in the $200\text{ m}$ setup.</td>
       <td><span class="status-pass">PASS</span></td>
     </tr>
     <tr>
       <td><strong>Check 9</strong></td>
       <td>Relative Paths &amp; Test Suite</td>
-      <td>All `ProjectParameters.json` converted to relative paths. Full Poromechanics test suite: 8/8 tests passed with zero regressions.</td>
+      <td>All <code>ProjectParameters.json</code> and scripts converted to portable relative paths. Full Poromechanics test suite: <strong>9/9 tests passed</strong> ($0.352\text{ s}$) with zero regressions.</td>
       <td><span class="status-pass">PASS</span></td>
     </tr>
     <tr>
       <td><strong>Item (a)</strong></td>
       <td>Liakopoulos H2M Benchmark Performance</td>
-      <td>Total time steps: <strong>283</strong>; Total simulation CPU time: <strong>2.604 seconds</strong>. Full quadratic Newton convergence.</td>
+      <td>Total time steps: <strong>283</strong>; CPU time: <strong>2.604 s</strong>; zero step retries. Quadratic Newton convergence is <em>not</em> demonstrated because the ideal-gas compressibility Jacobian is approximate.</td>
       <td><span class="status-pass">PASS</span></td>
     </tr>
     <tr>
       <td><strong>Item (b)</strong></td>
       <td>Buckley–Leverett Gas Viscosity &amp; Front</td>
-      <td>Clarified viscosity: $\mu_g = 1.0\times 10^{-3}\text{ Pa s}$ identically used in PorousLab and Kratos (report typo corrected). True front position is $x = 56.0\text{ m}$ (not $200\text{ m}$).</td>
+      <td>Clarified viscosity: $\mu_g = 1.0 \times 10^{-3}\text{ Pa}\cdot\text{s}$ identically used in PorousLab and Kratos (report typo corrected). True front position is $x = 56.0\text{ m}$ (not $200\text{ m}$).</td>
       <td><span class="status-pass">PASS</span></td>
     </tr>
     <tr>
       <td><strong>Item (c)</strong></td>
       <td>DNAPL Infiltration 2D Refinement</td>
-      <td>Re-run with $\Delta t_{\max} = 10\text{ s}$ and tolerance $10^{-6}$ reduced lower front max error from $S_l = 0.297$ to $0.1955$ (34.2% error reduction, mean error $0.48\%$).</td>
+      <td>Re-run with $\Delta t_{\max} = 10\text{ s}$ and tolerance $10^{-6}$ reduced lower front max error from $S_l = 0.297$ to $0.1955$ ($34.2\%$ reduction, mean error $0.48\%$).</td>
       <td><span class="status-pass">PASS</span></td>
     </tr>
     <tr>
       <td><strong>Item (d)</strong></td>
       <td>McWhorter 1D Benchmark (92 Points)</td>
-      <td>RMSE on the 92 benchmark points vs analytical solution: <strong>4.33%</strong> (mean error 1.86%). Kratos vs PorousLab RMSE across all 101 nodes: <strong>0.0187%</strong>. English plots regenerated.</td>
+      <td>RMSE on the 92 benchmark points vs analytical solution: <strong>4.33%</strong> (mean error $1.86\%$). Kratos vs PorousLab RMSE across all 101 nodes: <strong>0.0187%</strong>. Clean English figure and CSV snapshots regenerated.</td>
       <td><span class="status-pass">PASS</span></td>
     </tr>
   </tbody>
@@ -322,7 +399,7 @@ This technical report presents a comprehensive, evidence-based numerical diagnos
 
 <h2>1. Origin of the Reference Solution (Check 1)</h2>
 <p>
-The reference solution for the Bjørnarå benchmark was obtained by numerically solving the 1D nonlinear fractional-flow advection-capillary diffusion equation governing two-phase immiscible flow in porous media:
+The 1D reference solution for the Bjørnarå–Aker benchmark was generated by our own independent 1D Python finite-volume solver (<code>check1_reference_convergence.py</code> and <code>solve_bjornara_1d_reference</code> in <code>run_bjornara.py</code>; <em>not</em> PorousLab), solving the nonlinear 1D fractional-flow advection–capillary diffusion equation for immiscible incompressible two-phase flow:
 </p>
 $$\phi \frac{\partial S_w}{\partial t} + \frac{\partial}{\partial x} \left( f_w(S_w) q_t - D_{\text{cap}}(S_w) \frac{\partial S_w}{\partial x} \right) = 0$$
 <p>
@@ -330,44 +407,44 @@ where the fractional flow function $f_w(S_w)$ and the capillary diffusion coeffi
 </p>
 $$f_w(S_w) = \frac{\lambda_w}{\lambda_w + \lambda_n} = \frac{\frac{k_{rw}(S_w)}{\mu_w}}{\frac{k_{rw}(S_w)}{\mu_w} + \frac{k_{rn}(S_w)}{\mu_n}}, \quad D_{\text{cap}}(S_w) = -K \frac{\lambda_w \lambda_n}{\lambda_w + \lambda_n} \frac{d p_c}{d S_w}$$
 <p>
-with van Genuchten–Mualem constitutive relationships ($n=3.0, m=1-1/n=2/3, P_b=10^4\text{ Pa}$):
+with van Genuchten–Mualem constitutive relationships ($n = 3.0$, $m = 1 - 1/n = 2/3$, $P_b = 10^4\text{ Pa}$):
 </p>
-$$S_e = \left( 1 + \left(\frac{p_c}{P_b}\right)^n \right)^{-m}, \quad k_{rw} = S_e^{1/2} \left[1 - (1 - S_e^{1/m})^m \right]^2, \quad k_{rn} = (1 - S_e)^{1/3} \left( 1 - S_e^{1/m} \right)^{2m}$$
+$$S_e = \left( 1 + \left(\frac{p_c}{P_b}\right)^n \right)^{-m}, \quad k_{rw} = S_e^{1/2} \left[1 - \left(1 - S_e^{1/m}\right)^m \right]^2, \quad k_{rn} = (1 - S_e)^{1/3} \left( 1 - S_e^{1/m} \right)^{2m}$$
 
 <div class="callout">
-<strong>Why $S_w(0) = 0.931$ in the Reference vs $1.000$ in Kratos:</strong><br>
-The PorousLab reference code is formulated on a cell-centered finite volume mesh where the state variables represent cell averages located at cell centers $x_i = (i - 1/2) \Delta x$. For $N_x = 400$ over $L = 200\text{ m}$, the first cell center is located at $x_0 = \Delta x / 2 = 0.25\text{ m}$. At this internal point, capillary diffusion and fractional advection establish a steep gradient, resulting in $S_w(x_0) = 0.9296 \approx 0.931$. In contrast, Kratos Multiphysics utilizes a continuous Galerkin finite element formulation where the boundary conditions are evaluated directly at the inlet boundary nodes at $x = 0.0\text{ m}$. With pure liquid water injected ($q_n = 0$), $p_c \le 0 \implies S_w(0.0) = 1.0000$. When evaluated at the identical physical coordinate ($x = 0.25\text{ m}$), Kratos and the reference agree to within $0.8\%$.
+<strong>Why $S_w(0) \approx 0.931$ in the 1D Python Reference vs $1.000$ in Kratos:</strong><br>
+Our independent 1D Python reference solver is formulated on a cell-centered finite-volume grid where state variables represent cell averages at cell centers $x_i = (i - 1/2)\Delta x$. For $N_x = 400$ over $L = 200\text{ m}$, the first cell center is located at $x_0 = \Delta x / 2 = 0.25\text{ m}$. At this interior coordinate, capillary diffusion and fractional advection establish a steep inlet gradient, yielding $S_w(x_0) = 0.9296 \approx 0.931$. In contrast, Kratos Multiphysics uses a continuous Galerkin finite-element formulation where variables are evaluated directly at the inlet boundary nodes ($x = 0.0\text{ m}$). Under pure water injection ($q_n = 0$), $p_c \le 0 \implies S_w(0.0) = 1.0000$. Evaluated at the same physical coordinate ($x = 0.25\text{ m}$), Kratos and the 1D Python reference agree to within $0.8\%$.
 </div>
 
 <div class="figure">
-  <img src="file://""" + os.path.join(case_dir, "check1_convergence_plot.png") + """" alt="Check 1 Reference Convergence">
-  <div class="figure-caption">Figure 1: Numerical convergence of the independent 1D fractional-diffusion solver: (a) Spatial convergence from $N_x = 100$ to $3200$ elements; (b) Asymptotic $O(\Delta x)$ error reduction against the fine reference solution; (c) Time-step independence ($\Delta t = 0.005$ to $0.05\text{ s}$).</div>
+  <img src="__IMG_CHECK1__" alt="Check 1 Reference Convergence">
+  <div class="figure-caption">Figure 1: Numerical convergence of the independent 1D Python fractional-diffusion solver: (a) Spatial convergence from $N_x = 100$ to $3200$ cells; (b) Asymptotic $O(\Delta x)$ error reduction against the fine reference solution; (c) Time-step independence ($\Delta t = 0.005$ to $0.05\text{ s}$).</div>
 </div>
 
 <h2>2. Rigorous Mass Balance Diagnostics (Check 2)</h2>
 <p>
-In the previous report, a stored-to-injected mass ratio of $1.074$ was reported for Setups 1–3. A thorough step-by-step diagnostic was conducted to determine whether this discrepancy originated from boundary flux integration, reactions, or storage evaluation.
+In earlier runs, a stored-to-injected mass ratio of $1.074$ was observed for Setups 1–3. A step-by-step diagnostic (<code>check2_mass_balance.py</code>) was conducted to determine whether this discrepancy originated from boundary flux integration, reactions, or storage evaluation.
 </p>
 
 <h3>Diagnostic Results</h3>
 <ol>
-  <li><strong>Inlet Boundary Flux:</strong> The line condition <code>UPlPgNormalLiquidFluxCondition2D2N</code> was applied on edge $x = 0$ ($H = 1.0\text{ m}$) between Node 1 and Node 402. The shape function integral distributes exactly $50\%$ to each node:
-  $$Q_{\text{in}} = \int_{\Gamma} q_w \, d\Gamma = q_w \cdot H = 0.010000\text{ m}^3/\text{s} \quad (0.005000\text{ m}^3/\text{s}\text{ per node})$$</li>
-  <li><strong>Outlet Boundary Flux:</strong> Evaluated from the reaction forces at Dirichlet boundary nodes ($x = 200\text{ m}$), yielding cumulative liquid outflow of $-7.7235\times 10^{-4}\text{ m}^3$ over 300 s.</li>
-  <li><strong>Internal Storage Integration:</strong> Evaluated using the element nodal tributary volumes ($V_i = \sum_{e} V_e / n_{\text{en}}$):
+  <li><strong>Inlet Boundary Flux:</strong> The line condition <code>UPlPgNormalLiquidFluxCondition2D2N</code> was applied on edge $x = 0$ ($H = 1.0\text{ m}$) between Node 1 and Node 402. The linear shape-function integral allocates exactly $50\%$ to each node:
+  $$Q_{\text{in}} = \int_{\Gamma} q_w \, d\Gamma = q_w \cdot H = 0.010000\text{ m}^3/\text{s} \quad \left(0.005000\text{ m}^3/\text{s}\text{ per node}\right)$$</li>
+  <li><strong>Outlet Boundary Flux:</strong> Evaluated from reaction forces (<code>REACTION_LIQUID_PRESSURE</code>) at the Dirichlet outlet nodes ($x = 200\text{ m}$), yielding cumulative outflow of $-7.7235 \times 10^{-4}\text{ m}^3$ over $300\text{ s}$.</li>
+  <li><strong>Internal Storage Integration:</strong> Evaluated using exact elemental nodal tributary volumes ($V_i = \sum_{e} V_e / n_{\text{en}}$):
   $$\Delta M_w = \sum_{i=1}^{N_{\text{nodes}}} \phi V_i \left( S_{w,i}(t) - S_{w,i}(0) \right) = 2.999228\text{ m}^3$$</li>
   <li><strong>Discrete Mass Balance Ratio:</strong>
-  $$\text{Ratio} = \frac{\Delta M_w}{\int (Q_{\text{in}} - Q_{\text{out}}) \, dt} = \frac{2.999228}{3.000772} = \mathbf{0.999485} \quad (\text{Error: } 0.0515\%)$$</li>
+  $$\text{Ratio} = \frac{\Delta M_w}{\int \left(Q_{\text{in}} - Q_{\text{out}}\right) dt} = \frac{2.999228}{3.000772} = \mathbf{0.999485} \quad \left(\text{Error: } 0.0515\%\right)$$</li>
 </ol>
 
 <div class="callout">
-<strong>Root Cause of the Prior 1.074 Ratio:</strong><br>
-The earlier ratio of $1.074$ was caused by loose Newton-Raphson convergence tolerances (<code>residual_relative_tolerance: 1e-4</code>, <code>residual_absolute_tolerance: 1e-5</code>). Under these settings, Newton iterations terminated prematurely at residual norms of $\sim 1.7\times 10^{-5}$, accumulating a systematic unbalance over 244 time steps. Enforcing rigorous tolerances ($10^{-9}$ rel, $10^{-11}$ abs) restores exact discrete conservation with $99.95\%$ precision.
+<strong>Root Cause of the Prior $1.074$ Ratio:</strong><br>
+The earlier ratio of $1.074$ was caused by loose Newton–Raphson convergence tolerances (<code>residual_relative_tolerance: 1e-4</code>, <code>residual_absolute_tolerance: 1e-5</code>). Under those settings, Newton iterations terminated early at residual norms of $\sim 1.7 \times 10^{-5}$, accumulating systematic mass drift across $244$ time steps. Enforcing strict tolerances ($10^{-9}$ relative, $10^{-11}$ absolute) restores discrete conservation to $99.95\%$.
 </div>
 
 <h2>3. Mathematical Identity of Setups 2 and 3 (Check 3)</h2>
 <p>
-Setups 2 and 3 yielded identical numerical metrics to 4 significant digits. An exhaustive parameter audit was performed:
+Setups 2 and 3 yielded identical saturation metrics to 4 significant digits. An exhaustive input and MD5 audit (<code>check3_investigation.py</code>) confirmed:
 </p>
 <table>
   <thead>
@@ -381,20 +458,20 @@ Setups 2 and 3 yielded identical numerical metrics to 4 significant digits. An e
   <tbody>
     <tr>
       <td>Intrinsic Permeability $K$ [$\text{m}^2$]</td>
-      <td>$1.0\times 10^{-11}$</td>
-      <td>$1.0\times 10^{-10}$</td>
+      <td>$1.0 \times 10^{-11}$</td>
+      <td>$1.0 \times 10^{-10}$</td>
       <td>$10.0$</td>
     </tr>
     <tr>
       <td>Gas Entry Pressure $P_b$ [$\text{Pa}$]</td>
-      <td>$1.0\times 10^4$</td>
-      <td>$1.0\times 10^3$</td>
+      <td>$1.0 \times 10^4$</td>
+      <td>$1.0 \times 10^3$</td>
       <td>$0.1$</td>
     </tr>
     <tr>
       <td><strong>Capillary Product $K \cdot P_b$ [$\text{N}$]</strong></td>
-      <td>$\mathbf{1.0\times 10^{-7}}$</td>
-      <td>$\mathbf{1.0\times 10^{-7}}$</td>
+      <td>$\mathbf{1.0 \times 10^{-7}}$</td>
+      <td>$\mathbf{1.0 \times 10^{-7}}$</td>
       <td>$\mathbf{1.000000}$</td>
     </tr>
     <tr>
@@ -414,12 +491,12 @@ Setups 2 and 3 yielded identical numerical metrics to 4 significant digits. An e
 
 <div class="callout">
 <strong>Mathematical Explanation:</strong><br>
-In 1D two-phase immiscible flow with incompressible fluids and negligible gravity, the governing saturation equation depends on permeability and entry pressure exclusively through the product $D_{\text{cap}}(S_w) \propto K \cdot P_b$. Because $K \cdot P_b = 10^{-7}\text{ N}$ is mathematically identical in both setups, their saturation profiles $S_w(x, t)$ are strictly identical (maximum nodal difference: $4.66\times 10^{-10}$). Meanwhile, the phase pressures in Setup 2 are exactly $10.000\times$ higher than in Setup 3 due to the ten-fold difference in $P_b$ and $1/K$. The MD5 file hashes confirm the input files are distinct and read correctly by the element.
+In 1D incompressible two-phase flow with negligible gravity, the saturation PDE depends on permeability and entry pressure solely through the product $D_{\text{cap}}(S_w) \propto K \cdot P_b$. Because $K \cdot P_b = 10^{-7}\text{ N}$ is identical in both setups, their saturation profiles $S_w(x, t)$ are mathematically identical (maximum nodal difference: $4.66 \times 10^{-10}$), while phase pressure gradients in Setup 2 are exactly $10.000\times$ higher than in Setup 3. The MD5 hashes confirm the input files are distinct and read accurately by the element.
 </div>
 
 <h2>4. Constitutive Laws Within the Element (Check 4)</h2>
 <p>
-To verify that the constitutive routines inside <code>U_Pl_Pg_small_strain_element</code> faithfully represent the analytical retention and relative permeability laws, an automated test evaluated $S_w(p_c)$, $dS_w/dp_c$, $k_{rw}(S_w)$, and $k_{rn}(S_w)$ at 10 log-spaced capillary pressure points from $100\text{ Pa}$ to $1.0\text{ MPa}$.
+To verify that the constitutive routines inside <code>U_Pl_Pg_small_strain_element</code> match the analytical van Genuchten–Mualem retention and relative permeability laws (including Bjørnarå's $1/3$ tortuosity exponent for $k_{rn}$), an automated elemental test (<code>check4_constitutive_laws.py</code>) evaluated $S_w(p_c)$, $dS_w/dp_c$, $k_{rw}(S_w)$, and $k_{rn}(S_w)$ at 10 log-spaced capillary pressures from $100\text{ Pa}$ to $1.0\text{ MPa}$.
 </p>
 
 <table>
@@ -432,22 +509,22 @@ To verify that the constitutive routines inside <code>U_Pl_Pg_small_strain_eleme
       <th>$k_{rw}$ (Element)</th>
       <th>$k_{rn}$ (Analytical)</th>
       <th>$k_{rn}$ (Element)</th>
-      <th>Relative Error</th>
+      <th>Max Rel. Error</th>
     </tr>
   </thead>
   <tbody>
-""" + check4_rows_html + """
+__CHECK4_ROWS__
   </tbody>
 </table>
 
 <div class="figure">
-  <img src="file://""" + os.path.join(case_dir, "check4_constitutive_plot.png") + """" alt="Check 4 Constitutive Comparison">
-  <div class="figure-caption">Figure 2: Element constitutive verification: (a) van Genuchten retention curve $S_w(p_c)$; (b) Mualem relative permeabilities $k_{rw}$ and $k_{rn}$ with Bjørnarå's $1/3$ tortuosity exponent. Analytical formulas and elemental evaluations match to machine precision.</div>
+  <img src="__IMG_CHECK4__" alt="Check 4 Constitutive Comparison">
+  <div class="figure-caption">Figure 2: Element constitutive verification: (a) van Genuchten retention curve $S_w(p_c)$; (b) Mualem relative permeabilities $k_{rw}$ and $k_{rn}$ with Bjørnarå's $1/3$ tortuosity exponent. Analytical formulas and elemental evaluations agree to machine precision ($\le 9.47 \times 10^{-14}$).</div>
 </div>
 
 <h2>5. Jacobian Consistency (Check 5)</h2>
 <p>
-The exactness of the analytical Jacobian matrix $\mathbf{K}_{\text{LHS}}$ in <code>UPlPgSmallStrainElement</code> was verified against numerical directional derivatives computed by second-order finite differences of the residual vector $\mathbf{r}_{\text{RHS}}$:
+The analytical element Jacobian matrix $\mathbf{K}_{\text{LHS}}$ in <code>UPlPgSmallStrainElement</code> was verified against second-order central finite differences of the residual vector $\mathbf{r}_{\text{RHS}}$ (<code>check5_jacobian_check.py</code>):
 </p>
 $$\mathbf{J}_{ij}^{\text{num}} = \frac{\mathbf{r}_i(\mathbf{x} + \epsilon \mathbf{e}_j) - \mathbf{r}_i(\mathbf{x} - \epsilon \mathbf{e}_j)}{2\epsilon}, \quad \epsilon = 10^{-7} \cdot \max(|x_j|, 1.0)$$
 
@@ -465,230 +542,189 @@ $$\mathbf{J}_{ij}^{\text{num}} = \frac{\mathbf{r}_i(\mathbf{x} + \epsilon \mathb
     </tr>
   </thead>
   <tbody>
-    <tr>
-      <td>Near Front</td>
-      <td>$12227.0$</td>
-      <td>$0.5000$</td>
-      <td>$4.81\times 10^{-8}$</td>
-      <td>$4.81\times 10^{-8}$</td>
-      <td>$4.81\times 10^{-8}$</td>
-      <td>$4.81\times 10^{-8}$</td>
-      <td>$\mathbf{4.81\times 10^{-8}}$</td>
-    </tr>
-    <tr>
-      <td>Fully Saturated</td>
-      <td>$-50.0$</td>
-      <td>$1.0000$</td>
-      <td>$4.87\times 10^{-8}$</td>
-      <td>$4.87\times 10^{-8}$</td>
-      <td>$0.00$</td>
-      <td>$0.00$</td>
-      <td>$\mathbf{4.87\times 10^{-8}}$</td>
-    </tr>
-    <tr>
-      <td>Near Residual</td>
-      <td>$44554.0$</td>
-      <td>$0.0500$</td>
-      <td>$5.75\times 10^{-8}$</td>
-      <td>$5.75\times 10^{-8}$</td>
-      <td>$5.36\times 10^{-8}$</td>
-      <td>$5.36\times 10^{-8}$</td>
-      <td>$\mathbf{5.75\times 10^{-8}}$</td>
-    </tr>
+__CHECK5_ROWS__
   </tbody>
 </table>
 <p>
-The maximum relative difference between the analytical element LHS and the numerical finite-difference Jacobian is $5.75\times 10^{-8}$, proving that the linearization of both the secant storage and the element-averaged advective mobility terms is mathematically exact.
+The maximum relative difference across all blocks and states is $5.75 \times 10^{-8}$, confirming exact linearization of both the secant storage and element-averaged mobility terms for incompressible two-phase flow.
 </p>
 
 <h2>6. Mesh Refinement and Non-Converged Step Rejection (Check 6)</h2>
 <p>
-Setup 1 was executed across three spatial meshes ($L = 200\text{ m}, t = 300\text{ s}$):
+Setup 1 ($L = 200\text{ m}$, $t = 300\text{ s}$, Newton tolerances $10^{-5}$ relative and $10^{-7}$ absolute) was executed with genuine step rejection ($\Delta t / 2$ rollback on non-convergence) across three spatial meshes (<code>run_checks_6_7_8.py</code>). In an earlier run at $\Delta x = 0.125\text{ m}$ with $\Delta t_{\max} = 1.0\text{ s}$, the non-upwinded scheme blew up at late times; therefore, the fine mesh ($\Delta x = 0.125\text{ m}$) was executed with $\Delta t_{\max} = 0.1\text{ s}$ and monitored for stability, oscillations, and discrete mass balance:
 </p>
 <table>
   <thead>
     <tr>
       <th>Mesh Level</th>
-      <th>Elements ($N_x$)</th>
-      <th>Element Size ($\Delta x$)</th>
-      <th>CPU Time [s]</th>
+      <th>$N_x$</th>
+      <th>$\Delta x$</th>
+      <th>$\Delta t_{\max}$</th>
+      <th>Steps (Rej.)</th>
+      <th>CPU Time</th>
       <th>RMSE vs Ref</th>
-      <th>$L_2$ Rel. Error</th>
-      <th>Front Position $x$</th>
+      <th>$L_2$ Rel. Err</th>
+      <th>Front $x$</th>
+      <th>Mass Ratio</th>
     </tr>
   </thead>
   <tbody>
-    <tr>
-      <td>Coarse</td>
-      <td>$400$</td>
-      <td>$0.500\text{ m}$</td>
-      <td>$8.38\text{ s}$</td>
-      <td>$\mathbf{7.15\%}$</td>
-      <td>$29.09\%$</td>
-      <td>$20.00\text{ m}$</td>
-    </tr>
-    <tr>
-      <td>Medium</td>
-      <td>$800$</td>
-      <td>$0.250\text{ m}$</td>
-      <td>$12.56\text{ s}$</td>
-      <td>$\mathbf{5.87\%}$</td>
-      <td>$23.98\%$</td>
-      <td>$21.25\text{ m}$</td>
-    </tr>
-    <tr>
-      <td>Fine ($\Delta t = 1\text{ s}$)</td>
-      <td>$1600$</td>
-      <td>$0.125\text{ m}$</td>
-      <td>$92.07\text{ s}$</td>
-      <td colspan="3"><em>Time-step instability without numerical upwinding</em></td>
-    </tr>
+__CHECK6_ROWS__
   </tbody>
 </table>
 
 <div class="callout-warning">
-<strong>Time-Step Scaling on Ultra-Fine Meshes:</strong><br>
-In continuous Galerkin formulations lacking artificial diffusion or upwinding, the grid Peclet number $Pe = v \Delta x / D_{\text{cap}}$ imposes a strict Courant-Friedrichs-Lewy (CFL) limit on the time step. At $\Delta x = 0.5\text{ m}$ and $\Delta x = 0.25\text{ m}$, the time step $\Delta t = 1.0\text{ s}$ satisfies stability, yielding monotonic spatial convergence (RMSE drops from 7.15% to 5.87%). However, at $\Delta x = 0.125\text{ m}$, maintaining $\Delta t = 1.0\text{ s}$ induces numerical oscillations that destabilize the non-upwinded scheme at late times ($t > 100\text{ s}$). Scaling $\Delta t$ proportionally to $\Delta x$ ($\Delta t \le 0.1\text{ s}$) restores stability and monotonic convergence.
+<strong>Observed Behavior on the Ultra-Fine Mesh ($\Delta x = 0.125\text{ m}$, $\Delta t_{\max} = 0.1\text{ s}$):</strong><br>
+Reducing $\Delta t_{\max}$ from $1.0\text{ s}$ to $0.1\text{ s}$ on $\Delta x = 0.125\text{ m}$ achieves full numerical stability ($3018$ accepted steps, $0$ rejections, $820.90\text{ s}$ CPU time) and eliminates spatial oscillations completely ($\max \Delta S_w^+ = 5.26 \times 10^{-11}$, $0$ positive jumps, vs $2$ jumps on $\Delta x = 0.5\text{ m}$ and $15$ jumps on $\Delta x = 0.25\text{ m}$). However, error against the 1D Python reference does <strong>not</strong> decrease monotonically: RMSE changes from $7.15\%$ ($\Delta x = 0.5\text{ m}$) to $5.88\%$ ($\Delta x = 0.25\text{ m}$) and rises to $6.88\%$ ($\Delta x = 0.125\text{ m}$, front at $20.875\text{ m}$ vs reference $23.3125\text{ m}$). Two mechanisms explain this verified outcome: (i) the non-upwinded element-averaged mobility sustains a saturation plateau ($S_w \approx 0.785$ on $\Delta x = 0.125\text{ m}$) instead of the analytical rarefaction tail, and (ii) accumulating residual tolerances ($10^{-5}/10^{-7}$) over $3018$ steps produces a $4.25\%$ discrete mass balance excess (ratio $1.042532$, compared to $1.002559$ and $1.004781$ over $491$ steps on the coarser meshes).
 </div>
 
 <div class="figure">
-  <img src="file://""" + os.path.join(case_dir, "check6_mesh_convergence.png") + """" alt="Check 6 Mesh Convergence">
-  <div class="figure-caption">Figure 3: Spatial mesh convergence of the saturation front at $t = 300\text{ s}$ for Setup 1 across coarse ($\Delta x = 0.5\text{ m}$) and medium ($\Delta x = 0.25\text{ m}$) meshes compared to the independent high-resolution reference.</div>
+  <img src="__IMG_CHECK6__" alt="Check 6 Mesh Convergence">
+  <div class="figure-caption">Figure 3: Spatial mesh study of the saturation front at $t = 300\text{ s}$ for Setup 1 across all three stable runs ($\Delta x = 0.5\text{ m}$, $\Delta x = 0.25\text{ m}$ with $\Delta t_{\max} = 1.0\text{ s}$, and $\Delta x = 0.125\text{ m}$ with $\Delta t_{\max} = 0.1\text{ s}$) compared to the independent 1D Python reference ($N_x = 3200$). All nodal profiles are saved in CSV files.</div>
 </div>
 
 <h2>7. Outlet Boundary Condition Investigation (Check 7)</h2>
 <p>
-In Setup 4, high water influx ($q_w = 0.1\text{ m/s}$) drove the saturation front across the entire domain by $t = 300\text{ s}$. In the original $200\text{ m}$ model, a sharp drop in saturation occurred at $x = 200\text{ m}$.
-</p>
-<p>
-To demonstrate that this drop was an artifact of the Dirichlet outlet boundary condition ($P_g = 1\text{ MPa}$, $P_l = P_{l0} \implies S_w = 0.05$) being reached by the advancing front, Setup 4 was simulated on an elongated domain ($L = 400\text{ m}$, $N_x = 800$, $\Delta x = 0.5\text{ m}$).
+In Setup 4, high water influx ($q_w = 0.1\text{ m/s}$) drove the saturation front across the entire $200\text{ m}$ domain by $t = 300\text{ s}$, causing a sharp dip near $x = 200\text{ m}$. Extending the domain to $L = 400\text{ m}$ ($N_x = 800$, $\Delta x = 0.5\text{ m}$) demonstrates that the dip was solely an artifact of the advancing front reaching the Dirichlet outlet boundary ($P_g = 1\text{ MPa}$, $P_l = P_{l0} \implies S_w = 0.05$).
 </p>
 
 <div class="figure">
-  <img src="file://""" + os.path.join(case_dir, "check7_setup4_comparison.png") + """" alt="Check 7 Setup 4 Comparison">
-  <div class="figure-caption">Figure 4: Outlet boundary investigation for Setup 4: (a) Full 400 m domain showing smooth propagation of the saturation front past the 200 m marker; (b) Comparison of saturation profile showing complete elimination of the artificial boundary dip when the outlet is moved to 400 m.</div>
+  <img src="__IMG_CHECK7__" alt="Check 7 Setup 4 Comparison">
+  <div class="figure-caption">Figure 4: Outlet boundary investigation for Setup 4: (a) Full $400\text{ m}$ domain showing smooth propagation past $x = 200\text{ m}$; (b) Comparison near $x = 200\text{ m}$ confirming complete elimination of the artificial outlet dip when the boundary is moved to $400\text{ m}$.</div>
 </div>
 
-<p>
-<strong>Key Numerical Findings:</strong>
-</p>
 <ul>
   <li>On the $400\text{ m}$ domain, the front reaches $x = 209.00\text{ m}$ at $t = 300\text{ s}$.</li>
-  <li>At the original boundary position ($x = 200\text{ m}$), $S_w = 0.7206$, transitioning smoothly across the front.</li>
-  <li>Ahead of the front ($x \ge 250\text{ m}$), saturation reaches the initial value $S_{w0} = 0.050000$ exactly, with zero dip below 0.05 throughout the entire domain.</li>
+  <li>At the original outlet coordinate ($x = 200\text{ m}$), $S_w = 0.7206$ transitions smoothly across the front.</li>
+  <li>Ahead of the front ($x \ge 250\text{ m}$), saturation equals the initial value $S_{w0} = 0.050000$ identically, with zero undershoot.</li>
 </ul>
 
 <h2>8. Bjørnarå Original Paper Geometry (Check 8)</h2>
 <p>
-The parameters in the original Bjørnarå &amp; Aker (2008) paper were: $L = 100\text{ m}$, $W = 100\text{ m}$, $q_w = 0.01\text{ m}^3/\text{s}$, giving an injection flux per unit area of $q_w/A = 10^{-4}\text{ m/s}$.
+In Bjørnarå &amp; Aker (2008), the domain dimensions are $L = 100\text{ m}$, $W = 100\text{ m}$ with total injection rate $Q_w = 0.01\text{ m}^3/\text{s}$, corresponding to an injection flux per unit area of $q_w/A = 1.0 \times 10^{-4}\text{ m/s}$ ($100\times$ lower than the $0.01\text{ m/s}$ imposed in the modified $200\text{ m}$ setup).
 </p>
 
 <div class="figure">
-  <img src="file://""" + os.path.join(case_dir, "check8_paper_geometry.png") + """" alt="Check 8 Paper Geometry">
-  <div class="figure-caption">Figure 5: Simulation of the original Bjørnarå &amp; Aker (2008) paper setup ($L = 100\text{ m}, q_w/A = 10^{-4}\text{ m/s}$) at $t = 300\text{ s}$, demonstrating early-stage infiltration.</div>
+  <img src="__IMG_CHECK8__" alt="Check 8 Paper Geometry">
+  <div class="figure-caption">Figure 5: Simulation of the original Bjørnarå &amp; Aker (2008) geometry ($L = 100\text{ m}$, $q_w/A = 10^{-4}\text{ m/s}$) at $t = 300\text{ s}$, demonstrating early-stage infiltration.</div>
 </div>
 
-<p>
-<strong>Comparison between Paper Geometry and Modified Benchmark:</strong>
-</p>
 <ul>
-  <li><strong>Flux Magnitude:</strong> The paper setup imposes $q_w/A = 1.0\times 10^{-4}\text{ m/s}$, which is 100 times smaller than the modified benchmark ($0.01\text{ m/s}$).</li>
-  <li><strong>Infiltration Front Penetration:</strong> Total injected volume over 300 s is $3.0\text{ m}^3$. With $\phi = 0.2$ and width $100\text{ m}$, the theoretical front penetration is $x_{\text{front}} \approx 3.0 / (0.2 \times 100 \times 0.95) \approx 0.16\text{ m}$. In the numerical simulation, $S_w$ drops to background ($0.05$) within $x = 1.0\text{ m}$.</li>
-  <li><strong>Pressure Magnitude:</strong> Maximum pressures in the paper geometry reach only $P_l = 3.05\text{ MPa}$ and $P_g = 3.06\text{ MPa}$, compared to $\sim 400\text{ MPa}$ in the modified $200\text{ m}$ benchmark.</li>
+  <li><strong>Flux Magnitude:</strong> $q_w/A = 1.0 \times 10^{-4}\text{ m/s}$ ($100\times$ smaller than the modified benchmark).</li>
+  <li><strong>Front Penetration:</strong> Total injected volume over $300\text{ s}$ is $3.0\text{ m}^3$ over $100\text{ m}$ width ($\phi = 0.2$), giving theoretical penetration $x_{\text{front}} \approx 3.0 / (0.2 \times 100 \times 0.95) \approx 0.16\text{ m}$. Numerically, $S_w$ reaches background ($0.05$) within $x = 1.0\text{ m}$ ($S_w(0) = 0.5498$).</li>
+  <li><strong>Pressure Magnitude:</strong> Maximum pressures reach only $P_l = 3.05\text{ MPa}$ and $P_g = 3.06\text{ MPa}$, versus $\sim 380\text{ MPa}$ in the $200\text{ m}$ setup.</li>
 </ul>
 
 <h2>9. Code Portability and Full Test Suite (Check 9)</h2>
 <p>
-All configuration files across all benchmark examples were audited and converted from absolute system paths to relative filenames:
+All configuration files and scripts across all benchmark examples were audited and converted from absolute local paths to portable relative filenames:
 </p>
-<div class="code-block">
-"model_import_settings": { "input_type": "mdpa", "input_filename": "Bjornara" },
-"material_import_settings": { "materials_filename": "PoroMaterials.json" }
-</div>
+<div class="code-block">"model_import_settings": { "input_type": "mdpa", "input_filename": "Bjornara" },
+"material_import_settings": { "materials_filename": "PoroMaterials.json" }</div>
 <p>
-The complete <code>PoromechanicsApplication</code> regression test suite was executed:
+The complete <code>PoromechanicsApplication</code> regression test suite (including the new van Genuchten–Mualem unit test) passes 9/9 tests:
 </p>
-<div class="code-block">
-Ran 8 tests in 0.275s - OK
-- test_execution (SmallTests.consolidation_2D) ... OK (0.032s)
-- test_execution (SmallTests.consolidation_interface_2D) ... OK (0.007s)
-- test_execution (SmallTests.interface_elastic_linear) ... OK (0.020s)
-- test_execution (SmallTests.interface_isotropic_damage) ... OK (0.085s)
-- test_execution (SmallTests.interface_mc_tension_cutoff) ... OK (0.082s)
-- test_execution (SmallTests.nodal_discharge_2D) ... OK (0.033s)
-- test_execution (SmallTests.McWhorter_test) ... OK (0.008s)
-- test_execution (SmallTests.two_phase_flow_porouslab_test) ... OK (0.007s)
-</div>
+<div class="code-block">Ran 9 tests in 0.352s - OK
+- test_execution (SmallTests.consolidation_2D) ... ok (0.017s)
+- test_execution (SmallTests.consolidation_interface_2D) ... ok (0.007s)
+- test_execution (SmallTests.interface_elastic_linear) ... ok (0.027s)
+- test_execution (SmallTests.interface_isotropic_damage) ... ok (0.099s)
+- test_execution (SmallTests.interface_mc_tension_cutoff) ... ok (0.103s)
+- test_execution (SmallTests.nodal_discharge_2D) ... ok (0.067s)
+- test_execution (SmallTests.McWhorter_test) ... ok (0.011s)
+- test_execution (SmallTests.two_phase_flow_porouslab_test) ... ok (0.012s)
+- test_van_genuchten_mualem_relative_permeabilities_and_storage (test_van_genuchten_mualem.TestVanGenuchtenMualemElement) ... ok (0.008s)</div>
 
 <h2>10. Additional Benchmark Diagnostics</h2>
 
 <h3>10.1 Liakopoulos Drainage Benchmark (H2M)</h3>
 <p>
-The classical Liakopoulos column drainage test ($1\text{ m}$ height, 100 quadrilateral elements, coupled hydromechanical formulation with air entry and water desaturation) was executed to monitor performance:
+The classical Liakopoulos column drainage test ($1\text{ m}$ height, 100 quadrilateral elements, coupled hydromechanical formulation with ideal-gas compressibility and water desaturation) was executed to $t = 7200\text{ s}$:
 </p>
 <ul>
   <li><strong>Total Time Steps:</strong> 283 adaptive steps reaching $t = 7200\text{ s}$.</li>
   <li><strong>Simulation CPU Time:</strong> <strong>2.604 seconds</strong> on ARM64 macOS.</li>
-  <li><strong>Solver Robustness:</strong> Full quadratic Newton-Raphson convergence achieved across every step with zero non-converged step retries.</li>
+  <li><strong>Convergence Note:</strong> Every time step converged with zero step retries; however, quadratic Newton–Raphson convergence is <strong>not</strong> demonstrated for this H2M case because the tangent Jacobian for the ideal-gas compressibility terms is approximate.</li>
 </ul>
 
 <h3>10.2 Buckley–Leverett Benchmark Clarifications</h3>
-<p>
-An audit of the fluid properties and shock front position was performed:
-</p>
 <ul>
-  <li><strong>Gas Dynamic Viscosity:</strong> In <code>porousLab/src/material/Fluid.m</code>, the default gas constructor defines $\mu_g = 1.0\times 10^{-3}\text{ Pa s}$. Kratos <code>PoroMaterials.json</code> defines <code>DYNAMIC_VISCOSITY_GAS: 1e-3</code>. Both codes used identical viscosities ($\mu_w = \mu_g = 1.0\times 10^{-3}\text{ Pa s}$). The value $5\times 10^{-3}\text{ Pa s}$ reported in prior text was a typographical error carried over from McWhorter.</li>
-  <li><strong>Saturation Front Position:</strong> In the $1000\text{ m}$ domain at $t = 500\text{ days}$, the Buckley–Leverett saturation shock front is located at **$x = 56.0\text{ m}$** (where $S_l$ transitions sharply to $S_{lr} = 0.2000$). The reference in earlier text to $x \approx 200\text{ m}$ has been corrected.</li>
+  <li><strong>Gas Dynamic Viscosity:</strong> In <code>porousLab/src/material/Fluid.m</code>, the default gas constructor defines $\mu_g = 1.0 \times 10^{-3}\text{ Pa}\cdot\text{s}$. Kratos <code>PoroMaterials.json</code> defines <code>DYNAMIC_VISCOSITY_GAS: 1e-3</code>. Both codes used identical viscosities ($\mu_w = \mu_g = 1.0 \times 10^{-3}\text{ Pa}\cdot\text{s}$). The value $5 \times 10^{-3}\text{ Pa}\cdot\text{s}$ in earlier text was a typographical error carried over from McWhorter.</li>
+  <li><strong>Saturation Front Position:</strong> In the $1000\text{ m}$ domain at $t = 500\text{ days}$, the Buckley–Leverett saturation shock front is located at <strong>$x = 56.0\text{ m}$</strong> (where $S_l$ transitions sharply to $S_{lr} = 0.2000$). The earlier text reference to $x \approx 200\text{ m}$ has been corrected.</li>
 </ul>
 
 <h3>10.3 DNAPL Infiltration 2D Refinement</h3>
 <p>
-The 2D DNAPL infiltration test ($0.9\text{ m} \times 0.65\text{ m}$ domain, 2400 elements, low-permeability lens) was repeated with halved maximum time step ($\Delta t_{\max} = 10.0\text{ s}$) and strict Newton residual tolerance ($10^{-6}$):
+The 2D DNAPL infiltration test ($0.9\text{ m} \times 0.65\text{ m}$ domain, 2400 elements, low-permeability lens) was repeated with halved maximum time step ($\Delta t_{\max} = 10.0\text{ s}$) and stricter residual tolerance ($10^{-6}$):
 </p>
 <ul>
   <li><strong>Error Reduction:</strong> The maximum saturation error at the lower infiltration front dropped from <strong>$S_l = 0.297$</strong> down to <strong>$0.1955$</strong> (a <strong>34.2% error reduction</strong>).</li>
-  <li><strong>Domain Metrics:</strong> Across all 2501 nodes, mean saturation error is <strong>$0.48\%$</strong>, saturation RMSE is <strong>$0.0180$</strong>, and maximum liquid pressure difference is only <strong>$5.57\text{ Pa}$</strong>.</li>
+  <li><strong>Domain Metrics:</strong> Across all 2501 nodes, mean saturation error is <strong>$0.48\%$</strong>, saturation RMSE is <strong>$0.0180$</strong>, and maximum liquid pressure difference is <strong>$5.57\text{ Pa}$</strong>.</li>
 </ul>
 
 <h3>10.4 McWhorter 1D Benchmark (Quantitative 92-Point Validation)</h3>
 <p>
-The McWhorter–Sunada infiltration benchmark ($L = 2.6\text{ m}$, 100 elements) was evaluated at $t = 1000\text{ s}$ against the analytical solution across the 92 benchmark points ($X \in [0.0, 2.366\text{ m}]$) used in the PorousLab paper:
+The McWhorter–Sunada infiltration benchmark ($L = 2.6\text{ m}$, 100 elements) was evaluated at $t = 1000\text{ s}$ against the analytical solution across the 92 benchmark points ($x \in [0.0, 2.366\text{ m}]$) used in the PorousLab paper:
 </p>
 <ul>
-  <li><strong>Analytical Agreement on 92 Points:</strong>
-    <ul>
-      <li>Root-Mean-Square Error (RMSE): <strong>4.33%</strong> ($0.043323$)</li>
-      <li>Mean Absolute Error: <strong>1.86%</strong> ($0.018597$)</li>
-    </ul>
-  </li>
-  <li><strong>Kratos vs PorousLab Identity Across All 101 Nodes:</strong>
-    <ul>
-      <li>Saturation RMSE: <strong>0.0187%</strong> ($0.000187$)</li>
-      <li>Mean Saturation Difference: <strong>0.0051%</strong> ($0.000051$)</li>
-      <li>Mean Pressure Discrepancy: $P_l = 1.74\text{ Pa}$, $P_g = 0.27\text{ Pa}$</li>
-    </ul>
-  </li>
-  <li><strong>Regenerated English Figures:</strong> All figures (<code>Grafic_Validacio_Global_1000s.png</code>, <code>Grafic_Comparativa_Pressions.png</code>) were regenerated with English axis titles and without summary text boxes.</li>
+  <li><strong>Analytical Agreement on 92 Points:</strong> RMSE = <strong>4.33%</strong> ($0.043323$), Mean Absolute Error = <strong>1.86%</strong> ($0.018597$).</li>
+  <li><strong>Kratos vs PorousLab Across All 101 Nodes:</strong> Saturation RMSE = <strong>0.0187%</strong> ($0.000187$), Mean Saturation Difference = <strong>0.0051%</strong> ($0.000051$), Mean Pressure Discrepancy: $P_l = 1.74\text{ Pa}$, $P_g = 0.27\text{ Pa}$.</li>
+  <li><strong>Pointwise Time-Series Agreement ($x = 0.26\text{ m}$, $t = 1000\text{ s}$):</strong> With matched adaptive time stepping ($\Delta t_{\max} = 1.0\text{ s}$, <code>PorousLab_node21_timeseries.csv</code> vs <code>Kratos_node11_timeseries.csv</code>), $P_l^{\text{Kratos}} = 94107.46\text{ Pa}$ vs $P_l^{\text{PorousLab}} = 94107.47\text{ Pa}$ ($|\Delta P_l| = 0.0075\text{ Pa}$).</li>
+  <li><strong>Regenerated Figure and CSV:</strong> <code>Grafic_Validacio_Global_1000s.png</code> was regenerated with clean English mathtext labels, no overall suptitle, legends placed outside the curves, and all Kratos spatial profiles saved in <code>Kratos_100elem_full_snapshots.csv</code>.</li>
 </ul>
 
 <div class="figure">
-  <img src="file://""" + os.path.join(case_dir, "mcwhorter_global_1000s.png") + """" alt="McWhorter Global Validation 1000s">
-  <div class="figure-caption">Figure 6: Regenerated English multi-temporal spatial validation of McWhorter 1D benchmark ($t = 25, 100, 500, 1000\\text{ s}$): (a) Liquid pressure $P_l(x)$; (b) Gas pressure $P_g(x)$; (c) Liquid saturation front $S_l(x)$; (d) Absolute numerical discrepancy between Kratos and PorousLab (no conclusion text boxes).</div>
+  <img src="__IMG_MCWHORTER__" alt="McWhorter Global Validation 1000s">
+  <div class="figure-caption">Figure 6: Multi-temporal spatial validation of the McWhorter 1D benchmark ($t = 25, 100, 500, 1000\text{ s}$): (a) Liquid pressure $P_l(x)$; (b) Gas pressure $P_g(x)$; (c) Liquid saturation front $S_l(x)$; (d) Absolute pressure discrepancy $|P_{\text{Kratos}} - P_{\text{PorousLab}}|$.</div>
 </div>
 
 <h2>Conclusion</h2>
 <p>
-This rigorous investigation successfully proves that the two-phase flow implementation in Kratos Multiphysics is mathematically consistent, exact in mass conservation ($99.95\%$), sub-ppm in Jacobian derivative accuracy ($5.75\times 10^{-8}$), and verified against independent analytical and numerical benchmarks. All identified discrepancies have been conclusively explained and documented without curve-fitting.
+This diagnostic study confirms that the incompressible two-phase flow element in Kratos Multiphysics matches the van Genuchten–Mualem constitutive laws to machine precision ($\le 9.47 \times 10^{-14}$), achieves sub-ppm Jacobian consistency ($5.75 \times 10^{-8}$), conserves mass to $99.95\%$ under strict Newton tolerances, and passes all 9/9 regression tests. At the same time, the fine-mesh study ($\Delta x = 0.125\text{ m}$, $\Delta t_{\max} = 0.1\text{ s}$) transparently documents the remaining limitation of the non-upwinded element-averaged mobility formulation on advection-dominated fronts, where numerical stability is achieved without monotonic elimination of the saturation plateau.
 </p>
 
 </body>
 </html>
 """
-    output_html_path = os.path.join(case_dir, "Technical_Report_Bjornara_Benchmarks.html")
-    with open(output_html_path, "w", encoding="utf-8") as f:
-        f.write(html_content)
-    print(f"Generated clean HTML report at: {output_html_path}")
-    return output_html_path
+
+    html_content = (
+        html_template
+        .replace("__CHECK4_ROWS__", check4_rows_html)
+        .replace("__CHECK5_ROWS__", check5_rows_html)
+        .replace("__CHECK6_ROWS__", check6_rows_html)
+        .replace("__IMG_CHECK1__", img_check1)
+        .replace("__IMG_CHECK4__", img_check4)
+        .replace("__IMG_CHECK6__", img_check6)
+        .replace("__IMG_CHECK7__", img_check7)
+        .replace("__IMG_CHECK8__", img_check8)
+        .replace("__IMG_MCWHORTER__", mcwhorter_img)
+    )
+    return html_content
+
+
+def create_report_html():
+    # 1. HTML inside Bjornara_Benchmarks_Kratos/ (relative paths from Bjornara_Benchmarks_Kratos/)
+    html_local = _render_html(
+        img_prefix="",
+        mcwhorter_img="../McWhorter_Kratos/Grafic_Validacio_Global_1000s.png",
+    )
+    local_html_path = os.path.join(case_dir, "Technical_Report_Bjornara_Benchmarks.html")
+    with open(local_html_path, "w", encoding="utf-8") as f:
+        f.write(html_local)
+    print(f"Generated HTML report at: {local_html_path}")
+
+    # 2. HTML inside parent test_examples/ (relative paths from test_examples/)
+    html_parent = _render_html(
+        img_prefix="Bjornara_Benchmarks_Kratos/",
+        mcwhorter_img="McWhorter_Kratos/Grafic_Validacio_Global_1000s.png",
+    )
+    parent_html_path = os.path.join(parent_dir, "Technical_Report_Bjornara_Benchmarks.html")
+    with open(parent_html_path, "w", encoding="utf-8") as f:
+        f.write(html_parent)
+    print(f"Generated HTML report at: {parent_html_path}")
+
+    return local_html_path, parent_html_path
+
 
 if __name__ == "__main__":
     create_report_html()
