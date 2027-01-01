@@ -1,4 +1,5 @@
 import os
+import zlib
 from pathlib import Path
 
 # Importing the Kratos Library
@@ -34,6 +35,28 @@ class TestModelPartIO(KratosUnittest.TestCase):
 
         with self.subTest("pathlib.Path"):
             self.execute_test_model_part_io_read_model_part(Path(input_mdpa))
+
+    def test_model_part_io_read_compressed_model_part(self):
+        input_name = GetFilePath("auxiliar_files_for_python_unittest/mdpa_files/test_model_part_io_read")
+        compressed_name = GetFilePath("test_model_part_io_read_compressed.out")
+        self.addCleanup(KratosUtils.DeleteFileIfExisting, compressed_name + ".zmdpa")
+        Path(compressed_name + ".zmdpa").write_bytes(zlib.compress(Path(input_name + ".mdpa").read_bytes()))
+
+        with self.subTest("ModelPartIO"):
+            self.execute_test_model_part_io_read_model_part(compressed_name + ".zmdpa")
+
+        with self.subTest("SingleImportModelPart"):
+            current_model = KratosMultiphysics.Model()
+            model_part = current_model.CreateModelPart("Main")
+            model_part.AddNodalSolutionStepVariable(KratosMultiphysics.DISPLACEMENT)
+            model_part.AddNodalSolutionStepVariable(KratosMultiphysics.VISCOSITY)
+            model_part.AddNodalSolutionStepVariable(KratosMultiphysics.VELOCITY)
+            settings = KratosMultiphysics.Parameters("""{"input_type" : "zmdpa"}""")
+            settings.AddEmptyValue("input_filename").SetString(compressed_name)
+            KratosMultiphysics.SingleImportModelPart.Import(model_part, settings, "zmdpa")
+            self.assertEqual(model_part.NumberOfNodes(), 6)
+            self.assertEqual(model_part.NumberOfElements(), 4)
+            self.assertEqual(model_part.NumberOfConditions(), 5)
 
     def test_model_part_io_read_using_submodelpart(self):
         current_model = KratosMultiphysics.Model()
