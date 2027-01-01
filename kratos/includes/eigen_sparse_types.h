@@ -774,15 +774,17 @@ public:
 
     /**
      * @brief uBLAS-style resize
-     * @details As in ublas::compressed_matrix the default preserves, while resize(m, n, false) discards values and
-     * structure. The pending row pointers are completed first, then Preserve selects Eigen's conservativeResize
-     * (true) or resize (false).
+     * @details The pending row pointers are completed first, then Preserve selects Eigen's conservativeResize (true) or
+     * resize (false). The flag has no default value, as in the dense types, so that every call states what happens with
+     * the existing entries.
+     * @warning ublas::compressed_matrix does not implement the preserving resize, so the code shared by both backends
+     * must use resize(NewSize1, NewSize2, false).
      * @param NewSize1 New number of rows.
      * @param NewSize2 New number of columns.
-     * @param Preserve If true (default) the existing values and structure are kept (Eigen's conservativeResize), if
-     * false they are discarded (Eigen's resize).
+     * @param Preserve If true the existing values and structure are kept (Eigen's conservativeResize), if false they
+     * are discarded (Eigen's resize).
      */
-    void resize(const std::size_t NewSize1, const std::size_t NewSize2, const bool Preserve = true)
+    void resize(const std::size_t NewSize1, const std::size_t NewSize2, const bool Preserve)
     {
         CompleteAppend();
         if (Preserve) {

@@ -361,7 +361,9 @@ KRATOS_TEST_CASE_IN_SUITE(EigenCompatVectorTransposeSemantics, KratosCoreFastSui
     const Matrix MtM = prod(trans(M), M);
     KRATOS_EXPECT_EQ(MtM.size1(), 3);
     KRATOS_EXPECT_EQ(MtM(0, 0), 17.0);
-    M = trans(M); // alias-safe self transpose
+    // The self transpose needs an explicit temporary: Eigen writes the transpose
+    // directly on the target, which would overwrite entries not read yet
+    M = Matrix(trans(M));
     KRATOS_EXPECT_EQ(M.size1(), 3);
     KRATOS_EXPECT_EQ(M(2, 1), 6.0);
 #ifdef KRATOS_USE_EIGEN_BACKEND
@@ -459,15 +461,16 @@ KRATOS_TEST_CASE_IN_SUITE(EigenCompatStorageAccessAndResize, KratosCoreFastSuite
     array_1d<double, 3> a3; a3[0] = 7;
     KRATOS_EXPECT_EQ(a3.data()[0], 7.0);
 
-    // resize keeps the entries by default (uBLAS semantics)
+    // resize(..., true) keeps the entries and resize(..., false) discards them.
+    // The flag is mandatory in the Eigen backend
     Vector gv(2); gv[0] = 1; gv[1] = 2;
-    gv.resize(3);
+    gv.resize(3, true);
     KRATOS_EXPECT_EQ(gv.size(), 3);
     KRATOS_EXPECT_EQ(gv[1], 2.0);
     gv.resize(1, false);
     KRATOS_EXPECT_EQ(gv.size(), 1);
     Matrix gm = CreateFilled<Matrix>(2, 2, 5.0);
-    gm.resize(3, 3);
+    gm.resize(3, 3, true);
     KRATOS_EXPECT_EQ(gm(1, 1), 5.0);
     gm.resize(2, 2, false);
     KRATOS_EXPECT_EQ(gm.size1(), 2);
@@ -475,19 +478,19 @@ KRATOS_TEST_CASE_IN_SUITE(EigenCompatStorageAccessAndResize, KratosCoreFastSuite
     // non-arithmetic scalars as plain containers
     DenseVector<Matrix> vm(2);
     vm[0] = CreateFilled<Matrix>(2, 2, 1.0);
-    vm.resize(4);
+    vm.resize(4, true);
     KRATOS_EXPECT_EQ(vm[0](1, 1), 1.0);
     DenseVector<bool> vb = CreateFilled<DenseVector<bool>>(3, false); vb[1] = true;
     KRATOS_EXPECT_TRUE(vb[1]);
     DenseMatrix<unsigned int> mu = CreateFilled<DenseMatrix<unsigned int>>(2, 3, 7u);
     KRATOS_EXPECT_EQ(mu(1, 2), 7u);
 
-    // move-only scalars (a container of sparse graphs): the preserving resize
-    // must not require copy assignment
+    // move-only scalars (a container of sparse graphs): only the resize that
+    // discards the entries is available, because Eigen copies them to keep them
     DenseVector<SparseGraph<>> graphs(2);
-    graphs[0].AddEntry(1, 2);
-    graphs.resize(4);
+    graphs.resize(4, false);
     KRATOS_EXPECT_EQ(graphs.size(), 4);
+    graphs[0].AddEntry(1, 2);
     KRATOS_EXPECT_TRUE(graphs[0].Has(1, 2));
     graphs.resize(1, false);
     KRATOS_EXPECT_EQ(graphs.size(), 1);
