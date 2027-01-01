@@ -41,6 +41,13 @@ def main():
     growth_factor = 1.25
     target_snapshots = [25.0, 100.0, 500.0, 1000.0]
 
+    # Brooks-Corey parameters (matching PoroMaterials.json)
+    pb = 5.0e3
+    lam = 3.0
+    slr = 0.02
+    sgr = 0.001
+    snapshot_rows = []
+
     while simulation.time < 1000.0 - 1e-8:
         next_snap = None
         for snap in target_snapshots:
@@ -60,8 +67,26 @@ def main():
 
         for snap in target_snapshots:
             if abs(simulation.time - snap) < 1e-6:
-                print(f">>> Reached snapshot t = {snap} s! Writing GiD output...")
+                print(f">>> Reached snapshot t = {snap} s! Recording profile and writing GiD output...")
                 simulation.OutputSolutionStep()
+                bottom_nodes = sorted(
+                    [nd for nd in mp.Nodes if abs(nd.Y) < 1e-6],
+                    key=lambda n: n.X,
+                )
+                for nd in bottom_nodes:
+                    pl_v = nd.GetSolutionStepValue(KP.LIQUID_PRESSURE)
+                    pg_v = nd.GetSolutionStepValue(KP.GAS_PRESSURE)
+                    pc_v = pg_v - pl_v
+                    se_v = (pb / pc_v) ** lam if pc_v > pb else 1.0
+                    sl_v = slr + se_v * (1.0 - slr - sgr)
+                    snapshot_rows.append({
+                        "Temps": int(round(snap)),
+                        "X": round(nd.X, 6),
+                        "Y": round(nd.Y, 6),
+                        "Pl": pl_v,
+                        "Pg": pg_v,
+                        "Sl": sl_v,
+                    })
 
         pl_11 = node11.GetSolutionStepValue(KP.LIQUID_PRESSURE)
         pg_11 = node11.GetSolutionStepValue(KP.GAS_PRESSURE)
@@ -75,6 +100,11 @@ def main():
     csv_path = os.path.join(case_dir, "Kratos_node11_timeseries.csv")
     df_timeseries.to_csv(csv_path, index=False)
     print(f"Done! Saved {len(df_timeseries)} time steps to {csv_path}")
+
+    df_snapshots = pd.DataFrame(snapshot_rows)
+    snap_csv_path = os.path.join(case_dir, "Kratos_100elem_full_snapshots.csv")
+    df_snapshots.to_csv(snap_csv_path, index=False)
+    print(f"Done! Saved {len(df_snapshots)} spatial snapshot rows to {snap_csv_path}")
 
 
 if __name__ == "__main__":
