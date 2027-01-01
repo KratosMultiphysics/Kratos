@@ -164,6 +164,37 @@ def run_check4():
         status = "PASS" if (max_err_Sw < 1e-12 and max_err_dSw < 1e-6 and max_err_krw < 5e-3 and max_err_krn < 5e-3) else "FAIL"
         print(f"\nCHECK 4 STATUS: {status}")
 
+        # Generate clean English constitutive comparison plot (no stray '$')
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 4.6), dpi=300)
+
+        ax1.semilogx(df_merged["pc_Pa"], df_merged["Sw_analytical"], "k-", lw=2.0, label=r"Analytical $S_w(p_c)$")
+        ax1.semilogx(df_merged["pc_Pa"], df_merged["Sw_element"], "ro", ms=6.0, mfc="none", mew=1.8, label="Element Evaluation")
+        ax1.set_title(r"(a) van Genuchten Retention Curve $S_w(p_c)$", fontsize=11.5, fontweight="bold")
+        ax1.set_xlabel(r"Capillary Pressure $p_c$ [Pa]", fontsize=10.5)
+        ax1.set_ylabel(r"Wetting Phase Saturation $S_w$ [-]", fontsize=10.5)
+        ax1.grid(True, which="both", linestyle=":", alpha=0.6)
+        ax1.legend(loc="lower left", frameon=True, facecolor="white", framealpha=0.95)
+
+        ax2.plot(df_merged["Sw_analytical"], df_merged["krw_analytical"], "b-", lw=2.0, label=r"Analytical $k_{rw}(S_w)$")
+        ax2.plot(df_merged["Sw_element"], df_merged["krw_element"], "bs", ms=5.5, mfc="none", mew=1.6, label=r"Element $k_{rw}$")
+        ax2.plot(df_merged["Sw_analytical"], df_merged["krn_analytical"], "g-", lw=2.0, label=r"Analytical $k_{rn}(S_w)$ (Bjørnarå $1/3$ exp)")
+        ax2.plot(df_merged["Sw_element"], df_merged["krn_element"], "g^", ms=6.0, mfc="none", mew=1.6, label=r"Element $k_{rn}$")
+        ax2.set_title(r"(b) Mualem Relative Permeability Curves $k_{rw}, k_{rn}$", fontsize=11.5, fontweight="bold")
+        ax2.set_xlabel(r"Wetting Phase Saturation $S_w$ [-]", fontsize=10.5)
+        ax2.set_ylabel(r"Relative Permeability $k_{r\pi}$ [-]", fontsize=10.5)
+        ax2.grid(True, linestyle=":", alpha=0.6)
+        ax2.legend(loc="center left", frameon=True, facecolor="white", framealpha=0.95, fontsize=9)
+
+        plt.tight_layout()
+        plot_path = os.path.join(out_dir, "check4_constitutive_plot.png")
+        plt.savefig(plot_path, dpi=300)
+        plt.close(fig)
+        print(f"Saved clean constitutive plot to: {plot_path}")
+
     finally:
         os.chdir(curr_dir)
 
