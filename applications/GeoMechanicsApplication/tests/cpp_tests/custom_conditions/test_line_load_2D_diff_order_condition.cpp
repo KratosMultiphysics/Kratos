@@ -14,7 +14,6 @@
 #include "custom_utilities/registration_utilities.hpp"
 #include "geo_aliases.h"
 #include "geo_mechanics_application.h"
-#include "geometries/line_2d_2.h"
 #include "geometries/line_2d_3.h"
 #include "includes/stream_serializer.h"
 #include "test_setup_utilities/element_setup_utilities.hpp"
@@ -32,8 +31,7 @@ KRATOS_TEST_CASE_IN_SUITE(LineLoad2DDiffOrderCondition_CanBeSavedAndLoaded, Krat
     // Arrange
     const auto registration = ScopedSerializerRegistration(
         std::make_pair("LineLoad2DDiffOrderCondition"s, LineLoad2DDiffOrderCondition{}),
-        std::make_pair("Line2D3"s, Line2D3<Node>{PointerVector<Node>(3)}),
-        std::make_pair("Line2D2"s, Line2D2<Node>{PointerVector<Node>(2)}));
+        std::make_pair("Line2D3"s, Line2D3<Node>{PointerVector<Node>(3)}));
 
     const auto solution_step_variables =
         Geo::ConstVariableDataRefs{std::cref(WATER_PRESSURE), std::cref(DISPLACEMENT)};

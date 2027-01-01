@@ -14,11 +14,6 @@
 
 #include "custom_conditions/general_U_Pw_diff_order_condition.h"
 #include "custom_utilities/dof_utilities.hpp"
-#include "geometries/line_2d_2.h"
-#include "geometries/line_2d_3.h"
-#include "geometries/line_2d_4.h"
-#include "geometries/quadrilateral_3d_4.h"
-#include "geometries/triangle_3d_3.h"
 #include "includes/serializer.h"
 
 namespace Kratos
@@ -57,33 +52,7 @@ void GeneralUPwDiffOrderCondition::Initialize(const ProcessInfo& rCurrentProcess
 {
     KRATOS_TRY
 
-    const GeometryType& r_geometry = GetGeometry();
-
-    switch (r_geometry.PointsNumber()) {
-    case 3: // 2D L3P2
-        mpPressureGeometry = make_shared<Line2D2<Node>>(r_geometry(0), r_geometry(1));
-        break;
-    case 4: // 2D L4P3
-        mpPressureGeometry = make_shared<Line2D3<Node>>(r_geometry(0), r_geometry(1), r_geometry(2));
-        break;
-    case 5: // 2D L5P4
-        mpPressureGeometry =
-            make_shared<Line2D4<Node>>(r_geometry(0), r_geometry(1), r_geometry(2), r_geometry(3));
-        break;
-    case 6: // 3D T6P3
-        mpPressureGeometry = make_shared<Triangle3D3<Node>>(r_geometry(0), r_geometry(1), r_geometry(2));
-        break;
-    case 8: // 3D Q8P4
-        mpPressureGeometry = make_shared<Quadrilateral3D4<Node>>(r_geometry(0), r_geometry(1),
-                                                                 r_geometry(2), r_geometry(3));
-        break;
-    case 9: // 3D Q9P4
-        mpPressureGeometry = make_shared<Quadrilateral3D4<Node>>(r_geometry(0), r_geometry(1),
-                                                                 r_geometry(2), r_geometry(3));
-        break;
-    default:
-        KRATOS_ERROR << "Unexpected geometry type for different order interpolation element" << std::endl;
-    }
+    mPressureBasis = LowerOrderPressureBasis{GetGeometry()};
 
     KRATOS_CATCH("")
 }
@@ -99,9 +68,9 @@ void GeneralUPwDiffOrderCondition::CalculateLocalSystem(Matrix& rLeftHandSideMat
 {
     KRATOS_TRY
 
-    const auto&    r_geom = GetGeometry();
-    const SizeType condition_size =
-        r_geom.PointsNumber() * r_geom.WorkingSpaceDimension() + mpPressureGeometry->PointsNumber();
+    const auto&    r_geom         = GetGeometry();
+    const SizeType condition_size = r_geom.PointsNumber() * r_geom.WorkingSpaceDimension() +
+                                    mPressureBasis.GetNumberOfPressureNodes();
 
     rLeftHandSideMatrix  = ZeroMatrix(condition_size, condition_size);
     rRightHandSideVector = ZeroVector(condition_size);
@@ -114,9 +83,9 @@ void GeneralUPwDiffOrderCondition::CalculateLocalSystem(Matrix& rLeftHandSideMat
 
 void GeneralUPwDiffOrderCondition::CalculateRightHandSide(Vector& rRightHandSideVector, const ProcessInfo&)
 {
-    const auto& r_geom = GetGeometry();
-    const auto  condition_size =
-        r_geom.PointsNumber() * r_geom.WorkingSpaceDimension() + mpPressureGeometry->PointsNumber();
+    const auto& r_geom         = GetGeometry();
+    const auto  condition_size = r_geom.PointsNumber() * r_geom.WorkingSpaceDimension() +
+                                mPressureBasis.GetNumberOfPressureNodes();
 
     // Resetting the RHS
     rRightHandSideVector = ZeroVector(condition_size);
@@ -160,12 +129,12 @@ void GeneralUPwDiffOrderCondition::InitializeConditionVariables(ConditionVariabl
 {
     const auto& r_geom      = GetGeometry();
     const auto  num_u_nodes = r_geom.PointsNumber();
-    const auto  num_p_nodes = mpPressureGeometry->PointsNumber();
+    const auto  num_p_nodes = mPressureBasis.GetNumberOfPressureNodes();
     const auto number_of_integration_points = r_geom.IntegrationPointsNumber(this->GetIntegrationMethod());
 
     rVariables.NuContainer = r_geom.ShapeFunctionsValues(this->GetIntegrationMethod());
 
-    rVariables.NpContainer = mpPressureGeometry->ShapeFunctionsValues(this->GetIntegrationMethod());
+    rVariables.NpContainer = mPressureBasis.CalculateShapeFunctionsValues(rVariables.NuContainer);
 
     rVariables.Nu.resize(num_u_nodes, false);
     rVariables.Np.resize(num_p_nodes, false);
@@ -236,7 +205,7 @@ void GeneralUPwDiffOrderCondition::CalculateAndAddConditionForce(Vector& rRightH
 Condition::DofsVectorType GeneralUPwDiffOrderCondition::GetDofs() const
 {
     const auto& r_geometry = this->GetGeometry();
-    return Geo::DofUtilities::ExtractUPwDofsFromNodes(r_geometry, *mpPressureGeometry,
+    return Geo::DofUtilities::ExtractUPwDofsFromNodes(r_geometry, mPressureBasis.GetPressureNodes(),
                                                       r_geometry.WorkingSpaceDimension());
 }
 
@@ -245,15 +214,13 @@ std::string GeneralUPwDiffOrderCondition::Info() const { return "GeneralUPwDiffO
 void GeneralUPwDiffOrderCondition::save(Serializer& rSerializer) const
 {
     KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, Condition)
-
-    rSerializer.save("PressureGeometry", mpPressureGeometry);
 }
 
 void GeneralUPwDiffOrderCondition::load(Serializer& rSerializer)
 {
     KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, Condition)
 
-    rSerializer.load("PressureGeometry", mpPressureGeometry);
+    mPressureBasis = LowerOrderPressureBasis{GetGeometry()};
 }
 
 } // Namespace Kratos.

@@ -16,6 +16,7 @@
 
 #include <cmath>
 
+#include "custom_utilities/lower_order_pressure_basis.h"
 #include "geo_mechanics_application_variables.h"
 #include "includes/condition.h"
 #include "includes/define.h"
@@ -76,7 +77,7 @@ protected:
     };
 
     // Member Variables
-    Geometry<Node>::Pointer mpPressureGeometry;
+    LowerOrderPressureBasis mPressureBasis;
 
     void CalculateAll(Vector& rRightHandSideVector, bool CalculateResidualVectorFlag);
 

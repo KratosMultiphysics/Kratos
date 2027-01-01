@@ -53,6 +53,7 @@ from pressure_line_element.test_pressure_line_element import KratosGeoMechanicsT
 from pressure_point_flux_tests.test_pressure_point_flux import KratosGeoMechanicsTransientPressurePointFluxTests
 from settlement_workflow import KratosGeoMechanicsSettlementWorkflowCppRoute, KratosGeoMechanicsSettlementWorkflowPyRoute
 from compressibility_tests.test_compressibility import KratosGeoMechanicsCompressibilityTests
+from diff_order_pressure_tests.test_diff_order_pressure import KratosGeoMechanicsDiffOrderPressureTests
 from fixed_spatial_variation import KratosGeoMechanicsFixedSpatialVariationTests
 from integration_node_extrapolation.test_integration_node_extrapolation import KratosGeoMechanicsExtrapolationTests
 from truss_backbone_material.test_truss_backbone_mat import KratosGeoMechanicsTrussBackboneMaterialTests
@@ -124,6 +125,7 @@ def AssembleTestSuites():
                         KratosGeoMechanicsDirichletUTests,
                         KratosGeoMechanicsNormalLoadHexaTests,
                         KratosGeoMechanicsCompressibilityTests,
+                        KratosGeoMechanicsDiffOrderPressureTests,
                         KratosGeoMechanicsFixedSpatialVariationTests,
                         KratosGeoMechanicsExtrapolationTests,
                         KratosGeoMechanicsTrussBackboneMaterialTests,

@@ -13,12 +13,6 @@
 
 // Project includes
 #include "containers/array_1d.h"
-#include "geometries/hexahedra_3d_8.h"
-#include "geometries/quadrilateral_2d_4.h"
-#include "geometries/tetrahedra_3d_4.h"
-#include "geometries/triangle_2d_10.h"
-#include "geometries/triangle_2d_3.h"
-#include "geometries/triangle_2d_6.h"
 #include "includes/cfd_variables.h"
 #include "includes/constitutive_law.h"
 #include "includes/serializer.h"
@@ -49,9 +43,9 @@ SmallStrainUPwDiffOrderElement::SmallStrainUPwDiffOrderElement(IndexType        
                                                                GeometryType::Pointer pGeometry,
                                                                std::unique_ptr<StressStatePolicy> pStressStatePolicy,
                                                                std::unique_ptr<IntegrationCoefficientModifier> pCoefficientModifier)
-    : UPwBaseElement{NewId, std::move(pGeometry), std::move(pStressStatePolicy), std::move(pCoefficientModifier)}
+    : UPwBaseElement{NewId, std::move(pGeometry), std::move(pStressStatePolicy), std::move(pCoefficientModifier)},
+      mPressureBasis{GetGeometry()}
 {
-    SetUpPressureGeometryPointer();
 }
 
 SmallStrainUPwDiffOrderElement::SmallStrainUPwDiffOrderElement(IndexType               NewId,
@@ -60,9 +54,9 @@ SmallStrainUPwDiffOrderElement::SmallStrainUPwDiffOrderElement(IndexType        
                                                                std::unique_ptr<StressStatePolicy> pStressStatePolicy,
                                                                std::unique_ptr<IntegrationCoefficientModifier> pCoefficientModifier)
     : UPwBaseElement{NewId, std::move(pGeometry), std::move(pProperties),
-                     std::move(pStressStatePolicy), std::move(pCoefficientModifier)}
+                     std::move(pStressStatePolicy), std::move(pCoefficientModifier)},
+      mPressureBasis{GetGeometry()}
 {
-    SetUpPressureGeometryPointer();
 }
 
 Element::Pointer SmallStrainUPwDiffOrderElement::Create(IndexType               NewId,
@@ -92,8 +86,8 @@ int SmallStrainUPwDiffOrderElement::Check(const ProcessInfo& rCurrentProcessInfo
 
     CheckUtilities::CheckDomainSize(r_geom.DomainSize(), element_Id);
 
-    // check pressure geometry pointer
-    KRATOS_DEBUG_ERROR_IF_NOT(mpPressureGeometry) << "Pressure Geometry is not defined\n";
+    KRATOS_DEBUG_ERROR_IF(mPressureBasis.GetNumberOfPressureNodes() == 0)
+        << "Pressure basis is not defined\n";
 
     const auto&           r_prop = this->GetProperties();
     const CheckProperties check_properties(r_prop, "parameter list", element_Id,
@@ -121,10 +115,12 @@ void SmallStrainUPwDiffOrderElement::CalculateMassMatrix(MatrixType& rMassMatrix
     const auto          integration_method = this->GetIntegrationMethod();
     const GeometryType::IntegrationPointsArrayType& integration_points =
         r_geom.IntegrationPoints(integration_method);
-    const auto Np_container = mpPressureGeometry->ShapeFunctionsValues(integration_method);
+    const auto Np_container =
+        mPressureBasis.CalculateShapeFunctionsValues(r_geom.ShapeFunctionsValues(integration_method));
 
-    Vector corner_pressures(mpPressureGeometry->PointsNumber());
-    VariablesUtilities::GetNodalValues(*mpPressureGeometry, WATER_PRESSURE, corner_pressures.begin());
+    Vector corner_pressures(mPressureBasis.GetNumberOfPressureNodes());
+    VariablesUtilities::GetNodalValues(mPressureBasis.GetPressureNodes(), WATER_PRESSURE,
+                                       corner_pressures.begin());
     const auto fluid_pressures =
         GeoTransportEquationUtilities::CalculateFluidPressures(Np_container, corner_pressures);
     const auto degrees_saturation = this->CalculateDegreesOfSaturation(fluid_pressures);
@@ -196,24 +192,15 @@ void SmallStrainUPwDiffOrderElement::AssignPressureToIntermediateNodes()
     // Assign pressure values to the intermediate nodes for post-processing
     KRATOS_TRY
 
-    auto&      r_displacement_geometry = GetGeometry();
-    const auto num_u_nodes             = r_displacement_geometry.PointsNumber();
-    const auto num_p_nodes             = mpPressureGeometry->PointsNumber();
+    auto& r_displacement_geometry     = GetGeometry();
+    auto  pressures_at_pressure_nodes = Vector{mPressureBasis.GetNumberOfPressureNodes()};
+    VariablesUtilities::GetNodalValues(mPressureBasis.GetPressureNodes(), WATER_PRESSURE,
+                                       pressures_at_pressure_nodes.begin());
+    const auto& r_transformation_matrix = mPressureBasis.GetTransformationMatrix();
 
-    auto local_coordinates = Matrix{};
-    r_displacement_geometry.PointsLocalCoordinates(local_coordinates);
-    const auto corner_pressures = VariablesUtilities::GetNodalValues(*mpPressureGeometry, WATER_PRESSURE);
-
-    for (auto node = num_p_nodes; node < num_u_nodes; ++node) {
-        auto shape_functions_values = Vector(num_p_nodes);
-        // new object as a 3 long array is expected even for local space dimensions 1 and 2
-        auto local_node_coordinate = array_1d<double, 3>{3, 0.0};
-        std::ranges::copy(row(local_coordinates, node), local_node_coordinate.begin());
-        mpPressureGeometry->ShapeFunctionsValues(shape_functions_values, local_node_coordinate);
-
-        const auto mid_node_pressure = std::inner_product(
-            shape_functions_values.begin(), shape_functions_values.end(), corner_pressures.begin(), 0.0);
-        NodeUtilities::ThreadSafeNodeWrite(r_displacement_geometry[node], WATER_PRESSURE, mid_node_pressure);
+    for (const auto node : mPressureBasis.GetNonPressureNodeIndices()) {
+        const auto pressure = inner_prod(row(r_transformation_matrix, node), pressures_at_pressure_nodes);
+        NodeUtilities::ThreadSafeNodeWrite(r_displacement_geometry[node], WATER_PRESSURE, pressure);
     }
 
     KRATOS_CATCH("")
@@ -943,7 +930,7 @@ void SmallStrainUPwDiffOrderElement::InitializeElementVariables(ElementVariables
 
     const GeometryType& r_geom       = GetGeometry();
     const SizeType      num_u_nodes  = r_geom.PointsNumber();
-    const SizeType      num_p_nodes  = mpPressureGeometry->PointsNumber();
+    const SizeType      num_p_nodes  = mPressureBasis.GetNumberOfPressureNodes();
     const SizeType      num_g_points = r_geom.IntegrationPointsNumber(this->GetIntegrationMethod());
     const SizeType      n_dim        = r_geom.WorkingSpaceDimension();
 
@@ -952,7 +939,7 @@ void SmallStrainUPwDiffOrderElement::InitializeElementVariables(ElementVariables
     rVariables.NuContainer = r_geom.ShapeFunctionsValues(this->GetIntegrationMethod());
 
     rVariables.NpContainer.resize(num_g_points, num_p_nodes, false);
-    rVariables.NpContainer = mpPressureGeometry->ShapeFunctionsValues(this->GetIntegrationMethod());
+    rVariables.NpContainer = mPressureBasis.CalculateShapeFunctionsValues(rVariables.NuContainer);
 
     rVariables.Nu.resize(num_u_nodes, false);
     rVariables.Np.resize(num_p_nodes, false);
@@ -979,14 +966,11 @@ void SmallStrainUPwDiffOrderElement::InitializeElementVariables(ElementVariables
     }
 
     (rVariables.DNp_DXContainer).resize(num_g_points, false);
-    for (SizeType i = 0; i < num_g_points; ++i)
-        ((rVariables.DNp_DXContainer)[i]).resize(num_p_nodes, n_dim, false);
-    (rVariables.DNp_DX).resize(num_p_nodes, n_dim, false);
-    Vector detJpContainer = ZeroVector(num_g_points);
-
+    const auto& r_local_gradients = r_geom.ShapeFunctionsLocalGradients(this->GetIntegrationMethod());
     try {
-        mpPressureGeometry->ShapeFunctionsIntegrationPointsGradients(
-            rVariables.DNp_DXContainer, detJpContainer, this->GetIntegrationMethod());
+        for (SizeType i = 0; i < num_g_points; ++i)
+            rVariables.DNp_DXContainer[i] =
+                mPressureBasis.CalculateShapeFunctionsGradients(r_local_gradients[i]);
     } catch (Kratos::Exception& e) {
         KRATOS_INFO("Original error message") << e.what() << std::endl;
 #ifdef KRATOS_COMPILED_IN_WINDOWS
@@ -998,6 +982,7 @@ void SmallStrainUPwDiffOrderElement::InitializeElementVariables(ElementVariables
                         "is distorted. Element ID: "
                      << this->Id() << std::endl;
     }
+    (rVariables.DNp_DX).resize(num_p_nodes, n_dim, false);
 
     // Variables computed at each integration point
     const SizeType VoigtSize = this->GetStressStatePolicy().GetVoigtSize();
@@ -1039,7 +1024,7 @@ void SmallStrainUPwDiffOrderElement::InitializeNodalVariables(ElementVariables& 
     const GeometryType& r_geom      = GetGeometry();
     const SizeType      n_dim       = r_geom.WorkingSpaceDimension();
     const SizeType      num_u_nodes = r_geom.PointsNumber();
-    const SizeType      num_p_nodes = mpPressureGeometry->PointsNumber();
+    const SizeType      num_p_nodes = mPressureBasis.GetNumberOfPressureNodes();
 
     Vector BodyAccelerationAux = ZeroVector(3);
     rVariables.BodyAcceleration.resize(num_u_nodes * n_dim, false);
@@ -1068,12 +1053,12 @@ void SmallStrainUPwDiffOrderElement::InitializeNodalVariables(ElementVariables& 
     rVariables.PressureVector.resize(num_p_nodes, false);
     rVariables.PressureDtVector.resize(num_p_nodes, false);
     rVariables.DeltaPressureVector.resize(num_p_nodes, false);
-    const auto& r_p_geometry = *mpPressureGeometry;
+    const auto& r_p_nodes = mPressureBasis.GetPressureNodes();
     for (SizeType i = 0; i < num_p_nodes; ++i) {
-        rVariables.PressureVector[i] = r_p_geometry[i].FastGetSolutionStepValue(WATER_PRESSURE);
-        rVariables.PressureDtVector[i] = r_p_geometry[i].FastGetSolutionStepValue(DT_WATER_PRESSURE);
-        rVariables.DeltaPressureVector[i] = r_p_geometry[i].FastGetSolutionStepValue(WATER_PRESSURE) -
-                                            r_p_geometry[i].FastGetSolutionStepValue(WATER_PRESSURE, 1);
+        rVariables.PressureVector[i]   = r_p_nodes[i].FastGetSolutionStepValue(WATER_PRESSURE);
+        rVariables.PressureDtVector[i] = r_p_nodes[i].FastGetSolutionStepValue(DT_WATER_PRESSURE);
+        rVariables.DeltaPressureVector[i] = r_p_nodes[i].FastGetSolutionStepValue(WATER_PRESSURE) -
+                                            r_p_nodes[i].FastGetSolutionStepValue(WATER_PRESSURE, 1);
     }
 
     KRATOS_CATCH("")
@@ -1177,7 +1162,7 @@ void SmallStrainUPwDiffOrderElement::CalculateAndAddCouplingMatrix(MatrixType& r
 
     Matrix coupling_matrix =
         ZeroMatrix(this->GetGeometry().WorkingSpaceDimension() * this->GetGeometry().PointsNumber(),
-                   mpPressureGeometry->PointsNumber());
+                   mPressureBasis.GetNumberOfPressureNodes());
     GeoTransportEquationUtilities::CalculateCouplingMatrix(
         coupling_matrix, rVariables.B, GetStressStatePolicy().GetVoigtVector(), rVariables.Np,
         rVariables.BiotCoefficient, rVariables.BishopCoefficient, rVariables.IntegrationCoefficient);
@@ -1260,7 +1245,7 @@ void SmallStrainUPwDiffOrderElement::CalculateAndAddCouplingTerms(VectorType& rR
 
     Matrix coupling_matrix =
         ZeroMatrix(this->GetGeometry().WorkingSpaceDimension() * this->GetGeometry().PointsNumber(),
-                   mpPressureGeometry->PointsNumber());
+                   mPressureBasis.GetNumberOfPressureNodes());
     GeoTransportEquationUtilities::CalculateCouplingMatrix(
         coupling_matrix, rVariables.B, GetStressStatePolicy().GetVoigtVector(), rVariables.Np,
         rVariables.BiotCoefficient, rVariables.BishopCoefficient, rVariables.IntegrationCoefficient);
@@ -1402,72 +1387,24 @@ std::vector<Matrix> SmallStrainUPwDiffOrderElement::CalculateDeformationGradient
 SizeType SmallStrainUPwDiffOrderElement::GetNumberOfDOF() const
 {
     return GetGeometry().PointsNumber() * GetGeometry().WorkingSpaceDimension() +
-           mpPressureGeometry->PointsNumber();
+           mPressureBasis.GetNumberOfPressureNodes();
 }
 
 Element::DofsVectorType SmallStrainUPwDiffOrderElement::GetDofs() const
 {
-    return Geo::DofUtilities::ExtractUPwDofsFromNodes(GetGeometry(), *mpPressureGeometry,
-                                                      GetGeometry().WorkingSpaceDimension());
-}
-
-void SmallStrainUPwDiffOrderElement::SetUpPressureGeometryPointer()
-{
-    const auto& r_geometry        = GetGeometry();
-    const auto  number_of_U_nodes = r_geometry.PointsNumber();
-    const auto  dimension         = r_geometry.WorkingSpaceDimension();
-    switch (number_of_U_nodes) {
-    case 6: // 2D T6P3
-        mpPressureGeometry = make_shared<Triangle2D3<Node>>(r_geometry(0), r_geometry(1), r_geometry(2));
-        break;
-    case 8: // 2D Q8P4
-        mpPressureGeometry = make_shared<Quadrilateral2D4<Node>>(r_geometry(0), r_geometry(1),
-                                                                 r_geometry(2), r_geometry(3));
-        break;
-    case 9: // 2D Q9P4
-        mpPressureGeometry = make_shared<Quadrilateral2D4<Node>>(r_geometry(0), r_geometry(1),
-                                                                 r_geometry(2), r_geometry(3));
-        break;
-    case 10:
-        if (dimension == 3) // 3D T10P4
-            mpPressureGeometry = make_shared<Tetrahedra3D4<Node>>(r_geometry(0), r_geometry(1),
-                                                                  r_geometry(2), r_geometry(3));
-        // For 10-noded triangles, the lower order pressure geometry is found to be constructed incorrectly.
-        // Therefore, this possibility is temporarily disabled, to prevent a user from accessing it.
-        KRATOS_ERROR_IF_NOT(dimension == 3)
-            << "U-Pw diff order surface elements with an order greater than 2 don't have "
-               "support for proper pressure geometry yet.";
-        break;
-
-    // For 15-noded triangles, the lower order pressure geometry is found to be constructed
-    // incorrectly. Therefore, this possibility is temporarily disabled, to prevent a user from
-    // accessing it.
-    case 20: // 3D H20P8
-        mpPressureGeometry =
-            make_shared<Hexahedra3D8<Node>>(r_geometry(0), r_geometry(1), r_geometry(2), r_geometry(3),
-                                            r_geometry(4), r_geometry(5), r_geometry(6), r_geometry(7));
-        break;
-    case 27: // 3D H27P8
-        mpPressureGeometry =
-            make_shared<Hexahedra3D8<Node>>(r_geometry(0), r_geometry(1), r_geometry(2), r_geometry(3),
-                                            r_geometry(4), r_geometry(5), r_geometry(6), r_geometry(7));
-        break;
-    default:
-        KRATOS_ERROR << "Unexpected geometry type for different order interpolation element "
-                     << this->Id() << std::endl;
-    }
+    return Geo::DofUtilities::ExtractUPwDofsFromNodes(
+        GetGeometry(), mPressureBasis.GetPressureNodes(), GetGeometry().WorkingSpaceDimension());
 }
 
 void SmallStrainUPwDiffOrderElement::save(Serializer& rSerializer) const
 {
     KRATOS_SERIALIZE_SAVE_BASE_CLASS(rSerializer, UPwBaseElement)
-    rSerializer.save("PressureGeometry", mpPressureGeometry);
 }
 
 void SmallStrainUPwDiffOrderElement::load(Serializer& rSerializer)
 {
     KRATOS_SERIALIZE_LOAD_BASE_CLASS(rSerializer, UPwBaseElement)
-    rSerializer.load("PressureGeometry", mpPressureGeometry);
+    mPressureBasis = LowerOrderPressureBasis{GetGeometry()};
 }
 
 void SmallStrainUPwDiffOrderElement::CalculateAnyOfMaterialResponse(
