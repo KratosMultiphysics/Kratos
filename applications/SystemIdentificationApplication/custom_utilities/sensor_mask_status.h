@@ -105,9 +105,13 @@ private:
 
     const IndexType mEchoLevel;
 
-    Matrix mSensorMaskStatuses;
+    mutable Matrix mSensorMaskStatuses;
 
     Matrix mSensorMasks;
+
+    bool mIsMasksInitialized = false;
+
+    mutable bool mIsMaskStatusesUpToDate = false;
 
     ///@}
 };

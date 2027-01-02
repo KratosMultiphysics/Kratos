@@ -74,7 +74,7 @@ void AddCustomUtilitiesToPython(pybind11::module& m)
         ;
 
     py::class_<SpatialCrowdingKernel, SpatialCrowdingKernel::Pointer>(m, "SpatialCrowdingKernel")
-        .def(py::init<const DistanceMatrix&, const double, const std::string&>(),
+        .def(py::init<const DistanceMatrix&, TensorAdaptor<double>::Pointer, const std::string&>(),
             py::arg("distance_matrix"),
             py::arg("crowding_radius"),
             py::arg("kernel_function_type") = "linear")
@@ -84,6 +84,9 @@ void AddCustomUtilitiesToPython(pybind11::module& m)
         .def("GetCrowdingNeighborOffsets", &SpatialCrowdingKernel::GetCrowdingNeighborOffsets)
         .def("GetCrowdingNeighborIndices", &SpatialCrowdingKernel::GetCrowdingNeighborIndices)
         .def("GetCrowdingNeighborWeights", &SpatialCrowdingKernel::GetCrowdingNeighborWeights)
+        .def("GetTransposeCrowdingNeighborOffsets", &SpatialCrowdingKernel::GetTransposeCrowdingNeighborOffsets)
+        .def("GetTransposeCrowdingNeighborIndices", &SpatialCrowdingKernel::GetTransposeCrowdingNeighborIndices)
+        .def("GetTransposeCrowdingNeighborWeights", &SpatialCrowdingKernel::GetTransposeCrowdingNeighborWeights)
         .def("__str__", PrintObject<SpatialCrowdingKernel>)
         ;
 

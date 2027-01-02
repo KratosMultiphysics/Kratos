@@ -20,6 +20,7 @@
 
 // Project includes
 #include "includes/define.h"
+#include "tensor_adaptors/tensor_adaptor.h"
 
 // Application includes
 #include "custom_utilities/distance_matrix.h"
@@ -30,8 +31,8 @@ namespace Kratos {
 
 /**
  * @class SpatialCrowdingKernel
- * @brief Precomputes and stores a sparse CSR spatial crowding kernel K_{il} = K(d_{il}).
- * @details Stores off-diagonal neighbor offsets, indices, and weights for pairs with d_{il} < R
+ * @brief Precomputes and stores a sparse CSR spatial crowding kernel K_{il} = K(R_i, d_{il}).
+ * @details Stores off-diagonal forward (K) and transpose (K^T) CSR arrays for pairs with d_{il} < R_i
  *          so multiple sensor localization responses can share one kernel instance.
  */
 class KRATOS_API(SYSTEM_IDENTIFICATION_APPLICATION) SpatialCrowdingKernel
@@ -49,14 +50,14 @@ public:
     ///@{
 
     /**
-     * @brief Builds the sparse CSR spatial crowding kernel from a pairwise distance matrix.
+     * @brief Builds the sparse CSR spatial crowding kernel using per-sensor cutoff radii.
      * @param rDistanceMatrix Symmetric pairwise sensor distance matrix.
-     * @param CrowdingRadius Spatial cutoff radius R >= 0.
+     * @param pCrowdingRadius 1D nodal tensor adaptor of per-sensor cutoff radii R_i >= 0.
      * @param rKernelFunctionType Radial kernel type ("smooth_clamper" or FilterFunction name).
      */
     SpatialCrowdingKernel(
         const DistanceMatrix& rDistanceMatrix,
-        const double CrowdingRadius,
+        TensorAdaptor<double>::Pointer pCrowdingRadius,
         const std::string& rKernelFunctionType = "linear");
 
     ///@}
@@ -65,7 +66,7 @@ public:
 
     IndexType GetNumberOfItems() const;
 
-    double GetCrowdingRadius() const;
+    TensorAdaptor<double>::Pointer GetCrowdingRadius() const;
 
     const std::string& GetKernelFunctionType() const;
 
@@ -74,6 +75,12 @@ public:
     const std::vector<IndexType>& GetCrowdingNeighborIndices() const;
 
     const std::vector<double>& GetCrowdingNeighborWeights() const;
+
+    const std::vector<IndexType>& GetTransposeCrowdingNeighborOffsets() const;
+
+    const std::vector<IndexType>& GetTransposeCrowdingNeighborIndices() const;
+
+    const std::vector<double>& GetTransposeCrowdingNeighborWeights() const;
 
     ///@}
     ///@name Input and output
@@ -93,7 +100,7 @@ private:
 
     IndexType mNumberOfItems;
 
-    double mCrowdingRadius;
+    TensorAdaptor<double>::Pointer mpCrowdingRadius; /// Cutoff radius R_i per sensor.
 
     std::string mKernelFunctionType;
 
@@ -101,7 +108,13 @@ private:
 
     std::vector<IndexType> mCrowdingNeighborIndices; /// Neighbor sensor indices (excluding self) within crowding radius.
 
-    std::vector<double> mCrowdingNeighborWeights; /// Spatial crowding weights K_{il} = K(d_{il}) per neighbor.
+    std::vector<double> mCrowdingNeighborWeights; /// Spatial crowding weights K_{il} = K(R_i, d_{il}) per neighbor.
+
+    std::vector<IndexType> mTransposeCrowdingNeighborOffsets; /// Transpose CSR start/end offsets per column sensor j.
+
+    std::vector<IndexType> mTransposeCrowdingNeighborIndices; /// Transpose CSR row indices i where K_{ij} > 0.
+
+    std::vector<double> mTransposeCrowdingNeighborWeights; /// Transpose CSR weights K_{ij} for K^T matvec.
 
     ///@}
     ///@name Private operations

@@ -89,9 +89,8 @@ void SensorMaskStatusKDTree::Update()
 {
     KRATOS_TRY
 
-    const Matrix& r_sensor_mask_status = mpSensorMaskStatus->GetMaskStatuses();
-
     if (mUseKDTree) {
+        const Matrix& r_sensor_mask_status = mpSensorMaskStatus->GetMaskStatuses();
 
         mpKratosMatrixKDTreeAdapter = Kratos::make_unique<KratosMatrixKDTreeAdapter>(r_sensor_mask_status);
 

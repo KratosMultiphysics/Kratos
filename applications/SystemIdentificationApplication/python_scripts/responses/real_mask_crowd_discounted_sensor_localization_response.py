@@ -1,4 +1,5 @@
 from typing import Optional
+import numpy as np
 
 import KratosMultiphysics as Kratos
 import KratosMultiphysics.SystemIdentificationApplication as KratosSI
@@ -10,6 +11,8 @@ from KratosMultiphysics.OptimizationApplication.utilities.component_data_view im
 from KratosMultiphysics.SystemIdentificationApplication.responses.sensor_localization_response import AlphaMethod
 from KratosMultiphysics.SystemIdentificationApplication.responses.sensor_localization_response import ConstantAlphaMethod
 from KratosMultiphysics.SystemIdentificationApplication.responses.sensor_localization_response import LinearRampAlphaMethod
+from KratosMultiphysics.SystemIdentificationApplication.utilities.crowding_radius_methods import CrowdingRadiusMethod
+from KratosMultiphysics.SystemIdentificationApplication.utilities.crowding_radius_methods import CreateCrowdingRadiusMethod
 from KratosMultiphysics.SystemIdentificationApplication.utilities.sensor_utils import GetMaskStatusControllers
 
 
@@ -30,7 +33,7 @@ class RealMaskCrowdDiscountedSensorLocalizationResponse(ResponseFunction):
 
     Supported JSON settings:
         sensor_group_name, sensor_mask_name, boltzmann_beta, required_number_of_sensors,
-        epsilon, alpha_settings, crowding_radius, crowding_factor, kernel_function_type, echo_level.
+        epsilon, alpha_settings, crowding_radius_settings, crowding_factor, kernel_function_type, echo_level.
     """
 
     def __init__(self, name: str, model: Kratos.Model, parameters: Kratos.Parameters, optimization_problem: OptimizationProblem) -> None:
@@ -44,7 +47,7 @@ class RealMaskCrowdDiscountedSensorLocalizationResponse(ResponseFunction):
             "required_number_of_sensors" : 1.0,
             "epsilon"                    : 0.02,
             "alpha_settings"             : {},
-            "crowding_radius"            : 0.0,
+            "crowding_radius_settings"   : {},
             "crowding_factor"            : 1.0,
             "kernel_function_type"       : "linear"
         }""")
@@ -57,7 +60,6 @@ class RealMaskCrowdDiscountedSensorLocalizationResponse(ResponseFunction):
         self.boltzmann_beta = parameters["boltzmann_beta"].GetDouble()
         self.required_number_of_sensors = parameters["required_number_of_sensors"].GetDouble()
         self.epsilon = parameters["epsilon"].GetDouble()
-        self.crowding_radius = parameters["crowding_radius"].GetDouble()
         self.crowding_factor = parameters["crowding_factor"].GetDouble()
         self.kernel_function_type = parameters["kernel_function_type"].GetString()
 
@@ -67,10 +69,19 @@ class RealMaskCrowdDiscountedSensorLocalizationResponse(ResponseFunction):
             raise RuntimeError(f"\"epsilon\" must be positive [ epsilon = {self.epsilon} ].")
         if self.crowding_factor < 0.0:
             raise RuntimeError(f"\"crowding_factor\" must be non-negative [ crowding_factor = {self.crowding_factor} ].")
-        if self.crowding_radius < 0.0:
-            raise RuntimeError(f"\"crowding_radius\" must be non-negative [ crowding_radius = {self.crowding_radius} ].")
-        if self.crowding_factor > 0.0 and self.crowding_radius <= 0.0:
-            raise RuntimeError(f"\"crowding_radius\" must be positive when \"crowding_factor\" > 0 [ crowding_radius = {self.crowding_radius} ].")
+
+        candidate_method = CreateCrowdingRadiusMethod(parameters["crowding_radius_settings"])
+        candidate_method.Check(self.crowding_factor)
+
+        unbuffered = ComponentDataView(self.sensor_group_name, optimization_problem).GetUnBufferedData()
+        if not unbuffered.HasValue("crowding_radius_method"):
+            unbuffered.SetValue("crowding_radius_method", candidate_method)
+            self.crowding_radius_method: CrowdingRadiusMethod = candidate_method
+        else:
+            existing_method = unbuffered.GetValue("crowding_radius_method")
+            if existing_method != candidate_method:
+                raise RuntimeError(f"Conflicting crowding_radius_settings for sensor_group_name = \"{self.sensor_group_name}\". Only one crowding radius method is allowed per sensor group.")
+            self.crowding_radius_method: CrowdingRadiusMethod = existing_method
 
         alpha_method_dict = {
             "constant": ConstantAlphaMethod,
@@ -88,6 +99,7 @@ class RealMaskCrowdDiscountedSensorLocalizationResponse(ResponseFunction):
         self.optimization_problem = optimization_problem
         self.mask_status: 'Optional[KratosSI.SensorMaskStatus]' = None
         self.distance_matrix: 'Optional[KratosSI.DistanceMatrix]' = None
+        self.crowding_radius: 'Optional[Kratos.TensorAdaptors.DoubleTensorAdaptor]' = None
         self.spatial_crowding_kernel: 'Optional[KratosSI.SpatialCrowdingKernel]' = None
         self.utils: 'Optional[KratosSI.Responses.RealMaskCrowdDiscountedSensorLocalizationResponseUtils]' = None
 
@@ -123,8 +135,28 @@ class RealMaskCrowdDiscountedSensorLocalizationResponse(ResponseFunction):
         else:
             self.distance_matrix = unbuffered.GetValue("distance_matrix")
 
+        # Compute or reuse per-sensor crowding radii on the sensor group.
+        if not unbuffered.HasValue("crowding_radius"):
+            self.crowding_radius = self.crowding_radius_method.ComputeCrowdingRadius(
+                self.mask_status.GetSensorModelPart(),
+                self.distance_matrix,
+                sensor_group_data
+            )
+            unbuffered.SetValue("crowding_radius", self.crowding_radius)
+            if self.echo_level > 0:
+                radii_arr = self.crowding_radius.data
+                Kratos.Logger.PrintInfo(
+                    "RealMaskCrowdDiscountedSensorLocalizationResponse",
+                    f"Computed crowding_radius ({type(self.crowding_radius_method).__name__}): min = {float(np.min(radii_arr))}, max = {float(np.max(radii_arr))}.\n"
+                )
+        else:
+            self.crowding_radius = unbuffered.GetValue("crowding_radius")
+
+        if self.crowding_factor > 0.0 and float(np.max(self.crowding_radius.data)) <= 0.0:
+            raise RuntimeError("At least one per-sensor \"crowding_radius\" entry must be positive when \"crowding_factor\" > 0.")
+
         # Reuse shared spatial crowding kernel on the sensor group when already computed.
-        kernel_key = f"spatial_crowding_kernels/{self.kernel_function_type}_{self.crowding_radius:.17g}"
+        kernel_key = f"spatial_crowding_kernels/{self.kernel_function_type}"
         if not unbuffered.HasValue(kernel_key):
             self.spatial_crowding_kernel = KratosSI.SpatialCrowdingKernel(
                 self.distance_matrix,

@@ -87,6 +87,41 @@ inline std::pair<double, double> EvaluateClampedWeightAndNegDerivative(
     return {w, neg_dw_dx_tilde * dx_tilde_dx * InvRequiredSensors};
 }
 
+inline IndexType UpperRowOffset(const IndexType ElementIndex, const IndexType NumElements)
+{
+    return ElementIndex * NumElements - (ElementIndex * (ElementIndex + 1)) / 2;
+}
+
+std::vector<std::pair<IndexType, IndexType>> BuildUpperTriangleTiles(
+    const IndexType NumElements,
+    const IndexType BlockSize)
+{
+    const IndexType num_blocks = (NumElements + BlockSize - 1) / BlockSize;
+    std::vector<std::pair<IndexType, IndexType>> tiles;
+    tiles.reserve((num_blocks * (num_blocks + 1)) / 2);
+    for (IndexType i_block = 0; i_block < num_blocks; ++i_block) {
+        for (IndexType j_block = i_block; j_block < num_blocks; ++j_block) {
+            tiles.emplace_back(i_block, j_block);
+        }
+    }
+    return tiles;
+}
+
+SpatialCrowdingKernel::Pointer CreateUniformCrowdingRadiusKernel(
+    SensorMaskStatus::Pointer pSensorMaskStatus,
+    const DistanceMatrix& rDistanceMatrix,
+    const double CrowdingRadius,
+    const std::string& rKernelFunctionType)
+{
+    KRATOS_ERROR_IF_NOT(pSensorMaskStatus) << "SensorMaskStatus pointer must not be null.\n";
+    auto p_sensor_nodes = pSensorMaskStatus->pGetSensorModelPart()->pNodes();
+    auto p_crowding_radius = Kratos::make_shared<TensorAdaptor<double>>(
+        p_sensor_nodes,
+        Kratos::make_shared<NDData<double>>(DenseVector<unsigned int>(1, p_sensor_nodes->size()), CrowdingRadius),
+        false);
+    return Kratos::make_shared<SpatialCrowdingKernel>(rDistanceMatrix, p_crowding_radius, rKernelFunctionType);
+}
+
 } // namespace
 
 RealMaskCrowdDiscountedSensorLocalizationResponseUtils::RealMaskCrowdDiscountedSensorLocalizationResponseUtils(
@@ -101,7 +136,6 @@ RealMaskCrowdDiscountedSensorLocalizationResponseUtils::RealMaskCrowdDiscountedS
       mpSpatialCrowdingKernel(pSpatialCrowdingKernel),
       mBoltzmannOperator(BoltzmannBeta),
       mRequiredNumberOfSensors(RequiredNumberOfSensors),
-      mCrowdingRadius(pSpatialCrowdingKernel ? pSpatialCrowdingKernel->GetCrowdingRadius() : 0.0),
       mCrowdingFactor(CrowdingFactor),
       mEpsilon(Epsilon),
       mEchoLevel(EchoLevel)
@@ -116,10 +150,11 @@ RealMaskCrowdDiscountedSensorLocalizationResponseUtils::RealMaskCrowdDiscountedS
         << "Epsilon must be positive [ epsilon = " << mEpsilon << " ].\n";
     KRATOS_ERROR_IF(mCrowdingFactor < 0.0)
         << "CrowdingFactor must be non-negative [ crowding_factor = " << mCrowdingFactor << " ].\n";
-    KRATOS_ERROR_IF(mCrowdingRadius < 0.0)
-        << "CrowdingRadius must be non-negative [ crowding_radius = " << mCrowdingRadius << " ].\n";
-    KRATOS_ERROR_IF(mCrowdingFactor > 0.0 && mCrowdingRadius <= 0.0)
-        << "CrowdingRadius must be positive when CrowdingFactor > 0 [ crowding_radius = " << mCrowdingRadius << " ].\n";
+    if (mCrowdingFactor > 0.0) {
+        const auto radius_view = mpSpatialCrowdingKernel->GetCrowdingRadius()->ViewData();
+        KRATOS_ERROR_IF(std::none_of(radius_view.begin(), radius_view.end(), [](const double Radius) { return Radius > 0.0; }))
+            << "At least one per-sensor CrowdingRadius must be positive when CrowdingFactor > 0.\n";
+    }
 
     if (mpSensorMaskStatus->GetMasks().size1() == 0 || mpSensorMaskStatus->GetMasks().size2() == 0) {
         mpSensorMaskStatus->Update();
@@ -151,7 +186,7 @@ RealMaskCrowdDiscountedSensorLocalizationResponseUtils::RealMaskCrowdDiscountedS
     const IndexType EchoLevel)
     : RealMaskCrowdDiscountedSensorLocalizationResponseUtils(
           pSensorMaskStatus,
-          Kratos::make_shared<SpatialCrowdingKernel>(rDistanceMatrix, CrowdingRadius, rKernelFunctionType),
+          CreateUniformCrowdingRadiusKernel(pSensorMaskStatus, rDistanceMatrix, CrowdingRadius, rKernelFunctionType),
           BoltzmannBeta,
           RequiredNumberOfSensors,
           CrowdingFactor,
@@ -171,7 +206,6 @@ double RealMaskCrowdDiscountedSensorLocalizationResponseUtils::CalculateValue(co
         << "Search radius = " << search_radius << ", alpha = " << Alpha
         << ", required_number_of_sensors = " << mRequiredNumberOfSensors
         << ", crowding_factor = " << mCrowdingFactor
-        << ", crowding_radius = " << mCrowdingRadius
         << ", epsilon = " << mEpsilon << std::endl;
 
     const IndexType n_elements = mDomainSizeRatio.size();
@@ -186,16 +220,19 @@ double RealMaskCrowdDiscountedSensorLocalizationResponseUtils::CalculateValue(co
     }
 
     ComputeEffectiveSensorWeights(sensor_status);
-    ComputeScaledMasks();
 
-    std::vector<std::vector<std::pair<IndexType, double>>> active_upper_pairs(n_elements);
-    ComputeClusterSizesAndActivePairs(Alpha, search_radius, active_upper_pairs);
+    std::vector<double> scaled_active_masks;
+    IndexType num_active_sensors = 0;
+    ComputeScaledActiveMasks(scaled_active_masks, num_active_sensors);
+
+    std::vector<double> upper_neg_dw_dp;
+    ComputeClusterSizesAndUpperDerivatives(Alpha, search_radius, scaled_active_masks, num_active_sensors, upper_neg_dw_dp);
 
     std::vector<double> boltzmann_grad(n_elements, 0.0);
     const double value = StoreClusterSizesAndEvaluateBoltzmann(boltzmann_grad);
 
     std::vector<double> effective_grad(number_of_sensors, 0.0);
-    ComputeEffectiveWeightGradient(boltzmann_grad, active_upper_pairs, effective_grad);
+    ComputeEffectiveWeightGradient(boltzmann_grad, upper_neg_dw_dp, effective_grad);
     ApplyCrowdingChainRule(effective_grad);
 
     mIsCalculated = true;
@@ -245,9 +282,8 @@ void RealMaskCrowdDiscountedSensorLocalizationResponseUtils::InitializeRealMasks
         << "DistanceMatrix item count mismatch [ distance_matrix = " << ExpectedNumberOfSensors
         << ", n_sensors = " << n_sensors << " ].\n";
 
-    // Validate finite real-valued masks and allocate scaled-mask scratch buffer.
+    // Validate finite real-valued masks.
     const double* p_masks = r_masks.data().begin();
-    mScaledMasks.resize(n_elements * n_sensors);
     IndexPartition<IndexType>(n_elements).for_each([&](const auto i_element) {
         const double* p_src = p_masks + i_element * n_sensors;
         for (IndexType i_sensor = 0; i_sensor < n_sensors; ++i_sensor) {
@@ -286,38 +322,67 @@ void RealMaskCrowdDiscountedSensorLocalizationResponseUtils::ComputeEffectiveSen
     }
 }
 
-void RealMaskCrowdDiscountedSensorLocalizationResponseUtils::ComputeScaledMasks()
+void RealMaskCrowdDiscountedSensorLocalizationResponseUtils::ComputeScaledActiveMasks(
+    std::vector<double>& rScaledActiveMasks,
+    IndexType& rNumActiveSensors) const
 {
     const IndexType n_elements = mDomainSizeRatio.size();
     const IndexType number_of_sensors = mEffectiveWeights.size();
     const double inv_sqrt2 = 1.0 / std::sqrt(2.0);
-    std::vector<double> scaled_eff_weights(number_of_sensors);
+
+    // Compact active sensors (tilde_phi_i > 0) so inactive sensors do not enter pairwise L1 loops.
+    std::vector<IndexType> active_indices;
+    std::vector<double> scaled_weights;
+    active_indices.reserve(number_of_sensors);
+    scaled_weights.reserve(number_of_sensors);
     for (IndexType i_sensor = 0; i_sensor < number_of_sensors; ++i_sensor) {
-        scaled_eff_weights[i_sensor] = mEffectiveWeights[i_sensor] * inv_sqrt2;
-    }
-    // Precompute scaled masks: S_{k,i} = M_{k,i} * tilde_phi_i / sqrt(2).
-    const double* p_masks = mpSensorMaskStatus->GetMasks().data().begin();
-    const double* p_scaled_eff_weights = scaled_eff_weights.data();
-    double* p_scaled_masks = mScaledMasks.data();
-    IndexPartition<IndexType>(n_elements).for_each([&](const auto i_element) {
-        const double* p_src = p_masks + i_element * number_of_sensors;
-        double* p_dst = p_scaled_masks + i_element * number_of_sensors;
-        #pragma omp simd
-        for (IndexType i_sensor = 0; i_sensor < number_of_sensors; ++i_sensor) {
-            p_dst[i_sensor] = p_src[i_sensor] * p_scaled_eff_weights[i_sensor];
+        if (mEffectiveWeights[i_sensor] > 0.0) {
+            active_indices.push_back(i_sensor);
+            scaled_weights.push_back(mEffectiveWeights[i_sensor] * inv_sqrt2);
         }
-    });
+    }
+
+    rNumActiveSensors = active_indices.size();
+    if (rNumActiveSensors == 0) {
+        return;
+    }
+
+    rScaledActiveMasks.resize(n_elements * rNumActiveSensors);
+    const double* p_masks = mpSensorMaskStatus->GetMasks().data().begin();
+    const double* p_scaled_weights = scaled_weights.data();
+    double* p_dst_base = rScaledActiveMasks.data();
+
+    if (rNumActiveSensors == number_of_sensors) {
+        IndexPartition<IndexType>(n_elements).for_each([&](const auto i_element) {
+            const double* p_src = p_masks + i_element * number_of_sensors;
+            double* p_dst = p_dst_base + i_element * number_of_sensors;
+            #pragma omp simd
+            for (IndexType i_sensor = 0; i_sensor < number_of_sensors; ++i_sensor) {
+                p_dst[i_sensor] = p_src[i_sensor] * p_scaled_weights[i_sensor];
+            }
+        });
+    } else {
+        const IndexType* p_active_indices = active_indices.data();
+        const IndexType num_active = rNumActiveSensors;
+        IndexPartition<IndexType>(n_elements).for_each([&](const auto i_element) {
+            const double* p_src = p_masks + i_element * number_of_sensors;
+            double* p_dst = p_dst_base + i_element * num_active;
+            for (IndexType i_active = 0; i_active < num_active; ++i_active) {
+                p_dst[i_active] = p_src[p_active_indices[i_active]] * p_scaled_weights[i_active];
+            }
+        });
+    }
 }
 
-void RealMaskCrowdDiscountedSensorLocalizationResponseUtils::ComputeClusterSizesAndActivePairs(
+void RealMaskCrowdDiscountedSensorLocalizationResponseUtils::ComputeClusterSizesAndUpperDerivatives(
     const double Alpha,
     const double SearchRadius,
-    std::vector<std::vector<std::pair<IndexType, double>>>& rActiveUpperPairs)
+    const std::vector<double>& rScaledActiveMasks,
+    const IndexType NumActiveSensors,
+    std::vector<double>& rUpperNegDwDp)
 {
     const double inv_required_sensors = 1.0 / mRequiredNumberOfSensors;
     const IndexType n_elements = mDomainSizeRatio.size();
-    const IndexType number_of_sensors = mEffectiveWeights.size();
-    const double* p_scaled_masks = mScaledMasks.data();
     const double* p_weights = mDomainSizeRatio.data();
 
     // Evaluate diagonal self-weight at p = 0 and initialize C_k = omega_k * w(0; alpha, eps).
@@ -326,45 +391,165 @@ void RealMaskCrowdDiscountedSensorLocalizationResponseUtils::ComputeClusterSizes
         mClusterSizeRatios[i_element] = p_weights[i_element] * w_zero;
     }
 
-    // Symmetric upper-triangle weighted L1 dissimilarity: p_kj = sum_i tilde_phi_i |M_{k,i} - M_{j,i}| / sqrt(2) = sum_i |S_{k,i} - S_{j,i}|.
-    // Balanced row pairing (i_pair, n_elements - 1 - i_pair) equalizes triangular work across threads.
+    const IndexType n_upper = (n_elements * (n_elements - 1)) / 2;
+    if (NumActiveSensors == 0) {
+        // When all effective weights are 0, every p_kj = 0 <= SearchRadius.
+        for (IndexType i_element = 0; i_element < n_elements; ++i_element) {
+            mClusterSizeRatios[i_element] = w_zero;
+        }
+        rUpperNegDwDp.assign(n_upper, neg_dw_dp_zero);
+        return;
+    }
+
+    rUpperNegDwDp.resize(n_upper);
+    const double* p_scaled_masks = rScaledActiveMasks.data();
+    double* p_upper_derivs = rUpperNegDwDp.data();
+
+    // 2D cache-blocked upper-triangle pass with 2x4 SIMD micro-kernel over sensor panels.
+    constexpr IndexType kBlockElem = 32;
+    constexpr IndexType kBlockSens = 256;
+    const auto tiles = BuildUpperTriangleTiles(n_elements, kBlockElem);
     const int max_threads = ParallelUtilities::GetNumThreads();
     std::vector<std::vector<double>> thread_cluster_sizes(max_threads, std::vector<double>(n_elements, 0.0));
 
-    auto process_upper_row = [&](const IndexType i_element, double* p_tls_cluster) {
-        const double* p_k_scaled = p_scaled_masks + i_element * number_of_sensors;
-        auto& r_pairs = rActiveUpperPairs[i_element];
-        double k_accum = 0.0;
-        for (IndexType j_element = i_element + 1; j_element < n_elements; ++j_element) {
-            const double* p_j_scaled = p_scaled_masks + j_element * number_of_sensors;
-            double d = 0.0;
-            #pragma omp simd reduction(+:d)
-            for (IndexType i_sensor = 0; i_sensor < number_of_sensors; ++i_sensor) {
-                d += std::abs(p_k_scaled[i_sensor] - p_j_scaled[i_sensor]);
-            }
-            if (d <= SearchRadius) {
-                const auto [w_val, neg_dw_dp] = EvaluateClampedWeightAndNegDerivative(d, inv_required_sensors, Alpha, mEpsilon);
-                k_accum += p_weights[j_element] * w_val;
-                p_tls_cluster[j_element] += p_weights[i_element] * w_val;
-                r_pairs.emplace_back(j_element, neg_dw_dp);
+    IndexPartition<IndexType>(tiles.size()).for_each([&](const auto i_tile) {
+        const IndexType i_block = tiles[i_tile].first;
+        const IndexType j_block = tiles[i_tile].second;
+        const IndexType i_begin = i_block * kBlockElem;
+        const IndexType i_end = std::min(i_begin + kBlockElem, n_elements);
+        const IndexType j_begin = j_block * kBlockElem;
+        const IndexType j_end = std::min(j_begin + kBlockElem, n_elements);
+        const IndexType bi_size = i_end - i_begin;
+        const IndexType bj_size = j_end - j_begin;
+
+        double dist_block[kBlockElem * kBlockElem] = {};
+
+        for (IndexType s_begin = 0; s_begin < NumActiveSensors; s_begin += kBlockSens) {
+            const IndexType s_end = std::min(s_begin + kBlockSens, NumActiveSensors);
+            if (i_block < j_block) {
+                IndexType i_local = 0;
+                for (; i_local + 1 < bi_size; i_local += 2) {
+                    const double* p_i0 = p_scaled_masks + (i_begin + i_local) * NumActiveSensors;
+                    const double* p_i1 = p_scaled_masks + (i_begin + i_local + 1) * NumActiveSensors;
+                    IndexType j_local = 0;
+                    for (; j_local + 3 < bj_size; j_local += 4) {
+                        const double* p_j0 = p_scaled_masks + (j_begin + j_local) * NumActiveSensors;
+                        const double* p_j1 = p_scaled_masks + (j_begin + j_local + 1) * NumActiveSensors;
+                        const double* p_j2 = p_scaled_masks + (j_begin + j_local + 2) * NumActiveSensors;
+                        const double* p_j3 = p_scaled_masks + (j_begin + j_local + 3) * NumActiveSensors;
+                        double d00 = 0.0, d01 = 0.0, d02 = 0.0, d03 = 0.0;
+                        double d10 = 0.0, d11 = 0.0, d12 = 0.0, d13 = 0.0;
+                        #pragma omp simd reduction(+:d00,d01,d02,d03,d10,d11,d12,d13)
+                        for (IndexType i_sensor = s_begin; i_sensor < s_end; ++i_sensor) {
+                            const double a0 = p_i0[i_sensor];
+                            const double a1 = p_i1[i_sensor];
+                            const double b0 = p_j0[i_sensor];
+                            const double b1 = p_j1[i_sensor];
+                            const double b2 = p_j2[i_sensor];
+                            const double b3 = p_j3[i_sensor];
+                            d00 += std::abs(a0 - b0);
+                            d01 += std::abs(a0 - b1);
+                            d02 += std::abs(a0 - b2);
+                            d03 += std::abs(a0 - b3);
+                            d10 += std::abs(a1 - b0);
+                            d11 += std::abs(a1 - b1);
+                            d12 += std::abs(a1 - b2);
+                            d13 += std::abs(a1 - b3);
+                        }
+                        dist_block[i_local * bj_size + j_local] += d00;
+                        dist_block[i_local * bj_size + j_local + 1] += d01;
+                        dist_block[i_local * bj_size + j_local + 2] += d02;
+                        dist_block[i_local * bj_size + j_local + 3] += d03;
+                        dist_block[(i_local + 1) * bj_size + j_local] += d10;
+                        dist_block[(i_local + 1) * bj_size + j_local + 1] += d11;
+                        dist_block[(i_local + 1) * bj_size + j_local + 2] += d12;
+                        dist_block[(i_local + 1) * bj_size + j_local + 3] += d13;
+                    }
+                    for (; j_local < bj_size; ++j_local) {
+                        const double* p_j0 = p_scaled_masks + (j_begin + j_local) * NumActiveSensors;
+                        double d00 = 0.0, d10 = 0.0;
+                        #pragma omp simd reduction(+:d00,d10)
+                        for (IndexType i_sensor = s_begin; i_sensor < s_end; ++i_sensor) {
+                            const double b0 = p_j0[i_sensor];
+                            d00 += std::abs(p_i0[i_sensor] - b0);
+                            d10 += std::abs(p_i1[i_sensor] - b0);
+                        }
+                        dist_block[i_local * bj_size + j_local] += d00;
+                        dist_block[(i_local + 1) * bj_size + j_local] += d10;
+                    }
+                }
+                for (; i_local < bi_size; ++i_local) {
+                    const double* p_i0 = p_scaled_masks + (i_begin + i_local) * NumActiveSensors;
+                    for (IndexType j_local = 0; j_local < bj_size; ++j_local) {
+                        const double* p_j0 = p_scaled_masks + (j_begin + j_local) * NumActiveSensors;
+                        double d00 = 0.0;
+                        #pragma omp simd reduction(+:d00)
+                        for (IndexType i_sensor = s_begin; i_sensor < s_end; ++i_sensor) {
+                            d00 += std::abs(p_i0[i_sensor] - p_j0[i_sensor]);
+                        }
+                        dist_block[i_local * bj_size + j_local] += d00;
+                    }
+                }
+            } else {
+                for (IndexType i_local = 0; i_local < bi_size; ++i_local) {
+                    const double* p_i0 = p_scaled_masks + (i_begin + i_local) * NumActiveSensors;
+                    IndexType j_local = i_local + 1;
+                    for (; j_local + 3 < bj_size; j_local += 4) {
+                        const double* p_j0 = p_scaled_masks + (j_begin + j_local) * NumActiveSensors;
+                        const double* p_j1 = p_scaled_masks + (j_begin + j_local + 1) * NumActiveSensors;
+                        const double* p_j2 = p_scaled_masks + (j_begin + j_local + 2) * NumActiveSensors;
+                        const double* p_j3 = p_scaled_masks + (j_begin + j_local + 3) * NumActiveSensors;
+                        double d00 = 0.0, d01 = 0.0, d02 = 0.0, d03 = 0.0;
+                        #pragma omp simd reduction(+:d00,d01,d02,d03)
+                        for (IndexType i_sensor = s_begin; i_sensor < s_end; ++i_sensor) {
+                            const double a0 = p_i0[i_sensor];
+                            d00 += std::abs(a0 - p_j0[i_sensor]);
+                            d01 += std::abs(a0 - p_j1[i_sensor]);
+                            d02 += std::abs(a0 - p_j2[i_sensor]);
+                            d03 += std::abs(a0 - p_j3[i_sensor]);
+                        }
+                        dist_block[i_local * bj_size + j_local] += d00;
+                        dist_block[i_local * bj_size + j_local + 1] += d01;
+                        dist_block[i_local * bj_size + j_local + 2] += d02;
+                        dist_block[i_local * bj_size + j_local + 3] += d03;
+                    }
+                    for (; j_local < bj_size; ++j_local) {
+                        const double* p_j0 = p_scaled_masks + (j_begin + j_local) * NumActiveSensors;
+                        double d00 = 0.0;
+                        #pragma omp simd reduction(+:d00)
+                        for (IndexType i_sensor = s_begin; i_sensor < s_end; ++i_sensor) {
+                            d00 += std::abs(p_i0[i_sensor] - p_j0[i_sensor]);
+                        }
+                        dist_block[i_local * bj_size + j_local] += d00;
+                    }
+                }
             }
         }
-        p_tls_cluster[i_element] += k_accum;
-    };
 
-    const IndexType n_pairs = n_elements / 2;
-    IndexPartition<IndexType>(n_pairs).for_each([&](const auto i_pair) {
         const int tid = OpenMPUtils::ThisThread();
         double* p_tls_cluster = thread_cluster_sizes[tid].data();
-        process_upper_row(i_pair, p_tls_cluster);
-        const IndexType k_high = n_elements - 1 - i_pair;
-        if (k_high != i_pair) {
-            process_upper_row(k_high, p_tls_cluster);
+        for (IndexType i_local = 0; i_local < bi_size; ++i_local) {
+            const IndexType i_element = i_begin + i_local;
+            const IndexType row_off = UpperRowOffset(i_element, n_elements);
+            const double w_i = p_weights[i_element];
+            const IndexType j_start = (i_block == j_block) ? (i_local + 1) : 0;
+            double row_accum = 0.0;
+            for (IndexType j_local = j_start; j_local < bj_size; ++j_local) {
+                const IndexType j_element = j_begin + j_local;
+                const IndexType upper_idx = row_off + (j_element - i_element - 1);
+                const double d = dist_block[i_local * bj_size + j_local];
+                if (d <= SearchRadius) {
+                    const auto [w_val, neg_dw_dp] = EvaluateClampedWeightAndNegDerivative(d, inv_required_sensors, Alpha, mEpsilon);
+                    row_accum += p_weights[j_element] * w_val;
+                    p_tls_cluster[j_element] += w_i * w_val;
+                    p_upper_derivs[upper_idx] = neg_dw_dp;
+                } else {
+                    p_upper_derivs[upper_idx] = 0.0;
+                }
+            }
+            p_tls_cluster[i_element] += row_accum;
         }
     });
-    if (n_elements % 2 == 1) {
-        process_upper_row(n_pairs, thread_cluster_sizes[0].data());
-    }
 
     for (int i_thread = 0; i_thread < max_threads; ++i_thread) {
         for (IndexType i_element = 0; i_element < n_elements; ++i_element) {
@@ -405,35 +590,105 @@ double RealMaskCrowdDiscountedSensorLocalizationResponseUtils::StoreClusterSizes
 
 void RealMaskCrowdDiscountedSensorLocalizationResponseUtils::ComputeEffectiveWeightGradient(
     const std::vector<double>& rBoltzmannGrad,
-    const std::vector<std::vector<std::pair<IndexType, double>>>& rActiveUpperPairs,
+    const std::vector<double>& rUpperNegDwDp,
     std::vector<double>& rEffectiveGrad) const
 {
     const IndexType n_elements = mDomainSizeRatio.size();
     const IndexType number_of_sensors = mEffectiveWeights.size();
     const double* p_masks = mpSensorMaskStatus->GetMasks().data().begin();
     const double* p_weights = mDomainSizeRatio.data();
+    const double* p_upper_derivs = rUpperNegDwDp.data();
     const double inv_sqrt2 = 1.0 / std::sqrt(2.0);
     const int max_threads = ParallelUtilities::GetNumThreads();
 
-    // Effective-weight gradient over symmetric active upper pairs:
+    // 2D cache-blocked effective-weight gradient over symmetric upper-triangle tiles:
     // dJ/d(tilde_phi_i) = -sum_{k < j} (g_k * omega_j + g_j * omega_k) * (-dw/dp(p_kj)) * |M_{k,i} - M_{j,i}| / sqrt(2).
+    constexpr IndexType kBlockElem = 32;
+    constexpr IndexType kBlockSens = 256;
+    const auto tiles = BuildUpperTriangleTiles(n_elements, kBlockElem);
     std::vector<std::vector<double>> thread_eff_grad(max_threads, std::vector<double>(number_of_sensors, 0.0));
-    IndexPartition<IndexType>(n_elements).for_each([&](const auto i_element) {
-        const auto& r_pairs = rActiveUpperPairs[i_element];
-        if (r_pairs.empty()) {
+
+    IndexPartition<IndexType>(tiles.size()).for_each([&](const auto i_tile) {
+        const IndexType i_block = tiles[i_tile].first;
+        const IndexType j_block = tiles[i_tile].second;
+        const IndexType i_begin = i_block * kBlockElem;
+        const IndexType i_end = std::min(i_begin + kBlockElem, n_elements);
+        const IndexType j_begin = j_block * kBlockElem;
+        const IndexType j_end = std::min(j_begin + kBlockElem, n_elements);
+        const IndexType bi_size = i_end - i_begin;
+        const IndexType bj_size = j_end - j_begin;
+
+        double factor_block[kBlockElem * kBlockElem] = {};
+        IndexType active_cols[kBlockElem * kBlockElem];
+        IndexType row_active_counts[kBlockElem] = {};
+        bool has_active = false;
+
+        for (IndexType i_local = 0; i_local < bi_size; ++i_local) {
+            const IndexType i_element = i_begin + i_local;
+            const IndexType row_off = UpperRowOffset(i_element, n_elements);
+            const double g_i = rBoltzmannGrad[i_element];
+            const double w_i = p_weights[i_element];
+            const IndexType j_start = (i_block == j_block) ? (i_local + 1) : 0;
+            IndexType count = 0;
+            for (IndexType j_local = j_start; j_local < bj_size; ++j_local) {
+                const IndexType j_element = j_begin + j_local;
+                const double neg_dw_dp = p_upper_derivs[row_off + (j_element - i_element - 1)];
+                if (neg_dw_dp != 0.0) {
+                    factor_block[i_local * bj_size + count] =
+                        (g_i * p_weights[j_element] + rBoltzmannGrad[j_element] * w_i) * neg_dw_dp * inv_sqrt2;
+                    active_cols[i_local * bj_size + count] = j_element;
+                    ++count;
+                    has_active = true;
+                }
+            }
+            row_active_counts[i_local] = count;
+        }
+
+        if (!has_active) {
             return;
         }
+
         const int tid = OpenMPUtils::ThisThread();
         double* p_tls_grad = thread_eff_grad[tid].data();
-        const double g_k = rBoltzmannGrad[i_element];
-        const double w_k = p_weights[i_element];
-        const double* p_k_mask = p_masks + i_element * number_of_sensors;
-        for (const auto& [j_element, neg_dw_dp] : r_pairs) {
-            const double factor = (g_k * p_weights[j_element] + rBoltzmannGrad[j_element] * w_k) * neg_dw_dp * inv_sqrt2;
-            const double* p_j_mask = p_masks + j_element * number_of_sensors;
-            #pragma omp simd
-            for (IndexType i_sensor = 0; i_sensor < number_of_sensors; ++i_sensor) {
-                p_tls_grad[i_sensor] -= factor * std::abs(p_k_mask[i_sensor] - p_j_mask[i_sensor]);
+
+        for (IndexType s_begin = 0; s_begin < number_of_sensors; s_begin += kBlockSens) {
+            const IndexType s_end = std::min(s_begin + kBlockSens, number_of_sensors);
+            for (IndexType i_local = 0; i_local < bi_size; ++i_local) {
+                const IndexType active_count = row_active_counts[i_local];
+                if (active_count == 0) {
+                    continue;
+                }
+                const double* p_k_mask = p_masks + (i_begin + i_local) * number_of_sensors;
+                const double* p_row_factors = factor_block + i_local * bj_size;
+                const IndexType* p_row_cols = active_cols + i_local * bj_size;
+
+                IndexType i_col = 0;
+                for (; i_col + 3 < active_count; i_col += 4) {
+                    const double f0 = p_row_factors[i_col];
+                    const double f1 = p_row_factors[i_col + 1];
+                    const double f2 = p_row_factors[i_col + 2];
+                    const double f3 = p_row_factors[i_col + 3];
+                    const double* p_j0 = p_masks + p_row_cols[i_col] * number_of_sensors;
+                    const double* p_j1 = p_masks + p_row_cols[i_col + 1] * number_of_sensors;
+                    const double* p_j2 = p_masks + p_row_cols[i_col + 2] * number_of_sensors;
+                    const double* p_j3 = p_masks + p_row_cols[i_col + 3] * number_of_sensors;
+                    #pragma omp simd
+                    for (IndexType i_sensor = s_begin; i_sensor < s_end; ++i_sensor) {
+                        const double mk = p_k_mask[i_sensor];
+                        p_tls_grad[i_sensor] -= f0 * std::abs(mk - p_j0[i_sensor])
+                                              + f1 * std::abs(mk - p_j1[i_sensor])
+                                              + f2 * std::abs(mk - p_j2[i_sensor])
+                                              + f3 * std::abs(mk - p_j3[i_sensor]);
+                    }
+                }
+                for (; i_col < active_count; ++i_col) {
+                    const double f0 = p_row_factors[i_col];
+                    const double* p_j0 = p_masks + p_row_cols[i_col] * number_of_sensors;
+                    #pragma omp simd
+                    for (IndexType i_sensor = s_begin; i_sensor < s_end; ++i_sensor) {
+                        p_tls_grad[i_sensor] -= f0 * std::abs(p_k_mask[i_sensor] - p_j0[i_sensor]);
+                    }
+                }
             }
         }
     });
@@ -449,7 +704,7 @@ void RealMaskCrowdDiscountedSensorLocalizationResponseUtils::ApplyCrowdingChainR
 {
     const IndexType number_of_sensors = mEffectiveWeights.size();
     // Physical-status chain rule: d(tilde_phi_i)/d(phi_j) = delta_{ij} / D_i - gamma * (tilde_phi_i / D_i) * K_{ij}.
-    // With q_i = (dJ/d(tilde_phi_i)) * tilde_phi_i / D_i and K_{ij} = K_{ji}: dJ/d(phi_j) = (dJ/d(tilde_phi_j)) / D_j - gamma * sum_{i != j} K_{ji} * q_i.
+    // With q_i = (dJ/d(tilde_phi_i)) * tilde_phi_i / D_i: dJ/d(phi_j) = (dJ/d(tilde_phi_j)) / D_j - gamma * (K^T q)_j.
     auto sensitivity_data = mpSensitivities->ViewData();
     if (mCrowdingFactor > 0.0) {
         std::vector<double> q_vec(number_of_sensors, 0.0);
@@ -457,9 +712,9 @@ void RealMaskCrowdDiscountedSensorLocalizationResponseUtils::ApplyCrowdingChainR
             q_vec[i_sensor] = rEffectiveGrad[i_sensor] * mEffectiveWeights[i_sensor] / mDenominators[i_sensor];
         });
 
-        const auto& r_offsets = mpSpatialCrowdingKernel->GetCrowdingNeighborOffsets();
-        const auto& r_indices = mpSpatialCrowdingKernel->GetCrowdingNeighborIndices();
-        const auto& r_weights = mpSpatialCrowdingKernel->GetCrowdingNeighborWeights();
+        const auto& r_offsets = mpSpatialCrowdingKernel->GetTransposeCrowdingNeighborOffsets();
+        const auto& r_indices = mpSpatialCrowdingKernel->GetTransposeCrowdingNeighborIndices();
+        const auto& r_weights = mpSpatialCrowdingKernel->GetTransposeCrowdingNeighborWeights();
         IndexPartition<IndexType>(number_of_sensors).for_each([&](const auto i_sensor) {
             double kernel_q_sum = 0.0;
             const IndexType row_begin = r_offsets[i_sensor];

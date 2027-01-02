@@ -36,7 +36,7 @@ namespace Kratos {
  * @brief Evaluates real-valued-mask sensor localization with crowd-discounted sensor weights.
  * @details Discounts each sensor status by nearby active neighbors:
  *          D_i = 1 + gamma * sum_{l != i} K_{il} * phi_l, tilde_phi_i = phi_i / D_i,
- *          where K is symmetric with zero diagonal. Evaluates normalized weighted L1 dissimilarities
+ *          where K has zero diagonal and may be asymmetric for per-sensor radii. Evaluates normalized weighted L1 dissimilarities
  *          p_kj = sum_i tilde_phi_i |M_{ki} - M_{ji}| / sqrt(2), softplus-clamped cluster weights
  *          w(p_kj; alpha, epsilon), and Boltzmann aggregation directly over real-valued masks.
  */
@@ -126,11 +126,11 @@ private:
 
     SensorMaskStatus::Pointer mpSensorMaskStatus; /// Sensor mask and status source.
 
+    SpatialCrowdingKernel::Pointer mpSpatialCrowdingKernel; /// Shared spatial crowding kernel K_{il}.
+
     BoltzmannOperator mBoltzmannOperator; /// Aggregates element cluster size ratios.
 
     const double mRequiredNumberOfSensors; /// Target dissimilarity normalization scale K.
-
-    const double mCrowdingRadius; /// Spatial cutoff radius R for crowding kernel.
 
     const double mCrowdingFactor; /// Crowding discount strength gamma.
 
@@ -146,10 +146,6 @@ private:
 
     TensorAdaptor<double>::Pointer mpSensitivities; /// Cached nodal sensitivities dJ/d(phi).
 
-    std::vector<double> mScaledMasks; /// Scratch scaled masks S_{k,i} = M_{k,i} * tilde_phi_i / sqrt(2).
-
-    SpatialCrowdingKernel::Pointer mpSpatialCrowdingKernel; /// Shared spatial crowding kernel K_{il}.
-
     std::vector<double> mDenominators; /// Cached denominators D_i = 1 + gamma * sum_l K_{il} phi_l.
 
     std::vector<double> mEffectiveWeights; /// Cached effective weights tilde_phi_i = phi_i / D_i.
@@ -164,19 +160,23 @@ private:
 
     void ComputeEffectiveSensorWeights(const Vector& rSensorStatus);
 
-    void ComputeScaledMasks();
+    void ComputeScaledActiveMasks(
+        std::vector<double>& rScaledActiveMasks,
+        IndexType& rNumActiveSensors) const;
 
-    void ComputeClusterSizesAndActivePairs(
+    void ComputeClusterSizesAndUpperDerivatives(
         const double Alpha,
         const double SearchRadius,
-        std::vector<std::vector<std::pair<IndexType, double>>>& rActiveUpperPairs);
+        const std::vector<double>& rScaledActiveMasks,
+        const IndexType NumActiveSensors,
+        std::vector<double>& rUpperNegDwDp);
 
     double StoreClusterSizesAndEvaluateBoltzmann(
         std::vector<double>& rBoltzmannGrad);
 
     void ComputeEffectiveWeightGradient(
         const std::vector<double>& rBoltzmannGrad,
-        const std::vector<std::vector<std::pair<IndexType, double>>>& rActiveUpperPairs,
+        const std::vector<double>& rUpperNegDwDp,
         std::vector<double>& rEffectiveGrad) const;
 
     void ApplyCrowdingChainRule(const std::vector<double>& rEffectiveGrad);

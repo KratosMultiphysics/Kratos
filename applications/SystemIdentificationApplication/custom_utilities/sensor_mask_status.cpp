@@ -38,7 +38,33 @@ SensorMaskStatus::SensorMaskStatus(
 
 const Matrix& SensorMaskStatus::GetMaskStatuses() const
 {
+    KRATOS_TRY
+
+    if (mIsMasksInitialized && !mIsMaskStatusesUpToDate) {
+        const IndexType number_of_entities = mSensorMasks.size1();
+        const IndexType number_of_sensors = mSensorMasks.size2();
+        mSensorMaskStatuses.resize(number_of_entities, number_of_sensors, false);
+
+        const Vector sensor_status = GetSensorStatus();
+        const double* p_masks = mSensorMasks.data().begin();
+        const double* p_status = sensor_status.data().begin();
+        double* p_statuses = mSensorMaskStatuses.data().begin();
+
+        IndexPartition<IndexType>(number_of_entities).for_each([&](const auto i_entity) {
+            const double* p_src = p_masks + i_entity * number_of_sensors;
+            double* p_dst = p_statuses + i_entity * number_of_sensors;
+            #pragma omp simd
+            for (IndexType i_sensor = 0; i_sensor < number_of_sensors; ++i_sensor) {
+                p_dst[i_sensor] = p_src[i_sensor] * p_status[i_sensor];
+            }
+        });
+
+        mIsMaskStatusesUpToDate = true;
+    }
+
     return mSensorMaskStatuses;
+
+    KRATOS_CATCH("");
 }
 
 const Matrix& SensorMaskStatus::GetMasks() const
@@ -86,56 +112,55 @@ void SensorMaskStatus::Update()
 
     KRATOS_ERROR_IF(mMaskPointersList.empty()) << "Please provide non-empty masks list.";
 
-    const auto number_of_masks = mMaskPointersList.size();
-    const auto number_of_entities = mMaskPointersList.front()->Size();
+    if (!mIsMasksInitialized) {
+        const auto number_of_masks = mMaskPointersList.size();
+        const auto number_of_entities = mMaskPointersList.front()->Size();
 
-    KRATOS_ERROR_IF_NOT(number_of_masks == mpSensorModelPart->NumberOfNodes())
-        << "Number of nodes and number of masks mismatch [ number of nodes = "
-        << mpSensorModelPart->NumberOfNodes() << ", number of masks = "
-        << number_of_masks << " ].";
+        KRATOS_ERROR_IF_NOT(number_of_masks == mpSensorModelPart->NumberOfNodes())
+            << "Number of nodes and number of masks mismatch [ number of nodes = "
+            << mpSensorModelPart->NumberOfNodes() << ", number of masks = "
+            << number_of_masks << " ].";
 
-    mSensorMasks.resize(number_of_entities, number_of_masks, false);
-    mSensorMaskStatuses.resize(number_of_entities, number_of_masks, false);
+        mSensorMasks.resize(number_of_entities, number_of_masks, false);
 
-    IndexPartition<IndexType>(number_of_masks).for_each([this, number_of_entities](const auto iMask) {
-        const auto& r_mask = *(this->mMaskPointersList[iMask]);
+        IndexPartition<IndexType>(number_of_masks).for_each([this, number_of_entities](const auto i_mask) {
+            const auto& r_mask = *(this->mMaskPointersList[i_mask]);
 
-        KRATOS_ERROR_IF_NOT(r_mask.Shape().size() == 1)
-            << "Masks should be scalar tensor adaptors [ mask = " << r_mask << " ].\n";
+            KRATOS_ERROR_IF_NOT(r_mask.Shape().size() == 1)
+                << "Masks should be scalar tensor adaptors [ mask = " << r_mask << " ].\n";
 
-        KRATOS_ERROR_IF_NOT(r_mask.Size() == number_of_entities)
-            << "Mask number of entities mismatch [ required number of entities = "
-            << number_of_entities << ", mask = " << r_mask << " ].\n";
+            KRATOS_ERROR_IF_NOT(r_mask.Size() == number_of_entities)
+                << "Mask number of entities mismatch [ required number of entities = "
+                << number_of_entities << ", mask = " << r_mask << " ].\n";
 
-        std::visit([this, &r_mask](auto pReferenceContainer, auto pCurrentContainer){
-            using ref_container_type = BareType<decltype(*pReferenceContainer)>;
-            using cur_container_type = BareType<decltype(*pCurrentContainer)>;
+            std::visit([this, &r_mask](auto pReferenceContainer, auto pCurrentContainer){
+                using ref_container_type = BareType<decltype(*pReferenceContainer)>;
+                using cur_container_type = BareType<decltype(*pCurrentContainer)>;
 
-            if constexpr(std::is_same_v<ref_container_type, cur_container_type>) {
-                KRATOS_ERROR_IF_NOT(&*pReferenceContainer == &*pCurrentContainer)
-                    << "Container mismatch in tensor adaptors [ reference tensor adaptor = "
-                    << *this->mMaskPointersList.front() << ", current tensor adaptor = " << r_mask << " ].\n";
-            } else {
-                KRATOS_ERROR
-                    << "Container mismatch in tensor adaptors [ reference tensor adaptor = "
-                    << *this->mMaskPointersList.front() << ", current tensor adaptor = " << r_mask << " ].\n";
+                if constexpr(std::is_same_v<ref_container_type, cur_container_type>) {
+                    KRATOS_ERROR_IF_NOT(&*pReferenceContainer == &*pCurrentContainer)
+                        << "Container mismatch in tensor adaptors [ reference tensor adaptor = "
+                        << *this->mMaskPointersList.front() << ", current tensor adaptor = " << r_mask << " ].\n";
+                } else {
+                    KRATOS_ERROR
+                        << "Container mismatch in tensor adaptors [ reference tensor adaptor = "
+                        << *this->mMaskPointersList.front() << ", current tensor adaptor = " << r_mask << " ].\n";
+                }
+
+            }, this->mMaskPointersList.front()->GetContainer(), r_mask.GetContainer());
+
+            const auto mask_data = r_mask.ViewData();
+
+            for (IndexType i_entity = 0; i_entity < number_of_entities; ++i_entity) {
+                this->mSensorMasks(i_entity, i_mask) = mask_data[i_entity];
             }
+        });
 
-        }, this->mMaskPointersList.front()->GetContainer(), r_mask.GetContainer());
+        mIsMasksInitialized = true;
+    }
 
-        const auto mask_data = r_mask.ViewData();
-
-        for (IndexType i_entity = 0; i_entity < number_of_entities; ++i_entity) {
-            this->mSensorMasks(i_entity, iMask) = mask_data[i_entity];
-        }
-    });
-
-    IndexPartition<IndexType>(mSensorMaskStatuses.size1()).for_each([&](const auto iEntity) {
-        const Vector& r_values = row(mSensorMasks, iEntity);
-        for (IndexType i_sensor = 0; i_sensor < mSensorMaskStatuses.size2(); ++i_sensor) {
-            mSensorMaskStatuses(iEntity, i_sensor) = r_values[i_sensor] * (this->mpSensorModelPart->NodesBegin() + i_sensor)->GetValue(SENSOR_STATUS);
-        }
-    });
+    // Mark weighted mask-status matrix stale so it is recomputed lazily only if requested.
+    mIsMaskStatusesUpToDate = false;
 
     KRATOS_INFO_IF("SensorMaskStatus", mEchoLevel > 0)
         << "Updated sensor mask status in "
